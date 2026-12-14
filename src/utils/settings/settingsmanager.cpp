@@ -31,8 +31,15 @@
 
 Q_LOGGING_CATEGORY(SETTINGS, "fy.settings")
 
+using namespace Qt::StringLiterals;
+
 namespace Fooyin {
 namespace {
+// Group written to exported files only, to recognise them on import
+constexpr auto ExportGroup      = "SettingsExport/"_L1;
+constexpr auto ExportVersionKey = "SettingsExport/Version"_L1;
+constexpr int ExportVersion     = 1;
+
 std::optional<QVariant> loadedSettingValue(const SettingsEntry& setting, const QVariant& diskValue)
 {
     switch(setting.type()) {
@@ -122,6 +129,94 @@ void SettingsManager::resetAllSettings()
 
     lock.unlock();
     notifySubscribers();
+}
+
+bool SettingsManager::exportSettings(const QString& filePath) const
+{
+    const std::shared_lock lock{m_lock};
+
+    const QSettings current{m_settingsPath, QSettings::IniFormat};
+    QSettings exported{filePath, QSettings::IniFormat};
+    exported.clear();
+
+    // Settings only read from the file aren't registered, so copy the file first
+    const QStringList fileKeys = current.allKeys();
+    for(const QString& key : fileKeys) {
+        exported.setValue(key, current.value(key));
+    }
+
+    for(const auto& setting : m_settings | std::views::values) {
+        if(setting && !setting->isTemporary() && !setting->key().isEmpty()) {
+            exported.setValue(setting->key(), setting->value());
+        }
+    }
+
+    exported.setValue(ExportVersionKey, ExportVersion);
+    exported.sync();
+
+    return exported.status() == QSettings::NoError;
+}
+
+bool SettingsManager::queueImport(const QString& filePath)
+{
+    if(!QFileInfo{filePath}.isReadable()) {
+        return false;
+    }
+
+    const QSettings imported{filePath, QSettings::IniFormat};
+    if(imported.status() != QSettings::NoError || imported.value(ExportVersionKey).toInt() < 1) {
+        return false;
+    }
+
+    std::vector<std::pair<QString, QVariant>> values;
+    const QStringList keys = imported.allKeys();
+    for(const QString& key : keys) {
+        if(!key.startsWith(ExportGroup)) {
+            values.emplace_back(key, imported.value(key));
+        }
+    }
+
+    const std::unique_lock lock{m_lock};
+    m_pendingImport = std::move(values);
+    return true;
+}
+
+void SettingsManager::clearPendingImport()
+{
+    const std::unique_lock lock{m_lock};
+    m_pendingImport.clear();
+}
+
+void SettingsManager::applyPendingImport()
+{
+    const std::unique_lock lock{m_lock};
+    if(m_pendingImport.empty()) {
+        return;
+    }
+
+    QSettings settings{m_settingsPath, QSettings::IniFormat};
+    for(const auto& [key, value] : m_pendingImport) {
+        // Remove settings that are at their default instead of writing them, so they keep following the default
+        const auto it = settingEntry(key);
+        if(it != m_settings.cend() && !it->second->isTemporary()) {
+            const QVariant loaded = loadedSettingValue(*it->second, value).value_or(value);
+            if(loaded == it->second->defaultValue()) {
+                settings.remove(key);
+                continue;
+            }
+        }
+        settings.setValue(key, value);
+    }
+    settings.sync();
+
+    if(settings.status() == QSettings::NoError) {
+        qCInfo(SETTINGS) << "Imported" << m_pendingImport.size() << "settings";
+    }
+    else {
+        qCWarning(SETTINGS) << "Unable to write imported settings to" << m_settingsPath;
+    }
+
+    m_pendingImport.clear();
 }
 
 QVariant SettingsManager::value(QAnyStringView key) const

@@ -30,6 +30,7 @@
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
+#include <vector>
 
 Q_DECLARE_LOGGING_CATEGORY(SETTINGS)
 
@@ -137,6 +138,27 @@ public:
     void storeAllSettings();
     // Resets all settings to their default values.
     void resetAllSettings();
+
+    /*!
+     * Writes all settings to @p filePath, so they can be imported later or on another computer. Registered settings
+     * are written with their current value, even if it's the default.
+     * @returns whether the file was written.
+     */
+    bool exportSettings(const QString& filePath) const;
+    /*!
+     * Reads the settings in @p filePath, which must have been written by @c exportSettings(), and queues them to be
+     * written to the settings file by @c applyPendingImport().
+     * @returns whether @p filePath is a settings export.
+     */
+    bool queueImport(const QString& filePath);
+    // Discards settings queued by @c queueImport().
+    void clearPendingImport();
+    /*!
+     * Writes settings queued by @c queueImport() to the settings file, replacing the values there. Registered settings
+     * at their default value are removed from the file instead.
+     * @note values held in memory aren't updated, so call this once everything else has saved its settings at shutdown.
+     */
+    void applyPendingImport();
 
     /*!
      * Returns the current value of the setting at @p key if it exists, or an empty variant if not.
@@ -570,6 +592,7 @@ private:
     };
 
     std::deque<Notification> m_notifications;
+    std::vector<std::pair<QString, QVariant>> m_pendingImport;
     bool m_notifying;
     bool m_notificationScheduled;
 
