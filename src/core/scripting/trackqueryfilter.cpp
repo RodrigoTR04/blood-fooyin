@@ -59,11 +59,30 @@ bool matchesWordBeginnings(const QString& foldedText, const QString& foldedQuery
         return false;
     }
 
-    const QStringList textWords = searchWords(foldedText);
+    const QChar* data    = foldedText.constData();
+    const qsizetype size = foldedText.size();
+
     for(const QString& queryWord : queryWords) {
-        const auto match = std::ranges::find_if(
-            textWords, [&queryWord](const QString& textWord) { return textWord.startsWith(queryWord); });
-        if(match == textWords.cend()) {
+        const qsizetype qLen = queryWord.size();
+        bool found           = false;
+        qsizetype i          = 0;
+
+        while(i < size) {
+            while(i < size && !data[i].isLetterOrNumber()) {
+                ++i;
+            }
+            const qsizetype wordStart = i;
+            while(i < size && data[i].isLetterOrNumber()) {
+                ++i;
+            }
+            const qsizetype wordLen = i - wordStart;
+            if(wordLen >= qLen && QStringView{data + wordStart, qLen} == QStringView{queryWord}) {
+                found = true;
+                break;
+            }
+        }
+
+        if(!found) {
             return false;
         }
     }

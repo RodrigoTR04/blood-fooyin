@@ -24,6 +24,8 @@
 
 #include <QDir>
 
+#include <unordered_set>
+
 using namespace Qt::StringLiterals;
 
 namespace Fooyin {
@@ -41,18 +43,20 @@ bool LibraryFileEnumerator::enumerateFiles(const QStringList& paths, const QStri
                                            const QStringList& playlistExtensions)
 {
     std::set<QString> visitedDirs;
+    const std::unordered_set<QString> trackExtSet{trackExtensions.cbegin(), trackExtensions.cend()};
+    const std::unordered_set<QString> playlistExtSet{playlistExtensions.cbegin(), playlistExtensions.cend()};
+    const bool allowCue = trackExtSet.contains(u"cue"_s);
 
-    auto fileType
-        = [&trackExtensions, &playlistExtensions](const QFileInfo& info) -> std::optional<EnumeratedFileType> {
+    auto fileType = [&trackExtSet, &playlistExtSet, allowCue](const QFileInfo& info) -> std::optional<EnumeratedFileType> {
         const QString suffix = info.suffix().toLower();
 
-        if(suffix == "cue"_L1 && trackExtensions.contains(u"cue"_s)) {
+        if(allowCue && suffix == "cue"_L1) {
             return EnumeratedFileType::Cue;
         }
-        if(trackExtensions.contains(suffix)) {
+        if(trackExtSet.contains(suffix)) {
             return EnumeratedFileType::Track;
         }
-        if(playlistExtensions.contains(suffix)) {
+        if(playlistExtSet.contains(suffix)) {
             return EnumeratedFileType::Playlist;
         }
 
@@ -137,11 +141,17 @@ bool LibraryFileEnumerator::processDirectory(const QString& path, const QStringL
     const QDir dir{path};
     const QFileInfoList entries
         = dir.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase);
+    const std::unordered_set<QString> trackExtSet{trackExtensions.cbegin(), trackExtensions.cend()};
+    const std::unordered_set<QString> playlistExtSet{playlistExtensions.cbegin(), playlistExtensions.cend()};
+    const bool allowCue = trackExtSet.contains(u"cue"_s);
+
     QFileInfoList cueFiles;
-    for(const auto& entry : entries) {
-        if(entry.isFile() && entry.suffix().compare(u"cue"_s, Qt::CaseInsensitive) == 0
-           && trackExtensions.contains(u"cue"_s) && !m_exclusions.contains(entry.absoluteFilePath())) {
-            cueFiles.push_back(entry);
+    if(allowCue) {
+        for(const auto& entry : entries) {
+            if(entry.isFile() && entry.suffix().compare(u"cue"_s, Qt::CaseInsensitive) == 0
+               && !m_exclusions.contains(entry.absoluteFilePath())) {
+                cueFiles.push_back(entry);
+            }
         }
     }
 
@@ -175,14 +185,16 @@ bool LibraryFileEnumerator::processDirectory(const QString& path, const QStringL
         }
 
         const QString suffix = entry.suffix().toLower();
-        if(suffix == "cue"_L1 && trackExtensions.contains(u"cue"_s)) {
+        if(allowCue && suffix == "cue"_L1) {
             continue;
         }
 
-        if(trackExtensions.contains(suffix)) {
-            if(const auto cue = findMatchingCue(entry, cueFiles)) {
-                if(!emitTypedFile(cue.value(), EnumeratedFileType::Cue)) {
-                    return false;
+        if(trackExtSet.contains(suffix)) {
+            if(!cueFiles.empty()) {
+                if(const auto cue = findMatchingCue(entry, cueFiles)) {
+                    if(!emitTypedFile(cue.value(), EnumeratedFileType::Cue)) {
+                        return false;
+                    }
                 }
             }
 
@@ -192,7 +204,7 @@ bool LibraryFileEnumerator::processDirectory(const QString& path, const QStringL
             continue;
         }
 
-        if(playlistExtensions.contains(suffix)) {
+        if(playlistExtSet.contains(suffix)) {
             if(!emitTypedFile(entry, EnumeratedFileType::Playlist)) {
                 return false;
             }

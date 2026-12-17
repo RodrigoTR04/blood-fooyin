@@ -423,3 +423,24 @@ target_include_directories(
         ${CMAKE_CURRENT_SOURCE_DIR}/engine/decode
 )
 target_include_directories(fooyin_core SYSTEM PRIVATE ${FFMPEG_INCLUDE_DIRS})
+
+if(UNIX)
+    set_source_files_properties(
+        engine/audiobuffer.cpp
+        engine/audioconverter.cpp
+        engine/dsp/realfft.cpp
+        engine/dsp/replaygainprocessor.cpp
+        engine/pipeline/audiomixer.cpp
+        library/tracksort.cpp
+        scripting/scriptevaluator.cpp
+        scripting/scriptparser.cpp
+        scripting/scriptruntime.cpp
+        scripting/scriptscanner.cpp
+        scripting/trackqueryfilter.cpp
+        stringpool.cpp
+        track.cpp
+        PROPERTIES
+            COMPILE_OPTIONS $<$<CONFIG:Release>:-O3>
+            SKIP_PRECOMPILE_HEADERS ON
+    )
+endif()

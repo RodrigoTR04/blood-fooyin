@@ -30,6 +30,7 @@
 
 #include <mutex>
 #include <ranges>
+#include <thread>
 #include <vector>
 
 namespace Fooyin {
@@ -133,17 +134,73 @@ public:
             context.playlistData = &row;
         }
 
-        m_parser.withContext(context, [&]() {
-            for(const auto& item : items) {
-                if constexpr(std::is_same_v<Item, PlaylistTrack>) {
-                    row.playlistId = item.playlistId;
-                    row.entryId    = item.entryId;
-                    row.trackIndex = item.indexInPlaylist;
+        const auto evaluateEntries = [&](const ParsedScript& parsedSort) {
+            const size_t count     = items.size();
+            const size_t hwThreads = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), 8));
+
+            if(count >= 2048 && hwThreads > 1 && m_registry != nullptr) {
+                std::vector<QString> sortKeys(count);
+                const size_t chunkSize = (count + hwThreads - 1) / hwThreads;
+                std::vector<std::thread> workers;
+                workers.reserve(hwThreads);
+
+                for(size_t t = 0; t < hwThreads; ++t) {
+                    const size_t begin = t * chunkSize;
+                    if(begin >= count) {
+                        break;
+                    }
+                    const size_t end = std::min(begin + chunkSize, count);
+                    workers.emplace_back([&, begin, end]() {
+                        ScriptParser localParser{m_registry};
+                        ScriptContext localCtx;
+                        localCtx.libraries = &m_libraries;
+                        ScriptPlaylistData localRow;
+                        if constexpr(std::is_same_v<Item, PlaylistTrack>) {
+                            localCtx.playlistData = &localRow;
+                        }
+                        localParser.withContext(localCtx, [&]() {
+                            for(size_t i = begin; i < end; ++i) {
+                                const auto& item = items[i];
+                                if constexpr(std::is_same_v<Item, PlaylistTrack>) {
+                                    localRow.playlistId = item.playlistId;
+                                    localRow.entryId    = item.entryId;
+                                    localRow.trackIndex = item.indexInPlaylist;
+                                }
+                                const Track& track = extractor(item);
+                                sortKeys[i]        = localParser.evaluate(parsedSort, track);
+                            }
+                        });
+                    });
                 }
-                const Track& track = extractor(item);
-                entries.push_back({item, m_parser.evaluate(sort, track)});
+                for(auto& w : workers) {
+                    w.join();
+                }
+                for(size_t i = 0; i < count; ++i) {
+                    entries.push_back({items[i], std::move(sortKeys[i])});
+                }
+                return;
             }
-        });
+
+            m_parser.withContext(context, [&]() {
+                for(const auto& item : items) {
+                    if constexpr(std::is_same_v<Item, PlaylistTrack>) {
+                        row.playlistId = item.playlistId;
+                        row.entryId    = item.entryId;
+                        row.trackIndex = item.indexInPlaylist;
+                    }
+                    const Track& track = extractor(item);
+                    entries.push_back({item, m_parser.evaluate(parsedSort, track)});
+                }
+            });
+        };
+
+        if constexpr(std::is_same_v<std::remove_cvref_t<SortScript>, ParsedScript>) {
+            evaluateEntries(sort);
+        }
+        else {
+            const ParsedScript parsedSort = m_parser.parse(sort);
+            evaluateEntries(parsedSort);
+        }
 
         return entries;
     }
@@ -170,17 +227,73 @@ public:
             context.playlistData = &row;
         }
 
-        m_parser.withContext(context, [&]() {
-            for(auto& item : items) {
-                if constexpr(std::is_same_v<Item, PlaylistTrack>) {
-                    row.playlistId = item.playlistId;
-                    row.entryId    = item.entryId;
-                    row.trackIndex = item.indexInPlaylist;
+        const auto evaluateEntries = [&](const ParsedScript& parsedSort) {
+            const size_t count     = items.size();
+            const size_t hwThreads = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), 8));
+
+            if(count >= 2048 && hwThreads > 1 && m_registry != nullptr) {
+                std::vector<QString> sortKeys(count);
+                const size_t chunkSize = (count + hwThreads - 1) / hwThreads;
+                std::vector<std::thread> workers;
+                workers.reserve(hwThreads);
+
+                for(size_t t = 0; t < hwThreads; ++t) {
+                    const size_t begin = t * chunkSize;
+                    if(begin >= count) {
+                        break;
+                    }
+                    const size_t end = std::min(begin + chunkSize, count);
+                    workers.emplace_back([&, begin, end]() {
+                        ScriptParser localParser{m_registry};
+                        ScriptContext localCtx;
+                        localCtx.libraries = &m_libraries;
+                        ScriptPlaylistData localRow;
+                        if constexpr(std::is_same_v<Item, PlaylistTrack>) {
+                            localCtx.playlistData = &localRow;
+                        }
+                        localParser.withContext(localCtx, [&]() {
+                            for(size_t i = begin; i < end; ++i) {
+                                const auto& item = items[i];
+                                if constexpr(std::is_same_v<Item, PlaylistTrack>) {
+                                    localRow.playlistId = item.playlistId;
+                                    localRow.entryId    = item.entryId;
+                                    localRow.trackIndex = item.indexInPlaylist;
+                                }
+                                const Track& track = extractor(item);
+                                sortKeys[i]        = localParser.evaluate(parsedSort, track);
+                            }
+                        });
+                    });
                 }
-                const Track& track = extractor(item);
-                entries.push_back({std::move(item), m_parser.evaluate(sort, track)});
+                for(auto& w : workers) {
+                    w.join();
+                }
+                for(size_t i = 0; i < count; ++i) {
+                    entries.push_back({std::move(items[i]), std::move(sortKeys[i])});
+                }
+                return;
             }
-        });
+
+            m_parser.withContext(context, [&]() {
+                for(auto& item : items) {
+                    if constexpr(std::is_same_v<Item, PlaylistTrack>) {
+                        row.playlistId = item.playlistId;
+                        row.entryId    = item.entryId;
+                        row.trackIndex = item.indexInPlaylist;
+                    }
+                    const Track& track = extractor(item);
+                    entries.push_back({std::move(item), m_parser.evaluate(parsedSort, track)});
+                }
+            });
+        };
+
+        if constexpr(std::is_same_v<std::remove_cvref_t<SortScript>, ParsedScript>) {
+            evaluateEntries(sort);
+        }
+        else {
+            const ParsedScript parsedSort = m_parser.parse(sort);
+            evaluateEntries(parsedSort);
+        }
 
         return entries;
     }
@@ -249,21 +362,72 @@ private:
     template <typename Item>
     static void sortSortEntries(std::vector<SortEntry<Item>>& sortEntries, Qt::SortOrder order = Qt::AscendingOrder)
     {
-        StringCollator collator;
-        std::ranges::stable_sort(sortEntries, [order, &collator](const auto& lhs, const auto& rhs) {
-            const auto cmp = collator.compare(lhs.sortKey, rhs.sortKey);
-            if(cmp == 0) {
-                return false;
-            }
+        const size_t count = sortEntries.size();
+        if(count <= 1) {
+            return;
+        }
 
-            if(order == Qt::AscendingOrder) {
-                return cmp < 0;
+        struct KeyedIndex
+        {
+            std::string key;
+            size_t index;
+        };
+
+        std::vector<KeyedIndex> keyed;
+        keyed.resize(count);
+
+        const size_t hwThreads = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), 8));
+        if(count >= 2048 && hwThreads > 1) {
+            const size_t chunkSize = (count + hwThreads - 1) / hwThreads;
+            std::vector<std::thread> workers;
+            workers.reserve(hwThreads);
+            for(size_t t = 0; t < hwThreads; ++t) {
+                const size_t begin = t * chunkSize;
+                if(begin >= count) {
+                    break;
+                }
+                const size_t end = std::min(begin + chunkSize, count);
+                workers.emplace_back([&, begin, end]() {
+                    StringCollator localCollator;
+                    for(size_t i = begin; i < end; ++i) {
+                        localCollator.sortKey(sortEntries[i].sortKey, keyed[i].key);
+                        keyed[i].index = i;
+                    }
+                });
             }
-            return cmp > 0;
-        });
+            for(auto& w : workers) {
+                w.join();
+            }
+        }
+        else {
+            StringCollator collator;
+            for(size_t i = 0; i < count; ++i) {
+                collator.sortKey(sortEntries[i].sortKey, keyed[i].key);
+                keyed[i].index = i;
+            }
+        }
+
+        if(order == Qt::AscendingOrder) {
+            std::ranges::stable_sort(keyed, [](const KeyedIndex& lhs, const KeyedIndex& rhs) {
+                return lhs.key < rhs.key;
+            });
+        }
+        else {
+            std::ranges::stable_sort(keyed, [](const KeyedIndex& lhs, const KeyedIndex& rhs) {
+                return lhs.key > rhs.key;
+            });
+        }
+
+        std::vector<SortEntry<Item>> sorted;
+        sorted.reserve(count);
+        for(const auto& k : keyed) {
+            sorted.push_back(std::move(sortEntries[k.index]));
+        }
+        sortEntries = std::move(sorted);
     }
 
     ScriptParser m_parser;
+    ScriptRegistry* m_registry{nullptr};
     LibraryInfoMap m_libraries;
     std::mutex m_parserGuard;
 };

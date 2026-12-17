@@ -31,6 +31,7 @@
 #include <QScopedValueRollback>
 
 #include <optional>
+#include <thread>
 
 using namespace Qt::StringLiterals;
 
@@ -1788,10 +1789,18 @@ ScriptDependencies ScriptRuntime::dependencies(const ParsedScript& input)
 
 const BoundScript& ScriptRuntime::bind(const ParsedScript& input)
 {
+    if(input.cacheId != 0 && m_lastBoundScript != nullptr && m_lastBoundCacheId == input.cacheId
+       && m_lastBoundIsQuery == m_isQuery) {
+        return *m_lastBoundScript;
+    }
+
     BoundScriptCache& cache = m_isQuery ? m_boundQueryCache : m_boundScriptCache;
 
     if(input.cacheId != 0) {
         if(const BoundScript* cached = cache.find(input.cacheId); cached != nullptr) {
+            m_lastBoundCacheId = input.cacheId;
+            m_lastBoundIsQuery = m_isQuery;
+            m_lastBoundScript  = cached;
             return *cached;
         }
     }
@@ -1810,7 +1819,11 @@ const BoundScript& ScriptRuntime::bind(const ParsedScript& input)
     }
 
     cache.insert(input.cacheId, std::move(bound));
-    return *cache.find(input.cacheId);
+    const BoundScript* inserted = cache.find(input.cacheId);
+    m_lastBoundCacheId          = input.cacheId;
+    m_lastBoundIsQuery          = m_isQuery;
+    m_lastBoundScript           = inserted;
+    return *inserted;
 }
 
 QString ScriptRuntime::evaluate(const ParsedScript& input, const Track& track, const ScriptEvaluationOptions& options)
@@ -1850,7 +1863,15 @@ QString ScriptRuntime::evaluateImpl(const ParsedScript& input, const Tracks& tra
 
     reset();
 
+    static constexpr QChar UnitSep{u'\x1F'};
+    QString singleResult;
     const auto& expressions = bound.expressions;
+    if(expressions.size() > 1) {
+        singleResult.reserve(64);
+    }
+    bool hasSingleResult{false};
+    bool useListResult{false};
+
     for(const auto& expr : expressions) {
         const auto evalExpr = evalExpression(expr, tracks);
 
@@ -1858,7 +1879,26 @@ QString ScriptRuntime::evaluateImpl(const ParsedScript& input, const Tracks& tra
             continue;
         }
 
-        if(evalExpr.value.contains(QLatin1String{Constants::UnitSeparator})) {
+        if(!useListResult && !evalExpr.value.contains(UnitSep)) {
+            if(!hasSingleResult) {
+                singleResult    = evalExpr.value;
+                hasSingleResult = true;
+            }
+            else {
+                singleResult.append(evalExpr.value);
+            }
+            continue;
+        }
+
+        if(!useListResult) {
+            useListResult = true;
+            if(hasSingleResult) {
+                m_currentResult.push_back(std::move(singleResult));
+                singleResult.clear();
+            }
+        }
+
+        if(evalExpr.value.contains(UnitSep)) {
             const QStringList evalList = evalStringList(evalExpr, m_currentResult);
             if(!evalList.empty()) {
                 m_currentResult = evalList;
@@ -1876,6 +1916,10 @@ QString ScriptRuntime::evaluateImpl(const ParsedScript& input, const Tracks& tra
         }
     }
 
+    if(!useListResult) {
+        return singleResult;
+    }
+
     QString result;
     if(m_currentResult.size() == 1) {
         // Calling join on a QStringList with a single empty string will return a null QString, so return the first
@@ -1883,7 +1927,7 @@ QString ScriptRuntime::evaluateImpl(const ParsedScript& input, const Tracks& tra
         result = m_currentResult.constFirst();
     }
     else if(m_currentResult.size() > 1) {
-        result = m_currentResult.join(QLatin1StringView{Constants::UnitSeparator});
+        result = m_currentResult.join(UnitSep);
     }
     return result;
 }
@@ -1933,6 +1977,107 @@ TrackListType ScriptRuntime::evaluateQuery(const ParsedScript& input, const Trac
         }
     };
 
+    struct PreparedSearch
+    {
+        QString foldedSearch;
+        QStringList terms;
+        QStringList queryWords;
+        ScriptSearchMode mode{ScriptSearchMode::MatchAnywhere};
+        bool phraseMatch{false};
+        bool isEmpty{true};
+
+        static PreparedSearch prepare(const QString& search, ScriptSearchMode searchMode, bool isPhrase)
+        {
+            PreparedSearch p;
+            p.mode        = searchMode;
+            p.phraseMatch = isPhrase;
+            p.isEmpty     = search.isEmpty();
+            if(p.isEmpty) {
+                return p;
+            }
+            p.foldedSearch = Utils::foldForSearch(search);
+            if(!isPhrase) {
+                if(searchMode == ScriptSearchMode::MatchWordBeginnings) {
+                    QString word;
+                    for(const QChar& ch : p.foldedSearch) {
+                        if(ch.isLetterOrNumber()) {
+                            word.append(ch);
+                        }
+                        else if(!word.isEmpty()) {
+                            p.queryWords.push_back(word);
+                            word.clear();
+                        }
+                    }
+                    if(!word.isEmpty()) {
+                        p.queryWords.push_back(word);
+                    }
+                }
+                else {
+                    p.terms = p.foldedSearch.split(u' ', Qt::SkipEmptyParts);
+                }
+            }
+            return p;
+        }
+
+        [[nodiscard]] bool matches(const QString& text) const
+        {
+            if(isEmpty) {
+                return true;
+            }
+            const QString foldedText = Utils::foldForSearch(text);
+            if(phraseMatch) {
+                return foldedText.contains(foldedSearch);
+            }
+            if(mode == ScriptSearchMode::MatchWordBeginnings) {
+                if(queryWords.empty()) {
+                    return false;
+                }
+                const QChar* data    = foldedText.constData();
+                const qsizetype size = foldedText.size();
+                for(const QString& queryWord : queryWords) {
+                    const qsizetype qLen = queryWord.size();
+                    bool found           = false;
+                    qsizetype i          = 0;
+                    while(i < size) {
+                        while(i < size && !data[i].isLetterOrNumber()) {
+                            ++i;
+                        }
+                        const qsizetype wordStart = i;
+                        while(i < size && data[i].isLetterOrNumber()) {
+                            ++i;
+                        }
+                        if((i - wordStart) >= qLen && QStringView{data + wordStart, qLen} == QStringView{queryWord}) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if(!found) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            return std::ranges::all_of(terms, [&foldedText](const QString& term) { return foldedText.contains(term); });
+        }
+    };
+
+    const auto evalSearchText = [&](const auto& item) -> QString {
+        const Track& track = [&]() -> const Track& {
+            if constexpr(std::is_same_v<TrackListType, PlaylistTrackList>) {
+                return item.track;
+            }
+            else {
+                return item;
+            }
+        }();
+        applyItemContext(item);
+        const bool wasQueryEval = m_isQuery;
+        m_isQuery               = false;
+        const QString text      = evaluate(searchScript, track);
+        m_isQuery               = wasQueryEval;
+        return text;
+    };
+
     const auto literalMatches = [&](const auto& item, const QString& search, bool phraseMatch) {
         const Track& track = [&]() -> const Track& {
             if constexpr(std::is_same_v<TrackListType, PlaylistTrackList>) {
@@ -1950,30 +2095,106 @@ TrackListType ScriptRuntime::evaluateQuery(const ParsedScript& input, const Trac
             return false;
         }
 
-        applyItemContext(item);
-
-        const bool wasQueryEval = m_isQuery;
-        m_isQuery               = false;
-        const QString text      = m_evaluator.withContext(queryContext, [&] { return evaluate(searchScript, track); });
-        m_isQuery               = wasQueryEval;
+        const QString text = m_evaluator.withContext(queryContext, [&] { return evalSearchText(item); });
         return TrackQueryFilter::matchesSearch(text, search, options.mode, phraseMatch);
     };
 
+    bool handledSingle{false};
     if(bound.expressions.size() == 1) {
         const auto& firstExpr = bound.expressions.front();
         if(firstExpr.type == Expr::Literal || firstExpr.type == Expr::QuotedLiteral) {
+            handledSingle = true;
             // Simple search query - just match all terms in metadata/filepath
-            const auto& search = std::get<QString>(firstExpr.value);
-            filteredTracks     = Utils::filter(tracks, [&literalMatches, &search, &firstExpr](const auto& track) {
-                return literalMatches(track, search, firstExpr.type == Expr::QuotedLiteral);
-            });
+            const auto& search     = std::get<QString>(firstExpr.value);
+            const bool phraseMatch = (firstExpr.type == Expr::QuotedLiteral);
+
+            if(useSearchScript) {
+                if(searchScript.isValid()) {
+                    const PreparedSearch prepared = PreparedSearch::prepare(search, options.mode, phraseMatch);
+                    const size_t count            = tracks.size();
+                    const size_t hwThreads
+                        = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), 8));
+
+                    if(count >= 4096 && hwThreads > 1 && !updateContext) {
+                        const size_t chunkSize = (count + hwThreads - 1) / hwThreads;
+                        std::vector<TrackListType> localResults(hwThreads);
+                        std::vector<std::thread> workers;
+                        workers.reserve(hwThreads);
+
+                        for(size_t t = 0; t < hwThreads; ++t) {
+                            const size_t begin = t * chunkSize;
+                            if(begin >= count) {
+                                break;
+                            }
+                            const size_t end = std::min(begin + chunkSize, count);
+                            workers.emplace_back([&, t, begin, end]() {
+                                ScriptRuntime localRuntime{m_registry};
+                                ScriptPlaylistData localRow;
+                                if(context.playlistData) {
+                                    localRow = *context.playlistData;
+                                }
+                                ScriptContext localCtx{context};
+                                if constexpr(std::is_same_v<TrackListType, PlaylistTrackList>) {
+                                    localCtx.playlistData = &localRow;
+                                }
+                                auto& out = localResults[t];
+                                localRuntime.withContext(localCtx, [&] {
+                                    for(size_t i = begin; i < end; ++i) {
+                                        const auto& item = tracks[i];
+                                        const Track& track = [&]() -> const Track& {
+                                            if constexpr(std::is_same_v<TrackListType, PlaylistTrackList>) {
+                                                localRow.playlistId = item.playlistId;
+                                                localRow.entryId    = item.entryId;
+                                                localRow.trackIndex = item.indexInPlaylist;
+                                                return item.track;
+                                            }
+                                            else {
+                                                return item;
+                                            }
+                                        }();
+                                        if(prepared.matches(localRuntime.evaluate(searchScript, track))) {
+                                            out.emplace_back(item);
+                                        }
+                                    }
+                                });
+                            });
+                        }
+
+                        size_t totalMatched = 0;
+                        for(size_t t = 0; t < workers.size(); ++t) {
+                            workers[t].join();
+                            totalMatched += localResults[t].size();
+                        }
+                        filteredTracks.reserve(totalMatched);
+                        for(size_t t = 0; t < workers.size(); ++t) {
+                            filteredTracks.insert(filteredTracks.end(),
+                                                  std::make_move_iterator(localResults[t].begin()),
+                                                  std::make_move_iterator(localResults[t].end()));
+                        }
+                    }
+                    else {
+                        m_evaluator.withContext(queryContext, [&] {
+                            for(const auto& track : tracks) {
+                                if(prepared.matches(evalSearchText(track))) {
+                                    filteredTracks.emplace_back(track);
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+            else {
+                filteredTracks = Utils::filter(tracks, [&literalMatches, &search, phraseMatch](const auto& track) {
+                    return literalMatches(track, search, phraseMatch);
+                });
+            }
         }
         else if(!Expr::isQueryExpression(firstExpr.type)) {
             return {};
         }
     }
 
-    if(filteredTracks.empty()) {
+    if(!handledSingle) {
         for(const auto& track : tracks) {
             const bool matches = std::ranges::all_of(bound.expressions, [&](const auto& expr) {
                 if(expr.type == Expr::Literal || expr.type == Expr::QuotedLiteral) {
@@ -2201,12 +2422,18 @@ Expression ScriptRuntime::checkOperator(const Expression& expr)
 
 void ScriptRuntime::reset()
 {
-    m_currentResult.clear();
+    if(!m_currentResult.empty()) {
+        m_currentResult.clear();
+    }
     m_filteredCount = 0;
     m_limit         = 0;
-    m_sortScript.clear();
+    if(!m_sortScript.isEmpty()) {
+        m_sortScript.clear();
+    }
     m_sortOrder = Qt::AscendingOrder;
-    m_variables.clear();
+    if(!m_variables.empty()) {
+        m_variables.clear();
+    }
 }
 
 int ScriptRuntime::cacheLimit() const
@@ -2220,6 +2447,8 @@ void ScriptRuntime::setCacheLimit(int limit)
     m_queryCache.setLimit(limit);
     m_boundScriptCache.setLimit(limit);
     m_boundQueryCache.setLimit(limit);
+    m_lastBoundCacheId = 0;
+    m_lastBoundScript  = nullptr;
 }
 
 void ScriptRuntime::clearCache()
@@ -2228,6 +2457,8 @@ void ScriptRuntime::clearCache()
     m_queryCache.clear();
     m_boundScriptCache.clear();
     m_boundQueryCache.clear();
+    m_lastBoundCacheId = 0;
+    m_lastBoundScript  = nullptr;
 }
 
 void ScriptRuntime::setQueryMode(bool isQuery)

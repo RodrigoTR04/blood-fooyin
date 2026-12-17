@@ -21,8 +21,11 @@
 
 #include "fyutils_export.h"
 
+#include <QByteArray>
 #include <QSortFilterProxyModel>
 #include <QString>
+
+#include <string>
 
 namespace Fooyin {
 class StringCollatorPrivate;
@@ -40,6 +43,8 @@ public:
     void setNumericMode(bool enabled);
 
     [[nodiscard]] int compare(QStringView s1, QStringView s2) const;
+    [[nodiscard]] QByteArray sortKey(QStringView s) const;
+    void sortKey(QStringView s, std::string& out) const;
 
 private:
     std::unique_ptr<StringCollatorPrivate> p;

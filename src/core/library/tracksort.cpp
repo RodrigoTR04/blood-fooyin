@@ -33,6 +33,7 @@ TrackSorter::TrackSorter(LibraryInfoMap libraries)
 
 TrackSorter::TrackSorter(LibraryInfoMap libraries, ScriptRegistry* registry)
     : m_parser{registry}
+    , m_registry{registry}
     , m_libraries{std::move(libraries)}
 { }
 

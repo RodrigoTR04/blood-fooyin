@@ -40,6 +40,7 @@
 #include <QUrl>
 
 #include <optional>
+#include <unordered_map>
 
 Q_DECLARE_LOGGING_CATEGORY(LIB_SCANNER)
 
@@ -411,17 +412,25 @@ TrackList LibraryTrackResolver::refreshExternalTracks(const TrackList& tracks)
         cueTracks, false, m_reloadOptions, [this]() { return m_state->mayRun(); },
         [this](int /*count*/, const QString& source) { m_state->reportProgress(source); });
 
-    for(const Track& track : cueResult.updatedTracks) {
-        if(!m_state->mayRun()) {
-            break;
+    if(!cueResult.updatedTracks.empty()) {
+        std::unordered_map<int, size_t> refreshedById;
+        refreshedById.reserve(refreshedTracks.size());
+        for(size_t i = 0; i < refreshedTracks.size(); ++i) {
+            refreshedById.emplace(refreshedTracks[i].id(), i);
         }
-        if(!track.metadataWasRead()) {
-            continue;
-        }
-        if(const auto it = std::ranges::find(refreshedTracks, track.id(), &Track::id); it != refreshedTracks.end()) {
-            *it = track;
-            m_writer->updateTrack(track);
-            m_flushWrites();
+
+        for(const Track& track : cueResult.updatedTracks) {
+            if(!m_state->mayRun()) {
+                break;
+            }
+            if(!track.metadataWasRead()) {
+                continue;
+            }
+            if(const auto it = refreshedById.find(track.id()); it != refreshedById.end()) {
+                refreshedTracks[it->second] = track;
+                m_writer->updateTrack(track);
+                m_flushWrites();
+            }
         }
     }
 

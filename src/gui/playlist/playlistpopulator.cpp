@@ -111,6 +111,7 @@ public:
     using ContainerKeyMap = std::unordered_map<UId, ContainerState, UId::UIdHash>;
 
     ContainerKeyMap m_headers;
+    std::vector<UId> m_dirtyHeaders;
     PlaylistTrackList m_tracks;
     qsizetype m_nextTrack{0};
 };
@@ -124,6 +125,7 @@ void PlaylistPopulatorPrivate::resetState()
 {
     m_data.clear();
     m_headers.clear();
+    m_dirtyHeaders.clear();
     m_trackDepth = 0;
     m_prevBaseSubheaderKey.clear();
     m_prevSubheaderKey.clear();
@@ -298,9 +300,12 @@ void PlaylistPopulatorPrivate::clearBatchData()
     m_data.row = -1;
     m_data.indexNodes.clear();
 
-    for(auto& state : m_headers | std::views::values) {
-        state.emitted = true;
+    for(const UId& key : m_dirtyHeaders) {
+        if(const auto it = m_headers.find(key); it != m_headers.end()) {
+            it->second.emitted = true;
+        }
     }
+    m_dirtyHeaders.clear();
 }
 
 void PlaylistPopulatorPrivate::updateContainerText(PlaylistContainerItem& container, PlaylistItem::ItemType type,
@@ -338,10 +343,12 @@ void PlaylistPopulatorPrivate::updateContainerText(PlaylistContainerItem& contai
 
 void PlaylistPopulatorPrivate::updateContainers()
 {
-    for(auto& state : m_headers | std::views::values) {
-        if(!state.dirty) {
+    for(const UId& key : m_dirtyHeaders) {
+        const auto headerIt = m_headers.find(key);
+        if(headerIt == m_headers.end() || !headerIt->second.dirty) {
             continue;
         }
+        auto& state = headerIt->second;
         if(auto itemIt = m_data.items.find(state.itemKey); itemIt != m_data.items.end()) {
             auto& item      = itemIt->second;
             auto& container = std::get<PlaylistContainerItem>(item.data());
@@ -390,7 +397,10 @@ void PlaylistPopulatorPrivate::iterateHeader(const Track& track, PlaylistItem*& 
 
     auto& headerState = m_headers.at(key);
     headerState.tracks.emplace_back(track);
-    headerState.dirty = true;
+    if(!headerState.dirty) {
+        headerState.dirty = true;
+        m_dirtyHeaders.push_back(key);
+    }
     m_data.trackParents[track.id()].push_back(key);
 
     auto* headerItem = &m_data.items.at(key);
@@ -447,7 +457,10 @@ void PlaylistPopulatorPrivate::iterateSubheaders(const Track& track, PlaylistIte
         }
         auto& subheaderState = m_headers.at(key);
         subheaderState.tracks.emplace_back(track);
-        subheaderState.dirty = true;
+        if(!subheaderState.dirty) {
+            subheaderState.dirty = true;
+            m_dirtyHeaders.push_back(key);
+        }
         m_data.trackParents[track.id()].push_back(key);
 
         auto* subheaderItem = &m_data.items.at(key);

@@ -20,13 +20,44 @@
 #include <utils/stringcollator.h>
 
 #include <unicode/ucol.h>
+#include <unicode/uvernum.h>
 
 #include <QLocale>
 #include <QLoggingCategory>
 
+#include <mutex>
+#include <string>
+#include <unordered_map>
+
 Q_LOGGING_CATEGORY(COLLATOR, "fy.collator")
 
 using namespace Qt::StringLiterals;
+
+namespace {
+UCollator* cloneBaseCollator(const QByteArray& localeName, UErrorCode* status)
+{
+    static std::mutex cacheMutex;
+    static std::unordered_map<std::string, UCollator*> baseCollators;
+
+    const std::string key{localeName.constData(), static_cast<size_t>(localeName.size())};
+
+    const std::scoped_lock lock{cacheMutex};
+    auto it = baseCollators.find(key);
+    if(it == baseCollators.end()) {
+        UCollator* base = ucol_open(key.c_str(), status);
+        if(U_FAILURE(*status) || !base) {
+            return nullptr;
+        }
+        it = baseCollators.emplace(key, base).first;
+    }
+
+#if U_ICU_VERSION_MAJOR_NUM >= 71
+    return ucol_clone(it->second, status);
+#else
+    return ucol_safeClone(it->second, nullptr, nullptr, status);
+#endif
+}
+} // namespace
 
 namespace Fooyin {
 class StringCollatorPrivate
@@ -37,13 +68,14 @@ public:
         cleanup();
 
         if(m_locale.language() == QLocale::C) {
+            m_dirty = false;
             return;
         }
 
         UErrorCode status     = U_ZERO_ERROR;
         const QByteArray name = m_locale.bcp47Name().replace('-'_L1, '_'_L1).toLatin1();
 
-        m_collator = ucol_open(name.constData(), &status);
+        m_collator = cloneBaseCollator(name, &status);
 
         if(U_FAILURE(status)) {
             qCWarning(COLLATOR) << "Could not create collator: " << status;
@@ -136,6 +168,10 @@ int StringCollator::compare(QStringView s1, QStringView s2) const
         return 1;
     }
 
+    if(s1 == s2) {
+        return 0;
+    }
+
     if(p->m_dirty) {
         p->init();
     }
@@ -147,6 +183,56 @@ int StringCollator::compare(QStringView s1, QStringView s2) const
 
     return ucol_strcoll(p->m_collator, reinterpret_cast<const UChar*>(s1.data()), s1.size(),
                         reinterpret_cast<const UChar*>(s2.data()), s2.size());
+}
+
+QByteArray StringCollator::sortKey(QStringView s) const
+{
+    std::string key;
+    sortKey(s, key);
+    return QByteArray{key.data(), static_cast<qsizetype>(key.size())};
+}
+
+void StringCollator::sortKey(QStringView s, std::string& out) const
+{
+    if(s.isEmpty()) {
+        out.clear();
+        return;
+    }
+
+    if(p->m_dirty) {
+        p->init();
+    }
+
+    if(!p->m_collator) {
+        out.resize(static_cast<size_t>(s.size()) * 2);
+        const bool foldCase = p->m_caseSensitivity == Qt::CaseInsensitive;
+        for(qsizetype i = 0; i < s.size(); ++i) {
+            const QChar ch       = foldCase ? s.at(i).toCaseFolded() : s.at(i);
+            const uint16_t code  = ch.unicode();
+            out[static_cast<size_t>(i) * 2]     = static_cast<char>(code >> 8);
+            out[static_cast<size_t>(i) * 2 + 1] = static_cast<char>(code & 0xFF);
+        }
+        return;
+    }
+
+    uint8_t stackBuf[256];
+    const auto* src    = reinterpret_cast<const UChar*>(s.data());
+    const auto srcLen  = static_cast<int32_t>(s.size());
+    const int32_t len  = ucol_getSortKey(p->m_collator, src, srcLen, stackBuf, static_cast<int32_t>(sizeof(stackBuf)));
+
+    if(len <= 0) {
+        out.clear();
+        return;
+    }
+
+    if(len <= static_cast<int32_t>(sizeof(stackBuf))) {
+        out.assign(reinterpret_cast<const char*>(stackBuf), static_cast<size_t>(len - 1));
+        return;
+    }
+
+    out.resize(static_cast<size_t>(len));
+    ucol_getSortKey(p->m_collator, src, srcLen, reinterpret_cast<uint8_t*>(out.data()), len);
+    out.resize(static_cast<size_t>(len - 1));
 }
 
 StringSortProxyModel::StringSortProxyModel(QObject* parent)

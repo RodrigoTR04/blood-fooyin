@@ -303,18 +303,50 @@ void LibraryTreePopulatorPrivate::iterateTrack(const Track& track)
         const bool pairSortItems      = identityItems.size() == sortItems.size();
 
         for(int level{0}; const auto& identityItem : identityItems) {
-            const auto identityRichTitle = trimRichText(m_formatter.evaluate(identityItem));
-            const QString groupingTitle  = identityText(identityRichTitle);
-            const auto key               = nodeKey(parent->key(), groupingTitle);
-            const auto richTitle         = m_currentGrouping.groupingScript.isEmpty()
-                                             ? identityRichTitle
-                                             : trimRichText(m_formatter.evaluate(displayItems.value(level)));
-            const QString title          = identityText(richTitle);
-            const QString sortTitle      = pairSortItems
-                                             ? identityText(trimRichText(m_formatter.evaluate(sortItems.value(level))))
-                                             : groupingTitle;
-            auto* node = getOrInsertItem(key, parent, title, richTitle, sortTitle.isEmpty() ? groupingTitle : sortTitle,
-                                         level);
+            const bool identityIsPlain = !identityItem.contains(u'<') && !identityItem.contains(u'\\')
+                                      && !identityItem.contains(Constants::PlayingIconMarker);
+
+            RichText identityRichTitle;
+            QString groupingTitle;
+            if(identityIsPlain) {
+                groupingTitle = identityItem.trimmed();
+            }
+            else {
+                identityRichTitle = trimRichText(m_formatter.evaluate(identityItem));
+                groupingTitle     = identityText(identityRichTitle);
+            }
+
+            const auto key = nodeKey(parent->key(), groupingTitle);
+            LibraryTreeItem* node{nullptr};
+
+            if(const auto existingIt = m_items.find(key); existingIt != m_items.end()) {
+                node = &existingIt->second;
+                m_touchedItems.insert(key);
+                m_childKeys[parent->key()].insert(key);
+                if(node->sortTitle().isEmpty()) {
+                    const QString sortTitle
+                        = pairSortItems ? identityText(trimRichText(m_formatter.evaluate(sortItems.value(level))))
+                                        : groupingTitle;
+                    if(!sortTitle.isEmpty()) {
+                        node->setSortTitle(sortTitle);
+                    }
+                }
+            }
+            else {
+                if(identityIsPlain && m_currentGrouping.groupingScript.isEmpty()) {
+                    identityRichTitle = trimRichText(m_formatter.evaluate(identityItem));
+                }
+                const auto richTitle = m_currentGrouping.groupingScript.isEmpty()
+                                         ? identityRichTitle
+                                         : trimRichText(m_formatter.evaluate(displayItems.value(level)));
+                const QString title  = identityText(richTitle);
+                const QString sortTitle
+                    = pairSortItems ? identityText(trimRichText(m_formatter.evaluate(sortItems.value(level))))
+                                    : groupingTitle;
+                node = getOrInsertItem(key, parent, title, richTitle, sortTitle.isEmpty() ? groupingTitle : sortTitle,
+                                       level);
+            }
+
             if(node->tracks().empty()) {
                 setNodeScriptSource(*node, track, displayIndex, displayItems);
             }
@@ -324,13 +356,13 @@ void LibraryTreePopulatorPrivate::iterateTrack(const Track& track)
             node->addTrack(track);
 
             if(m_populationMode == LibraryTreePopulator::PopulationMode::Incremental) {
-                auto [batchNode, inserted] = m_data.items.try_emplace(key, LibraryTreeItem{title, nullptr, level});
+                auto [batchNode, inserted] = m_data.items.try_emplace(key, LibraryTreeItem{node->title(), nullptr, level});
                 if(inserted) {
                     batchNode->second.setKey(key);
                     batchNode->second.setPending(true);
                     setNodeScriptSource(batchNode->second, track, displayIndex, displayItems);
-                    batchNode->second.setRichTitle(richTitle);
-                    batchNode->second.setSortTitle(sortTitle.isEmpty() ? groupingTitle : sortTitle);
+                    batchNode->second.setRichTitle(node->richTitle());
+                    batchNode->second.setSortTitle(node->sortTitle());
                 }
                 batchNode->second.addTrack(track);
             }

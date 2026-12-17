@@ -262,6 +262,59 @@ QString decodeTextWithDetection(const QByteArray& content, const DetectEncodingO
 
 QString foldForSearch(QStringView text)
 {
+    if(text.isEmpty()) {
+        return {};
+    }
+
+    const QChar* data    = text.data();
+    const qsizetype size = text.size();
+
+    // Fast path for ASCII and Latin-1 Supplement (excluding 0xB5 'µ' and 0xDF 'ß' which have multi/non-Latin1 folds)
+    bool fastPath    = true;
+    bool needsChange = false;
+
+    for(qsizetype i = 0; i < size; ++i) {
+        const char16_t ch = data[i].unicode();
+        if(ch >= 0x100 || ch == 0xB5 || ch == 0xDF) {
+            fastPath = false;
+            break;
+        }
+        if((ch >= u'A' && ch <= u'Z') || ch >= 0xC0) {
+            needsChange = true;
+        }
+    }
+
+    if(fastPath) {
+        if(!needsChange) {
+            return text.toString();
+        }
+        // Maps 0xC0..0xFF to their NFD-mark-stripped, case-folded code unit
+        static constexpr char16_t Latin1Fold[64] = {
+            // 0xC0..0xCF: À Á Â Ã Ä Å Æ Ç È É Ê Ë Ì Í Î Ï
+            u'a', u'a', u'a', u'a', u'a', u'a', 0x00E6, u'c', u'e', u'e', u'e', u'e', u'i', u'i', u'i', u'i',
+            // 0xD0..0xDF: Ð Ñ Ò Ó Ô Õ Ö × Ø Ù Ú Û Ü Ý Þ ß (0xDF handled by fallback)
+            0x00F0, u'n', u'o', u'o', u'o', u'o', u'o', 0x00D7, 0x00F8, u'u', u'u', u'u', u'u', u'y', 0x00FE, 0x00DF,
+            // 0xE0..0xEF: à á â ã ä å æ ç è é ê ë ì í î ï
+            u'a', u'a', u'a', u'a', u'a', u'a', 0x00E6, u'c', u'e', u'e', u'e', u'e', u'i', u'i', u'i', u'i',
+            // 0xF0..0xFF: ð ñ ò ó ô õ ö ÷ ø ù ú û ü ý þ ÿ
+            0x00F0, u'n', u'o', u'o', u'o', u'o', u'o', 0x00F7, 0x00F8, u'u', u'u', u'u', u'u', u'y', 0x00FE, u'y',
+        };
+
+        QString folded(size, Qt::Uninitialized);
+        QChar* out = folded.data();
+        for(qsizetype i = 0; i < size; ++i) {
+            char16_t ch = data[i].unicode();
+            if(ch >= u'A' && ch <= u'Z') {
+                ch = static_cast<char16_t>(ch + 32);
+            }
+            else if(ch >= 0xC0) {
+                ch = Latin1Fold[ch - 0xC0];
+            }
+            out[i] = QChar{ch};
+        }
+        return folded;
+    }
+
     const QString normalised = text.toString().normalized(QString::NormalizationForm_D);
 
     QString folded;

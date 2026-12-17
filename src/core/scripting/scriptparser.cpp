@@ -89,7 +89,8 @@ ScriptDependencies ScriptParser::dependencies(const ParsedScript& input)
 
 QString ScriptParser::evaluate(const QString& input)
 {
-    return evaluate(input, Track{});
+    static const Track emptyTrack;
+    return evaluate(input, emptyTrack);
 }
 
 QString ScriptParser::evaluate(const ParsedScript& input)
@@ -98,7 +99,8 @@ QString ScriptParser::evaluate(const ParsedScript& input)
         return {};
     }
 
-    return evaluate(input, Track{});
+    static const Track emptyTrack;
+    return evaluate(input, emptyTrack);
 }
 
 QString ScriptParser::evaluate(const QString& input, const ScriptContext& context)

@@ -37,7 +37,8 @@
 
 #include <QDateTime>
 #include <QDir>
-#include <QRegularExpression>
+
+#include <optional>
 
 using namespace Qt::StringLiterals;
 
@@ -131,8 +132,8 @@ void applyOutputPolicy(const ScriptEvaluationOptions& options, ScriptResult& res
     result.value = escapeRichText(&options, result.value);
 
     if(replacePathSeparators && !result.value.isEmpty()) {
-        static const QRegularExpression regex{uR"([/\\])"_s};
-        result.value.replace(regex, "-"_L1);
+        result.value.replace(u'/', u'-');
+        result.value.replace(u'\\', u'-');
     }
 }
 
@@ -152,6 +153,10 @@ bool preservesPathSeparators(const VariableKind kind)
 
 void applyVariableOutputPolicy(const ScriptEvaluationOptions& options, const VariableKind kind, ScriptResult& result)
 {
+    if(!options.escapeRichText && !options.replacePathSeparators) {
+        return;
+    }
+
     if(preservesPathSeparators(kind)) {
         result.value = escapeRichText(&options, result.value);
         return;
@@ -473,38 +478,69 @@ ScriptEvaluator::ScriptEvaluator(ScriptRegistry* registry)
 
 ScriptEvaluator::~ScriptEvaluator() = default;
 
+constexpr bool needsDescriptorLookup(VariableKind kind)
+{
+    switch(kind) {
+        case VariableKind::Generic:
+        case VariableKind::IsLiveStream:
+        case VariableKind::IsQueueCurrent:
+        case VariableKind::QueueIndex:
+        case VariableKind::QueueMode:
+        case VariableKind::QueueIndexes:
+        case VariableKind::QueueTotal:
+        case VariableKind::IsQueueUpcoming:
+        case VariableKind::IsQueuePlayed:
+        case VariableKind::ListIndex:
+        case VariableKind::Depth:
+        case VariableKind::PlayingIcon:
+        case VariableKind::FrontCover:
+        case VariableKind::BackCover:
+        case VariableKind::ArtistPicture:
+            return true;
+        default:
+            return false;
+    }
+}
+
 ScriptResult ScriptEvaluator::value(VariableKind kind, const QString& var, const ScriptSubject& subject) const
 {
-    const auto* playlist   = subject.playlist ? subject.playlist : currentContext().playlist;
-    const auto* descriptor = m_registry->variableDescriptor(var);
-    if(descriptor && descriptor->contextual) {
-        for(const auto& value : currentContext().values) {
-            if(value.name.compare(descriptor->name, Qt::CaseInsensitive) == 0) {
-                if(value.track.isValid() && (!subject.track || !subject.track->sameIdentityAs(value.track))) {
-                    return {};
+    const auto* playlist = subject.playlist ? subject.playlist : currentContext().playlist;
+
+    if(needsDescriptorLookup(kind)) {
+        if(const auto* descriptor = m_registry->variableDescriptor(var)) {
+            if(descriptor->contextual) {
+                for(const auto& value : currentContext().values) {
+                    if(value.name.compare(descriptor->name, Qt::CaseInsensitive) == 0) {
+                        if(value.track.isValid() && (!subject.track || !subject.track->sameIdentityAs(value.track))) {
+                            return {};
+                        }
+                        if(descriptor->playbackScoped && !playbackValueAvailableForTrack(value.track)) {
+                            return {};
+                        }
+                        auto result{value.result};
+                        applyVariableOutputPolicy(options, kind, result);
+                        return result;
+                    }
                 }
-                if(descriptor->playbackScoped && !playbackValueAvailableForTrack(value.track)) {
-                    return {};
-                }
-                auto result{value.result};
+                return {};
+            }
+
+            if(descriptor->invoker) {
+                const auto context = makeContext(currentContext(), subject.track, subject.tracks, playlist);
+                auto result        = descriptor->invoker(context, var);
                 applyVariableOutputPolicy(options, kind, result);
                 return result;
             }
         }
-        return {};
     }
 
-    if(const auto* invoker = m_registry->variableInvoker(var)) {
-        const auto context = makeContext(currentContext(), subject.track, subject.tracks, playlist);
-        auto result        = (*invoker)(context, var);
-        applyVariableOutputPolicy(options, kind, result);
-        return result;
-    }
-    for(const auto& value : currentContext().values) {
-        if(value.name.compare(var, Qt::CaseInsensitive) == 0) {
-            auto result = value.result;
-            applyVariableOutputPolicy(options, kind, result);
-            return result;
+    if(!currentContext().values.empty()) {
+        for(const auto& value : currentContext().values) {
+            if(value.name.compare(var, Qt::CaseInsensitive) == 0) {
+                auto result = value.result;
+                applyVariableOutputPolicy(options, kind, result);
+                return result;
+            }
         }
     }
     if(kind == VariableKind::PlaylistName) {
@@ -547,7 +583,7 @@ ScriptResult ScriptEvaluator::function(ScriptFunctionId functionId, const QStrin
         return {};
     }
 
-    Track playlistTrack;
+    std::optional<Track> playlistTrack;
     const Track* track       = subject.track;
     const TrackList* tracks  = subject.tracks ? subject.tracks : currentContext().tracks;
     const Playlist* playlist = subject.playlist ? subject.playlist : currentContext().playlist;
@@ -559,9 +595,9 @@ ScriptResult ScriptEvaluator::function(ScriptFunctionId functionId, const QStrin
         tracks = subject.tracks;
     }
     else if(track == nullptr && subject.playlist != nullptr) {
-        playlistTrack = subject.playlist->currentTrack();
-        if(playlistTrack.isValid()) {
-            track = &playlistTrack;
+        playlistTrack.emplace(subject.playlist->currentTrack());
+        if(playlistTrack->isValid()) {
+            track = &(*playlistTrack);
         }
 
         playlist = subject.playlist;
