@@ -23,6 +23,7 @@
 #include <core/trackmetadatastore.h>
 
 #include <QDataStream>
+#include <QFileInfo>
 #include <QIODevice>
 
 #include <gtest/gtest.h>
@@ -76,6 +77,35 @@ TEST(TrackTest, PreservesNativeFilenameSemantics)
     EXPECT_EQ(backslashSuffix.filename(), u"Artist"_s);
     EXPECT_EQ(backslashSuffix.extension(), uR"(flac\song)"_s);
 #endif
+}
+
+TEST(TrackTest, MatchesNativePathParsingForLocalAndArchiveEntries)
+{
+    // Compare the fast parser with Qt's path rules across boundary cases.
+    const QStringList names{QString{},
+                            u"plain"_s,
+                            u".hidden"_s,
+                            u".album.flac"_s,
+                            u"song."_s,
+                            u"song..FLAC"_s,
+                            u"."_s,
+                            u".."_s,
+                            u"dir.with.dots/song"_s,
+                            u"dir/song.flac/"_s,
+                            uR"(artist\song.FLAC)"_s,
+                            uR"(artist.flac\song)"_s,
+                            u"音楽/曲.FLAC"_s};
+    const QString archive = u"/music/archive.zip"_s;
+    for(const QString& name : names) {
+        const QString path   = u"/music/"_s + name;
+        const QString packed = u"unpack://zip|%1|file://%2!%3"_s.arg(archive.size()).arg(archive, name);
+        const Track local{path};
+        const Track entry{packed};
+        EXPECT_EQ(local.filename(), QFileInfo{path}.completeBaseName()) << path.toStdString();
+        EXPECT_EQ(local.extension(), QFileInfo{path}.suffix().toLower()) << path.toStdString();
+        EXPECT_EQ(entry.filename(), QFileInfo{name}.completeBaseName()) << name.toStdString();
+        EXPECT_EQ(entry.extension(), QFileInfo{name}.suffix().toLower()) << name.toStdString();
+    }
 }
 
 TEST(TrackTest, PreservesDateRegexBoundaries)

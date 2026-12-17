@@ -121,6 +121,19 @@ QString prettyVirtualUrl(const QString& path)
     return path.first(separator + 3) + path.sliced(separator + 4);
 }
 
+QStringView localFileName(QStringView path)
+{
+    qsizetype slash = path.lastIndexOf(u'/');
+#ifdef Q_OS_WIN
+    slash = std::max(slash, path.lastIndexOf(u'\\'));
+    // QFileInfo excludes a drive prefix even for a drive-relative filename.
+    if(slash < 0 && path.size() >= 2 && path.at(1) == u':') {
+        return path.sliced(2);
+    }
+#endif
+    return path.sliced(slash + 1);
+}
+
 QString remoteTrackFilename(const QString& path)
 {
     const QUrl url{path};
@@ -661,9 +674,11 @@ QString TrackPrivate::filename() const
         return virtualUrlName(filepath);
     }
 
-    const auto* coldData = cold.get();
-    const QString& src   = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
-    return QFileInfo{src}.completeBaseName();
+    const auto* coldData   = cold.get();
+    const QString& src     = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
+    const QStringView name = localFileName(src);
+    const qsizetype dot    = name.lastIndexOf(u'.');
+    return (dot >= 0 ? name.first(dot) : name).toString();
 }
 
 QString TrackPrivate::extension() const
@@ -675,9 +690,11 @@ QString TrackPrivate::extension() const
         return QUrl{filepath, QUrl::StrictMode}.scheme().toLower();
     }
 
-    const auto* coldData = cold.get();
-    const QString& src   = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
-    return QFileInfo{src}.suffix().toLower();
+    const auto* coldData   = cold.get();
+    const QString& src     = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
+    const QStringView name = localFileName(src);
+    const qsizetype dot    = name.lastIndexOf(u'.');
+    return dot >= 0 ? name.sliced(dot + 1).toString().toLower() : QString{};
 }
 
 bool TrackPrivate::readExtraTagsToVector(QDataStream& stream, Track::ExtraTags& out) const
