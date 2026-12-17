@@ -478,59 +478,34 @@ ScriptEvaluator::ScriptEvaluator(ScriptRegistry* registry)
 
 ScriptEvaluator::~ScriptEvaluator() = default;
 
-constexpr bool needsDescriptorLookup(VariableKind kind)
-{
-    switch(kind) {
-        case VariableKind::Generic:
-        case VariableKind::IsLiveStream:
-        case VariableKind::IsQueueCurrent:
-        case VariableKind::QueueIndex:
-        case VariableKind::QueueMode:
-        case VariableKind::QueueIndexes:
-        case VariableKind::QueueTotal:
-        case VariableKind::IsQueueUpcoming:
-        case VariableKind::IsQueuePlayed:
-        case VariableKind::ListIndex:
-        case VariableKind::Depth:
-        case VariableKind::PlayingIcon:
-        case VariableKind::FrontCover:
-        case VariableKind::BackCover:
-        case VariableKind::ArtistPicture:
-            return true;
-        default:
-            return false;
-    }
-}
-
-ScriptResult ScriptEvaluator::value(VariableKind kind, const QString& var, const ScriptSubject& subject) const
+ScriptResult ScriptEvaluator::value(VariableKind kind, const QString& var, const ScriptSubject& subject,
+                                    const ScriptVariableDescriptor* descriptor) const
 {
     const auto* playlist = subject.playlist ? subject.playlist : currentContext().playlist;
 
-    if(needsDescriptorLookup(kind)) {
-        if(const auto* descriptor = m_registry->variableDescriptor(var)) {
-            if(descriptor->contextual) {
-                for(const auto& value : currentContext().values) {
-                    if(value.name.compare(descriptor->name, Qt::CaseInsensitive) == 0) {
-                        if(value.track.isValid() && (!subject.track || !subject.track->sameIdentityAs(value.track))) {
-                            return {};
-                        }
-                        if(descriptor->playbackScoped && !playbackValueAvailableForTrack(value.track)) {
-                            return {};
-                        }
-                        auto result{value.result};
-                        applyVariableOutputPolicy(options, kind, result);
-                        return result;
+    if(descriptor) {
+        if(descriptor->contextual) {
+            for(const auto& value : currentContext().values) {
+                if(value.name.compare(descriptor->name, Qt::CaseInsensitive) == 0) {
+                    if(value.track.isValid() && (!subject.track || !subject.track->sameIdentityAs(value.track))) {
+                        return {};
                     }
+                    if(descriptor->playbackScoped && !playbackValueAvailableForTrack(value.track)) {
+                        return {};
+                    }
+                    auto result{value.result};
+                    applyVariableOutputPolicy(options, kind, result);
+                    return result;
                 }
-                return {};
             }
+            return {};
+        }
 
-            if(descriptor->invoker) {
-                const auto context = makeContext(currentContext(), subject.track, subject.tracks, playlist);
-                auto result        = descriptor->invoker(context, var);
-                applyVariableOutputPolicy(options, kind, result);
-                return result;
-            }
+        if(descriptor->invoker) {
+            const auto context = makeContext(currentContext(), subject.track, subject.tracks, playlist);
+            auto result        = descriptor->invoker(context, var);
+            applyVariableOutputPolicy(options, kind, result);
+            return result;
         }
     }
 
@@ -624,10 +599,10 @@ ScriptResult ScriptEvaluator::valueForTrack(VariableKind kind, const QString& va
     if(isTrackListVariableKind(kind)) {
         if(options.trackListContextPolicy == TrackListContextPolicy::Fallback) {
             if(const auto* tracks = contextTrackList(currentContext()); tracks != nullptr) {
-                return value(kind, var, makeScriptSubject(*tracks));
+                return value(kind, var, makeScriptSubject(*tracks), nullptr);
             }
             if(playlist) {
-                return value(kind, var, makeScriptSubject(playlist->tracks()));
+                return value(kind, var, makeScriptSubject(playlist->tracks()), nullptr);
             }
         }
         return unavailableTrackListResult(options, var);
@@ -669,7 +644,7 @@ ScriptResult ScriptEvaluator::valueForTrackList(VariableKind kind, const QString
         return {};
     }
 
-    return value(kind, var, makeScriptSubject(tracks.front()));
+    return value(kind, var, makeScriptSubject(tracks.front()), nullptr);
 }
 
 ScriptResult ScriptEvaluator::valueForPlaylist(VariableKind kind, const QString& var, const Playlist& playlist) const
@@ -687,14 +662,14 @@ ScriptResult ScriptEvaluator::valueForPlaylist(VariableKind kind, const QString&
             case VariableKind::PlaylistDuration:
             case VariableKind::PlaylistElapsed:
             case VariableKind::Genres:
-                return value(kind, var, makeScriptSubject(playlist.tracks()));
+                return value(kind, var, makeScriptSubject(playlist.tracks()), nullptr);
             default:
                 break;
         }
     }
 
     if(auto track = playlist.track(playlist.currentTrackIndex())) {
-        return value(kind, var, makeScriptSubject(track.value()));
+        return value(kind, var, makeScriptSubject(track.value()), nullptr);
     }
 
     return {};

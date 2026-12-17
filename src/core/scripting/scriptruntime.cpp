@@ -1040,7 +1040,7 @@ ScriptResult ScriptRuntime::evalExpression(const BoundExpression& exp, const aut
 ScriptResult ScriptRuntime::evalVariable(const BoundExpression& exp, const auto& tracks)
 {
     const auto& var     = std::get<QString>(exp.value);
-    ScriptResult result = m_evaluator.value(exp.variableKind, var, makeScriptSubject(tracks));
+    ScriptResult result = m_evaluator.value(exp.variableKind, var, makeScriptSubject(tracks), exp.variableDescriptor);
 
     if(!result.cond) {
         return {.value = m_missingVariableText, .cond = false};
@@ -1056,7 +1056,7 @@ ScriptResult ScriptRuntime::evalVariable(const BoundExpression& exp, const auto&
 ScriptResult ScriptRuntime::evalVariableList(const BoundExpression& exp, const auto& tracks)
 {
     const auto& var     = std::get<QString>(exp.value);
-    ScriptResult result = m_evaluator.value(exp.variableKind, var, makeScriptSubject(tracks));
+    ScriptResult result = m_evaluator.value(exp.variableKind, var, makeScriptSubject(tracks), exp.variableDescriptor);
     if(!result.cond && !m_missingVariableText.isEmpty()) {
         result.value = m_missingVariableText;
     }

@@ -663,14 +663,7 @@ QString TrackPrivate::filename() const
 
     const auto* coldData = cold.get();
     const QString& src   = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
-    const QStringView sv{src};
-    const qsizetype slash = std::max(sv.lastIndexOf(u'/'), sv.lastIndexOf(u'\\'));
-    const QStringView base = (slash >= 0) ? sv.sliced(slash + 1) : sv;
-    const qsizetype dot    = base.lastIndexOf(u'.');
-    if(dot > 0) {
-        return base.first(dot).toString();
-    }
-    return base.toString();
+    return QFileInfo{src}.completeBaseName();
 }
 
 QString TrackPrivate::extension() const
@@ -684,14 +677,7 @@ QString TrackPrivate::extension() const
 
     const auto* coldData = cold.get();
     const QString& src   = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
-    const QStringView sv{src};
-    const qsizetype slash  = std::max(sv.lastIndexOf(u'/'), sv.lastIndexOf(u'\\'));
-    const QStringView base = (slash >= 0) ? sv.sliced(slash + 1) : sv;
-    const qsizetype dot    = base.lastIndexOf(u'.');
-    if(dot >= 0 && dot + 1 < base.size()) {
-        return base.sliced(dot + 1).toString().toLower();
-    }
-    return {};
+    return QFileInfo{src}.suffix().toLower();
 }
 
 bool TrackPrivate::readExtraTagsToVector(QDataStream& stream, Track::ExtraTags& out) const
@@ -2182,10 +2168,8 @@ void Track::setDate(const QString& date)
 
     auto isWordChar = [](QChar ch) -> bool {
         const char16_t u = ch.unicode();
-        if(u < 0x80) {
-            return (u >= u'0' && u <= u'9') || (u >= u'A' && u <= u'Z') || (u >= u'a' && u <= u'z') || u == u'_';
-        }
-        return ch.isLetterOrNumber() || ch == u'_';
+        // QRegularExpression's default \w/\b rules use ASCII characters without UCP.
+        return (u >= u'0' && u <= u'9') || (u >= u'A' && u <= u'Z') || (u >= u'a' && u <= u'z') || u == u'_';
     };
     auto isAsciiDigit = [](QChar ch) -> bool {
         const char16_t u = ch.unicode();

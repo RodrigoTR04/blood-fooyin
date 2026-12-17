@@ -54,6 +54,53 @@ TEST(TrackTest, DerivesPathFieldsForRegularFiles)
     EXPECT_EQ(track.effectiveTitle(), u"track01"_s);
 }
 
+TEST(TrackTest, PreservesNativeFilenameSemantics)
+{
+    const Track hidden{u"/music/.flac"_s};
+    EXPECT_TRUE(hidden.filename().isEmpty());
+    EXPECT_EQ(hidden.extension(), u"flac"_s);
+    EXPECT_TRUE(hidden.effectiveTitle().isEmpty());
+
+    const Track hiddenAlbum{u"/music/.album.FLAC"_s};
+    EXPECT_EQ(hiddenAlbum.filename(), u".album"_s);
+    EXPECT_EQ(hiddenAlbum.extension(), u"flac"_s);
+
+#ifndef Q_OS_WIN
+    // A backslash is a valid filename character on Unix.
+    const Track backslash{uR"(/music/Artist\Song.FLAC)"_s};
+    EXPECT_EQ(backslash.filename(), uR"(Artist\Song)"_s);
+    EXPECT_EQ(backslash.effectiveTitle(), uR"(Artist\Song)"_s);
+    EXPECT_EQ(backslash.extension(), u"flac"_s);
+
+    const Track backslashSuffix{uR"(/music/Artist.flac\Song)"_s};
+    EXPECT_EQ(backslashSuffix.filename(), u"Artist"_s);
+    EXPECT_EQ(backslashSuffix.extension(), uR"(flac\song)"_s);
+#endif
+}
+
+TEST(TrackTest, PreservesDateRegexBoundaries)
+{
+    for(const QString& date : {u"2024年"_s, u"発売2024"_s, u"é2024é"_s}) {
+        Track track;
+        track.setDate(date);
+        EXPECT_EQ(track.year(), 2024) << date.toStdString();
+    }
+    for(const QString& date : {u"a2024"_s, u"2024_"_s}) {
+        Track track;
+        track.setDate(date);
+        EXPECT_EQ(track.year(), -1) << date.toStdString();
+    }
+    // Preserve month/day precision when a non-ASCII character follows the date.
+    Track plain;
+    Track annotated;
+    for(const QString& date : {u"2024-06"_s, u"2024-06-15"_s}) {
+        plain.setDate(date);
+        annotated.setDate(date + u"年"_s);
+        EXPECT_EQ(annotated.dateValue(u"DATE"_s), plain.dateValue(u"DATE"_s));
+        EXPECT_EQ(annotated.dateValue(u"YEAR"_s), plain.dateValue(u"YEAR"_s));
+    }
+}
+
 TEST(TrackTest, DerivesPathFieldsForArchiveFiles)
 {
     const QString archivePath = u"/music/archive.zip"_s;

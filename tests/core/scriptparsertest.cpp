@@ -1876,6 +1876,31 @@ TEST(ScriptRegistryTest, BindingWaitsForFinalisation)
     EXPECT_EQ(u"Ready", parser.evaluate(parsed, track));
 }
 
+TEST(ScriptRegistryTest, ResolvesCustomDescriptorsWithBuiltInKinds)
+{
+    ScriptRegistry registry;
+    ASSERT_TRUE(registry.registerVariable(makeScriptVariableDescriptor<[]() {
+        return u"plugin-value"_s;
+    }>(VariableKind::Title, u"PLUGIN_TITLE"_s, {}, {}, {u"PLUGIN_ALIAS"_s})));
+    ASSERT_TRUE(registry.registerVariable({.kind       = VariableKind::Title,
+                                           .name       = u"CONTEXT_TITLE"_s,
+                                           .aliases    = {u"CONTEXT_ALIAS"_s},
+                                           .contextual = true}));
+    registry.finalise();
+    ScriptParser parser{&registry};
+    const Track track{u"/music/track.flac"_s};
+    const Track other{u"/music/other.flac"_s};
+    const std::array values{
+        ScriptVariableValue{u"CONTEXT_TITLE"_s, {.value = u"context-value"_s, .cond = true}, track}};
+    const ScriptContext context{.values = values};
+    EXPECT_EQ(u"plugin-value|plugin-value", parser.evaluate(u"%PLUGIN_TITLE%|%PLUGIN_ALIAS%"_s, track));
+    EXPECT_EQ(u"plugin-value", parser.evaluate(u"%<PLUGIN_ALIAS>%"_s, track));
+    EXPECT_EQ(u"context-value", parser.evaluate(u"%CONTEXT_ALIAS%"_s, track, context));
+    EXPECT_TRUE(parser.evaluate(u"%CONTEXT_TITLE%"_s, other, context).isEmpty());
+    EXPECT_TRUE(parser.evaluate(u"%CONTEXT_ALIAS%"_s, other, context).isEmpty());
+    EXPECT_EQ(u"track", parser.evaluate(u"%TITLE%"_s, track));
+}
+
 TEST(ScriptRegistryTest, RejectsDuplicateReservedAndLateDefinitions)
 {
     ScriptRegistry registry;

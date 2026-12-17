@@ -24,6 +24,7 @@
 
 namespace Fooyin {
 class ScriptRegistry;
+struct ScriptVariableDescriptor;
 
 struct BoundExpression;
 using BoundExpressionList = std::vector<BoundExpression>;
@@ -42,6 +43,7 @@ struct BoundExpression
 {
     Expr::Type type{Expr::Null};
     VariableKind variableKind{VariableKind::Generic};
+    const ScriptVariableDescriptor* variableDescriptor{nullptr};
     BoundExpressionValue value{QString{}};
 };
 

@@ -42,7 +42,8 @@ public:
     explicit ScriptEvaluator(ScriptRegistry* registry);
     ~ScriptEvaluator();
 
-    [[nodiscard]] ScriptResult value(VariableKind kind, const QString& var, const ScriptSubject& subject) const;
+    [[nodiscard]] ScriptResult value(VariableKind kind, const QString& var, const ScriptSubject& subject,
+                                     const ScriptVariableDescriptor* descriptor) const;
     [[nodiscard]] ScriptResult function(ScriptFunctionId functionId, const QString& func, const ScriptValueList& args,
                                         const ScriptSubject& subject) const;
 
