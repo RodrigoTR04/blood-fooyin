@@ -23,6 +23,7 @@
 #include <core/trackmetadatastore.h>
 
 #include <QDataStream>
+#include <QFileInfo>
 #include <QIODevice>
 
 #include <gtest/gtest.h>
@@ -52,6 +53,82 @@ TEST(TrackTest, DerivesPathFieldsForRegularFiles)
     EXPECT_EQ(track.directory(), u"Album"_s);
     EXPECT_EQ(track.extension(), u"flac"_s);
     EXPECT_EQ(track.effectiveTitle(), u"track01"_s);
+}
+
+TEST(TrackTest, PreservesNativeFilenameSemantics)
+{
+    const Track hidden{u"/music/.flac"_s};
+    EXPECT_TRUE(hidden.filename().isEmpty());
+    EXPECT_EQ(hidden.extension(), u"flac"_s);
+    EXPECT_TRUE(hidden.effectiveTitle().isEmpty());
+
+    const Track hiddenAlbum{u"/music/.album.FLAC"_s};
+    EXPECT_EQ(hiddenAlbum.filename(), u".album"_s);
+    EXPECT_EQ(hiddenAlbum.extension(), u"flac"_s);
+
+#ifndef Q_OS_WIN
+    // A backslash is a valid filename character on Unix.
+    const Track backslash{uR"(/music/Artist\Song.FLAC)"_s};
+    EXPECT_EQ(backslash.filename(), uR"(Artist\Song)"_s);
+    EXPECT_EQ(backslash.effectiveTitle(), uR"(Artist\Song)"_s);
+    EXPECT_EQ(backslash.extension(), u"flac"_s);
+
+    const Track backslashSuffix{uR"(/music/Artist.flac\Song)"_s};
+    EXPECT_EQ(backslashSuffix.filename(), u"Artist"_s);
+    EXPECT_EQ(backslashSuffix.extension(), uR"(flac\song)"_s);
+#endif
+}
+
+TEST(TrackTest, MatchesNativePathParsingForLocalAndArchiveEntries)
+{
+    // Compare the fast parser with Qt's path rules across boundary cases.
+    const QStringList names{QString{},
+                            u"plain"_s,
+                            u".hidden"_s,
+                            u".album.flac"_s,
+                            u"song."_s,
+                            u"song..FLAC"_s,
+                            u"."_s,
+                            u".."_s,
+                            u"dir.with.dots/song"_s,
+                            u"dir/song.flac/"_s,
+                            uR"(artist\song.FLAC)"_s,
+                            uR"(artist.flac\song)"_s,
+                            u"音楽/曲.FLAC"_s};
+    const QString archive = u"/music/archive.zip"_s;
+    for(const QString& name : names) {
+        const QString path   = u"/music/"_s + name;
+        const QString packed = u"unpack://zip|%1|file://%2!%3"_s.arg(archive.size()).arg(archive, name);
+        const Track local{path};
+        const Track entry{packed};
+        EXPECT_EQ(local.filename(), QFileInfo{path}.completeBaseName()) << path.toStdString();
+        EXPECT_EQ(local.extension(), QFileInfo{path}.suffix().toLower()) << path.toStdString();
+        EXPECT_EQ(entry.filename(), QFileInfo{name}.completeBaseName()) << name.toStdString();
+        EXPECT_EQ(entry.extension(), QFileInfo{name}.suffix().toLower()) << name.toStdString();
+    }
+}
+
+TEST(TrackTest, PreservesDateRegexBoundaries)
+{
+    for(const QString& date : {u"2024年"_s, u"発売2024"_s, u"é2024é"_s}) {
+        Track track;
+        track.setDate(date);
+        EXPECT_EQ(track.year(), 2024) << date.toStdString();
+    }
+    for(const QString& date : {u"a2024"_s, u"2024_"_s}) {
+        Track track;
+        track.setDate(date);
+        EXPECT_EQ(track.year(), -1) << date.toStdString();
+    }
+    // Preserve month/day precision when a non-ASCII character follows the date.
+    Track plain;
+    Track annotated;
+    for(const QString& date : {u"2024-06"_s, u"2024-06-15"_s}) {
+        plain.setDate(date);
+        annotated.setDate(date + u"年"_s);
+        EXPECT_EQ(annotated.dateValue(u"DATE"_s), plain.dateValue(u"DATE"_s));
+        EXPECT_EQ(annotated.dateValue(u"YEAR"_s), plain.dateValue(u"YEAR"_s));
+    }
 }
 
 TEST(TrackTest, DerivesPathFieldsForArchiveFiles)

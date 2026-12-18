@@ -83,6 +83,7 @@ fooyin_option(ENABLE_SYSTEM_GLM "Use system GLM package for fetched projectM" OF
 fooyin_option(BUILD_TRANSLATIONS "Build translation files" ON)
 fooyin_option(BUILD_CCACHE "Build using CCache if found" ON)
 fooyin_option(BUILD_PCH "Build with precompiled header support" OFF)
+fooyin_option(BUILD_LTO "Enable Link-Time Optimization in Release builds" ON)
 fooyin_option(BUILD_WERROR "Build with -Werror" OFF)
 fooyin_option(BUILD_ASAN "Enable AddressSanitizer" OFF)
 fooyin_option(INSTALL_FHS "Install in Linux distros /usr hierarchy" ON)
@@ -115,6 +116,46 @@ if(UNIX)
     if(BUILD_ASAN)
         list(APPEND FOOYIN_COMPILE_OPTIONS -fsanitize=address,undefined)
         list(APPEND FOOYIN_LINK_OPTIONS -fsanitize=address,undefined)
+    endif()
+
+    list(
+        APPEND FOOYIN_COMPILE_OPTIONS
+        $<$<CONFIG:Release>:-Os>
+        $<$<CONFIG:Release>:-ffunction-sections>
+        $<$<CONFIG:Release>:-fdata-sections>
+        $<$<CONFIG:Release>:-fmerge-all-constants>
+        $<$<CONFIG:Release>:-fno-ident>
+        $<$<CONFIG:Release>:-fno-math-errno>
+        $<$<CONFIG:Release>:-fno-trapping-math>
+    )
+    if(NOT APPLE)
+        list(
+            APPEND FOOYIN_COMPILE_OPTIONS
+            $<$<CONFIG:Release>:-fno-semantic-interposition>
+        )
+        list(
+            APPEND FOOYIN_LINK_OPTIONS
+            $<$<CONFIG:Release>:-Wl,--gc-sections>
+            $<$<CONFIG:Release>:-Wl,--as-needed>
+            $<$<CONFIG:Release>:-Wl,-Bsymbolic-functions>
+            $<$<CONFIG:Release>:-Wl,--hash-style=gnu>
+            $<$<CONFIG:Release>:-Wl,-O1>
+            $<$<CONFIG:Release>:-Wl,-s>
+        )
+    else()
+        list(APPEND FOOYIN_LINK_OPTIONS $<$<CONFIG:Release>:-Wl,-dead_strip>)
+    endif()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        list(APPEND FOOYIN_COMPILE_OPTIONS $<$<CONFIG:Release>:-fipa-icf>)
+    endif()
+    if(BUILD_LTO)
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            list(APPEND FOOYIN_COMPILE_OPTIONS $<$<CONFIG:Release>:-flto=auto> $<$<CONFIG:Release>:-fdevirtualize-at-ltrans>)
+            list(APPEND FOOYIN_LINK_OPTIONS $<$<CONFIG:Release>:-flto=auto> $<$<CONFIG:Release>:-fdevirtualize-at-ltrans>)
+        elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            list(APPEND FOOYIN_COMPILE_OPTIONS $<$<CONFIG:Release>:-flto=thin>)
+            list(APPEND FOOYIN_LINK_OPTIONS $<$<CONFIG:Release>:-flto=thin>)
+        endif()
     endif()
 endif()
 
@@ -420,7 +461,7 @@ fooyin_set_rpath(fooyin ${BIN_INSTALL_DIR})
 target_compile_features(fooyin PUBLIC ${FOOYIN_REQUIRED_CXX_FEATURES})
 target_compile_definitions(fooyin PRIVATE ${FOOYIN_COMPILE_DEFINITIONS})
 target_compile_options(fooyin PRIVATE ${FOOYIN_COMPILE_OPTIONS})
-target_link_options(fooyin INTERFACE ${FOOYIN_LINK_OPTIONS})
+target_link_options(fooyin PRIVATE ${FOOYIN_LINK_OPTIONS})
 target_link_libraries(
     fooyin
     PRIVATE #

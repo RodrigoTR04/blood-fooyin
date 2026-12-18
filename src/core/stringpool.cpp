@@ -22,6 +22,7 @@
 #include <array>
 #include <functional>
 #include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -43,14 +44,14 @@ public:
             }
         };
 
-        mutable std::mutex mutex;
+        mutable std::shared_mutex mutex;
         std::unordered_map<QString, StringPool::StringId> ids;
         std::vector<QString> strings{{}};
         std::vector<StringPool::StringId> listEntries;
         std::unordered_map<std::vector<StringPool::StringId>, StringPool::StringListRef, ListKeyHash> lists;
     };
 
-    static constexpr auto DomainCount = static_cast<size_t>(StringPool::Domain::ExtraTagKey) + 1;
+    static constexpr auto DomainCount = static_cast<size_t>(StringPool::Domain::TrackNum) + 1;
 
     [[nodiscard]] Bucket& bucket(StringPool::Domain domain)
     {
@@ -85,7 +86,14 @@ StringPool::StringId StringPool::internId(Domain domain, const QString& value)
 
     auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    {
+        const std::shared_lock lock{bucket.mutex};
+        if(const auto it = bucket.ids.find(value); it != bucket.ids.cend()) {
+            return it->second;
+        }
+    }
+
+    const std::unique_lock lock{bucket.mutex};
 
     if(const auto it = bucket.ids.find(value); it != bucket.ids.cend()) {
         return it->second;
@@ -106,7 +114,7 @@ StringPool::StringListRef StringPool::internList(Domain domain, const QStringLis
 
     auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::unique_lock lock{bucket.mutex};
 
     std::vector<StringId> internedIds;
     internedIds.reserve(values.size());
@@ -149,7 +157,7 @@ QString StringPool::resolve(Domain domain, StringId id) const
 
     const auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::shared_lock lock{bucket.mutex};
 
     return id < bucket.strings.size() ? bucket.strings.at(id) : QString{};
 }
@@ -162,7 +170,7 @@ QStringList StringPool::resolveList(Domain domain, StringListRef ref) const
 
     const auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::shared_lock lock{bucket.mutex};
 
     QStringList values;
     values.reserve(ref.size);
@@ -188,22 +196,39 @@ QString StringPool::joined(Domain domain, StringListRef ref, const QString& sepa
 
     const auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::shared_lock lock{bucket.mutex};
 
     const auto end = static_cast<size_t>(ref.offset) + static_cast<size_t>(ref.size);
     if(end > bucket.listEntries.size()) {
         return {};
     }
 
-    QStringList values;
-    values.reserve(ref.size);
-
-    for(size_t index{ref.offset}; index < end; ++index) {
-        const auto id = bucket.listEntries.at(index);
-        values.push_back(id < bucket.strings.size() ? bucket.strings.at(id) : QString{});
+    if(ref.size == 1) {
+        const auto id = bucket.listEntries.at(ref.offset);
+        return id < bucket.strings.size() ? bucket.strings.at(id) : QString{};
     }
 
-    return values.join(separator);
+    qsizetype totalSize = separator.size() * static_cast<qsizetype>(ref.size - 1);
+    for(size_t index{ref.offset}; index < end; ++index) {
+        const auto id = bucket.listEntries.at(index);
+        if(id < bucket.strings.size()) {
+            totalSize += bucket.strings.at(id).size();
+        }
+    }
+
+    QString result;
+    result.reserve(totalSize);
+    for(size_t index{ref.offset}; index < end; ++index) {
+        if(index > ref.offset) {
+            result.append(separator);
+        }
+        const auto id = bucket.listEntries.at(index);
+        if(id < bucket.strings.size()) {
+            result.append(bucket.strings.at(id));
+        }
+    }
+
+    return result;
 }
 
 QString StringPool::valueAt(Domain domain, StringListRef ref, qsizetype index) const
@@ -214,7 +239,7 @@ QString StringPool::valueAt(Domain domain, StringListRef ref, qsizetype index) c
 
     const auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::shared_lock lock{bucket.mutex};
 
     const auto listIndex = static_cast<size_t>(ref.offset) + static_cast<size_t>(index);
     if(listIndex >= bucket.listEntries.size()) {
@@ -233,7 +258,7 @@ bool StringPool::contains(Domain domain, StringListRef ref, const QString& value
 
     const auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::shared_lock lock{bucket.mutex};
 
     const auto it = bucket.ids.find(value);
     if(it == bucket.ids.cend()) {
@@ -258,7 +283,7 @@ QStringList StringPool::values(Domain domain) const
 {
     const auto& bucket = p->bucket(domain);
 
-    const std::scoped_lock lock{bucket.mutex};
+    const std::shared_lock lock{bucket.mutex};
 
     QStringList values;
     values.reserve(static_cast<qsizetype>(bucket.strings.size()));

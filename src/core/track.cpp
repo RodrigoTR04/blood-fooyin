@@ -32,7 +32,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QIODevice>
-#include <QRegularExpression>
 #include <QUrl>
 
 #include <chrono>
@@ -44,9 +43,6 @@
 using namespace Qt::StringLiterals;
 
 constexpr auto MaxStarCount                     = 10;
-constexpr auto YearRegex                        = R"lit(\b\d{4}\b)lit";
-constexpr auto YearMonthRegex                   = R"lit(\b(\d{4})-(\d{2})\b)lit";
-constexpr auto FullDateRegex                    = R"lit(\b(\d{4})-(\d{2})-(\d{2})\b)lit";
 constexpr auto ChapterProperty                  = "_CHAPTER"_L1;
 constexpr auto ChapterValue                     = "1"_L1;
 constexpr auto PreservedExtraPropertiesProperty = "_FY_PRESERVED_EXTRA_PROPERTIES"_L1;
@@ -123,6 +119,19 @@ QString prettyVirtualUrl(const QString& path)
         return path;
     }
     return path.first(separator + 3) + path.sliced(separator + 4);
+}
+
+QStringView localFileName(QStringView path)
+{
+    qsizetype slash = path.lastIndexOf(u'/');
+#ifdef Q_OS_WIN
+    slash = std::max(slash, path.lastIndexOf(u'\\'));
+    // QFileInfo excludes a drive prefix even for a drive-relative filename.
+    if(slash < 0 && path.size() >= 2 && path.at(1) == u':') {
+        return path.sliced(2);
+    }
+#endif
+    return path.sliced(slash + 1);
 }
 
 QString remoteTrackFilename(const QString& path)
@@ -473,6 +482,74 @@ private:
 };
 
 using StoredExtraTags = FlatStringMap<ExtraTagValue>;
+
+struct TrackColdData
+{
+    QString cuePath;
+    QString archivePath;
+    QString filepathWithinArchive;
+    QStringList removedTags;
+
+    [[nodiscard]] bool isEmpty() const
+    {
+        return cuePath.isEmpty() && archivePath.isEmpty() && filepathWithinArchive.isEmpty() && removedTags.isEmpty();
+    }
+
+    bool operator==(const TrackColdData&) const = default;
+};
+
+struct CopyableColdData
+{
+    std::unique_ptr<TrackColdData> ptr;
+
+    CopyableColdData() = default;
+    CopyableColdData(const CopyableColdData& other)
+        : ptr{other.ptr ? std::make_unique<TrackColdData>(*other.ptr) : nullptr}
+    { }
+    CopyableColdData& operator=(const CopyableColdData& other)
+    {
+        if(this != &other) {
+            ptr = other.ptr ? std::make_unique<TrackColdData>(*other.ptr) : nullptr;
+        }
+        return *this;
+    }
+    CopyableColdData(CopyableColdData&&) noexcept            = default;
+    CopyableColdData& operator=(CopyableColdData&&) noexcept = default;
+
+    [[nodiscard]] TrackColdData& ensure()
+    {
+        if(!ptr) {
+            ptr = std::make_unique<TrackColdData>();
+        }
+        return *ptr;
+    }
+
+    [[nodiscard]] const TrackColdData* get() const
+    {
+        return ptr.get();
+    }
+
+    void resetIfEmpty()
+    {
+        if(ptr && ptr->isEmpty()) {
+            ptr.reset();
+        }
+    }
+
+    friend bool operator==(const CopyableColdData& lhs, const CopyableColdData& rhs)
+    {
+        if(!lhs.ptr && !rhs.ptr) {
+            return true;
+        }
+        if(!lhs.ptr) {
+            return rhs.ptr->isEmpty();
+        }
+        if(!rhs.ptr) {
+            return lhs.ptr->isEmpty();
+        }
+        return *lhs.ptr == *rhs.ptr;
+    }
+};
 } // namespace
 
 class TrackPrivate : public QSharedData
@@ -488,71 +565,66 @@ public:
     [[nodiscard]] StringPool& stringPool() const;
 
     std::shared_ptr<TrackMetadataStore> metadataStore;
-    int libraryId{-1};
-    bool enabled{true};
-    int id{-1};
     QString hash;
     QString statisticsKey;
-    uint64_t statisticsRevision{0};
-    StringPool::StringId codec{StringPool::EmptyStringId};
     QString filepath;
     QString title;
-    StringPool::StringListRef artists;
-    StringPool::StringId album{StringPool::EmptyStringId};
-    StringPool::StringListRef albumArtists;
-    QString trackNumber;
-    QString trackTotal;
-    QString discNumber;
-    QString discTotal;
-    StringPool::StringListRef genres;
-    StringPool::StringListRef composers;
-    StringPool::StringListRef performers;
     QString comment;
-    QString date;
-    int year{-1};
+    StoredExtraTags extraTags;
+    Track::ExtraProperties extraProps;
+    CopyableColdData cold;
+
+    uint64_t statisticsRevision{0};
     int64_t dateSinceEpoch{0};
     int64_t yearSinceEpoch{0};
-    StoredExtraTags extraTags;
-    QStringList removedTags;
-    Track::ExtraProperties extraProps;
-
-    QString cuePath;
-
-    int subsong{0};
     uint64_t offset{0};
     uint64_t duration{0};
     uint64_t filesize{0};
-    int bitrate{0};
-    int sampleRate{0};
     uint64_t sampleFrames{0};
-    int channels{2};
-    int bitDepth{-1};
-    QString codecProfile;
-    QString tool;
-    QStringList tagTypes;
-    StringPool::StringId encoding{StringPool::EmptyStringId};
-
-    bool loved{false};
-    float rating{-1};
-    int playcount{0};
     uint64_t createdTime{0};
     uint64_t addedTime{0};
     uint64_t modifiedTime{0};
     uint64_t firstPlayed{0};
     uint64_t lastPlayed{0};
 
+    StringPool::StringListRef artists;
+    StringPool::StringListRef albumArtists;
+    StringPool::StringListRef genres;
+    StringPool::StringListRef composers;
+    StringPool::StringListRef performers;
+    StringPool::StringListRef tagTypes;
+
+    StringPool::StringId codec{StringPool::EmptyStringId};
+    StringPool::StringId album{StringPool::EmptyStringId};
+    StringPool::StringId encoding{StringPool::EmptyStringId};
+    StringPool::StringId codecProfile{StringPool::EmptyStringId};
+    StringPool::StringId tool{StringPool::EmptyStringId};
+    StringPool::StringId date{StringPool::EmptyStringId};
+    StringPool::StringId trackNumber{StringPool::EmptyStringId};
+    StringPool::StringId trackTotal{StringPool::EmptyStringId};
+    StringPool::StringId discNumber{StringPool::EmptyStringId};
+    StringPool::StringId discTotal{StringPool::EmptyStringId};
+
+    int libraryId{-1};
+    int id{-1};
+    int year{-1};
+    int subsong{0};
+    int bitrate{0};
+    int sampleRate{0};
+    int channels{2};
+    int bitDepth{-1};
+    int playcount{0};
+    float rating{-1};
     float rgTrackGain{Constants::InvalidGain};
     float rgAlbumGain{Constants::InvalidGain};
     float rgTrackPeak{Constants::InvalidPeak};
     float rgAlbumPeak{Constants::InvalidPeak};
 
+    bool enabled{true};
+    bool loved{false};
     bool metadataWasRead{false};
     bool metadataWasModified{false};
-
-    // Archive related
     bool isInArchive{false};
-    QString archivePath;
-    QString filepathWithinArchive;
 };
 
 void TrackPrivate::splitArchiveUrl()
@@ -567,8 +639,9 @@ void TrackPrivate::splitArchiveUrl()
     const QString filePrefix = u"file://"_s;
     path                     = path.sliced(filePrefix.length());
 
-    archivePath           = path.left(archivePathLength);
-    filepathWithinArchive = path.mid(archivePathLength + 1);
+    auto& coldData                 = cold.ensure();
+    coldData.archivePath           = path.left(archivePathLength);
+    coldData.filepathWithinArchive = path.mid(archivePathLength + 1);
 }
 
 QString TrackPrivate::directory() const
@@ -582,10 +655,12 @@ QString TrackPrivate::directory() const
         return !name.isEmpty() ? name : parent;
     }
 
-    const QFileInfo info{isInArchive ? filepathWithinArchive : filepath};
+    const auto* coldData = cold.get();
+    const QString& src   = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
+    const QFileInfo info{src};
     QString dir = info.dir().dirName();
-    if(isInArchive && dir == "."_L1) {
-        dir = QFileInfo{archivePath}.fileName();
+    if(isInArchive && coldData && dir == "."_L1) {
+        dir = QFileInfo{coldData->archivePath}.fileName();
     }
     return dir;
 }
@@ -599,7 +674,11 @@ QString TrackPrivate::filename() const
         return virtualUrlName(filepath);
     }
 
-    return QFileInfo{isInArchive ? filepathWithinArchive : filepath}.completeBaseName();
+    const auto* coldData   = cold.get();
+    const QString& src     = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
+    const QStringView name = localFileName(src);
+    const qsizetype dot    = name.lastIndexOf(u'.');
+    return (dot >= 0 ? name.first(dot) : name).toString();
 }
 
 QString TrackPrivate::extension() const
@@ -611,7 +690,11 @@ QString TrackPrivate::extension() const
         return QUrl{filepath, QUrl::StrictMode}.scheme().toLower();
     }
 
-    return QFileInfo{isInArchive ? filepathWithinArchive : filepath}.suffix().toLower();
+    const auto* coldData   = cold.get();
+    const QString& src     = (isInArchive && coldData) ? coldData->filepathWithinArchive : filepath;
+    const QStringView name = localFileName(src);
+    const qsizetype dot    = name.lastIndexOf(u'.');
+    return dot >= 0 ? name.sliced(dot + 1).toString().toLower() : QString{};
 }
 
 bool TrackPrivate::readExtraTagsToVector(QDataStream& stream, Track::ExtraTags& out) const
@@ -771,36 +854,47 @@ bool Track::sameDataAs(const Track& other) const
         return true;
     }
 
+    const bool sameStore = (p->metadataStore == other.p->metadataStore);
+    const auto sameId    = [this, &other, sameStore](StringPool::Domain domain, StringPool::StringId lhs,
+                                                  StringPool::StringId rhs) {
+        if(sameStore) {
+            return lhs == rhs;
+        }
+        return resolveString(*p, domain, lhs) == resolveString(*other.p, domain, rhs);
+    };
+    const auto sameList = [this, &other, sameStore](StringPool::Domain domain, StringPool::StringListRef lhs,
+                                                    StringPool::StringListRef rhs) {
+        if(sameStore) {
+            return lhs == rhs;
+        }
+        return resolveStrings(*p, domain, lhs) == resolveStrings(*other.p, domain, rhs);
+    };
+
     return p->libraryId == other.p->libraryId && p->enabled == other.p->enabled && p->id == other.p->id
-        && p->hash == other.p->hash
-        && resolveString(*p, StringPool::Domain::Codec, p->codec)
-               == resolveString(*other.p, StringPool::Domain::Codec, other.p->codec)
+        && p->hash == other.p->hash && sameId(StringPool::Domain::Codec, p->codec, other.p->codec)
         && p->filepath == other.p->filepath && p->title == other.p->title
-        && resolveStrings(*p, StringPool::Domain::Artist, p->artists)
-               == resolveStrings(*other.p, StringPool::Domain::Artist, other.p->artists)
-        && resolveString(*p, StringPool::Domain::Album, p->album)
-               == resolveString(*other.p, StringPool::Domain::Album, other.p->album)
-        && resolveStrings(*p, StringPool::Domain::AlbumArtist, p->albumArtists)
-               == resolveStrings(*other.p, StringPool::Domain::AlbumArtist, other.p->albumArtists)
-        && p->trackNumber == other.p->trackNumber && p->trackTotal == other.p->trackTotal
-        && p->discNumber == other.p->discNumber && p->discTotal == other.p->discTotal
-        && resolveStrings(*p, StringPool::Domain::Genre, p->genres)
-               == resolveStrings(*other.p, StringPool::Domain::Genre, other.p->genres)
-        && resolveStrings(*p, StringPool::Domain::Composer, p->composers)
-               == resolveStrings(*other.p, StringPool::Domain::Composer, other.p->composers)
-        && resolveStrings(*p, StringPool::Domain::Performer, p->performers)
-               == resolveStrings(*other.p, StringPool::Domain::Performer, other.p->performers)
-        && p->comment == other.p->comment && p->date == other.p->date && p->year == other.p->year
-        && p->dateSinceEpoch == other.p->dateSinceEpoch && p->yearSinceEpoch == other.p->yearSinceEpoch
-        && sameFlatStringMap(p->extraTags, other.p->extraTags) && p->removedTags == other.p->removedTags
-        && sameFlatStringMap(p->extraProps, other.p->extraProps) && p->cuePath == other.p->cuePath
+        && sameList(StringPool::Domain::Artist, p->artists, other.p->artists)
+        && sameId(StringPool::Domain::Album, p->album, other.p->album)
+        && sameList(StringPool::Domain::AlbumArtist, p->albumArtists, other.p->albumArtists)
+        && sameId(StringPool::Domain::TrackNum, p->trackNumber, other.p->trackNumber)
+        && sameId(StringPool::Domain::TrackNum, p->trackTotal, other.p->trackTotal)
+        && sameId(StringPool::Domain::TrackNum, p->discNumber, other.p->discNumber)
+        && sameId(StringPool::Domain::TrackNum, p->discTotal, other.p->discTotal)
+        && sameList(StringPool::Domain::Genre, p->genres, other.p->genres)
+        && sameList(StringPool::Domain::Composer, p->composers, other.p->composers)
+        && sameList(StringPool::Domain::Performer, p->performers, other.p->performers)
+        && p->comment == other.p->comment && sameId(StringPool::Domain::Date, p->date, other.p->date)
+        && p->year == other.p->year && p->dateSinceEpoch == other.p->dateSinceEpoch
+        && p->yearSinceEpoch == other.p->yearSinceEpoch && sameFlatStringMap(p->extraTags, other.p->extraTags)
+        && sameFlatStringMap(p->extraProps, other.p->extraProps) && p->cold == other.p->cold
         && p->subsong == other.p->subsong && p->offset == other.p->offset && p->duration == other.p->duration
         && p->filesize == other.p->filesize && p->bitrate == other.p->bitrate && p->sampleRate == other.p->sampleRate
         && p->sampleFrames == other.p->sampleFrames && p->channels == other.p->channels
-        && p->bitDepth == other.p->bitDepth && p->codecProfile == other.p->codecProfile && p->tool == other.p->tool
-        && p->tagTypes == other.p->tagTypes
-        && resolveString(*p, StringPool::Domain::Encoding, p->encoding)
-               == resolveString(*other.p, StringPool::Domain::Encoding, other.p->encoding)
+        && p->bitDepth == other.p->bitDepth
+        && sameId(StringPool::Domain::CodecProfile, p->codecProfile, other.p->codecProfile)
+        && sameId(StringPool::Domain::Tool, p->tool, other.p->tool)
+        && sameList(StringPool::Domain::TagType, p->tagTypes, other.p->tagTypes)
+        && sameId(StringPool::Domain::Encoding, p->encoding, other.p->encoding)
         && p->statisticsKey == other.p->statisticsKey && p->statisticsRevision == other.p->statisticsRevision
         && p->loved == other.p->loved && p->rating == other.p->rating && p->playcount == other.p->playcount
         && p->createdTime == other.p->createdTime && p->addedTime == other.p->addedTime
@@ -808,8 +902,7 @@ bool Track::sameDataAs(const Track& other) const
         && p->lastPlayed == other.p->lastPlayed && p->rgTrackGain == other.p->rgTrackGain
         && p->rgAlbumGain == other.p->rgAlbumGain && p->rgTrackPeak == other.p->rgTrackPeak
         && p->rgAlbumPeak == other.p->rgAlbumPeak && p->metadataWasRead == other.p->metadataWasRead
-        && p->metadataWasModified == other.p->metadataWasModified && p->isInArchive == other.p->isInArchive
-        && p->archivePath == other.p->archivePath && p->filepathWithinArchive == other.p->filepathWithinArchive;
+        && p->metadataWasModified == other.p->metadataWasModified && p->isInArchive == other.p->isInArchive;
 }
 
 bool Track::sameStatisticsAs(const Track& other) const
@@ -827,7 +920,9 @@ QString Track::generateHash()
     }
 
     p->hash = Utils::generateHash(joinStrings(*p, StringPool::Domain::Artist, p->artists, ","_L1),
-                                  resolveString(*p, StringPool::Domain::Album, p->album), p->discNumber, p->trackNumber,
+                                  resolveString(*p, StringPool::Domain::Album, p->album),
+                                  resolveString(*p, StringPool::Domain::TrackNum, p->discNumber),
+                                  resolveString(*p, StringPool::Domain::TrackNum, p->trackNumber),
                                   title, QString::number(p->subsong));
     return p->hash;
 }
@@ -906,17 +1001,17 @@ bool Track::isMetadataEditable(bool sourceWritable) const
 
 QString Track::archivePath() const
 {
-    return p->archivePath;
+    return p->cold.get() ? p->cold.get()->archivePath : QString{};
 }
 
 QString Track::pathInArchive() const
 {
-    return p->filepathWithinArchive;
+    return p->cold.get() ? p->cold.get()->filepathWithinArchive : QString{};
 }
 
 QString Track::relativeArchivePath() const
 {
-    return QFileInfo{p->filepathWithinArchive}.path();
+    return p->cold.get() ? QFileInfo{p->cold.get()->filepathWithinArchive}.path() : QString{};
 }
 
 QUrl Track::url() const
@@ -942,8 +1037,8 @@ QString Track::albumHash() const
     const auto artists      = this->artists();
     const auto album        = this->album();
 
-    if(!p->date.isEmpty()) {
-        hash.append(p->date);
+    if(const QString dateStr = this->date(); !dateStr.isEmpty()) {
+        hash.append(dateStr);
     }
     if(!albumArtists.isEmpty()) {
         hash.append(albumArtists.join(","_L1));
@@ -1204,22 +1299,22 @@ QString Track::effectiveAlbumArtist(bool useVarious) const
 
 QString Track::trackNumber() const
 {
-    return p->trackNumber;
+    return resolveString(*p, StringPool::Domain::TrackNum, p->trackNumber);
 }
 
 QString Track::trackTotal() const
 {
-    return p->trackTotal;
+    return resolveString(*p, StringPool::Domain::TrackNum, p->trackTotal);
 }
 
 QString Track::discNumber() const
 {
-    return p->discNumber;
+    return resolveString(*p, StringPool::Domain::TrackNum, p->discNumber);
 }
 
 QString Track::discTotal() const
 {
-    return p->discTotal;
+    return resolveString(*p, StringPool::Domain::TrackNum, p->discTotal);
 }
 
 bool Track::hasGenres() const
@@ -1279,7 +1374,7 @@ QString Track::comment() const
 
 QString Track::date() const
 {
-    return p->date;
+    return resolveString(*p, StringPool::Domain::Date, p->date);
 }
 
 int Track::year() const
@@ -1452,7 +1547,7 @@ bool Track::isOpus() const
 
 bool Track::hasCue() const
 {
-    return !p->cuePath.isEmpty();
+    return p->cold.get() && !p->cold.get()->cuePath.isEmpty();
 }
 
 bool Track::hasEmbeddedCue() const
@@ -1462,7 +1557,7 @@ bool Track::hasEmbeddedCue() const
 
 QString Track::cuePath() const
 {
-    return p->cuePath;
+    return p->cold.get() ? p->cold.get()->cuePath : QString{};
 }
 
 Track::SegmentType Track::segmentType() const
@@ -1552,7 +1647,7 @@ Track::ExtraTags Track::extraTags() const
 
 QStringList Track::removedTags() const
 {
-    return p->removedTags;
+    return p->cold.get() ? p->cold.get()->removedTags : QStringList{};
 }
 
 QByteArray Track::serialiseExtraTags() const
@@ -1610,15 +1705,15 @@ QMap<QString, QString> Track::metadata() const
     addField(ArtistKey, artists());
     addField(AlbumKey, album());
     addField(AlbumArtistKey, albumArtists());
-    addField(TrackKey, p->trackNumber);
-    addField(TrackTotalKey, p->trackTotal);
-    addField(DiscKey, p->discNumber);
-    addField(DiscTotalKey, p->discTotal);
+    addField(TrackKey, trackNumber());
+    addField(TrackTotalKey, trackTotal());
+    addField(DiscKey, discNumber());
+    addField(DiscTotalKey, discTotal());
     addField(GenreKey, genres());
     addField(ComposerKey, composers());
     addField(PerformerKey, performers());
     addField(CommentKey, p->comment);
-    addField(DateKey, p->date);
+    addField(DateKey, date());
 
     return map;
 }
@@ -1712,23 +1807,23 @@ QString Track::codec() const
 
 QString Track::codecProfile() const
 {
-    return p->codecProfile;
+    return resolveString(*p, StringPool::Domain::CodecProfile, p->codecProfile);
 }
 
 QString Track::tool() const
 {
-    return p->tool;
+    return resolveString(*p, StringPool::Domain::Tool, p->tool);
 }
 
 QString Track::tagType(const QString& sep) const
 {
-    return p->tagTypes.empty() ? QString{}
-                               : p->tagTypes.join(!sep.isEmpty() ? sep : QLatin1String{Constants::UnitSeparator});
+    return joinStrings(*p, StringPool::Domain::TagType, p->tagTypes,
+                       !sep.isEmpty() ? sep : QLatin1String{Constants::UnitSeparator});
 }
 
 QStringList Track::tagTypes() const
 {
-    return p->tagTypes;
+    return resolveStrings(*p, StringPool::Domain::TagType, p->tagTypes);
 }
 
 QString Track::encoding() const
@@ -1776,6 +1871,9 @@ bool Track::hasMatch(const QString& term, bool wholeWord) const
     const QString foldedTerm = Utils::foldForSearch(term);
 
     const auto contains = [&foldedTerm, wholeWord](const QString& text) {
+        if(text.isEmpty()) {
+            return foldedTerm.isEmpty() && !wholeWord;
+        }
         const QString foldedText = Utils::foldForSearch(text);
         return wholeWord ? Utils::containsWord(foldedText, foldedTerm) : foldedText.contains(foldedTerm);
     };
@@ -1838,6 +1936,22 @@ void Track::setMetadataStore(std::shared_ptr<TrackMetadataStore> store)
                                                      resolveOldList(StringPool::Domain::Performer, p->performers));
     p->encoding     = store->stringPool().internId(StringPool::Domain::Encoding,
                                                    resolveOld(StringPool::Domain::Encoding, p->encoding));
+    p->codecProfile = store->stringPool().internId(StringPool::Domain::CodecProfile,
+                                                   resolveOld(StringPool::Domain::CodecProfile, p->codecProfile));
+    p->tool         = store->stringPool().internId(StringPool::Domain::Tool,
+                                                   resolveOld(StringPool::Domain::Tool, p->tool));
+    p->tagTypes     = store->stringPool().internList(StringPool::Domain::TagType,
+                                                     resolveOldList(StringPool::Domain::TagType, p->tagTypes));
+    p->date         = store->stringPool().internId(StringPool::Domain::Date,
+                                                   resolveOld(StringPool::Domain::Date, p->date));
+    p->trackNumber  = store->stringPool().internId(StringPool::Domain::TrackNum,
+                                                   resolveOld(StringPool::Domain::TrackNum, p->trackNumber));
+    p->trackTotal   = store->stringPool().internId(StringPool::Domain::TrackNum,
+                                                   resolveOld(StringPool::Domain::TrackNum, p->trackTotal));
+    p->discNumber   = store->stringPool().internId(StringPool::Domain::TrackNum,
+                                                   resolveOld(StringPool::Domain::TrackNum, p->discNumber));
+    p->discTotal    = store->stringPool().internId(StringPool::Domain::TrackNum,
+                                                   resolveOld(StringPool::Domain::TrackNum, p->discTotal));
 
     p->metadataStore = store;
 
@@ -1905,8 +2019,12 @@ void Track::setFilePath(const QString& path)
     }
     else {
         p->isInArchive = false;
-        p->archivePath.clear();
-        p->filepathWithinArchive.clear();
+        if(p->cold.get()) {
+            auto& coldData = p->cold.ensure();
+            coldData.archivePath.clear();
+            coldData.filepathWithinArchive.clear();
+            p->cold.resetIfEmpty();
+        }
     }
 }
 
@@ -1957,14 +2075,14 @@ void Track::setTrackNumber(const QString& number)
     if(number.contains(u'/')) {
         const auto& parts = number.split(u'/', Qt::SkipEmptyParts);
         if(!parts.empty()) {
-            p->trackNumber = parts.at(0);
+            p->trackNumber = internStringId(*p, StringPool::Domain::TrackNum, parts.at(0));
             if(parts.size() > 1) {
-                p->trackTotal = parts.at(1);
+                p->trackTotal = internStringId(*p, StringPool::Domain::TrackNum, parts.at(1));
             }
         }
     }
     else {
-        p->trackNumber = number;
+        p->trackNumber = internStringId(*p, StringPool::Domain::TrackNum, number);
     }
 
     if(!p->hash.isEmpty()) {
@@ -1974,7 +2092,7 @@ void Track::setTrackNumber(const QString& number)
 
 void Track::setTrackTotal(const QString& total)
 {
-    p->trackTotal = total;
+    p->trackTotal = internStringId(*p, StringPool::Domain::TrackNum, total);
 }
 
 void Track::setDiscNumber(const QString& number)
@@ -1982,14 +2100,14 @@ void Track::setDiscNumber(const QString& number)
     if(number.contains(u'/')) {
         const auto& parts = number.split(u'/', Qt::SkipEmptyParts);
         if(!parts.empty()) {
-            p->discNumber = parts.at(0);
+            p->discNumber = internStringId(*p, StringPool::Domain::TrackNum, parts.at(0));
             if(parts.size() > 1) {
-                p->discTotal = parts.at(1);
+                p->discTotal = internStringId(*p, StringPool::Domain::TrackNum, parts.at(1));
             }
         }
     }
     else {
-        p->discNumber = number;
+        p->discNumber = internStringId(*p, StringPool::Domain::TrackNum, number);
     }
 
     if(!p->hash.isEmpty()) {
@@ -1999,7 +2117,7 @@ void Track::setDiscNumber(const QString& number)
 
 void Track::setDiscTotal(const QString& total)
 {
-    p->discTotal = total;
+    p->discTotal = internStringId(*p, StringPool::Domain::TrackNum, total);
 }
 
 void Track::setGenres(const QStringList& genres)
@@ -2045,17 +2163,11 @@ void Track::setDate(const QString& date)
         p->yearSinceEpoch = 0;
     };
 
-    p->date = date;
+    p->date = internStringId(*p, StringPool::Domain::Date, date);
     if(date.isEmpty()) {
         clearDerivedDateFields();
         return;
     }
-
-    // TODO: Replace with std::chrono::parse once full compiler support is availble
-
-    static const QRegularExpression fullDateRegex{QLatin1String{FullDateRegex}};
-    static const QRegularExpression yearMonthRegex{QLatin1String{YearMonthRegex}};
-    static const QRegularExpression yearRegex{QLatin1String{YearRegex}};
 
     auto processDate = [this](const std::chrono::year_month_day& ymd) {
         const std::chrono::sys_days days{ymd};
@@ -2068,49 +2180,94 @@ void Track::setDate(const QString& date)
         p->year            = static_cast<int>(ymd.year());
     };
 
-    // First try to match the full date
-    QRegularExpressionMatch match = fullDateRegex.match(date);
-    if(match.hasMatch()) {
-        bool yearOk{false};
-        bool monthOk{false};
-        bool dayOk{false};
-        const int year  = match.captured(1).toInt(&yearOk);
-        const int month = match.captured(2).toInt(&monthOk);
-        const int day   = match.captured(3).toInt(&dayOk);
+    const QChar* data    = date.constData();
+    const qsizetype size = date.size();
 
-        if(yearOk && monthOk && dayOk) {
-            const std::chrono::year_month_day ymd{std::chrono::year{year} / month / day};
-            processDate(ymd);
+    auto isWordChar = [](QChar ch) -> bool {
+        const char16_t u = ch.unicode();
+        // QRegularExpression's default \w/\b rules use ASCII characters without UCP.
+        return (u >= u'0' && u <= u'9') || (u >= u'A' && u <= u'Z') || (u >= u'a' && u <= u'z') || u == u'_';
+    };
+    auto isAsciiDigit = [](QChar ch) -> bool {
+        const char16_t u = ch.unicode();
+        return u >= u'0' && u <= u'9';
+    };
+    auto parseDigits = [data](qsizetype pos, int count) -> int {
+        int val = 0;
+        for(int i = 0; i < count; ++i) {
+            val = val * 10 + (data[pos + i].unicode() - u'0');
+        }
+        return val;
+    };
+
+    // Fast path: exact YYYY, YYYY-MM, or YYYY-MM-DD (covers >99% of tags)
+    if(size == 4 && isAsciiDigit(data[0]) && isAsciiDigit(data[1]) && isAsciiDigit(data[2]) && isAsciiDigit(data[3])) {
+        processDate(std::chrono::year{parseDigits(0, 4)} / 1 / 1);
+        return;
+    }
+    if(size == 10 && data[4] == u'-' && data[7] == u'-' && isAsciiDigit(data[0]) && isAsciiDigit(data[1])
+       && isAsciiDigit(data[2]) && isAsciiDigit(data[3]) && isAsciiDigit(data[5]) && isAsciiDigit(data[6])
+       && isAsciiDigit(data[8]) && isAsciiDigit(data[9])) {
+        processDate(std::chrono::year{parseDigits(0, 4)} / parseDigits(5, 2) / parseDigits(8, 2));
+        return;
+    }
+    if(size == 7 && data[4] == u'-' && isAsciiDigit(data[0]) && isAsciiDigit(data[1]) && isAsciiDigit(data[2])
+       && isAsciiDigit(data[3]) && isAsciiDigit(data[5]) && isAsciiDigit(data[6])) {
+        processDate(std::chrono::year{parseDigits(0, 4)} / parseDigits(5, 2) / 1);
+        return;
+    }
+
+    // General scan matching \b\d{4}-\d{2}-\d{2}\b, then \b\d{4}-\d{2}\b, then \b\d{4}\b
+    int foundYMYear = -1;
+    int foundYMMon  = -1;
+    int foundYear   = -1;
+
+    for(qsizetype i = 0; i + 4 <= size; ++i) {
+        if(!isAsciiDigit(data[i])) {
+            continue;
+        }
+        if(i > 0 && isWordChar(data[i - 1])) {
+            continue;
+        }
+        if(!isAsciiDigit(data[i + 1]) || !isAsciiDigit(data[i + 2]) || !isAsciiDigit(data[i + 3])) {
+            continue;
+        }
+
+        const qsizetype afterYear = i + 4;
+        if(afterYear < size && isWordChar(data[afterYear])) {
+            continue;
+        }
+
+        // Check YYYY-MM-DD
+        if(afterYear + 6 <= size && data[afterYear] == u'-' && isAsciiDigit(data[afterYear + 1])
+           && isAsciiDigit(data[afterYear + 2]) && data[afterYear + 3] == u'-' && isAsciiDigit(data[afterYear + 4])
+           && isAsciiDigit(data[afterYear + 5])
+           && (afterYear + 6 == size || !isWordChar(data[afterYear + 6]))) {
+            processDate(std::chrono::year{parseDigits(i, 4)} / parseDigits(afterYear + 1, 2)
+                        / parseDigits(afterYear + 4, 2));
             return;
+        }
+
+        // Check YYYY-MM
+        if(foundYMYear < 0 && afterYear + 3 <= size && data[afterYear] == u'-' && isAsciiDigit(data[afterYear + 1])
+           && isAsciiDigit(data[afterYear + 2]) && (afterYear + 3 == size || !isWordChar(data[afterYear + 3]))) {
+            foundYMYear = parseDigits(i, 4);
+            foundYMMon  = parseDigits(afterYear + 1, 2);
+        }
+
+        // Check YYYY
+        if(foundYear < 0) {
+            foundYear = parseDigits(i, 4);
         }
     }
 
-    // Then try to match the year and month
-    match = yearMonthRegex.match(date);
-    if(match.hasMatch()) {
-        bool yearOk{false};
-        bool monthOk{false};
-        const int year  = match.captured(1).toInt(&yearOk);
-        const int month = match.captured(2).toInt(&monthOk);
-
-        if(yearOk && monthOk) {
-            const std::chrono::year_month_day ymd{std::chrono::year{year} / month / 1};
-            processDate(ymd);
-            return;
-        }
+    if(foundYMYear >= 0) {
+        processDate(std::chrono::year{foundYMYear} / foundYMMon / 1);
+        return;
     }
-
-    // Finally, try to match just the year
-    match = yearRegex.match(date);
-    if(match.hasMatch()) {
-        bool yearOk{false};
-        const int year = match.captured(0).toInt(&yearOk);
-
-        if(yearOk) {
-            const std::chrono::year_month_day ymd{std::chrono::year{year} / 1 / 1};
-            processDate(ymd);
-            return;
-        }
+    if(foundYear >= 0) {
+        processDate(std::chrono::year{foundYear} / 1 / 1);
+        return;
     }
 
     clearDerivedDateFields();
@@ -2302,7 +2459,14 @@ std::optional<int64_t> Track::dateValue(const QString& name) const
 
 void Track::setCuePath(const QString& path)
 {
-    p->cuePath = path;
+    if(path.isEmpty()) {
+        if(p->cold.get()) {
+            p->cold.ensure().cuePath.clear();
+            p->cold.resetIfEmpty();
+        }
+        return;
+    }
+    p->cold.ensure().cuePath = path;
 }
 
 void Track::setIsChapter(bool isChapter)
@@ -2361,7 +2525,7 @@ void Track::removeExtraTag(const QString& tag)
 {
     const QString extraTag = tag.toUpper();
     if(p->extraTags.erase(extraTag)) {
-        p->removedTags.append(internExtraTagKey(*p, extraTag));
+        p->cold.ensure().removedTags.append(internExtraTagKey(*p, extraTag));
     }
 }
 
@@ -2560,17 +2724,22 @@ void Track::setCodec(const QString& codec)
 
 void Track::setCodecProfile(const QString& profile)
 {
-    p->codecProfile = profile;
+    p->codecProfile = internStringId(*p, StringPool::Domain::CodecProfile, profile);
 }
 
 void Track::setTool(const QString& tool)
 {
-    p->tool = tool;
+    p->tool = internStringId(*p, StringPool::Domain::Tool, tool);
 }
 
 void Track::setTagTypes(const QStringList& tagTypes)
 {
-    p->tagTypes = tagTypes;
+    if(tagTypes.size() == 1 && tagTypes.front().isEmpty()) {
+        p->tagTypes = {};
+    }
+    else {
+        p->tagTypes = internStrings(*p, StringPool::Domain::TagType, tagTypes);
+    }
 }
 
 void Track::setEncoding(const QString& encoding)

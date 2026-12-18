@@ -29,10 +29,16 @@ using namespace Qt::StringLiterals;
 namespace {
 bool updatePragmas(Fooyin::DbConnection* connection)
 {
-    QSqlQuery foreignKeys{connection->db()};
-    if(!foreignKeys.exec(u"PRAGMA foreign_keys = ON;"_s)) {
+    QSqlQuery query{connection->db()};
+    if(!query.exec(u"PRAGMA foreign_keys = ON;"_s)) {
         return false;
     }
+
+    query.exec(u"PRAGMA journal_mode = WAL;"_s);
+    query.exec(u"PRAGMA synchronous = NORMAL;"_s);
+    query.exec(u"PRAGMA temp_store = MEMORY;"_s);
+    query.exec(u"PRAGMA cache_size = -16384;"_s);
+    query.exec(u"PRAGMA mmap_size = 67108864;"_s);
 
     return true;
 }

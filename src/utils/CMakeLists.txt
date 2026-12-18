@@ -129,3 +129,13 @@ if(UNIX AND NOT APPLE)
 endif()
 
 target_include_directories(fooyin_utils PRIVATE ${ICU_INCLUDE_DIRS})
+
+if(UNIX)
+    set_source_files_properties(
+        stringcollator.cpp
+        stringutils.cpp
+        PROPERTIES
+            COMPILE_OPTIONS $<$<CONFIG:Release>:-O3>
+            SKIP_PRECOMPILE_HEADERS ON
+    )
+endif()

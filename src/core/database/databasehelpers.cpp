@@ -162,6 +162,50 @@ BindingsMap trackBindings(const Track& track)
             {u":rgAlbumPeak"_s, track.rgAlbumPeak()},
             {u":createdDate"_s, static_cast<quint64>(track.createdTime())}};
 }
+
+void bindTrack(DbQuery& query, const Track& track)
+{
+    query.bindValue(u":filePath"_s, track.filepath());
+    query.bindValue(u":subsong"_s, track.subsong());
+    query.bindValue(u":title"_s, track.title());
+    query.bindValue(u":trackNumber"_s, track.trackNumber());
+    query.bindValue(u":trackTotal"_s, track.trackTotal());
+    query.bindValue(u":artists"_s, track.artist());
+    query.bindValue(u":albumArtist"_s, track.albumArtist());
+    query.bindValue(u":album"_s, track.album());
+    query.bindValue(u":discNumber"_s, track.discNumber());
+    query.bindValue(u":discTotal"_s, track.discTotal());
+    query.bindValue(u":date"_s, track.date());
+    query.bindValue(u":composer"_s, track.composer());
+    query.bindValue(u":performer"_s, track.performer());
+    query.bindValue(u":genres"_s, track.genre());
+    query.bindValue(u":comment"_s, track.comment());
+    query.bindValue(u":cuePath"_s, track.cuePath());
+    query.bindValue(u":offset"_s, static_cast<quint64>(track.offset()));
+    query.bindValue(u":duration"_s, static_cast<quint64>(track.duration()));
+    query.bindValue(u":fileSize"_s, static_cast<quint64>(track.fileSize()));
+    query.bindValue(u":bitRate"_s, track.bitrate());
+    query.bindValue(u":sampleRate"_s, track.sampleRate());
+    query.bindValue(u":sampleFrames"_s, static_cast<quint64>(track.sampleFrames()));
+    query.bindValue(u":channels"_s, track.channels());
+    query.bindValue(u":bitDepth"_s, track.bitDepth());
+    query.bindValue(u":codec"_s, track.codec());
+    query.bindValue(u":codecProfile"_s, track.codecProfile());
+    query.bindValue(u":tool"_s, track.tool());
+    query.bindValue(u":tagTypes"_s, track.tagType());
+    query.bindValue(u":encoding"_s, track.encoding());
+    query.bindValue(u":extraTags"_s, track.serialiseExtraTags());
+    query.bindValue(u":extraProperties"_s, track.serialiseExtraProperties());
+    query.bindValue(u":modifiedDate"_s, static_cast<quint64>(track.modifiedTime()));
+    query.bindValue(u":trackHash"_s, track.hash());
+    query.bindValue(u":statisticsKey"_s, track.statisticsKey());
+    query.bindValue(u":libraryID"_s, track.libraryId());
+    query.bindValue(u":rgTrackGain"_s, track.rgTrackGain());
+    query.bindValue(u":rgAlbumGain"_s, track.rgAlbumGain());
+    query.bindValue(u":rgTrackPeak"_s, track.rgTrackPeak());
+    query.bindValue(u":rgAlbumPeak"_s, track.rgAlbumPeak());
+    query.bindValue(u":createdDate"_s, static_cast<quint64>(track.createdTime()));
+}
 QString trackColumns()
 {
     static const QString columns = u"TrackID,"
@@ -218,6 +262,17 @@ QString trackColumns()
 
 Track readTrack(const DbQuery& q, const std::shared_ptr<TrackMetadataStore>& store)
 {
+    static constexpr QChar UnitSep{u'\x1F'};
+    const auto splitField = [](const QString& value) -> QStringList {
+        if(value.isEmpty()) {
+            return {};
+        }
+        if(!value.contains(UnitSep)) {
+            return {value};
+        }
+        return value.split(UnitSep);
+    };
+
     Track track{store};
 
     track.setId(q.value(0).toInt());
@@ -226,15 +281,15 @@ Track readTrack(const DbQuery& q, const std::shared_ptr<TrackMetadataStore>& sto
     track.setTitle(q.value(3).toString());
     track.setTrackNumber(q.value(4).toString());
     track.setTrackTotal(q.value(5).toString());
-    track.setArtists(q.value(6).toString().split(QLatin1String{Constants::UnitSeparator}));
-    track.setAlbumArtists(q.value(7).toString().split(QLatin1String{Constants::UnitSeparator}));
+    track.setArtists(splitField(q.value(6).toString()));
+    track.setAlbumArtists(splitField(q.value(7).toString()));
     track.setAlbum(q.value(8).toString());
     track.setDiscNumber(q.value(9).toString());
     track.setDiscTotal(q.value(10).toString());
     track.setDate(q.value(11).toString());
-    track.setComposers(q.value(12).toString().split(QLatin1String{Constants::UnitSeparator}));
-    track.setPerformers(q.value(13).toString().split(QLatin1String{Constants::UnitSeparator}));
-    track.setGenres(q.value(14).toString().split(QLatin1String{Constants::UnitSeparator}));
+    track.setComposers(splitField(q.value(12).toString()));
+    track.setPerformers(splitField(q.value(13).toString()));
+    track.setGenres(splitField(q.value(14).toString()));
     track.setComment(q.value(15).toString());
     track.setCuePath(q.value(16).toString());
     track.setOffset(q.value(17).toULongLong());
@@ -248,7 +303,7 @@ Track readTrack(const DbQuery& q, const std::shared_ptr<TrackMetadataStore>& sto
     track.setCodec(q.value(25).toString());
     track.setCodecProfile(q.value(26).toString());
     track.setTool(q.value(27).toString());
-    track.setTagTypes(q.value(28).toString().split(QLatin1String{Constants::UnitSeparator}));
+    track.setTagTypes(splitField(q.value(28).toString()));
     track.setEncoding(q.value(29).toString());
     track.storeExtraTags(q.value(30).toByteArray());
     track.storeExtraProperties(q.value(31).toByteArray());
@@ -281,7 +336,9 @@ Track readTrack(const DbQuery& q, const std::shared_ptr<TrackMetadataStore>& sto
     track.setLoved(q.value(47).toBool());
 
     track.setMetadataWasRead(true);
-    track.generateHash();
+    if(track.hash().isEmpty()) {
+        track.generateHash();
+    }
 
     return track;
 }

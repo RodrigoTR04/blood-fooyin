@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -198,21 +199,114 @@ FilterRowList buildFilterRows(const LibraryInfoMap& libraries, const FilterColum
     auto sortOptions{displayOptions};
     sortOptions.missingVariableText.clear();
 
-    for(const Track& track : tracks) {
+    static constexpr QChar UnitSep{u'\x1F'};
+    static constexpr QChar RecordSep{u'\x1E'};
+
+    struct EvaluatedTrack
+    {
+        QString display;
+        QString grouping;
+        QString sort;
+    };
+
+    const size_t trackCount = tracks.size();
+    const size_t hwThreads  = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), 8));
+
+    std::vector<EvaluatedTrack> evaluatedTracks;
+    const bool useParallel = trackCount >= 4096 && hwThreads > 1;
+    if(useParallel) {
+        evaluatedTracks.resize(trackCount);
+        const size_t chunkSize = (trackCount + hwThreads - 1) / hwThreads;
+        std::vector<std::thread> workers;
+        workers.reserve(hwThreads);
+
+        for(size_t t = 0; t < hwThreads; ++t) {
+            const size_t begin = t * chunkSize;
+            if(begin >= trackCount) {
+                break;
+            }
+            const size_t end = std::min(begin + chunkSize, trackCount);
+            workers.emplace_back([&, begin, end]() {
+                ScriptParser localParser;
+                for(size_t i = begin; i < end; ++i) {
+                    const Track& track = tracks[i];
+                    if(!track.isInLibrary()) {
+                        continue;
+                    }
+                    auto& out   = evaluatedTracks[i];
+                    out.display = localParser.evaluate(script, track, scriptContext, displayOptions);
+                    if(hasCustomGroupingField) {
+                        out.grouping = localParser.evaluate(groupingScript, track, scriptContext, displayOptions);
+                    }
+                    if(hasCustomSortField) {
+                        out.sort = localParser.evaluate(sortScript, track, scriptContext, sortOptions);
+                    }
+                }
+            });
+        }
+        for(auto& w : workers) {
+            w.join();
+        }
+    }
+
+    const auto cachedRawColumnData = [&columnDataCache, &formatter](const QString& rawKey) -> const CachedColumnData& {
+        auto [it, inserted] = columnDataCache.try_emplace(rawKey);
+        if(inserted) {
+            const QStringList values = rawKey.split(RecordSep);
+            it->second.columns       = buildColumnData(values, formatter);
+            it->second.key           = Utils::generateMd5Hash(it->second.columns.plainColumns.join(QString{}));
+        }
+        return it->second;
+    };
+
+    for(size_t trackIdx = 0; trackIdx < trackCount; ++trackIdx) {
+        const Track& track = tracks[trackIdx];
         if(!track.isInLibrary()) {
             continue;
         }
 
-        const QString evaluated                     = parser.evaluate(script, track, scriptContext, displayOptions);
+        const QString evaluated = useParallel ? evaluatedTracks[trackIdx].display
+                                              : parser.evaluate(script, track, scriptContext, displayOptions);
+
+        // Fast path: single-row track with no custom grouping/sort fields
+        if(!hasCustomGroupingField && !hasCustomSortField && !evaluated.contains(UnitSep)) {
+            const auto& groupingData = cachedRawColumnData(evaluated);
+            if(std::ranges::all_of(groupingData.columns.plainColumns,
+                                   [](const QString& column) { return column.isEmpty(); })) {
+                continue;
+            }
+            const RowKey& key   = groupingData.key;
+            auto [it, inserted] = rowIndexes.try_emplace(key, rows.size());
+            if(inserted) {
+                rows.emplace_back();
+                FilterRow& row  = rows.back();
+                row.key         = key;
+                row.columns     = groupingData.columns.plainColumns;
+                row.richColumns = groupingData.columns.richColumns;
+                if(hasRowVariables) {
+                    rowScriptSources.push_back({.valueIndex      = 0,
+                                                .valueCount      = 1,
+                                                .groupingColumns = groupingData.columns.plainColumns});
+                }
+                row.tracks.push_back(track);
+            }
+            else {
+                rows[it->second].tracks.push_back(track);
+            }
+            continue;
+        }
+
         const std::vector<QStringList> columnValues = splitColumnValues(evaluated);
         const auto groupingValues
             = hasCustomGroupingField
-                ? splitColumnValues(parser.evaluate(groupingScript, track, scriptContext, displayOptions))
+                ? splitColumnValues(useParallel ? evaluatedTracks[trackIdx].grouping
+                                                : parser.evaluate(groupingScript, track, scriptContext, displayOptions))
                 : columnValues;
 
         std::vector<QStringList> sortValues;
         if(hasCustomSortField) {
-            sortValues = splitColumnValues(parser.evaluate(sortScript, track, scriptContext, sortOptions));
+            sortValues = splitColumnValues(useParallel ? evaluatedTracks[trackIdx].sort
+                                                       : parser.evaluate(sortScript, track, scriptContext, sortOptions));
         }
 
         auto addColumns = [&](const QStringList& rowGroupingValues, const QStringList& rowColumnValues,

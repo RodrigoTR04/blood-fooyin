@@ -61,18 +61,30 @@ bool TrackDatabase::storeTracks(TrackList& tracks)
     }
 
     const PlaybackStatisticsDatabase statistics{dbProvider()};
+    DbQuery insertQuery{db(), Database::trackInsertStatement(true)};
+    static const QString idStatement
+        = u"SELECT TrackID FROM Tracks WHERE FilePath = :path AND Offset = :offset AND Subsong = :subsong;"_s;
+    DbQuery idQuery{db(), idStatement};
+
     for(auto& track : tracks) {
         statistics.prepareTrack(track);
         if(track.id() < 0) {
-            if(!insertTrack(track, true)) {
+            Database::bindTrack(insertQuery, track);
+            if(!insertQuery.exec()) {
                 return false;
+            }
+            if(insertQuery.numRowsAffected() != 0) {
+                track.setId(insertQuery.lastInsertId().toInt());
             }
 
             if(track.id() < 0) {
-                if(const int existingTrackId = idForTrack(track); existingTrackId >= 0) {
-                    track.setId(existingTrackId);
+                idQuery.bindValue(u":path"_s, track.filepath());
+                idQuery.bindValue(u":offset"_s, static_cast<quint64>(track.offset()));
+                idQuery.bindValue(u":subsong"_s, track.subsong());
+                if(idQuery.exec() && idQuery.next()) {
+                    track.setId(idQuery.value(0).toInt());
                 }
-                else {
+                if(track.id() < 0) {
                     return false;
                 }
             }
@@ -525,8 +537,12 @@ bool TrackDatabase::deleteTracks(const TrackList& tracks)
         return false;
     }
 
+    static const QString statement = u"DELETE FROM Tracks WHERE TrackID = :trackID;"_s;
+    DbQuery query{db(), statement};
+
     for(const Track& track : tracks) {
-        if(!deleteTrack(track.id())) {
+        query.bindValue(u":trackID"_s, track.id());
+        if(!query.exec()) {
             return false;
         }
     }
@@ -688,10 +704,7 @@ bool TrackDatabase::insertTrack(Track& track, bool ignoreDuplicates) const
 {
     DbQuery query{db(), Database::trackInsertStatement(ignoreDuplicates)};
 
-    const auto bindings = Database::trackBindings(track);
-    for(const auto& [name, value] : bindings) {
-        query.bindValue(name, value);
-    }
+    Database::bindTrack(query, track);
 
     if(!query.exec()) {
         return false;

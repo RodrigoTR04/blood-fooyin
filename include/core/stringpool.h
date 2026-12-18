@@ -60,6 +60,8 @@ public:
         {
             return size == 0;
         }
+
+        bool operator==(const StringListRef&) const = default;
     };
 
     /*!
@@ -76,6 +78,11 @@ public:
         Codec,
         Encoding,
         ExtraTagKey,
+        CodecProfile,
+        Tool,
+        TagType,
+        Date,
+        TrackNum,
     };
 
     StringPool();

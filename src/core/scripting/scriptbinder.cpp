@@ -36,8 +36,9 @@ BoundExpression bindExpression(const Expression& expr, const ScriptRegistry* reg
         bound.value = *value;
 
         if(expr.type == Expr::Variable || expr.type == Expr::VariableList) {
-            bound.variableKind     = registry ? registry->resolveVariable(*value) : VariableKind::Generic;
-            const auto* descriptor = registry ? registry->variableDescriptor(*value) : nullptr;
+            bound.variableKind       = registry ? registry->resolveVariable(*value) : VariableKind::Generic;
+            const auto* descriptor   = registry ? registry->variableDescriptor(*value) : nullptr;
+            bound.variableDescriptor = descriptor;
             dependencies.merge(
                 descriptor ? descriptor->dependencies
                            : ScriptDependencies{.sources = {ScriptSources::TrackMetadata}, .unclassified = false});

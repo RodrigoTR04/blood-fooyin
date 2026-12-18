@@ -98,6 +98,28 @@ void convert(const Fooyin::AudioFormat& inputFormat, const std::byte* input, con
     }
 
     const auto totalFrames      = static_cast<size_t>(frames);
+
+    if(inChannels == outChannels && static_cast<size_t>(inBps) == sizeof(InputType)
+       && static_cast<size_t>(outBps) == sizeof(OutputType)) {
+        bool identityMap = true;
+        for(size_t ch{0}; ch < outChannels; ++ch) {
+            if(channelMap[ch] != static_cast<int>(ch)) {
+                identityMap = false;
+                break;
+            }
+        }
+        if(identityMap) {
+            const size_t totalSamples = totalFrames * inChannels;
+            for(size_t i{0}; i < totalSamples; ++i) {
+                InputType inSample{};
+                std::memcpy(&inSample, input + (i * sizeof(InputType)), sizeof(InputType));
+                const OutputType outSample = conversionFunc(inSample);
+                std::memcpy(output + (i * sizeof(OutputType)), &outSample, sizeof(OutputType));
+            }
+            return;
+        }
+    }
+
     const size_t inFrameStride  = inChannels * inBps;
     const size_t outFrameStride = outChannels * outBps;
 

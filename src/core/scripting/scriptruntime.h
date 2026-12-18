@@ -157,6 +157,9 @@ private:
     BoundScriptCache m_boundScriptCache;
     BoundScriptCache m_boundQueryCache;
     BoundScript m_currentBoundScript;
+    uint64_t m_lastBoundCacheId{0};
+    bool m_lastBoundIsQuery{false};
+    const BoundScript* m_lastBoundScript{nullptr};
     QStringList m_currentResult;
     QString m_missingVariableText;
 
