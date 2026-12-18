@@ -35,7 +35,10 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDate>
 #include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QLabel>
@@ -73,6 +76,8 @@ public:
 
 private:
     void loadLanguage();
+    void exportSettings();
+    void importSettings();
 
     SettingsManager* m_settings;
 
@@ -131,6 +136,23 @@ GeneralPageWidget::GeneralPageWidget(SettingsManager* settings)
                          []() { Utils::File::openDirectory(Utils::statePath()); });
     }
 
+    auto* transferGroup       = new QGroupBox(tr("Import/Export"), this);
+    auto* transferGroupLayout = new QGridLayout(transferGroup);
+
+    auto* transferInfo = new QLabel(
+        tr("Save your settings to a file to restore them later or use them on another computer. Libraries, "
+           "playlists, layouts and listening history aren't included."),
+        this);
+    transferInfo->setWordWrap(true);
+
+    auto* exportButton = new QPushButton(tr("Export Settings…"), this);
+    auto* importButton = new QPushButton(tr("Import Settings…"), this);
+
+    row = 0;
+    transferGroupLayout->addWidget(transferInfo, row++, 0, 1, 2);
+    transferGroupLayout->addWidget(exportButton, row, 0);
+    transferGroupLayout->addWidget(importButton, row++, 1);
+
     auto* mainLayout = new QGridLayout(this);
 
     row = 0;
@@ -139,6 +161,7 @@ GeneralPageWidget::GeneralPageWidget(SettingsManager* settings)
     mainLayout->addWidget(startupGroup, row++, 0, 1, 2);
     mainLayout->addWidget(windowGroup, row++, 0, 1, 2);
     mainLayout->addWidget(dirGroup, row++, 0, 1, 2);
+    mainLayout->addWidget(transferGroup, row++, 0, 1, 2);
 
     mainLayout->setColumnStretch(1, 1);
     mainLayout->setRowStretch(mainLayout->rowCount(), 1);
@@ -157,6 +180,8 @@ GeneralPageWidget::GeneralPageWidget(SettingsManager* settings)
                      []() { Utils::File::openDirectory(Utils::configPath()); });
     QObject::connect(openShare, &QPushButton::clicked, this, []() { Utils::File::openDirectory(Utils::sharePath()); });
     QObject::connect(openCache, &QPushButton::clicked, this, []() { Utils::File::openDirectory(Utils::cachePath()); });
+    QObject::connect(exportButton, &QPushButton::clicked, this, &GeneralPageWidget::exportSettings);
+    QObject::connect(importButton, &QPushButton::clicked, this, &GeneralPageWidget::importSettings);
 }
 
 void GeneralPageWidget::load()
@@ -200,6 +225,65 @@ void GeneralPageWidget::reset()
     m_settings->reset<Settings::Gui::WaitForTracks>();
     m_settings->reset<Settings::Gui::Internal::ShowTrayIcon>();
     m_settings->reset<Settings::Gui::Internal::TrayOnClose>();
+}
+
+void GeneralPageWidget::exportSettings()
+{
+    const QString suggested
+        = QDir::home().filePath(u"fooyin-settings-%1.ini"_s.arg(QDate::currentDate().toString(Qt::ISODate)));
+
+    QString filepath
+        = QFileDialog::getSaveFileName(this, tr("Export Settings"), suggested, tr("fooyin settings") + u" (*.ini)"_s);
+    if(filepath.isEmpty()) {
+        return;
+    }
+    if(QFileInfo{filepath}.suffix().isEmpty()) {
+        filepath.append(u".ini"_s);
+    }
+
+    if(m_settings->exportSettings(filepath)) {
+        QMessageBox::information(this, tr("Export Settings"),
+                                 tr("Your settings were exported to %1.\n\nImport this file into fooyin on another "
+                                    "computer, or here later, to use them again.")
+                                     .arg(QDir::toNativeSeparators(filepath)));
+    }
+    else {
+        QMessageBox::warning(this, tr("Export Settings"),
+                             tr("Could not write %1.").arg(QDir::toNativeSeparators(filepath)));
+    }
+}
+
+void GeneralPageWidget::importSettings()
+{
+    const QString filepath
+        = QFileDialog::getOpenFileName(this, tr("Import Settings"), QDir::homePath(),
+                                       tr("fooyin settings") + u" (*.ini);;"_s + tr("All files") + u" (*)"_s);
+    if(filepath.isEmpty()) {
+        return;
+    }
+
+    if(!m_settings->queueImport(filepath)) {
+        QMessageBox::warning(this, tr("Import Settings"),
+                             tr("%1 isn't a fooyin settings file. Your settings haven't been changed.")
+                                 .arg(QDir::toNativeSeparators(filepath)));
+        return;
+    }
+
+    QMessageBox message{QMessageBox::Warning, tr("Import Settings"),
+                        tr("Replace your settings with the ones in %1?").arg(QDir::toNativeSeparators(filepath)),
+                        QMessageBox::Cancel, this};
+    message.setInformativeText(tr("fooyin will restart to apply them. Settings that aren't in the file keep their "
+                                  "current value."));
+    auto* importButton = message.addButton(tr("Import and Restart"), QMessageBox::AcceptRole);
+    message.setDefaultButton(QMessageBox::Cancel);
+    message.exec();
+
+    if(message.clickedButton() != importButton) {
+        m_settings->clearPendingImport();
+        return;
+    }
+
+    Application::restart();
 }
 
 void GeneralPageWidget::loadLanguage()

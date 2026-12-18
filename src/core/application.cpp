@@ -85,6 +85,9 @@ constexpr auto SettingsSaveInterval      = 300000;
 #endif
 
 namespace {
+// Set by Application::restart(), so the new instance is started once shutdown has saved everything
+bool restartAfterShutdown{false};
+
 void registerTypes()
 {
     qRegisterMetaType<Fooyin::Track>("Track");
@@ -259,9 +262,14 @@ void Application::shutdown()
     m_pluginManager->unloadPlugins();
     m_audioLoader->saveState();
     m_settings->storeSettings();
+    m_settings->applyPendingImport();
     m_library->flushPendingWrites();
     m_library->cleanupTracks();
     m_database->executor().shutdown();
+
+    if(restartAfterShutdown) {
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), {u"--skip-single"_s});
+    }
 }
 
 void Application::quit()
@@ -274,9 +282,8 @@ void Application::restart()
     QMetaObject::invokeMethod(
         QCoreApplication::instance(),
         []() {
-            const QString appPath = QCoreApplication::applicationFilePath();
+            restartAfterShutdown = true;
             QCoreApplication::quit();
-            QProcess::startDetached(appPath, {u"--skip-single"_s});
         },
         Qt::QueuedConnection);
 }
