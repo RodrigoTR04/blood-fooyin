@@ -24,7 +24,11 @@ esac
 
 QUICK_SHARUN="${FOOYIN_QUICK_SHARUN:-quick-sharun}"
 
+readonly APPIMAGE_TOOLS="$SCRIPT_DIR/appimage"
+
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR"
+
+"$APPIMAGE_TOOLS/build-ffmpeg.sh" "$BUILD_DIR"
 
 cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
@@ -65,6 +69,16 @@ if [[ ! -f "$KIO_FILE_WORKER" ]]; then
 fi
 
 "$QUICK_SHARUN" /usr/bin/fooyin /usr/lib/fooyin/plugins "$KIO_FILE_WORKER"
+
+"$APPIMAGE_TOOLS/trim.py" "$APPDIR"
+"$APPIMAGE_TOOLS/replace-qtquick.sh" "$APPDIR"
+"$APPIMAGE_TOOLS/reduce-icu.sh" "$APPDIR"
+"$APPIMAGE_TOOLS/add-prefetch.sh" "$APPDIR" "$BUILD_DIR/hotness.list"
+
+# Reading any part of a file means decompressing the whole block it's in, so blocks are smaller than the default of 64 MB.
+# LZMA is smaller but takes much longer to decompress, so it's only used for what isn't needed to start
+export DWARFSPROF="$BUILD_DIR/hotness.list"
+export DWARFS_COMP="lzma:level=9:extreme:binary=x86 -C hotness::zstd:level=22 -S22 -B8"
 "$QUICK_SHARUN" --make-appimage
 (
     cd "$BUILD_DIR"
