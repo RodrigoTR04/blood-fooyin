@@ -48,6 +48,18 @@ void TrackDatabase::setMetadataStore(std::shared_ptr<TrackMetadataStore> store)
     m_metadataStore = std::move(store);
 }
 
+std::optional<TrackDatabase::Revision> TrackDatabase::revision() const
+{
+    DbQuery dataVersion{db(), u"PRAGMA data_version;"_s};
+    DbQuery totalChanges{db(), u"SELECT total_changes();"_s};
+    if(!dataVersion.exec() || !dataVersion.next() || !totalChanges.exec() || !totalChanges.next()) {
+        return {};
+    }
+
+    return Revision{.dataVersion  = dataVersion.value(0).toLongLong(),
+                    .totalChanges = totalChanges.value(0).toLongLong()};
+}
+
 bool TrackDatabase::storeTracks(TrackList& tracks)
 {
     if(tracks.empty()) {

@@ -855,6 +855,7 @@ VisualisationService* EngineHandler::visualisationService() const
 void EngineHandler::changeOutput(const QString& output)
 {
     auto loadDefault = [this]() {
+        addDeferredOutputs();
         if(m_outputs.empty()) {
             return;
         }
@@ -863,7 +864,7 @@ void EngineHandler::changeOutput(const QString& output)
     };
 
     if(output.isEmpty()) {
-        if(m_outputs.empty() || !m_currentOutput.name.isEmpty()) {
+        if(!m_currentOutput.name.isEmpty()) {
             return;
         }
         loadDefault();
@@ -879,12 +880,12 @@ void EngineHandler::changeOutput(const QString& output)
     const QString& newName = newOutput.at(0);
     const QString device   = newOutput.sliced(1).join(u'|');
 
-    if(m_outputs.empty()) {
+    if(m_outputs.empty() && m_deferredOutputs.empty()) {
         qCWarning(ENG_HANDLER) << "No Outputs have been registered";
         return;
     }
 
-    if(!m_outputs.contains(newName)) {
+    if(!hasOutput(newName)) {
         qCWarning(ENG_HANDLER) << "Output hasn't been registered:" << newName;
         loadDefault();
         return;
@@ -1153,7 +1154,7 @@ void EngineHandler::applyOutputProfile(const Engine::OutputProfileRequest& reque
         return;
     }
 
-    if(!m_outputs.contains(request.output)) {
+    if(!hasOutput(request.output)) {
         qCWarning(ENG_HANDLER) << "Output hasn't been registered:" << request.output;
         return;
     }
@@ -1207,6 +1208,8 @@ Engine::PlaybackState EngineHandler::engineState() const
 
 OutputNames EngineHandler::getAllOutputs() const
 {
+    addDeferredOutputs();
+
     OutputNames outputs;
     outputs.reserve(m_outputs.size());
 
@@ -1219,7 +1222,7 @@ OutputNames EngineHandler::getAllOutputs() const
 
 OutputDevices EngineHandler::getOutputDevices(const QString& output) const
 {
-    if(!m_outputs.contains(output)) {
+    if(!hasOutput(output)) {
         qCWarning(ENG_HANDLER) << "Output" << output << "not found";
         return {};
     }
@@ -1240,5 +1243,28 @@ void EngineHandler::addOutput(const QString& name, OutputCreator output)
         return;
     }
     m_outputs.emplace(name, std::move(output));
+}
+
+void EngineHandler::addDeferredOutput(std::function<QString()> name, OutputCreator output)
+{
+    m_deferredOutputs.emplace_back(std::move(name), std::move(output));
+}
+
+void EngineHandler::addDeferredOutputs() const
+{
+    for(auto& [name, creator] : std::exchange(m_deferredOutputs, {})) {
+        if(!m_outputs.try_emplace(name(), std::move(creator)).second) {
+            qCWarning(ENG_HANDLER) << "Output" << name() << "already registered";
+        }
+    }
+}
+
+bool EngineHandler::hasOutput(const QString& name) const
+{
+    if(m_outputs.contains(name)) {
+        return true;
+    }
+    addDeferredOutputs();
+    return m_outputs.contains(name);
 }
 } // namespace Fooyin

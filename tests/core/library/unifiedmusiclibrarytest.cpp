@@ -803,6 +803,59 @@ TEST_F(StatisticsMetadataBatchTest, CountsEachSourceGroupOnceAndPublishesFinalVa
     }
 }
 
+TEST_F(StatisticsMetadataBatchTest, PrefetchedTracksArePublishedOnlyWhenLoaded)
+{
+    const auto before = sortedTrackTitles(context().library.tracks());
+    ASSERT_EQ(before.size(), 3);
+
+    QSignalSpy loaded{&context().library, &MusicLibrary::tracksLoaded};
+    context().library.prefetchTracks();
+    EXPECT_FALSE(waitForCondition([&]() { return !loaded.isEmpty(); }, 200));
+
+    context().library.loadAllTracks();
+    waitForSignal(loaded);
+    EXPECT_EQ(sortedTrackTitles(context().library.tracks()), before);
+}
+
+TEST_F(StatisticsMetadataBatchTest, PrefetchedTracksAreReadAgainAfterChangeByOtherConnection)
+{
+    context().library.prefetchTracks();
+    // Gives the database thread time to finish reading
+    QThread::msleep(200);
+
+    const DbConnectionProvider provider{context().dbPool};
+    DbQuery update{provider.db(), u"UPDATE Tracks SET Title = 'Changed elsewhere';"_s};
+    ASSERT_TRUE(update.exec());
+
+    QSignalSpy loaded{&context().library, &MusicLibrary::tracksLoaded};
+    context().library.loadAllTracks();
+    waitForSignal(loaded);
+    ASSERT_EQ(context().library.tracks().size(), 3);
+    for(const auto& track : context().library.tracks()) {
+        EXPECT_EQ(track.title(), u"Changed elsewhere"_s);
+    }
+}
+
+TEST_F(StatisticsMetadataBatchTest, PrefetchedTracksAreReadAgainAfterChangeByLibrary)
+{
+    context().library.prefetchTracks();
+
+    auto edited = context().library.tracks();
+    for(auto& track : edited) {
+        track.setTitle(u"Changed here"_s);
+    }
+    const auto written = context().library.writeTrackMetadata(edited);
+    ASSERT_TRUE(waitForCondition([&]() { return written.finished.isFinished(); }));
+
+    QSignalSpy loaded{&context().library, &MusicLibrary::tracksLoaded};
+    context().library.loadAllTracks();
+    waitForSignal(loaded);
+    ASSERT_EQ(context().library.tracks().size(), 3);
+    for(const auto& track : context().library.tracks()) {
+        EXPECT_EQ(track.title(), u"Changed here"_s);
+    }
+}
+
 TEST_F(StatisticsMetadataBatchTest, FailedMigrationDoesNotConsumeSourceContribution)
 {
     const DbConnectionProvider provider{context().dbPool};

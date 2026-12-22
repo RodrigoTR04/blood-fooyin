@@ -75,6 +75,8 @@ Q_SIGNALS:
     void unavailableTracksRemoved(int operationId, const Fooyin::TrackList& tracks, int failed, bool cancelled);
 
 public Q_SLOTS:
+    // Reads all tracks ahead of the first call to getAllTracks()
+    void prefetchTracks();
     void getAllTracks(std::stop_token workerToken);
     void checkTrackAvailability(const Fooyin::TrackList& tracks, std::stop_token workerToken);
     void updateTracks(const Fooyin::TrackList& tracks, bool write, std::stop_token workerToken);
@@ -110,5 +112,12 @@ private:
 
     std::unique_ptr<DbConnectionHandler> m_dbHandler;
     TrackDatabase m_trackDatabase;
+
+    struct PrefetchedTracks
+    {
+        TrackList tracks;
+        TrackDatabase::Revision revision;
+    };
+    std::optional<PrefetchedTracks> m_prefetchedTracks;
 };
 } // namespace Fooyin

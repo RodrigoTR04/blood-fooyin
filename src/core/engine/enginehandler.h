@@ -33,12 +33,14 @@
 #include <QThread>
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace Fooyin {
 class AudioEngine;
@@ -93,6 +95,8 @@ public:
 
     //! Register an audio output
     void addOutput(const QString& name, OutputCreator output) override;
+    // For outputs which take a while to find out their name. It's only asked for once it makes a difference
+    void addDeferredOutput(std::function<QString()> name, OutputCreator output);
 
     void setDspChain(const Engine::DspChains& chain, const QString& preset = {});
     void updateLiveDspSettings(const Engine::LiveDspSettingsUpdate& update);
@@ -202,7 +206,19 @@ private:
     std::unique_ptr<VisualisationService> m_visualisationService;
     AudioEngine* m_engine;
 
-    std::map<QString, OutputCreator> m_outputs;
+    struct DeferredOutput
+    {
+        std::function<QString()> name;
+        OutputCreator creator;
+    };
+
+    // Adds the outputs whose names haven't been needed so far
+    void addDeferredOutputs() const;
+    // Whether there's an output with this name. Only asks for the names of deferred outputs if no other output has it
+    [[nodiscard]] bool hasOutput(const QString& name) const;
+
+    mutable std::map<QString, OutputCreator> m_outputs;
+    mutable std::vector<DeferredOutput> m_deferredOutputs;
     CurrentOutput m_currentOutput;
     QMetaObject::Connection m_levelReadyRelayConnection;
     QMetaObject::Connection m_pcmReadyRelayConnection;

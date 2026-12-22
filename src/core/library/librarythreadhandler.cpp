@@ -1204,6 +1204,11 @@ TrackCoverData LibraryThreadHandlerPrivate::inactiveCoverWrites(const TrackCover
     return result;
 }
 
+void LibraryThreadHandler::prefetchTracks()
+{
+    p->postDatabaseTask([this]() { p->m_trackDatabaseManager.prefetchTracks(); });
+}
+
 void LibraryThreadHandler::getAllTracks()
 {
     p->postDatabaseTask(
