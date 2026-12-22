@@ -44,6 +44,7 @@
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 Q_LOGGING_CATEGORY(TRK_DBMAN, "fy.trackdbmanager")
 
@@ -140,14 +141,29 @@ void TrackDatabaseManager::initialiseThread()
     m_trackDatabase.setMetadataStore(m_metadataStore);
 }
 
+void TrackDatabaseManager::prefetchTracks()
+{
+    // Taken first, so that a change made while reading is noticed as well
+    const auto revision = m_trackDatabase.revision();
+    if(revision) {
+        m_prefetchedTracks.emplace(m_trackDatabase.getAllTracks(), *revision);
+    }
+}
+
 void TrackDatabaseManager::getAllTracks(std::stop_token workerToken)
 {
+    auto prefetched = std::exchange(m_prefetchedTracks, {});
+
     if(!startWork(workerToken)) {
         return;
     }
 
-    const TrackList tracks = m_trackDatabase.getAllTracks();
-    Q_EMIT gotTracks(tracks);
+    if(prefetched && prefetched->revision == m_trackDatabase.revision()) {
+        Q_EMIT gotTracks(prefetched->tracks);
+    }
+    else {
+        Q_EMIT gotTracks(m_trackDatabase.getAllTracks());
+    }
 
     setState(Idle);
 }

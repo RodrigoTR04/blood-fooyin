@@ -56,6 +56,7 @@ public:
                                   SettingsManager* settings, QObject* parent = nullptr);
     ~LibraryThreadHandler() override;
 
+    void prefetchTracks();
     void getAllTracks();
 
     void setupWatchers(const LibraryInfoMap& libraries, bool monitorDirectories, bool monitorTrackFiles);

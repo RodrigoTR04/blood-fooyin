@@ -4,6 +4,8 @@ set -euo pipefail
 
 pacman -Syu --needed --noconfirm \
     alsa-lib \
+    avisynthplus \
+    binutils \
     bison \
     ccache \
     cmake \
@@ -33,11 +35,13 @@ pacman -Syu --needed --noconfirm \
     libxkbcommon-x11 \
     lxqt-qtplugin \
     mpg123 \
+    nasm \
     ninja \
     opusfile \
     pipewire-audio \
     pipewire-jack \
     plasma-integration \
+    python \
     qcoro \
     qt6-base \
     qt6-imageformats \
@@ -48,6 +52,7 @@ pacman -Syu --needed --noconfirm \
     sdl2-compat \
     soundtouch \
     taglib \
+    xorg-server-xvfb \
     zlib
 
 get-debloated-pkgs --add-common --prefer-nano ffmpeg-mini libdecor-mini '!' icu

@@ -43,7 +43,19 @@ class FYCORE_EXPORT TrackDatabase : public DbModule
     Q_DECLARE_TR_FUNCTIONS(Fooyin::TrackDatabase)
 
 public:
+    // Identifies the state of the database as seen by this connection. It differs after any change to the database,
+    // whether it was made by this connection or by another one
+    struct Revision
+    {
+        qint64 dataVersion{0};
+        qint64 totalChanges{0};
+
+        bool operator==(const Revision&) const = default;
+    };
+
     void setMetadataStore(std::shared_ptr<TrackMetadataStore> store);
+
+    [[nodiscard]] std::optional<Revision> revision() const;
 
     bool storeTracks(TrackList& tracks);
     bool updateTracks(TrackList& tracks, bool overwritePlaycount = false);

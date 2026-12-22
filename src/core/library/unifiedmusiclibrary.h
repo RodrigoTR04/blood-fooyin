@@ -46,6 +46,8 @@ public:
     [[nodiscard]] std::optional<LibraryInfo> libraryInfo(int id) const override;
     [[nodiscard]] std::optional<LibraryInfo> libraryForPath(const QString& path) const override;
 
+    // Starts reading the tracks that loadAllTracks() will publish, so that the rest of startup can continue meanwhile
+    void prefetchTracks();
     void loadAllTracks() override;
 
     [[nodiscard]] bool isEmpty() const override;

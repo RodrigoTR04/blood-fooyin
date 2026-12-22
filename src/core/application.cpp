@@ -147,6 +147,9 @@ Application::Application(QObject* parent)
     , m_playbackQueueChanged{false}
     , m_shuttingDown{false}
 {
+    // Published by completeStartup(), once everything that tracks are sorted and displayed with has been set up
+    m_library->prefetchTracks();
+
     m_audioLoader->setRemoteSourceProvider(m_remoteIo);
     m_translations.initialiseTranslations(m_settings->value<Settings::Core::Language>());
     loadDatabaseSettings();
@@ -538,8 +541,15 @@ void Application::loadPlugins()
     m_pluginManager->initialisePlugins<CorePlugin>(
         [this](CorePlugin* plugin) { plugin->initialise(m_corePluginContext); });
 
-    m_pluginManager->initialisePlugins<OutputPlugin>(
-        [this](OutputPlugin* plugin) { m_engine->addOutput(plugin->name(), plugin->creator()); });
+    m_pluginManager->initialisePlugins<OutputPlugin>([this](OutputPlugin* plugin) {
+        const auto* root = dynamic_cast<QObject*>(plugin);
+        if(root && root->metaObject()->indexOfClassInfo("DeferOutputName") >= 0) {
+            m_engine->addDeferredOutput([plugin]() { return plugin->name(); }, plugin->creator());
+        }
+        else {
+            m_engine->addOutput(plugin->name(), plugin->creator());
+        }
+    });
 
     m_pluginManager->initialisePlugins<InputPlugin>([this](InputPlugin* plugin) {
         const auto creator = plugin->inputCreator();

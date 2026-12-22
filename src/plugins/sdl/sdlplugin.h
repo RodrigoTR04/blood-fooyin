@@ -35,6 +35,8 @@ class SdlPlugin : public QObject,
     Q_PLUGIN_METADATA(IID FOOYIN_PLUGIN_IID FILE "sdl.json")
     Q_INTERFACES(Fooyin::Plugin)
     Q_INTERFACES(Fooyin::OutputPlugin)
+    // SDL has to be initialised to know which driver it uses
+    Q_CLASSINFO("DeferOutputName", "true")
 
 public:
     SdlPlugin();

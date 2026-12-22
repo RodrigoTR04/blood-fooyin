@@ -129,8 +129,12 @@ if(UNIX)
         $<$<CONFIG:Release>:-fno-trapping-math>
     )
     if(NOT APPLE)
+        # -fPIC is needed for executables as well. Otherwise, they refer to functions in libraries by the address of a
+        # local stub, which differs from the one the library itself uses with -Bsymbolic-functions. Qt compares these
+        # when connecting signals, so connections made by executables would fail with "signal not found".
         list(
             APPEND FOOYIN_COMPILE_OPTIONS
+            $<$<CONFIG:Release>:-fPIC>
             $<$<CONFIG:Release>:-fno-semantic-interposition>
         )
         list(
