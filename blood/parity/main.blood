@@ -232,6 +232,40 @@ priv fn put_covers(path: str) -> str needs { fyaudio.TagLib, std.Unsafe, std.sys
     out
 }
 
+/// `parity factor|measure …` does what `cpp/gain.cpp` says.
+priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: str = ""
+    if args[0] == "measure" {
+        let known: Vec<fyaudio.Loudness> = []
+        let stop = Atomic.new<bool>(false)
+        for i in 1..args.len() {
+            if fyaudio.measure(args[i], stop) is .Some(l) {
+                out.push("${if l.gain is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }} ${std.text.fmt_f64_fixed(l.peak, 6)}\n")
+                known.push(l)
+            }
+        }
+        out.push("${if fyaudio.album_gain(known) is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }}\n")
+        for l in known { l.close() }
+        return out
+    }
+    for line in std.sys.Fs.read_text(args[1])?.split("\n") {
+        let v = line.split("|")
+        if v.len() < 9 { continue }
+        let names: Vec<str> = ["REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK"]
+        let t = fycore.Track { path: "a.mp3" }
+        for i in 0..4 { if !v[i].is_empty() { t.extra.push(fycore.Tag { name: names[i].clone(), values: [v[i].clone()] }) } }
+        let s = fycore.GainSettings {
+            apply: v[4] == "1" || v[4] == "3"
+            prevent_clipping: v[4] == "2" || v[4] == "3"
+            kind: if v[5] == "0" { .Track } else { .Album }
+            with_gain: fycore.number.to_double(v[6]) ?? 0.0
+            without_gain: fycore.number.to_double(v[7]) ?? 0.0
+        }
+        out.push("${std.text.fmt_f64_fixed(s.factor(t.gains(), false), 5)}\n")
+    }
+    out
+}
+
 /// `parity embedded|nearby|pixels …` does what `cpp/cover.cpp` says.
 priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     if args[0] == "pixels" || args[0] == "scaled" {
@@ -298,7 +332,9 @@ priv fn tags(args: Vec<str>) -> str needs { fyaudio.TagLib, std.Unsafe, std.sys.
         lines.push("TRACK=${t.track_number}/${t.track_total}")
         lines.push("DISC=${t.disc_number}/${t.disc_total}")
         lines.push("RATING=${fycore.number.general(fycore.rating_in_tags(t))}")
-        let extra = ["+${e.name}=${std.text.join(e.values, "|")}" for e in t.extra if e.name != "POPM"]
+        let g = t.gains()
+        lines.push("GAINS=${std.text.join([if x is .Some(n) { std.text.fmt_f64_fixed(n, 2) } else { "" } for x in [g.track, g.track_peak, g.album, g.album_peak]], "|")}")
+        let extra = ["+${e.name}=${std.text.join(e.values, "|")}" for e in t.extra if e.name != "POPM" && !e.name.starts_with("REPLAYGAIN_") && !e.name.starts_with("R128_")]
         extra.sort()
         for e in extra { lines.push(e.clone()) }
         out.push("${std.text.join(lines, "\n")}\u{1d}\u{1e}")
@@ -311,6 +347,10 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
     if args.len() < 2 {
         std.sys.Stdio.eprintln("usage: parity WHAT FILE")
         return 2
+    }
+    if args[0] == "factor" || args[0] == "measure" {
+        std.sys.Stdio.write_out(provide { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe } { gain(args)? })?
+        return 0
     }
     if args[0] == "put" {
         std.sys.Stdio.write_out(provide { fyaudio.TagLib, std.Unsafe } { put_covers(args[1])? })?

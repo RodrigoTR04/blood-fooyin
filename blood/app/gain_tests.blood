@@ -1,0 +1,72 @@
+namespace fooyin
+
+/// Does something on the page, and gives what the engine and the library are told.
+priv fn gaining(mut p: Player, move msg: GainMsg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } {
+        p.update(.Gain(move msg), mut out, mut jobs)
+        p.update(.Tick, mut out, mut jobs)
+    }
+    let words: Vec<str> = []
+    for c in out { if c is .SetGain { gain, .. } { words.push(std.text.fmt_f64_fixed(gain.to_f64(), 2)) } }
+    for job in jobs {
+        if job is .Set { value, .. } { words.push(value.clone()) }
+        if job is .WriteTags { edits } { for e in edits { words.push("${e.track.path} ${std.text.join(e.names, " ")}") } }
+    }
+    std.text.join(words, "; ")
+}
+
+priv fn with_gains() -> Player {
+    let p = with_songs()
+    for e in mut p.lists[0].entries {
+        e.track.extra.push(fycore.Tag { name: "REPLAYGAIN_TRACK_GAIN", values: ["-6.02 dB"] })
+        e.track.extra.push(fycore.Tag { name: "REPLAYGAIN_ALBUM_GAIN", values: ["-12.04 dB"] })
+    }
+    p
+}
+
+test "the engine hears about gains that change" {
+    let p = with_gains()
+    let _ = doing(mut p, .PlayAt(0))
+    // Both the playing track and the next one.
+    assert gaining(mut p, .ToggleApply) == "0.50; 0.50; true false track 0.0 0.0"
+    assert gaining(mut p, .Open) == ""
+    assert gaining(mut p, .Use(.PlayOrder)) == "0.25; 0.25; true false order 0.0 0.0"
+    let shuffled = doing(mut p, .CycleShuffle)
+    assert shuffled.contains("queue") || shuffled == ""
+    assert gaining(mut p, .Open).starts_with("0.50")
+    // A track that starts later has its gain from the beginning.
+    let _ = doing(mut p, .PlayAt(1))
+    if p.playing is .Some(play) { assert std.text.fmt_f64_fixed(play.gain.to_f64(), 2) == "0.50" }
+    assert gaining(mut p, .WithGain(0.65)) .contains("true false order 6.0 0.0")
+}
+
+test "measured gains are saved only when asked" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: true })
+    assert gaining(mut p, .Measure(.Albums)) == ""
+    let Some(r) = move std.mem.take(mut p.to_measure) else { fail std.NotFound {} }
+    // These two are by different artists.
+    assert r.groups.len() == 2
+    assert p.gain_page.total == 2
+    let _ = gaining(mut p, .Measure(.Tracks))
+    assert p.to_measure is .None
+    let result = fylibrary.GainResult { track: fycore.Track { path: "/One" }, gains: fycore.Gains { track: .Some(-3.0), track_peak: .Some(0.5), album: .Some(-2.0), album_peak: .Some(0.5) } }
+    p.gains_found([.Progress { done: 1, name: "One" }, .Done { results: [result], albums: true, failed: 0, stopped: false }])
+    assert gaining(mut p, .Open) == ""
+    assert gaining(mut p, .Save) == "/One REPLAYGAIN_TRACK_GAIN REPLAYGAIN_TRACK_PEAK REPLAYGAIN_ALBUM_GAIN REPLAYGAIN_ALBUM_PEAK"
+    assert gaining(mut p, .Save) == ""
+}
+
+test "taking gains out of files asks first" {
+    let p = with_gains()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    assert gaining(mut p, .Remove) == ""
+    assert gaining(mut p, .Remove) == "/One REPLAYGAIN_TRACK_GAIN REPLAYGAIN_ALBUM_GAIN"
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = gaining(mut p, .Remove)
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    assert gaining(mut p, .Remove) == ""
+}

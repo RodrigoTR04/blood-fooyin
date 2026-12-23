@@ -68,6 +68,8 @@ pub enum Msg {
     ToggleRatingsInFiles
     /// Whether the library notices changes in its folders by itself.
     ToggleWatching
+    /// Something on the page for ReplayGain.
+    Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
     /// Shows or hides the artwork panel.
@@ -113,6 +115,8 @@ pub struct Play {
     pub serial: u64
     pub track: fycore.Track
     pub place: Place
+    /// What the engine was told to multiply it by.
+    pub gain: f32 = 1.0
 }
 
 pub struct Player {
@@ -190,6 +194,12 @@ pub struct Player {
     pub left_out: Vec<str> = []
     pub left_types: str = ""
     pub folders_open: bool = false
+    /// How ReplayGain is used, and the page for it.
+    pub gain: fycore.GainSettings = fycore.GainSettings {}
+    pub gain_open: bool = false
+    pub gain_page: GainPage = GainPage {}
+    /// Tracks to measure, for whoever has the threads for that.
+    pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
     /// Whether a picture has been asked for and isn't here yet.
     pub loading_art: bool = false
@@ -250,7 +260,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 }
 
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
-pub fn Player.pace(p: Player) -> i64 { if p.state == fyaudio.PLAYING || p.scanning || p.loading_art || !(p.seeking is .None) { 100 } else { 400 } }
+pub fn Player.pace(p: Player) -> i64 { if p.state == fyaudio.PLAYING || p.scanning || p.loading_art || p.gain_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 } }
 
 /// Fits the list to `height` points, keeping its place.
 pub fn Player.resize_list(mut p: Player, height: f32) {
@@ -352,7 +362,7 @@ priv fn decide(mut p: Player, forward: bool) -> Option<Place> {
 priv fn new_play(mut p: Player, place: Place) -> Option<Play> {
     let track = track_at(p, place)?
     p.last_serial += 1
-    .Some(Play { serial: p.last_serial, track, place })
+    .Some(Play { serial: p.last_serial, gain: p.gain_of(track), track, place })
 }
 
 /// Whether the engine's next track is still a fair choice, so random picks don't change on every edit.
@@ -372,7 +382,7 @@ priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
     if place is .Some(to) {
         if before == .Some(to) { return }
         p.upcoming = new_play(mut p, to)
-        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), serial: next.serial }) }
+        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), serial: next.serial, gain: next.gain }) }
     } else if !(before is .None) {
         p.upcoming = .None
         out.push(.ClearQueue)
@@ -402,7 +412,7 @@ priv fn begin(mut p: Player, move play: Play) {
 
 priv fn start(mut p: Player, place: Place, mut out: Vec<fyaudio.Command>) {
     if move new_play(mut p, place) is .Some(play) {
-        out.push(.Load { path: play.track.path.clone(), serial: play.serial })
+        out.push(.Load { path: play.track.path.clone(), serial: play.serial, gain: play.gain })
         p.upcoming = .None
         begin(mut p, move play)
         prepare_next(mut p, mut out)
@@ -701,7 +711,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if p.page.types == p.left_types { p.page.types = types.clone() }
                 p.left_types = types.clone()
             }
-            .Settings { columns, sort, artwork, ratings, watching } => {
+            .Settings { columns, sort, artwork, ratings, watching, gain } => {
+                p.gain = fycore.read_gain_settings(gain)
                 p.watching = watching != "off"
                 p.ratings_in_files = ratings == "on"
                 p.artwork = artwork != "hidden"
@@ -885,6 +896,7 @@ priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
 pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Tick => {
+            p.update_gains(mut out)
             if p.outdated && (p.tab is .Statistics) {
                 p.outdated = false
                 jobs.push(.Report { days: p.days })
@@ -939,7 +951,13 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.message = if p.watching { "Changes in your folders show up by themselves" } else { "Changes in your folders show up after a restart" }
             jobs.push(.Watch { on: p.watching })
         }
-        .Folders(m) => p.update_folders(m, mut jobs)
+        .Folders(m) => {
+            p.gain_open = false
+            p.update_folders(m, mut jobs)
+        }
+        .Gain(m) => {
+            if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
+        }
         .ToggleArtwork => {
             p.artwork = !p.artwork
             p.enlarged = false
@@ -977,6 +995,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.enlarged = false
             p.editor = .None
             p.folders_open = false
+            p.gain_open = false
         }
         .ShowDays(days) => {
             p.days = days
@@ -1023,6 +1042,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.enlarged = false
             p.editor = .None
             p.folders_open = false
+            p.gain_open = false
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)

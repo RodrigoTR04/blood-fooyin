@@ -106,6 +106,9 @@ priv fn show(
     found: std.sync.Channel<fylibrary.Found>,
     requests: std.sync.Channel<fylibrary.CoverRequest>,
     covers: std.sync.Channel<fylibrary.CoverFound>,
+    measuring: std.sync.Channel<fylibrary.GainRequest>,
+    measured: std.sync.Channel<fylibrary.GainFound>,
+    stop: Atomic<bool>,
     home: str,
 ) needs { ui.WindowHost, std.sys.Clock } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
@@ -128,6 +131,9 @@ priv fn show(
                 let _ = found.drain(mut events)
                 p.library(move events, mut out)
                 p.heard(hear(st), mut out, mut work)
+                let gains: Vec<fylibrary.GainFound> = []
+                let _ = measured.drain(mut gains)
+                p.gains_found(move gains)
                 // Saves about once a second at most, so moving many tracks doesn't write each step.
                 let second = fycore.date.now_ms() / 1000
                 let is_new = second != ticks
@@ -136,6 +142,8 @@ priv fn show(
                 if is_new { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
             }
             p.update(msg, mut out, mut work)
+            if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
+            if p.gain_page.stopping { stop.store(true, .Relaxed) }
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
             for c in move out { let _ = commands.send(c) }
@@ -160,6 +168,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         fyaudio.Pulse,
         fyaudio.TagLib,
         fylibrary.Inotify,
+        fyaudio.Ebur,
     } {
         let db = database_path()?
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
@@ -167,6 +176,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let found = std.sync.Channel.new<fylibrary.Found>(0)
         let requests = std.sync.Channel.new<fylibrary.CoverRequest>(0)
         let covers = std.sync.Channel.new<fylibrary.CoverFound>(0)
+        let measuring = std.sync.Channel.new<fylibrary.GainRequest>(0)
+        let measured = std.sync.Channel.new<fylibrary.GainFound>(0)
+        let stop = Atomic.new<bool>(false)
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
             let folder = (try std.sys.Fs.resolve(arg)).ok()
@@ -176,19 +188,25 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let engine = fork { fyaudio.run(commands, st) }
             let library = fork { fylibrary.run(db, jobs, found) }
             let artwork = fork { fylibrary.run_covers(requests, covers) }
-            show(commands, st, jobs, found, requests, covers, std.sys.Env.var("HOME") ?? "")
+            let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, std.sys.Env.var("HOME") ?? "")
             let _ = commands.send(.Quit)
             jobs.close()
             requests.close()
+            measuring.close()
+            stop.store(true, .Relaxed)
             engine.join_ok()
             library.join_ok()
             artwork.join_ok()
+            gains.join_ok()
         }
         std.sync.Channel.release(move commands)
         std.sync.Channel.release(move jobs)
         std.sync.Channel.release(move found)
         std.sync.Channel.release(move requests)
         std.sync.Channel.release(move covers)
+        std.sync.Channel.release(move measuring)
+        std.sync.Channel.release(move measured)
     }
     0
 }

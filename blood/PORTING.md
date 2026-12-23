@@ -9,7 +9,7 @@ The plan is a small working player first, then the remaining features and plugin
 | --- | --- |
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does. Network streams aren't ported |
-| Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
+| Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. ReplayGain by track, album or play order |
 | Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. Filling tags from file names, numbering tracks, changing capitals and the settings for how tags are written aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out. CUE sheets and archives aren't ported |
 | Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume |
@@ -19,12 +19,13 @@ The plan is a small working player first, then the remaining features and plugin
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. Ratings of WMA files, and play counts in files, aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
+| ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. True peaks, the gain in the header of Opus files, FFmpeg's scanner and a script of one's own for telling albums apart aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
 
-Needs the FFmpeg (with `libswscale`), PulseAudio and TagLib development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib and libebur128 development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -82,6 +83,8 @@ interface" below for why.
 - MP4 files don't take WebP pictures, which the C++ version turns into JPEG first. WavPack, APE and Musepack files don't
   take artist pictures, since TagLib's C interface has none there.
 - Adding a folder that has library folders inside it puts it in their place. The C++ version keeps them side by side.
+- Measuring Opus files saves the gains in their tags. The C++ version puts the album's in the header of the file too,
+  unless that's turned off.
 - What's left out applies to the whole library, not to one folder of it.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing
   changes to the files themselves is a second setting.
@@ -101,7 +104,8 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
-imports, exports and finding a phone's files. `compare_tags.py` has each version change the same
+imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, and
+`compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
 

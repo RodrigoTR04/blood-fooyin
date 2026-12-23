@@ -48,6 +48,8 @@ int main(int argc, char** argv)
             QStringList l{"TITLE=" + t.title(), "ARTIST=" + t.artists().join('|'), "ALBUM=" + t.album(), "ALBUMARTIST=" + t.albumArtists().join('|'), "GENRE=" + t.genres().join('|'), "COMPOSER=" + t.composers().join('|'),
                           "PERFORMER=" + t.performers().join('|'), "COMMENT=" + t.comment(), "DATE=" + t.date(), "TRACK=" + t.trackNumber() + "/" + t.trackTotal(), "DISC=" + t.discNumber() + "/" + t.discTotal(),
                           QString("RATING=%1").arg(std::max(t.rating(), 0.0F))};
+            const auto db = [](bool has, float x) { return has ? QString::number(x, 'f', 2) : QString{}; };
+            l << "GAINS=" + db(t.hasTrackGain(), t.rgTrackGain()) + "|" + db(t.hasTrackPeak(), t.rgTrackPeak()) + "|" + db(t.hasAlbumGain(), t.rgAlbumGain()) + "|" + db(t.hasAlbumPeak(), t.rgAlbumPeak());
             for(const auto& [n, v] : t.extraTags()) l << "+" + n + "=" + v.join('|');
             const QByteArray cover = reader.readCover(source, t, Track::Cover::Front);
             l << "cover=" + QCryptographicHash::hash(cover, QCryptographicHash::Md5).toHex();

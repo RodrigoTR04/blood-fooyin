@@ -1,0 +1,54 @@
+namespace fycore
+
+priv fn tagged(path: str, tags: Vec<(str, str)>) -> Track {
+    let t = Track { path: path.clone() }
+    for p in tags { t.extra.push(Tag { name: p.0.clone(), values: [p.1.clone()] }) }
+    t
+}
+
+priv fn db(x: f64) -> f64 { std.f64.round(20.0 * std.f64.log10(x) * 100.0) / 100.0 }
+
+test "gains are read however they're written" {
+    let t = tagged("a.mp3", [("REPLAYGAIN_TRACK_GAIN", " -6.50 DB "), ("REPLAYGAIN_ALBUMGAIN", "+2"), ("REPLAYGAIN_TRACK_PEAK", "0.5"), ("REPLAYGAIN_ALBUM_PEAK", "loud")])
+    assert t.gains() == Gains { track: .Some(-6.5), track_peak: .Some(0.5), album: .Some(2.0) }
+    let o = tagged("a.opus", [("REPLAYGAIN_TRACK_GAIN", "-9 dB"), ("R128_ALBUM_GAIN", "-1280")])
+    assert o.gains() == Gains { album: .Some(0.0) }
+}
+
+test "the volume changes by track, album or play order" {
+    let g = Gains { track: .Some(-6.0), album: .Some(-3.0) }
+    let s = GainSettings { apply: true, with_gain: 1.0, without_gain: -4.0 }
+    assert db(s.factor(g, false)) == -5.0
+    assert db(GainSettings { kind: .Album, ..s }.factor(g, false)) == -2.0
+    assert db(GainSettings { kind: .PlayOrder, ..s }.factor(g, false)) == -2.0
+    assert db(GainSettings { kind: .PlayOrder, ..s }.factor(g, true)) == -5.0
+    assert db(s.factor(Gains { album: .Some(-3.0) }, false)) == -2.0
+    assert db(s.factor(Gains {}, false)) == -4.0
+    assert GainSettings {}.factor(g, false) == 1.0
+}
+
+test "loud peaks aren't cut off" {
+    let s = GainSettings { apply: true, prevent_clipping: true }
+    assert s.factor(Gains { track: .Some(6.0), track_peak: .Some(0.8) }, false) == 1.25
+    assert db(s.factor(Gains { track: .Some(-6.0), track_peak: .Some(0.8) }, false)) == -6.0
+    assert GainSettings { prevent_clipping: true }.factor(Gains { track: .Some(9.0), track_peak: .Some(2.0) }, false) == 0.5
+}
+
+test "gain settings are remembered" {
+    let s = GainSettings { apply: true, kind: .PlayOrder, with_gain: -2.5, without_gain: 3.0 }
+    assert read_gain_settings(s.text()) == s
+    assert read_gain_settings("nonsense") == GainSettings {}
+}
+
+test "gains go into tags the way each kind of file has them" {
+    let t = tagged("a.flac", [("REPLAYGAIN_ALBUM_GAIN", "1.00 dB"), ("REPLAYGAIN_TRACKGAIN", "7 dB")])
+    assert t.set_gains(Gains { track: .Some(-7.126), track_peak: .Some(0.98765432) }, false) == ["REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "REPLAYGAIN_TRACKGAIN"]
+    assert t.extra_tag("REPLAYGAIN_TRACK_GAIN") == ["-7.13 dB"]
+    assert t.extra_tag("REPLAYGAIN_TRACK_PEAK") == ["0.987654"]
+    assert t.gains().album == .Some(1.0)
+    let o = Track { path: "a.opus" }
+    assert o.set_gains(Gains { track: .Some(-6.0), track_peak: .Some(0.5) }, false) == ["R128_TRACK_GAIN"]
+    assert o.extra_tag("R128_TRACK_GAIN") == ["-2816"]
+    assert t.set_gains(Gains {}, true).len() == 3
+    assert t.extra.is_empty()
+}

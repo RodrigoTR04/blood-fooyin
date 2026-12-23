@@ -180,12 +180,15 @@ pub fn tech_info(t: fycore.Track, name: str) -> str {
     }
 }
 
-/// A ReplayGain tag's number, which may be followed by `dB`.
+/// A track's gain or peak, by the name of its tag.
 priv fn gain_tag(t: fycore.Track, name: str) -> Option<f64> {
-    let values = t.extra_tag(name)
-    if values.is_empty() { return .None }
-    let words = fycore.text.trimmed(values[0]).split(" ")
-    fycore.number.to_double(words[0])
+    let g = t.gains()
+    match name {
+        "REPLAYGAIN_TRACK_GAIN" => g.track
+        "REPLAYGAIN_TRACK_PEAK" => g.track_peak
+        "REPLAYGAIN_ALBUM_GAIN" => g.album
+        _ => g.album_peak
+    }
 }
 
 priv fn peak_db(peak: f64) -> str {

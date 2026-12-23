@@ -1,0 +1,255 @@
+/// The page for ReplayGain: how it's used, and working it out for the selected tracks.
+namespace fooyin
+
+pub struct GainPage {
+    /// How many files are done, how many there are and which one was last. There are none while nothing is measured.
+    pub done: u64 = 0
+    pub total: u64 = 0
+    pub name: str = ""
+    pub stopping: bool = false
+    /// What was measured and isn't saved yet.
+    pub results: Vec<fylibrary.GainResult> = []
+    pub albums: bool = false
+    /// Whether removing was pressed once, and for which files.
+    pub removing: Vec<str> = []
+}
+
+@derive(Copy, Eq)
+pub enum Scan { Tracks, OneAlbum, Albums }
+
+pub enum GainMsg {
+    Open
+    Close
+    ToggleApply
+    ToggleClipping
+    Use(fycore.GainKind)
+    /// From 0 to 1, for -20 to 20 dB.
+    WithGain(f32)
+    WithoutGain(f32)
+    Measure(Scan)
+    Stop
+    Save
+    Discard
+    Remove
+}
+
+/// What tracks are grouped into albums by, as in the C++ version.
+priv const ALBUM_SCRIPT: str = "%albumartist% - %date% - %album%"
+
+/// The gain for a track with the settings as they are.
+pub fn Player.gain_of(p: Player, t: fycore.Track) -> f32 { p.gain.factor(t.gains(), p.mode.shuffle_tracks).to_f32() }
+
+/// Tells the engine about gains that aren't what it was told before.
+pub fn Player.update_gains(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    if move std.mem.take(mut p.playing) is .Some(play) {
+        let gain = p.gain_of(play.track)
+        if gain != play.gain {
+            play.gain = gain
+            out.push(.SetGain { serial: play.serial, gain })
+        }
+        p.playing = .Some(move play)
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        let gain = p.gain_of(next.track)
+        if gain != next.gain {
+            next.gain = gain
+            out.push(.SetGain { serial: next.serial, gain })
+        }
+        p.upcoming = .Some(move next)
+    }
+}
+
+/// Puts the selected tracks into groups to measure.
+priv fn groups_of(p: Player, scan: Scan) -> Vec<Vec<fycore.Track>> needs { std.sys.Clock } {
+    let tracks = p.rated_tracks()
+    if tracks.is_empty() { return [] }
+    if scan != Scan.Albums { return [tracks] }
+    let script = fycore.script.parse(ALBUM_SCRIPT, .IgnoreLayout)
+    let cx = p.context()
+    let places: Map<str, u64> = Map.new()
+    let out: Vec<Vec<fycore.Track>> = []
+    for t in tracks {
+        let album = script.evaluate(t, cx)
+        if places.lookup(album) is .Some(at) {
+            out[at].push(t.clone())
+        } else {
+            places.insert(album, out.len())
+            out.push([t.clone()])
+        }
+    }
+    out
+}
+
+/// Half decibels from -20 to 20.
+priv fn decibels(ratio: f32) -> f64 { std.f64.round(std.num.clamp(ratio, 0.0, 1.0).to_f64() * 80.0) / 2.0 - 20.0 }
+
+/// Changes the settings, and gives a request for measuring when that's what `msg` asks for.
+pub fn Player.update_gain(mut p: Player, msg: GainMsg, mut jobs: Vec<fylibrary.Job>) -> Option<fylibrary.GainRequest> needs { std.sys.Clock } {
+    let removing = std.mem.take(mut p.gain_page.removing)
+    let before = p.gain
+    match msg {
+        .Open => {
+            p.gain_open = true
+            p.folders_open = false
+            p.editor = .None
+            p.enlarged = false
+        }
+        .Close => { p.gain_open = false }
+        .ToggleApply => { p.gain.apply = !p.gain.apply }
+        .ToggleClipping => { p.gain.prevent_clipping = !p.gain.prevent_clipping }
+        .Use(kind) => { p.gain.kind = kind }
+        .WithGain(ratio) => { p.gain.with_gain = decibels(ratio) }
+        .WithoutGain(ratio) => { p.gain.without_gain = decibels(ratio) }
+        .Measure(scan) => {
+            if p.gain_page.total > 0 { return .None }
+            let groups = groups_of(p, scan)
+            let count: u64 = 0
+            for g in groups { count += g.len() }
+            if count == 0 { return .None }
+            p.gain_page = GainPage { total: count }
+            return .Some(fylibrary.GainRequest { groups, albums: scan != Scan.Tracks })
+        }
+        .Stop => { p.gain_page.stopping = p.gain_page.total > 0 }
+        .Save => {
+            let edits: Vec<fylibrary.TagEdit> = []
+            for r in p.gain_page.results {
+                let track = r.track.clone()
+                let names = track.set_gains(r.gains, p.gain_page.albums)
+                if !names.is_empty() { edits.push(fylibrary.TagEdit { track, names }) }
+            }
+            p.gain_page.results = []
+            save_soon(mut p, edits)
+        }
+        .Discard => { p.gain_page.results = [] }
+        .Remove => {
+            let tracks = p.rated_tracks()
+            let paths = [t.path.clone() for t in tracks]
+            if paths.is_empty() { return .None }
+            if removing != paths {
+                p.gain_page.removing = paths
+                return .None
+            }
+            let edits: Vec<fylibrary.TagEdit> = []
+            for t in tracks {
+                let track = t.clone()
+                let names = track.set_gains(fycore.Gains {}, true)
+                if !names.is_empty() { edits.push(fylibrary.TagEdit { track, names }) }
+            }
+            if edits.is_empty() { p.message = "These files have no ReplayGain" }
+            save_soon(mut p, edits)
+        }
+    }
+    if p.gain != before { jobs.push(.Set { name: "Gain", value: p.gain.text() }) }
+    .None
+}
+
+/// Takes in what the measuring threads found.
+pub fn Player.gains_found(mut p: Player, move events: Vec<fylibrary.GainFound>) {
+    for e in move events {
+        match move e {
+            .Progress { done, name } => {
+                p.gain_page.done = done
+                p.gain_page.name = name.clone()
+            }
+            .Done { results, albums, failed, stopped } => {
+                p.message = if stopped { "Stopped measuring" } else if failed > 0 { "$failed files couldn't be measured" } else { "" }
+                p.gain_page = GainPage { results, albums }
+            }
+        }
+    }
+}
+
+priv fn shown_db(x: Option<f64>) -> str { if x is .Some(db) { "${if db > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(db, 2)} dB" } else { "–" } }
+priv fn shown_peak(x: Option<f64>) -> str { if x is .Some(peak) { std.text.fmt_f64_fixed(peak, 3) } else { "–" } }
+
+pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let theme = ui.Theme.dark()
+    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let clipped = v.style(ui.Style { clip_children: true })
+    let number = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right) })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let room = width - 14.0
+    let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }
+    v.row("gain-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("gain-title", "ReplayGain", strong)
+        v.space()
+        ui.kit.button(mut v, "close", "Close", small, .Dark, .Gain(.Close))
+    }
+    v.scroll("gain", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        v.text("gain-hint", "Plays tracks at an even volume, going by what's in their tags. Without that, measure them below first.", muted)
+        v.row("gain-use", line) { mut v =>
+            let apply: ui.kit.ButtonKind = if p.gain.apply { .Primary } else { .Secondary }
+            ui.kit.button(mut v, "apply", "Even volume: ${if p.gain.apply { "on" } else { "off" }}", ui.kit.ButtonStyle { kind: apply, size: .Sm }, .Dark, .Gain(.ToggleApply))
+            let kinds: Vec<(str, fycore.GainKind)> = [("By track", .Track), ("By album", .Album), ("By album unless shuffled", .PlayOrder)]
+            for k in kinds {
+                let kind: ui.kit.ButtonKind = if p.gain.kind == k.1 { .Secondary } else { .Ghost }
+                ui.kit.button(mut v, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Gain(.Use(k.1)))
+            }
+            v.space()
+            let clipping: ui.kit.ButtonKind = if p.gain.prevent_clipping { .Primary } else { .Secondary }
+            ui.kit.button(mut v, "clipping", "Prevent clipping: ${if p.gain.prevent_clipping { "on" } else { "off" }}", ui.kit.ButtonStyle { kind: clipping, size: .Sm }, .Dark, .Gain(.ToggleClipping))
+        }
+        let spec = ui.kit.SliderSpec { width: 220.0, step: 0.0125 }
+        v.row("with", line) { mut v =>
+            v.text_box("with-label", "Louder or quieter with ReplayGain", .Fixed { pt: 260.0 }, .Hug, clipped)
+            ui.kit.slider(mut v, "with-slider", "With ReplayGain", ((p.gain.with_gain + 20.0) / 40.0).to_f32(), spec, .Dark) { x => Msg.Gain(.WithGain(x)) }
+            v.text("with-value", shown_db(.Some(p.gain.with_gain)), muted)
+        }
+        v.row("without", line) { mut v =>
+            v.text_box("without-label", "Louder or quieter without it", .Fixed { pt: 260.0 }, .Hug, clipped)
+            ui.kit.slider(mut v, "without-slider", "Without ReplayGain", ((p.gain.without_gain + 20.0) / 40.0).to_f32(), spec, .Dark) { x => Msg.Gain(.WithoutGain(x)) }
+            v.text("without-value", shown_db(.Some(p.gain.without_gain)), muted)
+        }
+        if p.playing is .Some(play) {
+            let g = play.track.gains()
+            let now = 20.0 * std.f64.log10(p.gain_of(play.track).to_f64())
+            v.text("gain-now", "${play.track.display_title()} is played at ${shown_db(.Some(now))}. Its tags say ${shown_db(g.track)} for the track and ${shown_db(g.album)} for the album.", muted)
+        }
+        v.text("measure-title", "Measure loudness", strong)
+        if p.gain_page.total > 0 {
+            v.row("progress", line) { mut v =>
+                let word = if p.gain_page.stopping { "Stopping…" } else { "Measured ${p.gain_page.done} of ${p.gain_page.total}" }
+                v.text_box("progress-text", "$word   ${p.gain_page.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, clipped)
+                v.space()
+                ui.kit.button(mut v, "stop-gain", "Stop", small, .Dark, .Gain(.Stop))
+            }
+            return
+        }
+        if !p.gain_page.results.is_empty() {
+            let count = p.gain_page.results.len()
+            v.row("results-head", line) { mut v =>
+                v.text("results-text", "Measured ${if count == 1 { "1 file" } else { "$count files" }}. Nothing is saved yet.", muted)
+                v.space()
+                ui.kit.button(mut v, "save-gain", "Save in ${if count == 1 { "the file" } else { "the files" }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .Gain(.Save))
+                ui.kit.button(mut v, "discard-gain", "Discard", small, .Dark, .Gain(.Discard))
+            }
+            v.row("columns", line) { mut v =>
+                v.text_box("c0", "Title", .Fixed { pt: room - 432.0 }, .Fixed { pt: 20.0 }, muted)
+                for n in 0..4 { v.text_box("c-$n", ["Track", "Peak", "Album", "Peak"][n].clone(), .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, number) }
+            }
+            for i in 0..std.num.min(count, 200) {
+                let r = p.gain_page.results[i].clone()
+                v.row_at("result", i, ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 24.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    v.text_box("title", r.track.display_title(), .Fixed { pt: room - 432.0 }, .Fixed { pt: 20.0 }, clipped)
+                    let cells = [shown_db(r.gains.track), shown_peak(r.gains.track_peak), shown_db(r.gains.album), shown_peak(r.gains.album_peak)]
+                    for n in 0..4 { v.text_box("v-$n", cells[n], .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, number) }
+                }
+            }
+            if count > 200 { v.text("more", "And ${count - 200} more", muted) }
+            return
+        }
+        let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
+        let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
+        v.text("measure-hint", if count == 0 { "Select tracks in the list first." } else if count == 1 { "1 track is selected." } else { "${grouped(count)} tracks are selected." }, muted)
+        v.row("measure", line) { mut v =>
+            ui.kit.button(mut v, "measure-albums", "As albums, by their tags", style, .Dark, .Gain(.Measure(.Albums)))
+            ui.kit.button(mut v, "measure-one", "As one album", style, .Dark, .Gain(.Measure(.OneAlbum)))
+            ui.kit.button(mut v, "measure-tracks", "Each track by itself", style, .Dark, .Gain(.Measure(.Tracks)))
+            v.space()
+            let sure = !p.gain_page.removing.is_empty() && p.gain_page.removing == [t.path.clone() for t in p.rated_tracks()]
+            let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
+            ui.kit.button(mut v, "remove-gain", if sure { "Really take ReplayGain out of the files?" } else { "Take ReplayGain out of the files" }, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .Dark, .Gain(.Remove))
+        }
+    }
+}

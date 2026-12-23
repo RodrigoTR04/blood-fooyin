@@ -2,11 +2,13 @@
 namespace fyaudio
 
 pub enum Command {
-    /// Plays `path` now. `serial` identifies this play in `Status`.
-    Load { path: str, serial: u64 }
+    /// Plays `path` now. `serial` identifies this play in `Status`. Its samples are multiplied by `gain`.
+    Load { path: str, serial: u64, gain: f32 }
     /// Plays `path` straight after the current track, replacing anything queued before.
-    Queue { path: str, serial: u64 }
+    Queue { path: str, serial: u64, gain: f32 }
     ClearQueue
+    /// Changes the gain of the play `serial`, if it's the current one or the next.
+    SetGain { serial: u64, gain: f32 }
     Pause
     Resume
     Seek { ms: u64 }
@@ -49,6 +51,7 @@ pub fn Status.new() -> Status {
 priv struct Playing {
     decoder: Decoder
     serial: u64
+    gain: f32
 }
 
 priv struct Engine {
@@ -63,8 +66,8 @@ priv struct Engine {
 
 priv const CHUNK_FRAMES: u64 = 1024
 
-priv fn open(path: str, serial: u64, st: Status) -> Option<Playing> needs { Ffmpeg, std.Unsafe } {
-    if Decoder.open(path) is .Some(decoder) { return .Some(Playing { decoder, serial }) }
+priv fn open(path: str, serial: u64, gain: f32, st: Status) -> Option<Playing> needs { Ffmpeg, std.Unsafe } {
+    if Decoder.open(path) is .Some(decoder) { return .Some(Playing { decoder, serial, gain }) }
     st.failed.store(serial, .Release)
     .None
 }
@@ -142,10 +145,10 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
 /// Returns whether to keep running.
 priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpeg, Pulse, std.Unsafe } {
     match command {
-        .Load { path, serial } => {
+        .Load { path, serial, gain } => {
             drop_next(mut e)
             if e.output is .Some(o) { o.flush() }
-            if move open(path, serial, st) is .Some(p) {
+            if move open(path, serial, gain, st) is .Some(p) {
                 e.paused = false
                 st.state.store(PLAYING, .Release)
                 start(mut e, move p, st)
@@ -153,11 +156,21 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
                 stop(mut e, st)
             }
         }
-        .Queue { path, serial } => {
+        .Queue { path, serial, gain } => {
             drop_next(mut e)
-            e.next = open(path, serial, st)
+            e.next = open(path, serial, gain, st)
         }
         .ClearQueue => drop_next(mut e)
+        .SetGain { serial, gain } => {
+            if move std.mem.take(mut e.current) is .Some(p) {
+                if p.serial == serial { p.gain = gain }
+                e.current = .Some(move p)
+            }
+            if move std.mem.take(mut e.next) is .Some(p) {
+                if p.serial == serial { p.gain = gain }
+                e.next = .Some(move p)
+            }
+        }
         .Pause => pause(mut e, st)
         .Resume => {
             if e.current is .Some(_) {
@@ -196,17 +209,19 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe 
     let frames: u64 = 0
     let rate: u64 = 1
     let serial: u64 = 0
+    let own_gain: f32 = 1.0
     if e.current is .Some(p) {
         frames = p.decoder.read(mut e.samples.items.slice_mut(0, size))
         rate = p.decoder.rate
         serial = p.serial
+        own_gain = p.gain
     }
     if frames == 0 {
         finish(mut e, st)
         return
     }
     let count = frames * o.channels
-    let gain = st.volume.load(.Relaxed).to_f32() / 1000.0
+    let gain = st.volume.load(.Relaxed).to_f32() / 1000.0 * own_gain
     for i in 0..count { e.samples[i] = e.samples[i] * gain }
     if !o.write(e.samples.view_of()[0..count]) {
         // The server went away.

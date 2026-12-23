@@ -61,11 +61,11 @@ test "engine plays into the queued track and reports the end" {
         let commands = std.sync.Channel.new<Command>(0)
         let finished = scope {
             let engine = fork { run(commands, st) }
-            let _ = commands.send(.Load { path: "$DATA/audiotest.flac", serial: 1 })
+            let _ = commands.send(.Load { path: "$DATA/audiotest.flac", serial: 1, gain: 1.0 })
             let _ = commands.send(.Seek { ms: 1700 })
-            let _ = commands.send(.Queue { path: "$DATA/audiotest.mp3", serial: 2 })
+            let _ = commands.send(.Queue { path: "$DATA/audiotest.mp3", serial: 2, gain: 0.5 })
             let ok = wait_for_end(st, 2)
-            let _ = commands.send(.Load { path: "missing.flac", serial: 3 })
+            let _ = commands.send(.Load { path: "missing.flac", serial: 3, gain: 1.0 })
             let _ = commands.send(.Quit)
             engine.join_ok()
             ok
