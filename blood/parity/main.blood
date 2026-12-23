@@ -241,11 +241,66 @@ priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.TagLib, st
     0
 }
 
+/// `parity write JOBS` and `parity read PATHS` do what `cpp/tags.cpp` says.
+priv fn tags(args: Vec<str>) -> str needs { fyaudio.TagLib, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: str = ""
+    let text = std.sys.Fs.read_text(args[1])?
+    if args[0] == "write" {
+        for job in text.split("\n\n") {
+            if job.is_empty() { continue }
+            let lines = job.split("\n")
+            let t = fyaudio.read_tags(lines[0][5..].clone())
+            let names: Vec<str> = []
+            let found: Vec<Vec<str>> = []
+            for i in 1..lines.len() {
+                let line = lines[i].clone()
+                let .Some(equals) = (try line.find("=")).ok() else { continue }
+                let name = line[0..equals].clone()
+                if !names.contains(name) {
+                    names.push(name)
+                    found.push([])
+                }
+                let value = line[equals + 1..].clone()
+                let last = found.len() - 1
+                if !value.is_empty() { found[last].push(value) }
+            }
+            for i in 0..names.len() {
+                if names[i] == "RATING" {
+                    t.stats.rating = if found[i].is_empty() { 0.0 } else { fycore.number.to_double(found[i][0]) ?? 0.0 }
+                } else {
+                    t.set_tag(names[i], found[i])
+                }
+            }
+            let problem = fyaudio.write_tags(t, names)
+            out.push(if problem.is_empty() { "1\n" } else { "0 $problem\n" })
+        }
+        return out
+    }
+    for path in text.split("\n") {
+        if path.is_empty() { continue }
+        let t = fyaudio.read_tags(path)
+        let lines: Vec<str> = ["TITLE=${t.title}"]
+        for name in ["ARTIST", "ALBUM", "ALBUMARTIST", "GENRE", "COMPOSER", "PERFORMER", "COMMENT", "DATE"] { lines.push("$name=${std.text.join(t.tag(name), "|")}") }
+        lines.push("TRACK=${t.track_number}/${t.track_total}")
+        lines.push("DISC=${t.disc_number}/${t.disc_total}")
+        lines.push("RATING=${fycore.number.general(fycore.rating_in_tags(t))}")
+        let extra = ["+${e.name}=${std.text.join(e.values, "|")}" for e in t.extra if e.name != "POPM"]
+        extra.sort()
+        for e in extra { lines.push(e.clone()) }
+        out.push("${std.text.join(lines, "\n")}\u{1d}\u{1e}")
+    }
+    out
+}
+
 pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let args = std.os.args()
     if args.len() < 2 {
         std.sys.Stdio.eprintln("usage: parity WHAT FILE")
         return 2
+    }
+    if args[0] == "write" || args[0] == "read" {
+        std.sys.Stdio.write_out(provide { fyaudio.TagLib, std.Unsafe } { tags(args)? })?
+        return 0
     }
     if args[0] == "embedded" || args[0] == "nearby" || args[0] == "pixels" || args[0] == "scaled" {
         return provide { fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe } { picture(args)? }

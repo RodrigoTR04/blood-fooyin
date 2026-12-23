@@ -56,6 +56,16 @@ pub enum Msg {
     ToggleLove
     /// Shows the statistics of the last few days, or of all time if it's 0.
     ShowDays(u64)
+    /// Opens the tags of the selected tracks for changing.
+    EditTags
+    EditField { at: u64, text: str }
+    UndoField(u64)
+    NewFieldName(str)
+    AddField
+    SaveTags
+    CancelEditing
+    /// Whether ratings are written to files too.
+    ToggleRatingsInFiles
     /// Shows or hides the artwork panel.
     ToggleArtwork
     ShowCover(fyaudio.Cover)
@@ -148,6 +158,12 @@ pub struct Player {
     pub art: Option<Artwork> = .None
     /// Which picture was last asked for.
     pub art_key: str = ""
+    /// The tags that are being changed.
+    pub editor: Option<Editor> = .None
+    /// Changes to files that are held back while those are playing.
+    priv waiting: Vec<fylibrary.TagEdit> = []
+    /// Whether ratings are written to files too. As in the C++ version, they aren't unless the user wants it.
+    pub ratings_in_files: bool = false
     pub scanning: bool = true
     pub message: str = ""
     /// Whether playlists or the queue have changed since they were last saved.
@@ -485,8 +501,16 @@ pub fn Player.rated_tracks(p: Player) -> Vec<fycore.Track> {
 priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) {
     let changed: Map<str, fycore.Stats> = Map.new()
     let hashes: Vec<str> = []
+    let edits: Vec<fylibrary.TagEdit> = []
     for t in p.rated_tracks() {
         let name = t.identity()
+        if p.ratings_in_files && fyaudio.can_write(t.path) {
+            if half_stars is .Some(n) {
+                let track = t.clone()
+                track.stats.rating = n.to_f64() / 10.0
+                edits.push(fylibrary.TagEdit { track, names: ["RATING"] })
+            }
+        }
         if changed.contains(name) { continue }
         let s = t.stats.clone()
         if half_stars is .Some(n) { s.rating = n.to_f64() / 10.0 }
@@ -497,6 +521,7 @@ priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jo
     if hashes.is_empty() { return }
     if half_stars is .Some(n) { jobs.push(.Rate { hashes: hashes.clone(), rating: n.to_f64() / 10.0 }) }
     if loved is .Some(l) { jobs.push(.Love { hashes, loved: l }) }
+    p.hold_edits(edits)
     show_stats(mut p, changed)
 }
 
@@ -587,24 +612,43 @@ priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
     p.last_list
 }
 
+/// Brings the copies of some tracks up to date in the playlists, the queue and what's playing.
+priv fn replace_tracks(mut p: Player, tracks: Map<str, fycore.Track>) {
+    if tracks.len() == 0 { return }
+    for list in mut p.lists { if list.id != LIBRARY { list.update(tracks) } }
+    for q in mut p.queue.items { if tracks.lookup(q.track.path) is .Some(t) { q.track = t } }
+    if move std.mem.take(mut p.playing) is .Some(play) {
+        if tracks.lookup(play.track.path) is .Some(t) { play.track = t }
+        p.playing = .Some(move play)
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        if tracks.lookup(next.track.path) is .Some(t) { next.track = t }
+        p.upcoming = .Some(move next)
+    }
+}
+
 /// Takes in what the library thread found.
 pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     if events.is_empty() { return }
     // Tracks are added together, since each time puts the whole library in order again.
     let tracks: Map<str, fycore.Track> = Map.new()
+    let elsewhere: Map<str, fycore.Track> = Map.new()
     for event in events {
         if event is .Tracks { tracks: some } { for t in some { tracks.insert(t.path.clone(), t.clone()) } }
+        if event is .Changed { tracks: some } { for t in some { elsewhere.insert(t.path.clone(), t.clone()) } }
     }
+    replace_tracks(mut p, elsewhere)
+    replace_tracks(mut p, tracks)
     if tracks.len() > 0 {
         let all = merged(p.lists[0], tracks)
         p.lists[0].replace(all)
         order_library(mut p)
-        for list in mut p.lists { if list.id != LIBRARY { list.update(tracks) } }
     }
     for event in move events {
         match move event {
-            .Tracks { .. } => {}
-            .Settings { columns, sort, artwork } => {
+            .Tracks { .. } | .Changed { .. } => {}
+            .Settings { columns, sort, artwork, ratings } => {
+                p.ratings_in_files = ratings == "on"
                 p.artwork = artwork != "hidden"
                 if !columns.is_empty() { let _ = use_columns(mut p, columns) }
                 if !sort.is_empty() { let _ = use_sort(mut p, sort) }
@@ -784,6 +828,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.outdated = false
                 jobs.push(.Report { days: p.days })
             }
+            if move p.take_edits(false) is .Some(job) { jobs.push(move job) }
         }
         .Star(n) => {
             let .Some(t) = p.first_rated() else { return }
@@ -794,6 +839,40 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .ToggleLove => {
             if p.first_rated() is .Some(t) { mark(mut p, .None, .Some(!t.stats.loved), mut jobs) }
         }
+        .EditTags => p.start_editing()
+        .EditField { at, text } => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.fields[at].text = text.clone()
+                e.fields[at].touched = true
+                p.editor = .Some(move e)
+            }
+        }
+        .UndoField(at) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.fields[at].text = e.fields[at].start.clone()
+                e.fields[at].touched = false
+                p.editor = .Some(move e)
+            }
+        }
+        .NewFieldName(text) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.new_name = text.clone()
+                p.editor = .Some(move e)
+            }
+        }
+        .AddField => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                p.message = e.add_field()
+                p.editor = .Some(move e)
+            }
+        }
+        .SaveTags => p.save_edits()
+        .CancelEditing => { p.editor = .None }
+        .ToggleRatingsInFiles => {
+            p.ratings_in_files = !p.ratings_in_files
+            p.message = if p.ratings_in_files { "Ratings you give from now on are saved in the files too" } else { "Ratings stay in the player" }
+            jobs.push(.Set { name: "RatingsInFiles", value: if p.ratings_in_files { "on" } else { "off" } })
+        }
         .ToggleArtwork => {
             p.artwork = !p.artwork
             p.enlarged = false
@@ -801,7 +880,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .ShowCover(cover) => { p.cover = cover }
         .Enlarge => { p.enlarged = !p.enlarged }
-        .Back => { p.enlarged = false }
+        .Back => {
+            p.enlarged = false
+            p.editor = .None
+        }
         .ShowDays(days) => {
             p.days = days
             p.report = .None
@@ -845,6 +927,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             // The last few days are others by now if it's been a while.
             if tab is .Statistics { p.outdated = true }
             p.enlarged = false
+            p.editor = .None
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)

@@ -1,0 +1,92 @@
+namespace fooyin
+
+priv fn choose(mut p: Player, from: u64, to: u64) {
+    let _ = doing(mut p, .Select { at: from, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: to, toggle: false, extend: true })
+}
+
+/// What the library is asked to write, as `/One: TITLE=x`.
+priv fn written(mut p: Player, msg: Msg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(msg, mut out, mut jobs) }
+    let words: Vec<str> = []
+    for job in jobs {
+        if job is .WriteTags { edits } {
+            for e in edits { words.push("${e.track.path}: ${std.text.join(["$n=${if n == "RATING" { "${e.track.stats.rating}" } else { std.text.join(e.track.tag(n), "|") }}" for n in e.names], ", ")}") }
+        }
+    }
+    std.text.join(words, "; ")
+}
+
+priv fn at(p: Player, name: str) -> u64 {
+    if p.editor is .Some(e) { for i in 0..e.fields.len() { if e.fields[i].name == name { return i } } }
+    999
+}
+
+test "only what's typed is saved, in every selected track" {
+    let p = with_songs()
+    choose(mut p, 0, 1)
+    let _ = doing(mut p, .EditTags)
+    let artist = at(p, "ARTIST")
+    let genre = at(p, "GENRE")
+    let Some(e) = p.editor else { fail std.NotFound {} }
+    // The two are by different artists.
+    assert e.fields[artist].mixed
+    let _ = doing(mut p, .EditField { at: genre, text: "Pop; Rock ;" })
+    let _ = doing(mut p, .SaveTags)
+    assert p.editor is .None
+    assert written(mut p, .Tick) == "/One: GENRE=Pop|Rock; /Two: GENRE=Pop|Rock"
+    assert written(mut p, .Tick) == ""
+}
+
+test "undoing a field leaves it as it was" {
+    let p = with_songs()
+    choose(mut p, 0, 1)
+    let _ = doing(mut p, .EditTags)
+    let artist = at(p, "ARTIST")
+    let _ = doing(mut p, .EditField { at: artist, text: "x" })
+    let _ = doing(mut p, .UndoField(artist))
+    let _ = doing(mut p, .SaveTags)
+    assert written(mut p, .Tick) == ""
+}
+
+test "tags can be added and removed" {
+    let p = with_songs()
+    choose(mut p, 0, 0)
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .NewFieldName("mood"))
+    let _ = doing(mut p, .AddField)
+    let _ = doing(mut p, .EditField { at: at(p, "MOOD"), text: "Calm" })
+    let _ = doing(mut p, .EditField { at: at(p, "TITLE"), text: "" })
+    let _ = doing(mut p, .NewFieldName("rating"))
+    let _ = doing(mut p, .AddField)
+    assert p.message.contains("stars")
+    let _ = doing(mut p, .SaveTags)
+    assert written(mut p, .Tick) == "/One: TITLE=, MOOD=Calm"
+}
+
+test "a file that's playing is changed afterwards" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    for text in ["First", "Second"] {
+        choose(mut p, 0, 0)
+        let _ = doing(mut p, .EditTags)
+        let _ = doing(mut p, .EditField { at: at(p, if text == "First" { "ALBUM" } else { "TITLE" }), text: text.clone() })
+        let _ = doing(mut p, .SaveTags)
+        assert written(mut p, .Tick) == ""
+    }
+    let _ = doing(mut p, .Stop)
+    assert written(mut p, .Tick) == "/One: ALBUM=First, TITLE=Second"
+}
+
+test "ratings go in files only when that's on" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { e.track.path = "${e.track.path}.mp3" }
+    choose(mut p, 0, 0)
+    let _ = doing(mut p, .Star(4))
+    assert written(mut p, .Tick) == ""
+    let _ = doing(mut p, .ToggleRatingsInFiles)
+    let _ = doing(mut p, .Star(3))
+    assert written(mut p, .Tick) == "/One.mp3: RATING=0.6"
+}

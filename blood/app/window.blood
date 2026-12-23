@@ -180,6 +180,7 @@ priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
 priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
     let none = p.selected.len() == 0
     let style = ui.kit.ButtonStyle { size: .Sm, disabled: none }
+    ui.kit.button(mut v, "edit", "Edit tags", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Dark, .EditTags)
     ui.kit.button(mut v, "enqueue", "Add to queue", style, .Dark, .Enqueue)
     for list in p.lists {
         if list.id == LIBRARY || (p.tab == Tab.List { id: list.id }) { continue }
@@ -205,6 +206,7 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         if history { return }
         ui.kit.button(mut v, "columns", "Columns", style, .Dark, .SetColumns)
         if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
+        ui.kit.button(mut v, "ratings", "Ratings in files: ${if p.ratings_in_files { "on" } else { "off" }}", style, .Dark, .ToggleRatingsInFiles)
         if list {
             ui.kit.button(mut v, "rename", "Rename", style, .Dark, .RenamePlaylist)
             ui.kit.button(mut v, "delete", "Delete playlist", ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .Dark, .DeletePlaylist)
@@ -233,9 +235,7 @@ priv fn draw_bottom(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
 }
 
-pub fn draw(p: Player, mut v: ui.View<Msg>) {
-    let width = v.width() - MARGIN * 2.0
-    let theme = ui.Theme.dark()
+priv fn draw_keys(mut v: ui.View<Msg>) {
     v.key(.Enter, ui.Mods {}, .PlaySelected)
     v.key(.Down, ui.Mods {}, .MoveCursor(1))
     v.key(.Up, ui.Mods {}, .MoveCursor(-1))
@@ -246,9 +246,16 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     v.key(.Down, ui.Mods { cmd: true }, .ShiftSelected { down: true })
     v.key(.Char { ch: 'e' }, ui.Mods { cmd: true }, .Enqueue)
     v.key(.Delete, ui.Mods { cmd: true }, .RemoveSelected)
-    v.key(.Escape, ui.Mods {}, .Back)
     v.key(.Char { ch: 'l' }, ui.Mods { cmd: true }, .ToggleLove)
     for n in 0..6 { v.key(.Char { ch: '0' + n.to_u32() }, ui.Mods { cmd: true }, .Rate(n * 2)) }
+}
+
+pub fn draw(p: Player, mut v: ui.View<Msg>) {
+    let width = v.width() - MARGIN * 2.0
+    let theme = ui.Theme.dark()
+    v.key(.Escape, ui.Mods {}, .Back)
+    // While tags are typed, keys such as Enter mustn't reach the list.
+    if p.editor is .None { draw_keys(mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
         draw_controls(p, mut v, width)
@@ -259,6 +266,11 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         if p.tools || empty { draw_tools(p, mut v, field) }
         if p.tab is .Statistics {
             draw_statistics(p, mut v, width)
+            draw_bottom(p, mut v, width)
+            return
+        }
+        if p.editor is .Some(e) {
+            draw_editor(e, mut v, width, field)
             draw_bottom(p, mut v, width)
             return
         }

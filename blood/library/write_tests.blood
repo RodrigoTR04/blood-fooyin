@@ -1,0 +1,41 @@
+namespace fylibrary
+
+test "tags are changed in files, along with what's known about them" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let song = std.path.join(music, "a.flac")
+        let other = std.path.join(dir.path(), "outside.ogg")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        std.sys.Fs.write(other, std.sys.Fs.read("../tests/data/audio/audiotest.ogg")?)?
+        let t = found_tracks(events(db, [.Open { path: music.clone() }]))[0]
+        let new = t.clone()
+        new.title = "Renamed"
+        let outside = fyaudio.read_tags(other)
+        outside.album = "Elsewhere"
+        let missing = fycore.Track { path: "/nowhere/x.mp3", title: "x" }
+        let all = events(db, [
+            .Played { listen: fycore.history.Listen.of(t, fycore.date.now_ms()) }
+            .WriteTags { edits: [
+                TagEdit { track: new, names: ["TITLE"] }
+                TagEdit { track: outside, names: ["ALBUM"] }
+                TagEdit { track: missing, names: ["TITLE"] }
+            ] }
+            .Report { days: 7 }
+        ])
+        let changed = found_tracks(all)
+        let last = changed[changed.len() - 1]
+        assert last.title == "Renamed"
+        assert last.stats.play_count == 1
+        assert reported(all).top_tracks[0].title == "Renamed"
+        assert messages(all).contains("1 file couldn't be changed. x.mp3: the file can't be opened")
+        let seen = ""
+        for e in all { if e is .Changed { tracks } { for o in tracks { if o.path == other { seen = o.album.clone() } } } }
+        assert seen == "Elsewhere"
+        // It's been read again already, so the next start has nothing to do.
+        assert found_tracks(events(db, [])).len() == 1
+    }
+}

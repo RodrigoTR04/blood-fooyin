@@ -7,6 +7,10 @@ pub shareable extern service TagLib {
     fn properties(file: u64, name: std.ffi.CStr) -> u64 = "taglib_property_get";
     fn property_names(file: u64) -> u64 = "taglib_property_keys";
     fn free_properties(values: u64) = "taglib_property_free";
+    /// `nothing` is a null pointer, which removes the property.
+    fn clear_property(file: u64, name: std.ffi.CStr, nothing: u64) = "taglib_property_set";
+    fn add_property(file: u64, name: std.ffi.CStr, value: std.ffi.CStr) = "taglib_property_set_append";
+    fn save(file: u64) -> i32 = "taglib_file_save";
     fn pictures(file: u64, name: std.ffi.CStr) -> u64 = "taglib_complex_property_get";
     fn free_pictures(pictures: u64) = "taglib_complex_property_free";
     fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
@@ -105,12 +109,14 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
 }
 
 /// Reads a file's tags. A file TagLib can't read gives a track with only its path.
-pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe } {
+pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
     let file = provide { std.mem.Arena } {
         try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
     }
     if file == 0 { return fycore.Track { path: path.clone() } }
     let track = if TagLib.is_valid(file) != 0 { read_open(file, path) } else { fycore.Track { path: path.clone() } }
     TagLib.free(file)
+    let popm = read_popm(path)
+    if popm > 0 { track.extra.push(fycore.Tag { name: "POPM", values: ["$popm"] }) }
     track
 }

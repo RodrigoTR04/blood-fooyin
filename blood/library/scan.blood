@@ -1,5 +1,11 @@
 namespace fylibrary
 
+/// A change to a file's tags: those in `names` become what they are in `track`. `RATING` stands for its rating.
+pub struct TagEdit {
+    pub track: fycore.Track
+    pub names: Vec<str>
+}
+
 /// What the library can be asked to do.
 pub enum Job {
     /// Adds a folder to the library, or opens a playlist or music file.
@@ -8,6 +14,8 @@ pub enum Job {
     Export { path: str, tracks: Vec<fycore.Track> }
     /// Remembers how the user wants something.
     Set { name: str, value: str }
+    /// Changes tags in files.
+    WriteTags { edits: Vec<TagEdit> }
     /// Remembers that a track was played.
     Played { listen: fycore.history.Listen }
     /// Rates tracks, given by their hash, from 0 to 1. A 0 takes the rating away.
@@ -27,10 +35,12 @@ pub struct LoadedPlaylist {
 pub enum Found {
     /// New or changed tracks.
     Tracks { tracks: Vec<fycore.Track> }
+    /// Tracks that aren't in the library but have changed.
+    Changed { tracks: Vec<fycore.Track> }
     /// Files that are gone.
     Removed { paths: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
-    Settings { columns: str, sort: str, artwork: str }
+    Settings { columns: str, sort: str, artwork: str, ratings: str }
     /// The playlists and queue from last time.
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
@@ -47,6 +57,9 @@ pub enum Found {
 
 /// How many tracks are read before they're saved and shown.
 priv const BATCH: u64 = 64
+
+/// Goes up when more is read from files than before.
+priv const TAGS_READ: str = "2"
 
 priv const EXTENSIONS: [str; 25] = [
     ".aac", ".aif", ".aiff", ".ape", ".asf", ".dff", ".dsf", ".flac", ".m4a", ".m4b", ".mka", ".mp1", ".mp2",
@@ -164,12 +177,14 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     let store = Store.open(db_path)?
     defer Store.close(move store)
     let x = Index { stats: stored_stats(mut store)? }
-    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")? })
+    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")? })
     let tracks = store.tracks()?
     for t in mut tracks {
         remember(mut x, t)
         describe(x, mut t)
     }
+    // Files that were read before this version could read as much are read again.
+    if store.setting("TagsRead")? != TAGS_READ { x.files.for_each_mut { _, mut k => k.modified = -1 } }
     for hash in heard_tracks(mut store)? { let _ = x.heard.insert(hash.clone()) }
     let by_path: Map<str, fycore.Track> = Map.new()
     for t in tracks { by_path.insert(t.path.clone(), t.clone()) }
@@ -187,6 +202,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             _ => ?
         }
     }
+    if !jobs.is_closed() { store.set_setting("TagsRead", TAGS_READ)? }
     let _ = found.send(.Finished { folders: count })
 
     while (try jobs.recv()).ok() is .Some(job) {
@@ -206,6 +222,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 let saved = (try std.sys.Fs.write(path, std.bytes.of_str(text))).is_ok()
                 let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
             }
+            .WriteTags { edits } => write_files(mut store, mut x, edits, found)?
             .Played { listen } => play(mut store, mut x, listen)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
@@ -217,6 +234,43 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             .SavePlaylists { playlists, queue } => store.save_playlists(playlists, queue)?
         }
     }
+}
+
+/// Changes the tags of some files and reads them again, so that what's shown is what's in them.
+priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error } {
+    let batch: Vec<fycore.Track> = []
+    let changes: Vec<Change> = []
+    let outside: Vec<fycore.Track> = []
+    let done: u64 = 0
+    let failed: u64 = 0
+    let problem = ""
+    for e in edits {
+        let path = e.track.path.clone()
+        let from = fyaudio.read_tags(path).hash()
+        let wrong = fyaudio.write_tags(e.track, e.names)
+        if wrong.is_empty() {
+            done += 1
+        } else {
+            failed += 1
+            if problem.is_empty() { problem = "${e.track.file_name()}: $wrong" }
+        }
+        // Even a change that failed may have got partway.
+        let known = x.files.lookup(path)
+        let t = read_file(x, path, if known is .Some(k) { k.added } else { 0 })
+        if !(known is .None) { remember(mut x, t) }
+        changes.push(Change { from, now: fycore.history.Listen.of(t, 0) })
+        if known is .None { outside.push(t) } else { batch.push(t) }
+        if batch.len() >= BATCH { save_batch(mut store, mut x, mut batch, mut changes, found)? }
+    }
+    save_batch(mut store, mut x, mut batch, mut changes, found)?
+    for c in changes { follow(mut store, mut x, c)? }
+    for t in mut outside { describe(x, mut t) }
+    if !outside.is_empty() { let _ = found.send(.Changed { tracks: outside }) }
+    let _ = found.send(.Note { message: if failed > 0 {
+        "${count_of(failed, "file", "files")} couldn't be changed. $problem"
+    } else {
+        "Saved ${count_of(done, "file", "files")}"
+    } })
 }
 
 priv fn folder_of(path: str) -> str { (try std.path.parent(path)).ok() ?? "" }

@@ -46,8 +46,21 @@ pub fn Stats.half_stars(s: Stats) -> u64 {
     (s.rating * 10.0).to_f32().to_u64()
 }
 
+/// The rating for each value, and the highest value that still means it. The C++ version uses the same ones, which come
+/// from MediaMonkey. A 1 is Windows's way to say one star.
+priv const POPM_STEPS: [(u8, f64); 10] = [
+    (22, 0.1), (31, 0.2), (63, 0.3), (95, 0.4), (127, 0.5), (159, 0.6), (195, 0.7), (223, 0.8), (254, 0.9), (255, 1.0),
+]
+
+pub fn popm_rating(value: u8) -> f64 {
+    if value == 0 { return 0.0 }
+    if value == 1 { return 0.2 }
+    for step in POPM_STEPS { if value <= step.0 { return step.1 } }
+    1.0
+}
+
 /// The rating a file's tags give it, from 0 to 1, or 0 if there isn't one. `RATING` is out of 1, 5, 10 or 100, whichever
-/// is the least it fits in.
+/// is the least it fits in. `POPM` is out of 255.
 pub fn rating_in_tags(t: Track) -> f64 {
     let exact = t.extra_tag("FMPS_RATING")
     if !exact.is_empty() {
@@ -55,9 +68,11 @@ pub fn rating_in_tags(t: Track) -> f64 {
         if r > 0.0 && r <= 1.0 { return r }
     }
     let other = t.extra_tag("RATING")
-    if other.is_empty() { return 0.0 }
-    let r = fycore.number.to_double(other[0]) ?? 0.0
-    if r <= 0.0 || r > 100.0 { return 0.0 }
+    let r = if other.is_empty() { 0.0 } else { fycore.number.to_double(other[0]) ?? 0.0 }
+    if r <= 0.0 || r > 100.0 {
+        let popm = t.extra_tag("POPM")
+        return if popm.is_empty() { 0.0 } else { popm_rating(std.num.min(leading_number(popm[0]), 255).to_u8()) }
+    }
     if r <= 1.0 { r } else if r <= 5.0 { r / 5.0 } else if r <= 10.0 { r / 10.0 } else { r / 100.0 }
 }
 
@@ -93,6 +108,59 @@ pub struct Tag {
 pub struct Moment {
     pub ms: i64 = 0
     pub text: str = ""
+}
+
+/// The values of a tag, by the name TagLib has for it.
+pub fn Track.tag(t: Track, name: str) -> Vec<str> {
+    let one = match name {
+        "ARTIST" => return t.artists.clone()
+        "ALBUMARTIST" => return t.album_artists.clone()
+        "GENRE" => return t.genres.clone()
+        "COMPOSER" => return t.composers.clone()
+        "PERFORMER" => return t.performers.clone()
+        "TITLE" => t.title.clone()
+        "ALBUM" => t.album.clone()
+        "DATE" => t.date.clone()
+        "COMMENT" => t.comment.clone()
+        "TRACKNUMBER" => t.track_number.clone()
+        "TRACKTOTAL" => t.track_total.clone()
+        "DISCNUMBER" => t.disc_number.clone()
+        "DISCTOTAL" => t.disc_total.clone()
+        _ => return t.extra_tag(name)
+    }
+    if one.is_empty() { [] } else { [one] }
+}
+
+/// Whether a tag can have several values.
+pub fn has_several(name: str) -> bool {
+    match name {
+        "TITLE" | "ALBUM" | "DATE" | "COMMENT" | "TRACKNUMBER" | "TRACKTOTAL" | "DISCNUMBER" | "DISCTOTAL" => false
+        _ => true
+    }
+}
+
+/// Changes a tag. Having no values removes it.
+pub fn Track.set_tag(mut t: Track, name: str, values: Vec<str>) {
+    let one = if values.is_empty() { "" } else { values[0].clone() }
+    match name {
+        "ARTIST" => { t.artists = values.clone() }
+        "ALBUMARTIST" => { t.album_artists = values.clone() }
+        "GENRE" => { t.genres = values.clone() }
+        "COMPOSER" => { t.composers = values.clone() }
+        "PERFORMER" => { t.performers = values.clone() }
+        "TITLE" => { t.title = one }
+        "ALBUM" => { t.album = one }
+        "DATE" => { t.date = one }
+        "COMMENT" => { t.comment = one }
+        "TRACKNUMBER" => { t.track_number = one }
+        "TRACKTOTAL" => { t.track_total = one }
+        "DISCNUMBER" => { t.disc_number = one }
+        "DISCTOTAL" => { t.disc_total = one }
+        _ => {
+            t.extra.retain({ e => e.name != name })
+            if !values.is_empty() { t.extra.push(Tag { name: name.clone(), values: values.clone() }) }
+        }
+    }
 }
 
 /// The values of a tag that has no field of its own. `name` is in upper case.
