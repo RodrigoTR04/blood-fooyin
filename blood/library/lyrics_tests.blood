@@ -17,21 +17,27 @@ test "lyrics are in files, tags and files changed since" {
         std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
         let t = fyaudio.read_tags(song)
         t.modified.ms = stat_file(song)?.modified.ns / 1_000_000
-        assert lyrics_nearby(t).is_empty()
+        assert lyrics_nearby(t, LyricsPlaces {}).is_empty()
 
         t.set_tag("UNSYNCED LYRICS", ["Plain"])
         t.set_tag("LYRICS", ["[00:01.00]In a tag"])
-        assert show_lyrics(lyrics_nearby(t)) == "LYRICS: In a tag, UNSYNCED LYRICS: Plain"
+        assert show_lyrics(lyrics_nearby(t, LyricsPlaces {})) == "LYRICS: In a tag, UNSYNCED LYRICS: Plain"
         std.sys.Fs.write(std.path.join(dir.path(), "a [live].LRC"), std.bytes.of_str("[00:01.00]In a file\r[00:02.00]Two"))?
         std.sys.Fs.write(std.path.join(dir.path(), "b.lrc"), std.bytes.of_str("Another song"))?
-        let all = lyrics_nearby(t)
+        let all = lyrics_nearby(t, LyricsPlaces {})
         assert show_lyrics(all) == "a [live]: In a file, LYRICS: In a tag, UNSYNCED LYRICS: Plain"
         assert all[0].lyrics.lines.len() == 2
+
+        assert show_lyrics(lyrics_nearby(t, LyricsPlaces { tags_first: true })) == "LYRICS: In a tag, UNSYNCED LYRICS: Plain, a [live]: In a file"
+        let folder = std.path.join(dir.path(), "words")
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.Fs.write(std.path.join(folder, "x.txt"), std.bytes.of_str("Elsewhere"))?
+        assert show_lyrics(lyrics_nearby(t, LyricsPlaces { files: "nowhere/x.txt; %path%/words/x.*;", tags: "nothing; unsynced lyrics" })) == "x: Elsewhere, UNSYNCED LYRICS: Plain"
 
         // What the library knows is older than the file.
         assert fyaudio.write_tags(t, ["LYRICS"], fyaudio.TagStyle {}) == ""
         let old = fycore.Track { path: song.clone() }
-        assert show_lyrics(lyrics_nearby(old)) == "a [live]: In a file, LYRICS: In a tag"
+        assert show_lyrics(lyrics_nearby(old, LyricsPlaces {})) == "a [live]: In a file, LYRICS: In a tag"
     }
 }
 

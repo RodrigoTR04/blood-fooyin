@@ -106,12 +106,18 @@ priv fn is_of(f: Found, song: Song) -> bool { are_alike(song.title, f.title) && 
 
 priv fn are_alike(a: str, b: str) -> bool { a.is_empty() || b.is_empty() || fycore.lyrics.similarity(a, b) >= ALIKE }
 
+/// The names of `sites` as they're used and shown, in their order.
+priv fn in_order(sites: Vec<str>) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for name in sites { for s in SITES { if s.0 == name { out.push((s.0.clone(), s.1.clone())) } } }
+    out
+}
+
 /// Asks each of `sites` for the lyrics of `song` until one has them.
 pub fn find_lyrics(song: Song, sites: Vec<str>) -> Found needs { http.Client } {
     let failed: Vec<str> = []
     if song.title.is_empty() { return Found {} }
-    for s in SITES {
-        if !sites.contains(s.0) { continue }
+    for s in in_order(sites) {
         match s.0 {
             "lrclib" => {
                 let query = "track_name=${encoded(song.title)}&artist_name=${encoded(song.artist)}&album_name=${encoded(song.album)}&duration=${song.seconds}"
@@ -155,8 +161,7 @@ pub fn search_songs(title: str, artist: str, album: str, sites: Vec<str>) -> (Ve
     let out: Vec<Found> = []
     let failed: Vec<str> = []
     if title.is_empty() && artist.is_empty() { return (out, failed) }
-    for s in SITES {
-        if !sites.contains(s.0) { continue }
+    for s in in_order(sites) {
         if s.0 == "lrclib" {
             if search_lrclib(title, artist) is .Some(all) { for f in all { out.push(f.clone()) } } else { failed.push(s.1.clone()) }
             continue

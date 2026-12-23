@@ -1,9 +1,16 @@
 /// Finds the lyrics that go with a track: in files next to it, and in its tags.
 namespace fylibrary
 
-/// Where lyrics are looked for, as a script. A `*` stands for anything in a name.
-priv const LYRICS_PLACE: str = "%path%/%filename%.lrc"
-priv const LYRICS_TAGS: [str; 4] = ["LYRICS", "SYNCEDLYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS"]
+/// Where lyrics are looked for.
+pub struct LyricsPlaces {
+    /// Scripts for paths, with `;` in between. A `*` stands for anything in a name.
+    pub files: str = "%path%/%filename%.lrc"
+    pub tags: str = "LYRICS; SYNCEDLYRICS; UNSYNCEDLYRICS; UNSYNCED LYRICS"
+    pub tags_first: bool = false
+}
+
+priv fn parts_of(text: str) -> Vec<str> { [fycore.text.trimmed(x) for x in text.split(";") if !fycore.text.trimmed(x).is_empty()] }
+
 /// Longer files than this aren't lyrics.
 priv const MAX_LYRICS_BYTES: u64 = 4_000_000
 
@@ -32,30 +39,41 @@ priv fn add_lyrics(mut out: Vec<TrackLyrics>, place: LyricsPlace, text: str) {
     out.push(TrackLyrics { place: place.clone(), text: text.clone(), lyrics })
 }
 
-priv fn add_from_tags(mut out: Vec<TrackLyrics>, t: fycore.Track) {
-    for name in LYRICS_TAGS {
+priv fn add_from_tags(mut out: Vec<TrackLyrics>, t: fycore.Track, places: LyricsPlaces) {
+    for one in parts_of(places.tags) {
+        let name = fycore.text.upper(one)
         let values = t.extra_tag(name)
         if !values.is_empty() { add_lyrics(mut out, .Tag { name: name.clone() }, values[0]) }
     }
 }
 
-/// The lyrics in files next to a track and then those in its tags.
-pub fn lyrics_nearby(t: fycore.Track) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn add_from_files(mut out: Vec<TrackLyrics>, t: fycore.Track, places: LyricsPlaces) needs { std.sys.Clock, std.sys.Fs } {
+    for place in parts_of(places.files) {
+        let pattern = fycore.script.parse(place, .IgnoreLayout).evaluate(t, fycore.script.Context {})
+        // Anything else would be looked for wherever the player was started.
+        if !pattern.starts_with("/") { continue }
+        for path in files_like(pattern) {
+            let Some(st) = (try stat_file(path)).ok() else { continue }
+            if st.len > MAX_LYRICS_BYTES { continue }
+            let text = decode_text((try std.sys.Fs.read(path)).ok() ?? [])
+            add_lyrics(mut out, .File { path: path.clone() }, text.replace("\r\n", "\n").replace("\r", "\n"))
+        }
+    }
+}
+
+/// The lyrics in files next to a track and in its tags, in the order that's wanted.
+pub fn lyrics_nearby(t: fycore.Track, places: LyricsPlaces) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let out: Vec<TrackLyrics> = []
-    for path in files_like(fycore.script.parse(LYRICS_PLACE, .IgnoreLayout).evaluate(t, fycore.script.Context {})) {
-        let Some(st) = (try stat_file(path)).ok() else { continue }
-        if st.len > MAX_LYRICS_BYTES { continue }
-        let text = decode_text((try std.sys.Fs.read(path)).ok() ?? [])
-        add_lyrics(mut out, .File { path: path.clone() }, text.replace("\r\n", "\n").replace("\r", "\n"))
-    }
+    if !places.tags_first { add_from_files(mut out, t, places) }
     let before = out.len()
-    add_from_tags(mut out, t)
-    if out.len() > before { return out }
+    add_from_tags(mut out, t, places)
     // The file can have been given lyrics since the library read it.
-    if !t.cue.is_empty() { return out }
-    if (try stat_file(t.path)).ok() is .Some(st) {
-        if st.modified.ns / 1_000_000 != t.modified.ms { add_from_tags(mut out, fyaudio.read_tags(t.path)) }
+    if out.len() == before && t.cue.is_empty() {
+        if (try stat_file(t.path)).ok() is .Some(st) {
+            if st.modified.ns / 1_000_000 != t.modified.ms { add_from_tags(mut out, fyaudio.read_tags(t.path), places) }
+        }
     }
+    if places.tags_first { add_from_files(mut out, t, places) }
     out
 }
 
@@ -67,8 +85,9 @@ pub struct LyricsRequest {
     pub searching: bool = false
     pub title: str = ""
     pub artist: str = ""
-    /// Which sites to ask.
+    /// Which sites to ask, in that order.
     pub sites: Vec<str> = []
+    pub places: LyricsPlaces = LyricsPlaces {}
 }
 
 pub struct LyricsFound {
@@ -88,7 +107,7 @@ pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Cha
         let _ = requests.drain(mut waiting)
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1]
-        let _ = found.send(LyricsFound { key: r.key.clone(), found: lyrics_nearby(r.track) })
+        let _ = found.send(LyricsFound { key: r.key.clone(), found: lyrics_nearby(r.track, r.places) })
     }
 }
 

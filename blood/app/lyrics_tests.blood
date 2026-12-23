@@ -222,5 +222,36 @@ test "the sites that are asked can be chosen" {
     let p = with_songs()
     let _ = doing(mut p, .Lyrics(.Site(2)))
     let _ = doing(mut p, .Lyrics(.Site(0)))
-    assert p.lyrics.site_names() == "QQ Music and lyrics.ovh"
+    assert p.lyrics.site_names() == "lyrics.ovh and QQ Music"
+}
+
+test "a column can show the line that's sung" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    assert p.next_lyrics() is .None
+    provide { std.sys.Clock.Fixed } { assert use_columns(mut p, "Title 4 = %title% | Now 4 = %lyrics_line%") }
+    let .Some(r) = p.next_lyrics() else { assert false; return }
+    let text = "[00:01.00]First words\n[00:01.00]The same in another language\n[00:03.00]Second words"
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone(), found: [fylibrary.TrackLyrics { place: .File { path: "/a.lrc" }, text, lyrics: fycore.lyrics.parse(text) }] }) }
+    let seen = ""
+    for ms in [500u64, 1500, 3500] {
+        p.position_ms = ms
+        seen.push("${p.columns[1].script.evaluate(p.row_track(p.shown[0]), p.row_context(0))}|${p.columns[1].script.evaluate(p.row_track(p.shown[1]), p.row_context(1))}/")
+    }
+    assert seen == "|/First words|/Second words|/"
+}
+
+test "where lyrics are is remembered, and sites keep their order" {
+    let p = with_songs()
+    let _ = doing(mut p, .Lyrics(.TagsFirst))
+    let _ = doing(mut p, .Lyrics(.Files("/a/*.txt")))
+    // Turning the first one off and on makes it the last.
+    let _ = doing(mut p, .Lyrics(.Site(0)))
+    let _ = doing(mut p, .Lyrics(.Site(0)))
+    assert p.lyrics.sites == ["ovh", "lrclib"] && p.lyrics.site_names() == "lyrics.ovh and LRCLIB"
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.lyrics.sites == ["ovh", "lrclib"] && q.lyrics.places.tags_first && q.lyrics.places.files == "/a/*.txt" && q.lyrics.places.tags.starts_with("LYRICS;")
+    let _ = doing(mut q, .Lyrics(.UsualPlaces))
+    assert !q.lyrics.places.tags_first
 }

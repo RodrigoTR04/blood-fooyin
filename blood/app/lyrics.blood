@@ -27,6 +27,11 @@ pub enum LyricsMsg {
     Size(i64)
     /// Goes on to the next way of saving what's found.
     CycleSaving
+    /// Where they are, in files and tags.
+    Files(str)
+    Tags(str)
+    TagsFirst
+    UsualPlaces
     /// Whether to ask one of `fyonline.SITES`.
     Site(u64)
     Align(u64)
@@ -81,12 +86,14 @@ pub fn LyricsPage.read(mut l: LyricsPage, text: str) {
     l.saving = std.num.min(fycore.leading_number(parts[1]), 2)
     if parts.len() == 2 { return }
     l.align = std.num.min(fycore.leading_number(parts[2]), 2)
-    l.sites = [s.0.clone() for s in fyonline.SITES if parts[3].split(",").contains(s.0)]
+    l.sites = []
+    for name in parts[3].split(",") { for s in fyonline.SITES { if s.0 == name && !l.sites.contains(s.0) { l.sites.push(s.0.clone()) } } }
 }
 
 /// The names of the sites that are asked, as in `A, B and C`.
 pub fn LyricsPage.site_names(l: LyricsPage) -> str {
-    let names = [s.1.clone() for s in fyonline.SITES if l.sites.contains(s.0)]
+    let names: Vec<str> = []
+    for name in l.sites { for s in fyonline.SITES { if s.0 == name { names.push(s.1.clone()) } } }
     if names.is_empty() { return "no site" }
     if names.len() == 1 { return names[0].clone() }
     "${std.text.join([names[i].clone() for i in 0..names.len() - 1], ", ")} and ${names[names.len() - 1]}"
@@ -134,6 +141,7 @@ pub struct LyricsPage {
     /// Where lines are: in the middle, on the left or on the right.
     pub align: u64 = 0
     pub sites: Vec<str> = usual_sites()
+    pub places: fylibrary.LyricsPlaces = fylibrary.LyricsPlaces {}
     pub find: LyricsFind = LyricsFind {}
     priv missing: Set<str> = Set.new()
     /// What to look for online, for whoever has the thread for that.
@@ -284,7 +292,7 @@ pub fn LyricsPage.follow(mut l: LyricsPage, position_ms: u64, at: i64) -> bool {
 
 /// Asks for the lyrics of what's playing, while the page is open and it's not the track they were last looked for.
 pub fn Player.next_lyrics(mut p: Player) -> Option<fylibrary.LyricsRequest> {
-    if !(p.tab is .Lyrics) { return .None }
+    if !(p.tab is .Lyrics) && !p.shows_line() { return .None }
     let .Some(play) = p.playing else {
         if !p.lyrics.key.is_empty() {
             p.lyrics.key = ""
@@ -307,7 +315,22 @@ pub fn Player.next_lyrics(mut p: Player) -> Option<fylibrary.LyricsRequest> {
     p.lyrics.key = key.clone()
     p.lyrics.path = which
     p.lyrics.loading = true
-    .Some(fylibrary.LyricsRequest { key, track: t })
+    .Some(fylibrary.LyricsRequest { key, track: t, places: p.lyrics.places.clone() })
+}
+
+/// Whether a column shows what's being sung.
+fn Player.shows_line(p: Player) -> bool { std.text.lower(p.columns_text).contains("lyrics_line") }
+
+/// What's being sung in the track that's playing.
+fn Player.line_now(p: Player) -> str { if p.shows_line() && p.lyrics.at < p.lyrics.choices.len() { p.lyrics.choices[p.lyrics.at].lyrics.line_at(p.position_ms) } else { "" } }
+
+/// Where lyrics are looked for on one line, and back.
+pub fn lyrics_places_text(a: fylibrary.LyricsPlaces) -> str { std.text.join([if a.tags_first { "tags" } else { "files" }, a.files.replace("\t", " "), a.tags.replace("\t", " "), "."], "\t") }
+
+pub fn read_lyrics_places(text: str) -> fylibrary.LyricsPlaces {
+    let parts = text.split("\t")
+    if parts.len() != 4 { return fylibrary.LyricsPlaces {} }
+    fylibrary.LyricsPlaces { tags_first: parts[0] == "tags", files: parts[1].clone(), tags: parts[2].clone() }
 }
 
 /// Tells songs apart that were looked for online.
@@ -416,11 +439,28 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
         }
         .Site(i) => {
             let name = fyonline.SITES[i].0
-            p.lyrics.sites = [s.0.clone() for s in fyonline.SITES if p.lyrics.sites.contains(s.0) != (s.0 == name)]
+            // They're asked in the order they were turned on.
+            if p.lyrics.sites.contains(name) { p.lyrics.sites = [s.clone() for s in p.lyrics.sites if s != name] } else { p.lyrics.sites.push(name.clone()) }
             // Another site may have what others don't.
             p.lyrics.missing = Set.new()
         }
         .Align(n) => { p.lyrics.align = n }
+        .Files(text) => {
+            p.lyrics.places.files = text.clone()
+            p.lyrics.version += 1
+        }
+        .Tags(text) => {
+            p.lyrics.places.tags = text.clone()
+            p.lyrics.version += 1
+        }
+        .TagsFirst => {
+            p.lyrics.places.tags_first = !p.lyrics.places.tags_first
+            p.lyrics.version += 1
+        }
+        .UsualPlaces => {
+            p.lyrics.places = fylibrary.LyricsPlaces {}
+            p.lyrics.version += 1
+        }
         .CycleSaving => { p.lyrics.saving = (p.lyrics.saving + 1) % 3 }
         .Find => {
             let open = !p.lyrics.find.open
@@ -591,7 +631,10 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         v.text("sites-label", "Ask", muted)
         for i in 0..fyonline.SITES.len() {
             let on = l.sites.contains(fyonline.SITES[i].0)
-            button(mut v, p.look, "site-$i", fyonline.SITES[i].1, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
+            let place = 0u64
+            for k in 0..l.sites.len() { if l.sites[k] == fyonline.SITES[i].0 { place = k + 1 } }
+            // The number says when it's asked.
+            button(mut v, p.look, "site-$i", if on && l.sites.len() > 1 { "$place. ${fyonline.SITES[i].1}" } else { fyonline.SITES[i].1.clone() }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
         }
     }
     v.row("find-row", line) { mut v =>

@@ -209,6 +209,20 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 v.field("places", "Such as %path%/cover.*", k.2, field) { move text => Msg.Look(.Places { cover, text }) }
             }
         }
+        v.row("words-head", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text("words-title", "Where lyrics are, with ; in between", plain)
+            v.space()
+            button(mut v, p.look, "tags-first", if p.lyrics.places.tags_first { "Those in tags first" } else { "Those in files first" }, ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.TagsFirst))
+            if lyrics_places_text(p.lyrics.places) != lyrics_places_text(fylibrary.LyricsPlaces {}) { button(mut v, p.look, "usual-words", "Use the usual ones", ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.UsualPlaces)) }
+        }
+        v.row("words-files", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("label", "Files", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("places", "Such as %path%/%filename%.lrc", p.lyrics.places.files, field) { move text => Msg.Lyrics(.Files(text)) }
+        }
+        v.row("words-tags", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("label", "Tags", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("places", "Such as LYRICS", p.lyrics.places.tags, field) { move text => Msg.Lyrics(.Tags(text)) }
+        }
         v.text("visual-title", "Moving with the music", plain)
         let kind: Option<u64> = .None
         for i in 0..visual_names().len() { if visual_at(i) == p.visual.kind { kind = .Some(i) } }
