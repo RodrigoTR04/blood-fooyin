@@ -1,0 +1,46 @@
+/// Works out the shape of tracks, and remembers them in a folder of the user's cache.
+namespace fylibrary
+
+pub struct WaveRequest {
+    /// What `WaveFound` is told apart by.
+    pub key: str
+    pub track: fycore.Track
+    /// The number that `turn` has while this is still wanted.
+    pub turn: u64
+}
+
+pub struct WaveFound {
+    pub key: str
+    /// `.None` if it can't be decoded.
+    pub wave: Option<fyaudio.Waveform>
+}
+
+/// How many are kept. They're about 24 kB each.
+priv const MOST_WAVES: u64 = 4000
+
+/// Does the last one of `requests` until that closes. Changing `turn` ends the one that's being done.
+pub fn run_waves(requests: std.sync.Channel<WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<WaveFound>, cache: str) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+    let tidied = false
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<WaveRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1]
+        let path = "$cache/${fycore.md5.hex(r.key)}"
+        if (try std.sys.Fs.read(path)).ok() is .Some(bytes) {
+            if fyaudio.read_wave_bytes(bytes) is .Some(wave) {
+                let _ = found.send(WaveFound { key: r.key.clone(), wave: .Some(wave) })
+                continue
+            }
+        }
+        if !tidied {
+            tidied = true
+            if (try std.sys.Fs.list(cache)).ok() is .Some(all) { if all.len() > MOST_WAVES { for e in all { let _ = (try std.sys.Fs.remove("$cache/${e.name}")).is_ok() } } }
+        }
+        let t = r.track
+        let wave = fyaudio.read_waveform(t.path, fyaudio.Part { start: t.cue_start, end: t.cue_end }, t.duration_ms, turn, r.turn)
+        if turn.load(.Relaxed) != r.turn { continue }
+        if wave is .Some(w) { let _ = (try std.sys.Fs.make_dir_all(cache)).is_ok() && (try std.sys.Fs.write(path, w.bytes())).is_ok() }
+        let _ = found.send(WaveFound { key: r.key.clone(), wave })
+    }
+}

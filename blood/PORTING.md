@@ -32,9 +32,10 @@ The plan is a small working player first, then the remaining features and plugin
 | Internet radio (`audio/stream.blood`, `online/radio.blood`, `app/radio.blood`) | A tab for finding stations at radio-browser.info by name, tag, country, language or format, saving them and playing them, with what they say they're playing. Addresses can be added, also those of playlist files, and be in playlists and the queue. The station guide, station pictures, saved searches and moving stations between computers aren't ported |
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported |
 | Filter columns (`core/filter.blood`, `app/filters.blood`) | Lists of genres, artists, albums or any script above the library, each narrowed by the ones before it. They go with searches and the browse panel. Several columns in one list, separate scripts for grouping and sorting, artwork and showing them elsewhere aren't ported |
+| Waveform seek bar (`audio/waveform.blood`, `library/waveform.blood`, `app/wave.blood`) | Shows a track's peaks and loudness for each channel, measured exactly as in the C++ version and remembered in the cache folder. It fills in once the whole track has been measured. Mixing channels, other scales and bar shapes, and its own colours aren't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Scrobbling, Discord status, file operations, checking files, looking up tags online, waveform seek bar, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, choosing the output device, crossfading, other operating systems | Not started |
+| Scrobbling, Discord status, file operations, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, choosing the output device, crossfading, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
@@ -151,7 +152,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_equaliser.py` the equaliser's sound,
+sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_equaliser.py` the equaliser's sound,
 `compare_convert.py` converted files, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're

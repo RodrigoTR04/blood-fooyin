@@ -1,0 +1,40 @@
+namespace fyaudio
+
+test "a waveform has the highest, lowest and mean of each piece" {
+    let m = WaveMeter.new(2, 5, 2)
+    let samples: Vec<f32> = [0.5, -1.0, -0.5, 1.0, 0.25, 0.0, 0.0, 0.5, -0.75, 0.5]
+    assert !m.take(samples, 5)
+    let c = m.wave.channels.clone()
+    // Pieces are as even as they can be, with the longer ones first.
+    assert c[0].max == [0.5, 0.0] && c[0].min == [-0.5, -0.75]
+    assert c[1].max == [1.0, 0.5] && c[1].min == [-1.0, 0.5]
+    assert c[1].rms[1] == 0.5
+    let one = m.wave.fit(1)
+    assert one.channels[0].max == [0.5] && one.channels[0].min == [-0.75]
+    let wide = m.wave.fit(4)
+    assert wide.channels[0].max == [0.5, 0.5, 0.0, 0.0]
+}
+
+test "waveforms are kept, and drawn" {
+    provide { std.sys.Host, Ffmpeg, Libarchive, std.Unsafe } {
+        let turn = Atomic.new<u64>(1)
+        let .Some(w) = read_waveform("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 1) else { assert false; return }
+        assert w.channels.len() == 2 && w.channels[0].max.len() == WAVE_PIECES
+        assert read_waveform("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 2) is .None
+        assert read_waveform("../tests/data/audio/nothing.flac", Part {}, 0, turn, 1) is .None
+        let half = read_waveform("../tests/data/audio/audiotest.flac", Part { start: 0, end: 30 }, 0, turn, 1)
+        assert !(half is .None)
+        let .Some(back) = read_wave_bytes(w.bytes()) else { assert false; return }
+        assert back.bytes().len() == w.bytes().len()
+        for i in 0..WAVE_PIECES { assert std.f32.abs(back.channels[1].min[i] - w.channels[1].min[i]) < 0.0001 }
+        assert read_wave_bytes([1, 2, 3]) is .None && read_wave_bytes([]) is .None
+        let picture = w.draw(10, 8, 0x112233, 0x445566)
+        assert picture.len() == 320
+        // Silence is a line, so every column has something.
+        for x in 0..10 {
+            let lit = false
+            for y in 0..8 { if picture[(y * 10 + x) * 4 + 3] == 255 { lit = true } }
+            assert lit
+        }
+    }
+}
