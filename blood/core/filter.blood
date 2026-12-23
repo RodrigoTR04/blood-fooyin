@@ -1,0 +1,66 @@
+/// Filter columns: lists of what's in the library, such as its genres and artists. What's chosen in one narrows the next.
+namespace fycore.filter
+
+/// `Name = script`, with columns separated by `|`, as for the columns of the track list.
+pub const DEFAULT_FILTERS: str = "Genre = %<genre>% | Album Artist = %<albumartist>% | Album = %album%"
+
+/// One value and the tracks that have it, as indexes into the library.
+pub struct Row {
+    pub title: str
+    pub tracks: Vec<u64>
+}
+
+/// What each track has for a script. A track with several values, such as genres, has several.
+pub fn values_of(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Vec<Vec<str>> {
+    let here = cx.clone()
+    here.missing = "?"
+    let out: Vec<Vec<str>> = []
+    for e in tracks {
+        let own: Vec<str> = []
+        for value in script.evaluate(e.track, here).split(fycore.script.SEPARATOR) {
+            let title = fycore.text.trimmed(value)
+            if !title.is_empty() { own.push(title) }
+        }
+        out.push(own)
+    }
+    out
+}
+
+/// The rows for the tracks in `among`, in order. `descending` has them the other way round.
+pub fn rows_of(values: Vec<Vec<str>>, among: Vec<u64>, descending: bool) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    let known: Map<str, u64> = Map.new()
+    for at in among {
+        for title in values[at] {
+            if known.lookup(title) is .Some(row) {
+                rows[row].tracks.push(at)
+            } else {
+                known.insert(title.clone(), rows.len())
+                rows.push(Row { title: title.clone(), tracks: [at] })
+            }
+        }
+    }
+    let keys = [fycore.text.sort_key(r.title) for r in rows]
+    let order: Vec<u64> = [i for i in 0..rows.len()]
+    order.sort_by { a, b =>
+        let by = fycore.text.compare_keys(keys[a], keys[b])
+        if by is .Equal { a.cmp(b) } else if descending { fycore.text.compare_keys(keys[b], keys[a]) } else { by }
+    }
+    [rows[i].clone() for i in order]
+}
+
+/// The tracks of `among` that are in the rows called one of `chosen`, still in their order. Names that aren't there any
+/// more are taken out of `chosen`, and without any left it's every track.
+pub fn narrowed(rows: Vec<Row>, among: Vec<u64>, mut chosen: Set<str>) -> Vec<u64> {
+    if chosen.len() == 0 { return among.clone() }
+    let kept: Set<str> = Set.new()
+    let tracks: Set<u64> = Set.new()
+    for r in rows {
+        if !chosen.contains(r.title) { continue }
+        let _ = kept.insert(r.title.clone())
+        for at in r.tracks { let _ = tracks.insert(at) }
+    }
+    chosen = kept
+    if chosen.len() == 0 { return among.clone() }
+    [at for at in among if tracks.contains(at)]
+}

@@ -1,0 +1,59 @@
+namespace fooyin
+
+priv fn filtering(mut p: Player, move msg: FilterMsg) { let _ = doing(mut p, .Filter(move msg)) }
+
+priv fn filter_rows(p: Player, at: u64) -> str { std.text.join(["${r.title} ${r.tracks.len()}" for r in p.filters.columns[at].rows], ", ") }
+
+priv fn with_filters() -> Player {
+    let p = with_songs()
+    let tracks: Vec<fycore.Track> = []
+    for one in [("a", "X", "Rock", "One"), ("b", "X", "Jazz", "Two"), ("c", "Y", "Rock", "Three"), ("d", "Y", "Rock", "Three")] {
+        let t = song(one.0, one.1, "1")
+        t.genres = [one.2.clone()]
+        t.album = one.3.clone()
+        tracks.push(t)
+    }
+    p.lists[0].replace(tracks)
+    p.filters.stale = true
+    filtering(mut p, .Text("Genre = %<genre>% | Artist = %artist% | Album = %album%"))
+    filtering(mut p, .Use)
+    filtering(mut p, .Toggle)
+    p
+}
+
+test "what's chosen in a filter narrows the next ones and the list" {
+    let p = with_filters()
+    assert filter_rows(p, 0) == "Jazz 1, Rock 3" && p.shown.len() == 4
+    filtering(mut p, .Choose { filter: 0, row: 2, toggle: false, extend: false })
+    assert titles(p) == "a c d" && filter_rows(p, 1) == "X 1, Y 2" && filter_rows(p, 2) == "One 1, Three 2"
+    filtering(mut p, .Choose { filter: 1, row: 2, toggle: false, extend: false })
+    assert titles(p) == "c d" && filter_rows(p, 2) == "Three 2" && filter_rows(p, 0) == "Jazz 1, Rock 3"
+    // A choice that isn't there any more stops counting.
+    filtering(mut p, .Choose { filter: 0, row: 1, toggle: false, extend: false })
+    assert titles(p) == "b" && filter_rows(p, 1) == "X 1"
+    filtering(mut p, .Choose { filter: 0, row: 2, toggle: true, extend: false })
+    assert titles(p) == "a b c d"
+    filtering(mut p, .Choose { filter: 0, row: 0, toggle: false, extend: false })
+    filtering(mut p, .Choose { filter: 2, row: 1, toggle: false, extend: false })
+    filtering(mut p, .Choose { filter: 2, row: 3, toggle: false, extend: true })
+    assert titles(p) == "a b c d" && p.filters.columns[2].chosen.len() == 3
+    filtering(mut p, .Flip(0))
+    assert filter_rows(p, 0) == "Rock 3, Jazz 1"
+}
+
+test "filters go with searches, play, and change" {
+    let p = with_filters()
+    let _ = doing(mut p, .Search("rock"))
+    assert filter_rows(p, 0) == "Rock 3"
+    let _ = doing(mut p, .Search(""))
+    assert doing(mut p, .Filter(.Play { filter: 1, row: 2 })).contains("/c") && titles(p) == "c d"
+    filtering(mut p, .Preset(3))
+    assert p.filters.columns.len() == 2 && p.shown.len() == 4
+    filtering(mut p, .Text("Broken"))
+    filtering(mut p, .Use)
+    assert p.filters.columns.len() == 2 && !p.message.is_empty()
+    let back = read_session("filters=open ${p.filters.text}\n")
+    assert back.filtering && back.filters == p.filters.text
+    filtering(mut p, .Toggle)
+    assert p.shown.len() == 4
+}

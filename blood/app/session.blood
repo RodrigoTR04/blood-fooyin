@@ -12,6 +12,9 @@ pub struct Session {
     /// Whether the panel for browsing is open, and how it groups the library.
     pub browsing: bool = false
     pub group: u64 = 0
+    /// Whether the filters are open, and their columns.
+    pub filtering: bool = false
+    pub filters: str = fycore.filter.DEFAULT_FILTERS
     pub stop_after: bool = false
     pub rewind: bool = false
     pub resume: bool = false
@@ -44,7 +47,7 @@ pub fn Session.text(s: Session) -> str {
     if !s.stay_awake { options.push("may-sleep") }
     if s.notify { options.push("notify") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nconvert=${s.convert.text()}\nlook=${s.look.text()}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nconvert=${s.convert.text()}\nlook=${s.look.text()}\nfilters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -82,6 +85,10 @@ pub fn read_session(text: str) -> Session {
             "equaliser" => { s.equaliser = read_equaliser(value) }
             // Tabs at its end count.
             "convert" => { s.convert = read_convert(line[equals + 1..].clone()) }
+            "filters" => {
+                s.filtering = value.starts_with("open ")
+                if (try value.find(" ")).ok() is .Some(space) { s.filters = value[space + 1..].clone() }
+            }
             "look" => { s.look = read_look(line[equals + 1..].clone()) }
             "options" => {
                 let on = value.split(" ")
@@ -112,7 +119,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, equaliser: p.equaliser.clone(), convert: p.convert.clone(), look: p.wanted_look.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, equaliser: p.equaliser.clone(), convert: p.convert.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -129,6 +136,8 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.convert = s.convert.clone()
     p.wanted_look = s.look.clone()
     p.look = s.look.look()
+    p.filters.text = s.filters.clone()
+    p.filters.open = s.filtering
     if s.resume { p.wanted_play = s.playing.clone() }
     match s.tab {
         "queue" => open_tab(mut p, .Queue)

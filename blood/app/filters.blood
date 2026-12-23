@@ -1,0 +1,246 @@
+/// Filter columns above the library's list, each with the values of one tag or script.
+namespace fooyin
+
+priv const FILTER_ROW: f32 = 24.0
+priv const FILTER_HEAD: f32 = 28.0
+priv const FILTER_GAP: f32 = 8.0
+
+pub enum FilterMsg {
+    Toggle
+    /// Clicks a row of a filter. Row 0 is everything. `toggle` adds or takes out just that row, and `extend` every row
+    /// from the last one.
+    Choose { filter: u64, row: u64, toggle: bool, extend: bool }
+    /// Shows only what's in a row and plays it from the start.
+    Play { filter: u64, row: u64 }
+    Scroll { filter: u64, dy: f32 }
+    /// Turns the order of a filter round.
+    Flip(u64)
+    /// Opens or closes the row for choosing the columns.
+    Edit
+    Text(str)
+    Use
+    /// Adds a usual column, or takes it out.
+    Preset(u64)
+}
+
+priv struct FilterColumn {
+    column: Column
+    /// What each track of the library has for it.
+    values: Vec<Vec<str>> = []
+    rows: Vec<fycore.filter.Row> = []
+    chosen: Set<str> = Set.new()
+    /// The row that was clicked last.
+    last: u64 = 0
+    descending: bool = false
+    view: ui.VList
+}
+
+pub struct FiltersPage {
+    pub open: bool = false
+    /// As the user wrote them.
+    pub text: str = fycore.filter.DEFAULT_FILTERS
+    pub columns: Vec<FilterColumn> = []
+    /// Whether the library has changed since the values were worked out.
+    pub stale: bool = true
+    pub editing: bool = false
+    pub entry: str = ""
+}
+
+/// The columns of the C++ version.
+priv const FILTER_PRESETS: [(str, str); 6] = [
+    ("Genre", "%<genre>%"), ("Album Artist", "%<albumartist>%"), ("Artist", "%<artist>%"), ("Album", "%album%"), ("Date", "%date%"), ("Rating", "%rating_stars%")
+]
+
+/// How high the filters are in a window of this height. It's 0 if they aren't shown.
+pub fn Player.filter_height(p: Player, window_height: f32) -> f32 {
+    let room = list_space(p, window_height)
+    if !p.filters.open || !(p.tab == Tab.List { id: LIBRARY }) || p.enlarged || room < 220.0 { 0.0 } else { std.f32.round(room * 0.42) }
+}
+
+priv fn filter_view(count: u64, height: f32, offset: i64) -> ui.VList {
+    let units = ui.engine.height_units(FILTER_ROW)
+    let v = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, FILTER_ROW * 4.0)
+    let _ = v.scroll_to(offset)
+    v
+}
+
+/// Reads the columns from what the user wrote. Gives what's wrong, or nothing.
+pub fn Player.use_filters(mut p: Player, text: str) -> str needs { std.sys.Clock } {
+    match parse_columns(text) {
+        .Err(why) => why.clone()
+        .Ok(columns) => {
+            if columns.len() > 8 { return "There can be 8 filters at most" }
+            p.filters.text = text.clone()
+            p.filters.columns = [FilterColumn { column: Column { name: c.name.clone(), width: c.width, script: c.script.clone() }, view: rows_view(0, 0.0) } for c in columns]
+            p.filters.stale = true
+            ""
+        }
+    }
+}
+
+/// Works out the filters for the library's tracks in `among`, and gives the ones that are left.
+pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
+    if !p.filters.open { return among.clone() }
+    if p.filters.stale {
+        let cx = p.context()
+        for c in mut p.filters.columns { c.values = fycore.filter.values_of(c.column.script, p.lists[0].entries, cx) }
+        p.filters.stale = false
+    }
+    let left = among.clone()
+    for c in mut p.filters.columns {
+        c.rows = fycore.filter.rows_of(c.values, left, c.descending)
+        let chosen = std.mem.take(mut c.chosen)
+        left = fycore.filter.narrowed(c.rows, left, mut chosen)
+        c.chosen = move chosen
+        if c.last > c.rows.len() { c.last = 0 }
+        c.view = filter_view(c.rows.len() + 1, ui.engine.points(c.view.view), c.view.offset())
+    }
+    left
+}
+
+pub fn Player.fit_filters(mut p: Player, window_height: f32) {
+    let height = std.num.max(p.filter_height(window_height) - FILTER_HEAD - FILTER_GAP - (if p.filters.editing { 70.0 } else { 0.0 }), 0.0)
+    for c in mut p.filters.columns { if c.view.view != ui.engine.height_units(height) { c.view = filter_view(c.rows.len() + 1, height, c.view.offset()) } }
+}
+
+priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
+    if row > c.rows.len() { return }
+    if row == 0 {
+        c.chosen = Set.new()
+    } else if extend && c.last > 0 {
+        if !toggle { c.chosen = Set.new() }
+        for i in std.num.min(c.last, row)..std.num.max(c.last, row) + 1 { let _ = c.chosen.insert(c.rows[i - 1].title.clone()) }
+        // The next one goes from the same row.
+        return
+    } else if toggle {
+        let title = c.rows[row - 1].title.clone()
+        if !c.chosen.remove(title) { let _ = c.chosen.insert(title) }
+    } else {
+        c.chosen = Set.new()
+        let _ = c.chosen.insert(c.rows[row - 1].title.clone())
+    }
+    c.last = row
+}
+
+pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    match msg {
+        .Toggle => {
+            p.filters.open = !p.filters.open
+            if p.filters.open {
+                if p.filters.columns.is_empty() {
+                    let text = p.filters.text.clone()
+                    if !p.use_filters(text).is_empty() { let _ = p.use_filters(fycore.filter.DEFAULT_FILTERS) }
+                }
+                open_tab(mut p, .List { id: LIBRARY })
+            } else { refresh(mut p) }
+        }
+        .Choose { filter, row, toggle, extend } => {
+            if filter >= p.filters.columns.len() { return }
+            choose_row(mut p.filters.columns[filter], row, toggle, extend)
+            refresh(mut p)
+            let _ = p.view.scroll_to(0)
+        }
+        .Play { filter, row } => {
+            if filter >= p.filters.columns.len() { return }
+            choose_row(mut p.filters.columns[filter], row, false, false)
+            refresh(mut p)
+            let _ = p.view.scroll_to(0)
+            if place_at(p, 0) is .Some(place) { start(mut p, place, mut out) }
+        }
+        .Scroll { filter, dy } => { if filter < p.filters.columns.len() { let _ = p.filters.columns[filter].view.scroll_by(dy) } }
+        .Flip(filter) => {
+            if filter >= p.filters.columns.len() { return }
+            p.filters.columns[filter].descending = !p.filters.columns[filter].descending
+            p.filters.columns[filter].last = 0
+            refresh(mut p)
+        }
+        .Edit => {
+            p.filters.editing = !p.filters.editing
+            p.filters.entry = p.filters.text.clone()
+        }
+        .Text(text) => { p.filters.entry = text.clone() }
+        .Use => {
+            let text = p.filters.entry.clone()
+            p.message = p.use_filters(text)
+            refresh(mut p)
+        }
+        .Preset(n) => {
+            let one = FILTER_PRESETS[n]
+            let kept: Vec<str> = []
+            let there = false
+            for part in split_columns(p.filters.text) { if fycore.text.trimmed(part).starts_with("${one.0} =") { there = true } else { kept.push(fycore.text.trimmed(part)) } }
+            if !there { kept.push("${one.0} = ${one.1}") }
+            if kept.is_empty() { return }
+            p.message = p.use_filters(std.text.join(kept, " | "))
+            p.filters.entry = p.filters.text.clone()
+            refresh(mut p)
+        }
+    }
+}
+
+pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    let f = p.filters
+    let theme = p.look.colours.clone()
+    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let chosen = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.35)), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let text = v.style(ui.Style { color: .Some(theme.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
+    let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), clip_children: true })
+    let total: f32 = 0.0
+    for c in f.columns { total += c.column.width }
+    let room = width - FILTER_GAP * (f.columns.len() - 1).to_f32() - 74.0
+    v.col("filters", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, gap: 4.0 }) { mut v =>
+        if f.editing {
+            v.row("filter-presets", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center }) { mut v =>
+                for i in 0..FILTER_PRESETS.len() {
+                    let on = false
+                    for c in f.columns { if c.column.name == FILTER_PRESETS[i].0 { on = true } }
+                    button(mut v, p.look, "filter-preset-$i", FILTER_PRESETS[i].0, ui.kit.ButtonStyle { kind: if on { .Secondary } else { .Ghost }, size: .Sm }, .Filter(.Preset(i)))
+                }
+            }
+            v.row("filter-edit", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.field("filter-text", "Name = script | Name = script", f.entry, field) { move t => Msg.Filter(.Text(t)) }
+                button(mut v, p.look, "filter-use", "Use", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Filter(.Use))
+            }
+        }
+        v.row("filter-lists", ui.Box { w: .Fill, h: .Fill, gap: FILTER_GAP }) { mut v =>
+            for n in 0..f.columns.len() {
+                let c = f.columns[n]
+                let wide = std.num.max(room * c.column.width / total, 60.0)
+                let at = c.view.shown()
+                let title = "${c.column.name}${if c.descending { " (Z–A)" } else { "" }}"
+                v.col("filter-$n", ui.Box { w: .Fixed { pt: wide }, h: .Fill }) { mut v =>
+                    v.text_box("head", title, .Fill, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
+                    v.on_click(.Filter(.Flip(n)))
+                    v.list("values", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+                        for row in at.first..at.end {
+                            let is_chosen = if row == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[row - 1].title) }
+                            let name = if row == 0 { "All (${grouped(c.rows.len())})" } else { c.rows[row - 1].title.clone() }
+                            v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: FILTER_ROW }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                                v.text_box("name", name, .Fixed { pt: std.num.max(wide - 12.0 - 44.0, 20.0) }, .Fixed { pt: 20.0 }, text)
+                                v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 }, quiet)
+                            }
+                            v.on_input { move e =>
+                                match e.kind {
+                                    .Down { button, clicks } if button is .Left => {
+                                        let toggle = e.mods.cmd || e.mods.ctrl
+                                        if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row })) }
+                                        ui.Reply.Send(Msg.Filter(.Choose { filter: n, row, toggle, extend: e.mods.shift }))
+                                    }
+                                    _ => .Pass
+                                }
+                            }
+                        }
+                    }
+                    v.on_input { move e =>
+                        match e.kind {
+                            .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
+                            _ => .Pass
+                        }
+                    }
+                }
+            }
+            button(mut v, p.look, "filter-change", if f.editing { "Done" } else { "Change" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Filter(.Edit))
+        }
+    }
+}

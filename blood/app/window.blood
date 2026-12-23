@@ -156,6 +156,8 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
         v.space()
         let browse: ui.kit.ButtonKind = if p.browse.open { .Primary } else { .Secondary }
         button(mut v, p.look, "browse", "Browse", ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Browse(.Toggle))
+        let filters: ui.kit.ButtonKind = if p.filters.open { .Primary } else { .Secondary }
+        button(mut v, p.look, "filter-toggle", "Filters", ui.kit.ButtonStyle { kind: filters, size: .Sm }, .Filter(.Toggle))
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         button(mut v, p.look, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
         let radio: ui.kit.ButtonKind = if p.tab is .Radio { .Primary } else { .Secondary }
@@ -351,7 +353,7 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.enlarged {
         let height = v.height()
         draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
-    } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) {
+    } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) && p.filter_height(v.height()) == 0.0 {
         let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
             "Type the folder your music is in above and press Open."
         } else if p.tab is .Radio {
@@ -372,6 +374,8 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
             if p.has_browser(width) && !sides.browser_right { draw_browser(p, mut v) }
             if p.has_panel(width) && sides.artwork_left { draw_panel(p, mut v, field) }
             v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
+                let filters = p.filter_height(v.height())
+                if filters > 0.0 { draw_filters(p, mut v, room, filters - 8.0, field) }
                 draw_header(p, mut v, room)
                 draw_rows(p, mut v, room)
             }

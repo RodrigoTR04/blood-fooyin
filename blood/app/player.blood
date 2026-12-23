@@ -78,6 +78,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// Something in the filter columns.
+    Filter(FilterMsg)
     /// How the window looks.
     Look(LookMsg)
     /// Something on the page for the equaliser.
@@ -225,6 +227,7 @@ pub struct Player {
     pub page: FolderPage = FolderPage {}
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
+    pub filters: FiltersPage = FiltersPage {}
     pub wanted_look: LookSettings = LookSettings {}
     pub look: Look
     pub radio: RadioPage = RadioPage {}
@@ -368,6 +371,7 @@ priv fn refresh(mut p: Player) {
     let all = p.search.is_empty()
     let browsing = (p.tab == Tab.List { id: LIBRARY }) && p.browse.open && !(p.browse.chosen is .None)
     let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (all || p.query.matches(p.row_track(row), cx))]
+    if (p.tab == Tab.List { id: LIBRARY }) { shown = p.narrow(shown) }
     if !all && p.query.arranges() {
         shown = [shown[i] for i in p.query.arrange([p.row_track(row) for row in shown], cx)]
     }
@@ -725,6 +729,7 @@ priv fn order_library(mut p: Player) {
     p.lists[0].sort(p.sort, false, cx)
     p.stale = true
     p.browse.stale = true
+    p.filters.stale = true
     if (p.tab == Tab.List { id: LIBRARY }) { p.sorted_by = .None }
 }
 
@@ -852,6 +857,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 for e in p.lists[0].entries { if paths.contains(e.track.key()) { ids.push(e.id) } }
                 p.lists[0].remove(ids)
                 p.stale = true
+                p.filters.stale = true
                 p.browse.stale = true
             }
             .Playlists { playlists, queue } => {
@@ -1104,6 +1110,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Auto(m) => p.update_auto(m, mut out)
         .Convert(m) => p.update_convert(m)
         .Look(m) => p.update_look(m)
+        .Filter(m) => p.update_filters(m, mut out)
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)

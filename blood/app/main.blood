@@ -203,6 +203,7 @@ priv fn show(
     let saved_rest = ""
     let now_size: (f32, f32) = (session.width, session.height)
     p.restore(session)
+    if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
     let kept: Vec<Uploaded> = []
     let r = ui.app.Runner.open<Win, Msg>()
@@ -268,7 +269,8 @@ priv fn show(
                 save_session(session_path, saved)
             }
         }
-        p.resize_list(list_space(p, height))
+        p.resize_list(list_space(p, height) - p.filter_height(height))
+        p.fit_filters(height)
         p.fit_browser(list_space(p, height))
         window.store(r.window_handle(.Main), .Release)
         let wanted: Vec<fydesktop.Ask> = []
