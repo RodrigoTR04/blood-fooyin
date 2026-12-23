@@ -44,7 +44,7 @@ pub struct LyricsRow {
 priv fn no_lines() -> (u64, u64) { (0, 0) }
 
 pub struct LyricsPage {
-    /// Which track the lyrics were last looked for, and its path.
+    /// Which track the lyrics were last looked for, and its key.
     pub key: str = ""
     priv path: str = ""
     /// Goes up when the lyrics may be others for the same track.
@@ -230,21 +230,21 @@ pub fn Player.next_lyrics(mut p: Player) -> Option<fylibrary.LyricsRequest> {
         return .None
     }
     let t = play.track.clone()
-    let key = "${p.lyrics.version} ${t.modified.ms} ${t.path}"
+    let key = "${p.lyrics.version} ${t.modified.ms} ${t.key()}"
     if key == p.lyrics.key { return .None }
-    if t.path != p.lyrics.path {
+    if t.key() != p.lyrics.path {
         p.lyrics.choices = []
         p.lyrics.searching = false
         show_lyrics(mut p.lyrics, 0)
     }
     p.lyrics.key = key.clone()
-    p.lyrics.path = t.path.clone()
+    p.lyrics.path = t.key()
     p.lyrics.loading = true
     .Some(fylibrary.LyricsRequest { key, track: t })
 }
 
 /// Tells songs apart that were looked for online.
-priv fn song_key(t: fycore.Track) -> str { "${t.path}\n${t.title}\n${t.artist()}\n${t.album}" }
+priv fn song_key(t: fycore.Track) -> str { "${t.key()}\n${t.title}\n${t.artist()}\n${t.album}" }
 
 priv fn search_for(mut p: Player, t: fycore.Track) {
     p.lyrics.searching = true
@@ -418,7 +418,7 @@ pub fn draw_lyrics_head(p: Player, mut v: ui.View<Msg>, width: f32) {
             let file = l.is_replacing("file")
             let tag = l.is_replacing("tag")
             let has_file = if t.place is .File { .. } { true } else { false }
-            let can_tag = if p.playing is .Some(play) { fyaudio.can_write(play.track.path) && !(t.place is .Tag { .. }) } else { false }
+            let can_tag = if p.playing is .Some(play) { fyaudio.can_write(play.track.path) && !play.track.is_part() && !(t.place is .Tag { .. }) } else { false }
             ui.kit.button(mut v, "lyrics-file", if file { "Replace the file?" } else { "Save as a file" }, ui.kit.ButtonStyle { kind: if file { .Danger } else { .Secondary }, size: .Sm, disabled: has_file }, .Dark, .Lyrics(.SaveFile))
             ui.kit.button(mut v, "lyrics-tag", if tag { "Replace the tag?" } else { "Save in tags" }, ui.kit.ButtonStyle { kind: if tag { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Dark, .Lyrics(.SaveTag))
         }

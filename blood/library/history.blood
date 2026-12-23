@@ -184,10 +184,16 @@ priv struct Known {
     hash: str
     album: str
     duration_ms: u64
+    /// Its number in a CUE sheet.
+    number: str
 }
 
 priv struct Index {
+    /// By the tracks' keys.
     files: Map<str, Known> = Map.new()
+    /// The keys of the tracks in each file that has several, and of those in each CUE sheet.
+    parts: Map<str, Vec<str>> = Map.new()
+    sheets: Map<str, Vec<str>> = Map.new()
     left_out: LeftOut = LeftOut {}
     /// How many files are copies of each track.
     copies: Map<str, u64> = Map.new()
@@ -198,17 +204,34 @@ priv struct Index {
     listens: Option<Vec<fycore.history.Listen>> = .None
 }
 
-priv fn forget(mut x: Index, path: str) {
-    let Some(before) = x.files.remove(path) else { return }
+priv fn add_part(mut all: Map<str, Vec<str>>, path: str, key: str) {
+    let keys = all.remove(path) ?? []
+    keys.push(key.clone())
+    all.insert(path.clone(), keys)
+}
+
+priv fn take_part(mut all: Map<str, Vec<str>>, path: str, key: str) {
+    let keys = [k.clone() for k in all.remove(path) ?? [] if k != key]
+    if !keys.is_empty() { all.insert(path.clone(), keys) }
+}
+
+priv fn forget(mut x: Index, key: str) {
+    let Some(before) = x.files.remove(key) else { return }
+    let cue = fycore.key_cue(key)
+    if !cue.is_empty() { take_part(mut x.parts, fycore.key_path(key), key) }
+    if !cue.is_empty() && cue != fycore.cue.EMBEDDED { take_part(mut x.sheets, cue, key) }
     let count = x.copies.remove(before.hash) ?? 0
     if count > 1 { x.copies.insert(before.hash.clone(), count - 1) }
 }
 
 priv fn remember(mut x: Index, t: fycore.Track) {
-    forget(mut x, t.path)
+    let key = t.key()
+    forget(mut x, key)
+    if !t.cue.is_empty() { add_part(mut x.parts, t.path, key) }
+    if !t.cue.is_empty() && t.cue != fycore.cue.EMBEDDED { add_part(mut x.sheets, t.cue, key) }
     let hash = t.hash()
     x.copies.insert(hash.clone(), (x.copies.lookup(hash) ?? 0) + 1)
-    x.files.insert(t.path.clone(), Known { modified: t.modified.ms, added: t.added.ms, hash, album: fycore.history.album_key(t.album, t.album_artists), duration_ms: t.duration_ms })
+    x.files.insert(key, Known { modified: t.modified.ms, added: t.added.ms, hash, album: fycore.history.album_key(t.album, t.album_artists), duration_ms: t.duration_ms, number: t.cue_number.clone() })
 }
 
 /// Fills in what's stored about a track.

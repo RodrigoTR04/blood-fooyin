@@ -18,6 +18,9 @@ priv fn resolve(dir: str, entry: str) -> str {
     std.path.normalize(std.path.join(dir, entry))
 }
 
+/// The full path of a file that a CUE sheet in `dir` names.
+pub fn entry_path(dir: str, file: str) -> str { if file.starts_with("/") { std.path.normalize(file) } else { std.path.normalize(std.path.join(dir, file)) } }
+
 /// Whether `text` lists the pieces of a stream instead of tracks.
 priv fn is_stream(text: str) -> bool {
     let probe: view str = text[0..text.floor_char_boundary(std.num.min(text.len(), 32768))]
@@ -101,9 +104,21 @@ priv fn written(path: str, dir: str) -> str {
     if path.starts_with(prefix) { path[prefix.len()..].clone() } else { path.clone() }
 }
 
+/// What a playlist file has for a track. For one that's part of a file it's the CUE sheet, or the file if the sheet is in
+/// it, and that's only written once for all of them.
+priv fn written_path(t: fycore.Track) -> str { if t.cue.is_empty() || t.cue == fycore.cue.EMBEDDED { t.path.clone() } else { t.cue.clone() } }
+
 pub fn write_m3u(tracks: Vec<fycore.Track>, dir: str) -> str {
     let out = "#EXTM3U\n"
+    let last = ""
     for t in tracks {
+        if !t.cue.is_empty() {
+            let path = written_path(t)
+            if path != last { out.push("${written(path, dir)}\n") }
+            last = path
+            continue
+        }
+        last = ""
         out.push("#EXTINF:${t.duration_ms / 1000},${t.artist()} - ${t.title}\n")
         out.push(written(t.path, dir))
         out.push("\n")
@@ -113,13 +128,18 @@ pub fn write_m3u(tracks: Vec<fycore.Track>, dir: str) -> str {
 
 pub fn write_pls(tracks: Vec<fycore.Track>, dir: str) -> str {
     let out = "[playlist]\n"
-    for i in 0..tracks.len() {
-        let t = tracks[i]
-        let n = i + 1
-        out.push("File$n=${written(t.path, dir)}\n")
+    let n: u64 = 0
+    let last = ""
+    for t in tracks {
+        let path = written_path(t)
+        if !t.cue.is_empty() && path == last { continue }
+        last = if t.cue.is_empty() { "" } else { path.clone() }
+        n += 1
+        out.push("File$n=${written(path, dir)}\n")
+        if !t.cue.is_empty() { continue }
         if !t.title.is_empty() { out.push("Title$n=${t.title}\n") }
         if t.duration_ms > 0 { out.push("Length$n=${t.duration_ms / 1000}\n") }
     }
-    out.push("NumberOfEntries=${tracks.len()}\nVersion=2\n")
+    out.push("NumberOfEntries=$n\nVersion=2\n")
     out
 }

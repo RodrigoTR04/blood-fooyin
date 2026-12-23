@@ -95,7 +95,10 @@ pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
 }
 
 /// Whether the engine has a file open, so that changing it would disturb playback.
-priv fn in_use(p: Player, path: str) -> bool {
+priv fn in_use(p: Player, t: fycore.Track, covers: bool) -> bool {
+    // A sheet isn't what's being played.
+    if t.is_part() && t.cue != fycore.cue.EMBEDDED && !covers { return false }
+    let path = t.path.clone()
     if p.playing is .Some(play) { if play.track.path == path { return true } }
     if p.upcoming is .Some(next) { if next.track.path == path { return true } }
     false
@@ -117,7 +120,7 @@ pub fn Player.hold_edits(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
     for e in edits {
         let merged = false
         for w in mut p.waiting {
-            if w.track.path != e.track.path { continue }
+            if w.track.key() != e.track.key() { continue }
             for name in e.names {
                 if name == "RATING" { w.track.stats = e.track.stats.clone() } else { w.track.set_tag(name, e.track.tag(name)) }
                 if !w.names.contains(name) { w.names.push(name.clone()) }
@@ -133,9 +136,9 @@ pub fn Player.hold_edits(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
 /// The held edits whose files aren't being played, or all of them if `all` is set.
 pub fn Player.take_edits(mut p: Player, all: bool) -> Option<fylibrary.Job> {
     if p.waiting.is_empty() { return .None }
-    let ready = [w.clone() for w in p.waiting if all || !in_use(p, w.track.path)]
+    let ready = [w.clone() for w in p.waiting if all || !in_use(p, w.track, !w.covers.is_empty())]
     if ready.is_empty() { return .None }
-    p.waiting = [w.clone() for w in p.waiting if !all && in_use(p, w.track.path)]
+    p.waiting = [w.clone() for w in p.waiting if !all && in_use(p, w.track, !w.covers.is_empty())]
     .Some(.WriteTags { edits: ready })
 }
 
@@ -143,7 +146,7 @@ pub fn Player.take_edits(mut p: Player, all: bool) -> Option<fylibrary.Job> {
 priv fn with_waiting(p: Player, t: fycore.Track) -> fycore.Track {
     let out = t.clone()
     for w in p.waiting {
-        if w.track.path != t.path { continue }
+        if w.track.key() != t.key() { continue }
         for name in w.names { if name != "RATING" { out.set_tag(name, w.track.tag(name)) } }
     }
     out
@@ -169,7 +172,7 @@ pub fn Player.save_edits(mut p: Player) {
 priv fn save_soon(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
     if edits.is_empty() { return }
     let busy: u64 = 0
-    for item in edits { if in_use(p, item.track.path) { busy += 1 } }
+    for item in edits { if in_use(p, item.track, !item.covers.is_empty()) { busy += 1 } }
     p.hold_edits(edits)
     p.message = if busy == 0 {
         "Saving…"

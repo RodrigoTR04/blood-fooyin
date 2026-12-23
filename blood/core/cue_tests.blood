@@ -1,0 +1,130 @@
+/// The same checks as the C++ version's `cuedocumenttest.cpp` and `cueparsertest.cpp`.
+namespace fycore.cue
+
+priv const TWO: str = "FILE \"album.flac\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"First\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Second\"\n    INDEX 01 01:00:00\n"
+
+priv fn value_of(fields: Vec<fycore.Tag>, name: str) -> str {
+    for f in fields { if f.name == name { return std.text.join(f.values, "|") } }
+    "-"
+}
+
+priv fn tag(name: str, values: Vec<str>) -> fycore.Tag { fycore.Tag { name: name.clone(), values: values.clone() } }
+
+/// The tracks of a sheet whose files are ten minutes long.
+priv fn tracks_in(text: str, embedded: bool, extra: Vec<fycore.Tag>) -> Vec<fycore.Track> {
+    let s = parse(text)
+    let paths: Vec<str> = []
+    let files: Map<str, fycore.Track> = Map.new()
+    for t in s.tracks {
+        let path = if embedded { "/m/image.flac" } else { "/m/${t.file}" }
+        paths.push(path.clone())
+        files.insert(path.clone(), fycore.Track { path, duration_ms: 600_000, extra: extra.clone() })
+    }
+    s.split(if embedded { EMBEDDED } else { "/m/a.cue" }, paths, files, fycore.Moment { ms: 7 })
+}
+
+test "remarks keep their spaces and quotes" {
+    for value in ["Recorded  live", "Recorded\tlive", "Recorded \"live\" in  London"] {
+        assert value_of(parse("REM COMMENT $value\n$TWO").fields, "COMMENT") == value
+    }
+    assert value_of(parse("REM COMMENT \"Recorded  live\tin London\"\n$TWO").fields, "COMMENT") == "Recorded  live\tin London"
+}
+
+test "what comes after the last track is about the album if the rest is indented" {
+    let s = parse("${TWO}TITLE \"Album\"\nPERFORMER \"Someone\"\nREM DATE 1999\n")
+    assert value_of(s.fields, "ALBUM") == "Album" && value_of(s.fields, "ALBUMARTIST") == "Someone" && value_of(s.fields, "DATE") == "1999"
+    assert value_of(s.tracks[1].fields, "TITLE") == "Second"
+    let flat = parse("FILE \"a.flac\" WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTITLE \"First\"\nPERFORMER \"Someone\"\n")
+    assert value_of(flat.tracks[0].fields, "TITLE") == "First" && value_of(flat.tracks[0].fields, "ARTIST") == "Someone"
+}
+
+test "times are exact or not at all" {
+    let good: Vec<(str, u64)> = [("0:00:00", 0), ("00:00:01", 1), ("01:00:00", 4500), ("999:59:74", 4_499_999)]
+    for g in good { assert parse("TRACK 01 AUDIO\nINDEX 01 ${g.0}\n").tracks[0].start == .Some(g.1) }
+    for bad in ["00:60:00", "00:00:75", "1000:00:00", "00:0:00", "00:00:0", "-01:00:00", "prefix00:00:00", "00:00:00suffix"] {
+        assert parse("TRACK 01 AUDIO\nINDEX 01 $bad\n").tracks[0].start is .None
+    }
+}
+
+test "a track is in the file that it starts in" {
+    let s = parse("FILE \"one.flac\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Second\"\n    INDEX 00 03:15:00\nFILE \"two.flac\" WAVE\n    INDEX 01 00:00:00\n")
+    assert s.tracks[0].file == "one.flac" && s.tracks[1].file == "two.flac"
+    assert value_of(s.tracks[1].fields, "TITLE") == "Second"
+}
+
+test "editing leaves everything else as it was" {
+    let text = "REM CUSTOM \"preserve me\"\r\nFILE \"album.flac\" WAVE\r\n  TRACK 01 AUDIO\r\n    TITLE \"Old\"\r\n    FLAGS PRE\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:00:10\r\n  TRACK 02 AUDIO\r\n    TITLE \"Unchanged\"\r\n    INDEX 01 01:00:00"
+    assert parse(text).edited(0, [tag("TITLE", ["Pietà"])]) == .Some(text.replace("Old", "Pietà"))
+    let new = parse(parse(TWO).edited(0, [tag("TITLE", []), tag("GENRE", ["Classical", "Opera"])]) ?? "")
+    assert value_of(new.tracks[0].fields, "TITLE") == "" && value_of(new.tracks[0].fields, "GENRE") == "Classical|Opera"
+}
+
+test "changes to the album take the place of what tracks say" {
+    let text = "TITLE \"Old album\"\nPERFORMER \"Someone\"\n${TWO.replace("    TITLE \"First\"\n", "    TITLE \"First\"\n    REM ALBUM \"Other\"\n")}"
+    let new = parse(text).edited(1, [tag("ALBUM", ["New album"]), tag("ALBUMARTIST", ["New artist"])]) ?? ""
+    assert new.starts_with("TITLE \"New album\"\nPERFORMER \"New artist\"\n")
+    assert !new.contains("REM ALBUM") && new.contains("TITLE \"First\"")
+}
+
+test "a date stays with the album or the track, whichever has it" {
+    let text = "REM DATE \"1999\"\n${TWO.replace("    TITLE \"Second\"\n", "    REM DATE \"1980\"\n")}"
+    let one = parse(parse(text).edited(0, [tag("DATE", ["2000"])]) ?? "")
+    assert value_of(one.fields, "DATE") == "2000" && value_of(one.tracks[0].fields, "DATE") == "-" && value_of(one.tracks[1].fields, "DATE") == "1980"
+    let two = parse(parse(text).edited(1, [tag("DATE", ["1981"])]) ?? "")
+    assert value_of(two.fields, "DATE") == "1999" && value_of(two.tracks[1].fields, "DATE") == "1981"
+}
+
+test "numbers and commands can't be slipped in" {
+    let s = parse(TWO)
+    assert s.edited(0, [tag("TRACKNUMBER", ["02"])]) is .None
+    assert s.edited(0, [tag("TITLE\nFILE", ["other.flac"])]) is .None
+    assert s.edited(2, [tag("TITLE", ["Other"])]) is .None
+    let new = parse(s.edited(0, [tag("TITLE", ["x\"\nFILE \"other.flac\" WAVE"])]) ?? "")
+    assert new.tracks[0].file == "album.flac"
+}
+
+test "tracks go from one start to the next" {
+    let all = tracks_in(TWO, false, [])
+    assert all.len() == 2
+    assert all[0].cue_start == 0 && all[0].cue_end == 4500 && all[0].duration_ms == 60_000
+    assert all[1].cue_start == 4500 && all[1].cue_end == 0 && all[1].duration_ms == 540_000
+    assert all[1].title == "Second" && all[1].track_number == "02" && all[1].modified.ms == 7
+    assert all[0].key() != all[1].key() && fycore.key_path(all[1].key()) == "/m/album.flac" && fycore.key_cue(all[1].key()) == "/m/a.cue"
+    assert all[0].is_part()
+}
+
+test "the album's performer is the artist when tracks have none" {
+    let one = tracks_in("PERFORMER \"Global\"\n$TWO", false, [])
+    assert one[0].artists == ["Global"] && one[0].album_artists.is_empty()
+    let two = tracks_in("PERFORMER \"Global\"\n${TWO.replace("    TITLE \"First\"\n", "    PERFORMER \"Own\"\n")}", false, [])
+    assert two[0].artists == ["Own"] && two[0].album_artists == ["Global"] && two[1].artists.is_empty()
+}
+
+test "a file of its own keeps its tags" {
+    let text = "FILE \"one.flac\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Sheet\"\n    REM MOOD \"Sheet\"\n    INDEX 01 00:00:00\n"
+    let t = tracks_in(text, false, [tag("MOOD", ["File"])])[0].clone()
+    assert t.cue_own_file && !t.is_part()
+    assert t.title == "Sheet" && t.extra_tag("MOOD") == ["File"] && t.track_number == "01"
+}
+
+test "tags in a file can say more about one track" {
+    let extra: Vec<fycore.Tag> = [tag("CUESHEET", [TWO]), tag("CUE_TRACK02_TITLE", ["Better"]), tag("CUE_TRACK02_MOOD", ["Calm"]), tag("CUE_TRACK02_TRACKNUMBER", ["9"])]
+    let all = tracks_in(TWO, true, extra)
+    assert all[0].title == "First" && all[1].title == "Better" && all[1].track_number == "02"
+    assert all[1].extra_tag("MOOD") == ["Calm"] && all[0].extra.is_empty() && all[1].extra.len() == 1
+}
+
+test "ReplayGain stays with its track" {
+    let text = "REM REPLAYGAIN_ALBUM_GAIN \"-8.50 dB\"\n${TWO.replace("    TITLE \"First\"\n", "    REM REPLAYGAIN_TRACK_GAIN \"-7.00 dB\"\n")}"
+    let all = tracks_in(text, false, [])
+    assert all[0].gains().track == .Some(-7.0) && all[1].gains().track is .None && all[1].gains().album == .Some(-8.5)
+}
+
+test "playlists have each sheet once" {
+    let whole = fycore.Track { path: "/m/x.flac", title: "X", duration_ms: 5000 }
+    let all: Vec<fycore.Track> = [t.clone() for t in tracks_in(TWO, false, [])]
+    all.push(whole)
+    for t in tracks_in(TWO, true, []) { all.push(t.clone()) }
+    assert fycore.playlist.write_m3u(all, "/m") == "#EXTM3U\na.cue\n#EXTINF:5, - X\nx.flac\nimage.flac\n"
+    assert fycore.playlist.write_pls(all, "/m").ends_with("File3=image.flac\nNumberOfEntries=3\nVersion=2\n")
+}

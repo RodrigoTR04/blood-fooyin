@@ -1,5 +1,5 @@
 /// `parity WHAT FILE`: runs each record of FILE (separated by 0x1e) through the port and prints the result.
-/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script`, `query`, `lyrics` or `similar`, for which each record
+/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script`, `query`, `cue`, `lyrics` or `similar`, for which each record
 /// is two names with 0x1f between them.
 ///
 /// `parity eval SCRIPTS TRACKS` evaluates each script for each track, `parity search SEARCHES TRACKS` prints the tracks
@@ -38,6 +38,60 @@ priv fn put_script(mut out: std.bytes.Bytes, s: fycore.script.Script) {
         out.push_str("\u{1c}")
     }
     for e in s.errors { out.push_str("E${e.position} ${e.value} ${e.message}\u{1c}") }
+}
+
+/// A file as `cpp/cue.cpp` has them.
+priv fn cue_file(path: str) -> fycore.Track {
+    fycore.Track {
+        path: path.clone(), title: "File title", album: "File album", album_artists: ["File artist"], track_number: "7", duration_ms: 600_000
+        modified: fycore.Moment { ms: 5000 }
+        extra: [
+            fycore.Tag { name: "MOOD", values: ["Calm"] }
+            fycore.Tag { name: "CUE_TRACK02_TITLE", values: ["Special"] }
+            fycore.Tag { name: "CUE_TRACK1_MOOD", values: ["Wild"] }
+        ]
+    }
+}
+
+priv fn gain_text(x: Option<f64>) -> str { if x is .Some(n) { std.text.fmt_f64_fixed(n, 3) } else { "-" } }
+
+priv fn cue_text(record: str) -> str {
+    if record.is_empty() { return "" }
+    let text = record[1..].clone()
+    let between = "\u{1d}"
+    if record.starts_with("E") {
+        let parts = text.split("\u{1f}")
+        let changes: Vec<fycore.Tag> = []
+        for c in parts[1].split("\u{1c}") {
+            let equals = (try c.find("=")).ok() ?? 0
+            changes.push(fycore.Tag { name: c[0..equals].clone(), values: if equals + 1 < c.len() { c[equals + 1..].clone().split(between) } else { [] } })
+        }
+        return fycore.cue.parse(parts[2]).edited(fycore.leading_number(parts[0]), changes) ?? "refused"
+    }
+    let embedded = record.starts_with("F")
+    let sheet = fycore.cue.parse(text)
+    let paths: Vec<str> = []
+    let files: Map<str, fycore.Track> = Map.new()
+    for t in sheet.tracks {
+        let path = if embedded { "/none/image.flac" } else { fycore.playlist.entry_path("/none", t.file) }
+        paths.push(path.clone())
+        files.insert(path.clone(), cue_file(path))
+    }
+    let out = ""
+    for t in sheet.split(if embedded { fycore.cue.EMBEDDED } else { "/none/a.cue" }, paths, files, fycore.Moment {}) {
+        let g = t.gains()
+        let extra: Vec<str> = []
+        for e in t.extra { if !e.name.starts_with("REPLAYGAIN_") { extra.push("${e.name}=${std.text.join(e.values, between)}") } }
+        extra.sort()
+        let all: Vec<str> = [
+            t.path.clone(), t.title.clone(), std.text.join(t.artists, between), t.album.clone(), std.text.join(t.album_artists, between), std.text.join(t.genres, between)
+            std.text.join(t.composers, between), std.text.join(t.performers, between), t.comment.clone(), t.date.clone(), t.track_number.clone(), t.track_total.clone()
+            t.disc_number.clone(), t.disc_total.clone(), std.text.join(extra, ";"), "${t.cue_start * 1000 / 75}", "${t.duration_ms}", "${t.cue_start}", "${t.cue_end}", t.cue_number.clone()
+            if t.cue_own_file { "1" } else { "0" }, gain_text(g.track), gain_text(g.track_peak), gain_text(g.album), gain_text(g.album_peak)
+        ]
+        out.push("${std.text.join(all, "|")}\n")
+    }
+    out
 }
 
 priv fn lyrics_text(text: str) -> str {
@@ -261,7 +315,7 @@ priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, std.Un
         let known: Vec<fyaudio.Loudness> = []
         let stop = Atomic.new<bool>(false)
         for i in 1..args.len() {
-            if fyaudio.measure(args[i], stop) is .Some(l) {
+            if fyaudio.measure(args[i], fyaudio.Part {}, stop) is .Some(l) {
                 out.push("${if l.gain is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }} ${std.text.fmt_f64_fixed(l.peak, 6)}\n")
                 known.push(l)
             }
@@ -401,6 +455,7 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
             "scan-preserve" => put_tokens(mut out, record, .Preserve)
             "scan-layout" => put_tokens(mut out, record, .IgnoreLayout)
             "scan-all" => put_tokens(mut out, record, .IgnoreAll)
+            "cue" => out.push_str(cue_text(record))
             "lyrics" => out.push_str(lyrics_text(record))
             "similar" => {
                 let names = record.split("\u{1f}")

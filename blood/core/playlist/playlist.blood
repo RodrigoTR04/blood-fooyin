@@ -41,10 +41,10 @@ pub fn Playlist.append(mut p: Playlist, tracks: Vec<fycore.Track>) {
 /// Replaces every track. An entry whose track is still there keeps its `id`, so playback can go on from it.
 pub fn Playlist.replace(mut p: Playlist, tracks: Vec<fycore.Track>) {
     let ids: Map<str, u64> = Map.new()
-    for e in p.entries { if !ids.contains(e.track.path) { ids.insert(e.track.path.clone(), e.id) } }
+    for e in p.entries { if !ids.contains(e.track.key()) { ids.insert(e.track.key(), e.id) } }
     let entries: Vec<Entry> = []
     for t in tracks {
-        if ids.remove(t.path) is .Some(id) {
+        if ids.remove(t.key()) is .Some(id) {
             entries.push(Entry { id, track: t.clone() })
         } else {
             entries.push(new_entry(mut p, t))
@@ -57,7 +57,7 @@ pub fn Playlist.replace(mut p: Playlist, tracks: Vec<fycore.Track>) {
 /// Updates the tracks whose files have changed.
 pub fn Playlist.update(mut p: Playlist, changed: Map<str, fycore.Track>) {
     for e in mut p.entries {
-        if changed.lookup(e.track.path) is .Some(t) { e.track = t }
+        if changed.lookup(e.track.key()) is .Some(t) { e.track = t }
     }
     p.order.reset()
 }

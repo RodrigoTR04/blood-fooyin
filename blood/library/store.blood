@@ -9,7 +9,7 @@ priv const SEPARATOR: str = "\u{1f}"
 /// Separates tags that share a column.
 priv const TAG_SEPARATOR: str = "\u{1e}"
 
-priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels"
+priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue"
 
 pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error, std.sys.IoError } {
     if !std.sys.Fs.exists(path)? { std.sys.Fs.write(path, [])? }
@@ -19,6 +19,8 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
     // Tracks come from their files, so a table from before some columns existed is simply filled again.
     if (try db.query("SELECT ExtraTags FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("DROP TABLE IF EXISTS Tracks")? }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Tracks (FilePath TEXT PRIMARY KEY, ModifiedDate INTEGER, AddedDate INTEGER, FileSize INTEGER, Title TEXT, Artists TEXT, Album TEXT, AlbumArtist TEXT, Genres TEXT, Composer TEXT, Performer TEXT, Comment TEXT, Date TEXT, TrackNumber TEXT, TrackTotal TEXT, DiscNumber TEXT, DiscTotal TEXT, ExtraTags TEXT, Duration INTEGER, BitRate INTEGER, SampleRate INTEGER, Channels INTEGER)")?
+    // For a part of a file, `FilePath` is its key and `Cue` has the rest.
+    if (try db.query("SELECT Cue FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN Cue TEXT")? }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Settings (Name TEXT PRIMARY KEY, Value TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaylistTracks (PlaylistIndex INTEGER, TrackIndex INTEGER, FilePath TEXT)")?
@@ -79,8 +81,17 @@ pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, st
     let rows = s.db.query("SELECT $COLUMNS FROM Tracks")?
     let out: Vec<fycore.Track> = []
     for i in 0..rows.len() {
+        let key = text_at(rows, i, 0)
+        let cue = text_at(rows, i, 22).split(SEPARATOR)
+        let part = cue.len() == 3
+        let from = key.split(SEPARATOR)
         out.push(fycore.Track {
-            path: text_at(rows, i, 0)
+            path: from[0].clone()
+            cue: fycore.key_cue(key)
+            cue_start: if part && from.len() == 3 { fycore.leading_number(from[2]) } else { 0 }
+            cue_number: if part { cue[0].clone() } else { "" }
+            cue_end: if part { fycore.leading_number(cue[1]) } else { 0 }
+            cue_own_file: part && cue[2] == "own"
             modified: moment(int_at(rows, i, 1))
             added: moment(int_at(rows, i, 2))
             file_size: int_at(rows, i, 3).to_u64()
@@ -109,7 +120,7 @@ pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, st
 
 pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
     let values: Vec<bsqlite.OwnedVal> = [
-        bsqlite.OwnedVal.text(t.path)
+        bsqlite.OwnedVal.text(t.key())
         bsqlite.OwnedVal.Int(t.modified.ms)
         bsqlite.OwnedVal.Int(t.added.ms)
         bsqlite.OwnedVal.Int(t.file_size.to_i64())
@@ -131,8 +142,9 @@ pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bs
         bsqlite.OwnedVal.Int(t.bitrate.to_i64())
         bsqlite.OwnedVal.Int(t.sample_rate.to_i64())
         bsqlite.OwnedVal.Int(t.channels.to_i64())
+        bsqlite.OwnedVal.text(if t.cue.is_empty() { "" } else { std.text.join([t.cue_number.clone(), "${t.cue_end}", if t.cue_own_file { "own" } else { "part" }], SEPARATOR) })
     ]
-    let _ = s.db.exec_params("INSERT OR REPLACE INTO Tracks ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO Tracks ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
 }
 
 pub fn Store.setting(mut s: Store, name: str) -> str needs { std.sys.Fs } fails { bsqlite.Error } {
@@ -151,7 +163,7 @@ pub fn Store.remove(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlit
 pub fn Store.begin(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("BEGIN")? }
 pub fn Store.commit(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("COMMIT")? }
 
-/// A playlist's name and the paths of its tracks.
+/// A playlist's name and the keys of its tracks.
 pub struct StoredPlaylist {
     pub name: str
     pub paths: Vec<str> = []

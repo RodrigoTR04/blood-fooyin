@@ -75,7 +75,7 @@ priv fn send_folders(mut s: Store, x: Index, found: std.sync.Channel<Found>) nee
     let folders: Vec<Folder> = []
     for path in s.folders()? {
         let tracks: u64 = 0
-        for file in x.files.keys_view() { if is_in(file, path) { tracks += 1 } }
+        for file in x.files.keys_view() { if is_in(fycore.key_path(file), path) { tracks += 1 } }
         folders.push(Folder { path: path.clone(), name: names.lookup(path) ?? own_name(path), tracks, present: is_there(path) })
     }
     let _ = found.send(.Folders { folders, left_out: x.left_out.paths.clone(), types: std.text.join([t[1..].clone() for t in x.left_out.types], "; ") })
@@ -89,7 +89,7 @@ priv fn rename_folder(mut s: Store, path: str, name: str) needs { std.sys.Fs } f
     }
 }
 
-/// Takes tracks out of the library. Their files, ratings and history stay.
+/// Takes the tracks with some keys out of the library. Their files, ratings and history stay.
 priv fn drop_tracks(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
     if paths.is_empty() { return }
     s.begin()?
@@ -109,7 +109,7 @@ priv fn remove_folder(mut s: Store, mut x: Index, mut w: Watcher, path: str, fou
     let gone: Vec<str> = []
     for file in known_under(x, path) {
         let elsewhere = false
-        for r in rest { if is_in(file, r) { elsewhere = true } }
+        for r in rest { if is_in(fycore.key_path(file), r) { elsewhere = true } }
         if !elsewhere { gone.push(file.clone()) }
     }
     let shared = false
@@ -134,7 +134,7 @@ priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.C
 }
 
 priv fn drop_left_out(mut s: Store, mut x: Index, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
-    let gone = [file.clone() for file in x.files.keys_view() if x.left_out.has(file)]
+    let gone = [file.clone() for file in x.files.keys_view() if x.left_out.has(fycore.key_path(file)) || x.left_out.has(fycore.key_cue(file))]
     let count = gone.len()
     drop_tracks(mut s, mut x, gone, found)?
     let _ = found.send(.Note { message: if count == 0 { "Nothing in the library had to go" } else { "Left ${count_of(count, "track", "tracks")} out of the library. The files are still there" } })

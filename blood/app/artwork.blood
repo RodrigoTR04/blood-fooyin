@@ -67,7 +67,9 @@ pub fn Player.pictured_tracks(p: Player) -> Vec<fycore.Track> { p.rated_tracks()
 
 /// Changes the picture that's chosen in every such track's file.
 pub fn Player.change_covers(mut p: Player, picture: fylibrary.NewPicture) {
-    let edits = [fylibrary.TagEdit { track: t.clone(), covers: [fylibrary.CoverEdit { cover: p.cover, picture: picture.clone() }] } for t in p.pictured_tracks()]
+    // Tracks that share a file share its pictures.
+    let once: Set<str> = Set.new()
+    let edits = [fylibrary.TagEdit { track: t.clone(), covers: [fylibrary.CoverEdit { cover: p.cover, picture: picture.clone() }] } for t in p.pictured_tracks() if once.insert(t.path.clone())]
     save_soon(mut p, edits)
 }
 

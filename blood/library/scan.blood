@@ -66,6 +66,7 @@ pub struct LoadedPlaylist {
 
 /// A file that's somewhere else now.
 pub struct Move {
+    /// Its key before.
     pub from: str
     pub track: fycore.Track
 }
@@ -79,7 +80,7 @@ pub enum Found {
     Moved { moves: Vec<Move> }
     /// Picture files have changed.
     Pictures
-    /// Files that are gone.
+    /// The keys of tracks that are gone.
     Removed { paths: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
     Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str }
@@ -110,7 +111,7 @@ priv const BATCH: u64 = 64
 priv const LOOK_AGAIN: i64 = 10_000
 
 /// Goes up when more is read from files than before.
-priv const TAGS_READ: str = "2"
+priv const TAGS_READ: str = "3"
 
 priv const EXTENSIONS: [str; 25] = [
     ".aac", ".aif", ".aiff", ".ape", ".asf", ".dff", ".dsf", ".flac", ".m4a", ".m4b", ".mka", ".mp1", ".mp2",
@@ -126,7 +127,7 @@ pub fn is_music(name: str) -> bool {
     false
 }
 
-/// Every music file under `root`. Fails if `root` itself can't be read, such as when its drive isn't mounted.
+/// Every music file and CUE sheet under `root`. Fails if `root` itself can't be read, such as when its drive isn't mounted.
 pub fn find_music(root: str, left_out: LeftOut) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
     let files: Vec<str> = []
     let dirs: Vec<str> = []
@@ -146,7 +147,7 @@ priv fn collect(dir: str, entries: Vec<std.sys.DirEntry>, left_out: LeftOut, mut
         if left_out.has(path) { continue }
         if e.kind is .Dir {
             dirs.push(path)
-        } else if is_music(e.name) {
+        } else if is_music(e.name) || is_sheet(e.name) {
             files.push(path)
         }
     }
@@ -167,11 +168,23 @@ priv fn read_file(x: Index, path: str, added: i64) -> fycore.Track needs { std.s
     t
 }
 
-/// The known files in a folder, or the file itself.
+/// The keys of the known tracks in a folder, or in a file.
 priv fn known_under(x: Index, path: str) -> Vec<str> {
-    if x.files.contains(path) { return [path.clone()] }
+    let keys = keys_in(x, path)
+    if !keys.is_empty() { return keys }
     let prefix = if path.ends_with("/") { path.clone() } else { "$path/" }
     [file.clone() for file in x.files.keys_view() if file.starts_with(prefix)]
+}
+
+/// The keys of the known tracks in a file.
+priv fn keys_in(x: Index, path: str) -> Vec<str> { if x.files.contains(path) { [path.clone()] } else { x.parts.lookup(path) ?? [] } }
+
+/// The known files and CUE sheets in a folder, or the one at `path` itself.
+priv fn files_under(x: Index, path: str) -> Vec<str> {
+    let once: Set<str> = Set.new()
+    for key in known_under(x, path) { let _ = once.insert(fycore.key_path(key)) }
+    for sheet in x.sheets.keys_view() { if is_in(sheet, path) { let _ = once.insert(sheet.clone()) } }
+    [file.clone() for file in once.items_view()]
 }
 
 /// Looks through a folder of the library for anything that changed.
@@ -187,7 +200,7 @@ priv fn scan_folder(
     let _ = std.sys.Fs.list(root)?
     if w.is_on() { watch_tree(mut w, root) }
     let files = find_music(root, x.left_out)?
-    let known = known_under(x, root)
+    let known = files_under(x, root)
     if files.is_empty() && !known.is_empty() {
         // The folder that a drive is mounted on is still there, but empty, while the drive isn't.
         if !w.lost.contains(root) {
@@ -202,8 +215,96 @@ priv fn scan_folder(
     take_in(mut store, mut x, files, [path.clone() for path in known if !present.contains(path)], jobs, found)?
 }
 
-/// Reads the files that are new or have changed, and drops the ones in `gone`. A new file that has the same track as one
-/// that's gone is that one, moved.
+/// What has been found out during a `take_in`.
+priv struct Intake {
+    /// Keys of tracks that aren't there any more, by the tracks' hashes and all together.
+    missing: Map<str, Vec<str>> = Map.new()
+    dropped: Set<str> = Set.new()
+    batch: Vec<fycore.Track> = []
+    changes: Vec<Change> = []
+    moves: Vec<Move> = []
+    moved: Set<str> = Set.new()
+}
+
+priv fn drop_key(x: Index, mut n: Intake, key: str) {
+    let Some(k) = x.files.lookup(key) else { return }
+    if !n.dropped.insert(key.clone()) { return }
+    let same = n.missing.remove(k.hash) ?? []
+    same.push(key.clone())
+    n.missing.insert(k.hash.clone(), same)
+}
+
+/// Takes in what a file or sheet has now, in place of the tracks it had. A track that starts somewhere else but has the
+/// same number is still that one.
+priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tracks: Vec<fycore.Track>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let keys: Set<str> = Set.new()
+    for t in tracks { let _ = keys.insert(t.key()) }
+    let left = [key.clone() for key in old if !keys.contains(key)]
+    for item in tracks {
+        let t = item.clone()
+        let key = t.key()
+        let _ = n.dropped.remove(key)
+        let before = x.files.lookup(key)
+        if before is .Some(k) {
+            t.added = moment(k.added)
+        } else {
+            let from: Option<str> = .None
+            for o in left {
+                let Some(k) = x.files.lookup(o) else { continue }
+                if from is .None && !t.cue.is_empty() && k.number == t.cue_number && fycore.key_path(o) == t.path && !n.moved.contains(o) { from = .Some(o.clone()) }
+            }
+            if from is .None && n.missing.len() > 0 { from = old_place(x, t, n.missing.lookup(t.hash()) ?? [], n.moved) }
+            if from is .Some(o) {
+                if x.files.lookup(o) is .Some(k) {
+                    t.added = moment(k.added)
+                    n.changes.push(Change { from: k.hash.clone(), now: fycore.history.Listen.of(t, 0) })
+                }
+                let _ = n.moved.insert(o.clone())
+                n.moves.push(Move { from: o, track: t })
+                continue
+            }
+        }
+        remember(mut x, t)
+        if before is .Some(k) { n.changes.push(Change { from: k.hash.clone(), now: fycore.history.Listen.of(t, 0) }) }
+        n.batch.push(t)
+        // Changes to moved tracks have to wait until those are known by their new places.
+        if n.batch.len() >= BATCH && n.moves.is_empty() { save_batch(mut store, mut x, mut n.batch, mut n.changes, found)? }
+    }
+    for key in left { if !n.moved.contains(key) { drop_key(x, mut n, key) } }
+}
+
+/// When a file changed, or 0 if it isn't there.
+priv fn modified_of(path: str) -> i64 needs { std.sys.Fs } { if (try stat_file(path)).ok() is .Some(st) { st.modified.ns / 1_000_000 } else { 0 } }
+
+/// The sheet that a file's tracks are known by, unless it's gone.
+priv fn sheet_over(x: Index, n: Intake, path: str) -> Option<str> {
+    for key in x.parts.lookup(path) ?? [] {
+        let cue = fycore.key_cue(key)
+        if cue != fycore.cue.EMBEDDED && !n.dropped.contains(key) { return .Some(cue) }
+    }
+    .None
+}
+
+/// Whether nothing has happened to a sheet or its files since they were read.
+priv fn is_same_sheet(x: Index, sheet: str, modified: i64) -> bool needs { std.sys.Fs } {
+    let keys = x.sheets.lookup(sheet) ?? []
+    let seen: Map<str, i64> = Map.new()
+    for key in keys {
+        let path = fycore.key_path(key)
+        if !seen.contains(path) { seen.insert(path.clone(), modified_of(path)) }
+        let Some(k) = x.files.lookup(key) else { return false }
+        if k.modified != std.num.max(modified, seen.lookup(path) ?? 0) { return false }
+    }
+    !keys.is_empty()
+}
+
+/// Adds the sheets in a folder.
+priv fn add_sheets(mut sheets: Vec<str>, folder: str) needs { std.sys.Fs } {
+    if (try std.sys.Fs.list(folder)).ok() is .Some(entries) { for e in entries { if is_sheet(e.name) { sheets.push(std.path.join(folder, e.name)) } } }
+}
+
+/// Reads the files and CUE sheets that are new or have changed, and drops the tracks of the ones in `gone`. A new file
+/// that has the same track as one that's gone is that one, moved. Files that a sheet is about are only known by it.
 priv fn take_in(
     mut store: Store,
     mut x: Index,
@@ -212,57 +313,93 @@ priv fn take_in(
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
 ) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error } {
-    let missing: Map<str, Vec<str>> = Map.new()
+    let n = Intake {}
+    let sheets: Vec<str> = []
+    let music: Vec<str> = []
+    let folders: Set<str> = Set.new()
     for path in gone {
-        let Some(k) = x.files.lookup(path) else { continue }
-        let same = missing.remove(k.hash) ?? []
-        same.push(path.clone())
-        missing.insert(k.hash.clone(), same)
-    }
-    let batch: Vec<fycore.Track> = []
-    let changes: Vec<Change> = []
-    let moves: Vec<Move> = []
-    let moved: Set<str> = Set.new()
-    for path in files {
-        if jobs.is_closed() { break }
-        let stat = (try stat_file(path)).ok()
-        let modified = if stat is .Some(st) { st.modified.ns / 1_000_000 } else { 0 }
-        let added = fycore.date.now_ms()
-        let before = x.files.lookup(path)
-        if before is .Some(k) {
-            if k.modified == modified { continue }
-            added = k.added
-        }
-        let t = read_file(x, path, added)
-        if before is .None && missing.len() > 0 {
-            if old_place(x, t, missing.lookup(t.hash()) ?? [], moved) is .Some(from) {
-                if x.files.lookup(from) is .Some(k) { t.added = moment(k.added) }
-                let _ = moved.insert(from.clone())
-                moves.push(Move { from, track: t })
-                continue
+        let keys = if is_sheet(path) { x.sheets.lookup(path) ?? [] } else { keys_in(x, path) }
+        for key in keys {
+            drop_key(x, mut n, key)
+            let cue = fycore.key_cue(key)
+            // What's left of the two has to be looked at again.
+            if is_sheet(path) {
+                music.push(fycore.key_path(key))
+                // Another sheet may be about the same file.
+                add_sheets(mut sheets, folder_of(path))
+            } else if !cue.is_empty() && cue != fycore.cue.EMBEDDED {
+                sheets.push(cue)
             }
         }
-        remember(mut x, t)
-        if before is .Some(k) { changes.push(Change { from: k.hash.clone(), now: fycore.history.Listen.of(t, 0) }) }
-        batch.push(t)
-        if batch.len() >= BATCH { save_batch(mut store, mut x, mut batch, mut changes, found)? }
     }
-    save_batch(mut store, mut x, mut batch, mut changes, found)?
+    for path in files {
+        if is_sheet(path) {
+            sheets.push(path.clone())
+            continue
+        }
+        music.push(path.clone())
+        if sheet_over(x, n, path) is .Some(sheet) { sheets.push(sheet) }
+        // A new file may be what a sheet has been waiting for.
+        let folder = folder_of(path)
+        if keys_in(x, path).is_empty() && folders.insert(folder.clone()) { add_sheets(mut sheets, folder) }
+    }
+    sheets.sort()
 
-    let removed: Vec<str> = if jobs.is_closed() { [] } else { [path.clone() for path in gone if !moved.contains(path)] }
-    if moves.is_empty() && removed.is_empty() { return }
-    store.begin()?
-    for m in moves {
-        store.remove(m.from)?
-        store.save(m.track)?
-        forget(mut x, m.from)
-        remember(mut x, m.track)
+    let covered: Set<str> = Set.new()
+    let done: Set<str> = Set.new()
+    for sheet in sheets {
+        if jobs.is_closed() { break }
+        if !done.insert(sheet.clone()) || x.left_out.has(sheet) || gone.contains(sheet) { continue }
+        let modified = modified_of(sheet)
+        if modified == 0 { continue }
+        let old = x.sheets.lookup(sheet) ?? []
+        if is_same_sheet(x, sheet, modified) { continue }
+        let tracks: Vec<fycore.Track> = []
+        for t in read_sheet(x, sheet, fycore.date.now_ms()) {
+            // The first sheet for a file is the one that counts.
+            let other = if sheet_over(x, n, t.path) is .Some(cue) { cue != sheet } else { covered.contains(t.path) && !old.contains(t.key()) }
+            if !other && !x.left_out.has(t.path) { tracks.push(t.clone()) }
+        }
+        for key in old { music.push(fycore.key_path(key)) }
+        let before = [key.clone() for key in old]
+        for t in tracks { if covered.insert(t.path.clone()) { for key in keys_in(x, t.path) { if !before.contains(key) { before.push(key.clone()) } } } }
+        put_in(mut store, mut x, mut n, before, tracks, found)?
     }
-    for path in removed {
-        store.remove(path)?
-        forget(mut x, path)
+    let seen: Set<str> = Set.new()
+    for path in music {
+        if jobs.is_closed() { break }
+        if !seen.insert(path.clone()) || covered.contains(path) || gone.contains(path) || x.left_out.has(path) || !(sheet_over(x, n, path) is .None) { continue }
+        let modified = modified_of(path)
+        let old = [key.clone() for key in keys_in(x, path) if !n.dropped.contains(key)]
+        if modified == 0 {
+            for key in old { drop_key(x, mut n, key) }
+            continue
+        }
+        let same = !old.is_empty()
+        for key in old { if x.files.lookup(key) is .Some(k) { if k.modified != modified { same = false } } }
+        if same { continue }
+        put_in(mut store, mut x, mut n, old, read_whole(x, path, fycore.date.now_ms()), found)?
     }
-    store.commit()?
+
+    let moves = std.mem.take(mut n.moves)
+    let removed: Vec<str> = if jobs.is_closed() { [] } else { [key.clone() for key in n.dropped.items_view() if !n.moved.contains(key)] }
+    if !moves.is_empty() || !removed.is_empty() {
+        store.begin()?
+        for m in moves { forget(mut x, m.from) }
+        for m in moves {
+            store.remove(m.from)?
+            remember(mut x, m.track)
+        }
+        for m in moves { store.save(m.track)? }
+        for key in removed {
+            store.remove(key)?
+            forget(mut x, key)
+        }
+        store.commit()?
+    }
+    if !n.batch.is_empty() { save_batch(mut store, mut x, mut n.batch, mut n.changes, found)? }
+    for c in n.changes { follow(mut store, mut x, c)? }
+    for m in mut moves { describe(x, mut m.track) }
     if !moves.is_empty() { let _ = found.send(.Moved { moves }) }
     if !removed.is_empty() { let _ = found.send(.Removed { paths: removed }) }
 }
@@ -274,7 +411,7 @@ priv fn old_place(x: Index, t: fycore.Track, places: Vec<str>, moved: Set<str>) 
     for place in places {
         let Some(k) = x.files.lookup(place) else { continue }
         if moved.contains(place) || k.duration_ms != t.duration_ms { continue }
-        if place.ends_with("/${t.file_name()}") { return .Some(place.clone()) }
+        if fycore.key_path(place).ends_with("/${t.file_name()}") { return .Some(place.clone()) }
         if best is .None { best = .Some(place.clone()) }
     }
     best
@@ -344,7 +481,7 @@ priv fn catch_up(
         if (try std.sys.Fs.stat(path)).ok() is .Some(st) {
             if st.kind is .Dir { for file in (try find_music(path, x.left_out)).ok() ?? [] { files.push(file.clone()) } } else if !x.left_out.has(path) { files.push(path.clone()) }
         }
-        for file in known_under(x, path) { if !((try std.sys.Fs.exists(file)).ok() ?? true) { gone.push(file.clone()) } }
+        for file in files_under(x, path) { if !((try std.sys.Fs.exists(file)).ok() ?? true) { gone.push(file.clone()) } }
     }
     let once: Set<str> = Set.new()
     let each = [file.clone() for file in files if once.insert(file.clone())]
@@ -405,7 +542,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     if store.setting("TagsRead")? != TAGS_READ { x.files.for_each_mut { _, mut k => k.modified = -1 } }
     for hash in heard_tracks(mut store)? { let _ = x.heard.insert(hash.clone()) }
     let by_path: Map<str, fycore.Track> = Map.new()
-    for t in tracks { by_path.insert(t.path.clone(), t.clone()) }
+    for t in tracks { by_path.insert(t.key(), t.clone()) }
     if !tracks.is_empty() { let _ = found.send(.Tracks { tracks }) }
     let playlists: Vec<LoadedPlaylist> = []
     for stored in store.playlists()? { playlists.push(LoadedPlaylist { name: stored.name.clone(), tracks: tracks_at(x, stored.paths, by_path) }) }
@@ -467,6 +604,8 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             }
             .LeaveOut { paths } => {
                 leave_out(mut store, mut x, paths, found)?
+                // The files that a sheet was about are whole again without it.
+                for path in paths { if is_sheet(path) { scan_all(mut store, mut x, mut w, jobs, found)? } }
                 send_folders(mut store, x, found)?
             }
             .TakeBack { path } => {
@@ -494,7 +633,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                     w.turn_off()
                 }
             }
-            .WriteTags { edits } => write_files(mut store, mut x, edits, found)?
+            .WriteTags { edits } => write_files(mut store, mut x, edits, jobs, found)?
             .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
             .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
             .Played { listen } => play(mut store, mut x, listen)?
@@ -511,15 +650,31 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
 }
 
 /// Changes the tags of some files and reads them again, so that what's shown is what's in them.
-priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error } {
+priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error } {
     let batch: Vec<fycore.Track> = []
     let changes: Vec<Change> = []
     let outside: Vec<fycore.Track> = []
     let done: u64 = 0
     let failed: u64 = 0
     let problem = ""
+    // Files and sheets to go through again, and tracks to read again that aren't in the library.
+    let again: Vec<str> = []
+    let parts: Vec<fycore.Track> = []
     for e in edits {
         let path = e.track.path.clone()
+        if !e.track.cue.is_empty() {
+            let wrong = if e.names.is_empty() { "" } else if e.track.cue_own_file { fyaudio.write_tags(e.track, e.names) } else { write_part(e.track, e.names) }
+            for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c) } }
+            if wrong.is_empty() {
+                done += 1
+            } else {
+                failed += 1
+                if problem.is_empty() { problem = "${e.track.display_title()}: $wrong" }
+            }
+            let unit = if e.track.cue == fycore.cue.EMBEDDED { path } else { e.track.cue.clone() }
+            if !x.files.contains(e.track.key()) { parts.push(e.track.clone()) } else if !again.contains(unit) { again.push(unit) }
+            continue
+        }
         let from = fyaudio.read_tags(path).hash()
         let wrong = if e.names.is_empty() { "" } else { fyaudio.write_tags(e.track, e.names) }
         for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c) } }
@@ -538,6 +693,16 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, found: 
         if batch.len() >= BATCH { save_batch(mut store, mut x, mut batch, mut changes, found)? }
     }
     save_batch(mut store, mut x, mut batch, mut changes, found)?
+    for unit in again { for key in if is_sheet(unit) { x.sheets.lookup(unit) ?? [] } else { keys_in(x, unit) } { if move x.files.remove(key) is .Some(k) {
+        k.modified = -1
+        x.files.insert(key.clone(), k)
+    } } }
+    if !again.is_empty() { take_in(mut store, mut x, again, [], jobs, found)? }
+    for old in parts {
+        let t = read_key(x, old.key())
+        changes.push(Change { from: old.hash(), now: fycore.history.Listen.of(t, 0) })
+        outside.push(t)
+    }
     for c in changes { follow(mut store, mut x, c)? }
     for t in mut outside { describe(x, mut t) }
     if !outside.is_empty() { let _ = found.send(.Changed { tracks: outside }) }
@@ -571,11 +736,11 @@ priv fn stem_of(path: str) -> str {
     name[0..end].clone()
 }
 
-/// The tracks at `paths`, reading the tags of any that aren't in the library.
+/// The tracks with the keys `paths`, reading the tags of any that aren't in the library.
 priv fn tracks_at(x: Index, paths: Vec<str>, library: Map<str, fycore.Track>) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
     let out: Vec<fycore.Track> = []
     for path in paths {
-        if library.lookup(path) is .Some(t) { out.push(t) } else { out.push(read_file(x, path, 0)) }
+        if library.lookup(path) is .Some(t) { out.push(t) } else { out.push(read_key(x, path)) }
     }
     out
 }
@@ -626,7 +791,16 @@ priv fn read_playlist(x: Index, path: str, found: std.sync.Channel<Found>) needs
             skipped += 1
             continue
         }
-        let t = read_file(x, place, 0)
+        if is_sheet(place) {
+            for t in read_sheet(x, place, 0) { tracks.push(t.clone()) }
+            continue
+        }
+        let several = read_whole(x, place, 0)
+        if several.len() > 1 || !several[0].cue.is_empty() {
+            for t in several { tracks.push(t.clone()) }
+            continue
+        }
+        let t = several[0].clone()
         if t.title.is_empty() { t.title = e.title.clone() }
         if t.artists.is_empty() && !e.artist.is_empty() { t.artists.push(e.artist.clone()) }
         if t.duration_ms == 0 { t.duration_ms = e.duration_ms }
@@ -657,6 +831,11 @@ priv fn open(
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let is_dir = std.sys.Fs.stat(path)?.kind is .Dir
     if !is_dir && is_playlist(path) { return read_playlist(x, path, found)? }
+    if !is_dir && is_sheet(path) {
+        let tracks = read_sheet(x, path, 0)
+        let _ = found.send(if tracks.is_empty() { Found.Note { message: "There's nothing in $path that can be played" } } else { Found.Opened { name: stem_of(path), tracks } })
+        return
+    }
     if !is_dir && is_history(path) {
         try {
             let message = import_history(mut store, mut x, path)?
@@ -668,7 +847,7 @@ priv fn open(
         return
     }
     if !is_dir && is_music(path) {
-        let _ = found.send(.Opened { name: "", tracks: [read_file(x, path, 0)] })
+        let _ = found.send(.Opened { name: "", tracks: read_whole(x, path, 0) })
         return
     }
     let folder = tidy(path)

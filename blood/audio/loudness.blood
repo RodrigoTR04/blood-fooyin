@@ -25,17 +25,21 @@ pub struct Loudness {
 
 priv fn gain_from(result: i32, loudness: f64) -> Option<f64> { if result == 0 && std.f64.is_finite(loudness) { .Some(REFERENCE - loudness) } else { .None } }
 
-/// Measures a file. It's `.None` if it can't be decoded, or when `stop` is set meanwhile.
-pub fn measure(path: str, stop: Atomic<bool>) -> Option<Loudness> needs { Ebur, Ffmpeg, std.Unsafe } {
+/// Measures part of a file. It's `.None` if it can't be decoded, or when `stop` is set meanwhile.
+pub fn measure(path: str, part: Part, stop: Atomic<bool>) -> Option<Loudness> needs { Ebur, Ffmpeg, std.Unsafe } {
     let .Some(d) = move Decoder.open(path) else { return .None }
     defer Decoder.close(move d)
+    let at = frame_of(part.start, d.rate)
+    if at > 0 { at = d.seek(at) }
+    let end = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }
     let state = Ebur.start(d.channels.to_u32(), d.rate, MODE)
     if state == 0 { return .None }
     let size = 4096 * d.channels
     let samples: Vec<f32> = [0.0 for _ in 0..size]
     let ok = true
     while ok {
-        let frames = d.read(mut samples.items.slice_mut(0, size))
+        let frames = std.num.min(d.read(mut samples.items.slice_mut(0, size)), end - std.num.min(at, end))
+        at += frames
         if frames == 0 { break }
         ok = !stop.load(.Relaxed) && Ebur.add(state, samples.view_of()[0..frames * d.channels], frames) == 0
     }

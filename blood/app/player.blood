@@ -260,7 +260,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
     cx.row = .Some(fycore.script.RowInfo {
         index: row
         count: row_count(p)
-        queued: if p.tab is .Queue { [] } else { p.queue.places(t.path) }
+        queued: if p.tab is .Queue { [] } else { p.queue.places(t.key()) }
         queue_total: p.queue.items.len()
     })
     if p.is_playing(p.row_id(row)) {
@@ -373,6 +373,9 @@ priv fn decide(mut p: Player, forward: bool) -> Option<Place> {
     .Some(.Entry { list: p.active, entry: entry? })
 }
 
+/// How much of its file a track is.
+priv fn part_of(t: fycore.Track) -> fyaudio.Part { fyaudio.Part { start: t.cue_start, end: t.cue_end } }
+
 priv fn new_play(mut p: Player, place: Place) -> Option<Play> {
     let track = track_at(p, place)?
     p.last_serial += 1
@@ -396,7 +399,7 @@ priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
     if place is .Some(to) {
         if before == .Some(to) { return }
         p.upcoming = new_play(mut p, to)
-        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), serial: next.serial, gain: next.gain }) }
+        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), part: part_of(next.track), serial: next.serial, gain: next.gain }) }
     } else if !(before is .None) {
         p.upcoming = .None
         out.push(.ClearQueue)
@@ -426,7 +429,7 @@ priv fn begin(mut p: Player, move play: Play) {
 
 priv fn start(mut p: Player, place: Place, mut out: Vec<fyaudio.Command>) {
     if move new_play(mut p, place) is .Some(play) {
-        out.push(.Load { path: play.track.path.clone(), serial: play.serial, gain: play.gain })
+        out.push(.Load { path: play.track.path.clone(), part: part_of(play.track), serial: play.serial, gain: play.gain })
         p.upcoming = .None
         begin(mut p, move play)
         prepare_next(mut p, mut out)
@@ -534,7 +537,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
 }
 
 /// Whether the user was just asked if the pictures of the chosen files should really go.
-pub fn Player.is_removing(p: Player) -> bool { !p.removing.is_empty() && p.removing == [t.path.clone() for t in p.rated_tracks()] }
+pub fn Player.is_removing(p: Player) -> bool { !p.removing.is_empty() && p.removing == [t.key() for t in p.rated_tracks()] }
 
 pub fn Player.first_selected(p: Player) -> Option<fycore.Track> {
     if p.selected.len() == 0 { return .None }
@@ -563,7 +566,7 @@ priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jo
     let edits: Vec<fylibrary.TagEdit> = []
     for t in p.rated_tracks() {
         let name = t.identity()
-        if p.ratings_in_files && fyaudio.can_write(t.path) {
+        if p.ratings_in_files && !t.is_part() && fyaudio.can_write(t.path) {
             if half_stars is .Some(n) {
                 let track = t.clone()
                 track.stats.rating = n.to_f64() / 10.0
@@ -676,13 +679,13 @@ priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
 priv fn replace_tracks(mut p: Player, tracks: Map<str, fycore.Track>) {
     if tracks.len() == 0 { return }
     for list in mut p.lists { if list.id != LIBRARY { list.update(tracks) } }
-    for q in mut p.queue.items { if tracks.lookup(q.track.path) is .Some(t) { q.track = t } }
+    for q in mut p.queue.items { if tracks.lookup(q.track.key()) is .Some(t) { q.track = t } }
     if move std.mem.take(mut p.playing) is .Some(play) {
-        if tracks.lookup(play.track.path) is .Some(t) { play.track = t }
+        if tracks.lookup(play.track.key()) is .Some(t) { play.track = t }
         p.playing = .Some(move play)
     }
     if move std.mem.take(mut p.upcoming) is .Some(next) {
-        if tracks.lookup(next.track.path) is .Some(t) { next.track = t }
+        if tracks.lookup(next.track.key()) is .Some(t) { next.track = t }
         p.upcoming = .Some(move next)
     }
 }
@@ -695,11 +698,11 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
     let elsewhere: Map<str, fycore.Track> = Map.new()
     let places: Map<str, fycore.Track> = Map.new()
     for event in events {
-        if event is .Tracks { tracks: some } { for t in some { tracks.insert(t.path.clone(), t.clone()) } }
+        if event is .Tracks { tracks: some } { for t in some { tracks.insert(t.key(), t.clone()) } }
         if event is .Moved { moves } {
             for m in moves { places.insert(m.from.clone(), m.track.clone()) }
         }
-        if event is .Changed { tracks: some } { for t in some { elsewhere.insert(t.path.clone(), t.clone()) } }
+        if event is .Changed { tracks: some } { for t in some { elsewhere.insert(t.key(), t.clone()) } }
     }
     if places.len() > 0 {
         // The tracks keep their places everywhere, and playlists have to remember the new paths.
@@ -737,7 +740,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             }
             .Removed { paths } => {
                 let ids: Vec<u64> = []
-                for e in p.lists[0].entries { if paths.contains(e.track.path) { ids.push(e.id) } }
+                for e in p.lists[0].entries { if paths.contains(e.track.key()) { ids.push(e.id) } }
                 p.lists[0].remove(ids)
             }
             .Playlists { playlists, queue } => {
@@ -802,9 +805,9 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
     let playlists: Vec<fylibrary.StoredPlaylist> = []
     for list in p.lists {
         if list.id == LIBRARY { continue }
-        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), paths: [e.track.path.clone() for e in list.entries] })
+        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), paths: [e.track.key() for e in list.entries] })
     }
-    .Some(.SavePlaylists { playlists, queue: [q.track.path.clone() for q in p.queue.items] })
+    .Some(.SavePlaylists { playlists, queue: [q.track.key() for q in p.queue.items] })
 }
 
 /// Scrolls just far enough to show the row at `at`.
@@ -1005,7 +1008,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.change_covers(.Nothing)
                 p.removing = []
             } else {
-                p.removing = [t.path.clone() for t in p.pictured_tracks()]
+                p.removing = [t.key() for t in p.pictured_tracks()]
             }
         }
         .ExtractCover => {

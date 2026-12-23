@@ -1,0 +1,123 @@
+/// CUE sheets in the library: finding their files, reading their tracks and changing what they say.
+namespace fylibrary
+
+pub fn is_sheet(name: str) -> bool { std.text.lower(name).ends_with(".cue") }
+
+/// The file that a sheet in `dir` calls `name`. It can be spelled with other capitals, or be another kind of file by now,
+/// such as a FLAC file made from the WAV file it says.
+priv fn resolve_file(dir: str, name: str) -> str needs { std.sys.Fs } {
+    for spelling in [name.clone(), name.replace("\\", "/")] {
+        let path = fycore.playlist.entry_path(dir, spelling)
+        if (try std.sys.Fs.exists(path)).ok() == .Some(true) { return path }
+        let folder = folder_of(path)
+        let wanted = std.text.lower(path[folder.len()..].clone().replace("/", ""))
+        let names: Vec<str> = []
+        if (try std.sys.Fs.list(folder)).ok() is .Some(entries) { for e in entries { if !(e.kind is .Dir) { names.push(e.name.clone()) } } }
+        names.sort()
+        for n in names { if std.text.lower(n) == wanted { return std.path.join(folder, n) } }
+        for n in names { if is_music(n) && std.text.lower(stem_of(n)) == stem_of(wanted) { return std.path.join(folder, n) } }
+    }
+    fycore.playlist.entry_path(dir, name)
+}
+
+/// The files that a sheet's tracks are in, in the order of the tracks.
+priv fn sheet_files(sheet: fycore.cue.Sheet, path: str) -> Vec<str> needs { std.sys.Fs } {
+    let known: Map<str, str> = Map.new()
+    let out: Vec<str> = []
+    for t in sheet.tracks {
+        if !known.contains(t.file) { known.insert(t.file.clone(), if t.file.is_empty() { "" } else { resolve_file(folder_of(path), t.file) }) }
+        out.push(known.lookup(t.file) ?? "")
+    }
+    out
+}
+
+priv fn normal_lines(text: str) -> str { text.replace("\r\n", "\n").replace("\r", "\n") }
+
+/// The tracks of the sheet at `path`. Those whose files aren't there are left out, and all of them are if a file has a
+/// sheet of its own, which goes before this one.
+priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let Some(st) = (try stat_file(path)).ok() else { return [] }
+    if st.len > MAX_LYRICS_BYTES { return [] }
+    let sheet = fycore.cue.parse(normal_lines(decode_text((try std.sys.Fs.read(path)).ok() ?? [])))
+    let paths = sheet_files(sheet, path)
+    let files: Map<str, fycore.Track> = Map.new()
+    for file in paths {
+        if file.is_empty() || files.contains(file) || !is_music(file) || (try stat_file(file)).is_err() { continue }
+        let t = read_file(x, file, added)
+        if !t.extra_tag("CUESHEET").is_empty() { return [] }
+        files.insert(file.clone(), t)
+    }
+    let out = sheet.split(path, paths, files, moment(st.modified.ns / 1_000_000))
+    for t in mut out { describe(x, mut t) }
+    out
+}
+
+/// The tracks in a file: those of the sheet in its tags if there is one, or else the whole of it.
+priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let t = read_file(x, path, added)
+    let text = t.extra_tag("CUESHEET")
+    if text.is_empty() { return [t] }
+    let sheet = fycore.cue.parse(normal_lines(text[0]))
+    let files: Map<str, fycore.Track> = Map.new()
+    files.insert(path.clone(), t.clone())
+    let out = sheet.split(fycore.cue.EMBEDDED, [path.clone() for _ in sheet.tracks], files, fycore.Moment {})
+    for item in mut out { describe(x, mut item) }
+    if out.is_empty() { [t] } else { out }
+}
+
+/// The track with a key, such as one in a playlist that isn't in the library. If its sheet has changed too much, it's the
+/// whole file.
+priv fn read_key(x: Index, key: str) -> fycore.Track needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let path = fycore.key_path(key)
+    let cue = fycore.key_cue(key)
+    if !cue.is_empty() {
+        for t in if cue == fycore.cue.EMBEDDED { read_whole(x, path, 0) } else { read_sheet(x, cue, 0) } { if t.key() == key { return t.clone() } }
+    }
+    read_file(x, path, 0)
+}
+
+/// Which track of a sheet is the one with `number`, if there's just one.
+priv fn numbered(sheet: fycore.cue.Sheet, number: str) -> Option<u64> {
+    let out: Option<u64> = .None
+    for i in 0..sheet.tracks.len() {
+        if fycore.leading_number(sheet.tracks[i].number) != fycore.leading_number(number) { continue }
+        if !(out is .None) { return .None }
+        out = .Some(i)
+    }
+    out
+}
+
+/// Changes the tags in `names` of a track in its sheet, since its file has other tracks too. Gives what went wrong, or
+/// nothing. Ratings have no place there.
+priv fn write_part(t: fycore.Track, names: Vec<str>) -> str needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let changes = [fycore.Tag { name: name.clone(), values: t.tag(name) } for name in names if name != "RATING"]
+    if changes.is_empty() { return "" }
+    for c in changes {
+        if c.name == "TRACKNUMBER" { return "the number of a track in a CUE sheet can't be changed" }
+        for value in c.values { if value.contains("\n") { return "a CUE sheet can't hold a ${c.name} of several lines" } }
+    }
+    let embedded = t.cue == fycore.cue.EMBEDDED
+    let file = if embedded { fyaudio.read_tags(t.path) } else { fycore.Track { path: "" } }
+    let text = if embedded { std.text.join(file.extra_tag("CUESHEET"), "\n") } else {
+        let Some(bytes) = (try std.sys.Fs.read(t.cue)).ok() else { return "${t.cue} can't be read" }
+        decode_text(bytes)
+    }
+    let sheet = fycore.cue.parse(text)
+    let Some(at) = numbered(sheet, t.cue_number) else { return "its CUE sheet has changed" }
+    let Some(new) = sheet.edited(at, changes) else { return "a CUE sheet can't hold ${std.text.join(names, " and ")}" }
+    if !embedded { return if (try save_file(t.cue, std.bytes.of_str(new))).is_ok() { "" } else { "${t.cue} can't be written" } }
+    file.set_tag("CUESHEET", [new])
+    let changed: Vec<str> = ["CUESHEET"]
+    // Tags that say the same about a single track would go before the sheet.
+    for tag in file.extra.clone() {
+        for c in changes {
+            if !tag.name.starts_with("CUE_TRACK") || !tag.name.ends_with("_${c.name}") { continue }
+            let number = tag.name[9..tag.name.len() - c.name.len() - 1].clone()
+            if fycore.number.to_long(number) is .None { continue }
+            if !fycore.cue.is_album_field(c.name) && fycore.leading_number(number) != fycore.leading_number(t.cue_number) { continue }
+            file.set_tag(tag.name, [])
+            changed.push(tag.name.clone())
+        }
+    }
+    fyaudio.write_tags(file, changed)
+}

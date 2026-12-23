@@ -1,11 +1,18 @@
 /// Plays music on its own thread. The interface sends it commands and reads its status.
 namespace fyaudio
 
+/// Part of a file, in sectors of 1/75 of a second. An `end` of 0 is the end of the file.
+@derive(Copy, Eq)
+pub struct Part {
+    pub start: u64 = 0
+    pub end: u64 = 0
+}
+
 pub enum Command {
     /// Plays `path` now. `serial` identifies this play in `Status`. Its samples are multiplied by `gain`.
-    Load { path: str, serial: u64, gain: f32 }
+    Load { path: str, part: Part = Part {}, serial: u64, gain: f32 }
     /// Plays `path` straight after the current track, replacing anything queued before.
-    Queue { path: str, serial: u64, gain: f32 }
+    Queue { path: str, part: Part = Part {}, serial: u64, gain: f32 }
     ClearQueue
     /// Changes the gain of the play `serial`, if it's the current one or the next.
     SetGain { serial: u64, gain: f32 }
@@ -52,6 +59,9 @@ priv struct Playing {
     decoder: Decoder
     serial: u64
     gain: f32
+    /// The first frame, and the one after the last if it isn't the file's.
+    first: u64
+    end: Option<u64>
 }
 
 priv struct Engine {
@@ -66,8 +76,16 @@ priv struct Engine {
 
 priv const CHUNK_FRAMES: u64 = 1024
 
-priv fn open(path: str, serial: u64, gain: f32, st: Status) -> Option<Playing> needs { Ffmpeg, std.Unsafe } {
-    if Decoder.open(path) is .Some(decoder) { return .Some(Playing { decoder, serial, gain }) }
+/// The frame that a sector starts at. A part ends exactly where the next one starts, so nothing is heard twice or lost.
+pub fn frame_of(sector: u64, rate: u64) -> u64 { sector * rate / 75 }
+
+priv fn open(path: str, part: Part, serial: u64, gain: f32, st: Status) -> Option<Playing> needs { Ffmpeg, std.Unsafe } {
+    if move Decoder.open(path) is .Some(decoder) {
+        let first = frame_of(part.start, decoder.rate)
+        if first > 0 { let _ = decoder.seek(first) }
+        let end: Option<u64> = if part.end > part.start { .Some(frame_of(part.end, decoder.rate)) } else { .None }
+        return .Some(Playing { decoder, serial, gain, first, end })
+    }
     st.failed.store(serial, .Release)
     .None
 }
@@ -105,11 +123,18 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Pulse,
     }
     e.samples.clear()
     for _ in 0..CHUNK_FRAMES * channels { e.samples.push(0.0) }
-    e.frame = 0
+    e.frame = p.first
     st.position_ms.store(0, .Release)
-    st.duration_ms.store(p.decoder.duration_ms, .Release)
+    st.duration_ms.store(p.length_ms(), .Release)
     st.serial.store(p.serial, .Release)
     e.current = .Some(move p)
+}
+
+/// How long it is, or 0 if that isn't known.
+priv fn Playing.length_ms(p: Playing) -> u64 {
+    let start = p.first * 1000 / p.decoder.rate
+    if p.end is .Some(end) { return end * 1000 / p.decoder.rate - start }
+    if p.decoder.duration_ms > start { p.decoder.duration_ms - start } else { 0 }
 }
 
 priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
@@ -126,8 +151,9 @@ priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Pulse, st
     let current = std.mem.take(mut e.current)
     if move current is .Some(p) {
         if e.output is .Some(o) { o.flush() }
-        e.frame = p.decoder.seek(frame)
-        st.position_ms.store(e.frame * 1000 / p.decoder.rate, .Release)
+        // Past the end of a part it's done.
+        e.frame = p.decoder.seek(if p.end is .Some(end) { std.num.min(frame, end) } else { frame })
+        st.position_ms.store((e.frame - std.num.min(p.first, e.frame)) * 1000 / p.decoder.rate, .Release)
         e.current = .Some(move p)
     }
 }
@@ -136,7 +162,8 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
     if e.current is .None || e.paused { return }
     // What's queued is dropped so the sound stops at once, then decoded again when playback resumes.
     let queued = if e.output is .Some(o) { o.queued() } else { 0 }
-    let heard = e.frame - std.num.min(queued, e.frame)
+    let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
+    let heard = std.num.max(e.frame - std.num.min(queued, e.frame), first)
     move_to(mut e, heard, st)
     e.paused = true
     st.state.store(PAUSED, .Release)
@@ -145,10 +172,10 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
 /// Returns whether to keep running.
 priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpeg, Pulse, std.Unsafe } {
     match command {
-        .Load { path, serial, gain } => {
+        .Load { path, part, serial, gain } => {
             drop_next(mut e)
             if e.output is .Some(o) { o.flush() }
-            if move open(path, serial, gain, st) is .Some(p) {
+            if move open(path, part, serial, gain, st) is .Some(p) {
                 e.paused = false
                 st.state.store(PLAYING, .Release)
                 start(mut e, move p, st)
@@ -156,9 +183,9 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
                 stop(mut e, st)
             }
         }
-        .Queue { path, serial, gain } => {
+        .Queue { path, part, serial, gain } => {
             drop_next(mut e)
-            e.next = open(path, serial, gain, st)
+            e.next = open(path, part, serial, gain, st)
         }
         .ClearQueue => drop_next(mut e)
         .SetGain { serial, gain } => {
@@ -179,8 +206,8 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             }
         }
         .Seek { ms } => {
-            let rate = if e.current is .Some(p) { p.decoder.rate } else { 0 }
-            move_to(mut e, ms * rate / 1000, st)
+            let frame: u64 = if e.current is .Some(p) { p.first + ms * p.decoder.rate / 1000 } else { 0 }
+            move_to(mut e, frame, st)
         }
         .Stop => stop(mut e, st)
         .Quit => {
@@ -210,11 +237,14 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe 
     let rate: u64 = 1
     let serial: u64 = 0
     let own_gain: f32 = 1.0
+    let first: u64 = 0
     if e.current is .Some(p) {
         frames = p.decoder.read(mut e.samples.items.slice_mut(0, size))
         rate = p.decoder.rate
         serial = p.serial
         own_gain = p.gain
+        first = p.first
+        if p.end is .Some(end) { frames = std.num.min(frames, end - std.num.min(e.frame, end)) }
     }
     if frames == 0 {
         finish(mut e, st)
@@ -231,7 +261,7 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe 
     }
     e.frame += frames
     let queued = o.queued()
-    if queued <= e.frame { st.position_ms.store((e.frame - queued) * 1000 / rate, .Release) }
+    if queued + first <= e.frame { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }
 
 /// Runs until it's told to quit or `commands` closes.

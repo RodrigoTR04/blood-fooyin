@@ -28,7 +28,34 @@ pub struct Track {
     pub modified: Moment = Moment {}
     pub added: Moment = Moment {}
     pub stats: Stats = Stats {}
+    /// The path of the CUE sheet this is a part of its file by, `cue.EMBEDDED` if that's in the file itself, or empty
+    /// for a whole file. Then come the track's number in the sheet, and where it starts and ends in sectors of 1/75 of a
+    /// second. An end of 0 is the end of the file.
+    pub cue: str = ""
+    pub cue_number: str = ""
+    pub cue_start: u64 = 0
+    pub cue_end: u64 = 0
+    /// Whether the sheet has a file of its own for it.
+    pub cue_own_file: bool = false
 }
+
+/// Separates the parts of a key.
+priv const KEY_SEPARATOR: str = "\u{1f}"
+
+/// Tells tracks apart, which paths alone don't when a file has several. For a whole file it's the path.
+pub fn Track.key(t: Track) -> str { if t.cue.is_empty() { t.path.clone() } else { "${t.path}$KEY_SEPARATOR${t.cue}$KEY_SEPARATOR${t.cue_start}" } }
+
+/// The path of the file in a key.
+pub fn key_path(key: str) -> str { key.split(KEY_SEPARATOR)[0].clone() }
+
+/// The sheet in a key, or empty if it's for a whole file.
+pub fn key_cue(key: str) -> str {
+    let parts = key.split(KEY_SEPARATOR)
+    if parts.len() < 3 { "" } else { parts[1].clone() }
+}
+
+/// Whether its tags are in a sheet, since its file has other tracks too.
+pub fn Track.is_part(t: Track) -> bool { !t.cue.is_empty() && !t.cue_own_file }
 
 /// What fooyin keeps about a track that isn't in its file. Copies of a track share it.
 pub struct Stats {
