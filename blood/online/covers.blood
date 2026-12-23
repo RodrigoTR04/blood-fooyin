@@ -1,4 +1,4 @@
-/// Finds pictures of albums and artists, at the Cover Art Archive and Deezer.
+/// Finds pictures of albums and artists, at the Cover Art Archive, Discogs, Deezer and TheAudioDB.
 namespace fyonline
 
 priv const COVER_ARCHIVE: str = "https://coverartarchive.org/release/"
@@ -7,11 +7,24 @@ priv const DEEZER: str = "https://api.deezer.com/search/"
 priv const COVER_ALIKE: u64 = 40
 priv const MOST_ARCHIVE: u64 = 4
 priv const MOST_DEEZER: u64 = 10
+priv const DISCOGS: str = "https://api.discogs.com/"
+/// What the player is known by there, as in the C++ version.
+priv const DISCOGS_KEY: str = "RmxzdXNwWkN5V2liZHJ3aHh1YlA="
+priv const DISCOGS_SECRET: str = "Z0NDTU1LYm9SblpnTmpOU2VxQWR6ek1aZVdxZkJZTVE="
+/// How many albums there are looked at, since each has to be asked for.
+priv const MOST_DISCOGS: u64 = 3
+priv const AUDIODB: str = "https://www.theaudiodb.com/api/v1/json/123/"
 priv const MOST_COVER_BYTES: u64 = 20_000_000
 priv const MOST_HOPS: u64 = 5
 
 @derive(Copy, Eq)
 pub enum CoverKind { Front, Back, Artist }
+
+/// What a site is called in the settings and by its name, and which pictures it has: fronts, backs and artists.
+pub const COVER_SITES: [(str, str, str); 4] = [("archive", "Cover Art Archive", "fb"), ("discogs", "Discogs", "fa"), ("deezer", "Deezer", "fa"), ("audiodb", "TheAudioDB", "fba")]
+
+/// Whether a site can have such pictures.
+pub fn site_has(which: str, kind: CoverKind) -> bool { which.contains(if kind == CoverKind.Front { "f" } else if kind == CoverKind.Back { "b" } else { "a" }) }
 
 pub struct CoverPlace {
     pub source: str
@@ -39,21 +52,129 @@ pub fn read_deezer(body: str, kind: CoverKind, only_artist: bool) -> Vec<CoverPl
     out
 }
 
-/// Asks each site where such pictures are. `last_ms` is when MusicBrainz was asked before.
-pub fn find_covers(artist: str, album: str, kind: CoverKind, mut last_ms: i64) -> Vec<CoverPlace> needs { http.Client, std.sys.Clock } {
+/// What's known at TheAudioDB.
+pub fn read_audiodb(body: str, kind: CoverKind) -> Vec<CoverPlace> {
     let out: Vec<CoverPlace> = []
-    if kind != CoverKind.Artist && !release_query(artist, album).is_empty() {
-        let a = ask_musicbrainz("$MUSICBRAINZ?query=${encoded(release_query(artist, album))}&fmt=json&limit=$MOST_ARCHIVE", mut last_ms, "")
-        if a.1.is_empty() {
-            for r in read_releases(a.0) { out.push(CoverPlace { source: "Cover Art Archive", artist: credit_text(r.artists), album: r.title.clone(), address: "$COVER_ARCHIVE${encoded(r.id)}/${if kind == CoverKind.Back { "back" } else { "front" }}-1200" }) }
+    let seen: Set<str> = Set.new()
+    let v = as_json(body)
+    for x in items_in(v, if kind == CoverKind.Artist { "artists" } else { "album" }) {
+        let address = if kind == CoverKind.Artist { text_in(x, "strArtistThumb") } else if kind == CoverKind.Back { text_in(x, "strAlbumBack") } else { text_in(x, "strAlbumThumbHQ") }
+        if address.is_empty() && kind == CoverKind.Front { address = text_in(x, "strAlbumThumb") }
+        let artist = text_in(x, "strArtist")
+        if artist.is_empty() || !address.starts_with("https://") || !seen.insert(address.clone()) { continue }
+        out.push(CoverPlace { source: "TheAudioDB", artist, album: if kind == CoverKind.Artist { "" } else { text_in(x, "strAlbum") }, address })
+    }
+    out
+}
+
+/// The addresses of the albums that a search at Discogs found.
+pub fn read_discogs(body: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in items_in(as_json(body), "results") {
+        let address = text_in(x, "resource_url")
+        // The player's key goes along, so it only goes there.
+        if address.starts_with(DISCOGS) && !out.contains(address) && out.len() < MOST_DISCOGS { out.push(address) }
+    }
+    out
+}
+
+/// `Name (2)` without the number, which tells artists with the same name apart at Discogs.
+priv fn without_number(name: str) -> str {
+    let Some(open) = (try name.rfind("(")).ok() else { return name.clone() }
+    if !name.ends_with(")") || open + 2 >= name.len() { return name.clone() }
+    for i in open + 1..name.len() - 1 { if !std.text.is_ascii_digit(name.byte(i)) { return name.clone() } }
+    fycore.text.trimmed(name[..open])
+}
+
+/// The pictures of an album or artist at Discogs that are large enough and about square.
+pub fn read_discogs_images(body: str, artist: str, album: str) -> Vec<CoverPlace> {
+    let out: Vec<CoverPlace> = []
+    for x in items_in(as_json(body), "images") {
+        let w = count_in(x, "width") ?? 0
+        let h = count_in(x, "height") ?? 0
+        let address = text_in(x, "resource_url")
+        if w < 300 || h < 300 || std.num.min(w, h) * 4 < std.num.max(w, h) * 3 || !address.starts_with("https://") { continue }
+        out.push(CoverPlace { source: "Discogs", artist: artist.clone(), album: album.clone(), address })
+    }
+    out
+}
+
+/// The names of an album's artists, and the address of the last one.
+pub fn read_discogs_artists(body: str) -> (str, str) {
+    let names: Vec<str> = []
+    let address = ""
+    for x in items_in(as_json(body), "artists") {
+        let name = without_number(text_in(x, "name"))
+        if name.is_empty() { continue }
+        names.push(name)
+        address = text_in(x, "resource_url")
+    }
+    (std.text.join(names, ", "), if address.starts_with(DISCOGS) { address } else { "" })
+}
+
+priv fn discogs_key() -> str { "key=${std.text.from_utf8_lossy(fycore.inflate.from_base64(DISCOGS_KEY))}&secret=${std.text.from_utf8_lossy(fycore.inflate.from_base64(DISCOGS_SECRET))}" }
+
+/// It's `.None` if the site can't be asked.
+priv fn ask_discogs(artist: str, album: str, kind: CoverKind) -> Option<Vec<CoverPlace>> needs { http.Client } {
+    let out: Vec<CoverPlace> = []
+    let key = discogs_key()
+    let list = match ask("${DISCOGS}database/search?$key&format=album&type=master&artist=${encoded(fycore.text.lower(artist))}&release_title=${encoded(fycore.text.lower(album))}") {
+        .Text { body } => read_discogs(body)
+        .Nothing => return .Some(out)
+        .Failed => return .None
+    }
+    let seen: Set<str> = Set.new()
+    for address in list {
+        let page = if ask("$address?$key") is .Text { body } { body } else { continue }
+        let (names, person) = read_discogs_artists(page)
+        if names.is_empty() { continue }
+        if kind != CoverKind.Artist {
+            for p in read_discogs_images(page, names, text_in(as_json(page), "title")) { out.push(p.clone()) }
+            continue
+        }
+        // Several albums can be by the same artist.
+        if person.is_empty() || !seen.insert(person.clone()) { continue }
+        if ask("$person?$key") is .Text { body } { for p in read_discogs_images(body, names, "") { out.push(p.clone()) } }
+    }
+    .Some(out)
+}
+
+/// Asks each of `sites` where such pictures are. Gives those, and the names of the sites that couldn't be asked.
+/// `last_ms` is when MusicBrainz was asked before.
+pub fn find_covers(artist: str, album: str, kind: CoverKind, sites: Vec<str>, mut last_ms: i64) -> (Vec<CoverPlace>, Vec<str>) needs { http.Client, std.sys.Clock } {
+    let out: Vec<CoverPlace> = []
+    let failed: Vec<str> = []
+    for s in COVER_SITES {
+        if !sites.contains(s.0) || !site_has(s.2, kind) { continue }
+        match s.0 {
+            "archive" => {
+                if release_query(artist, album).is_empty() { continue }
+                let a = ask_musicbrainz("$MUSICBRAINZ?query=${encoded(release_query(artist, album))}&fmt=json&limit=$MOST_ARCHIVE", mut last_ms, "")
+                if !a.1.is_empty() { failed.push("MusicBrainz") }
+                if a.1.is_empty() { for r in read_releases(a.0) { out.push(CoverPlace { source: "Cover Art Archive", artist: credit_text(r.artists), album: r.title.clone(), address: "$COVER_ARCHIVE${encoded(r.id)}/${if kind == CoverKind.Back { "back" } else { "front" }}-1200" }) } }
+            }
+            "discogs" => { if ask_discogs(artist, album, kind) is .Some(all) { for p in all { out.push(p.clone()) } } else { failed.push(s.1.clone()) } }
+            "deezer" => {
+                let words = fycore.text.trimmed("$artist $album")
+                if words.is_empty() { continue }
+                let only_artist = kind == CoverKind.Artist && fycore.text.trimmed(album).is_empty()
+                match ask("$DEEZER${if only_artist { "artist" } else { "album" }}?q=${encoded(words)}&limit=$MOST_DEEZER") {
+                    .Text { body } => { for p in read_deezer(body, kind, only_artist) { out.push(p.clone()) } }
+                    .Nothing => {}
+                    .Failed => failed.push(s.1.clone())
+                }
+            }
+            _ => {
+                if artist.is_empty() || (kind != CoverKind.Artist && album.is_empty()) { continue }
+                match ask("$AUDIODB${if kind == CoverKind.Artist { "search.php?s=${encoded(artist)}" } else { "searchalbum.php?s=${encoded(artist)}&a=${encoded(album)}" }}") {
+                    .Text { body } => { for p in read_audiodb(body, kind) { out.push(p.clone()) } }
+                    .Nothing => {}
+                    .Failed => failed.push(s.1.clone())
+                }
+            }
         }
     }
-    let words = fycore.text.trimmed("$artist $album")
-    if kind != CoverKind.Back && !words.is_empty() {
-        let only_artist = kind == CoverKind.Artist && fycore.text.trimmed(album).is_empty()
-        if ask("$DEEZER${if only_artist { "artist" } else { "album" }}?q=${encoded(words)}&limit=$MOST_DEEZER") is .Text { body } { for p in read_deezer(body, kind, only_artist) { out.push(p.clone()) } }
-    }
-    [p.clone() for p in out if fits_cover(p, artist, album)]
+    ([p.clone() for p in out if fits_cover(p, artist, album)], failed)
 }
 
 /// Where to go on from `from`, if that's somewhere safe.

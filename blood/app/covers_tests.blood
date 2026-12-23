@@ -20,3 +20,17 @@ test "a picture that was found is put in files or next to them" {
     // What comes in after that isn't wanted, and what was shown is let go.
     assert !p.covers.wants(a) && p.covers.to_release.len() == 1 && p.covers.found.is_empty()
 }
+
+test "the sites for pictures can be chosen" {
+    let p = with_songs()
+    let _ = doing(mut p, .Covers(.Open))
+    assert sites_asked(p) == ["Cover Art Archive", "Deezer"]
+    let _ = doing(mut p, .Covers(.Site(3)))
+    let _ = doing(mut p, .Covers(.Site(0)))
+    assert read_session(p.session(900.0, 600.0).text()).cover_sites == ["deezer", "audiodb"]
+    p.cover = .Back
+    assert sites_asked(p) == ["TheAudioDB"]
+    let _ = doing(mut p, .Covers(.Artist("Queen")))
+    let _ = doing(mut p, .Covers(.Search))
+    assert p.covers.to_ask[0].sites == ["deezer", "audiodb"]
+}

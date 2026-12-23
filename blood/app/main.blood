@@ -190,7 +190,10 @@ priv fn follow_covers(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.s
     if found.drain(mut all) == 0 { return }
     for a in all {
         if !p.covers.wants(a) { continue }
-        if a.done { p.covers.busy = false }
+        if a.done {
+            p.covers.busy = false
+            if !a.failed.is_empty() && p.covers.wants(a) { p.message = "${std.text.join(a.failed, " and ")} can't be reached" }
+        }
         let .Some(image) = a.image else { continue }
         let id = ui.ImageId.none()
         let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }

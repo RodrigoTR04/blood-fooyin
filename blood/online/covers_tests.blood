@@ -15,3 +15,28 @@ test "going on somewhere else stays safe" {
     assert next_hop("https://a.b/c", "https://d.e/f") == .Some("https://d.e/f") && next_hop("https://a.b/c", "http://d.e/f") == .Some("https://d.e/f")
     assert next_hop("https://a.b/c/d", "/x") == .Some("https://a.b/x") && next_hop("https://a.b", "file:///x") is .None && next_hop("https://a.b", "//x") is .None
 }
+
+test "TheAudioDB and Discogs are read" {
+    let album = "{\"album\":[{\"strArtist\":\"Queen\",\"strAlbum\":\"Opera\",\"strAlbumThumb\":\"https://x/t.jpg\",\"strAlbumThumbHQ\":null,\"strAlbumBack\":\"https://x/b.jpg\"}]}"
+    assert read_audiodb(album, .Front)[0].address == "https://x/t.jpg" && read_audiodb(album, .Back)[0].address == "https://x/b.jpg"
+    assert read_audiodb("{\"album\":null}", .Front).is_empty()
+    assert read_discogs("{\"results\":[{\"resource_url\":\"https://api.discogs.com/masters/1\"},{\"resource_url\":\"https://elsewhere.example/masters/2\"}]}") == ["https://api.discogs.com/masters/1"]
+    assert without_number("Queen (2)") == "Queen" && without_number("Queen (UK)") == "Queen (UK)" && without_number("()") == "()"
+}
+
+test "Discogs is asked for each album" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()), std.sys.Clock.Fixed } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/database/search" }, 200, "{\"results\":[{\"resource_url\":\"https://api.discogs.com/masters/1\"}]}")
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/masters/1" }, 200, "{\"title\":\"Opera\",\"artists\":[{\"name\":\"Queen (3)\",\"resource_url\":\"https://api.discogs.com/artists/7\"}],\"images\":[{\"resource_url\":\"https://i/1.jpg\",\"width\":600,\"height\":590},{\"resource_url\":\"https://i/2.jpg\",\"width\":600,\"height\":200},{\"resource_url\":\"https://i/3.jpg\",\"width\":100,\"height\":100}]}")
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/artists/7" }, 200, "{\"images\":[{\"resource_url\":\"https://i/a.jpg\",\"width\":400,\"height\":400}]}")
+        let last: i64 = 0
+        let front = find_covers("Queen", "Opera", .Front, ["discogs"], mut last)
+        assert front.0.len() == 1 && front.0[0].address == "https://i/1.jpg" && front.0[0].artist == "Queen" && front.1.is_empty()
+        assert find_covers("Queen", "Opera", .Artist, ["discogs"], mut last).0[0].address == "https://i/a.jpg"
+        let asked = http.ClientStubCtrl.requests().len()
+        // It has no backs, so it isn't asked for them.
+        assert find_covers("Queen", "Opera", .Back, ["discogs"], mut last).0.is_empty() && http.ClientStubCtrl.requests().len() == asked
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/api/v1" }, 503, "")
+        assert find_covers("Queen", "Opera", .Back, ["audiodb"], mut last).1 == ["TheAudioDB"]
+    }
+}
