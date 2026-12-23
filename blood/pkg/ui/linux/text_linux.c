@@ -213,7 +213,8 @@ void ui_text_begin_frame(UiText *t) {
 }
 
 bool ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64_t spec_len, uint32_t weight) {
-    if (!t || face < UI_FACE_USER || face >= UI_FACE_SLOTS || !spec || spec_len == 0 || spec_len >= PATH_CAP) return false;
+    // fooyin: the four weights of the sans can be another family too, or the usual one again if there's none by the name.
+    if (!t || (face < UI_FACE_USER && face > 3u) || face >= UI_FACE_SLOTS || !spec || spec_len == 0 || spec_len >= PATH_CAP) return false;
     if (memchr(spec, 0, (size_t)spec_len) != NULL) return false;
     char name[PATH_CAP];
     memcpy(name, spec, (size_t)spec_len);
@@ -231,13 +232,15 @@ bool ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64
         int w = fc_weight(weight > 3 ? 3 : weight);
         if (!fc_find(FC_FAMILY, name, w, true, NULL, &found)) fc_find(FC_POSTSCRIPT_NAME, name, w, true, NULL, &found);
     }
+    bool named = found.set;
+    if (!named && face <= 3u) fc_find(FC_FAMILY, "sans-serif", fc_weight(face), false, NULL, &found);
     // Whatever the slot held before, no glyph or sized face made from it is used again.
     for (uint32_t i = 0; i < FONT_CACHE; i++) {
         if (t->fonts[i].used && (t->fonts[i].key >> 16) == face) drop_font(&t->fonts[i]);
     }
     t->atlas_full = true;
     t->faces[face] = found;
-    return found.set;
+    return named;
 }
 
 // Slot 'slot' at 'size_milli', made on first use and kept in a small LRU; a slot nobody filled

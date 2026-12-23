@@ -42,7 +42,7 @@ The plan is a small working player first, then the remaining features and plugin
 | File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, putting them in the trash and deleting them for good, and taking files out of archives. Playlists, play counts and the library follow. Settings can be saved as presets |
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. AccurateRip isn't ported |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's usual settings and exactly the same sound. Files with several songs show each one, except in archives, where only the first is. Changing those settings and playing a song on and on aren't ported |
-| Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). Fonts, the finer points of how things look, and theme files aren't ported |
+| Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Fonts and sizes for each part, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
 | Audio CDs, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
@@ -207,8 +207,10 @@ Blood's `ui` package can't be used as an external dependency on Linux here: Bloo
 and headers from outside the package. It works as a workspace member with `allow_ffi: true` and `wgpu-native` 29 in its
 own `linux/` folder.
 
-`pkg/ui/linux/` has two changes of ours. Keep them when updating the package:
+`pkg/ui/linux/` has three changes of ours. Keep them when updating the package:
 
 - Clicks carry the modifiers that are held, for Ctrl and Shift selection.
 - The backup font is one with stars, hearts, Chinese, Japanese and Korean, if there is one. The package only uses one
   backup font, so characters that neither it nor the main font has, such as many emoji, still show as boxes.
+- `Window.font` can also change the four weights of the main font, for drawing (`text_linux.c`) and measuring
+  (`wgpu_linux.c`).

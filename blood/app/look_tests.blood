@@ -56,3 +56,17 @@ test "colours from a picture can still be read" {
     p.show_cover("x", .None)
     assert p.look.raw.accent == 0xdc2626
 }
+
+test "fonts are remembered" {
+    let s = LookSettings { font: "Noto Sans" }
+    assert read_look(s.text()).font == "Noto Sans" && read_look(fycore.text.trimmed(s.text())).font == "Noto Sans"
+    s.font = ""
+    s.lyrics_font = "Noto Serif"
+    assert read_look(s.text()).lyrics_font == "Noto Serif" && read_look(s.text()).font.is_empty() && read_look(LookSettings {}.text()).name == "Blood"
+    let p = with_songs()
+    assert p.lyrics_face() == ui.FACE_SEMIBOLD
+    let _ = doing(mut p, .Look(.LyricsFont("Noto Serif")))
+    assert p.lyrics_face() == LYRICS_FACE
+    p.no_lyrics_font = true
+    assert p.lyrics_face() == ui.FACE_SEMIBOLD
+}

@@ -92,6 +92,12 @@ pub fn LyricsPage.site_names(l: LyricsPage) -> str {
     "${std.text.join([names[i].clone() for i in 0..names.len() - 1], ", ")} and ${names[names.len() - 1]}"
 }
 
+/// Has every line measured again, for another font.
+pub fn LyricsPage.measure_again(mut l: LyricsPage) {
+    let at = l.at
+    show_lyrics(mut l, at)
+}
+
 priv fn no_lines() -> (u64, u64) { (0, 0) }
 
 pub struct LyricsPage {
@@ -611,7 +617,7 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
     let l = p.lyrics
     let theme = p.look.colours.clone()
     let side: ui.TextAlign = if l.align == 1 { .Left } else if l.align == 2 { .Right } else { .Center }
-    let font = ui.Font { ..ui.Font.sized(l.size.to_f32(), ui.FACE_SEMIBOLD) }
+    let font = ui.Font { ..ui.Font.sized(l.size.to_f32(), p.lyrics_face()) }
     let bright = v.style(ui.Style { color: .Some(theme.text), font, text_align: .Some(side) })
     let dim = v.style(ui.Style { color: .Some(theme.text.with_alpha(0.5)), hover_color: .Some(theme.text.with_alpha(0.8)), font, text_align: .Some(side) })
     let .Some(shown) = l.shown() else {
