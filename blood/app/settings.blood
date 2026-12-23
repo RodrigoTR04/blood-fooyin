@@ -169,6 +169,9 @@ priv fn choices(p: Player) -> Vec<Choice> {
     ]
 }
 
+/// How many of the buttons for other pages are in the first row.
+priv const FIRST_PAGES: u64 = 6
+
 /// One of the choices, with a switch in front.
 priv fn draw_choice(p: Player, mut v: ui.View<Msg>, c: Choice, width: f32) {
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
@@ -194,17 +197,17 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         button(mut v, p.look, "settings-close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Setting(.Close))
     }
     v.scroll("settings", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
-        v.row("more-pages", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-            button(mut v, p.look, "open-playback", "Playback", ui.kit.ButtonStyle { size: .Sm }, .Setting(.OpenPlayback))
-            button(mut v, p.look, "open-lists", "Playlists", ui.kit.ButtonStyle { size: .Sm }, .Lists(.Open))
-            button(mut v, p.look, "open-scrobble", "Scrobbling", ui.kit.ButtonStyle { size: .Sm }, .Scrobble(.Open))
-            button(mut v, p.look, "open-keys", "Keyboard shortcuts", ui.kit.ButtonStyle { size: .Sm }, .Keys(.Open))
-            button(mut v, p.look, "open-folders", "Library folders", ui.kit.ButtonStyle { size: .Sm }, .Folders(.Open))
-            button(mut v, p.look, "open-gain", "ReplayGain", ui.kit.ButtonStyle { size: .Sm }, .Gain(.Open))
-            button(mut v, p.look, "open-songs", "Tracker and game music", ui.kit.ButtonStyle { size: .Sm }, .Songs(.Open))
-            button(mut v, p.look, "open-spectrum", "Spectrum", ui.kit.ButtonStyle { size: .Sm }, .Spectrum(.Open))
-            button(mut v, p.look, "open-gram", "Spectrogram", ui.kit.ButtonStyle { size: .Sm }, .Gram(.Open))
-            button(mut v, p.look, "open-meters", "Meters", ui.kit.ButtonStyle { size: .Sm }, .Meters(.Open))
+        // Each has a name, what it says and where it goes.
+        let pages: Vec<(str, str, Msg)> = [
+            ("playback", "Playback", .Setting(.OpenPlayback)), ("lists", "Playlists", .Lists(.Open)), ("texts", "Titles", .Texts(.Open))
+            ("folders", "Library folders", .Folders(.Open)), ("scrobble", "Scrobbling", .Scrobble(.Open)), ("keys", "Keyboard shortcuts", .Keys(.Open))
+            ("gain", "ReplayGain", .Gain(.Open)), ("songs", "Tracker and game music", .Songs(.Open)), ("spectrum", "Spectrum", .Spectrum(.Open))
+            ("gram", "Spectrogram", .Gram(.Open)), ("meters", "Meters", .Meters(.Open))
+        ]
+        for n in 0..2 {
+            v.row_at("more-pages", n, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+                for i in 0..pages.len() { if i / FIRST_PAGES == n { button(mut v, p.look, "open-${pages[i].0}", pages[i].1, ui.kit.ButtonStyle { size: .Sm }, pages[i].2.clone()) } }
+            }
         }
         let names = p.wanted_look.names()
         let chosen: Option<u64> = .None

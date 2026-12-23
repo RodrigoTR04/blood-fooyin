@@ -159,11 +159,11 @@ priv fn number_or_none(n: u64) -> str { if n > 0 { "$n" } else { "" } }
 priv fn rating_text(x: f64) -> str { if x > 0.0 { fycore.number.general(x.to_f32().to_f64()) } else { "" } }
 
 /// The rating as stars, with empty ones up to five if `padded` is set.
-priv fn stars(t: fycore.Track, padded: bool) -> str {
+priv fn stars(t: fycore.Track, padded: bool, look: Stars) -> str {
     let half = t.stats.half_stars()
-    let out = std.text.repeat("★", half / 2)
-    if half % 2 == 1 { out.push("⯪") }
-    if padded { out.push(std.text.repeat("☆", 5 - half / 2 - half % 2)) }
+    let out = std.text.repeat(look.full, half / 2)
+    if half % 2 == 1 { out.push(look.half) }
+    if padded { out.push(std.text.repeat(look.empty, 5 - half / 2 - half % 2)) }
     out
 }
 
@@ -293,8 +293,8 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "FIRSTPLAYED" => Value.of(t.stats.first_played.text.clone())
         "LASTPLAYED" => Value.of(t.stats.last_played.text.clone())
         "RATING" | "STARS" | "RATING_NORMALIZED" => Value.of(raw_tag(t, name))
-        "RATING_STARS" => Value.of(stars(t, false))
-        "RATING_STARS_PADDED" => Value.of(stars(t, true))
+        "RATING_STARS" => Value.of(stars(t, false, cx.stars))
+        "RATING_STARS_PADDED" => Value.of(stars(t, true, cx.stars))
         "RATING_EDITOR" => Value.of(number_or_none(t.stats.half_stars()))
         "LOVED" | "LOVE_EDITOR" => Value.of(if t.stats.loved { "1" } else { "" })
         "LASTMODIFIED" => Value.of(t.modified.text.clone())

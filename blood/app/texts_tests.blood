@@ -1,0 +1,59 @@
+namespace fooyin
+
+priv fn telling(mut p: Player) { provide { std.sys.Clock.Fixed } { p.tell_texts() } }
+
+test "titles say what's playing" {
+    let p = with_songs()
+    telling(mut p)
+    assert p.texts.title_now == "fooyin"
+    let _ = doing(mut p, .PlayAt(0))
+    telling(mut p)
+    assert p.texts.title_now == "A - One [fooyin]"
+    let _ = doing(mut p, .Texts(.Bottom("%title% %playback_time%")))
+    p.position_ms = 5000
+    telling(mut p)
+    assert p.texts.bottom_now == "One 00:05"
+    p.scanning = false
+    assert p.status().starts_with("One 00:05")
+    let _ = doing(mut p, .Texts(.Star { at: 0, text: "*" }))
+    let _ = doing(mut p, .Texts(.Title("%rating_stars%")))
+    let _ = doing(mut p, .Rate(4))
+    telling(mut p)
+    assert p.texts.title_now == "**"
+    let next = with_songs()
+    next.restore(read_session(p.session(900.0, 600.0).text()))
+    assert next.texts.texts == p.texts.texts
+}
+
+test "what's playing is written when it's wanted" {
+    let p = with_songs()
+    let _ = doing(mut p, .Texts(.Open))
+    let _ = doing(mut p, .Texts(.Path("/x/now.txt")))
+    let _ = doing(mut p, .PlayAt(0))
+    telling(mut p)
+    assert p.texts.to_write is .None
+    let _ = doing(mut p, .Texts(.Close))
+    assert put_out(mut p) == "A - One"
+    assert put_out(mut p) == "nothing"
+    let _ = doing(mut p, .Next)
+    assert put_out(mut p) == "B - Two"
+    p.state = fyaudio.PAUSED
+    assert put_out(mut p) == "nothing"
+    let _ = doing(mut p, .Stop)
+    assert put_out(mut p) == ""
+    // Only once enough has been heard.
+    let _ = doing(mut p, .Texts(.When(.Played)))
+    let _ = doing(mut p, .Setting(.Habits(Habits { percent: 0 })))
+    let _ = doing(mut p, .PlayAt(2))
+    assert put_out(mut p) == "nothing"
+    let serial = p.last_serial
+    if p.upcoming is .Some(next) { serial = next.serial - 1 }
+    let _ = hearing(mut p, on(serial))
+    assert put_out(mut p) == "B - Ten"
+    assert with_line("", "a", 0) == "a\n" && with_line("a\nb\n", "c", 2) == "b\nc\n"
+}
+
+priv fn put_out(mut p: Player) -> str {
+    telling(mut p)
+    if std.mem.take(mut p.texts.to_write) is .Some(w) { w.text } else { "nothing" }
+}

@@ -154,6 +154,7 @@ pub fn Player.status(p: Player) -> str {
     if p.scanning { return if p.tab is .Statistics || p.tab is .Lyrics { "Looking for more music…" } else { "$tracks, looking for more…" } }
     let here = if p.tab is .Statistics || p.tab is .Lyrics { "" } else { "   ·   $tracks" }
     let .Some(play) = p.playing else { return if here.is_empty() { "" } else { tracks } }
+    if !p.texts.bottom_now.is_empty() { return "${p.texts.bottom_now}$here" }
     let t = play.track
     let who = if t.artists.is_empty() { t.display_title() } else { "${t.artist()} – ${t.display_title()}" }
     let format = if t.sample_rate == 0 { "" } else { "   ·   ${t.sample_rate} Hz${if t.bitrate > 0 { ", ${t.bitrate} kbps" } else { "" }}" }
@@ -196,8 +197,10 @@ priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
     let loved = stats.loved
     let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
     v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
+        // Buttons need something in them.
+        let look = p.texts.texts.stars
         for n in 1..6 {
-            let star = if half_stars >= n * 2 { "★" } else if half_stars == n * 2 - 1 { "½" } else { "☆" }
+            let star = if half_stars >= n * 2 { look.full.clone() } else if half_stars == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }
             button(mut v, p.look, "star-$n", star, style, .Star(n))
         }
         button(mut v, p.look, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .ToggleLove)
@@ -306,6 +309,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.tools || empty { draw_tools(p, mut v, field) }
     if p.equaliser_open {
         draw_equaliser(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.texts.open {
+        draw_texts(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }

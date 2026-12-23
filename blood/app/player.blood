@@ -99,6 +99,7 @@ pub enum Msg {
     Meters(MeterMsg)
     Mirror(MirrorMsg)
     Lists(ListMsg)
+    Texts(TextsMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -351,6 +352,7 @@ pub struct Player {
     /// Whether compilations are by "Various Artists".
     pub various: bool = false
     pub list_page: ListSettings = ListSettings {}
+    pub texts: TextsPage = TextsPage {}
     pub mirroring: Mirroring = Mirroring {}
     /// What was selected to come next.
     pub wished: Option<Place> = .None
@@ -427,7 +429,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
     let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else if p.tab is .Radio { "Radio" } else { "Queue" }
-    fycore.script.Context { now: p.now.clone(), various: p.various, playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
+    fycore.script.Context { now: p.now.clone(), various: p.various, stars: p.texts.texts.stars.clone(), playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
 }
 
 /// What scripts can use for the row shown at `at`.
@@ -1358,6 +1360,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     match msg {
         .Tick => {
             p.show_example()
+            p.tell_texts()
             p.update_gains(mut out)
             p.follow_autos(fycore.date.now_ms(), mut out)
             if p.tab is .Lyrics { let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
@@ -1455,6 +1458,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Meters(m) => p.update_meters(m)
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
+        .Texts(m) => p.update_texts(m)
         .Gram(m) => p.update_gram(m)
         .Spectrum(m) => p.update_spectrum(m)
         .RatingTag(text) => { p.rating_tag = text.clone() }
@@ -1477,6 +1481,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.settings_open = false
             p.playback_open = false
             p.list_page.page_open = false
+            p.texts.open = false
             p.gain_open = false
             p.songs_open = false
             p.visual.page_open = false
@@ -1496,6 +1501,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.settings_open = false
             p.playback_open = false
             p.list_page.page_open = false
+            p.texts.open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }

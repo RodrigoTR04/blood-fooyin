@@ -365,6 +365,14 @@ priv fn save_session(path: str, text: str) needs { std.sys.Fs } {
     let _ = (try std.sys.AtomicFile.commit(move f)).is_ok()
 }
 
+/// Writes what's playing in the user's file.
+priv fn write_now(w: Writing, home: str) needs { std.sys.Fs } {
+    let path = full_path(w.path, home)
+    if !path.starts_with("/") { return }
+    let before = if w.append { (try std.sys.Fs.read_text(path)).ok() ?? "" } else { "" }
+    save_session(path, if w.append { with_line(before, w.text, w.most) } else { w.text.clone() })
+}
+
 /// Runs the window until it's closed.
 priv fn show(
     commands: std.sync.Channel<fyaudio.Command>,
@@ -440,7 +448,7 @@ priv fn show(
             let spec = ui.app.WindowSpec.standard(session.width, session.height)
             spec.kind = .Standard { initial_size: ui.app.Size { w: session.width, h: session.height }, visible: !p.hidden }
             if p.look.light { spec.theme = .Light }
-            sh.window_with(.Main, "fooyin", spec)
+            sh.window_with(.Main, p.texts.title_now, spec)
             sh.on_close(.CloseWindow)
             sh.every("tick", std.time.millis(p.pace()), .Tick)
         },
@@ -487,6 +495,7 @@ priv fn show(
                 p.keys.wants_full_screen = false
                 cmds.fullscreen()
             }
+            if move std.mem.take(mut p.texts.to_write) is .Some(w) { write_now(w, home) }
             if p.quitting { cmds.quit() }
             if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
             if p.gain_page.stopping { stop.store(true, .Relaxed) }
