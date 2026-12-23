@@ -350,6 +350,10 @@ pub struct Player {
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
     pub habits: Habits = Habits {}
+    /// Scripts for what an album is and its order, as typed and as used, and what they came to.
+    pub album_scripts: (str, str) = no_scripts()
+    pub albums_used: (str, str) = no_scripts()
+    pub grouping: Option<fycore.playlist.Grouping> = .None
     /// Whether compilations are by "Various Artists".
     pub various: bool = false
     pub list_page: ListSettings = ListSettings {}
@@ -708,7 +712,7 @@ priv fn through_queue(mut p: Player, place: Place) -> Place {
         .List => [i for i in 0..entries.len()]
         // What's selected counts if it's what was pressed.
         .Selected | .Next => if (p.tab == Tab.List { id: list }) && p.selected.contains(entry) { [i for i in 0..entries.len() if p.selected.contains(entries[i].id)] } else { [row] }
-        .Album => fycore.playlist.album_with(entries, row)
+        .Album => fycore.playlist.album_with(entries, row, p.grouping)
     }
     let first: u64 = 0
     for i in 0..some.len() { if some[i] == row { first = i } }
@@ -1057,6 +1061,7 @@ priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
     p.last_list += 1
     let list = fycore.playlist.Playlist.new(p.last_list, name)
     list.append(tracks)
+    list.group_by(p.grouping)
     p.lists.push(move list)
     p.last_list
 }

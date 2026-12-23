@@ -11,6 +11,10 @@ pub enum SettingMsg {
     Rewind
     Resume
     ResumePaused
+    /// The scripts for shuffling albums, as they're typed and to use them.
+    AlbumGroup(str)
+    AlbumSort(str)
+    UseAlbums
     Habits(Habits)
     StayAwake
     AlwaysAwake
@@ -114,6 +118,12 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
         .UseQueue => p.use_queue(!p.queue.keeps, mut out)
         .Rewind => { p.rewind = !p.rewind }
         .Resume => { p.resume = !p.resume }
+        .AlbumGroup(text) => { p.album_scripts.0 = text.clone() }
+        .AlbumSort(text) => { p.album_scripts.1 = text.clone() }
+        .UseAlbums => {
+            p.message = p.use_albums(p.album_scripts.0.clone(), p.album_scripts.1.clone())
+            prepare_next(mut p, mut out)
+        }
         .ResumePaused => { p.resume_paused = !p.resume_paused }
         .Habits(h) => {
             if !h.follows_cursor { p.wished = .None }

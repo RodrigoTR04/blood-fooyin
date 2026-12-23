@@ -22,6 +22,7 @@ pub enum EqualiserMsg {
     Pitch(f32)
     /// Which of `FIXED_RATES`.
     Rate(u64)
+    Ready(u64)
     /// Which of `PRECISIONS`, and which of `KEPT_RATES` to turn on or off.
     Precision(u64)
     KeepRate(u64)
@@ -53,13 +54,15 @@ priv const MOST_BLEND: f32 = 12_000.0
 priv const MOST_EASE: f32 = 2_000.0
 /// How exact changing the sample rate can be, in bits.
 priv const PRECISIONS: [(str, u64); 6] = [("Very high", 28), ("High", 20), ("Medium", 18), ("Low", 16), ("Quick", 15), ("FFmpeg's own", 0)]
+/// How much sound can be kept ready, in milliseconds.
+priv const READIES: [u64; 7] = [50, 100, 150, 300, 500, 1000, 2000]
 priv const FIXED_RATES: [u64; 5] = [0, 44100, 48000, 96000, 192000]
 
 pub fn SoundSettings.text(s: SoundSettings) -> str {
     let e = s.effects
     let curve = ""
     for c in fyaudio.fade_curves() { if c.1 == e.curve { curve = c.0.clone() } }
-    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 24.5).to_u64()} ${e.precision} ${e.kept}"
+    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 24.5).to_u64()} ${e.precision} ${e.kept} ${e.ready_ms}"
 }
 
 pub fn read_sound(text: str) -> SoundSettings {
@@ -90,6 +93,7 @@ pub fn read_sound(text: str) -> SoundSettings {
         for x in PRECISIONS { if x.1 == bits { s.effects.precision = bits } }
         s.effects.kept = fycore.leading_number(a[11]) & 63
     }
+    if a.len() > 12 { s.effects.ready_ms = std.num.clamp(fycore.leading_number(a[12]), 50, 2000) }
     s
 }
 
@@ -174,6 +178,7 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         // In half semitones.
         .Pitch(x) => { p.sound.effects.pitch = std.f64.round((std.num.clamp(x, 0.0, 1.0).to_f64() * 24.0 - 12.0) * 2.0) / 2.0 }
         .ToggleKeepPitch => { p.sound.effects.keep_pitch = !p.sound.effects.keep_pitch }
+        .Ready(n) => { p.sound.effects.ready_ms = READIES[std.num.min(n, READIES.len() - 1)] }
         .Rate(n) => { p.sound.effects.fixed_rate = FIXED_RATES[std.num.min(n, FIXED_RATES.len() - 1)] }
         .Precision(n) => { p.sound.effects.precision = PRECISIONS[std.num.min(n, PRECISIONS.len() - 1)].1 }
         .KeepRate(n) => { p.sound.effects.kept = p.sound.effects.kept ^ (1u64 << std.num.min(n, 5)) }
@@ -266,6 +271,11 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.text_box("label", "Quality", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
             for i in 0..PRECISIONS.len() { button(mut v, p.look, "precision-$i", PRECISIONS[i].0, ui.kit.ButtonStyle { kind: if e.precision == PRECISIONS[i].1 { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Precision(i))) }
         }
+    }
+    v.row("ready", line) { mut v =>
+        v.text_box("label", "Kept ready", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..READIES.len() { button(mut v, p.look, "ready-$i", if READIES[i] < 1000 { "${READIES[i]} ms" } else { "${READIES[i] / 1000} s" }, ui.kit.ButtonStyle { kind: if e.ready_ms == READIES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Ready(i))) }
+        v.text("ready-hint", "More helps if it stutters, but the volume changes later.", muted)
     }
     v.row("device", line) { mut v =>
         v.text_box("label", "Play through", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)

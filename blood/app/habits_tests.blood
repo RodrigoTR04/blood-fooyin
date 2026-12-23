@@ -117,3 +117,17 @@ test "tracks don't have to be ready for each other" {
     let _ = doing(mut p, .Keys(.Run(action("louder"))))
     assert std.f32.abs(p.volume - 0.6) < 0.001
 }
+
+test "what shuffled albums are is remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.AlbumGroup("[%genre%")))
+    let _ = doing(mut p, .Setting(.UseAlbums))
+    assert p.grouping is .None && p.message.contains("wrong")
+    let _ = doing(mut p, .Setting(.AlbumGroup("%genre%")))
+    let _ = doing(mut p, .Setting(.UseAlbums))
+    let next = with_songs()
+    next.restore(read_session(p.session(900.0, 600.0).text()))
+    assert !(next.grouping is .None) && next.albums_used.0 == "%genre%" && next.album_scripts.0 == "%genre%"
+    let s = SoundSettings { effects: fyaudio.Effects { ready_ms: 500 } }
+    assert read_sound(s.text()).effects.ready_ms == 500 && read_sound(SoundSettings {}.text()).effects.ready_ms == 150
+}

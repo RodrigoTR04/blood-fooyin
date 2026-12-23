@@ -114,7 +114,8 @@ interface" below for why.
   are in `~/.local/share/fooyin-blood/scrobbles`, which only the user can read, but they aren't encrypted.
 - Blood's web client puts its own name before the player's when it asks a site for something.
 - Tracks only overlap if they have the same sample rate and number of channels. An overlap can start up to 1024 samples late.
-- Fades for pausing, stopping and seeking start after what the sound server already has, up to 150 ms later.
+- Fades for pausing, stopping and seeking start after what the sound server already has, which is 150 ms unless more is kept ready
+  on the Sound page.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
 - An archive only goes in the trash after extracting if everything in it is there. The C++ version doesn't mind files whose
   names it finds unsafe.

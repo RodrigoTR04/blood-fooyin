@@ -30,6 +30,34 @@ pub struct Habits {
     pub takes: Takes = .List
 }
 
+/// What's used when these are empty, as in the C++ version. That's done without the scripts then.
+priv const USUAL_GROUP: str = "%albumartist% - %date% - %album%"
+priv const USUAL_SORT: str = "%disc% - %track% - %title%"
+
+priv fn no_scripts() -> (str, str) { ("", "") }
+
+priv fn album_script(text: str, usual: str) -> fycore.script.Script {
+    // The time doesn't matter to these.
+    provide { std.sys.Clock.Fixed } { fycore.script.parse(if fycore.text.trimmed(text).is_empty() { usual } else { text.clone() }, .IgnoreLayout) }
+}
+
+/// Has albums be what scripts say when they're shuffled or repeated. Gives what's wrong, or nothing.
+pub fn Player.use_albums(mut p: Player, group: str, sort: str) -> str {
+    let by: Option<fycore.playlist.Grouping> = .None
+    if !fycore.text.trimmed(group).is_empty() || !fycore.text.trimmed(sort).is_empty() {
+        let g = fycore.playlist.Grouping { group: album_script(group, USUAL_GROUP), sort: album_script(sort, USUAL_SORT) }
+        if !g.group.errors.is_empty() { return "Something's wrong with the script for albums" }
+        if !g.sort.errors.is_empty() { return "Something's wrong with the script for their order" }
+        by = .Some(g)
+    }
+    p.albums_used = (group.clone(), sort.clone())
+    p.album_scripts = (group.clone(), sort.clone())
+    p.grouping = by
+    for list in mut p.lists { list.group_by(p.grouping) }
+    p.queue.group_by(p.grouping)
+    ""
+}
+
 /// What playing something puts in the queue, if that's what plays.
 @derive(Copy, Eq)
 pub enum Takes { List, Selected, Album, Next }
@@ -92,7 +120,7 @@ priv fn habit_choices(p: Player) -> Vec<Choice> {
 }
 
 /// The page about playing.
-pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32) {
+pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     v.row("playback-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("title", "Playback", strong)
@@ -111,6 +139,14 @@ pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.text("takes-title", "What playing something puts in the queue", plain)
             draw_choices(mut v, p.look, "takes", takes_names(), .Some(h.takes_at())) { i => with_habits(Habits { takes: TAKES[i], ..h }) }
             draw_steps(mut v, p.look, "played", "Played tracks that stay in it", if h.played == ALL_PLAYED { "All" } else { "${h.played}" }, with_habits(Habits { played: next_to(PLAYED, h.played, false), ..h }), with_habits(Habits { played: next_to(PLAYED, h.played, true), ..h }))
+        }
+        let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+        v.row("albums", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("label", "Shuffled albums are", .Fixed { pt: 150.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("group", USUAL_GROUP, p.album_scripts.0, field) { move text => Msg.Setting(.AlbumGroup(text)) }
+            v.text_box("order", "in order of", .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("sort", USUAL_SORT, p.album_scripts.1, field) { move text => Msg.Setting(.AlbumSort(text)) }
+            button(mut v, p.look, "use", "Use", ui.kit.ButtonStyle { size: .Sm, disabled: p.album_scripts.0 == p.albums_used.0 && p.album_scripts.1 == p.albums_used.1 }, .Setting(.UseAlbums))
         }
         for c in habit_choices(p) { draw_choice(p, mut v, c, width) }
     }

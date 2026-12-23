@@ -20,8 +20,6 @@ pub shareable extern service Pulse {
 priv const PLAYBACK: i32 = 1
 priv const FLOAT32LE: i32 = 5
 priv const DEFAULT: u32 = 0xffff_ffff
-/// How much sound is kept queued, which is also how long a volume change takes to be heard.
-priv const BUFFER_MS: u64 = 150
 
 /// An open connection to the sound server. Whoever opened it calls `close`, once.
 @derive(Copy)
@@ -31,11 +29,11 @@ pub struct Output {
     pub channels: u64
 }
 
-/// Opens the device with that name, or the usual one if it's empty or isn't there.
-pub fn Output.open(rate: u64, channels: u64, device: str) -> Option<Output> needs { Pulse } {
+/// Opens the device with that name, or the usual one if it's empty or isn't there. It keeps `ready_ms` of sound queued.
+pub fn Output.open(rate: u64, channels: u64, device: str, ready_ms: u64) -> Option<Output> needs { Pulse } {
     if channels > 32 { return .None }
     let spec = PaSpec { format: FLOAT32LE, rate: rate.to_u32(), channels: channels.to_u8() }
-    let target = (rate * channels * 4 * BUFFER_MS / 1000).to_u32()
+    let target = (rate * channels * 4 * ready_ms / 1000).to_u32()
     let buffer = PaBuffer { max: DEFAULT, target, prebuf: DEFAULT, min_request: DEFAULT, fragment: DEFAULT }
     let stream: u64 = 0
     if !device.is_empty() {

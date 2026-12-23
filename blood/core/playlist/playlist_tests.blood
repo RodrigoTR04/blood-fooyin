@@ -164,3 +164,16 @@ test "stations are written as the C++ version does and read back" {
     let back = read_m3u(text, "/")
     assert back.len() == 2 && back[0].path == "http://a.example/x" && back[1].title == "B"
 }
+
+test "albums can be what scripts say" {
+    let tracks: Vec<fycore.Track> = [fycore.Track { path: "/$n", title: n.clone(), album: a.clone(), genres: [g.clone()] } for (n, a, g) in [("b", "X", "Jazz"), ("c", "Y", "Folk"), ("a", "Y", "Jazz")]]
+    let list = Playlist.new(1, "")
+    list.append(tracks)
+    let by = provide { std.sys.Clock.Fixed } { Grouping { group: fycore.script.parse("%genre%", .IgnoreLayout), sort: fycore.script.parse("%title%", .IgnoreLayout) } }
+    assert albums_of(list.entries).len() == 2 && albums_of(list.entries, .Some(by.clone())) == [[2, 0], [1]]
+    assert album_with(list.entries, 1) == [2, 1] && album_with(list.entries, 1, .Some(by.clone())) == [1]
+    list.group_by(.Some(by))
+    list.current = .Some(list.entries[2].id)
+    let random = Random { state: 1 }
+    assert list.next(true, Mode { repeat_album: true }, mut random) == .Some(list.entries[0].id)
+}

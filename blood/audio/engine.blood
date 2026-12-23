@@ -414,7 +414,7 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarc
             close_output(mut e)
         }
     }
-    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, e.device) }
+    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, e.device, e.effects.ready_ms) }
     if e.output is .None {
         st.failed.store(p.serial, .Release)
         p.decoder.close()
@@ -628,7 +628,7 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     old.flush()
     close_output(mut e)
     move_to(mut e, heard, st)
-    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device)
+    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device, e.effects.ready_ms)
     if e.output is .None { stop(mut e, st) }
 }
 
@@ -701,7 +701,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         }
         .SetEffects { effects } => {
             if e.effects.skip_silence && !effects.skip_silence { empty_silence(mut e, st) }
-            let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e))
+            let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e)) || e.effects.ready_ms != effects.ready_ms
             e.effects = effects
             if other { reopen(mut e, st) }
         }
