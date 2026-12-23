@@ -1,0 +1,378 @@
+/// Writing music files through FFmpeg.
+namespace fyaudio
+
+/// What samples are, by FFmpeg's numbers for packed ones. 24 bits are kept in 32.
+priv const S_U8: i32 = 0
+priv const S_16: i32 = 1
+priv const S_32: i32 = 2
+priv const S_FLOAT: i32 = 3
+priv const S_DOUBLE: i32 = 4
+
+@derive(Copy, Eq)
+priv struct Kind {
+    format: i32
+    is_24: bool = false
+}
+
+/// The packed format that goes with one that has a plane for each channel.
+priv fn packed(format: i32) -> i32 { if format >= 5 && format <= 9 { format - 5 } else if format == 11 { 10 } else { format } }
+
+priv fn sample_size(format: i32) -> u64 { if format == S_U8 { 1 } else if format == S_16 { 2 } else if format == S_DOUBLE || format == 10 { 8 } else { 4 } }
+
+/// The formats an encoder takes, as FFmpeg numbers them. They've been the same from FFmpeg 6 to 8.
+priv fn taken_by(codec: str) -> Vec<i32> {
+    match codec {
+        "flac" => [1, 2]
+        "alac" => [7, 6]
+        "wavpack" => [5, 6, 7, 8]
+        "libmp3lame" => [7, 8, 6]
+        "libopus" => [1, 3]
+        "aac" | "libvorbis" => [8]
+        "pcm_u8" => [0]
+        "pcm_s16le" => [1]
+        "pcm_s24le" | "pcm_s32le" => [2]
+        "pcm_f32le" => [3]
+        "pcm_f64le" => [4]
+        _ => []
+    }
+}
+
+/// The rates an encoder takes, or none if it takes any. Another rate becomes the first.
+priv fn rates_of(codec: str) -> Vec<u64> {
+    match codec {
+        "libmp3lame" => [44100, 48000, 32000, 22050, 24000, 16000, 11025, 12000, 8000]
+        "libopus" => [48000, 24000, 16000, 12000, 8000]
+        "aac" => [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+        _ => []
+    }
+}
+
+priv fn kind_of_bits(bits: u64) -> Kind { if bits == 8 { Kind { format: S_U8 } } else if bits == 16 { Kind { format: S_16 } } else { Kind { format: S_32, is_24: bits == 24 } } }
+
+/// The encoder for WAV files goes by the samples.
+priv fn wav_codec(k: Kind) -> str {
+    if k.format == S_U8 { "pcm_u8" } else if k.format == S_32 { if k.is_24 { "pcm_s24le" } else { "pcm_s32le" } } else if k.format == S_FLOAT { "pcm_f32le" } else if k.format == S_DOUBLE { "pcm_f64le" } else { "pcm_s16le" }
+}
+
+/// Which of the formats in `taken` to use for samples of a kind, and what kind that is. It's the best one that keeps
+/// everything, or else what's nearest. `wanted` allows no other.
+priv fn chosen(taken: Vec<i32>, source: Kind, wanted: Option<Kind>) -> Option<(i32, Kind)> {
+    let b8 = Kind { format: S_U8 }
+    let b16 = Kind { format: S_16 }
+    let b24 = Kind { format: S_32, is_24: true }
+    let b32 = Kind { format: S_32 }
+    let float = Kind { format: S_FLOAT }
+    let double = Kind { format: S_DOUBLE }
+    let order: Vec<Kind> = if wanted is .Some(k) { [k] } else if source == b8 { [b8, b16, b24, b32, float, double] } else if source == b24 {
+        [b24, b32, float, double, b16, b8]
+    } else if source == b32 {
+        [b32, double, float, b24, b16, b8]
+    } else if source == float { [float, double, b32, b24, b16, b8] } else if source == double { [double, float, b32, b24, b16, b8] } else { [b16, b24, b32, float, double, b8] }
+    for k in order { for t in taken { if packed(t) == k.format { return .Some((t, k)) } } }
+    .None
+}
+
+/// Whether to add a little noise, which hides the roughness of having fewer bits.
+priv fn needs_dither(from: Kind, to: Kind) -> bool {
+    if to.format > S_32 { return false }
+    from.format > S_32 || sample_size(to.format) < sample_size(from.format)
+}
+
+priv const FLAG_GLOBAL_HEADER: i32 = 1 << 22
+priv const FLAG_QUALITY: i32 = 1 << 1
+/// What FFmpeg multiplies qualities by.
+priv const QUALITY_UNIT: f64 = 118.0
+priv const SMALL_LAST_FRAME: i32 = 1 << 6
+priv const CODEC_ID: u64 = 20
+priv const CODEC_CAPABILITIES: u64 = 24
+priv const PACKET_DTS: u64 = 16
+priv const PACKET_DURATION: u64 = 64
+priv const FORMAT_OUTPUT: u64 = 16
+priv const OUTPUT_FLAGS: u64 = 44
+priv const WANTS_GLOBAL_HEADER: i32 = 0x40
+
+/// Where the fields are that have moved between versions.
+priv struct Places {
+    par_format: u64
+    par_bits: u64
+    par_rate: u64
+    par_layout: u64
+    par_frame: u64
+    frame_rate: u64
+    frame_layout: u64
+}
+
+priv fn places() -> Places needs { Ffmpeg } {
+    let old = Ffmpeg.format_version() >> 16 == 60
+    let util = Ffmpeg.util_version() >> 16
+    Places {
+        par_format: if old { 28 } else { 44 }
+        par_bits: if old { 44 } else { 60 }
+        par_rate: if old { 116 } else { 152 }
+        par_layout: if old { 144 } else { 128 }
+        par_frame: if old { 124 } else { 160 }
+        frame_rate: if util == 58 { 208 } else if util == 59 { 192 } else { 180 }
+        frame_layout: if util == 58 { 448 } else if util == 59 { 408 } else { 384 }
+    }
+}
+
+priv fn put<T: std.Copy>(object: u64, offset: u64, move value: T) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<T>(object + offset).write(move value) }
+
+/// Samples that wait to be encoded, and the file they go to.
+struct Encoder {
+    format: u64 = 0
+    codec: u64 = 0
+    source: u64 = 0
+    stream: u64 = 0
+    converter: u64 = 0
+    queue: u64 = 0
+    frame: u64 = 0
+    converted: u64 = 0
+    packet: u64 = 0
+    at: Places
+    layout: ChannelLayout = ChannelLayout {}
+    /// The format, rate and channels that come in, and that are encoded.
+    format_in: i32
+    rate_in: u64
+    channels: u64
+    format_out: i32 = 0
+    rate_out: u64 = 0
+    /// How many samples the encoder takes at once, or 0 if any number will do.
+    frame_size: u64 = 0
+    small_last: bool = false
+    done: i64 = 0
+}
+
+fn Encoder.close(move e: Encoder) needs { Ffmpeg, std.Unsafe } {
+    let h = move e
+    Ffmpeg.free_converter(mut h.converter)
+    if h.queue != 0 { Ffmpeg.free_queue(h.queue) }
+    Ffmpeg.free_frame(mut h.frame)
+    Ffmpeg.free_frame(mut h.converted)
+    Ffmpeg.free_packet(mut h.packet)
+    Ffmpeg.free_codec(mut h.codec)
+    if h.format != 0 {
+        let source = field<u64>(h.format, FORMAT_SOURCE)
+        if source != 0 {
+            let _ = Ffmpeg.close_source(mut source)
+            put<u64>(h.format, FORMAT_SOURCE, 0)
+        }
+        Ffmpeg.free_format(h.format)
+    }
+}
+
+/// Starts a file. Gives what went wrong, or nothing.
+priv fn begin(mut e: Encoder, path: str, c: fycore.convert.Choice, source: Kind) -> str needs { Ffmpeg, std.Unsafe } {
+    let f = fycore.convert.format_of(c.format)
+    let wanted: Option<Kind> = if c.bits == 0 { .None } else { .Some(kind_of_bits(c.bits)) }
+    let name = if f.codec == "pcm" { wav_codec(wanted ?? source) } else { f.codec.clone() }
+    let .Some(best) = chosen(taken_by(name), source, wanted) else { return "this format can't have that many bits" }
+    e.format_out = best.0
+    let rates = rates_of(name)
+    e.rate_out = if rates.is_empty() || rates.contains(e.rate_in) { e.rate_in } else { rates[0] }
+    provide { std.mem.Arena } {
+        try {
+            e.source = Ffmpeg.find_encoder(std.ffi.CStr.from_str(name)?)
+            if e.source == 0 { return "FFmpeg has no encoder for ${f.name} on this computer" }
+            if Ffmpeg.start_output(mut e.format, 0, std.ffi.CStr.from_str(f.container)?, std.ffi.CStr.from_str(path)?) < 0 || e.format == 0 { return "FFmpeg can't write this kind of file" }
+        } catch { std.Malformed { .. } => { return "its name can't be used" } }
+    }
+    e.stream = Ffmpeg.new_stream(e.format, 0)
+    e.codec = Ffmpeg.alloc_codec(e.source)
+    let parameters = Ffmpeg.alloc_parameters()
+    if e.stream == 0 || e.codec == 0 || parameters == 0 { return "there isn't enough memory" }
+    Ffmpeg.usual_layout(mut e.layout, e.channels.to_i32())
+    put<i32>(parameters, 0, AUDIO)
+    put<i32>(parameters, 4, field<i32>(e.source, CODEC_ID))
+    put<i32>(parameters, e.at.par_format, e.format_out)
+    put<i32>(parameters, e.at.par_bits, if best.1.is_24 { 24 } else { 0 })
+    put<i32>(parameters, e.at.par_rate, e.rate_out.to_i32())
+    put<ChannelLayout>(parameters, e.at.par_layout, e.layout)
+    let set = Ffmpeg.set_parameters(e.codec, parameters)
+    Ffmpeg.free_parameters(mut parameters)
+    if set < 0 { return "the encoder can't be set up" }
+
+    let flags: i64 = 0
+    let _ = Ffmpeg.int_option(e.codec, c"flags", 0, mut flags)
+    if field<i32>(field<u64>(e.format, FORMAT_OUTPUT), OUTPUT_FLAGS) & WANTS_GLOBAL_HEADER != 0 { flags = flags | FLAG_GLOBAL_HEADER.to_i64() }
+    if c.rate == fycore.convert.Rate.Quality {
+        flags = flags | FLAG_QUALITY.to_i64()
+        let _ = Ffmpeg.set_int_option(e.codec, c"global_quality", (c.quality * QUALITY_UNIT).to_i64(), 0)
+    } else if c.kbps > 0 && f.kbps.is_used() {
+        let _ = Ffmpeg.set_int_option(e.codec, c"b", c.kbps.to_i64() * 1000, 0)
+    }
+    let _ = Ffmpeg.set_int_option(e.codec, c"flags", flags, 0)
+    if c.level >= 0 && f.level.is_used() { let _ = Ffmpeg.set_int_option(e.codec, c"compression_level", c.level, 0) }
+    // Only Opus and MP3 have these.
+    if c.format == "opus" { let _ = Ffmpeg.set_option(e.codec, c"vbr", if c.rate == fycore.convert.Rate.Constant { c"off" } else if c.rate == fycore.convert.Rate.Constrained { c"constrained" } else { c"on" }, 1) }
+    if c.format == "mp3" && c.rate == fycore.convert.Rate.Average { let _ = Ffmpeg.set_option(e.codec, c"abr", c"1", 1) }
+    provide { std.mem.Arena } {
+        let base = (try std.ffi.CStr.from_str("1/${e.rate_out}")).ok()
+        if base is .Some(value) { let _ = Ffmpeg.set_option(e.codec, c"time_base", value, 0) }
+    }
+    if Ffmpeg.open_codec(e.codec, e.source, 0) < 0 { return "the encoder refuses these settings" }
+    let written = field<u64>(e.stream, STREAM_PARAMETERS)
+    if Ffmpeg.get_parameters(written, e.codec) < 0 { return "the encoder can't be set up" }
+    put<i32>(e.stream, STREAM_TIME_BASE, 1)
+    put<i32>(e.stream, STREAM_TIME_BASE + 4, e.rate_out.to_i32())
+    e.frame_size = std.num.max(field<i32>(written, e.at.par_frame), 0).to_u64()
+    e.small_last = field<i32>(e.source, CODEC_CAPABILITIES) & SMALL_LAST_FRAME != 0
+
+    e.frame = Ffmpeg.alloc_frame()
+    e.converted = Ffmpeg.alloc_frame()
+    e.packet = Ffmpeg.alloc_packet()
+    e.queue = Ffmpeg.alloc_queue(e.format_out, e.channels.to_i32(), std.num.max(e.frame_size, 4096).to_i32())
+    if e.frame == 0 || e.converted == 0 || e.packet == 0 || e.queue == 0 { return "there isn't enough memory" }
+    if Ffmpeg.set_converter(mut e.converter, e.layout, e.format_out, e.rate_out.to_i32(), e.layout, e.format_in, e.rate_in.to_i32(), 0, 0) < 0 { return "the samples can't be converted" }
+    if needs_dither(source, best.1) { let _ = Ffmpeg.set_int_option(e.converter, c"dither_method", 2, 0) }
+    if Ffmpeg.init_converter(e.converter) < 0 { return "the samples can't be converted" }
+
+    let opened = provide { std.mem.Arena } {
+        try {
+            let target: u64 = 0
+            let result = Ffmpeg.open_target(mut target, std.ffi.CStr.from_str("file:$path")?, 2)
+            put<u64>(e.format, FORMAT_SOURCE, target)
+            result
+        } catch { std.Malformed { .. } => -1 }
+    }
+    if opened < 0 { return "the file can't be written" }
+    if Ffmpeg.write_start(e.format, 0) < 0 { return "the file can't be started" }
+    ""
+}
+
+/// Makes room for samples in a frame.
+priv fn prepare(e: Encoder, frame: u64, count: u64) -> bool needs { Ffmpeg, std.Unsafe } {
+    Ffmpeg.unref_frame(frame)
+    put<i32>(frame, FRAME_FORMAT, e.format_out)
+    put<i32>(frame, FRAME_SAMPLES, count.to_i32())
+    put<i32>(frame, e.at.frame_rate, e.rate_out.to_i32())
+    put<ChannelLayout>(frame, e.at.frame_layout, e.layout)
+    Ffmpeg.fill_frame(frame, 0) >= 0
+}
+
+/// Encodes a frame, or what the encoder still holds if it's 0.
+priv fn encode(mut e: Encoder, frame: u64) -> bool needs { Ffmpeg, std.Unsafe } {
+    if Ffmpeg.send_frame(e.codec, frame) < 0 { return false }
+    while true {
+        let got = Ffmpeg.receive_packet(e.codec, e.packet)
+        if got == AGAIN || got == END { return true }
+        if got < 0 { return false }
+        put<i32>(e.packet, PACKET_STREAM, 0)
+        // Times are counted in samples until here. Each kind of file has its own way.
+        let over = field<i32>(e.stream, STREAM_TIME_BASE).to_i64() * e.rate_out.to_i64()
+        let times = field<i32>(e.stream, STREAM_TIME_BASE + 4).to_i64()
+        for at in [PACKET_PTS, PACKET_DTS, PACKET_DURATION] {
+            let t = field<i64>(e.packet, at)
+            if t != NO_PTS { put<i64>(e.packet, at, Ffmpeg.rescale(t, times, over)) }
+        }
+        let wrote = Ffmpeg.write_packet(e.format, e.packet)
+        Ffmpeg.unref_packet(e.packet)
+        if wrote < 0 { return false }
+    }
+    true
+}
+
+/// Encodes what's in the queue, up to a last piece that's too small unless `all` is set.
+priv fn empty_queue(mut e: Encoder, all: bool) -> bool needs { Ffmpeg, std.Unsafe } {
+    while true {
+        let waiting = std.num.max(Ffmpeg.queue_size(e.queue), 0).to_u64()
+        let whole = if e.frame_size == 0 { waiting } else { e.frame_size }
+        if waiting == 0 || (waiting < whole && !all) { return true }
+        let count = std.num.min(waiting, whole)
+        let size = if count < whole && !e.small_last { whole } else { count }
+        if !prepare(e, e.frame, size) { return false }
+        let planes = field<u64>(e.frame, FRAME_PLANES)
+        if count < size { let _ = Ffmpeg.silence(planes, 0, size.to_i32(), e.channels.to_i32(), e.format_out) }
+        if Ffmpeg.queue_read(e.queue, planes, count.to_i32()) != count.to_i32() { return false }
+        put<i64>(e.frame, FRAME_PTS, e.done)
+        e.done += size.to_i64()
+        if !encode(mut e, e.frame) { return false }
+    }
+    true
+}
+
+/// Takes `frames` more from where `plane` is, or what the converter still holds if that's 0.
+priv fn take_samples(mut e: Encoder, plane: u64, frames: u64) -> bool needs { Ffmpeg, std.Unsafe } {
+    while true {
+        let room = if e.rate_in == e.rate_out && plane != 0 { frames } else { std.num.max(Ffmpeg.out_samples(e.converter, frames.to_i32()), 0).to_u64() }
+        if room == 0 { return true }
+        if !prepare(e, e.converted, room) { return false }
+        let planes = field<u64>(e.converted, FRAME_PLANES)
+        let got = if plane == 0 { Ffmpeg.feed(e.converter, planes, room.to_i32(), 0, 0) } else {
+            let from = plane
+            Ffmpeg.convert(e.converter, planes, room.to_i32(), mut from, frames.to_i32())
+        }
+        if got < 0 { return false }
+        if got > 0 {
+            if Ffmpeg.queue_write(e.queue, planes, got) != got || !empty_queue(mut e, false) { return false }
+        }
+        if plane != 0 || got == 0 { return true }
+    }
+    true
+}
+
+/// Ends the file. Gives whether everything is in it.
+priv fn end(mut e: Encoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    if !take_samples(mut e, 0, 0) || !empty_queue(mut e, true) || !encode(mut e, 0) || Ffmpeg.write_end(e.format) < 0 { return false }
+    let target = field<u64>(e.format, FORMAT_SOURCE)
+    let closed = Ffmpeg.close_source(mut target)
+    put<u64>(e.format, FORMAT_SOURCE, 0)
+    closed >= 0
+}
+
+/// How many frames are converted at a time.
+priv const FRAMES_AT_ONCE: u64 = 16384
+
+/// Makes a file at `out` from part of the one at `path`. `gain` is what to multiply every sample by. `heard` goes up by
+/// the milliseconds that are done. Gives what went wrong, or nothing. Setting `stop` ends it with an error.
+pub fn convert_file(path: str, part: Part, out: str, c: fycore.convert.Choice, gain: Option<f64>, heard: Atomic<u64>, stop: Atomic<bool>) -> str needs { Ffmpeg, Libarchive, std.Unsafe } {
+    let .Some(d) = move Decoder.open_exact(path, !(gain is .None)) else { return "it can't be decoded" }
+    let at = frame_of(part.start, d.rate)
+    if at > 0 { at = d.seek(at) }
+    let last = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }
+    let source = Kind { format: d.kind_out, is_24: d.kind_out == S_32 && d.bits == 24 }
+    let e = Encoder { at: places(), format_in: d.kind_out, rate_in: d.rate, channels: d.channels }
+    let problem = begin(mut e, out, c, source)
+    let size = sample_size(d.kind_out) * d.channels
+    let bytes: Vec<u8> = [0u8 for _ in 0..if gain is .None { FRAMES_AT_ONCE * size } else { 0 }]
+    let doubles: Vec<f64> = [0.0 for _ in 0..if gain is .None { 0 } else { FRAMES_AT_ONCE * d.channels }]
+    let left: u64 = 0
+    while problem.is_empty() && at < last {
+        if stop.load(.Relaxed) {
+            problem = "stopped"
+            break
+        }
+        let plane: u64 = 0
+        let line: i32 = 0
+        let room = FRAMES_AT_ONCE.to_i32()
+        let found = if gain is .None {
+            Ffmpeg.plane_of_bytes(mut plane, mut line, mut bytes.items.slice_mut(0, FRAMES_AT_ONCE * size), d.channels.to_i32(), room, d.kind_out, 1)
+        } else {
+            Ffmpeg.plane_of_doubles(mut plane, mut line, mut doubles.items.slice_mut(0, FRAMES_AT_ONCE * d.channels), d.channels.to_i32(), room, d.kind_out, 1)
+        }
+        if found < 0 {
+            problem = "the samples can't be read"
+            break
+        }
+        let frames = std.num.min(d.read_plane(plane, FRAMES_AT_ONCE), last - at)
+        if frames == 0 { break }
+        at += frames
+        if gain is .Some(x) { if x != 1.0 { for i in 0..frames * d.channels { doubles[i] = doubles[i] * x } } }
+        if !take_samples(mut e, plane, frames) { problem = "the encoder failed" }
+        left += frames * 1000
+        let _ = heard.fetch_add(left / d.rate, .Relaxed)
+        left = left % d.rate
+    }
+    if problem.is_empty() && !end(mut e) { problem = "the file couldn't be finished. The disk may be full" }
+    e.close()
+    d.close()
+    problem
+}
+
+/// Whether FFmpeg has an encoder for a format.
+pub fn has_encoder(f: fycore.convert.Format) -> bool needs { Ffmpeg } {
+    if f.codec == "pcm" { return true }
+    provide { std.mem.Arena } {
+        try { Ffmpeg.find_encoder(std.ffi.CStr.from_str(f.codec)?) != 0 } catch { std.Malformed { .. } => false }
+    }
+}

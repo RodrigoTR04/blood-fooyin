@@ -23,6 +23,11 @@ pub struct Decoder {
     priv unindexed: bool = false
     /// Where the bytes come from, for something on the internet.
     priv source_of_bytes: u64 = 0
+    /// What samples come out as, by FFmpeg's number for it, and how many bits of them count if it's known.
+    kind_out: i32 = SAMPLE_FLOAT
+    bits: i64 = 0
+    /// Whether they come out as they're stored.
+    priv exact: bool = false
     pub rate: u64 = 0
     pub channels: u64 = 0
     /// Roughly how long the file is, or 0 if it doesn't say.
@@ -36,16 +41,23 @@ priv fn scale(a: i64, b: i64, c: i64) -> i64 { a / c * b + a % c * b / c }
 pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { Decoder.open_from(path, 0) }
 
 /// Opens a file or an address. For an address, writing HURRY to `flag` ends any waiting.
-pub fn Decoder.open_from(path: str, flag: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
+pub fn Decoder.open_from(path: str, flag: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { open_as(path, flag, Decoder {}) }
+
+/// Opens a file for getting its samples as they're stored, or as doubles. `read` can't be used then.
+fn Decoder.open_exact(path: str, as_doubles: bool) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
+    open_as(path, 0, Decoder { exact: !as_doubles, kind_out: 4 })
+}
+
+priv fn open_as(path: str, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
     if !is_supported() { return .None }
     if fycore.archive.is_inside(path) {
         let .Some(t) = move take_out(path) else { return .None }
-        let d = Decoder.open(t.path)
+        let d = open_as(t.path, 0, move how)
         t.remove()
         return move d
     }
     Ffmpeg.set_log_level(LOG_FATAL)
-    let d = Decoder {}
+    let d = move how
     if fycore.playlist.is_remote(path) {
         d.source_of_bytes = open_address(path, flag)
         if d.source_of_bytes == 0 { return .None }
@@ -118,7 +130,9 @@ priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
     d.channels = layout.count.to_u64()
     let hz = rate.to_i32()
     let format = field<i32>(d.frame, FRAME_FORMAT)
-    if Ffmpeg.set_converter(mut d.converter, layout, SAMPLE_FLOAT, hz, layout, format, hz, 0, 0) < 0 { return false }
+    if d.exact { d.kind_out = packed(format) }
+    let _ = Ffmpeg.int_option(d.codec, c"bits_per_raw_sample", 0, mut d.bits)
+    if Ffmpeg.set_converter(mut d.converter, layout, d.kind_out, hz, layout, format, hz, 0, 0) < 0 { return false }
     Ffmpeg.init_converter(d.converter) >= 0
 }
 
@@ -149,11 +163,17 @@ priv fn feed_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
 pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, std.Unsafe } {
     let frames = (out.len() / d.channels).to_i32()
     if frames == 0 { return 0 }
+    let plane: u64 = 0
+    let line_size: i32 = 0
+    if Ffmpeg.plane_of(mut plane, mut line_size, mut out, d.channels.to_i32(), frames, SAMPLE_FLOAT, 1) < 0 { return 0 }
+    d.read_plane(plane, frames.to_u64())
+}
+
+/// Fills the memory at `plane` with up to `frames`, of the kind that comes out.
+fn Decoder.read_plane(d: Decoder, plane: u64, frames: u64) -> u64 needs { Ffmpeg, std.Unsafe } {
     while true {
-        let plane: u64 = 0
-        let line_size: i32 = 0
-        if Ffmpeg.plane_of(mut plane, mut line_size, mut out, d.channels.to_i32(), frames, SAMPLE_FLOAT, 1) < 0 { return 0 }
-        let taken = Ffmpeg.take(d.converter, mut plane, frames, 0, 0)
+        let to = plane
+        let taken = Ffmpeg.take(d.converter, mut to, frames.to_i32(), 0, 0)
         if taken > 0 { return taken.to_u64() }
         if taken < 0 || !next_frame(d) || !feed_frame(d) { return 0 }
     }
@@ -223,12 +243,14 @@ pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, std.Unsaf
 }
 
 priv fn skip(d: Decoder, frames: u64) needs { Ffmpeg, std.Unsafe } {
-    let unwanted: Vec<f32> = []
-    for _ in 0..frames * d.channels { unwanted.push(0.0) }
+    // No kind of sample is larger than this.
+    let unwanted: Vec<u8> = [0u8 for _ in 0..4096 * d.channels * 8]
     let done: u64 = 0
     while done < frames {
-        let size = unwanted.len()
-        let n = d.read(mut unwanted.items.slice_mut(done * d.channels, size))
+        let plane: u64 = 0
+        let line_size: i32 = 0
+        if Ffmpeg.plane_of_bytes(mut plane, mut line_size, mut unwanted.items.slice_mut(0, 4096 * d.channels * 8), d.channels.to_i32(), 4096, d.kind_out, 1) < 0 { return }
+        let n = d.read_plane(plane, std.num.min(frames - done, 4096))
         if n == 0 { break }
         done += n
     }

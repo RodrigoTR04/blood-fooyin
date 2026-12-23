@@ -28,6 +28,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays. Choosing what notifications say, notifications through the portal and keeping the screen on aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Lyrics (`core/lyrics.blood`, `library/lyrics.blood`, `online/`, `app/lyrics.blood`) | A tab that follows the playing track by line or word, with clicking to seek, from LRC files, tags, LRCLIB and lyrics.ovh. They can be saved in a file or in tags. Editing lyrics, the search dialog, saving by itself, NetEase, QQ, Kugou, DarkLyrics, `%lyrics_line%` in scripts and the settings for looks, places and sources aren't ported |
+| Converting (`core/convert.blood`, `audio/encoder.blood`, `library/convert.blood`, `app/convert.blood`) | FLAC, Apple Lossless, WavPack, WAV, Opus, MP3, AAC and Ogg Vorbis, with the C++ version's settings and exactly the same files. Tags, ratings and pictures come along, and the volume can be made even. Joining tracks into one file, sheets for those, effects, previews, copying other files along, checking the results, dither settings and presets of one's own aren't ported |
 | Internet radio (`audio/stream.blood`, `online/radio.blood`, `app/radio.blood`) | A tab for finding stations at radio-browser.info by name, tag, country, language or format, saving them and playing them, with what they say they're playing. Addresses can be added, also those of playlist files, and be in playlists and the queue. The station guide, station pictures, saved searches and moving stations between computers aren't ported |
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported, nor are the separate filter columns |
 | Layouts, themes, settings, plugins | Not started |
@@ -70,6 +71,8 @@ interface" below for why.
 - Music in an archive is unpacked to a file in `$TMPDIR` or `/tmp` that's removed as soon as it's open. The next track is
   unpacked bit by bit while the current one plays. Archives that need a password can't be read, as in the C++ version.
 - `%filename_ext%` of a file that's in no folder of its archive is its name, without the archive's before it.
+- A converted file never replaces the one it's made from, which the C++ version allows. If its volume was made even it has
+  no ReplayGain tags, since those would change it once more.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 
@@ -144,7 +147,8 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_equaliser.py` the equaliser's sound, and
+sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_equaliser.py` the equaliser's sound,
+`compare_convert.py` converted files, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.

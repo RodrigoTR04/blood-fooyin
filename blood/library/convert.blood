@@ -1,0 +1,151 @@
+/// Converting tracks to other formats, on threads of its own.
+namespace fylibrary
+
+pub struct Conversion {
+    pub track: fycore.Track
+    /// Where the new file goes.
+    pub path: str
+}
+
+pub struct ConvertRequest {
+    pub files: Vec<Conversion>
+    pub choice: fycore.convert.Choice
+    pub tags: bool
+    pub ratings: bool
+    pub pictures: bool
+    /// How to change the volume, if at all.
+    pub gain: Option<fycore.GainSettings> = .None
+    /// Whether files that are there already are replaced instead of left alone.
+    pub replace: bool
+}
+
+pub enum ConvertFound {
+    Progress { done: u64, percent: u64, name: str }
+    /// How many files were made and how many were there already. `failed` has the names of the others and why.
+    Done { made: u64, skipped: u64, failed: Vec<(str, str)>, stopped: bool }
+}
+
+priv enum Outcome { Made, Skipped, Failed(str) }
+
+priv struct Converted {
+    at: u64
+    outcome: Outcome
+}
+
+/// What names of files that aren't whole yet start with.
+priv const HIDDEN: str = ".fooyin-"
+
+/// Where a file is written until it's whole, so that nobody finds half of one.
+priv fn hidden_beside(path: str, at: u64) -> str needs { std.sys.Clock } {
+    let name = fycore.archive.last_name(path)
+    let ending = if (try name.rfind(".")).ok() is .Some(dot) { name[dot..].clone() } else { "" }
+    std.path.join(folder_of(path), "$HIDDEN${fycore.date.now_ms()}-$at$ending")
+}
+
+/// The same file can have several paths.
+priv fn is_same_place(a: str, b: str) -> bool needs { std.sys.Fs } {
+    if a == b { return true }
+    let one = (try std.sys.Fs.resolve(a)).ok()
+    let two = (try std.sys.Fs.resolve(b)).ok()
+    !(one is .None) && one == two
+}
+
+/// Puts what the track had into its new file. Gives what went wrong, or nothing.
+priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.sys.Fs } {
+    let out = t.clone()
+    let names: Vec<str> = []
+    if r.tags {
+        // Formats have their own ways to say how loud something is. It's wrong once the volume has been changed.
+        let gains = t.gains()
+        let _ = out.set_gains(fycore.Gains {}, true)
+        out.path = path.clone()
+        if r.gain is .None { let _ = out.set_gains(gains, true) }
+        names = fycore.convert.tag_names(out)
+    }
+    out.path = path.clone()
+    if r.ratings && t.stats.rating > 0.0 { names.push("RATING") }
+    let wrong = if names.is_empty() { "" } else { fyaudio.write_tags(out, names) }
+    if r.pictures && fycore.convert.format_of(r.choice.format).pictures {
+        let covers: Vec<fyaudio.Cover> = [.Front, .Back, .Artist]
+        for cover in covers {
+            let data = fyaudio.picture_of(t.path, cover)
+            if data.is_empty() { continue }
+            let problem = fyaudio.write_cover(path, cover, data)
+            if wrong.is_empty() { wrong = problem }
+        }
+    }
+    wrong
+}
+
+priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> Outcome needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    let t = r.files[at].track.clone()
+    let path = r.files[at].path.clone()
+    if fycore.playlist.is_remote(t.path) { return .Failed("it's on the internet") }
+    if (try std.sys.Fs.exists(path)).ok() ?? false {
+        if !r.replace { return .Skipped }
+        if is_same_place(fycore.archive.on_disk(t.path), path) { return .Failed("it would replace the file it's made from") }
+    }
+    if (try std.sys.Fs.make_dir_all(folder_of(path))).is_err() { return .Failed("the folder can't be made") }
+    let hidden = hidden_beside(path, at)
+    let gain: Option<f64> = if r.gain is .Some(s) { .Some(s.factor(t.gains(), false)) } else { .None }
+    let wrong = fyaudio.convert_file(t.path, fyaudio.Part { start: t.cue_start, end: t.cue_end }, hidden, r.choice, gain, heard, stop)
+    let notes = if wrong.is_empty() { carry_over(r, t, hidden) } else { "" }
+    if wrong.is_empty() && (try std.sys.Fs.rename(hidden, path)).is_err() { wrong = "it can't be put in its place" }
+    if !wrong.is_empty() {
+        let _ = (try std.sys.Fs.remove(hidden)).is_ok()
+        return .Failed(wrong)
+    }
+    if notes.is_empty() { .Made } else { .Failed("the file was made, but $notes") }
+}
+
+priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    while true {
+        let at = next.fetch_add(1, .Relaxed)
+        if at >= r.files.len() || stop.load(.Relaxed) { return }
+        let _ = out.send(Converted { at, outcome: convert_one(r, at, heard, stop) })
+    }
+}
+
+/// Does each of `requests` until that closes, a few files at a time. Setting `stop` ends the one that's being done.
+pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<bool>, found: std.sync.Channel<ConvertFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
+    while (try requests.recv()).ok() is .Some(r) {
+        // This may still be set from the last one. Closing comes before setting it, so that isn't missed.
+        stop.store(false, .Relaxed)
+        if requests.is_closed() { return }
+        let next = Atomic.new<u64>(0)
+        let heard = Atomic.new<u64>(0)
+        let results = std.sync.Channel.new<Converted>(0)
+        let total: u64 = 0
+        for f in r.files { total += f.track.duration_ms }
+        let made: u64 = 0
+        let skipped: u64 = 0
+        let failed: Vec<(str, str)> = []
+        let name = ""
+        scope {
+            let one = fork { convert_some(r, next, heard, stop, results) }
+            let two = fork { convert_some(r, next, heard, stop, results) }
+            let three = fork { convert_some(r, next, heard, stop, results) }
+            let four = fork { convert_some(r, next, heard, stop, results) }
+            let done: u64 = 0
+            while done < r.files.len() {
+                if move results.recv_timeout(200_000_000) is .Ok(c) {
+                    done += 1
+                    name = r.files[c.at].track.display_title()
+                    match c.outcome {
+                        .Made => { made += 1 }
+                        .Skipped => { skipped += 1 }
+                        // Those that were cut short didn't fail.
+                        .Failed(why) => { if why != "stopped" { failed.push((name.clone(), why)) } }
+                    }
+                } else if stop.load(.Relaxed) { break }
+                let _ = found.send(.Progress { done, percent: if total == 0 { 0 } else { std.num.min(heard.load(.Relaxed) * 100 / total, 100) }, name: name.clone() })
+            }
+            one.join_ok()
+            two.join_ok()
+            three.join_ok()
+            four.join_ok()
+        }
+        std.sync.Channel.release(move results)
+        let _ = found.send(.Done { made, skipped, failed, stopped: stop.load(.Relaxed) })
+    }
+}

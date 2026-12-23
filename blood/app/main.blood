@@ -27,6 +27,12 @@ priv fn hear(st: fyaudio.Status) -> Heard needs { std.sys.Clock } {
 /// Turns a leading `~/` into the user's home folder.
 priv fn full_path(path: str, home: str) -> str { if path.starts_with("~/") { "$home${path[1..]}" } else { path.clone() } }
 
+/// The same for where new files go.
+priv fn expand_paths(r: fylibrary.ConvertRequest, home: str) -> fylibrary.ConvertRequest {
+    let files = [fylibrary.Conversion { track: f.track.clone(), path: full_path(f.path, home) } for f in r.files]
+    fylibrary.ConvertRequest { files, choice: r.choice.clone(), tags: r.tags, ratings: r.ratings, pictures: r.pictures, gain: r.gain, replace: r.replace }
+}
+
 priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     match move job {
         .Open { path } => .Open { path: full_path(path, home) }
@@ -185,6 +191,9 @@ priv fn show(
     radio: std.sync.Channel<RadioRequest>,
     radio_found: std.sync.Channel<RadioFound>,
     news: std.sync.Channel<fyaudio.StreamNews>,
+    converting: std.sync.Channel<fylibrary.ConvertRequest>,
+    converted: std.sync.Channel<fylibrary.ConvertFound>,
+    stop_converting: Atomic<bool>,
 ) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
@@ -216,6 +225,9 @@ priv fn show(
                 let gains: Vec<fylibrary.GainFound> = []
                 let _ = measured.drain(mut gains)
                 p.gains_found(move gains)
+                let files: Vec<fylibrary.ConvertFound> = []
+                let _ = converted.drain(mut files)
+                p.converted(files)
                 // Saves about once a second at most, so moving many tracks doesn't write each step.
                 let second = fycore.date.now_ms() / 1000
                 let is_new = second != ticks
@@ -227,6 +239,8 @@ priv fn show(
             p.update(msg, mut out, mut work)
             if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
             if p.gain_page.stopping { stop.store(true, .Relaxed) }
+            if move std.mem.take(mut p.convert_page.to_convert) is .Some(request) { let _ = converting.send(expand_paths(request, home)) }
+            if p.convert_page.stopping { stop_converting.store(true, .Relaxed) }
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
             send_commands(move out, commands, st)
@@ -314,6 +328,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let radio = std.sync.Channel.new<RadioRequest>(0)
         let radio_found = std.sync.Channel.new<RadioFound>(0)
         let news = std.sync.Channel.new<fyaudio.StreamNews>(0)
+        let converting = std.sync.Channel.new<fylibrary.ConvertRequest>(0)
+        let converted = std.sync.Channel.new<fylibrary.ConvertFound>(0)
+        let stop_converting = Atomic.new<bool>(false)
         let asking = Atomic.new<u64>(0)
         let states = std.sync.Channel.new<fydesktop.State>(0)
         let asks = std.sync.Channel.new<fydesktop.Ask>(0)
@@ -333,10 +350,11 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
             let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
             let online = fork { search_lyrics(searches, lyrics_found, searching) }
+            let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
             let stations = fork { find_radio(radio, radio_found, asking) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, converting, converted, stop_converting)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -346,11 +364,14 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             searches.close()
             radio.close()
             states.close()
+            converting.close()
             stop.store(true, .Relaxed)
+            stop_converting.store(true, .Relaxed)
             engine.join_ok()
             library.join_ok()
             artwork.join_ok()
             gains.join_ok()
+            conversions.join_ok()
             desktop.join_ok()
             asks.close()
             messenger.join_ok()
@@ -367,6 +388,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move covers)
         std.sync.Channel.release(move measuring)
         std.sync.Channel.release(move measured)
+        std.sync.Channel.release(move converting)
+        std.sync.Channel.release(move converted)
         std.sync.Channel.release(move lyrics)
         std.sync.Channel.release(move lyrics_found)
         std.sync.Channel.release(move searches)

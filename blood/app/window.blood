@@ -220,6 +220,7 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
         ui.kit.button(mut v, "folders", "Folders", style, .Dark, .Folders(.Open))
         ui.kit.button(mut v, "gain", "ReplayGain", style, .Dark, .Gain(.Open))
+        ui.kit.button(mut v, "convert", "Convert", style, .Dark, .Convert(.Open))
         ui.kit.button(mut v, "equaliser", "Equaliser", style, .Dark, .Equaliser(.Open))
         ui.kit.button(mut v, "settings", "Settings", style, .Dark, .Setting(.Open))
         if list {
@@ -270,7 +271,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let theme = ui.Theme.dark()
     v.key(.Escape, ui.Mods {}, .Back)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
-    if p.editor is .None && !p.folders_open && !p.gain_open && !p.auto_page.open && !p.settings_open && !p.equaliser_open { draw_keys(p, mut v) }
+    if p.editor is .None && !p.folders_open && !p.gain_open && !p.auto_page.open && !p.settings_open && !p.equaliser_open && !p.convert_page.open { draw_keys(p, mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
         draw_controls(p, mut v, width)
@@ -286,6 +287,11 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         }
         if p.settings_open {
             draw_settings(p, mut v, width)
+            draw_bottom(p, mut v, width)
+            return
+        }
+        if p.convert_page.open {
+            draw_convert(p, mut v, width, field)
             draw_bottom(p, mut v, width)
             return
         }

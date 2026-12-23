@@ -1,0 +1,81 @@
+namespace fylibrary
+
+/// Converts tracks and gives what came of it.
+priv fn after(move r: ConvertRequest) -> str needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
+    let requests = std.sync.Channel.new<ConvertRequest>(0)
+    let found = std.sync.Channel.new<ConvertFound>(0)
+    let stop = Atomic.new<bool>(false)
+    let out = ""
+    scope {
+        let worker = fork { run_conversions(requests, stop, found) }
+        let _ = requests.send(move r)
+        while (try found.recv()).ok() is .Some(f) {
+            if f is .Done { made, skipped, failed, stopped } {
+                out = "$made $skipped ${std.text.join(["${x.0}: ${x.1}" for x in failed], ", ")}"
+                break
+            }
+        }
+        requests.close()
+        worker.join_ok()
+    }
+    std.sync.Channel.release(move requests)
+    std.sync.Channel.release(move found)
+    out
+}
+
+test "tracks are converted with their tags, ratings and pictures" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let source = std.path.join(dir.path(), "from.flac")
+        std.sys.Fs.write(source, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        // The start of a PNG file is enough to be one here.
+        let picture: Vec<u8> = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]
+        assert fyaudio.write_cover(source, .Front, picture) == ""
+        let t = fyaudio.read_tags(source)
+        t.stats.rating = 0.8
+        t.set_tag("MOOD", ["Calm"])
+        let _ = t.set_gains(fycore.Gains { track: .Some(-3.5), track_peak: .Some(0.5) }, true)
+        for f in fycore.convert.formats() {
+            if !fyaudio.has_encoder(f) { continue }
+            let path = std.path.join(dir.path(), "${f.id}/new.${f.ending}")
+            let made = after(ConvertRequest { files: [Conversion { track: t.clone(), path: path.clone() }], choice: f.usual.clone(), tags: true, ratings: true, pictures: true, replace: false })
+            assert "${f.id} $made" == "${f.id} 1 0 "
+            let now = fyaudio.read_tags(path)
+            assert "${f.id} ${now.title} ${now.extra_tag("MOOD")[0]}" == "${f.id} ${t.title} Calm"
+            assert "${f.id} ${fycore.rating_in_tags(now)}" == "${f.id} 0.8"
+            assert "${f.id} ${now.gains().track ?? 0.0}" == "${f.id} -3.5"
+            if f.pictures { assert fyaudio.read_cover(path, .Front) == picture }
+            // Nothing else is left behind.
+            assert std.sys.Fs.list(std.path.join(dir.path(), f.id))?.len() == 1
+        }
+        let again = ConvertRequest { files: [Conversion { track: t.clone(), path: std.path.join(dir.path(), "flac/new.flac") }], choice: fycore.convert.format_of("flac").usual, tags: true, ratings: false, pictures: false, replace: false }
+        assert after(again.clone()) == "0 1 "
+        again.replace = true
+        again.gain = .Some(fycore.GainSettings { apply: true })
+        assert after(again.clone()) == "1 0 "
+        // The volume is in the samples now, so the tags mustn't change it once more.
+        assert fyaudio.read_tags(again.files[0].path).gains().track is .None
+        again.files[0].path = source.clone()
+        assert after(again) == "0 0 ${t.title}: it would replace the file it's made from"
+        assert fyaudio.read_cover(source, .Front) == picture
+    }
+}
+
+test "parts of a file are converted to what they last" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "part.flac")
+        let t = fycore.Track { path: "../tests/data/audio/audiotest.flac", title: "Part", cue: "x.cue", cue_start: 15, cue_end: 45 }
+        assert after(ConvertRequest { files: [Conversion { track: t, path: path.clone() }], choice: fycore.convert.format_of("flac").usual, tags: true, ratings: true, pictures: true, replace: false }) == "1 0 "
+        let now = fyaudio.read_tags(path)
+        let .Some(d) = move fyaudio.Decoder.open(path) else { assert false; return }
+        let length = d.duration_ms
+        d.close()
+        assert now.title == "Part" && length == 400
+        let bad = fycore.Track { path: "/nothing.flac", title: "Gone" }
+        assert after(ConvertRequest { files: [Conversion { track: bad, path: std.path.join(dir.path(), "x/y.flac") }], choice: fycore.convert.format_of("flac").usual, tags: true, ratings: true, pictures: true, replace: false }) == "0 0 Gone: it can't be decoded"
+        assert std.sys.Fs.list(std.path.join(dir.path(), "x"))?.is_empty()
+    }
+}

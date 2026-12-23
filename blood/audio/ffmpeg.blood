@@ -57,6 +57,34 @@ pub shareable extern service Ffmpeg {
     fn text_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: u64) -> i32 = "av_opt_get";
     fn free_block(block: u64) = "av_free";
     fn zeroed(size: u64) -> u64 = "av_mallocz";
+    fn plane_of_bytes(mut plane: u64, mut line_size: i32, @ptr mut samples: [u8], channels: i32, frames: i32, format: i32, align: i32) -> i32 = "av_samples_fill_arrays";
+    fn plane_of_doubles(mut plane: u64, mut line_size: i32, @ptr mut samples: [f64], channels: i32, frames: i32, format: i32, align: i32) -> i32 = "av_samples_fill_arrays";
+    fn convert(converter: u64, out: u64, out_frames: i32, mut input: u64, frames: i32) -> i32 = "swr_convert";
+    fn out_samples(converter: u64, frames: i32) -> i32 = "swr_get_out_samples";
+    fn set_int_option(object: u64, name: std.ffi.CStr, value: i64, flags: i32) -> i32 = "av_opt_set_int";
+    fn find_encoder(name: std.ffi.CStr) -> u64 = "avcodec_find_encoder_by_name";
+    fn start_output(mut format: u64, kind: u64, name: std.ffi.CStr, path: std.ffi.CStr) -> i32 = "avformat_alloc_output_context2";
+    fn free_format(format: u64) = "avformat_free_context";
+    fn new_stream(format: u64, codec: u64) -> u64 = "avformat_new_stream";
+    fn alloc_parameters() -> u64 = "avcodec_parameters_alloc";
+    fn free_parameters(mut parameters: u64) = "avcodec_parameters_free";
+    fn get_parameters(parameters: u64, codec: u64) -> i32 = "avcodec_parameters_from_context";
+    fn usual_layout(mut layout: ChannelLayout, channels: i32) = "av_channel_layout_default";
+    fn alloc_queue(format: i32, channels: i32, frames: i32) -> u64 = "av_audio_fifo_alloc";
+    fn free_queue(queue: u64) = "av_audio_fifo_free";
+    fn queue_size(queue: u64) -> i32 = "av_audio_fifo_size";
+    fn queue_write(queue: u64, planes: u64, frames: i32) -> i32 = "av_audio_fifo_write";
+    fn queue_read(queue: u64, planes: u64, frames: i32) -> i32 = "av_audio_fifo_read";
+    fn silence(planes: u64, offset: i32, frames: i32, channels: i32, format: i32) -> i32 = "av_samples_set_silence";
+    fn unref_frame(frame: u64) = "av_frame_unref";
+    fn fill_frame(frame: u64, align: i32) -> i32 = "av_frame_get_buffer";
+    fn send_frame(codec: u64, frame: u64) -> i32 = "avcodec_send_frame";
+    fn receive_packet(codec: u64, packet: u64) -> i32 = "avcodec_receive_packet";
+    fn rescale(value: i64, times: i64, over: i64) -> i64 = "av_rescale";
+    fn open_target(mut target: u64, path: std.ffi.CStr, flags: i32) -> i32 = "avio_open";
+    fn write_start(format: u64, options: u64) -> i32 = "avformat_write_header";
+    fn write_packet(format: u64, packet: u64) -> i32 = "av_interleaved_write_frame";
+    fn write_end(format: u64) -> i32 = "av_write_trailer";
     fn symbol(library: u64, name: std.ffi.CStr) -> u64 = "dlsym";
 }
 
@@ -64,6 +92,7 @@ priv const AUDIO: i32 = 1
 priv const SAMPLE_FLOAT: i32 = 3
 priv const LOG_FATAL: i32 = 8
 priv const AGAIN: i32 = -11
+priv const END: i32 = -541478725
 priv const NO_PTS: i64 = std.i64.MIN
 
 /// Where the fields this port reads are. They've been in these places from FFmpeg 6 to 8.

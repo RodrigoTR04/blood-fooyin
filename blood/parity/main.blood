@@ -488,6 +488,31 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "convert" {
+        // Does each line of a file as parity/cpp/convert.cpp does.
+        provide { fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+            for line in std.text.from_utf8_lossy(std.sys.Fs.read(args[1])?).split("\n") {
+                let a = line.split("|")
+                if a.len() < 9 { continue }
+                let rate: fycore.convert.Rate = match a[2] {
+                    "variable" => .Variable
+                    "constrained" => .Constrained
+                    "quality" => .Quality
+                    "average" => .Average
+                    "constant" => .Constant
+                    "lossless" => .Lossless
+                    _ => .Plain
+                }
+                let c = fycore.convert.Choice { format: a[1].clone(), rate, kbps: fycore.leading_number(a[3]), quality: fycore.number.to_double(a[4]) ?? 0.0, level: if a[5].starts_with("-") { -1 } else { fycore.leading_number(a[5]).to_i64() }, bits: fycore.leading_number(a[6]) }
+                let t = fyaudio.read_tags(a[0])
+                let s = fycore.GainSettings { apply: true, prevent_clipping: true, kind: if a[7] == "album" { .Album } else { .Track } }
+                let gain: Option<f64> = if a[7] == "none" { .None } else { .Some(s.factor(t.gains(), false)) }
+                let wrong = fyaudio.convert_file(a[0], fyaudio.Part {}, a[8], c, gain, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                std.sys.Stdio.write_out(if wrong.is_empty() { "ok\n" } else { "$wrong\n" })?
+            }
+        }
+        return 0
+    }
     if args[0] == "equalise" {
         // Samples from a file through the equaliser, 1024 frames at a time: FILE RATE CHANNELS PREAMP BAND...
         let bytes = std.sys.Fs.read(args[1])?

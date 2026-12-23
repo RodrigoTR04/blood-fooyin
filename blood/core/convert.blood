@@ -1,0 +1,134 @@
+/// Converting music to other formats: what there is to choose, and what the new files are called.
+namespace fycore.convert
+
+/// How an encoder is told how large its files may be.
+@derive(Copy, Eq)
+pub enum Rate { Plain, Lossless, Quality, Variable, Constrained, Average, Constant }
+
+/// From the least to the most, and how much one step is.
+@derive(Copy)
+pub struct Range {
+    pub least: f64 = 0.0
+    pub most: f64 = 0.0
+    pub step: f64 = 1.0
+}
+
+pub fn Range.is_used(r: Range) -> bool { r.most > r.least }
+
+/// The value at `ratio` of the way through, on a step.
+pub fn Range.at(r: Range, ratio: f32) -> f64 {
+    let steps = std.f64.round(std.num.clamp(ratio, 0.0, 1.0).to_f64() * (r.most - r.least) / r.step)
+    std.num.min(r.least + steps * r.step, r.most)
+}
+
+pub fn Range.ratio(r: Range, value: f64) -> f32 { if r.is_used() { ((std.num.clamp(value, r.least, r.most) - r.least) / (r.most - r.least)).to_f32() } else { 0.0 } }
+
+pub struct Format {
+    pub id: str
+    pub name: str
+    pub ending: str
+    /// What FFmpeg calls the kind of file and the encoder.
+    pub container: str
+    pub codec: str
+    /// The first is the usual one.
+    pub rates: Vec<Rate>
+    pub kbps: Range = Range {}
+    pub quality: Range = Range {}
+    pub level: Range = Range {}
+    pub pictures: bool = true
+    /// The bits that samples can have. It's empty for lossy ones.
+    pub bits: Vec<u64> = []
+    pub usual: Choice
+}
+
+/// How to make a file, for a format.
+@derive(Eq)
+pub struct Choice {
+    pub format: str
+    pub rate: Rate
+    pub kbps: u64 = 0
+    pub quality: f64 = 0.0
+    /// How hard to try to make files smaller. It's -1 for what the encoder does by itself.
+    pub level: i64 = -1
+    /// Bits for each sample, or 0 for as many as there are.
+    pub bits: u64 = 0
+}
+
+/// Every format, with the same settings to start from as in the C++ version.
+pub fn formats() -> Vec<Format> {
+    [
+        Format { id: "flac", name: "FLAC", ending: "flac", container: "flac", codec: "flac", rates: [.Lossless], level: Range { most: 12.0 }, bits: [16, 24, 32], usual: Choice { format: "flac", rate: .Lossless, level: 5 } }
+        Format { id: "alac", name: "Apple Lossless", ending: "m4a", container: "ipod", codec: "alac", rates: [.Lossless], bits: [16, 24], usual: Choice { format: "alac", rate: .Lossless } }
+        Format { id: "wavpack", name: "WavPack", ending: "wv", container: "wv", codec: "wavpack", rates: [.Lossless], level: Range { most: 8.0 }, bits: [8, 16, 24, 32], usual: Choice { format: "wavpack", rate: .Lossless, level: 2 } }
+        Format { id: "wav", name: "WAV", ending: "wav", container: "wav", codec: "pcm", rates: [.Plain], pictures: false, bits: [8, 16, 24, 32], usual: Choice { format: "wav", rate: .Plain } }
+        Format { id: "opus", name: "Opus", ending: "opus", container: "ogg", codec: "libopus", rates: [.Variable, .Constrained, .Constant], kbps: Range { least: 6.0, most: 510.0, step: 8.0 }, level: Range { most: 10.0 }, usual: Choice { format: "opus", rate: .Variable, kbps: 128, level: 10 } }
+        Format { id: "mp3", name: "MP3", ending: "mp3", container: "mp3", codec: "libmp3lame", rates: [.Quality, .Average, .Constant], kbps: Range { least: 32.0, most: 320.0, step: 16.0 }, quality: Range { most: 9.0 }, level: Range { most: 9.0 }, usual: Choice { format: "mp3", rate: .Quality, kbps: 192, quality: 2.0, level: 2 } }
+        Format { id: "aac", name: "AAC", ending: "m4a", container: "ipod", codec: "aac", rates: [.Constant, .Quality], kbps: Range { least: 32.0, most: 512.0, step: 16.0 }, quality: Range { least: 0.1, most: 5.0, step: 0.1 }, usual: Choice { format: "aac", rate: .Constant, kbps: 256, quality: 2.0 } }
+        Format { id: "vorbis", name: "Ogg Vorbis", ending: "ogg", container: "ogg", codec: "libvorbis", rates: [.Quality], quality: Range { most: 10.0 }, usual: Choice { format: "vorbis", rate: .Quality, quality: 5.0 } }
+    ]
+}
+
+/// The format called `id`, or the first one.
+pub fn format_of(id: str) -> Format {
+    let all = formats()
+    for f in all { if f.id == id { return f.clone() } }
+    all[0].clone()
+}
+
+pub fn rate_name(r: Rate) -> str {
+    match r {
+        .Plain => "Plain"
+        .Lossless => "Lossless"
+        .Quality => "Even quality"
+        .Variable => "Variable bitrate"
+        .Constrained => "Variable within limits"
+        .Average => "Average bitrate"
+        .Constant => "Constant bitrate"
+    }
+}
+
+/// Takes out what file names can't have, on Windows either.
+priv fn clean_path(text: str) -> str {
+    let plain = ""
+    for c in fycore.text.trimmed(text).chars() {
+        if c == '\\' { plain.push("/") } else if c < 0x20 || c == '<' || c == '>' || c == ':' || c == '"' || c == '|' || c == '?' || c == '*' { plain.push("_") } else { plain.push_scalar(c) }
+    }
+    let parts: Vec<str> = []
+    for part in plain.split("/") {
+        let clean = fycore.text.trimmed(part)
+        while clean.ends_with(".") || clean.ends_with(" ") { clean = clean[0..clean.len() - 1].clone() }
+        if !clean.is_empty() { parts.push(clean) }
+    }
+    std.text.join(parts, "/")
+}
+
+/// Where a track's new file goes. `pattern` is a script for its name in `folder`, or in the track's own folder if that's
+/// empty. It can have folders in it.
+pub fn path_for(t: fycore.Track, folder: str, pattern: str, ending: str) -> str needs { std.sys.Clock } {
+    let place = folder.clone()
+    if place.is_empty() {
+        let own = fycore.archive.on_disk(t.path)
+        place = own[0..(try own.rfind("/")).ok() ?? 0].clone()
+    }
+    let name = clean_path(fycore.script.parse(pattern, .IgnoreLayout).evaluate(t, fycore.script.Context { for_path: true }))
+    if name.is_empty() { name = clean_path((if fycore.text.trimmed(t.title).is_empty() { t.base_name() } else { t.title.clone() }).replace("/", "-").replace("\\", "-")) }
+    if !std.text.lower(name).ends_with(".$ending") { name.push(".$ending") }
+    std.path.normalize("$place/$name")
+}
+
+/// The names of the tags a track has, for writing them all to a new file.
+pub fn tag_names(t: fycore.Track) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in ["TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "GENRE", "DATE", "COMPOSER", "PERFORMER", "COMMENT"] {
+        let values = t.tag(name)
+        if !values.is_empty() && !values[0].is_empty() { out.push(name.clone()) }
+    }
+    if !t.track_number.is_empty() || !t.track_total.is_empty() { out.push("TRACKNUMBER") }
+    if !t.disc_number.is_empty() || !t.disc_total.is_empty() { out.push("DISCNUMBER") }
+    for tag in t.extra {
+        // The sheet is about the file it was in, and ratings are written another way.
+        if tag.name == "CUESHEET" || tag.name.starts_with("CUE_TRACK") || tag.name == "POPM" || tag.name == "RATING" || tag.name == "FMPS_RATING" { continue }
+        out.push(tag.name.clone())
+    }
+    out
+}

@@ -76,6 +76,8 @@ pub enum Msg {
     Folders(FolderMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
+    /// Something on the page for converting tracks.
+    Convert(ConvertMsg)
     /// Something on the page for the equaliser.
     Equaliser(EqualiserMsg)
     /// Something on the page for settings.
@@ -219,6 +221,8 @@ pub struct Player {
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
+    pub convert: ConvertSettings = ConvertSettings {}
+    pub convert_page: ConvertPage = ConvertPage {}
     pub radio: RadioPage = RadioPage {}
     pub settings_open: bool = false
     pub equaliser: EqualiserSettings = EqualiserSettings {}
@@ -314,7 +318,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
 pub fn Player.pace(p: Player) -> i64 {
     if (p.tab is .Lyrics) && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
-    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
+    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
 }
 
 /// Fits the list to `height` points, keeping its place.
@@ -1034,6 +1038,7 @@ priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
 pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Tick => {
+            p.show_example()
             p.update_gains(mut out)
             p.follow_autos(fycore.date.now_ms(), mut out)
             if p.tab is .Lyrics { let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
@@ -1092,11 +1097,13 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.Watch { on: p.watching })
         }
         .Auto(m) => p.update_auto(m, mut out)
+        .Convert(m) => p.update_convert(m)
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
+            p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
             p.gain_open = false
@@ -1104,6 +1111,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.update_folders(m, mut jobs)
         }
         .Gain(m) => {
+            p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
             p.auto_page.open = false
