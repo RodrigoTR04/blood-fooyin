@@ -246,7 +246,7 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         button(mut v, p.look, "settings", "Settings", style, .Setting(.Open))
         if list {
             button(mut v, p.look, "rename", "Rename", style, .RenamePlaylist)
-            button(mut v, p.look, "delete", "Delete playlist", ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .DeletePlaylist)
+            button(mut v, p.look, "delete", if p.is_deleting() { "Really delete?" } else { "Delete playlist" }, ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .DeletePlaylist)
         }
     }
 }
@@ -306,6 +306,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.tools || empty { draw_tools(p, mut v, field) }
     if p.equaliser_open {
         draw_equaliser(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.list_page.page_open {
+        draw_lists_page(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }

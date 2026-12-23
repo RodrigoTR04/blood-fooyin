@@ -1,0 +1,97 @@
+/// The page about playlists and their files.
+namespace fooyin
+
+pub enum ListMsg {
+    Open
+    Close
+    AskFirst
+    NoDuplicates
+    Rules(fylibrary.ListRules)
+}
+
+pub struct ListSettings {
+    pub page_open: bool = false
+    pub rules: fylibrary.ListRules = fylibrary.ListRules {}
+    /// Whether deleting a playlist with something in it takes two presses.
+    pub ask_first: bool = true
+    /// Whether opened files are left out that the playlist has already.
+    pub no_duplicates: bool = false
+    /// The playlist that deleting was pressed once for.
+    priv deleting: u64 = 0
+}
+
+pub fn Player.update_lists(mut p: Player, msg: ListMsg, mut jobs: Vec<fylibrary.Job>) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.list_page.page_open = true
+        }
+        .Close => { p.list_page.page_open = false }
+        .AskFirst => { p.list_page.ask_first = !p.list_page.ask_first }
+        .NoDuplicates => { p.list_page.no_duplicates = !p.list_page.no_duplicates }
+        .Rules(rules) => {
+            p.list_page.rules = rules.clone()
+            jobs.push(.UseLists { rules: rules.clone() })
+        }
+    }
+}
+
+/// Whether pressing the button again deletes the playlist that's shown.
+pub fn Player.is_deleting(p: Player) -> bool {
+    let at = tab_list(p)
+    if at is .Some(n) { p.list_page.deleting == p.lists[n].id } else { false }
+}
+
+/// Whether to go ahead with deleting a playlist. If not, it's noted for the next press.
+fn Player.may_delete(mut p: Player, at: u64) -> bool {
+    let id = p.lists[at].id
+    let sure = !p.list_page.ask_first || p.lists[at].entries.is_empty() || p.list_page.deleting == id
+    p.list_page.deleting = if sure { 0 } else { id }
+    sure
+}
+
+/// The ones of `tracks` that aren't in the playlist at `at` yet, each only once.
+fn Player.new_ones(p: Player, at: u64, tracks: Vec<fycore.Track>) -> Vec<fycore.Track> {
+    if !p.list_page.no_duplicates { return tracks.clone() }
+    let seen: Set<str> = Set.new()
+    for e in p.lists[at].entries { let _ = seen.insert(e.track.key()) }
+    let out: Vec<fycore.Track> = []
+    for t in tracks { if seen.insert(t.key()) { out.push(t.clone()) } }
+    out
+}
+
+priv fn with_rules(r: fylibrary.ListRules) -> Msg { Msg.Lists(.Rules(r.clone())) }
+
+priv fn list_choices(p: Player) -> Vec<Choice> {
+    let r = p.list_page.rules
+    [
+        Choice { key: "ask-first", title: "Ask before deleting a playlist", about: "If there's something in it.", on: p.list_page.ask_first, msg: .Lists(.AskFirst) }
+        Choice { key: "no-duplicates", title: "Leave out what a playlist has already", about: "When files are opened into it.", on: p.list_page.no_duplicates, msg: .Lists(.NoDuplicates) }
+        Choice { key: "missing", title: "Keep entries whose files aren't there", about: "Such as those on a drive that isn't connected, when a playlist file is opened.", on: r.keep_missing, msg: with_rules(fylibrary.ListRules { keep_missing: !r.keep_missing, ..r.clone() }) }
+        Choice { key: "plays", title: "Play what's opened from another program", about: "Such as a file manager. Otherwise it's only put in a playlist.", on: r.plays, msg: with_rules(fylibrary.ListRules { plays: !r.plays, ..r.clone() }) }
+        Choice { key: "whole-folder", title: "Open the rest of its folder too", about: "When a music file is opened from another program.", on: r.whole_folder, msg: with_rules(fylibrary.ListRules { whole_folder: !r.whole_folder, ..r.clone() }) }
+        Choice { key: "titles", title: "Write titles and lengths in playlist files", about: "Not only where each track is.", on: r.titles, msg: with_rules(fylibrary.ListRules { titles: !r.titles, ..r.clone() }) }
+    ]
+}
+
+priv const PATH_KINDS: [fycore.playlist.PathKind; 3] = [.Short, .Whole, .Relative]
+priv fn path_words() -> Vec<str> { ["Short below the file", "Always whole", "Always from the file"] }
+
+pub fn draw_lists_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
+    v.row("lists-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", "Playlists", strong)
+        v.space()
+        button(mut v, p.look, "close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Lists(.Close))
+    }
+    v.scroll("lists-page", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        for c in list_choices(p) { draw_choice(p, mut v, c, width) }
+        let r = p.list_page.rules
+        let now: Option<u64> = .None
+        for i in 0..PATH_KINDS.len() { if PATH_KINDS[i] == r.paths { now = .Some(i) } }
+        v.text("paths-title", "Paths in files that are saved", plain)
+        draw_choices(mut v, p.look, "paths", path_words(), now) { i => Msg.Lists(.Rules(fylibrary.ListRules { paths: PATH_KINDS[i], ..r.clone() })) }
+        draw_mirror(p, mut v, width, field)
+    }
+}

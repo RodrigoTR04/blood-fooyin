@@ -1,0 +1,34 @@
+namespace fylibrary
+
+test "opening goes by the rules for playlists" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let at = std.sys.Fs.resolve(dir.path())?
+        let db = std.path.join(at, "library.db")
+        let music = std.path.join(at, "music")
+        std.sys.Fs.make_dir_all(music)?
+        for name in ["10.flac", "2.flac", "1.flac"] { std.sys.Fs.write("$music/$name", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)? }
+        std.sys.write_text("$music/cover.txt", "x")?
+        std.sys.write_text("$at/list.m3u8", "#EXTM3U\n#EXTINF:5,Someone - Gone\nmusic/gone.flac\nmusic/1.flac\n")?
+
+        let usual = events(db, [.Open { path: "$music/2.flac", outside: true }, .Open { path: "$music/2.flac" }, .Open { path: "$at/list.m3u8" }])
+        assert shown(usual) == "[2.flac] plays 0, [2.flac] waits 0, list[1.flac] waits 0"
+        let rules = ListRules { keep_missing: true, whole_folder: true, plays: false, paths: .Relative, titles: false }
+        let other = events(db, [.UseLists { rules }, .Open { path: "$music/2.flac", outside: true }, .Open { path: "$music/2.flac" }, .Open { path: "$at/list.m3u8" }])
+        assert shown(other) == "music[1.flac 2.flac 10.flac] waits 1, [2.flac] waits 0, list[gone.flac 1.flac] waits 0"
+        // They're still there the next time.
+        let tracks: Vec<fycore.Track> = [fycore.Track { path: "$music/1.flac" }]
+        std.sys.Fs.make_dir_all("$at/lists")?
+        let _ = events(db, [.Export { path: "$at/lists/a.m3u8", tracks }])
+        assert decode_text(std.sys.Fs.read("$at/lists/a.m3u8")?) == "../music/1.flac\n"
+    }
+}
+
+priv fn shown(all: Vec<Found>) -> str {
+    let out: Vec<str> = []
+    for e in all {
+        if e is .Opened { name, tracks, plays, at } { out.push("$name[${std.text.join([fycore.archive.last_name(t.path) for t in tracks], " ")}] ${if plays { "plays" } else { "waits" }} $at") }
+    }
+    std.text.join(out, ", ")
+}

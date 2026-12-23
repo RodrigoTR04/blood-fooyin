@@ -150,6 +150,10 @@ test "written playlists read back the same" {
     let m3u = write_m3u(tracks, "/m")
     assert m3u.contains("\nin/a.flac\n")
     assert show_entries(read_m3u(m3u, "/m")) == "/m/in/a.flac|X|One|61000\n/other/b.flac|Y|Two|2000"
+    let paths = [t.path.clone() for t in tracks]
+    assert show_entries(read_m3u(write_m3u(tracks, "/m/x/y", .Relative), "/m/x/y")).starts_with("${paths[0]}|X|One")
+    assert write_m3u(tracks, "/m/x", .Relative, false) == "../in/a.flac\n../../other/b.flac\n" && write_m3u(tracks, "/m", .Whole, false) == "/m/in/a.flac\n/other/b.flac\n"
+    assert relative_path("/m/a.flac", "/m") == "a.flac" && relative_path("/a.flac", "/") == "a.flac" && relative_path("/m", "/m") == "../m"
     assert show_entries(read_pls(write_pls(tracks, "/m"), "/m")) == "/m/in/a.flac||One|61000\n/other/b.flac||Two|2000"
 }
 

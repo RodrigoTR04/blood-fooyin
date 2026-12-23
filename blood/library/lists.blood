@@ -1,0 +1,58 @@
+/// How playlist files are read and written, and what opening files does.
+namespace fylibrary
+
+@derive(Eq)
+pub struct ListRules {
+    pub paths: fycore.playlist.PathKind = .Short
+    /// Whether files say what each track is called and how long it is.
+    pub titles: bool = true
+    /// Whether entries stay whose files aren't there.
+    pub keep_missing: bool = false
+    /// Whether what another program opens starts playing, and whether a file from there brings its whole folder.
+    pub plays: bool = true
+    pub whole_folder: bool = false
+}
+
+/// The rules on one line, and back.
+pub fn ListRules.text(r: ListRules) -> str {
+    "${r.paths.name()} ${std.text.join([if on { "1" } else { "0" } for on in [r.titles, r.keep_missing, r.plays, r.whole_folder]], " ")}"
+}
+
+pub fn read_list_rules(text: str) -> ListRules {
+    let a = text.split(" ")
+    if a.len() != 5 { return ListRules {} }
+    ListRules { paths: fycore.playlist.path_kind(a[0]), titles: a[1] == "1", keep_missing: a[2] == "1", plays: a[3] == "1", whole_folder: a[4] == "1" }
+}
+
+/// Every music file and CUE sheet right in a folder, in the order of their names.
+priv fn music_beside(path: str) -> Vec<str> needs { std.sys.Fs } {
+    let folder = folder_of(path)
+    let out: Vec<str> = []
+    for e in (try std.sys.Fs.list(folder)).ok() ?? [] {
+        if !(e.kind is .Dir) && (is_music(e.name) || is_sheet(e.name)) { out.push(std.path.join(folder, e.name)) }
+    }
+    out.sort_by { a, b => fycore.text.compare_keys(fycore.text.sort_key(a), fycore.text.sort_key(b)) }
+    out
+}
+
+/// The tracks in the folder of the file at `path`. A file that a sheet there is about only comes as the sheet's tracks.
+priv fn tracks_beside(x: Index, path: str) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let files = music_beside(path)
+    let sheets: Map<str, Vec<fycore.Track>> = Map.new()
+    let covered: Set<str> = Set.new()
+    for file in files {
+        if !is_sheet(file) { continue }
+        let tracks = read_sheet(x, file, 0)
+        for t in tracks { let _ = covered.insert(t.path.clone()) }
+        sheets.insert(file.clone(), tracks)
+    }
+    let out: Vec<fycore.Track> = []
+    for file in files {
+        if sheets.lookup(file) is .Some(tracks) {
+            for t in tracks { out.push(t.clone()) }
+        } else if !covered.contains(file) {
+            for t in read_whole(x, file, 0) { out.push(t.clone()) }
+        }
+    }
+    out
+}

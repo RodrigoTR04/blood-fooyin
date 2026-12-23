@@ -39,7 +39,7 @@ priv fn at_home(o: fylibrary.Organising, home: str) -> fylibrary.Organising {
 
 priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     match move job {
-        .Open { path } => .Open { path: full_path(path, home) }
+        .Open { path, outside } => .Open { path: full_path(path, home), outside }
         .Export { path, tracks } => .Export { path: full_path(path, home), tracks }
         .WriteTags { edits, style } => {
             let out: Vec<fylibrary.TagEdit> = []
@@ -664,7 +664,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
             let found_path: Option<str> = if fycore.playlist.is_remote(arg) { .Some(arg.clone()) } else { (try std.sys.Fs.resolve(arg)).ok() }
-            if found_path is .Some(path) { let _ = jobs.send(.Open { path }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
+            if found_path is .Some(path) { let _ = jobs.send(.Open { path, outside: true }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
         }
         scope {
             let engine = fork { fyaudio.run(commands, st, news, heard) }

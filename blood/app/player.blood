@@ -98,6 +98,7 @@ pub enum Msg {
     Gram(GramMsg)
     Meters(MeterMsg)
     Mirror(MirrorMsg)
+    Lists(ListMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -347,6 +348,7 @@ pub struct Player {
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
     pub habits: Habits = Habits {}
+    pub list_page: ListSettings = ListSettings {}
     pub mirroring: Mirroring = Mirroring {}
     /// What was selected to come next.
     pub wished: Option<Place> = .None
@@ -526,6 +528,7 @@ priv fn open_tab(mut p: Player, tab: Tab) {
     p.tab = tab
     p.selected = Set.new()
     p.cursor = .None
+    p.list_page.deleting = 0
     p.sorted_by = .None
     refresh(mut p)
     let _ = p.view.scroll_to(0)
@@ -1092,7 +1095,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if p.page.types == p.left_types { p.page.types = types.clone() }
                 p.left_types = types.clone()
             }
-            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs, rating_read } => {
+            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs, rating_read, lists } => {
+                p.list_page.rules = lists.clone()
                 p.rating_read = rating_read.clone()
                 p.rating_tag = rating_read.tag.clone()
                 p.cue_rules = cue_rules.clone()
@@ -1126,7 +1130,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if std.mem.take(mut p.wanted_list) is .Some(n) { if n < p.lists.len() { open_tab(mut p, .List { id: p.lists[n].id }) } }
                 if move std.mem.take(mut p.wanted_play) is .Some(r) { p.go_on(r, mut out) }
             }
-            .Opened { name, tracks: opened } => {
+            .Opened { name, tracks: opened, plays, at: first } => {
                 // A list of stations goes with the user's while those are shown.
                 if p.tab is .Radio { if p.radio.take_in(opened) is .Some(message) {
                     p.message = message
@@ -1134,15 +1138,30 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     continue
                 } }
                 p.unsaved = true
+                let into: u64 = 0
                 if name.is_empty() {
                     // A single file goes in the playlist that's open, or in a new one from the library.
                     let open = if p.tab is .List { id } { if p.is_fixed(id) { LIBRARY } else { id } } else { LIBRARY }
                     let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
-                    if p.list_at(id) is .Some(at) { p.lists[at].append(opened) }
+                    if p.list_at(id) is .Some(at) {
+                        let new = p.new_ones(at, opened)
+                        p.lists[at].append(new)
+                    }
                     open_tab(mut p, .List { id })
+                    into = id
                 } else {
                     let id = add_list(mut p, name, opened)
                     open_tab(mut p, .List { id })
+                    into = id
+                }
+                if plays && first < opened.len() {
+                    // The last one, since it's added at the end, unless it was there already.
+                    let entry: Option<u64> = .None
+                    if p.list_at(into) is .Some(at) {
+                        let entries = p.lists[at].entries
+                        for i in 0..entries.len() { if entries[i].track.key() == opened[first].key() && (name.is_empty() || i == first) { entry = .Some(entries[i].id) } }
+                    }
+                    if entry is .Some(e) { start(mut p, .Entry { list: into, entry: e }, mut out) }
                 }
             }
             .Report { days, report, year, first_year, before } => {
@@ -1416,6 +1435,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Setting(m) => p.update_settings(m, mut out)
         .Meters(m) => p.update_meters(m)
         .Mirror(m) => p.update_mirror(m)
+        .Lists(m) => p.update_lists(m, mut jobs)
         .Gram(m) => p.update_gram(m)
         .Spectrum(m) => p.update_spectrum(m)
         .RatingTag(text) => { p.rating_tag = text.clone() }
@@ -1437,6 +1457,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.equaliser_open = false
             p.settings_open = false
             p.playback_open = false
+            p.list_page.page_open = false
             p.gain_open = false
             p.songs_open = false
             p.visual.page_open = false
@@ -1455,6 +1476,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.equaliser_open = false
             p.settings_open = false
             p.playback_open = false
+            p.list_page.page_open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }
@@ -1684,7 +1706,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .DeletePlaylist => {
             if tab_list(p) is .Some(at) {
-                if p.has_playlist() {
+                if p.has_playlist() && p.may_delete(at) {
                     let was_playing = p.lists[at].id == p.active && !(p.playing is .None)
                     let _ = p.lists.remove(at) ?? fycore.playlist.Playlist.new(LIBRARY, "")
                     if p.list_at(p.active) is .None { p.active = LIBRARY }

@@ -5,21 +5,21 @@ namespace fylibrary
 pub struct Mirror {
     /// Where they go. Nothing is done without one.
     pub folder: str = ""
-    /// Whether they're PLS files and not M3U8, and have the whole path of each file even if it's below them.
+    /// Whether they're PLS files and not M3U8, and how the paths in them are.
     pub pls: bool = false
-    pub whole_paths: bool = false
+    pub paths: fycore.playlist.PathKind = .Short
     /// The folder with the user's data, which has the trash.
     pub data: str = ""
 }
 
 /// The settings on one line, and back. `data` isn't one.
-pub fn Mirror.text(m: Mirror) -> str { "${if m.pls { "pls" } else { "m3u8" }} ${if m.whole_paths { "whole" } else { "short" }} ${m.folder}" }
+pub fn Mirror.text(m: Mirror) -> str { "${if m.pls { "pls" } else { "m3u8" }} ${m.paths.name()} ${m.folder}" }
 
 pub fn read_mirror(text: str) -> Mirror {
     let a = text.split(" ")
     if a.len() < 3 { return Mirror {} }
     let start = a[0].len() + a[1].len() + 2
-    Mirror { pls: a[0] == "pls", whole_paths: a[1] == "whole", folder: text[start..].clone() }
+    Mirror { pls: a[0] == "pls", paths: fycore.playlist.path_kind(a[1]), folder: text[start..].clone() }
 }
 
 /// What the file of a playlist is called, without what tells its type.
@@ -77,8 +77,7 @@ priv fn mirror_playlists(mut store: Store, x: Index, m: Mirror, found: std.sync.
             ready = true
         }
         let tracks = tracks_at(x, p.paths, by_path)
-        let from = if m.whole_paths { "\u{0}" } else { m.folder.clone() }
-        let bytes = std.bytes.of_str(if m.pls { fycore.playlist.write_pls(tracks, from) } else { fycore.playlist.write_m3u(tracks, from) })
+        let bytes = std.bytes.of_str(if m.pls { fycore.playlist.write_pls(tracks, m.folder, m.paths, x.list_rules.titles) } else { fycore.playlist.write_m3u(tracks, m.folder, m.paths, x.list_rules.titles) })
         if there && known is .None {
             if (try std.sys.Fs.read(path)).ok() != .Some(bytes.clone()) {
                 problem = "$path is there already and isn't from here, so it's left as it is"
