@@ -137,14 +137,19 @@ pub fn Editor.new(tracks: Vec<fycore.Track>) -> Editor {
 }
 
 /// Offers another tag. Says what's wrong if it can't be.
-pub fn Editor.add_field(mut e: Editor) -> str {
-    let name = fycore.text.upper(fycore.text.trimmed(e.new_name))
+pub fn tag_name_problem(name: str) -> str {
     if name.is_empty() { return "Type the name of the tag to add" }
     for i in 0..name.len() {
         let c = name.byte(i)
         if c < 0x20 || c > 0x7d || c == '=' { return "The names of tags are only letters, numbers and simple signs" }
     }
-    if is_rating(name) { return "Use the stars for ratings" }
+    if is_rating(name) { "Use the stars for ratings" } else { "" }
+}
+
+pub fn Editor.add_field(mut e: Editor) -> str {
+    let name = fycore.text.upper(fycore.text.trimmed(e.new_name))
+    let problem = tag_name_problem(name)
+    if !problem.is_empty() { return problem }
     for f in e.fields { if f.name == name { return "$name is already here" } }
     e.fields.push(Field { name: name.clone(), label: name })
     e.new_name = ""

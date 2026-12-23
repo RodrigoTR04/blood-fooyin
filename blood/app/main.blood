@@ -159,6 +159,56 @@ priv fn open_page(url: str) needs { std.sys.Process } {
     let _: Option<std.sys.Output> = try std.sys.Process.run(c)
 }
 
+/// Where a program is, if there is one with that name.
+priv fn find_program(name: str, folders: str) -> bool needs { std.sys.Fs } {
+    if name.contains("/") { return (try std.sys.Fs.exists(name)).ok() ?? false }
+    for dir in folders.split(":") { if !dir.is_empty() && ((try std.sys.Fs.exists(std.path.join(dir, name))).ok() ?? false) { return true } }
+    false
+}
+
+/// Whether it's an address of any kind, such as `https:` or `spotify:`.
+pub fn has_scheme(text: str) -> bool {
+    let .Some(colon) = (try text.find(":")).ok() else { return false }
+    if colon < 2 { return false }
+    for c in text[..colon].clone().chars() { if !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9') && c != '+' && c != '-' && c != '.' { return false } }
+    let first = text.byte(0)
+    first >= 65 && (first <= 90 || first >= 97)
+}
+
+/// Opens what the user's services came to: a file or address with the desktop's program for it, or else a program of its own.
+/// Gives what's wrong, or nothing.
+priv fn launch(command: str, folders: str) -> str needs { std.sys.Fs, std.sys.Process } {
+    let parts = split_command(command)
+    if parts.is_empty() { return "" }
+    for one in [command.clone(), if parts.len() == 1 { parts[0].clone() } else { "" }] {
+        if one.starts_with("/") && ((try std.sys.Fs.exists(one)).ok() ?? false) {
+            open_page(one)
+            return ""
+        }
+    }
+    if parts.len() == 1 && has_scheme(parts[0]) {
+        open_page(parts[0])
+        return ""
+    }
+    if !find_program(parts[0], folders) { return "There's no program ${parts[0]}" }
+    // This lets it go on by itself, also after the player closes.
+    let c = std.sys.command("setsid")
+    std.sys.arg(mut c, "--fork")
+    for part in parts { std.sys.arg(mut c, part) }
+    c.stdout = .Null
+    c.stderr = .Null
+    c.timeout_ns = 10_000_000_000
+    let done: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if done is .None { "${parts[0]} can't be started" } else { "" }
+}
+
+priv fn run_launches(commands: std.sync.Channel<str>, said: std.sync.Channel<str>, folders: str) needs { std.sys.Fs, std.sys.Process } {
+    while move (try commands.recv()).ok() is .Some(command) {
+        let problem = launch(command, folders)
+        if !problem.is_empty() { let _ = said.send(problem) }
+    }
+}
+
 /// Which devices the sound server has.
 priv fn find_devices() -> Vec<Device> needs { std.sys.Process } {
     let c = std.sys.command("pactl")
@@ -424,6 +474,8 @@ priv fn show(
     spectra_turn: Atomic<u64>,
     scrobbles: std.sync.Channel<fyonline.ScrobbleJob>,
     scrobbler_said: std.sync.Channel<fyonline.ScrobbleFound>,
+    launches: std.sync.Channel<str>,
+    launch_said: std.sync.Channel<str>,
 ) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
@@ -563,6 +615,12 @@ priv fn show(
         show_thumbs(mut r, mut p, thumbs, thumbs_found, icons)
         for job in move std.mem.take(mut p.scrobble.to_do) { let _ = scrobbles.send(move job) }
         let said: Vec<fyonline.ScrobbleFound> = []
+        for command in move std.mem.take(mut p.quick.to_run) { let _ = launches.send(command) }
+        let problems: Vec<str> = []
+        if launch_said.drain(mut problems) > 0 {
+            p.message = problems[0].clone()
+            r.invalidate(.Main)
+        }
         if scrobbler_said.drain(mut said) > 0 {
             p.scrobbler_said(said)
             for job in move std.mem.take(mut p.learned) { let _ = jobs.send(move job) }
@@ -636,6 +694,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let scrobbles = std.sync.Channel.new<fyonline.ScrobbleJob>(0)
         let scrobbler_says = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
         let scrobbler_said = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
+        let launches = std.sync.Channel.new<str>(0)
+        // Where programs are.
+        let programs = std.sys.Env.var("PATH") ?? ""
+        let launch_said = std.sync.Channel.new<str>(0)
         let scrobbling = Atomic.new<u64>(0)
         let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
         let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
@@ -689,6 +751,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
             let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
+            let launcher = fork { run_launches(launches, launch_said, programs) }
             let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
             let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
             let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
@@ -698,7 +761,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said, launches, launch_said)
+            launches.close()
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -736,6 +800,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             comparisons.join_ok()
             shapes.join_ok()
             spectrograms.join_ok()
+            launcher.join_ok()
             desktop.join_ok()
             discord.join_ok()
             icon.join_ok()
@@ -781,6 +846,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move scrobbles)
         std.sync.Channel.release(move scrobbler_says)
         std.sync.Channel.release(move scrobbler_said)
+        std.sync.Channel.release(move launches)
+        std.sync.Channel.release(move launch_said)
         std.sync.Channel.release(move waves_found)
         std.sync.Channel.release(move lyrics)
         std.sync.Channel.release(move lyrics_found)
