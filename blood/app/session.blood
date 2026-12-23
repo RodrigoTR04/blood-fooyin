@@ -32,6 +32,7 @@ pub struct Session {
     pub keys: Vec<str> = usual_keys()
     pub equaliser: EqualiserSettings = EqualiserSettings {}
     pub convert: ConvertSettings = ConvertSettings {}
+    pub scrobble: ScrobbleSettings = ScrobbleSettings {}
     pub sound: SoundSettings = SoundSettings {}
     pub look: LookSettings = LookSettings {}
     pub presets: Vec<Preset> = []
@@ -67,7 +68,7 @@ pub fn Session.text(s: Session) -> str {
     if s.true_peak { options.push("true-peak") }
     if !s.albums { options.push("no-albums") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -105,6 +106,7 @@ pub fn read_session(text: str) -> Session {
             "equaliser" => { s.equaliser = read_equaliser(value) }
             // Tabs at its end count.
             "convert" => { s.convert = read_convert(line[equals + 1..].clone()) }
+            "scrobble" => { s.scrobble = read_scrobble(line[equals + 1..].clone()) }
             "filters" => {
                 s.filtering = value.starts_with("open ")
                 if (try value.find(" ")).ok() is .Some(space) { s.filters = value[space + 1..].clone() }
@@ -151,7 +153,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, keys: p.keys.chords.clone(), presets: p.presets.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, keys: p.keys.chords.clone(), presets: p.presets.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -178,6 +180,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.browse.typed = s.tree.clone()
     p.equaliser = s.equaliser.clone()
     p.convert = s.convert.clone()
+    p.scrobble.settings = s.scrobble.clone()
     p.sound = s.sound.clone()
     p.wanted_look = s.look.clone()
     p.look = s.look.look()

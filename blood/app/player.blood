@@ -705,6 +705,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     // The engine can still tell the old position for a moment after a jump, so what's skipped shows up late.
     if h.position_ms > p.tracker.position_ms + elapsed + 1000 { p.tracker.seek(h.position_ms) }
     p.tell_playing(h.at)
+    p.follow_station(h.at)
     if !p.tracker.heard(h.position_ms) { return }
     // There's no telling what was heard on the radio.
     if p.playing is .Some(play) { if is_remote(play.track) { return } }
@@ -757,7 +758,7 @@ pub fn Player.rated_tracks(p: Player) -> Vec<fycore.Track> {
 }
 
 /// Changes the rating, in half stars, or whether the tracks are loved.
-priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) {
+priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let changed: Map<str, fycore.Stats> = Map.new()
     let hashes: Vec<str> = []
     let edits: Vec<fylibrary.TagEdit> = []
@@ -779,7 +780,11 @@ priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jo
     }
     if hashes.is_empty() { return }
     if half_stars is .Some(n) { jobs.push(.Rate { hashes: hashes.clone(), rating: n.to_f64() / 10.0 }) }
-    if loved is .Some(l) { jobs.push(.Love { hashes, loved: l }) }
+    if loved is .Some(l) {
+        jobs.push(.Love { hashes, loved: l })
+        let tracks = p.rated_tracks()
+        p.tell_loved(tracks, l)
+    }
     p.hold_edits(edits)
     show_stats(mut p, changed)
 }

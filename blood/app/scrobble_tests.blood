@@ -5,6 +5,7 @@ priv fn done(mut p: Player) -> str {
         .Use { accounts } => "use ${accounts.len()}"
         .Playing { scrobble } => "playing ${scrobble.title}"
         .Heard { scrobble } => "heard ${scrobble.title} ${scrobble.at}"
+        .Love { love } => "love ${love.title} ${love.loved}"
         .Login { service } => "login $service"
         .Finish { service } => "finish $service"
         .Check { account } => "check ${account.key} ${account.url}"
@@ -15,19 +16,19 @@ test "what's played is told once someone wants to know" {
     let p = with_songs()
     for e in mut p.lists[0].entries { e.track.duration_ms = 100_000 }
     let _ = doing(mut p, .PlayAt(0))
-    p.tell_playing(5_000)
-    p.tell_heard()
+    provide { std.sys.Clock.Fixed } { p.tell_playing(5_000) }
+    provide { std.sys.Clock.Fixed } { p.tell_heard() }
     assert done(mut p) == ""
     p.scrobbler_said([.Accounts { accounts: [fyonline.Account { service: "listenbrainz", user: "me", key: "k" }], waiting: 0 }])
     let title = playing_title(p)
     let _ = doing(mut p, .Next)
-    p.tell_playing(9_000)
-    p.tell_playing(9_500)
-    p.tell_heard()
+    provide { std.sys.Clock.Fixed } { p.tell_playing(9_000) }
+    provide { std.sys.Clock.Fixed } { p.tell_playing(9_500) }
+    provide { std.sys.Clock.Fixed } { p.tell_heard() }
     let next = playing_title(p)
     assert title != next && done(mut p) == "playing $next, heard $next 9"
     let _ = doing(mut p, .Scrobble(.Toggle("listenbrainz")))
-    p.tell_heard()
+    provide { std.sys.Clock.Fixed } { p.tell_heard() }
     assert done(mut p) == "use 1"
 }
 
@@ -49,4 +50,72 @@ test "logging in and tokens" {
     assert done(mut p) == "check abc https://x.example"
     let _ = doing(mut p, .Scrobble(.Logout("lastfm")))
     assert done(mut p) == "use 0" && p.scrobble.accounts.is_empty()
+}
+
+/// Someone who's logged in everywhere.
+priv fn known(mut p: Player) {
+    p.scrobbler_said([.Accounts { accounts: [fyonline.Account { service: "listenbrainz", user: "me", key: "k" }], waiting: 0 }])
+}
+
+test "songs on the radio are told once they were heard" {
+    let p = with_songs()
+    known(mut p)
+    let song = fycore.Track { path: "http://radio.example/", title: "One", artists: ["A"], album: "Station" }
+    p.playing = .Some(Play { serial: 7, track: song, place: .Station { entry: 0 } })
+    p.scrobble.settings.radio = 2
+    p.tracker = fycore.history.Tracker.start(0)
+    provide { std.sys.Clock.Fixed } {
+        p.follow_station(10_000)
+        p.follow_station(20_000)
+        p.tracker.listened_ms = 29_000
+        p.follow_station(30_000)
+        assert done(mut p) == "playing One"
+        p.tracker.listened_ms = 30_000
+        p.follow_station(40_000)
+        p.follow_station(41_000)
+        assert done(mut p) == "heard One 10"
+        if move std.mem.take(mut p.playing) is .Some(play) {
+            play.track.title = "Two"
+            p.playing = .Some(move play)
+        }
+        p.scrobble.settings.now = false
+        p.tracker.listened_ms = 50_000
+        p.follow_station(60_000)
+        p.tracker.listened_ms = 80_000
+        p.follow_station(90_000)
+        assert done(mut p) == "heard Two 60"
+    }
+}
+
+test "loves, what's left out and other fields" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { e.track.duration_ms = 100_000 }
+    known(mut p)
+    let _ = doing(mut p, .PlayAt(0))
+    let title = playing_title(p)
+    p.scrobble.settings.title = "%title%!"
+    p.scrobble.settings.loves = true
+    provide { std.sys.Clock.Fixed } {
+        p.tell_heard()
+        assert done(mut p) == "heard $title! 0"
+        let t = fycore.Track { path: "/x", title: "X", artists: ["Y"] }
+        p.tell_loved([t.clone(), fycore.Track { path: "/x", title: "No artist" }], true)
+        assert done(mut p) == "love X! true"
+        p.scrobble.settings.left_out = "title:$title"
+        p.tell_heard()
+        assert done(mut p) == ""
+        p.scrobble.settings.left_out = "title:other"
+        p.tell_heard()
+        assert done(mut p) == "heard $title! 0"
+    }
+    let s = ScrobbleSettings { now: false, loves: true, radio: 2, left_out: "a:b", title: "%x%" }
+    assert read_scrobble(s.text()).text() == s.text() && !read_scrobble(s.text()).now && read_scrobble("junk").now
+}
+
+test "the example for leaving tracks out works" {
+    provide { std.sys.Clock.Fixed } {
+        let q = fycore.script.Query.parse("genre:audiobook OR %path% HAS podcasts")
+        let cx = fycore.script.Context {}
+        assert q.matches(fycore.Track { path: "/a", genres: ["Audiobook"] }, cx) && q.matches(fycore.Track { path: "/podcasts/a" }, cx) && !q.matches(fycore.Track { path: "/a", genres: ["Rock"] }, cx)
+    }
 }

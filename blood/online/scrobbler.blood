@@ -7,6 +7,7 @@ priv struct Waiting {
     service: str
     user: str
     items: Vec<Scrobble> = []
+    loves: Vec<Love> = []
 }
 
 @derive(std.Json)
@@ -20,6 +21,8 @@ pub enum ScrobbleJob {
     Use { accounts: Vec<Account> }
     Playing { scrobble: Scrobble }
     Heard { scrobble: Scrobble }
+    /// A track is loved or not any more.
+    Love { love: Love }
     /// Opens the page of a service where the user can allow the player in, and later sees whether they did.
     Login { service: str }
     Finish { service: str }
@@ -73,8 +76,38 @@ priv fn waiting_of(mut k: Kept, a: Account) -> u64 {
 
 priv fn tell(k: Kept, found: std.sync.Channel<ScrobbleFound>) {
     let waiting: u64 = 0
-    for w in k.waiting { for a in k.accounts { if a.service == w.service && a.user == w.user { waiting += w.items.len() } } }
+    for w in k.waiting { for a in k.accounts { if a.service == w.service && a.user == w.user { waiting += w.items.len() + w.loves.len() } } }
     let _ = found.send(.Accounts { accounts: k.accounts.clone(), waiting })
+}
+
+/// Keeps a love until it's sent. The last word on a track is what counts.
+priv fn keep_love(mut all: Vec<Love>, l: Love) {
+    all = [x.clone() for x in all if !(fycore.text.folded(x.artist) == fycore.text.folded(l.artist) && fycore.text.folded(x.title) == fycore.text.folded(l.title))]
+    all.push(l.clone())
+}
+
+/// The same as `send_some` for what's loved, one at a time.
+priv fn send_one_love(mut k: Kept, mut h: Health, at: u64, now: i64) -> bool needs { http.Client } {
+    let a = k.accounts[at].clone()
+    let w = waiting_of(mut k, a)
+    if k.waiting[w].loves.is_empty() || !a.on || a.key.is_empty() || now < h.after { return false }
+    let wait: u64 = 0
+    match send_love(a, k.waiting[w].loves[0]) {
+        .Taken { .. } | .Refused { .. } => {
+            k.waiting[w].loves = [k.waiting[w].loves[i].clone() for i in 1..k.waiting[w].loves.len()]
+            h.failures = 0
+            h.after = 0
+            return true
+        }
+        .Later { wait_s, .. } => { wait = wait_s }
+        .LoggedOut => {
+            k.accounts[at].key = ""
+            return true
+        }
+    }
+    h.failures += 1
+    h.after = now + std.num.max(patience(h.failures), wait).to_i64() * 1000
+    true
 }
 
 /// Sends some of what's waiting for the account at `at`. Gives whether anything has changed.
@@ -138,7 +171,7 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
         for a in k.accounts {
             if !a.on || a.key.is_empty() { continue }
             for w in k.waiting {
-                if w.service != a.service || w.user != a.user || w.items.is_empty() { continue }
+                if w.service != a.service || w.user != a.user || (w.items.is_empty() && w.loves.is_empty()) { continue }
                 let after = if health.lookup(a.service) is .Some(h) { h.after } else { 0 }
                 next = .Some(if next is .Some(n) { std.num.min(n, after) } else { after })
             }
@@ -175,6 +208,15 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                         changed = true
                     }
                     // This is kept before anything is sent, in case that takes long.
+                    if changed { save(k, path) }
+                }
+                .Love { love } => {
+                    for a in k.accounts.clone() {
+                        if !a.on || a.user.is_empty() || !takes_loves(a.service) { continue }
+                        let w = waiting_of(mut k, a)
+                        keep_love(mut k.waiting[w].loves, love)
+                        changed = true
+                    }
                     if changed { save(k, path) }
                 }
                 .Login { service } => {
@@ -217,6 +259,7 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                 let service = k.accounts[at].service.clone()
                 let h = health.lookup(service) ?? Health {}
                 if send_some(mut k, mut h, at, fycore.date.now_ms(), found) { changed = true }
+                if send_one_love(mut k, mut h, at, fycore.date.now_ms()) { changed = true }
                 health.insert(service, h)
             }
         }

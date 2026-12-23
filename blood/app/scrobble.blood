@@ -1,6 +1,33 @@
 /// The page for scrobbling, and telling the scrobbler what's played.
 namespace fooyin
 
+/// What's told, and how.
+pub struct ScrobbleSettings {
+    /// Whether what's playing is told before enough of it was heard.
+    pub now: bool = true
+    pub loves: bool = false
+    /// 0 for nothing from the radio, 1 for what's playing, and 2 for songs that were heard too.
+    pub radio: u64 = 0
+    pub album_artist: bool = false
+    /// A search for tracks that aren't told.
+    pub left_out: str = ""
+    /// Scripts for what's sent.
+    pub title: str = "%title%"
+    pub artist: str = "%artist%"
+    pub album: str = "%album%"
+}
+
+/// The settings on one line, and back.
+pub fn ScrobbleSettings.text(s: ScrobbleSettings) -> str {
+    std.text.join(["-${if s.now { "" } else { "n" }}${if s.loves { "l" } else { "" }}${if s.album_artist { "a" } else { "" }}", "${s.radio}", s.left_out.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
+}
+
+pub fn read_scrobble(text: str) -> ScrobbleSettings {
+    let a = text.split("\t")
+    if a.len() != 6 { return ScrobbleSettings {} }
+    ScrobbleSettings { now: !a[0].contains("n"), loves: a[0].contains("l"), album_artist: a[0].contains("a"), radio: std.num.min(fycore.leading_number(a[1]), 2), left_out: a[2].clone(), title: a[3].clone(), artist: a[4].clone(), album: a[5].clone() }
+}
+
 pub struct ScrobblePage {
     pub open: bool = false
     pub accounts: Vec<fyonline.Account> = []
@@ -14,6 +41,11 @@ pub struct ScrobblePage {
     /// The play that was last told, and when it started.
     priv serial: u64 = 0
     priv started: i64 = 0
+    /// The song on the radio, how much had been heard before it started, and whether it's been told.
+    priv song: str = ""
+    priv song_from: u64 = 0
+    priv song_told: bool = false
+    pub settings: ScrobbleSettings = ScrobbleSettings {}
     /// For whoever has the thread for that.
     pub to_do: Vec<fyonline.ScrobbleJob> = []
 }
@@ -29,6 +61,14 @@ pub enum ScrobbleMsg {
     Token(str)
     Server(str)
     UseToken
+    ToggleNow
+    ToggleLoves
+    ToggleAlbumArtist
+    Radio(u64)
+    LeftOut(str)
+    TitleField(str)
+    ArtistField(str)
+    AlbumField(str)
 }
 
 priv fn account_of(p: Player, service: str) -> Option<fyonline.Account> {
@@ -42,21 +82,65 @@ priv fn is_scrobbling(p: Player) -> bool {
     false
 }
 
+/// A track as it's told, or nothing if it isn't.
+priv fn scrobble_of(p: Player, t: fycore.Track, at: i64) -> Option<fyonline.Scrobble> needs { std.sys.Clock } {
+    if !is_scrobbling(p) || !fyonline.can_scrobble(t) { return .None }
+    let s = p.scrobble.settings
+    let cx = fycore.script.Context {}
+    if !fycore.text.trimmed(s.left_out).is_empty() { if fycore.script.Query.parse(s.left_out).matches(t, cx) { return .None } }
+    let out = fyonline.Scrobble.of(t, at)
+    if s.title != "%title%" { out.title = script_text(s.title, t) }
+    if s.artist != "%artist%" { out.artist = script_text(s.artist, t) }
+    if s.album != "%album%" { out.album = script_text(s.album, t) }
+    if !s.album_artist { out.album_artist = "" }
+    if fycore.text.trimmed(out.title).is_empty() || fycore.text.trimmed(out.artist).is_empty() { return .None }
+    .Some(out)
+}
+
+priv fn script_text(script: str, t: fycore.Track) -> str needs { std.sys.Clock } { fycore.script.parse(script, .IgnoreLayout).evaluate(t, fycore.script.Context {}) }
+
+/// Follows the songs on a station, which start and end without the player doing anything. `at` is milliseconds since 1970.
+pub fn Player.follow_station(mut p: Player, at: i64) needs { std.sys.Clock } {
+    let .Some(play) = p.playing else { return }
+    if !is_remote(play.track) { return }
+    let heard = p.tracker.listened_ms
+    let song = "${play.serial} ${std.text.join(play.track.artists, ", ")}\n${play.track.title}"
+    if song != p.scrobble.song {
+        p.scrobble.song = song
+        p.scrobble.song_from = heard
+        p.scrobble.song_told = false
+        p.scrobble.started = at / 1000
+        if p.scrobble.settings.radio > 0 && p.scrobble.settings.now { if scrobble_of(p, play.track, p.scrobble.started) is .Some(s) { p.scrobble.to_do.push(.Playing { scrobble: s }) } }
+    }
+    if p.scrobble.settings.radio < 2 || p.scrobble.song_told || heard < p.scrobble.song_from + 30_000 { return }
+    p.scrobble.song_told = true
+    if scrobble_of(p, play.track, p.scrobble.started) is .Some(s) { p.scrobble.to_do.push(.Heard { scrobble: s }) }
+}
+
+/// Tells that tracks are loved or not any more.
+pub fn Player.tell_loved(mut p: Player, tracks: Vec<fycore.Track>, loved: bool) needs { std.sys.Clock } {
+    if !p.scrobble.settings.loves || !is_scrobbling(p) { return }
+    for t in tracks {
+        let s = p.scrobble.settings
+        let love = fyonline.Love { artist: script_text(s.artist, t), title: script_text(s.title, t), album: script_text(s.album, t), track_id: fyonline.Scrobble.of(t, 0).track_id, loved }
+        if !fycore.text.trimmed(love.artist).is_empty() && !fycore.text.trimmed(love.title).is_empty() { p.scrobble.to_do.push(.Love { love }) }
+    }
+}
+
 /// Notices when another track starts, `at` milliseconds since 1970.
-pub fn Player.tell_playing(mut p: Player, at: i64) {
+pub fn Player.tell_playing(mut p: Player, at: i64) needs { std.sys.Clock } {
     let .Some(play) = p.playing else { return }
     if play.serial == p.scrobble.serial { return }
     p.scrobble.serial = play.serial
     p.scrobble.started = at / 1000
-    if !is_scrobbling(p) || !fyonline.can_scrobble(play.track) { return }
-    p.scrobble.to_do.push(.Playing { scrobble: fyonline.Scrobble.of(play.track, p.scrobble.started) })
+    if is_remote(play.track) || !p.scrobble.settings.now { return }
+    if scrobble_of(p, play.track, p.scrobble.started) is .Some(s) { p.scrobble.to_do.push(.Playing { scrobble: s }) }
 }
 
 /// Tells that enough of the track that's playing was heard.
-pub fn Player.tell_heard(mut p: Player) {
+pub fn Player.tell_heard(mut p: Player) needs { std.sys.Clock } {
     let .Some(play) = p.playing else { return }
-    if !is_scrobbling(p) || !fyonline.can_scrobble(play.track) { return }
-    p.scrobble.to_do.push(.Heard { scrobble: fyonline.Scrobble.of(play.track, p.scrobble.started) })
+    if scrobble_of(p, play.track, p.scrobble.started) is .Some(s) { p.scrobble.to_do.push(.Heard { scrobble: s }) }
 }
 
 pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
@@ -79,6 +163,14 @@ pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
             p.scrobble.accounts = [a.clone() for a in p.scrobble.accounts if a.service != service]
             p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
         }
+        .ToggleNow => { p.scrobble.settings.now = !p.scrobble.settings.now }
+        .ToggleLoves => { p.scrobble.settings.loves = !p.scrobble.settings.loves }
+        .ToggleAlbumArtist => { p.scrobble.settings.album_artist = !p.scrobble.settings.album_artist }
+        .Radio(n) => { p.scrobble.settings.radio = n }
+        .LeftOut(text) => { p.scrobble.settings.left_out = text.clone() }
+        .TitleField(text) => { p.scrobble.settings.title = text.clone() }
+        .ArtistField(text) => { p.scrobble.settings.artist = text.clone() }
+        .AlbumField(text) => { p.scrobble.settings.album = text.clone() }
         .Token(text) => { p.scrobble.token = text.clone() }
         .Server(text) => { p.scrobble.server = text.clone() }
         .UseToken => {
@@ -156,6 +248,27 @@ pub fn draw_scrobble(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 }
             }
             if s.login == service { v.text_box("login-url-$service", "If no page opens, go to ${s.url}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
+        }
+        let o = s.settings
+        v.row("tell", line) { mut v =>
+            v.text_box("tell-label", "Tell them", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            for one in [("now", "What's playing", o.now, ScrobbleMsg.ToggleNow), ("loves", "What's loved", o.loves, ScrobbleMsg.ToggleLoves), ("album-artist", "Album artists", o.album_artist, ScrobbleMsg.ToggleAlbumArtist)] {
+                button(mut v, p.look, one.0, "${one.1}: ${if one.2 { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(one.3.clone()))
+            }
+        }
+        v.row("tell-radio", line) { mut v =>
+            v.text_box("radio-label", "From the radio", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            for i in 0..3 { button(mut v, p.look, "radio-$i", ["Nothing", "What's playing", "Songs that were heard"][i].clone(), ui.kit.ButtonStyle { kind: if o.radio == i { .Secondary } else { .Ghost }, size: .Sm }, .Scrobble(.Radio(i))) }
+        }
+        v.row("tell-not", line) { mut v =>
+            v.text_box("not-label", "Leave out", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("scrobble-not", "A search, such as genre:audiobook OR %path% HAS podcasts", o.left_out, field) { move text => Msg.Scrobble(.LeftOut(text)) }
+        }
+        v.row("tell-fields", line) { mut v =>
+            v.text_box("fields-label", "What to send", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("scrobble-title", "Title", o.title, field) { move text => Msg.Scrobble(.TitleField(text)) }
+            v.field("scrobble-artist", "Artist", o.artist, field) { move text => Msg.Scrobble(.ArtistField(text)) }
+            v.field("scrobble-album", "Album", o.album, field) { move text => Msg.Scrobble(.AlbumField(text)) }
         }
         if s.waiting > 0 { v.text("waiting", "${if s.waiting == 1 { "1 track is" } else { "${s.waiting} tracks are" }} waiting to be sent.", muted) }
     }

@@ -32,9 +32,23 @@ pub struct Scrobble {
     pub doubted: bool = false
 }
 
+/// That a track is loved, or isn't any more.
+@derive(std.Json, Eq)
+pub struct Love {
+    pub artist: str
+    pub title: str
+    pub album: str = ""
+    pub track_id: str = ""
+    pub loved: bool
+}
+
+/// Whether the player tells a service what's loved, as in the C++ version.
+pub fn takes_loves(service: str) -> bool { service != "lastfm" }
+
 /// Whether the services take a track: one of at least half a minute whose artist and title are known.
 pub fn can_scrobble(t: fycore.Track) -> bool {
-    !fycore.playlist.is_remote(t.path) && !t.artists.is_empty() && !fycore.text.trimmed(t.title).is_empty() && t.duration_ms >= 30_000
+    // How long a song on the radio is isn't known.
+    !t.artists.is_empty() && !fycore.text.trimmed(t.title).is_empty() && (t.duration_ms >= 30_000 || (fycore.playlist.is_remote(t.path) && t.duration_ms == 0))
 }
 
 priv fn first_of(all: Vec<str>) -> str { if all.is_empty() { "" } else { all[0].clone() } }
@@ -110,6 +124,7 @@ pub fn fm_fields(key: str, all: Vec<Scrobble>) -> Vec<(str, str)> {
         if !s.track_id.is_empty() { out.push(("mbid[$i]", s.track_id.clone())) }
         if s.seconds > 0 { out.push(("duration[$i]", "${s.seconds}")) }
         if !s.album.is_empty() { out.push(("album[$i]", s.album.clone())) }
+        if !s.album_artist.is_empty() { out.push(("albumArtist[$i]", s.album_artist.clone())) }
         if !s.number.is_empty() { out.push(("trackNumber[$i]", s.number.clone())) }
     }
     out
@@ -118,6 +133,7 @@ pub fn fm_fields(key: str, all: Vec<Scrobble>) -> Vec<(str, str)> {
 priv fn fm_playing(key: str, s: Scrobble) -> Vec<(str, str)> {
     let out: Vec<(str, str)> = [("method", "track.updateNowPlaying"), ("sk", key.clone()), ("artist", s.artist.clone()), ("track", s.title.clone())]
     if !s.album.is_empty() { out.push(("album", s.album.clone())) }
+    if !s.album_artist.is_empty() { out.push(("albumArtist", s.album_artist.clone())) }
     if !s.track_id.is_empty() { out.push(("mbid", s.track_id.clone())) }
     out
 }
@@ -271,6 +287,48 @@ pub fn send_playing(a: Account, s: Scrobble) needs { http.Client } {
     } else {
         let _ = fm_talk(a.service, a.url, fm_playing(a.key, s))
     }
+}
+
+/// What an answer to a love means. Those that are refused aren't sent again.
+pub fn love_result(service: str, status: u64, body: str, retry_after: Option<u64>) -> Sent {
+    if service == "listenbrainz" { return brainz_result(status, body, retry_after) }
+    let v = as_json(body)
+    if number_at(inside(v, ["error"])) is .Some(code) {
+        if code == 9 || code == 14 || code == 17 || code == 26 { return .LoggedOut }
+        // It's out of order, or has been asked too much.
+        if code == 8 || code == 11 || code == 16 || code == 29 { return .Later { why: "error $code", wait_s: if code == 29 { retry_after ?? 360 } else { 0 } } }
+        return .Refused { why: "error $code" }
+    }
+    if status == 401 { return .LoggedOut }
+    if status == 429 { return .Later { why: "it wants to be asked less", wait_s: retry_after ?? 360 } }
+    if status != 200 { return .Later { why: "it answered $status", wait_s: 0 } }
+    .Taken { kept: [], wait_s: 0 }
+}
+
+/// The MusicBrainz number of a loved track: its own, or what ListenBrainz finds. It's empty if there's none, and `.None`
+/// if the server can't be asked.
+priv fn recording_of(a: Account, l: Love) -> Option<str> needs { http.Client } {
+    let own = tidy_id(l.track_id)
+    if !own.is_empty() { return .Some(own) }
+    let query = "artist_name=${form_text(fycore.text.trimmed(l.artist), "")}&recording_name=${form_text(fycore.text.trimmed(l.title), "")}"
+    let album = fycore.text.trimmed(l.album)
+    if !album.is_empty() { query.push("&release_name=${form_text(album, "")}") }
+    let r = talk("${brainz_url(a)}/1/metadata/lookup/?$query", .Empty, a.key)?
+    if r.status == 404 { return .Some("") }
+    if r.status != 200 { return .None }
+    .Some(if inside(as_json(r.body), ["recording_mbid"]) is .Str { value } { tidy_id(value) } else { "" })
+}
+
+/// Tells a service whether a track is loved.
+pub fn send_love(a: Account, l: Love) -> Sent needs { http.Client } {
+    let reply: Option<Reply> = .None
+    if a.service == "listenbrainz" {
+        let .Some(id) = recording_of(a, l) else { return .Later { why: "it can't be reached", wait_s: 0 } }
+        if id.is_empty() { return .Refused { why: "it doesn't know the track" } }
+        reply = talk("${brainz_url(a)}/1/feedback/recording-feedback", .Json { data: "{\"recording_mbid\":\"$id\",\"score\":${if l.loved { "1" } else { "0" }}}" }, a.key)
+    } else { reply = fm_talk(a.service, a.url, [("method", if l.loved { "track.love" } else { "track.unlove" }), ("sk", a.key.clone()), ("artist", l.artist.clone()), ("track", l.title.clone())]) }
+    let .Some(r) = reply else { return .Later { why: "it can't be reached", wait_s: 0 } }
+    love_result(a.service, r.status, r.body, r.retry_after)
 }
 
 /// Starts logging in at Last.fm or Libre.fm. Gives a token, and the page where the user has to allow it.

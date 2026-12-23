@@ -11,7 +11,10 @@ test "only whole songs are told" {
     nameless.title = " "
     let radio = t.clone()
     radio.path = "http://x/y"
-    assert !can_scrobble(short) && !can_scrobble(nameless) && !can_scrobble(radio)
+    radio.duration_ms = 0
+    let unknown = t.clone()
+    unknown.duration_ms = 0
+    assert !can_scrobble(short) && !can_scrobble(nameless) && !can_scrobble(unknown) && can_scrobble(radio)
 }
 
 test "forms are sorted and signed" {
@@ -65,4 +68,19 @@ test "listens are written for ListenBrainz" {
     assert said(brainz_result(200, "{\"status\":\"ok\"}", .None)) == "taken  0"
     assert said(brainz_result(400, "{\"code\":400,\"error\":\"No\"}", .None)) == "refused No"
     assert said(brainz_result(401, "{}", .None)) == "logged out" && said(brainz_result(429, "{}", .Some(9))) == "later it answered 429 9"
+}
+
+test "loves wait for services, and only the last word counts" {
+    let all: Vec<Love> = []
+    keep_love(mut all, Love { artist: "A", title: "T", loved: true })
+    keep_love(mut all, Love { artist: "B", title: "T", loved: true })
+    keep_love(mut all, Love { artist: "a", title: "t", loved: false })
+    assert all.len() == 2 && all[0].artist == "B" && !all[1].loved
+    // What was kept before there were loves can still be read.
+    let old = try { std.json.decode<Kept>("{\"accounts\":[],\"waiting\":[{\"service\":\"lastfm\",\"user\":\"me\",\"items\":[]}]}")? } catch { _ => Kept {} }
+    assert old.waiting.len() == 1 && old.waiting[0].loves.is_empty()
+    assert said(love_result("librefm", 200, "{\"status\":\"ok\"}", .None)) == "taken  0" && said(love_result("librefm", 200, "", .None)) == "taken  0"
+    assert said(love_result("librefm", 403, "{\"error\":9}", .None)) == "logged out" && said(love_result("librefm", 400, "{\"error\":6}", .None)) == "refused error 6"
+    assert said(love_result("librefm", 200, "{\"error\":29}", .Some(7))) == "later error 29 7" && said(love_result("listenbrainz", 400, "{}", .None)).starts_with("refused")
+    assert takes_loves("librefm") && takes_loves("listenbrainz") && !takes_loves("lastfm")
 }
