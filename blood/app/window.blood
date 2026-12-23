@@ -21,7 +21,7 @@ priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, style: ui.Sty
 priv fn column_widths(p: Player, width: f32) -> Vec<f32> {
     let total: f32 = 0.0
     for c in p.shown_columns() { total += c.width }
-    let room = std.num.max(width - MARGIN * 2.0, 120.0)
+    let room = std.num.max(width - MARGIN * 2.0 - (if p.tab is .Radio { 28.0 } else { 0.0 }), 120.0)
     [room * c.width / total for c in p.shown_columns()]
 }
 
@@ -80,6 +80,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
             if p.has_head(i) { draw_album(p, mut v, i) }
             v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
+                if p.tab is .Radio { draw_icon(p, mut v, t) }
                 for n in 0..columns.len() {
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
@@ -122,6 +123,7 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
     let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
     v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
         let columns = p.shown_columns()
+        if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
         for n in 0..columns.len() {
             let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
             cell(mut v, "head-$n", "${columns[n].name}$mark", widths[n], head)
@@ -399,7 +401,7 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.enlarged {
         let height = v.height()
         draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
-    } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) && p.filter_height(v.height()) == 0.0 {
+    } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) && !p.has_guide(width) && p.filter_height(v.height()) == 0.0 {
         let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
             "Type the folder your music is in above and press Open."
         } else if p.tab is .Radio {
@@ -418,15 +420,18 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
             let room = p.list_width(width)
             let sides = p.wanted_look
             if p.has_browser(width) && !sides.browser_right { draw_browser(p, mut v, field) }
+            if p.has_guide(width) && !sides.browser_right { draw_guide(p, mut v) }
             if p.has_panel(width) && sides.artwork_left { draw_panel(p, mut v, field) }
             v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
                 let filters = p.filter_height(v.height())
                 if filters > 0.0 { draw_filters(p, mut v, room, filters - 8.0, field) }
                 draw_header(p, mut v, room)
+                if (p.tab is .Radio) && p.shown.is_empty() { v.text("radio-hint", p.radio_hint(), v.style(ui.Style { color: .Some(theme.muted) })) }
                 draw_rows(p, mut v, room)
             }
             if p.has_panel(width) && !sides.artwork_left { draw_panel(p, mut v, field) }
             if p.has_browser(width) && sides.browser_right { draw_browser(p, mut v, field) }
+            if p.has_guide(width) && sides.browser_right { draw_guide(p, mut v) }
         }
     }
     draw_bottom(p, mut v, width)

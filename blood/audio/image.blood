@@ -46,8 +46,60 @@ pub fn fitted(width: u64, height: u64, room: u64) -> (u64, u64) {
     if width > height { (room, std.num.max(room * height / width, 1)) } else { (std.num.max(room * width / height, 1), room) }
 }
 
+priv fn number_in(data: Vec<u8>, at: u64, size: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..size { if at + i < data.len() { n = n | data[at + i].to_u64() << (i * 8) } }
+    n
+}
+
+/// The largest picture in an icon file, as a file of its own. It's empty if it isn't one.
+pub fn largest_in_icon(data: Vec<u8>) -> Vec<u8> {
+    if data.len() < 22 || number_in(data, 0, 4) != 0x10000 { return [] }
+    let best: u64 = 0
+    let from: u64 = 0
+    let size: u64 = 0
+    for i in 0..std.num.min(number_in(data, 4, 2), 64) {
+        let at = 6 + i * 16
+        if at + 16 > data.len() { break }
+        // A width of 0 stands for 256.
+        let wide = if data[at] == 0 { 256 } else { data[at].to_u64() }
+        let worth = wide * 64 + std.num.min(number_in(data, at + 6, 2), 63)
+        let length = number_in(data, at + 8, 4)
+        let start = number_in(data, at + 12, 4)
+        if worth > best && length > 40 && start + length <= data.len() {
+            best = worth
+            from = start
+            size = length
+        }
+    }
+    if size == 0 { return [] }
+    let one = [data[i] for i in from..from + size]
+    if starts_with(one, 1, "PNG") { return one }
+    // A bitmap without the start of its file. What it says is twice as high, since a mask follows.
+    let head = number_in(one, 0, 4)
+    let bits = number_in(one, 14, 2)
+    if head < 40 || head > 200 { return [] }
+    let colours = number_in(one, 32, 4)
+    let palette = if bits > 8 { 0 } else if colours > 0 { std.num.min(colours, 256) } else { 1 << bits }
+    let high = number_in(one, 8, 4) / 2
+    for i in 0..4 { one[8 + i] = (high >> (i * 8) & 0xff).to_u8() }
+    let out = std.bytes.of_str("BM")
+    for n in [size + 14, 0, 14 + head + palette * 4] { for i in 0..4 { out.push((n >> (i * 8) & 0xff).to_u8()) } }
+    for b in one { out.push(b) }
+    out
+}
+
+/// Decodes a small picture from a stranger, which can be an icon file too.
+pub fn decode_icon(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    let inner = largest_in_icon(data)
+    decode_up_to(if inner.is_empty() { data.clone() } else { inner }, room, c"4194304")
+}
+
 /// Decodes a picture, made smaller if it doesn't fit in a square of `room` pixels.
-pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } { decode_up_to(data, room, c"100000000") }
+
+/// The same, for pictures of up to `most` pixels.
+priv fn decode_up_to(data: Vec<u8>, room: u64, most: std.ffi.CStr) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
     let name = picture_decoder(data)?
     if !is_supported() || data.len() > MAX_IMAGE_BYTES || room == 0 { return .None }
     Ffmpeg.set_log_level(LOG_FATAL)
@@ -64,7 +116,7 @@ pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, s
         Ffmpeg.free_codec(mut codec)
     }
     if codec == 0 || packet == 0 || frame == 0 || out == 0 { return .None }
-    let _ = Ffmpeg.set_option(codec, c"max_pixels", c"100000000", 0)
+    let _ = Ffmpeg.set_option(codec, c"max_pixels", most, 0)
     if Ffmpeg.open_codec(codec, kind, 0) < 0 || Ffmpeg.new_packet(packet, data.len().to_i32()) < 0 { return .None }
     let _ = Ffmpeg.copy_in(field<u64>(packet, PACKET_DATA), data.view_of(), data.len())
     if Ffmpeg.send_packet(codec, packet) < 0 { return .None }

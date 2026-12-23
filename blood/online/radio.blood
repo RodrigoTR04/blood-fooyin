@@ -9,11 +9,34 @@ pub const AT_ONCE: u64 = 100
 /// The tag that a station's number in the directory is kept in.
 pub const STATION_ID: str = "RADIOBROWSER_ID"
 
+/// The tag that the address of a station's picture is kept in, as in the C++ version.
+pub const STATION_PICTURE: str = "COVERART"
+
+/// A country in the directory.
+@derive(Eq)
+pub struct Country {
+    pub name: str
+    /// Its two letters, such as `IS`.
+    pub code: str
+    pub stations: u64
+}
+
+@derive(std.Json)
+priv struct CountryReply {
+    name: Option<str> = .None
+    iso_3166_1: Option<str> = .None
+    stationcount: Option<f64> = .None
+}
+
 pub enum StationQuery {
     /// Stations with a name, or with words after `tag:`, `country:` or `language:`.
     Named { text: str }
     Popular
     TopVoted
+    /// All of them, by something the directory counts, or `random`.
+    Ordered { by: str }
+    Tagged { tag: str }
+    From { country: str }
 }
 
 @derive(std.Json)
@@ -26,6 +49,7 @@ priv struct StationReply {
     country: Option<str> = .None
     codec: Option<str> = .None
     bitrate: Option<f64> = .None
+    favicon: Option<str> = .None
 }
 
 /// What a search asks for: its name and value for each `word:` in it, and the rest as the station's name.
@@ -63,6 +87,9 @@ pub fn station_address(q: StationQuery, start: u64) -> str {
     match q {
         .Popular => "/json/stations/topclick/$AT_ONCE?offset=$start&hidebroken=true"
         .TopVoted => "/json/stations/topvote/$AT_ONCE?offset=$start&hidebroken=true"
+        .Ordered { by } => "/json/stations/search?hidebroken=true&limit=$AT_ONCE&offset=$start&reverse=${if by == "random" { "false" } else { "true" }}&order=${encoded(by)}"
+        .Tagged { tag } => "/json/stations/search?tag=${encoded(tag)}&hidebroken=true&limit=$AT_ONCE&offset=$start&reverse=true&order=clickcount"
+        .From { country } => "/json/stations/search?countrycode=${encoded(country)}&hidebroken=true&limit=$AT_ONCE&offset=$start&reverse=true&order=clickcount"
         .Named { text } => {
             let out = "/json/stations/search?"
             for f in station_fields(text) { out.push("${f.0}=${encoded(f.1)}&") }
@@ -85,6 +112,10 @@ pub fn read_stations(body: str) -> Option<Vec<fycore.Track>> {
         let tags = [fycore.text.trimmed(t) for t in (s.tags.clone() ?? "").split(",") if !fycore.text.trimmed(t).is_empty()]
         tags.truncate(4)
         let id = fycore.text.trimmed(s.stationuuid.clone() ?? "")
+        let picture = fycore.text.trimmed(s.favicon.clone() ?? "")
+        let extra: Vec<fycore.Tag> = []
+        if picture.starts_with("http://") || picture.starts_with("https://") { extra.push(fycore.Tag { name: STATION_PICTURE, values: [picture] }) }
+        if !id.is_empty() { extra.push(fycore.Tag { name: STATION_ID, values: [id] }) }
         out.push(fycore.Track {
             path: address.clone()
             title: if name.is_empty() { address } else { name }
@@ -92,7 +123,7 @@ pub fn read_stations(body: str) -> Option<Vec<fycore.Track>> {
             album: std.text.join(tags, ", ")
             comment: fycore.text.trimmed(s.codec.clone() ?? "")
             bitrate: std.num.clamp(s.bitrate ?? 0.0, 0.0, 100_000.0).to_u64()
-            extra: if id.is_empty() { [] } else { [fycore.Tag { name: STATION_ID, values: [id] }] }
+            extra
         })
     }
     .Some(out)
@@ -105,6 +136,27 @@ pub fn find_stations(q: StationQuery, start: u64, turn: u64) -> Option<Vec<fycor
         if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}$path") is .Text { body } { if read_stations(body) is .Some(all) { return .Some(all) } }
     }
     .None
+}
+
+/// The countries with stations, those with the most first.
+pub fn read_countries(body: str) -> Option<Vec<Country>> {
+    let all = (try std.json.decode<Vec<CountryReply>>(body)).ok()?
+    let out: Vec<Country> = []
+    for c in all {
+        let name = fycore.text.trimmed(c.name.clone() ?? "")
+        let code = fycore.text.trimmed(c.iso_3166_1.clone() ?? "")
+        let stations = std.num.clamp(c.stationcount ?? 0.0, 0.0, 1e9).to_u64()
+        if !name.is_empty() && !code.is_empty() && stations > 0 { out.push(Country { name, code, stations }) }
+    }
+    out.sort_by { a, b => if a.stations == b.stations { a.name.cmp(b.name) } else { b.stations.cmp(a.stations) } }
+    .Some(out)
+}
+
+pub fn find_countries(turn: u64) -> Vec<Country> needs { http.Client } {
+    for i in 0..SERVERS.len() {
+        if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}/json/countries") is .Text { body } { if read_countries(body) is .Some(all) { return all } }
+    }
+    []
 }
 
 /// Tells the directory that someone listens to a station, which is how it knows which are popular.

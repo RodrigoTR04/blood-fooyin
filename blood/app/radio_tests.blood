@@ -94,3 +94,53 @@ test "searches are kept, and lists of stations join the user's" {
     provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "Music", tracks: [song("x", "y", "1")] }], mut out) }
     assert p.lists.len() == lists + 1
 }
+
+/// Presses the row of the guide called `title`.
+priv fn guide_to(mut p: Player, title: str) {
+    let rows = p.radio.guide_rows()
+    for i in 0..rows.len() { if rows[i].title == title {
+        let _ = doing(mut p, .Radio(.Guide(.Choose(i))))
+        return
+    } }
+    assert title == "in the guide"
+}
+
+test "the guide leads to stations" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    guide_to(mut p, "Trending")
+    guide_to(mut p, "Easy")
+    assert p.radio.guide.chosen == "tag easy listening" && p.radio.to_ask.len() == 2
+    if p.radio.to_ask[0].query is .Some(q) { assert fyonline.station_address(q, 0).ends_with("reverse=true&order=clicktrend") } else { assert false }
+    if p.radio.to_ask[1].query is .Some(q) { assert fyonline.station_address(q, 100).contains("tag=easy%20listening&") && fyonline.station_address(q, 100).contains("offset=100") } else { assert false }
+    // Countries are only asked for once they're opened.
+    guide_to(mut p, "Countries")
+    guide_to(mut p, "Countries")
+    guide_to(mut p, "Countries")
+    assert p.radio.to_ask.len() == 3 && p.radio.to_ask[2].countries
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some([fyonline.Country { name: "Iceland", code: "IS", stations: 40 }]) })
+    guide_to(mut p, "Iceland")
+    if p.radio.to_ask[3].query is .Some(q) { assert fyonline.station_address(q, 0).contains("countrycode=IS") } else { assert false }
+    let _ = doing(mut p, .Radio(.Again("jazz")))
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    guide_to(mut p, "Kept searches")
+    guide_to(mut p, "jazz")
+    assert p.radio.guide.chosen == "search jazz" && p.radio.searched == "jazz"
+    let _ = doing(mut p, .Radio(.Guide(.Toggle)))
+    assert !read_session(p.session(900.0, 600.0).text()).guide
+}
+
+test "stations have pictures or initials" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let one = station("one")
+    one.extra = [fycore.Tag { name: fyonline.STATION_PICTURE, values: ["https://one.example/x.png"] }]
+    p.stations_loaded([one.clone(), station("two")])
+    p.view = rows_view(2, 100.0)
+    let asked = p.wanted_icons(2.0)
+    assert asked.len() == 1 && asked[0].address == "https://one.example/x.png" && asked[0].room == 40 && p.wanted_icons(2.0).is_empty()
+    let _ = doing(mut p, .Radio(.TogglePictures))
+    assert p.station_picture(one) == "" && !read_session(p.session(900.0, 600.0).text()).station_pictures
+    assert station_initials("BBC Radio 1") == "BR" && station_initials("  90's hits") == "9S" && station_initials("--") == "R" && station_initials("éire") == "É"
+    assert station_colour("http://a") != station_colour("http://b")
+}

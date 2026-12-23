@@ -131,3 +131,22 @@ test "the colour that stands out isn't grey" {
     assert tint_of(Image { width: 2, height: 1, rgba: [0, 0, 0, 0, 9, 9, 9, 0] }) is .None
     assert tint_of(Image { width: 2, height: 1, rgba: [80, 80, 80, 255, 80, 80, 80, 255] }) == .Some(0x505050)
 }
+
+/// An icon file with a picture of 1 by 1 and one of 2 by 2: red and white over blue and green, from its last row on.
+priv const ICON: [u8; 150] = [0, 0, 1, 0, 2, 0, 1, 1, 0, 0, 1, 0, 32, 0, 48, 0, 0, 0, 38, 0, 0, 0, 2, 2, 0, 0, 1, 0, 32, 0, 64, 0, 0, 0, 86, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 2, 0, 0, 0, 4, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0]
+
+test "the largest picture in an icon is shown" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let all: Vec<u8> = [b for b in ICON]
+        let Some(image) = decode_icon(all, 100) else { fail std.NotFound {} }
+        assert image.width == 2 && image.height == 2
+        assert image.rgba == [255, 0, 0, 255, 255, 255, 255, 255, 0, 0, 255, 255, 0, 255, 0, 255]
+        // Other pictures are as they were, and damaged ones don't matter.
+        if decode_icon(png(), 100) is .Some(p) { assert p.width == 2 } else { assert false }
+        for n in 0..all.len() {
+            let cut = [all[i] for i in 0..n]
+            assert decode_icon(cut, 100) is .None || n > 70
+        }
+        assert largest_in_icon(png()).is_empty()
+    }
+}

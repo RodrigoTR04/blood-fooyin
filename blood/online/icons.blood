@@ -1,0 +1,32 @@
+/// The pictures of radio stations, which are at addresses that anyone can put in the directory.
+namespace fyonline
+
+priv const MOST_ICON_BYTES: u64 = 2_000_000
+priv const ICON_HOPS: u64 = 4
+
+/// Where an address goes on to, if that's still the web.
+priv fn next_place(from: str, to: str) -> str {
+    if to.starts_with("https://") || to.starts_with("http://") { return to.clone() }
+    let start = if from.starts_with("https://") { 8 } else { 7 }
+    let rest = from[start..].clone()
+    let site = from[..start + ((try rest.find("/")).ok() ?? rest.len())].clone()
+    if to.starts_with("//") { return "${from[..start - 2]}$to" }
+    if to.starts_with("/") { "$site$to" } else { "" }
+}
+
+/// Gets a small picture. It's empty if there's none. This should go through a client that doesn't talk to the user's own
+/// network, since the addresses come from strangers.
+pub fn fetch_icon(address: str) -> Vec<u8> needs { http.Client } {
+    let at = address.clone()
+    for _ in 0..ICON_HOPS {
+        if !at.starts_with("https://") && !at.starts_with("http://") { return [] }
+        let timeout = http.ClientTimeout { connect_ms: 4_000, headers_ms: 6_000, total_ms: 10_000, idle_ms: 5_000 }
+        let options = http.RequestOptions { headers: [("User-Agent", AGENT)], timeout: .Some(timeout), max_response_bytes: .Some(MOST_ICON_BYTES) }
+        let Some(reply) = (try http.Client.get(at, options)).ok() else { return [] }
+        if reply.status == 200 { return reply.body.clone() }
+        if reply.status < 301 || reply.status > 308 { return [] }
+        let .Some(to) = reply.header("Location") else { return [] }
+        at = next_place(at, to)
+    }
+    []
+}

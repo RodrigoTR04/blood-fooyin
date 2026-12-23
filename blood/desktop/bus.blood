@@ -96,6 +96,11 @@ priv fn own_mark() -> str needs { Dbus } { "cover-${Dbus.own_number()}-" }
 /// Finds the picture of a track for the desktop, which wants the address of a file. One that's inside the music is
 /// written to `cache` first.
 priv fn find_art(t: fycore.Track, cache: str, places: fylibrary.ArtPlaces) -> str needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    // A station's own is somewhere on the internet already.
+    if fycore.playlist.is_remote(t.path) {
+        let all = t.extra_tag("COVERART")
+        return if all.is_empty() || !(all[0].starts_with("http://") || all[0].starts_with("https://")) { "" } else { all[0].clone() }
+    }
     let data: Vec<u8> = if places.inside_first { fyaudio.picture_of(t.path, .Front) } else { [] }
     if data.is_empty() {
         let nearby = fylibrary.picture_nearby(t, .Front, places)

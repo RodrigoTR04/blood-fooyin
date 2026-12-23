@@ -22,6 +22,8 @@ pub enum RadioMsg {
     /// Keeps what was searched for as a button, or forgets it.
     KeepSearch
     Again(str)
+    Guide(GuideMsg)
+    TogglePictures
 }
 
 pub struct RadioRequest {
@@ -33,6 +35,8 @@ pub struct RadioRequest {
     pub address: str = ""
     /// A station that's being listened to.
     pub listening: str = ""
+    /// Whether it's about which countries there are.
+    pub countries: bool = false
 }
 
 pub struct RadioFound {
@@ -41,6 +45,8 @@ pub struct RadioFound {
     pub is_address: bool
     /// It's `.None` if the directory can't be reached.
     pub stations: Option<Vec<fycore.Track>>
+    /// These instead, if they were asked for.
+    pub countries: Option<Vec<fyonline.Country>> = .None
 }
 
 pub struct RadioPage {
@@ -51,6 +57,9 @@ pub struct RadioPage {
     pub saved: Vec<fycore.Track> = []
     /// Searches that are kept.
     pub searches: Vec<str> = []
+    pub guide: Guide = Guide {}
+    /// Whether stations' pictures are shown, which come from wherever the stations have them.
+    pub pictures: bool = true
     pub showing_saved: bool = true
     pub loading: bool = false
     /// What to ask for more of, if there may be more.
@@ -102,6 +111,7 @@ priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
     p.radio.loading = true
     p.radio.showing_saved = false
     p.radio.query = .Some(q.clone())
+    p.radio.guide.chosen = ""
     p.radio.more = false
     p.radio.asked = 0
     p.message = ""
@@ -110,6 +120,10 @@ priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
 
 /// Takes in what the directory answered, unless something else has been asked since.
 pub fn Player.radio_found(mut p: Player, f: RadioFound) {
+    if f.countries is .Some(all) {
+        p.countries_found(all)
+        return
+    }
     if f.turn != p.radio.turn { return }
     p.radio.loading = false
     let .Some(all) = f.stations else {
@@ -204,6 +218,11 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             if text.is_empty() || text.starts_with("http") { return }
             if p.radio.searches.contains(text) { p.radio.searches = [s.clone() for s in p.radio.searches if s != text] } else { p.radio.searches.push(text) }
         }
+        .Guide(m) => p.update_guide(m, mut out)
+        .TogglePictures => { 
+            p.radio.pictures = !p.radio.pictures
+            p.art_version += 1
+        }
         .Again(text) => {
             p.radio.text = text.clone()
             p.update_radio(.Search, mut out)
@@ -252,6 +271,8 @@ pub fn find_radio(requests: std.sync.Channel<RadioRequest>, found: std.sync.Chan
         server += 1
         if !r.listening.is_empty() {
             fyonline.count_listener(r.listening, server)
+        } else if r.countries {
+            let _ = found.send(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some(fyonline.find_countries(server)) })
         } else if r.query is .Some(q) {
             let _ = found.send(RadioFound { turn: r.turn, start: r.start, is_address: false, stations: fyonline.find_stations(q, r.start, server) })
         } else {
@@ -275,7 +296,8 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     v.row("radio-head", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
         v.field("radio-search", "Name, tag:jazz, country:France or an address", r.text, field) { move text => Msg.Radio(.Type(text)) }
         button(mut v, p.look, "radio-go", if fycore.text.trimmed(r.text).starts_with("http") { "Add" } else { "Search" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Radio(.Search))
-        button(mut v, p.look, "radio-popular", "Popular", small, .Radio(.Popular))
+        button(mut v, p.look, "radio-guide", "Guide", ui.kit.ButtonStyle { kind: if r.guide.open { .Primary } else { .Secondary }, size: .Sm }, .Radio(.Guide(.Toggle)))
+        if !r.guide.open { button(mut v, p.look, "radio-popular", "Popular", small, .Radio(.Popular)) }
         button(mut v, p.look, "radio-voted", "Top voted", small, .Radio(.TopVoted))
         let kind: ui.kit.ButtonKind = if r.showing_saved { .Primary } else { .Secondary }
         button(mut v, p.look, "radio-saved", "Saved (${r.saved.len()})", ui.kit.ButtonStyle { kind, size: .Sm }, .Radio(.ShowSaved))
