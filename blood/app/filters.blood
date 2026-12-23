@@ -62,9 +62,9 @@ pub fn Player.filter_height(p: Player, window_height: f32) -> f32 {
     if !p.filters.open || !(p.tab == Tab.List { id: LIBRARY }) || p.enlarged || room < 220.0 { 0.0 } else { std.f32.round(room * 0.42) }
 }
 
-priv fn filter_view(count: u64, height: f32, offset: i64) -> ui.VList {
-    let units = ui.engine.height_units(FILTER_ROW)
-    let v = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, FILTER_ROW * 4.0)
+priv fn filter_view(count: u64, height: f32, offset: i64, row: f32) -> ui.VList {
+    let units = ui.engine.height_units(row)
+    let v = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, row * 4.0)
     let _ = v.scroll_to(offset)
     v
 }
@@ -166,20 +166,22 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
         p.filters.stale = false
     }
     let left = among.clone()
+    let high = p.filter_row()
     for c in mut p.filters.columns {
         c.rows = fycore.filter.rows_of(c.values, left, c.by, c.descending, c.scripts, p.lists[0].entries, cx)
         let chosen = std.mem.take(mut c.chosen)
         left = fycore.filter.narrowed(c.rows, left, mut chosen)
         c.chosen = move chosen
         if c.last > c.rows.len() { c.last = 0 }
-        c.view = filter_view(c.rows.len() + 1, ui.engine.points(c.view.view), c.view.offset())
+        c.view = filter_view(c.rows.len() + 1, ui.engine.points(c.view.view), c.view.offset(), high)
     }
     left
 }
 
 pub fn Player.fit_filters(mut p: Player, window_height: f32) {
     let height = std.num.max(p.filter_height(window_height) - FILTER_HEAD - FILTER_GAP - (if p.filters.editing { 70.0 } else { 0.0 }), 0.0)
-    for c in mut p.filters.columns { if c.view.view != ui.engine.height_units(height) { c.view = filter_view(c.rows.len() + 1, height, c.view.offset()) } }
+    let row = p.filter_row()
+    for c in mut p.filters.columns { if c.view.view != ui.engine.height_units(height) { c.view = filter_view(c.rows.len() + 1, height, c.view.offset(), row) } }
 }
 
 priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
@@ -290,7 +292,7 @@ pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
                 let wide = std.num.max(room * c.width / total, 60.0)
                 let at = c.view.shown()
                 let count = c.scripts.count
-                let each = std.num.max((wide - 12.0 - 44.0) / count.to_f32(), 20.0)
+                let each = std.num.max((wide - 12.0 - 44.0 - p.picture_space()) / count.to_f32(), 20.0)
                 v.col("filter-$n", ui.Box { w: .Fixed { pt: wide }, h: .Fill }) { mut v =>
                     v.row("heads", ui.Box { w: .Fill, h: .Fixed { pt: FILTER_HEAD - 4.0 } }) { mut v =>
                         for i in 0..count {
@@ -304,8 +306,9 @@ pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
                         for row in at.first..at.end {
                             let is_chosen = if row == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[row - 1].key) }
                             let names: Vec<str> = if row == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[row - 1].columns.clone() }
-                            v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: FILTER_ROW }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
-                                for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0, 20.0) } else { each } }, .Fixed { pt: 20.0 }, if i == 0 { text } else { quiet_left }) }
+                            v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.filter_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                                draw_row_picture(p, mut v, if row > 0 && !c.rows[row - 1].tracks.is_empty() { .Some(c.rows[row - 1].tracks[0]) } else { .None })
+                                for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 }, if i == 0 { text } else { quiet_left }) }
                                 v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 }, quiet)
                             }
                             v.on_input { move e =>

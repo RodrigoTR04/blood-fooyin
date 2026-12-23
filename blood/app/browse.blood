@@ -62,8 +62,9 @@ pub fn BrowsePage.has(b: BrowsePage, t: fycore.Track) -> bool { b.chosen is .Non
 priv fn browse_rows(mut p: Player, height: f32) {
     let offset = p.browse.view.offset()
     let count = p.browse.rows.len() + 1
-    let units = ui.engine.height_units(BROWSE_ROW)
-    p.browse.view = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, BROWSE_ROW * 4.0)
+    let high = p.browse_row()
+    let units = ui.engine.height_units(high)
+    p.browse.view = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, high * 4.0)
     let _ = p.browse.view.scroll_to(offset)
 }
 
@@ -103,7 +104,7 @@ priv fn unfold(mut p: Player) {
 /// Fits the tree to the window, and finds out which nodes the playing track is in.
 pub fn Player.fit_browser(mut p: Player, list_height: f32) {
     // It's as high as the list and its header together.
-    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p), BROWSE_ROW)
+    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p), p.browse_row())
     if p.browse.view.view != ui.engine.height_units(height) { browse_rows(mut p, height) }
     let key = if p.playing is .Some(play) { play.track.key() } else { "" }
     if key == p.browse.playing_key || p.browse.stale { return }
@@ -234,13 +235,14 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
                 let shift = INDENT * node.level.to_f32()
                 let count = if row == 0 { p.lists[0].entries.len() } else { node.tracks.len() }
                 let is_playing = row > 0 && b.playing.contains(b.rows[row - 1]) && !is_chosen
-                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_ROW }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.browse_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
                     v.spacer("shift", .Fixed { pt: shift }, .Fixed { pt: 1.0 })
                     v.text_box("mark", mark, .Fixed { pt: 20.0 }, .Fixed { pt: 20.0 }, quiet)
                     if has_more { v.on_click(.Browse(.Unfold(row))) }
+                    draw_row_picture(p, mut v, if row > 0 && !node.tracks.is_empty() { .Some(node.tracks[0]) } else { .None })
                     let title = if node.title.is_empty() { "Unknown" } else { node.title.clone() }
                     let wide = if has_more || row == 0 { 44.0 } else { 0.0 }
-                    v.text_box("title", title, .Fixed { pt: std.num.max(BROWSE_WIDTH - shift - 24.0 - wide, 30.0) }, .Fixed { pt: 20.0 }, if is_playing { heard } else { text })
+                    v.text_box("title", title, .Fixed { pt: std.num.max(BROWSE_WIDTH - shift - 24.0 - wide - p.picture_space(), 30.0) }, .Fixed { pt: 20.0 }, if is_playing { heard } else { text })
                     if wide > 0.0 { v.text_box("count", "$count", .Fixed { pt: wide }, .Fixed { pt: 20.0 }, quiet) }
                 }
                 v.on_input { move e =>

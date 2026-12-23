@@ -1,0 +1,79 @@
+/// Small covers in the panel for browsing and in the filters.
+namespace fooyin
+
+/// How high a row with a picture is, and how large that is.
+priv const PICTURE_ROW: f32 = 40.0
+priv const PICTURE_SIDE: f32 = 34.0
+/// How much of a row's width it takes.
+priv const PICTURE_ROOM: f32 = 42.0
+
+fn Player.browse_row(p: Player) -> f32 { if p.list_pictures { PICTURE_ROW } else { BROWSE_ROW } }
+fn Player.filter_row(p: Player) -> f32 { if p.list_pictures { PICTURE_ROW } else { FILTER_ROW } }
+fn Player.picture_space(p: Player) -> f32 { if p.list_pictures { PICTURE_ROOM } else { 0.0 } }
+
+/// Turns the pictures on or off. The rows have another height then.
+fn Player.toggle_list_pictures(mut p: Player) {
+    p.list_pictures = !p.list_pictures
+    let height = ui.engine.points(p.browse.view.view)
+    browse_rows(mut p, height)
+    let row = p.filter_row()
+    for c in mut p.filters.columns { c.view = filter_view(c.rows.len() + 1, ui.engine.points(c.view.view), 0, row) }
+}
+
+/// The tracks whose covers stand for the rows that can be seen: the first of each.
+priv fn pictured_rows(p: Player) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if !p.list_pictures || !(p.tab == Tab.List { id: LIBRARY }) { return out }
+    if p.browse.open {
+        let at = p.browse.view.shown()
+        for row in at.first..at.end {
+            if row == 0 || row > p.browse.rows.len() { continue }
+            let tracks = p.browse.tree.nodes[p.browse.rows[row - 1]].tracks.clone()
+            if !tracks.is_empty() { out.push(tracks[0]) }
+        }
+    }
+    if p.filters.open {
+        for c in p.filters.columns {
+            let at = c.view.shown()
+            for row in at.first..at.end { if row > 0 && row <= c.rows.len() { if !c.rows[row - 1].tracks.is_empty() { out.push(c.rows[row - 1].tracks[0]) } } }
+        }
+    }
+    out
+}
+
+/// The covers to look for, of the rows that can be seen.
+pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.CoverRequest> {
+    let out: Vec<fylibrary.CoverRequest> = []
+    let rows = pictured_rows(p)
+    if rows.is_empty() { return out }
+    p.thumb_turn += 1
+    // As large as those of albums, so that they can share them.
+    let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
+    for at in rows {
+        if at >= p.lists[0].entries.len() { continue }
+        let t = p.lists[0].entries[at].track.clone()
+        let key = thumb_key(p, t)
+        if p.thumbs.remove(key) is .Some(old) {
+            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+            continue
+        }
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room, places: p.places.clone() })
+    }
+    out
+}
+
+/// The picture of a row, for the first of its tracks. Without one its place stays empty.
+priv fn draw_row_picture(p: Player, mut v: ui.View<Msg>, first: Option<u64>) {
+    if !p.list_pictures { return }
+    let empty = v.style(ui.Style { bg: .Some(p.look.colours.surface), radius: 3.0 })
+    let clear = v.style(ui.Style {})
+    let art: Option<Artwork> = if first is .Some(at) { if at < p.lists[0].entries.len() { if p.thumbs.lookup(thumb_key(p, p.lists[0].entries[at].track)) is .Some(thumb) { thumb.art } else { .None } } else { .None } } else { .None }
+    v.col("row-picture", ui.Box { w: .Fixed { pt: PICTURE_SIDE }, h: .Fixed { pt: PICTURE_SIDE }, align: .Center, justify: .Center, style: if art is .None && !(first is .None) { empty } else { clear } }) { mut v =>
+        if art is .Some(a) {
+            let part = PICTURE_SIDE / std.num.max(a.width, a.height).to_f32()
+            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+        }
+    }
+    v.spacer("after-picture", .Fixed { pt: PICTURE_ROOM - PICTURE_SIDE }, .Fixed { pt: 1.0 })
+}
