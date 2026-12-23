@@ -120,15 +120,23 @@ struct Speeder {
     channels: u64
     speed: f64
     keep_pitch: bool
+    pitch: f64
+    /// How much of the speed the stretcher does, and the rate the converter takes its sound to be.
+    tempo: f64 = 1.0
+    taken_as: u64 = 0
     stretcher: Option<Stretcher> = .None
     /// FFmpeg's converter, or 0.
     converter: u64 = 0
 }
 
-fn Speeder.new(rate: u64, out_rate: u64, channels: u64, speed: f64, keep_pitch: bool) -> Speeder needs { Ffmpeg } {
-    let s = Speeder { rate, out_rate, channels, speed, keep_pitch }
-    if keep_pitch && speed != 1.0 { s.stretcher = .Some(Stretcher.new(speed, rate, channels)) }
-    let from = if keep_pitch { rate } else { (rate.to_f64() * speed + 0.5).to_u64() }
+fn Speeder.new(rate: u64, out_rate: u64, channels: u64, speed: f64, keep_pitch: bool, pitch: f64) -> Speeder needs { Ffmpeg } {
+    let s = Speeder { rate, out_rate, channels, speed, keep_pitch, pitch }
+    // The converter makes it higher and faster, and the stretcher gives it the length it should have.
+    let higher = std.f64.pow(2.0, pitch / 12.0) * if keep_pitch { 1.0 } else { speed }
+    let from = (rate.to_f64() * higher + 0.5).to_u64()
+    s.taken_as = from
+    s.tempo = speed * rate.to_f64() / from.to_f64()
+    if std.f64.abs(s.tempo - 1.0) > 0.0001 { s.stretcher = .Some(Stretcher.new(s.tempo, rate, channels)) } else { s.tempo = 1.0 }
     if from != out_rate {
         let layout = ChannelLayout {}
         Ffmpeg.usual_layout(mut layout, channels.to_i32())
@@ -190,7 +198,7 @@ fn Speeder.finish(mut s: Speeder, mut out: Vec<f32>) needs { Ffmpeg } {
 
 /// How many of the track's frames are in it.
 fn Speeder.waiting(s: Speeder) -> u64 needs { Ffmpeg } {
-    let inside = if s.converter == 0 { 0 } else { (std.num.max(Ffmpeg.delay(s.converter, s.rate.to_i64()), 0).to_f64() * (if s.keep_pitch { 1.0 } else { s.speed })).to_u64() }
+    let inside = if s.converter == 0 { 0 } else { (std.num.max(Ffmpeg.delay(s.converter, s.taken_as.to_i64()), 0).to_f64() * s.tempo).to_u64() }
     inside + if s.stretcher is .Some(t) { t.waiting() } else { 0 }
 }
 

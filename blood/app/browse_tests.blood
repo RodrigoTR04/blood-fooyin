@@ -59,3 +59,20 @@ test "choosing something opens the library" {
     let _ = doing(mut p, .Browse(.Choose(1)))
     assert p.tab == Tab.List { id: LIBRARY } && titles(p) == "One"
 }
+
+test "the library is grouped the user's own way and made into playlists" {
+    let p = browsing()
+    let own = fycore.tree.groupings().len()
+    let _ = doing(mut p, .Browse(.Group(own)))
+    let _ = doing(mut p, .Browse(.Type("$$if(")))
+    let _ = doing(mut p, .Browse(.UseOwn))
+    assert !p.message.is_empty() && p.browse.own == OWN_GROUPING
+    let _ = doing(mut p, .Browse(.Type("$$left(%title%,1)||%title%")))
+    let _ = doing(mut p, .Browse(.UseOwn))
+    assert rows(p) == "O T"
+    let _ = doing(mut p, .Browse(.Choose(2)))
+    let _ = doing(mut p, .Browse(.ToPlaylist))
+    assert p.lists.len() == 2 && p.lists[1].name == "T" && p.lists[1].entries.len() == 2
+    let back = read_session(p.session(900.0, 600.0).text())
+    assert back.tree == "$$left(%title%,1)||%title%" && back.group == own
+}

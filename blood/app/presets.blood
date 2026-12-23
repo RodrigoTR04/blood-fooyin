@@ -1,0 +1,96 @@
+/// Settings that were given a name, to go back to them.
+namespace fooyin
+
+/// The pages that have them.
+@derive(Copy, Eq)
+pub enum PresetKind { Equaliser, Convert, Organise }
+
+pub struct Preset {
+    /// `equaliser`, `convert` or `organise`.
+    pub kind: str
+    pub name: str
+    /// The settings as they're remembered.
+    pub text: str
+}
+
+pub enum PresetMsg {
+    Name(str)
+    Save(PresetKind)
+    Use(u64)
+    Remove(u64)
+}
+
+priv fn kind_name(k: PresetKind) -> str {
+    match k {
+        .Equaliser => "equaliser"
+        .Convert => "convert"
+        .Organise => "organise"
+    }
+}
+
+/// `kind<tab>name<tab>settings`, and back.
+pub fn Preset.line(p: Preset) -> str { "${p.kind}\t${p.name}\t${p.text}" }
+
+pub fn read_preset(line: str) -> Option<Preset> {
+    let first = (try line.find("\t")).ok()?
+    let rest = line[first + 1..].clone()
+    let second = (try rest.find("\t")).ok()?
+    let kind = line[0..first].clone()
+    if (kind != "equaliser" && kind != "convert" && kind != "organise") || second == 0 { return .None }
+    let name = rest[0..second].clone()
+    let text = rest[second + 1..].clone()
+    .Some(Preset { kind, name, text })
+}
+
+pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio.Command>) {
+    match msg {
+        .Name(text) => { p.preset_name = text.replace("\t", " ") }
+        .Save(kind) => {
+            let name = fycore.text.trimmed(p.preset_name)
+            if name.is_empty() {
+                p.message = "Type a name for it first"
+                return
+            }
+            let text = match kind {
+                .Equaliser => p.equaliser.text()
+                .Convert => p.convert.text()
+                .Organise => p.organise.text()
+            }
+            let new = Preset { kind: kind_name(kind), name, text }
+            p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
+            p.message = "Saved “${new.name}”"
+            p.presets.push(new)
+            p.preset_name = ""
+        }
+        .Use(n) => {
+            if n >= p.presets.len() { return }
+            let one = p.presets[n].clone()
+            match one.kind {
+                "equaliser" => {
+                    p.equaliser = read_equaliser(one.text)
+                    p.equaliser.on = true
+                    out.push(.SetEqualiser { curve: p.equaliser.curve() })
+                }
+                "convert" => { p.convert = read_convert(one.text) }
+                _ => p.organise.read(one.text)
+            }
+        }
+        .Remove(n) => { p.presets = [p.presets[i].clone() for i in 0..p.presets.len() if i != n] }
+    }
+}
+
+/// The user's own ones for a page, and a way to add to them.
+priv fn draw_presets(p: Player, mut v: ui.View<Msg>, kind: PresetKind, width: f32, field: ui.FieldSpec) {
+    let which = kind_name(kind)
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    v.row("presets-$which", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
+        v.text_box("label", "My presets", .Fixed { pt: 80.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..p.presets.len() {
+            if p.presets[i].kind != which { continue }
+            button(mut v, p.look, "use-$i", p.presets[i].name, ui.kit.ButtonStyle { size: .Sm }, .Presets(.Use(i)))
+            button(mut v, p.look, "remove-$i", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Presets(.Remove(i)))
+        }
+        v.col("name-box", ui.Box { w: .Fixed { pt: 150.0 }, h: .Hug }) { mut v => v.field("name", "Name for these settings", p.preset_name, field) { move text => Msg.Presets(.Name(text)) } }
+        button(mut v, p.look, "save", "Save", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(kind)))
+    }
+}

@@ -18,6 +18,8 @@ pub enum EqualiserMsg {
     /// From 0 to 1, for half to twice as fast.
     Speed(f32)
     ToggleKeepPitch
+    /// From 0 to 1, for an octave lower to one higher.
+    Pitch(f32)
     /// Which of `FIXED_RATES`.
     Rate(u64)
     Curve(u64)
@@ -52,7 +54,7 @@ pub fn SoundSettings.text(s: SoundSettings) -> str {
     let e = s.effects
     let curve = ""
     for c in fyaudio.fade_curves() { if c.1 == e.curve { curve = c.0.clone() } }
-    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate}"
+    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 24.5).to_u64()}"
 }
 
 pub fn read_sound(text: str) -> SoundSettings {
@@ -77,6 +79,7 @@ pub fn read_sound(text: str) -> SoundSettings {
         let rate = fycore.leading_number(a[8])
         for r in FIXED_RATES { if r == rate { s.effects.fixed_rate = rate } }
     }
+    if a.len() > 9 { s.effects.pitch = std.num.min(fycore.leading_number(a[9]), 48).to_f64() / 2.0 - 12.0 }
     s
 }
 
@@ -158,6 +161,8 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         .Glide(x) => { p.sound.effects.seek_ms = ease_time(x) }
         // In steps of 5 hundredths.
         .Speed(x) => { p.sound.effects.speed = std.f64.round((0.5 + std.num.clamp(x, 0.0, 1.0).to_f64() * 1.5) * 20.0) / 20.0 }
+        // In half semitones.
+        .Pitch(x) => { p.sound.effects.pitch = std.f64.round((std.num.clamp(x, 0.0, 1.0).to_f64() * 24.0 - 12.0) * 2.0) / 2.0 }
         .ToggleKeepPitch => { p.sound.effects.keep_pitch = !p.sound.effects.keep_pitch }
         .Rate(n) => { p.sound.effects.fixed_rate = FIXED_RATES[std.num.min(n, FIXED_RATES.len() - 1)] }
         .Curve(n) => { p.sound.effects.curve = fyaudio.fade_curves()[n].1 }
@@ -229,6 +234,11 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.text_box("times", "${std.text.fmt_f64_fixed(e.speed, 2)} ×", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
         if e.speed != 1.0 { sound_switch(mut v, p.look, "pitch", "Keep the pitch", e.keep_pitch, .ToggleKeepPitch) }
     }
+    v.row("pitch", line) { mut v =>
+        v.text_box("label", "Pitch", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+        slider(mut v, p.look, "slider", "Pitch", ((e.pitch + 12.0) / 24.0).to_f32(), spec) { x => Msg.Equaliser(.Pitch(x)) }
+        v.text_box("steps", if e.pitch == 0.0 { "as it is" } else { "${if e.pitch > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(e.pitch, 1)} semitones" }, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted)
+    }
     v.row("rate", line) { mut v =>
         v.text_box("label", "Sample rate", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..FIXED_RATES.len() { button(mut v, p.look, "rate-$i", if i == 0 { "Each track's own" } else { "${FIXED_RATES[i]} Hz" }, ui.kit.ButtonStyle { kind: if e.fixed_rate == FIXED_RATES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Rate(i))) }
@@ -259,7 +269,7 @@ priv fn draw_band(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
     }
 }
 
-pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32) {
+pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("equaliser-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
@@ -271,6 +281,7 @@ pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32) {
         button(mut v, p.look, "equaliser-close", "Close", small, .Equaliser(.Close))
     }
     draw_choices(mut v, p.look, "equaliser-preset", [x.name.clone() for x in fyaudio.equaliser_presets()], .None) { i => Msg.Equaliser(.UsePreset(i)) }
+    draw_presets(p, mut v, .Equaliser, width, field)
     v.scroll("equaliser", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         draw_sound(p, mut v, width - 14.0)
         let half = (width - 40.0) / 2.0

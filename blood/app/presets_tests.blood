@@ -1,0 +1,27 @@
+namespace fooyin
+
+test "settings get a name, are used again and are remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.UsePreset(0)))
+    let _ = doing(mut p, .Presets(.Save(.Equaliser)))
+    assert p.presets.is_empty()
+    let _ = doing(mut p, .Presets(.Name("Mine")))
+    let _ = doing(mut p, .Presets(.Save(.Equaliser)))
+    let _ = doing(mut p, .Organise(.Folder("~/Sorted")))
+    let _ = doing(mut p, .Presets(.Name("Tidy")))
+    let _ = doing(mut p, .Presets(.Save(.Organise)))
+    let _ = doing(mut p, .Equaliser(.Reset))
+    let _ = doing(mut p, .Organise(.Folder("")))
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.presets.len() == 2 && q.presets[1].name == "Tidy"
+    assert doing(mut q, .Presets(.Use(0))) == "equalise -3.0"
+    let _ = doing(mut q, .Presets(.Use(1)))
+    assert q.organise.folder == "~/Sorted"
+    // The same name takes the place of the one before.
+    let _ = doing(mut q, .Presets(.Name("Mine")))
+    let _ = doing(mut q, .Presets(.Save(.Equaliser)))
+    assert q.presets.len() == 2
+    let _ = doing(mut q, .Presets(.Remove(0)))
+    assert q.presets.len() == 1 && read_preset("x\ty\tz") is .None && read_preset("convert\t\tz") is .None
+}

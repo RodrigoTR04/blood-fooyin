@@ -89,6 +89,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// Something about the user's own presets.
+    Presets(PresetMsg)
     /// Something in the editor for lyrics.
     Words(WordsMsg)
     /// Something on the page for finding pictures.
@@ -263,6 +265,8 @@ pub struct Player {
     pub visual: Visual = Visual {}
     pub section: Section = Section {}
     pub words: WordsPage = WordsPage {}
+    pub presets: Vec<Preset> = []
+    pub preset_name: str = ""
     /// Whether albums have headers, where they are among the rows, and their covers.
     pub show_albums: bool = false
     pub albums: Vec<AlbumRun> = []
@@ -1407,6 +1411,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
             }
         }
+        .Presets(m) => p.update_presets(m, mut out)
         .Words(m) => p.update_words(m, mut jobs)
         .Covers(m) => p.update_covers(m, mut jobs)
         .Lookup(m) => p.update_lookup(m)

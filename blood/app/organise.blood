@@ -20,6 +20,26 @@ pub struct OrganisePage {
     pub data: str = ""
 }
 
+priv const OPERATIONS: [(str, fylibrary.Operation); 3] = [("rename", .Rename), ("move", .Move), ("copy", .Copy)]
+
+/// The settings with tabs in between, and back.
+pub fn OrganisePage.text(o: OrganisePage) -> str {
+    let name = ""
+    for one in OPERATIONS { if one.1 == o.operation { name = one.0.clone() } }
+    "$name\t${if o.whole { "whole" } else { "" }}\t${if o.tidy { "tidy" } else { "" }}\t${o.folder}\t${o.pattern}"
+}
+
+pub fn OrganisePage.read(mut o: OrganisePage, text: str) {
+    let parts = text.split("\t")
+    if parts.len() < 5 { return }
+    for one in OPERATIONS { if one.0 == parts[0] { o.operation = one.1 } }
+    o.whole = parts[1] == "whole"
+    o.tidy = parts[2] == "tidy"
+    o.folder = parts[3].clone()
+    o.pattern = parts[4].clone()
+    o.steps = .None
+}
+
 pub enum OrganiseMsg {
     Open
     Close
@@ -143,6 +163,7 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
             v.text_box("label", "Name", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("pattern", if o.operation == fylibrary.Operation.Rename { "Such as $$num(%track%,2) - %title%" } else { "Such as %albumartist%/%album%/$$num(%track%,2) - %title%" }, o.pattern, field) { move text => Msg.Organise(.Pattern(text)) }
         }
+        draw_presets(p, mut v, .Organise, room, field)
         v.row("organise-options", line) { mut v =>
             if o.operation != fylibrary.Operation.Rename { button(mut v, p.look, "whole", "Take everything in their folders along: ${if o.whole { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.whole { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleWhole)) }
             if o.operation == fylibrary.Operation.Move { button(mut v, p.look, "tidy", "Remove folders that are empty then: ${if o.tidy { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.tidy { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleTidy)) }

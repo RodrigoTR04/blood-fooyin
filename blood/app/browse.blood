@@ -9,6 +9,7 @@ priv const BROWSE_ROW: f32 = 24.0
 priv const INDENT: f32 = 14.0
 /// The panel's buttons above the tree, and the space below them.
 priv const BROWSE_HEAD: f32 = 30.0
+pub const OWN_GROUPING: str = "[%genre%]||[%albumartist%]||[%album%]||[%disc%.][$$num(%track%,2). ]%title%"
 
 pub enum BrowseMsg {
     Toggle
@@ -21,11 +22,19 @@ pub enum BrowseMsg {
     /// Shows it and plays it from the start.
     Play(u64)
     Scroll(f32)
+    /// Types the user's own grouping, and uses it.
+    Type(str)
+    UseOwn
+    /// Makes a playlist of what's chosen.
+    ToPlaylist
 }
 
 pub struct BrowsePage {
     pub open: bool = false
     pub group: u64 = 0
+    /// The user's own grouping, which comes after the others, and what's typed for it.
+    pub own: str = OWN_GROUPING
+    pub typed: str = OWN_GROUPING
     pub tree: fycore.tree.Tree = fycore.tree.Tree {}
     /// The paths of the nodes that are open, and of the one that's chosen.
     priv unfolded: Set<str> = Set.new()
@@ -75,7 +84,8 @@ priv fn choose_tracks(mut p: Player) {
 pub fn Player.update_tree(mut p: Player) needs { std.sys.Clock } {
     if !p.browse.open || !p.browse.stale { return }
     p.browse.stale = false
-    let script = fycore.script.parse(fycore.tree.groupings()[p.browse.group].script, .IgnoreLayout)
+    let all = fycore.tree.groupings()
+    let script = fycore.script.parse(if p.browse.group < all.len() { all[p.browse.group].script.clone() } else { p.browse.own.clone() }, .IgnoreLayout)
     p.browse.tree = fycore.tree.build(script, p.lists[0].entries, p.context())
     p.browse.playing_key = ""
     unfold(mut p)
@@ -93,7 +103,7 @@ priv fn unfold(mut p: Player) {
 /// Fits the tree to the window, and finds out which nodes the playing track is in.
 pub fn Player.fit_browser(mut p: Player, list_height: f32) {
     // It's as high as the list and its header together.
-    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - BROWSE_HEAD, BROWSE_ROW)
+    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p.browse), BROWSE_ROW)
     if p.browse.view.view != ui.engine.height_units(height) { browse_rows(mut p, height) }
     let key = if p.playing is .Some(play) { play.track.key() } else { "" }
     if key == p.browse.playing_key || p.browse.stale { return }
@@ -107,6 +117,9 @@ pub fn Player.fit_browser(mut p: Player, list_height: f32) {
     p.browse.playing = playing
     p.browse.playing_key = key
 }
+
+/// How high what's above the tree is.
+priv fn browse_head(b: BrowsePage) -> f32 { BROWSE_HEAD * (1.0 + (if b.group >= fycore.tree.groupings().len() { 1.0 } else { 0.0 }) + if b.chosen is .None { 0.0 } else { 1.0 }) }
 
 priv fn choose_node(mut p: Player, row: u64) {
     if row > p.browse.rows.len() { return }
@@ -126,7 +139,7 @@ pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio
             refresh(mut p)
         }
         .Group(n) => {
-            p.browse.group = std.num.min(n, fycore.tree.groupings().len() - 1)
+            p.browse.group = std.num.min(n, fycore.tree.groupings().len())
             p.browse.chosen = .None
             p.browse.unfolded = Set.new()
             p.browse.stale = true
@@ -146,10 +159,30 @@ pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio
             if place_at(p, 0) is .Some(place) { start(mut p, place, mut out) }
         }
         .Scroll(dy) => { let _ = p.browse.view.scroll_by(dy) }
+        .Type(text) => { p.browse.typed = text.clone() }
+        .UseOwn => {
+            let script = fycore.script.parse(p.browse.typed, .IgnoreLayout)
+            if !script.errors.is_empty() || script.exprs.is_empty() {
+                p.message = if script.errors.is_empty() { "Type how to group the library, with || between the levels" } else { script.errors[0].message.clone() }
+                return
+            }
+            p.browse.own = p.browse.typed.clone()
+            let own = fycore.tree.groupings().len()
+            p.update_browser(.Group(own), mut out)
+        }
+        .ToPlaylist => {
+            let .Some(path) = p.browse.chosen else { return }
+            let .Some(at) = p.browse.tree.find(path) else { return }
+            let tracks = [p.lists[0].entries[i].track.clone() for i in p.browse.tree.nodes[at].tracks]
+            let title = p.browse.tree.nodes[at].title.clone()
+            let id = add_list(mut p, if title.is_empty() { new_name(p) } else { title }, tracks)
+            p.unsaved = true
+            open_tab(mut p, .List { id })
+        }
     }
 }
 
-pub fn draw_browser(p: Player, mut v: ui.View<Msg>) {
+pub fn draw_browser(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let b = p.browse
     let theme = p.look.colours.clone()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0 })
@@ -160,11 +193,21 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>) {
     let at = b.view.shown()
     v.col("browser", ui.Box { w: .Fixed { pt: BROWSE_WIDTH }, h: .Fill }) { mut v =>
         v.row("groups", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-            let all = fycore.tree.groupings()
+            let all = [g.name.clone() for g in fycore.tree.groupings()]
+            all.push("Own")
             for i in 0..all.len() {
                 let kind: ui.kit.ButtonKind = if i == b.group { .Secondary } else { .Ghost }
-                button(mut v, p.look, "group-$i", all[i].name, ui.kit.ButtonStyle { kind, size: .Sm }, .Browse(.Group(i)))
+                button(mut v, p.look, "group-$i", all[i], ui.kit.ButtonStyle { kind, size: .Sm }, .Browse(.Group(i)))
             }
+        }
+        if b.group >= fycore.tree.groupings().len() {
+            v.row("own", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
+                v.field("own-script", "Such as %genre%||%title%", b.typed, field) { move text => Msg.Browse(.Type(text)) }
+                button(mut v, p.look, "own-use", "Use", ui.kit.ButtonStyle { kind: if b.typed == b.own { .Secondary } else { .Primary }, size: .Sm }, .Browse(.UseOwn))
+            }
+        }
+        if !(b.chosen is .None) {
+            v.row("chosen", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v => button(mut v, p.look, "to-playlist", "Make a playlist of this", ui.kit.ButtonStyle { size: .Sm }, .Browse(.ToPlaylist)) }
         }
         v.list("tree", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
             for row in at.first..at.end {
