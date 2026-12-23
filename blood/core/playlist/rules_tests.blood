@@ -1,0 +1,16 @@
+namespace fycore.playlist
+
+test "a search is taken apart into its rules and put together again" {
+    let q = with_rule(with_rule(with_rule("", "artist IS \"A (b\"", false), "rating >= \"4\"", false), "year IS \"1999\"", true)
+    let r = rules_of(q)
+    assert r.rules == ["artist IS \"A (b\"", "rating >= \"4\"", "year IS \"1999\""] && r.either == [false, false, true] && r.query() == q
+    let limited = rules_of("$q LIMIT 20")
+    assert limited.limit == "LIMIT 20" && limited.rules.len() == 3 && limited.query() == "$q LIMIT 20"
+    limited.rules = [limited.rules[0].clone(), limited.rules[2].clone()]
+    limited.either = [false, true]
+    assert limited.query() == "((artist IS \"A (b\")) OR (year IS \"1999\") LIMIT 20"
+    // One that somebody wrote is left as it is.
+    let own = rules_of("genre IS Jazz AND (rating > 3 OR loved IS 1)")
+    assert own.rules.len() == 1 && own.rules[0].starts_with("genre")
+    assert rules_of("").rules.is_empty() && rules_of("(a) AND (b").rules.len() == 1 && rules_of("(x IS 1)").rules == ["x IS 1"]
+}

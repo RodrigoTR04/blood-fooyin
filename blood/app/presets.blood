@@ -3,10 +3,10 @@ namespace fooyin
 
 /// The pages that have them.
 @derive(Copy, Eq)
-pub enum PresetKind { Equaliser, Convert, Organise }
+pub enum PresetKind { Equaliser, Convert, Organise, Auto }
 
 pub struct Preset {
-    /// `equaliser`, `convert` or `organise`.
+    /// `equaliser`, `convert`, `organise` or `auto`.
     pub kind: str
     pub name: str
     /// The settings as they're remembered.
@@ -25,6 +25,7 @@ priv fn kind_name(k: PresetKind) -> str {
         .Equaliser => "equaliser"
         .Convert => "convert"
         .Organise => "organise"
+        .Auto => "auto"
     }
 }
 
@@ -36,13 +37,13 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "convert" && kind != "organise") || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "convert" && kind != "organise" && kind != "auto") || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
 }
 
-pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio.Command>) {
+pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
         .Name(text) => { p.preset_name = text.replace("\t", " ") }
         .Save(kind) => {
@@ -55,6 +56,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                 .Equaliser => p.equaliser.text()
                 .Convert => p.convert.text()
                 .Organise => p.organise.text()
+                .Auto => "${p.auto_page.query}\t${p.auto_page.sort}\t${if p.auto_page.sorted { "sorted" } else { "" }}"
             }
             let new = Preset { kind: kind_name(kind), name, text }
             p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
@@ -72,7 +74,16 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                     out.push(.SetEqualiser { curve: p.equaliser.curve() })
                 }
                 "convert" => { p.convert = read_convert(one.text) }
-                _ => p.organise.read(one.text)
+                "organise" => p.organise.read(one.text)
+                _ => {
+                    let parts = one.text.split("\t")
+                    if parts.len() < 3 { return }
+                    p.auto_page.query = parts[0].clone()
+                    p.auto_page.sort = parts[1].clone()
+                    p.auto_page.sorted = parts[2] == "sorted"
+                    if fycore.text.trimmed(p.auto_page.name).is_empty() { p.auto_page.name = one.name.clone() }
+                    p.check_auto()
+                }
             }
         }
         .Remove(n) => { p.presets = [p.presets[i].clone() for i in 0..p.presets.len() if i != n] }

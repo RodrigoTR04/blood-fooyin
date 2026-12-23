@@ -22,6 +22,9 @@ pub enum AutoMsg {
     PickComparison(u64)
     Value(str)
     AddRule { either: bool }
+    RemoveRule(u64)
+    /// Changes whether a rule goes with those before it or is enough by itself.
+    FlipRule(u64)
     Save
 }
 
@@ -191,6 +194,19 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
             p.auto_page.value = ""
             p.check_auto()
         }
+        .RemoveRule(n) => {
+            let r = fycore.playlist.rules_of(p.auto_page.query)
+            r.either = [r.either[i] for i in 0..r.rules.len() if i != n]
+            r.rules = [r.rules[i].clone() for i in 0..r.rules.len() if i != n]
+            p.auto_page.query = r.query()
+            p.check_auto()
+        }
+        .FlipRule(n) => {
+            let r = fycore.playlist.rules_of(p.auto_page.query)
+            if n < r.either.len() { r.either[n] = !r.either[n] }
+            p.auto_page.query = r.query()
+            p.check_auto()
+        }
         .Save => {
             p.check_auto()
             if !p.auto_page.problem.is_empty() { return }
@@ -225,7 +241,7 @@ priv fn draw_choices(mut v: ui.View<Msg>, look: Look, key: str, labels: Vec<str>
     }
 }
 
-pub fn draw_auto(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+pub fn draw_auto(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let a = p.auto_page
     let theme = p.look.colours.clone()
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
@@ -260,6 +276,18 @@ pub fn draw_auto(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         v.text("auto-found", found, muted)
         v.text("auto-presets", "Start from", strong)
         draw_choices(mut v, p.look, "preset", [x.name.clone() for x in fycore.playlist.presets()], .None) { i => Msg.Auto(.UsePreset(i)) }
+        draw_presets(p, mut v, .Auto, width - 14.0, field)
+        let rules = fycore.playlist.rules_of(a.query)
+        if rules.rules.len() > 1 {
+            v.text("auto-has", "Rules", strong)
+            for i in 0..rules.rules.len() {
+                v.row("rule-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    if i == 0 { v.text_box("first", "", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label) } else { v.col("join", ui.Box { w: .Fixed { pt: 60.0 }, h: .Hug }) { mut v => button(mut v, p.look, "flip", if rules.either[i] { "or" } else { "and" }, small, .Auto(.FlipRule(i))) } }
+                    v.text_box("text", rules.rules[i], .Fixed { pt: std.num.max(width - 180.0, 80.0) }, .Fixed { pt: 20.0 }, line)
+                    button(mut v, p.look, "remove", "Remove", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.RemoveRule(i)))
+                }
+            }
+        }
         v.text("auto-rules", "Add a rule", strong)
         draw_choices(mut v, p.look, "field", [f.label.clone() for f in fields], .Some(a.field)) { i => Msg.Auto(.PickField(i)) }
         draw_choices(mut v, p.look, "comparison", [x.label.clone() for x in all], .Some(a.comparison)) { i => Msg.Auto(.PickComparison(i)) }

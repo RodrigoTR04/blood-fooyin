@@ -107,3 +107,18 @@ test "autoplaylists are saved with their search" {
     if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { playlists, .. } { if playlists[0].auto is .Some(a) { saved = "${playlists[0].name}: ${a.query} ${a.sort} ${playlists[0].paths.len()}" } } }
     assert saved == "Mine: artist IS B SORT- track 2"
 }
+
+test "rules are taken out of a search and searches saved as presets" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.Query("((artist IS \"A\") OR (artist IS \"B\")) AND (title HAS \"T\")")))
+    let _ = doing(mut p, .Auto(.RemoveRule(1)))
+    assert p.auto_page.query == "((artist IS \"A\")) AND (title HAS \"T\")" && p.auto_page.count == 0
+    let _ = doing(mut p, .Auto(.FlipRule(1)))
+    assert p.auto_page.count == 3
+    let _ = doing(mut p, .Presets(.Name("Mine")))
+    let _ = doing(mut p, .Presets(.Save(.Auto)))
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Presets(.Use(0)))
+    assert p.auto_page.name == "Mine" && p.auto_page.count == 3
+}
