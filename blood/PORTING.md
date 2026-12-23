@@ -41,14 +41,15 @@ The plan is a small working player first, then the remaining features and plugin
 | Fading and other effects (`audio/effects.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Pausing, stopping and seeking can fade as well, with one length for in and out. Changing the speed, resampling, and the order and settings of effects aren't ported |
 | File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, and putting them in the trash. Playlists, play counts and the library follow. Extracting archives, deleting for good and presets aren't ported |
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. AccurateRip isn't ported |
+| Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's usual settings and exactly the same sound. Files with several songs show each one, except in archives, where only the first is. Changing those settings and playing a song on and on aren't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Audio CDs, game music and tracker modules, other operating systems | Not started |
+| Audio CDs, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
 
-Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib, libebur128, libarchive and D-Bus development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib, libebur128, libarchive, libopenmpt, libgme and D-Bus development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -97,6 +98,7 @@ interface" below for why.
 - The MD5 and CRC32 of 24-bit sound are of three bytes for each sample, so that they're what FLAC files have. The C++
   version takes the four it keeps them in.
 - Pictures from the Cover Art Archive are at most 1200 pixels wide or high. The C++ version gets the originals.
+- Seeking in tracker modules is exact. The C++ version goes to the next row.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 
@@ -171,7 +173,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
+sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
 `compare_convert.py` converted files, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
