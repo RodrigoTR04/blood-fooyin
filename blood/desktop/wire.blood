@@ -11,6 +11,7 @@ pub enum Value {
     Object(str)
     Texts(Vec<str>)
     Dict(Vec<(str, Value)>)
+    Dicts(Vec<Value>)
     /// A square picture for the tray, and what it says when it's pointed at.
     Icon { size: i32, argb: Vec<u8> }
     Tip { title: str }
@@ -97,6 +98,7 @@ pub fn Value.signature(v: Value) -> str {
         .Object(_) => "o"
         .Texts(_) => "as"
         .Dict(_) => "a{sv}"
+        .Dicts(_) => "aa{sv}"
         .Icon { .. } => "a(iiay)"
         .Tip { .. } => "(sa(iiay)ss)"
     }
@@ -123,6 +125,11 @@ pub fn Writer.value(mut w: Writer, v: Value) {
                 w.variant(e.1)
             }
             w.end_array(at, 8)
+        }
+        .Dicts(all) => {
+            let at = w.begin_array(4)
+            for d in all { w.value(d) }
+            w.end_array(at, 4)
         }
         .Icon { size, argb } => {
             let at = w.begin_array(8)

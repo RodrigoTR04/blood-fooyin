@@ -119,3 +119,42 @@ test "the screen can stay on as well" {
     s.wanted = false
     assert flags(s.step()) == "org.freedesktop.ScreenSaver UnInhibit"
 }
+
+test "notifications go through the portal without another service" {
+    let state = State { status: "Playing", track: .Some(fycore.Track { path: "/a.mp3", title: "T", artists: ["X"] }), play: 1, can_next: true }
+    let n = Notes {}
+    n.waiting = provide { std.sys.Clock.Fixed } { note_for(state, "") }
+    assert show(n.step(1000)) == "org.freedesktop.Notifications GetCapabilities "
+    n.asked_what = 3
+    n.answered(Header { kind: ERROR, serial: 1, reply_to: 3 }, mut Reader.new([]))
+    let .Some(e) = n.step(1000) else { assert false; return }
+    assert e.header.destination == "org.freedesktop.portal.Desktop" && e.header.member == "AddNotification" && e.header.signature == "sa{sv}"
+    assert first_text(e.body.bytes) == "track-change1"
+    n.asked_show = 4
+    n.answered(Header { kind: REPLY, serial: 2, reply_to: 4 }, mut Reader.new([]))
+    // The next track's takes its place, and it goes away after a while.
+    n.waiting = provide { std.sys.Clock.Fixed } { note_for(state, "") }
+    let .Some(second) = n.step(3000) else { assert false; return }
+    assert first_text(second.body.bytes) == "track-change1" && n.step(7000) is .None
+    let .Some(gone) = n.step(8000) else { assert false; return }
+    assert gone.header.member == "RemoveNotification" && n.step(9000) is .None
+    n.waiting = provide { std.sys.Clock.Fixed } { note_for(state, "") }
+    let .Some(third) = n.step(9000) else { assert false; return }
+    assert first_text(third.body.bytes) == "track-change2"
+    let w = Writer {}
+    w.text("track-change2")
+    w.text("next")
+    let h = Header { kind: SIGNAL, serial: 9, interface: PORTAL_NOTES, member: "ActionInvoked" }
+    assert (if n.heard(h, mut Reader.new(w.bytes)) is .Some(a) { a is .Next } else { false }) && n.heard(h, mut Reader.new(w.bytes)) is .None
+    // If the portal can't either, it's quiet until the next track.
+    n.waiting = provide { std.sys.Clock.Fixed } { note_for(state, "") }
+    let _ = n.step(9500)
+    n.asked_show = 5
+    n.answered(Header { kind: ERROR, serial: 3, reply_to: 5 }, mut Reader.new([]))
+    assert n.step(20_000) is .None && !n.known && !n.portal
+}
+
+priv fn first_text(bytes: Vec<u8>) -> str {
+    let r = Reader.new(bytes)
+    r.text()
+}

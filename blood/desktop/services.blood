@@ -118,8 +118,16 @@ priv const NOTES_PATH: str = "/org/freedesktop/Notifications"
 /// How long a notification can still be there to be replaced, in milliseconds.
 priv const STAYS: i64 = 5000
 
+/// Where to go without that service, such as from a sandbox.
+const PORTAL_NOTES: str = "org.freedesktop.portal.Notification"
+
 /// Shows what's playing.
 struct Notes {
+    /// Whether it's the portal that shows them, and how many it has been given names for.
+    portal: bool = false
+    count: u64 = 0
+    /// When to take away what the portal shows, which it doesn't do by itself. 0 is for never.
+    until: i64 = 0
     /// What the desktop can do with them, once that's known.
     known: bool = false
     buttons: bool = false
@@ -168,10 +176,22 @@ priv fn escaped(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt
 
 /// The next thing to ask, if there's anything to show. `now` is in milliseconds.
 fn Notes.step(mut n: Notes, now: i64) -> Option<Errand> {
+    if n.portal && n.waiting is .None && n.asked_show == 0 && n.until > 0 && now >= n.until { return .Some(n.take_away()) }
     if n.waiting is .None || n.asked_what != 0 || n.asked_show != 0 { return .None }
     if !n.known { return .Some(call(NOTES, NOTES_PATH, NOTES, "GetCapabilities", "", Writer {})) }
     let Some(note) = move std.mem.take(mut n.waiting) else { return .None }
     let body = Writer {}
+    if n.portal {
+        if n.until == 0 && n.id == 0 { n.count += 1 }
+        n.id = 1
+        n.until = if note.stays == 0 { 0 } else { now + if note.stays > 0 { note.stays } else { STAYS } }
+        body.text(n.name())
+        let about: Vec<(str, Value)> = [("title", .Text(note.title.clone())), ("body", .Text(note.body.clone())), ("icon", .Text("org.fooyin.fooyin"))]
+        let buttons: Vec<Value> = [.Dict([("action", .Text(note.buttons[i * 2].clone())), ("label", .Text(note.buttons[i * 2 + 1].clone()))]) for i in 0..note.buttons.len() / 2]
+        if !buttons.is_empty() { about.push(("buttons", .Dicts(buttons))) }
+        body.value(.Dict(about))
+        return .Some(call(PORTAL, PORTAL_PATH, PORTAL_NOTES, "AddNotification", "sa{sv}", body))
+    }
     body.text("fooyin")
     body.u32(if now - n.since < STAYS { n.id } else { 0 })
     body.text("org.fooyin.fooyin")
@@ -184,6 +204,17 @@ fn Notes.step(mut n: Notes, now: i64) -> Option<Errand> {
     body.value(.Int(note.stays.to_i32()))
     n.since = now
     .Some(call(NOTES, NOTES_PATH, NOTES, "Notify", "susssasa{sv}i", body))
+}
+
+/// What the portal knows the notification by. The next one replaces it while it's still there.
+priv fn Notes.name(n: Notes) -> str { "track-change${n.count}" }
+
+fn Notes.take_away(mut n: Notes) -> Errand {
+    let body = Writer {}
+    body.text(n.name())
+    n.id = 0
+    n.until = 0
+    call(PORTAL, PORTAL_PATH, PORTAL_NOTES, "RemoveNotification", "s", body)
 }
 
 /// Several texts from a message.
@@ -201,9 +232,9 @@ fn Notes.answered(mut n: Notes, h: Header, mut r: Reader) {
         n.asked_what = 0
         n.known = true
         if h.kind == ERROR {
-            // There's nothing that shows them, though there may be by the next track.
-            n.known = false
-            n.waiting = .None
+            // The portal may have something that shows them.
+            n.portal = true
+            n.buttons = true
             return
         }
         let all = r.texts()
@@ -211,12 +242,29 @@ fn Notes.answered(mut n: Notes, h: Header, mut r: Reader) {
         n.markup = all.contains("body-markup")
     } else if h.reply_to == n.asked_show {
         n.asked_show = 0
+        if n.portal {
+            if h.kind == ERROR {
+                // There's nothing at all, though there may be by the next track.
+                n.known = false
+                n.portal = false
+                n.id = 0
+                n.until = 0
+            }
+            return
+        }
         if h.kind == REPLY { n.id = r.u32() }
     }
 }
 
 /// Takes in what the desktop says about notifications, such as that a button was pressed.
 fn Notes.heard(mut n: Notes, h: Header, mut r: Reader) -> Option<Ask> {
+    if h.interface == PORTAL_NOTES {
+        if h.member != "ActionInvoked" || n.id == 0 || r.text() != n.name() { return .None }
+        // It's gone once a button was pressed.
+        n.id = 0
+        n.until = 0
+        return ask_for(r.text())
+    }
     if h.interface != NOTES { return .None }
     let id = r.u32()
     // Other programs have notifications too.
@@ -224,17 +272,22 @@ fn Notes.heard(mut n: Notes, h: Header, mut r: Reader) -> Option<Ask> {
     match h.member {
         "ActionInvoked" => {
             n.id = 0
-            match r.text() {
-                "previous" => .Some(Ask.Previous)
-                "play-pause" => .Some(Ask.PlayPause)
-                "next" => .Some(Ask.Next)
-                _ => .None
-            }
+            ask_for(r.text())
         }
         "NotificationClosed" => {
             n.id = 0
             .None
         }
+        _ => .None
+    }
+}
+
+/// What a button of a notification does.
+priv fn ask_for(button: str) -> Option<Ask> {
+    match button {
+        "previous" => .Some(Ask.Previous)
+        "play-pause" => .Some(Ask.PlayPause)
+        "next" => .Some(Ask.Next)
         _ => .None
     }
 }
