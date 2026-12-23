@@ -22,6 +22,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
 | ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. True peaks, the gain in the header of Opus files, FFmpeg's scanner and a script of one's own for telling albums apart aren't ported |
+| Equaliser (`audio/equaliser.blood`, `app/equaliser.blood`) | The same 18 bands and presets, with exactly the same sound. Presets of one's own aren't ported, nor are the other effects, such as resampling and changing the speed |
 | Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Raising the window, full screen and the settings for it aren't ported |
 | Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays. Choosing what notifications say, notifications through the portal and keeping the screen on aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
@@ -105,6 +106,7 @@ interface" below for why.
 - A track that starts somewhere else after its sheet is edited keeps its place in playlists, like one whose file moves.
 - Files that a CUE sheet names but that aren't there are left out. The C++ version has a setting for that.
 - Tracks of a sheet in a file's tags don't have the sheet itself as a tag, so it isn't offered for editing.
+- Turning the equaliser off plays what was still in it. The C++ version drops up to a tenth of a second.
 - While music plays, only sleeping is prevented. The C++ version prevents logging out too, which GNOME then asks about.
 - Going on from where you left off is one setting. The C++ version has one for the playlist and one for whether it plays.
 - Autoplaylists follow plays, ratings and loves within a second. In the C++ version those only show after something else
@@ -134,7 +136,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, and
+sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_equaliser.py` the equaliser's sound, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.

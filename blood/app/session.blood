@@ -17,6 +17,7 @@ pub struct Session {
     pub resume: bool = false
     pub stay_awake: bool = true
     pub notify: bool = false
+    pub equaliser: EqualiserSettings = EqualiserSettings {}
     /// What was playing, if that's to be remembered.
     pub playing: Option<Resumption> = .None
 }
@@ -41,7 +42,7 @@ pub fn Session.text(s: Session) -> str {
     if !s.stay_awake { options.push("may-sleep") }
     if s.notify { options.push("notify") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -76,6 +77,7 @@ pub fn read_session(text: str) -> Session {
                 }
             }
             "tab" => { s.tab = value }
+            "equaliser" => { s.equaliser = read_equaliser(value) }
             "options" => {
                 let on = value.split(" ")
                 s.stop_after = on.contains("stop-after")
@@ -104,7 +106,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, equaliser: p.equaliser.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -117,6 +119,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.resume = s.resume
     p.stay_awake = s.stay_awake
     p.notify = s.notify
+    p.equaliser = s.equaliser.clone()
     if s.resume { p.wanted_play = s.playing.clone() }
     match s.tab {
         "queue" => open_tab(mut p, .Queue)

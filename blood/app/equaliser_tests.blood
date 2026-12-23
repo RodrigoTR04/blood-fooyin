@@ -1,0 +1,14 @@
+namespace fooyin
+
+test "the equaliser is turned on by using it and remembered" {
+    let p = with_songs()
+    assert doing(mut p, .Equaliser(.UsePreset(0))) == "equalise -3.0"
+    assert doing(mut p, .Equaliser(.Toggle)) == "flat"
+    assert doing(mut p, .Equaliser(.Move { at: 0, ratio: 0.75 })) == "equalise 10.0"
+    let _ = doing(mut p, .Equaliser(.Move { at: 18, ratio: 0.0 }))
+    assert p.equaliser.band(17) == -20.0 && p.equaliser.band(0) == 3.0
+    let back = read_session(p.session(980.0, 640.0).text()).equaliser.clone()
+    assert back.curve() == p.equaliser.curve()
+    assert doing(mut p, .Equaliser(.Reset)) == "flat" && p.equaliser.on
+    assert read_equaliser("on 1 2").curve().is_flat()
+}

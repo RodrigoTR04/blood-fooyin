@@ -1,0 +1,287 @@
+/// A graphic equaliser with 18 bands. It works like SuperEQ by Naoki Shibata, which the C++ version uses: one long filter
+/// for all bands that keeps every frequency in time with the others.
+namespace fyaudio
+
+pub const BANDS: u64 = 18
+
+/// Where each band ends and the next begins, in hertz.
+priv const EDGES: [f64; 17] = [
+    65.406392, 92.498606, 130.81278, 184.99721, 261.62557, 369.99442, 523.25113, 739.9884, 1046.5023, 1479.9768, 2093.0045, 2959.9536
+    4186.0091, 5919.9072, 8372.0181, 11839.814, 16744.036
+]
+
+/// How much louder or quieter to make everything, and each band, in decibels.
+@derive(Eq)
+pub struct Curve {
+    pub preamp: f64 = 0.0
+    pub bands: Vec<f64> = []
+}
+
+/// Whether it leaves music as it is.
+pub fn Curve.is_flat(c: Curve) -> bool {
+    if std.f64.abs(c.preamp) > 1.0e-9 { return false }
+    for b in c.bands { if std.f64.abs(b) > 1.0e-9 { return false } }
+    true
+}
+
+priv const PI: f64 = 3.14159265358979323846
+
+/// A fast Fourier transform of complex numbers, for one size that's a power of two.
+priv struct Transform {
+    size: u64
+    /// A turn for each step around half a circle.
+    cos: Vec<f64>
+    sin: Vec<f64>
+    /// Where each number goes before the first step.
+    places: Vec<u64>
+}
+
+priv fn Transform.new(size: u64) -> Transform {
+    let places: Vec<u64> = [0]
+    let half = size / 2
+    while places.len() < size {
+        let n = places.len()
+        for i in 0..n { places.push(places[i] + half) }
+        half = half / 2
+    }
+    Transform {
+        size, places
+        cos: [std.f64.cos(2.0 * PI * k.to_f64() / size.to_f64()) for k in 0..size / 2]
+        sin: [std.f64.sin(2.0 * PI * k.to_f64() / size.to_f64()) for k in 0..size / 2]
+    }
+}
+
+/// Transforms the numbers `re` + i `im` in place, or back again without dividing by the size.
+priv fn Transform.run(t: Transform, mut re: Vec<f64>, mut im: Vec<f64>, back: bool) {
+    for i in 0..t.size {
+        let j = t.places[i]
+        if j > i {
+            re.swap(i, j)
+            im.swap(i, j)
+        }
+    }
+    let way = if back { 1.0 } else { -1.0 }
+    let length: u64 = 2
+    while length <= t.size {
+        let half = length / 2
+        let step = t.size / length
+        let start: u64 = 0
+        while start < t.size {
+            for k in 0..half {
+                let c = t.cos[k * step]
+                let s = t.sin[k * step] * way
+                let a = start + k
+                let b = a + half
+                let x = re[b] * c - im[b] * s
+                let y = re[b] * s + im[b] * c
+                re[b] = re[a] - x
+                im[b] = im[a] - y
+                re[a] = re[a] + x
+                im[a] = im[a] + y
+            }
+            start += length
+        }
+        length = length * 2
+    }
+}
+
+/// How many samples the filter is long at a sample rate, which is always odd.
+priv fn window_for(rate: u64) -> u64 {
+    // It's as long in time as 8191 samples are at 96 kHz.
+    let wanted = std.num.max((8191 * rate + 48_000) / 96_000, 1)
+    let bits: u64 = 1
+    while wanted > 0 {
+        bits += 1
+        wanted = wanted / 2
+    }
+    let kept = std.num.clamp(bits, 8, 16)
+    let size: u64 = 1
+    for _ in 1..kept { size = size * 2 }
+    size - 1
+}
+
+/// The modified Bessel function that a Kaiser window is made of.
+priv fn bessel(x: f64) -> f64 {
+    let sum = 1.0
+    let term = 1.0
+    for m in 1..16 {
+        term = term * (x / 2.0) / m.to_f64()
+        sum += term * term
+    }
+    sum
+}
+
+/// What a filter that lets everything below `f` through does `n` samples from its middle.
+priv fn low_pass(n: f64, f: f64, rate: f64) -> f64 {
+    let x = n * 2.0 * PI * f / rate
+    2.0 * f / rate * (if x == 0.0 { 1.0 } else { std.f64.sin(x) / x })
+}
+
+priv fn narrow(x: f64) -> f64 { x.to_f32().to_f64() }
+
+/// An equaliser for one sample rate and number of channels.
+pub struct Equaliser {
+    pub rate: u64
+    pub channels: u64
+    priv window: u64
+    priv transform: Transform
+    /// The filter, transformed.
+    priv filter_re: Vec<f64> = []
+    priv filter_im: Vec<f64> = []
+    /// The samples that aren't enough for the filter yet, and what's to be added to the next ones, both by channel.
+    priv waiting: Vec<Vec<f64>> = []
+    priv tails: Vec<Vec<f64>> = []
+    priv first: bool = true
+    /// How many frames it was given that haven't come out yet.
+    pub held: u64 = 0
+    priv re: Vec<f64> = []
+    priv im: Vec<f64> = []
+}
+
+pub fn Equaliser.new(rate: u64, channels: u64, c: Curve) -> Equaliser {
+    let window = window_for(rate)
+    let e = Equaliser { rate, channels, window, transform: Transform.new((window + 1) * 2) }
+    for _ in 0..channels {
+        e.waiting.push([])
+        e.tails.push([0.0 for _ in 0..window + 2])
+    }
+    e.set(c)
+    e
+}
+
+/// Changes what it does, from the next samples on.
+pub fn Equaliser.set(mut e: Equaliser, c: Curve) {
+    let rate = e.rate.to_f64()
+    // Single precision is what the C++ version keeps these in.
+    let gains: Vec<f64> = [narrow(std.f64.exp(2.30258509299404568402 * (c.preamp + (if i < c.bands.len() { c.bands[i] } else { 0.0 })) / 20.0)) for i in 0..BANDS]
+    let edges: Vec<f64> = [narrow(x) for x in EDGES]
+    let size = e.transform.size
+    let re: Vec<f64> = [0.0 for _ in 0..size]
+    let im: Vec<f64> = [0.0 for _ in 0..size]
+    let steepness = 0.1102 * (96.0 - 8.7)
+    let top = bessel(steepness)
+    let half = (e.window / 2).to_f64()
+    for i in 0..e.window {
+        let n = i.to_f64() - half
+        let below = low_pass(n, edges[0], rate)
+        let sum = gains[0] * below
+        let at: u64 = 1
+        while at < BANDS - 1 && edges[at] < rate / 2.0 {
+            let next = low_pass(n, edges[at], rate)
+            sum += gains[at] * (next - below)
+            below = next
+            at += 1
+        }
+        sum += gains[at] * ((if n == 0.0 { 1.0 } else { 0.0 }) - below)
+        let wide = (e.window - 1).to_f64()
+        re[i] = sum * bessel(steepness * std.f64.sqrt(std.num.max(1.0 - 4.0 * n * n / (wide * wide), 0.0))) / top
+    }
+    e.transform.run(mut re, mut im, false)
+    e.filter_re = re
+    e.filter_im = im
+}
+
+/// Forgets what it was given, for going on from somewhere else.
+pub fn Equaliser.clear(mut e: Equaliser) {
+    for w in mut e.waiting { w = [] }
+    for t in mut e.tails { for x in mut t { x = 0.0 } }
+    e.first = true
+    e.held = 0
+}
+
+/// Filters a whole window of what's waiting, and adds what comes out to `out`.
+priv fn Equaliser.block(mut e: Equaliser, mut out: Vec<f32>) {
+    let size = e.transform.size
+    let skipped = if e.first { e.window / 2 } else { 0 }
+    let start = out.len()
+    for _ in 0..(e.window - skipped) * e.channels { out.push(0.0) }
+    let channel: u64 = 0
+    while channel < e.channels {
+        // The filter has no imaginary part, so two channels can go through it as one.
+        let two = channel + 1 < e.channels
+        let re: Vec<f64> = std.mem.take(mut e.re)
+        let im: Vec<f64> = std.mem.take(mut e.im)
+        re.clear()
+        im.clear()
+        for i in 0..size {
+            re.push(if i < e.window && i < e.waiting[channel].len() { e.waiting[channel][i] } else { 0.0 })
+            im.push(if two && i < e.window && i < e.waiting[channel + 1].len() { e.waiting[channel + 1][i] } else { 0.0 })
+        }
+        e.transform.run(mut re, mut im, false)
+        for i in 0..size {
+            let x = re[i] * e.filter_re[i] - im[i] * e.filter_im[i]
+            im[i] = re[i] * e.filter_im[i] + im[i] * e.filter_re[i]
+            re[i] = x
+        }
+        e.transform.run(mut re, mut im, true)
+        let scale = 1.0 / size.to_f64()
+        let sides: u64 = if two { 2 } else { 1 }
+        for side in 0..sides {
+            let c = channel + side
+            for i in 0..size {
+                let x = (if side == 0 { re[i] } else { im[i] }) * scale
+                if i < e.window {
+                    let y = x + e.tails[c][i]
+                    if i >= skipped { out[start + (i - skipped) * e.channels + c] = y.to_f32() }
+                } else {
+                    // The part after the window ends overlaps with the next one.
+                    e.tails[c][i - e.window] = x
+                }
+            }
+        }
+        e.re = re
+        e.im = im
+        channel += 2
+    }
+    for w in mut e.waiting { w = if w.len() > e.window { [w[i] for i in e.window..w.len()] } else { [] } }
+    e.first = false
+}
+
+/// Takes in whole frames and adds what's ready to `out`.
+pub fn Equaliser.process(mut e: Equaliser, samples: [f32], mut out: Vec<f32>) {
+    let frames = samples.len() / e.channels
+    for c in 0..e.channels { for i in 0..frames { e.waiting[c].push(samples[i * e.channels + c].to_f64()) } }
+    e.held += frames
+    while e.waiting[0].len() >= e.window {
+        let before = out.len()
+        e.block(mut out)
+        e.held -= (out.len() - before) / e.channels
+    }
+}
+
+/// Adds the rest of what it was given to `out`, up to the last frame, and starts over.
+pub fn Equaliser.finish(mut e: Equaliser, mut out: Vec<f32>) {
+    let start = out.len()
+    let wanted = e.held
+    while (out.len() - start) / e.channels < wanted { e.block(mut out) }
+    out.truncate(start + wanted * e.channels)
+    e.clear()
+}
+
+/// A curve to start from.
+pub struct EqualiserPreset {
+    pub name: str
+    pub curve: Curve
+}
+
+/// The same ones as in the C++ version.
+pub fn equaliser_presets() -> Vec<EqualiserPreset> {
+    let all: Vec<(str, [f64; 18])> = [
+        ("Bass boost", [3.0, 3.0, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        ("Bass reduction", [-3.0, -3.0, -2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        ("Dance", [2.0, 1.5, 1.5, 1.5, 1.0, 0.5, 0.0, 0.0, 0.0, -0.5, -1.0, -2.0, -2.5, -3.0, -3.0, -2.0, -1.0, 0.0])
+        ("Pop", [-1.5, -0.5, 0.5, 1.5, 2.0, 2.5, 3.0, 3.0, 2.0, 1.5, 0.5, -0.5, -1.0, -2.0, -2.0, -2.0, -1.5, -1.5])
+        ("Rock", [1.5, 1.5, 1.0, 1.0, -0.5, -2.5, -2.5, -3.0, -2.0, -1.0, -0.5, 0.5, 1.0, 1.5, 2.0, 2.0, 2.0, 2.0])
+        ("Treble boost", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.0, 3.0])
+        ("Treble reduction", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5, -1.0, -1.5, -2.0, -2.5, -3.0, -3.0, -3.0])
+        ("Vocal presence", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 2.5, 1.5, 0.5, 0.0, 0.0, 0.0])
+    ]
+    let out: Vec<EqualiserPreset> = []
+    for p in all {
+        // Turned down as much as the loudest band is turned up, so nothing gets too loud.
+        let most = 0.0
+        for x in p.1 { most = std.num.max(most, x) }
+        out.push(EqualiserPreset { name: p.0.clone(), curve: Curve { preamp: -most, bands: [x for x in p.1] } })
+    }
+    out
+}

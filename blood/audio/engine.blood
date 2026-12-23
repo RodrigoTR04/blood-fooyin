@@ -16,6 +16,8 @@ pub enum Command {
     ClearQueue
     /// Changes the gain of the play `serial`, if it's the current one or the next.
     SetGain { serial: u64, gain: f32 }
+    /// Changes the equaliser. A flat curve leaves it out.
+    SetEqualiser { curve: Curve }
     Pause
     Resume
     Seek { ms: u64 }
@@ -72,6 +74,39 @@ priv struct Engine {
     frame: u64 = 0
     paused: bool = false
     samples: Vec<f32> = []
+    /// What the equaliser should do, and the one for the current format while it's needed.
+    curve: Curve = Curve {}
+    equaliser: Option<Equaliser> = .None
+    /// What came out of it.
+    ready: Vec<f32> = []
+}
+
+/// How many frames are in the equaliser.
+priv fn held(e: Engine) -> u64 { if e.equaliser is .Some(q) { q.held } else { 0 } }
+
+/// Forgets what's in the equaliser, for playing something else.
+priv fn clear_equaliser(mut e: Engine) {
+    if move std.mem.take(mut e.equaliser) is .Some(q) {
+        q.clear()
+        e.equaliser = .Some(move q)
+    }
+}
+
+/// Writes samples at the volume that's set now. Gives whether the sound server took them.
+priv fn put_out(o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Pulse } {
+    let volume = st.volume.load(.Relaxed).to_f32() / 1000.0
+    for i in 0..count { samples[i] = samples[i] * volume }
+    count == 0 || o.write(samples.view_of()[0..count])
+}
+
+/// Plays the rest of what's in the equaliser, and takes it out.
+priv fn empty_equaliser(mut e: Engine, st: Status) needs { Pulse } {
+    if move std.mem.take(mut e.equaliser) is .Some(q) {
+        e.ready.clear()
+        q.finish(mut e.ready)
+        let count = e.ready.len()
+        if e.output is .Some(o) { let _ = put_out(o, mut e.ready, count, st) }
+    }
 }
 
 priv const CHUNK_FRAMES: u64 = 1024
@@ -110,6 +145,7 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Pulse,
     let channels = p.decoder.channels
     if e.output is .Some(o) {
         if o.rate != rate || o.channels != channels {
+            empty_equaliser(mut e, st)
             o.drain()
             close_output(mut e)
         }
@@ -140,6 +176,7 @@ priv fn Playing.length_ms(p: Playing) -> u64 {
 priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
     drop_current(mut e)
     drop_next(mut e)
+    clear_equaliser(mut e)
     if e.output is .Some(o) { o.flush() }
     close_output(mut e)
     e.paused = false
@@ -151,6 +188,7 @@ priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Pulse, st
     let current = std.mem.take(mut e.current)
     if move current is .Some(p) {
         if e.output is .Some(o) { o.flush() }
+        clear_equaliser(mut e)
         // Past the end of a part it's done.
         e.frame = p.decoder.seek(if p.end is .Some(end) { std.num.min(frame, end) } else { frame })
         st.position_ms.store((e.frame - std.num.min(p.first, e.frame)) * 1000 / p.decoder.rate, .Release)
@@ -163,7 +201,7 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
     // What's queued is dropped so the sound stops at once, then decoded again when playback resumes.
     let queued = if e.output is .Some(o) { o.queued() } else { 0 }
     let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
-    let heard = std.num.max(e.frame - std.num.min(queued, e.frame), first)
+    let heard = std.num.max(e.frame - std.num.min(queued + held(e), e.frame), first)
     move_to(mut e, heard, st)
     e.paused = true
     st.state.store(PAUSED, .Release)
@@ -175,6 +213,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         .Load { path, part, serial, gain } => {
             drop_next(mut e)
             if e.output is .Some(o) { o.flush() }
+            clear_equaliser(mut e)
             if move open(path, part, serial, gain, st) is .Some(p) {
                 e.paused = false
                 st.state.store(PLAYING, .Release)
@@ -196,6 +235,15 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             if move std.mem.take(mut e.next) is .Some(p) {
                 if p.serial == serial { p.gain = gain }
                 e.next = .Some(move p)
+            }
+        }
+        .SetEqualiser { curve } => {
+            e.curve = curve.clone()
+            if curve.is_flat() {
+                empty_equaliser(mut e, st)
+            } else if move std.mem.take(mut e.equaliser) is .Some(q) {
+                q.set(curve)
+                e.equaliser = .Some(move q)
             }
         }
         .Pause => pause(mut e, st)
@@ -224,6 +272,7 @@ priv fn finish(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
         return
     }
     let serial = if e.current is .Some(p) { p.serial } else { 0 }
+    empty_equaliser(mut e, st)
     if e.output is .Some(o) { o.drain() }
     stop(mut e, st)
     st.ended.store(serial, .Release)
@@ -251,16 +300,25 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe 
         return
     }
     let count = frames * o.channels
-    let gain = st.volume.load(.Relaxed).to_f32() / 1000.0 * own_gain
-    for i in 0..count { e.samples[i] = e.samples[i] * gain }
-    if !o.write(e.samples.view_of()[0..count]) {
+    if own_gain != 1.0 { for i in 0..count { e.samples[i] = e.samples[i] * own_gain } }
+    let written = if e.curve.is_flat() { put_out(o, mut e.samples, count, st) } else {
+        // The volume comes after it, so that turning it down is heard as soon as without it.
+        let q = move std.mem.take(mut e.equaliser) ?? Equaliser.new(o.rate, o.channels, e.curve)
+        if q.rate != o.rate || q.channels != o.channels { q = Equaliser.new(o.rate, o.channels, e.curve) }
+        e.ready.clear()
+        q.process(e.samples.view_of()[0..count], mut e.ready)
+        e.equaliser = .Some(move q)
+        let ready = e.ready.len()
+        put_out(o, mut e.ready, ready, st)
+    }
+    if !written {
         // The server went away.
         stop(mut e, st)
         st.failed.store(serial, .Release)
         return
     }
     e.frame += frames
-    let queued = o.queued()
+    let queued = o.queued() + held(e)
     if queued + first <= e.frame { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }
 

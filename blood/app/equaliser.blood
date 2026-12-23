@@ -1,0 +1,103 @@
+/// The page for the equaliser.
+namespace fooyin
+
+pub enum EqualiserMsg {
+    Open
+    Close
+    Toggle
+    /// Moves a slider, from 0 to 1. The first is for everything, and the bands come after it.
+    Move { at: u64, ratio: f32 }
+    UsePreset(u64)
+    Reset
+}
+
+pub struct EqualiserSettings {
+    pub on: bool = false
+    pub preamp: f64 = 0.0
+    pub bands: Vec<f64> = []
+}
+
+/// What the bands are called, by their middle in hertz.
+priv const BAND_NAMES: [str; 18] = [
+    "55 Hz", "77 Hz", "110 Hz", "156 Hz", "220 Hz", "311 Hz", "440 Hz", "622 Hz", "880 Hz", "1.2 kHz", "1.8 kHz", "2.5 kHz", "3.5 kHz", "5 kHz", "7 kHz"
+    "10 kHz", "14 kHz", "20 kHz"
+]
+
+pub fn EqualiserSettings.band(s: EqualiserSettings, at: u64) -> f64 { if at < s.bands.len() { s.bands[at] } else { 0.0 } }
+
+/// What the engine should do.
+pub fn EqualiserSettings.curve(s: EqualiserSettings) -> fyaudio.Curve { if s.on { fyaudio.Curve { preamp: s.preamp, bands: s.bands.clone() } } else { fyaudio.Curve {} } }
+
+/// `on|off preamp band...`, and back.
+pub fn EqualiserSettings.text(s: EqualiserSettings) -> str { "${if s.on { "on" } else { "off" }} ${s.preamp} ${std.text.join(["${s.band(i)}" for i in 0..fyaudio.BANDS], " ")}" }
+
+pub fn read_equaliser(text: str) -> EqualiserSettings {
+    let parts = text.split(" ")
+    if parts.len() != fyaudio.BANDS + 2 { return EqualiserSettings {} }
+    let numbers: Vec<f64> = [std.num.clamp(fycore.number.to_double(parts[i]) ?? 0.0, -20.0, 20.0) for i in 1..parts.len()]
+    EqualiserSettings { on: parts[0] == "on", preamp: numbers[0], bands: [numbers[i] for i in 1..numbers.len()] }
+}
+
+pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fyaudio.Command>) {
+    let before = p.equaliser.curve()
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.equaliser_open = true
+        }
+        .Close => { p.equaliser_open = false }
+        .Toggle => { p.equaliser.on = !p.equaliser.on }
+        .Move { at, ratio } => {
+            let db = decibels(ratio)
+            if at == 0 {
+                p.equaliser.preamp = db
+            } else {
+                p.equaliser.bands = [if i + 1 == at { db } else { p.equaliser.band(i) } for i in 0..fyaudio.BANDS]
+            }
+            // Moving something that does nothing would be odd.
+            p.equaliser.on = true
+        }
+        .UsePreset(n) => {
+            let c = fyaudio.equaliser_presets()[n].curve.clone()
+            p.equaliser = EqualiserSettings { on: true, preamp: c.preamp, bands: c.bands }
+        }
+        .Reset => { p.equaliser = EqualiserSettings { on: p.equaliser.on } }
+    }
+    let now = p.equaliser.curve()
+    if now != before { out.push(.SetEqualiser { curve: now }) }
+}
+
+priv fn draw_band(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
+    let theme = ui.Theme.dark()
+    let db = if at == 0 { p.equaliser.preamp } else { p.equaliser.band(at - 1) }
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
+    let name = v.style(ui.Style { clip_children: true })
+    v.row("band-$at", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 32.0 }, gap: 10.0, align: .Center }) { mut v =>
+        v.text_box("name", if at == 0 { "Everything" } else { BAND_NAMES[at - 1].clone() }, .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, name)
+        let spec = ui.kit.SliderSpec { width: std.num.max(width - 164.0, 80.0), step: 0.0125 }
+        ui.kit.slider(mut v, "slider", BAND_NAMES[if at == 0 { 0 } else { at - 1 }], ((db + 20.0) / 40.0).to_f32(), spec, .Dark) { x => Msg.Equaliser(.Move { at, ratio: x }) }
+        v.text_box("db", "${if db > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(db, 1)} dB", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, quiet)
+    }
+}
+
+pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    v.row("equaliser-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("equaliser-title", "Equaliser", strong)
+        let kind: ui.kit.ButtonKind = if p.equaliser.on { .Primary } else { .Secondary }
+        ui.kit.button(mut v, "equaliser-on", if p.equaliser.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Equaliser(.Toggle))
+        v.space()
+        ui.kit.button(mut v, "equaliser-reset", "Set all to zero", small, .Dark, .Equaliser(.Reset))
+        ui.kit.button(mut v, "equaliser-close", "Close", small, .Dark, .Equaliser(.Close))
+    }
+    draw_choices(mut v, "equaliser-preset", [x.name.clone() for x in fyaudio.equaliser_presets()], .None) { i => Msg.Equaliser(.UsePreset(i)) }
+    v.scroll("equaliser", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        let half = (width - 40.0) / 2.0
+        draw_band(p, mut v, 0, half)
+        v.row("bands", ui.Box { w: .Fill, h: .Hug, gap: 24.0 }) { mut v =>
+            v.col("low", ui.Box { w: .Fixed { pt: half }, h: .Hug, gap: 4.0 }) { mut v => for at in 1..10 { draw_band(p, mut v, at, half) } }
+            v.col("high", ui.Box { w: .Fixed { pt: half }, h: .Hug, gap: 4.0 }) { mut v => for at in 10..19 { draw_band(p, mut v, at, half) } }
+        }
+    }
+}

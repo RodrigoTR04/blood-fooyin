@@ -457,6 +457,33 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         std.sys.Stdio.write_out(provide { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe } { gain(args)? })?
         return 0
     }
+    if args[0] == "equalise" {
+        // Samples from a file through the equaliser, 1024 frames at a time: FILE RATE CHANNELS PREAMP BAND...
+        let bytes = std.sys.Fs.read(args[1])?
+        let samples: Vec<f32> = []
+        for i in 0..bytes.len() / 4 {
+            let n = bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24
+            samples.push(std.f32.from_bits(n))
+        }
+        let channels = fycore.leading_number(args[3])
+        let numbers: Vec<f64> = [fycore.number.to_double(args[i]) ?? 0.0 for i in 4..args.len()]
+        let e = fyaudio.Equaliser.new(fycore.leading_number(args[2]), channels, fyaudio.Curve { preamp: numbers[0], bands: [numbers[i] for i in 1..numbers.len()] })
+        let done: Vec<f32> = []
+        let at: u64 = 0
+        while at < samples.len() {
+            let end = std.num.min(at + 1024 * channels, samples.len())
+            e.process(samples.view_of()[at..end], mut done)
+            at = end
+        }
+        e.finish(mut done)
+        let out: Vec<u8> = []
+        for x in done {
+            let n = x.to_bits()
+            for i in 0..4u32 { out.push((n >> (i * 8) & 0xff).to_u8()) }
+        }
+        std.sys.Stdio.write_out(out)?
+        return 0
+    }
     if args[0] == "put" {
         std.sys.Stdio.write_out(provide { fyaudio.TagLib, std.Unsafe } { put_covers(args[1])? })?
         return 0

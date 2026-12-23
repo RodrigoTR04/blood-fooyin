@@ -73,6 +73,8 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    /// Something on the page for the equaliser.
+    Equaliser(EqualiserMsg)
     /// Something on the page for settings.
     Setting(SettingMsg)
     /// Something in the panel for browsing the library.
@@ -211,6 +213,8 @@ pub struct Player {
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
     pub settings_open: bool = false
+    pub equaliser: EqualiserSettings = EqualiserSettings {}
+    pub equaliser_open: bool = false
     /// Whether playback stops at the end of each track, `Previous` can start a track again, and the player goes on where it
     /// was the next time it opens.
     pub stop_after: bool = false
@@ -1046,15 +1050,18 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.Watch { on: p.watching })
         }
         .Auto(m) => p.update_auto(m, mut out)
+        .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
+            p.equaliser_open = false
             p.settings_open = false
             p.gain_open = false
             p.auto_page.open = false
             p.update_folders(m, mut jobs)
         }
         .Gain(m) => {
+            p.equaliser_open = false
             p.settings_open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
