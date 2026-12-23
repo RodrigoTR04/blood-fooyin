@@ -3,10 +3,10 @@ namespace fooyin
 
 /// The pages that have them.
 @derive(Copy, Eq)
-pub enum PresetKind { Equaliser, Convert, Organise, Auto, Tree }
+pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree }
 
 pub struct Preset {
-    /// `equaliser`, `convert`, `organise`, `auto` or `tree`.
+    /// `equaliser`, `sound`, `convert`, `organise`, `auto` or `tree`.
     pub kind: str
     pub name: str
     /// The settings as they're remembered.
@@ -23,6 +23,7 @@ pub enum PresetMsg {
 priv fn kind_name(k: PresetKind) -> str {
     match k {
         .Equaliser => "equaliser"
+        .Sound => "sound"
         .Convert => "convert"
         .Organise => "organise"
         .Auto => "auto"
@@ -38,7 +39,7 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree") || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree") || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
@@ -55,6 +56,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
             }
             let text = match kind {
                 .Equaliser => p.equaliser.text()
+                .Sound => "${p.sound.text()}\t${p.equaliser.text()}"
                 .Convert => p.convert.text()
                 .Organise => p.organise.text()
                 .Auto => "${p.auto_page.query}\t${p.auto_page.sort}\t${if p.auto_page.sorted { "sorted" } else { "" }}"
@@ -74,6 +76,18 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                     p.equaliser = read_equaliser(one.text)
                     p.equaliser.on = true
                     out.push(.SetEqualiser { curve: p.equaliser.curve() })
+                }
+                "sound" => {
+                    let parts = one.text.split("\t")
+                    if parts.len() != 2 { return }
+                    // Where it plays has nothing to do with how it sounds.
+                    let device = p.sound.device.clone()
+                    p.sound = read_sound(parts[0])
+                    p.sound.device = device
+                    p.equaliser = read_equaliser(parts[1])
+                    out.push(.SetEqualiser { curve: p.equaliser.curve() })
+                    out.push(.SetEffects { effects: p.sound.effects })
+                    prepare_next(mut p, mut out)
                 }
                 "convert" => { p.convert = read_convert(one.text) }
                 "organise" => p.organise.read(one.text)
@@ -101,7 +115,7 @@ priv fn draw_presets(p: Player, mut v: ui.View<Msg>, kind: PresetKind, width: f3
     let which = kind_name(kind)
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     v.row("presets-$which", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
-        v.text_box("label", "My presets", .Fixed { pt: 80.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("label", if kind == .Sound { "All of it" } else { "My presets" }, .Fixed { pt: 80.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..p.presets.len() {
             if p.presets[i].kind != which { continue }
             button(mut v, p.look, "use-$i", p.presets[i].name, ui.kit.ButtonStyle { size: .Sm }, .Presets(.Use(i)))
