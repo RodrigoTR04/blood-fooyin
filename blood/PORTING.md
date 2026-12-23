@@ -10,7 +10,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does, and addresses |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. ReplayGain by track, album or play order |
-| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. Filling tags from file names, numbering tracks, changing capitals and the settings for how tags are written aren't ported |
+| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names, and tracks numbered. The settings for how tags are written aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out |
 | Archives (`core/archive.blood`, `audio/archive.blood`) | Music in zip, rar, tar, gz and 7z files is in the library, opens and plays without gaps, with the pictures next to it in there. As in the C++ version, nothing in an archive can be changed |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. Making new sheets, choosing whether the sheet or the files go first, and choosing which fields belong to the album aren't ported |

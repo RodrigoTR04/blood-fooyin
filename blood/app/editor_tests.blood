@@ -90,3 +90,22 @@ test "ratings go in files only when that's on" {
     let _ = doing(mut p, .Star(3))
     assert written(mut p, .Tick) == "/One.mp3: RATING=0.6"
 }
+
+test "tags are filled in, numbered and given capitals" {
+    let p = with_songs()
+    let some: Vec<fycore.Track> = []
+    for name in ["01 - first song", "02 - second song", "odd"] { some.push(fycore.Track { path: "/m/$name.mp3", title: "old", track_number: "9" }) }
+    let e = Editor.new(some)
+    assert e.edits().is_empty()
+    e.pattern = "%track% -"
+    e.pattern = "%track% - %title%"
+    assert e.fill() == "1 of the names don't look like that" || e.fill() == ""
+    let edits = e.edits()
+    assert edits.len() == 3 && edits[0].track.title == "first song" && edits[1].track.track_number == "02"
+    e.number()
+    for i in 0..e.fields.len() { if e.fields[i].name == "TITLE" { e.capitalise(i) } }
+    let more = e.edits()
+    assert more[1].track.title == "Second Song" && more[2].track.track_number == "3" && more[2].track.track_total == "3" && more[1].names.contains("TRACKTOTAL")
+    e.pattern = "%x"
+    assert !e.fill().is_empty()
+}

@@ -62,6 +62,11 @@ pub enum Msg {
     EditTags
     EditField { at: u64, text: str }
     UndoField(u64)
+    /// The tools of the tag editor.
+    EditorPattern(str)
+    FillTags
+    NumberTracks
+    Capitalise(u64)
     NewFieldName(str)
     AddField
     SaveTags
@@ -1084,10 +1089,35 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if p.first_rated() is .Some(t) { mark(mut p, .None, .Some(!t.stats.loved), mut jobs) }
         }
         .EditTags => p.start_editing()
+        .EditorPattern(text) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.pattern = text.clone()
+                p.editor = .Some(move e)
+            }
+        }
+        .FillTags => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                p.message = e.fill()
+                p.editor = .Some(move e)
+            }
+        }
+        .NumberTracks => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                e.number()
+                p.editor = .Some(move e)
+            }
+        }
+        .Capitalise(at) => {
+            if move std.mem.take(mut p.editor) is .Some(e) {
+                if at < e.fields.len() { e.capitalise(at) }
+                p.editor = .Some(move e)
+            }
+        }
         .EditField { at, text } => {
             if move std.mem.take(mut p.editor) is .Some(e) {
                 e.fields[at].text = text.clone()
                 e.fields[at].touched = true
+                e.fields[at].own = []
                 p.editor = .Some(move e)
             }
         }
@@ -1095,6 +1125,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if move std.mem.take(mut p.editor) is .Some(e) {
                 e.fields[at].text = e.fields[at].start.clone()
                 e.fields[at].touched = false
+                e.fields[at].own = []
                 p.editor = .Some(move e)
             }
         }

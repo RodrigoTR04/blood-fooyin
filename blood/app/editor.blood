@@ -21,15 +21,82 @@ pub struct Field {
     pub mixed: bool = false
     /// Whether the user has typed in it, which is the only way to tell for one that's mixed.
     pub touched: bool = false
+    /// What each track gets, if a tool has set that. Typing in the field takes its place.
+    pub own: Vec<str> = []
 }
 
-pub fn Field.is_changed(f: Field) -> bool { if f.mixed { f.touched } else { f.text != f.start } }
+pub fn Field.is_changed(f: Field) -> bool { if !f.own.is_empty() { true } else if f.mixed { f.touched } else { f.text != f.start } }
 
 pub struct Editor {
     pub tracks: Vec<fycore.Track>
     pub fields: Vec<Field>
     /// The name typed for a new tag.
     pub new_name: str = ""
+    /// How file names are read.
+    pub pattern: str = "%track% - %title%"
+}
+
+/// Gives a field another value for each track.
+priv fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
+    let at = e.fields.len()
+    for i in 0..e.fields.len() { if e.fields[i].name == name { at = i } }
+    if at == e.fields.len() { e.fields.push(Field { name: name.clone(), label: name.clone() }) }
+    let same = true
+    for v in values { if v != values[0] { same = false } }
+    // One that's as it was isn't a change.
+    let changed = false
+    for i in 0..values.len() { if values[i] != joined(name, e.tracks[i].tag(name)) { changed = true } }
+    let label = e.fields[at].label.clone()
+    e.fields[at] = field_of(e.tracks, name, label)
+    if !changed { return }
+    if same {
+        e.fields[at].text = values[0].clone()
+        e.fields[at].touched = true
+    } else {
+        e.fields[at].own = values.clone()
+    }
+}
+
+/// What a field has for a track now.
+priv fn Editor.value_of(e: Editor, f: Field, i: u64) -> str { if !f.own.is_empty() { f.own[i].clone() } else if f.is_changed() || !f.mixed { f.text.clone() } else { joined(f.name, e.tracks[i].tag(f.name)) } }
+
+/// Fills in tags from the names of the files. Gives what to tell the user.
+pub fn Editor.fill(mut e: Editor) -> str {
+    let p = fycore.fill.parse(e.pattern)
+    if !p.problem.is_empty() { return p.problem.clone() }
+    let found: Map<str, Vec<Option<str>>> = Map.new()
+    let fits: u64 = 0
+    for i in 0..e.tracks.len() {
+        let .Some(all) = p.read(fycore.fill.source_for(e.tracks[i], e.pattern)) else { continue }
+        fits += 1
+        for one in all {
+            let list = found.remove(one.0) ?? [.None for _ in 0..e.tracks.len()]
+            list[i] = .Some(joined(one.0, split_values(one.0, one.1)))
+            found.insert(one.0.clone(), list)
+        }
+    }
+    if fits == 0 { return "None of the names look like that" }
+    for name in [n.clone() for n in found.keys_view()] {
+        let list = found.lookup(name) ?? []
+        // A track whose name doesn't fit keeps what it has.
+        let now = [joined(name, e.tracks[i].tag(name)) for i in 0..e.tracks.len()]
+        for f in e.fields { if f.name == name { for i in 0..now.len() { now[i] = e.value_of(f, i) } } }
+        e.set_each(name, [list[i].clone() ?? now[i].clone() for i in 0..now.len()])
+    }
+    if fits < e.tracks.len() { "${e.tracks.len() - fits} of the names don't look like that" } else { "" }
+}
+
+/// Numbers the tracks in their order.
+pub fn Editor.number(mut e: Editor) {
+    let n = e.tracks.len()
+    e.set_each("TRACKNUMBER", ["${i + 1}" for i in 0..n])
+    e.set_each("TRACKTOTAL", ["$n" for _ in 0..n])
+}
+
+/// Starts every word of a field with a capital.
+pub fn Editor.capitalise(mut e: Editor, at: u64) {
+    let f = e.fields[at].clone()
+    e.set_each(f.name, [fycore.text.capitalised(e.value_of(f, i)) for i in 0..e.tracks.len()])
 }
 
 /// A tag's values as they're shown for editing.
@@ -86,9 +153,9 @@ pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
     let names: Vec<str> = [f.name.clone() for f in e.fields if f.is_changed()]
     if names.is_empty() { return [] }
     let out: Vec<fylibrary.TagEdit> = []
-    for t in e.tracks {
-        let track = t.clone()
-        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_values(f.name, f.text)) } }
+    for i in 0..e.tracks.len() {
+        let track = e.tracks[i].clone()
+        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_values(f.name, if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() })) } }
         out.push(fylibrary.TagEdit { track, names: names.clone() })
     }
     out
@@ -198,12 +265,18 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
         button(mut v, look, "cancel", "Cancel", small, .CancelEditing)
     }
     v.text("editor-hint", "Separate several values with a semicolon. Empty a field to remove the tag.", muted)
+    v.row("editor-tools", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("tools-label", "From the file name", .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
+        v.field("pattern", "Such as %artist%/%album%/%track% - %title%", e.pattern, field) { move text => Msg.EditorPattern(text) }
+        button(mut v, look, "fill", "Fill in", small, .FillTags)
+        if count > 1 { button(mut v, look, "number", "Number them 1 to $count", small, .NumberTracks) }
+    }
     v.scroll("editor", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         for i in 0..e.fields.len() {
             let f = e.fields[i].clone()
             v.row_ix(i, ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                 v.text_box("name", f.label, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, if f.is_changed() { changed } else { name })
-                let hint = if f.mixed && !f.touched {
+                let hint = if !f.own.is_empty() { "${f.own[0]}, ${f.own[1]}${if f.own.len() > 2 { "…" } else { "" }}" } else if f.mixed && !f.touched {
                     "Different values"
                 } else if f.is_changed() && f.text.is_empty() {
                     "Will be removed"
@@ -211,6 +284,7 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
                     ""
                 }
                 v.field("value", hint, f.text, field) { move text => Msg.EditField { at: i, text } }
+                button(mut v, look, "capitals", "Aa", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Capitalise(i))
                 button(mut v, look, "undo", "Undo", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .UndoField(i))
             }
         }

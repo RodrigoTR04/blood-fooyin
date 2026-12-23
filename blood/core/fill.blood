@@ -1,0 +1,95 @@
+/// Getting tags out of text such as a file's name, by a pattern such as `%track% - %title%`.
+namespace fycore.fill
+
+priv enum Part {
+    Text { text: str }
+    /// What's here belongs to a tag, or to none if that's empty.
+    Value { tag: str }
+}
+
+pub struct Pattern {
+    priv parts: Vec<Part> = []
+    /// What's wrong with it, or empty.
+    pub problem: str = ""
+}
+
+/// TagLib's name for a tag, or `.None` if it can't be set like this.
+priv fn tag_for(field: str) -> Option<str> {
+    match field {
+        "TRACK" => .Some("TRACKNUMBER")
+        "DISC" => .Some("DISCNUMBER")
+        "GENRES" => .Some("GENRE")
+        "FILEPATH" | "FILENAME" | "FILENAME_EXT" | "EXTENSION" | "PATH" | "DIRECTORY" | "DURATION" | "BITRATE" | "SAMPLERATE" | "CHANNELS" | "CODEC" | "FILESIZE" | "PLAYCOUNT" | "RATING" | "STARS" | "YEAR"
+        | "LASTMODIFIED" | "ADDEDTIME" | "FIRSTPLAYED" | "LASTPLAYED" | "LIST" | "TRACKCOUNT" | "PLAYTIME" => .None
+        _ => .Some(field.clone())
+    }
+}
+
+pub fn parse(pattern: str) -> Pattern {
+    let p = Pattern {}
+    let used: Set<str> = Set.new()
+    let at: u64 = 0
+    while at < pattern.len() {
+        let .Some(next) = (try pattern[at..].clone().find("%")).ok() else {
+            p.parts.push(.Text { text: pattern[at..].clone() })
+            break
+        }
+        if next > 0 { p.parts.push(.Text { text: pattern[at..at + next].clone() }) }
+        let start = at + next + 1
+        let .Some(length) = (try pattern[start..].clone().find("%")).ok() else {
+            p.problem = "A % has no other one after it"
+            return p
+        }
+        let field = fycore.text.upper(fycore.text.trimmed(pattern[start..start + length]))
+        at = start + length + 1
+        // Two with nothing in between couldn't be told apart.
+        if !p.parts.is_empty() { if p.parts[p.parts.len() - 1] is .Value { .. } { p.problem = "There has to be something between two fields" } }
+        let tag = ""
+        if !field.is_empty() {
+            if tag_for(field) is .Some(name) { tag = name } else { p.problem = "%$field% can't be filled in" }
+            if !used.insert(tag.clone()) { p.problem = "%$field% is there twice" }
+        }
+        p.parts.push(.Value { tag })
+    }
+    if p.parts.is_empty() { p.problem = "Type a pattern" }
+    p
+}
+
+/// The tags in `text`. They end where it stops fitting. It's `.None` if it doesn't fit from the start.
+pub fn Pattern.read(p: Pattern, text: str) -> Option<Vec<(str, str)>> {
+    if !p.problem.is_empty() { return .None }
+    let out: Vec<(str, str)> = []
+    let at: u64 = 0
+    let any = false
+    for i in 0..p.parts.len() {
+        match p.parts[i] {
+            .Text { text: wanted } => {
+                if !text[at..].starts_with(wanted) { return if any { .Some(out) } else { .None } }
+                at += wanted.len()
+            }
+            .Value { tag } => {
+                let end = text.len()
+                let found = true
+                if i + 1 < p.parts.len() {
+                    if p.parts[i + 1] is .Text { text: after } {
+                        if (try text[at..].clone().find(after)).ok() is .Some(n) { end = at + n } else { found = false }
+                    }
+                }
+                if !tag.is_empty() { out.push((tag.clone(), fycore.text.trimmed(text[at..end]))) }
+                if !found { return .Some(out) }
+                at = end
+            }
+        }
+        any = true
+    }
+    .Some(out)
+}
+
+/// What of a file's path a pattern is about: its name, and as many folders as the pattern has.
+pub fn source_for(t: fycore.Track, pattern: str) -> str {
+    let parts = fycore.archive.readable(t.path).split("/")
+    let count = std.num.min(pattern.split("/").len(), parts.len())
+    let some = [parts[i].clone() for i in parts.len() - count..parts.len()]
+    some[count - 1] = t.base_name()
+    std.text.join(some, "/")
+}
