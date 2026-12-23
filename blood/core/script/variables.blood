@@ -198,6 +198,12 @@ priv fn library_of(t: fycore.Track, cx: Context) -> str {
     ""
 }
 
+priv fn library_name(t: fycore.Track, cx: Context) -> str {
+    let folder = library_of(t, cx)
+    for i in 0..std.num.min(cx.libraries.len(), cx.library_names.len()) { if cx.libraries[i] == folder { return cx.library_names[i].clone() } }
+    last_part(folder)
+}
+
 /// About the whole list. Without one, the variable is left as written, for whatever shows the script to notice.
 priv fn total(name: str, cx: Context) -> Value {
     let .Some(all) = cx.totals else { return Value.of("%$name%") }
@@ -289,7 +295,7 @@ pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "PATH" => Value.of(folder_path(t))
         "DIRECTORY" => Value.of(last_part(folder_path(t)))
         "LIBRARYPATH" => Value.of(library_of(t, cx))
-        "LIBRARYNAME" => Value.of(last_part(library_of(t, cx)))
+        "LIBRARYNAME" => Value.of(library_name(t, cx))
         "RELATIVEPATH" => {
             let library = library_of(t, cx)
             if library.is_empty() { Value {} } else { Value.of(t.path[library.len() + 1..].clone()) }

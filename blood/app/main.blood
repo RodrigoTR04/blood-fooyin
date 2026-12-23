@@ -42,6 +42,7 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
             }
             .WriteTags { edits: out }
         }
+        .LeaveOut { paths } => .LeaveOut { paths: [full_path(path, home) for path in paths] }
         .ExportHistory { path } => .ExportHistory { path: full_path(path, home) }
         other => other
     }
@@ -108,15 +109,15 @@ priv fn show(
     home: str,
 ) needs { ui.WindowHost, std.sys.Clock } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
-    let ticks: u64 = 0
+    let ticks: i64 = 0
     let kept: Vec<Uploaded> = []
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     while r.next(
         mut p,
-        { _, mut sh =>
+        { p, mut sh =>
             sh.window(.Main, "fooyin", WIDTH, HEIGHT)
-            sh.every("tick", std.time.millis(100), .Tick)
+            sh.every("tick", std.time.millis(p.pace()), .Tick)
         },
         { _, p, mut v => draw(p, mut v) },
         { mut p, move msg, mut _cmds =>
@@ -128,9 +129,11 @@ priv fn show(
                 p.library(move events, mut out)
                 p.heard(hear(st), mut out, mut work)
                 // Saves about once a second at most, so moving many tracks doesn't write each step.
-                ticks += 1
-                if ticks % 10 == 1 { p.now = fylibrary.moment(fycore.date.now_ms()).text }
-                if ticks % 10 == 0 { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
+                let second = fycore.date.now_ms() / 1000
+                let is_new = second != ticks
+                ticks = second
+                if is_new { p.now = fylibrary.moment(fycore.date.now_ms()).text }
+                if is_new { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
             }
             p.update(msg, mut out, mut work)
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }

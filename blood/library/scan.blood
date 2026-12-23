@@ -29,6 +29,17 @@ pub enum Job {
     Export { path: str, tracks: Vec<fycore.Track> }
     /// Remembers how the user wants something.
     Set { name: str, value: str }
+    /// Takes a folder out of the library.
+    RemoveFolder { path: str }
+    /// Gives a folder of the library a name, or its own one back if it's empty.
+    RenameFolder { path: str, name: str }
+    /// Leaves files and folders out of the library, and takes one back in.
+    LeaveOut { paths: Vec<str> }
+    TakeBack { path: str }
+    /// Leaves out every file of some types, such as `wma; ogg`, and no others.
+    LeaveOutTypes { types: str }
+    /// Looks through every folder for changes.
+    LookAgain
     /// Whether to look out for changes in the library's folders.
     Watch { on: bool }
     /// Changes tags in files.
@@ -70,6 +81,8 @@ pub enum Found {
     Removed { paths: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
     Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str }
+    /// The library's folders, and what's left out of them.
+    Folders { folders: Vec<Folder>, left_out: Vec<str>, types: str }
     /// The playlists and queue from last time.
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
@@ -110,21 +123,23 @@ pub fn is_music(name: str) -> bool {
 }
 
 /// Every music file under `root`. Fails if `root` itself can't be read, such as when its drive isn't mounted.
-pub fn find_music(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn find_music(root: str, left_out: LeftOut) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
     let files: Vec<str> = []
     let dirs: Vec<str> = []
-    collect(root, std.sys.Fs.list(root)?, mut files, mut dirs)
+    if left_out.has(root) { return files }
+    collect(root, std.sys.Fs.list(root)?, left_out, mut files, mut dirs)
     while (try dirs.pop()).ok() is .Some(dir) {
         // A folder that can't be read is skipped.
         let entries = (try std.sys.Fs.list(dir)).ok()
-        if entries is .Some(list) { collect(dir, list, mut files, mut dirs) }
+        if entries is .Some(list) { collect(dir, list, left_out, mut files, mut dirs) }
     }
     files
 }
 
-priv fn collect(dir: str, entries: Vec<std.sys.DirEntry>, mut files: Vec<str>, mut dirs: Vec<str>) {
+priv fn collect(dir: str, entries: Vec<std.sys.DirEntry>, left_out: LeftOut, mut files: Vec<str>, mut dirs: Vec<str>) {
     for e in entries {
         let path = std.path.join(dir, e.name)
+        if left_out.has(path) { continue }
         if e.kind is .Dir {
             dirs.push(path)
         } else if is_music(e.name) {
@@ -167,7 +182,7 @@ priv fn scan_folder(
     // Fails here if it can't be read. What changes from now on is noticed.
     let _ = std.sys.Fs.list(root)?
     if w.is_on() { watch_tree(mut w, root) }
-    let files = find_music(root)?
+    let files = find_music(root, x.left_out)?
     let known = known_under(x, root)
     if files.is_empty() && !known.is_empty() {
         // The folder that a drive is mounted on is still there, but empty, while the drive isn't.
@@ -280,6 +295,7 @@ priv fn scan_all(
             _ => ?
         }
     }
+    send_folders(mut store, x, found)?
     let _ = found.send(.Finished { folders: folders.len() })
 }
 
@@ -322,13 +338,14 @@ priv fn catch_up(
         for root in roots { if path.starts_with("$root/") || root.ends_with("/") && path.starts_with(root) { inside = true } }
         if !inside { continue }
         if (try std.sys.Fs.stat(path)).ok() is .Some(st) {
-            if st.kind is .Dir { for file in (try find_music(path)).ok() ?? [] { files.push(file.clone()) } } else { files.push(path.clone()) }
+            if st.kind is .Dir { for file in (try find_music(path, x.left_out)).ok() ?? [] { files.push(file.clone()) } } else if !x.left_out.has(path) { files.push(path.clone()) }
         }
         for file in known_under(x, path) { if !((try std.sys.Fs.exists(file)).ok() ?? true) { gone.push(file.clone()) } }
     }
     let once: Set<str> = Set.new()
     let each = [file.clone() for file in files if once.insert(file.clone())]
     take_in(mut store, mut x, each, gone, jobs, found)?
+    if !each.is_empty() || !gone.is_empty() { send_folders(mut store, x, found)? }
 }
 
 /// Goes back to folders that couldn't be read, once their drive is there again.
@@ -343,7 +360,10 @@ priv fn look_for_lost(
     w.lost.retain({ folder => folders.contains(folder) })
     for root in w.lost.clone() {
         if !is_there(root) { continue }
-        try { scan_folder(mut store, root, mut x, mut w, jobs, found)? } catch {
+        try {
+            scan_folder(mut store, root, mut x, mut w, jobs, found)?
+            send_folders(mut store, x, found)?
+        } catch {
             // It's still in the list, for the next time.
             std.sys.IoError { .. } => {}
             _ => ?
@@ -370,7 +390,7 @@ priv fn save_batch(
 priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let store = Store.open(db_path)?
     defer Store.close(move store)
-    let x = Index { stats: stored_stats(mut store)? }
+    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)? }
     let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")? })
     let tracks = store.tracks()?
     for t in mut tracks {
@@ -387,6 +407,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     for stored in store.playlists()? { playlists.push(LoadedPlaylist { name: stored.name.clone(), tracks: tracks_at(x, stored.paths, by_path) }) }
     let _ = found.send(.Playlists { playlists, queue: tracks_at(x, store.queue()?, by_path) })
 
+    send_folders(mut store, x, found)?
     let w = Watcher {}
     defer w.turn_off()
     if store.setting("Watching")? != "off" { w.turn_on() }
@@ -431,6 +452,34 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 }
                 let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
                 let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
+            }
+            .RemoveFolder { path } => {
+                remove_folder(mut store, mut x, mut w, path, found)?
+                send_folders(mut store, x, found)?
+            }
+            .RenameFolder { path, name } => {
+                rename_folder(mut store, path, name)?
+                send_folders(mut store, x, found)?
+            }
+            .LeaveOut { paths } => {
+                leave_out(mut store, mut x, paths, found)?
+                send_folders(mut store, x, found)?
+            }
+            .TakeBack { path } => {
+                let _ = store.db.exec_params("DELETE FROM LibraryExclusions WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
+                x.left_out = read_left_out(mut store)?
+                scan_all(mut store, mut x, mut w, jobs, found)?
+            }
+            .LeaveOutTypes { types } => {
+                store.set_setting("LeftOutTypes", types)?
+                x.left_out = read_left_out(mut store)?
+                drop_left_out(mut store, mut x, found)?
+                // Types that aren't in the list any more come back.
+                scan_all(mut store, mut x, mut w, jobs, found)?
+            }
+            .LookAgain => {
+                scan_all(mut store, mut x, mut w, jobs, found)?
+                let _ = found.send(.Note { message: "Everything is up to date" })
             }
             .Watch { on } => {
                 store.set_setting("Watching", if on { "on" } else { "off" })?
@@ -595,8 +644,26 @@ priv fn open(
         let _ = found.send(.Opened { name: "", tracks: [read_file(x, path, 0)] })
         return
     }
-    scan_folder(mut store, path, mut x, mut w, jobs, found)?
-    store.add_folder(path)?
+    let folder = tidy(path)
+    for known in store.folders()? {
+        if known != folder && is_in(folder, known) {
+            let _ = found.send(.Note { message: "$folder is in the library already, as part of $known" })
+            return
+        }
+    }
+    if x.left_out.has(folder) {
+        let _ = found.send(.Note { message: "$folder is left out of the library. Take it back in first" })
+        return
+    }
+    scan_folder(mut store, folder, mut x, mut w, jobs, found)?
+    // It takes the place of any folders inside it.
+    for known in store.folders()? {
+        if known != folder && is_in(known, folder) {
+            let _ = store.db.exec_params("DELETE FROM Libraries WHERE Path = ?", [bsqlite.OwnedVal.text(known)])?
+        }
+    }
+    store.add_folder(folder)?
+    send_folders(mut store, x, found)?
     let _ = found.send(.Finished { folders: store.folders()?.len() })
 }
 

@@ -68,6 +68,8 @@ pub enum Msg {
     ToggleRatingsInFiles
     /// Whether the library notices changes in its folders by itself.
     ToggleWatching
+    /// Something on the page for the library's folders.
+    Folders(FolderMsg)
     /// Shows or hides the artwork panel.
     ToggleArtwork
     ShowCover(fyaudio.Cover)
@@ -183,6 +185,14 @@ pub struct Player {
     /// Whether ratings are written to files too. As in the C++ version, they aren't unless the user wants it.
     pub ratings_in_files: bool = false
     pub watching: bool = true
+    /// The library's folders, what's left out of them, and the page for both.
+    pub folders: Vec<fylibrary.Folder> = []
+    pub left_out: Vec<str> = []
+    pub left_types: str = ""
+    pub folders_open: bool = false
+    pub page: FolderPage = FolderPage {}
+    /// Whether a picture has been asked for and isn't here yet.
+    pub loading_art: bool = false
     pub scanning: bool = true
     pub message: str = ""
     /// Whether playlists or the queue have changed since they were last saved.
@@ -218,7 +228,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
     let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else { "Queue" }
-    fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state }
+    fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
 }
 
 /// What scripts can use for the row shown at `at`.
@@ -238,6 +248,9 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
     }
     cx
 }
+
+/// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
+pub fn Player.pace(p: Player) -> i64 { if p.state == fyaudio.PLAYING || p.scanning || p.loading_art || !(p.seeking is .None) { 100 } else { 400 } }
 
 /// Fits the list to `height` points, keeping its place.
 pub fn Player.resize_list(mut p: Player, height: f32) {
@@ -681,6 +694,13 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
         match move event {
             .Tracks { .. } | .Changed { .. } | .Moved { .. } => {}
             .Pictures => { p.art_version += 1 }
+            .Folders { folders, left_out, types } => {
+                p.folders = folders.clone()
+                p.left_out = left_out.clone()
+                // What's being typed isn't replaced.
+                if p.page.types == p.left_types { p.page.types = types.clone() }
+                p.left_types = types.clone()
+            }
             .Settings { columns, sort, artwork, ratings, watching } => {
                 p.watching = watching != "off"
                 p.ratings_in_files = ratings == "on"
@@ -919,6 +939,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.message = if p.watching { "Changes in your folders show up by themselves" } else { "Changes in your folders show up after a restart" }
             jobs.push(.Watch { on: p.watching })
         }
+        .Folders(m) => p.update_folders(m, mut jobs)
         .ToggleArtwork => {
             p.artwork = !p.artwork
             p.enlarged = false
@@ -955,6 +976,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Back => {
             p.enlarged = false
             p.editor = .None
+            p.folders_open = false
         }
         .ShowDays(days) => {
             p.days = days
@@ -1000,6 +1022,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if tab is .Statistics { p.outdated = true }
             p.enlarged = false
             p.editor = .None
+            p.folders_open = false
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)

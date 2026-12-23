@@ -206,7 +206,7 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         if history { return }
         ui.kit.button(mut v, "columns", "Columns", style, .Dark, .SetColumns)
         if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
-        ui.kit.button(mut v, "watching", "Watch folders: ${if p.watching { "on" } else { "off" }}", style, .Dark, .ToggleWatching)
+        ui.kit.button(mut v, "folders", "Library folders", style, .Dark, .Folders(.Open))
         ui.kit.button(mut v, "ratings", "Ratings in files: ${if p.ratings_in_files { "on" } else { "off" }}", style, .Dark, .ToggleRatingsInFiles)
         if list {
             ui.kit.button(mut v, "rename", "Rename", style, .Dark, .RenamePlaylist)
@@ -255,8 +255,8 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let width = v.width() - MARGIN * 2.0
     let theme = ui.Theme.dark()
     v.key(.Escape, ui.Mods {}, .Back)
-    // While tags are typed, keys such as Enter mustn't reach the list.
-    if p.editor is .None { draw_keys(mut v) }
+    // While something is typed on another page, keys such as Enter mustn't reach the list.
+    if p.editor is .None && !p.folders_open { draw_keys(mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
         draw_controls(p, mut v, width)
@@ -265,6 +265,11 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         // An empty library needs a folder, so the row for that is always there.
         let empty = p.lists[0].entries.is_empty() && !p.scanning
         if p.tools || empty { draw_tools(p, mut v, field) }
+        if p.folders_open {
+            draw_folders(p, mut v, width, field)
+            draw_bottom(p, mut v, width)
+            return
+        }
         if p.tab is .Statistics {
             draw_statistics(p, mut v, width)
             draw_bottom(p, mut v, width)

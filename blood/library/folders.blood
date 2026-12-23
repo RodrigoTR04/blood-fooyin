@@ -1,0 +1,141 @@
+/// The folders that make up the library, and what's left out of them.
+namespace fylibrary
+
+/// A folder of the library, as the user sees it.
+pub struct Folder {
+    pub path: str
+    pub name: str
+    pub tracks: u64 = 0
+    /// Whether it's there. One on an unplugged drive isn't.
+    pub present: bool = true
+}
+
+/// Files and folders that aren't part of the library even though they're in one of its folders.
+pub struct LeftOut {
+    pub paths: Vec<str> = []
+    /// Endings, such as `.wma`.
+    pub types: Vec<str> = []
+}
+
+/// Whether `path` is `folder` or in it.
+pub fn is_in(path: str, folder: str) -> bool {
+    path == folder || path.starts_with(if folder.ends_with("/") { folder.clone() } else { "$folder/" })
+}
+
+pub fn LeftOut.has(l: LeftOut, path: str) -> bool {
+    for p in l.paths { if is_in(path, p) { return true } }
+    if l.types.is_empty() { return false }
+    let lower = std.text.lower(path)
+    for t in l.types { if lower.ends_with(t) { return true } }
+    false
+}
+
+/// Reads file types written as `wma; .ogg, *.tta`.
+pub fn read_types(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in std.text.lower(text).replace(",", ";").replace(" ", ";").split(";") {
+        let start: u64 = 0
+        while start < part.len() && (part.byte(start) == '*' || part.byte(start) == '.') { start += 1 }
+        if start == part.len() { continue }
+        let ending = ".${part[start..]}"
+        if !out.contains(ending) { out.push(ending) }
+    }
+    out
+}
+
+/// A path without a slash at the end or anything else that isn't needed.
+priv fn tidy(path: str) -> str {
+    let clean = std.path.normalize(path)
+    if clean.len() > 1 && clean.ends_with("/") { clean[0..clean.len() - 1].clone() } else { clean }
+}
+
+/// The last part of a path, which a folder is called unless the user names it.
+priv fn own_name(path: str) -> str {
+    let clean = tidy(path)
+    let slash = (try clean.rfind("/")).ok()
+    if slash is .Some(at) { if at + 1 < clean.len() { return clean[at + 1..].clone() } }
+    clean
+}
+
+priv fn create_folders(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS LibraryNames (Path TEXT PRIMARY KEY, Name TEXT)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS LibraryExclusions (Path TEXT PRIMARY KEY)")?
+}
+
+priv fn read_left_out(mut s: Store) -> LeftOut needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT Path FROM LibraryExclusions ORDER BY Path")?
+    LeftOut { paths: [text_at(rows, i, 0) for i in 0..rows.len()], types: read_types(s.setting("LeftOutTypes")?) }
+}
+
+/// Tells the window about the folders.
+priv fn send_folders(mut s: Store, x: Index, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let names: Map<str, str> = Map.new()
+    let rows = s.db.query("SELECT Path, Name FROM LibraryNames")?
+    for i in 0..rows.len() { names.insert(text_at(rows, i, 0), text_at(rows, i, 1)) }
+    let folders: Vec<Folder> = []
+    for path in s.folders()? {
+        let tracks: u64 = 0
+        for file in x.files.keys_view() { if is_in(file, path) { tracks += 1 } }
+        folders.push(Folder { path: path.clone(), name: names.lookup(path) ?? own_name(path), tracks, present: is_there(path) })
+    }
+    let _ = found.send(.Folders { folders, left_out: x.left_out.paths.clone(), types: std.text.join([t[1..].clone() for t in x.left_out.types], "; ") })
+}
+
+priv fn rename_folder(mut s: Store, path: str, name: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if name.is_empty() {
+        let _ = s.db.exec_params("DELETE FROM LibraryNames WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
+    } else {
+        let _ = s.db.exec_params("INSERT OR REPLACE INTO LibraryNames (Path, Name) VALUES (?, ?)", [bsqlite.OwnedVal.text(path), bsqlite.OwnedVal.text(name)])?
+    }
+}
+
+/// Takes tracks out of the library. Their files, ratings and history stay.
+priv fn drop_tracks(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if paths.is_empty() { return }
+    s.begin()?
+    for path in paths {
+        s.remove(path)?
+        forget(mut x, path)
+    }
+    s.commit()?
+    let _ = found.send(.Removed { paths: paths.clone() })
+}
+
+/// Takes a folder out of the library, along with its tracks, except those that are in another folder of it too.
+priv fn remove_folder(mut s: Store, mut x: Index, mut w: Watcher, path: str, found: std.sync.Channel<Found>) needs { std.sys.Fs, Inotify } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("DELETE FROM Libraries WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
+    rename_folder(mut s, path, "")?
+    let rest = s.folders()?
+    let gone: Vec<str> = []
+    for file in known_under(x, path) {
+        let elsewhere = false
+        for r in rest { if is_in(file, r) { elsewhere = true } }
+        if !elsewhere { gone.push(file.clone()) }
+    }
+    let shared = false
+    for r in rest { if is_in(r, path) || is_in(path, r) { shared = true } }
+    if !shared { w.unwatch(path) }
+    w.lost.retain({ folder => folder != path })
+    let count = gone.len()
+    drop_tracks(mut s, mut x, gone, found)?
+    let _ = found.send(.Note { message: "Took ${own_name(path)} out of the library, with ${count_of(count, "track", "tracks")}. The files are still there" })
+}
+
+/// Leaves files and folders out of the library from now on.
+priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    for path in paths {
+        let clean = tidy(path)
+        if !clean.is_empty() { let _ = s.db.exec_params("INSERT OR REPLACE INTO LibraryExclusions (Path) VALUES (?)", [bsqlite.OwnedVal.text(clean)])? }
+    }
+    s.commit()?
+    x.left_out = read_left_out(mut s)?
+    drop_left_out(mut s, mut x, found)?
+}
+
+priv fn drop_left_out(mut s: Store, mut x: Index, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let gone = [file.clone() for file in x.files.keys_view() if x.left_out.has(file)]
+    let count = gone.len()
+    drop_tracks(mut s, mut x, gone, found)?
+    let _ = found.send(.Note { message: if count == 0 { "Nothing in the library had to go" } else { "Left ${count_of(count, "track", "tracks")} out of the library. The files are still there" } })
+}

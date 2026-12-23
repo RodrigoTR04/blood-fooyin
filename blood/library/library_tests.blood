@@ -65,7 +65,8 @@ priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock
         while reports > 0 {
             let Some(event) = (try found.recv()).ok() else { break }
             if event is .Report { .. } { reports -= 1 }
-            let failed = event is .Failed { .. }
+            // A folder that can't be read isn't the end.
+            let failed = if event is .Failed { message } { !message.starts_with("Can't read") } else { false }
             if reports > 0 { out.push(move event) }
             if failed { break }
         }

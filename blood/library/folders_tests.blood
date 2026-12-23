@@ -1,0 +1,79 @@
+namespace fylibrary
+
+priv fn folders_told(events: Vec<Found>) -> str {
+    let last = ""
+    for e in events {
+        if e is .Folders { folders, left_out, types } {
+            last = "${std.text.join(["${own_name(f.path)}/${f.name}/${f.tracks}${if f.present { "" } else { "/gone" }}" for f in folders], " ")} | ${std.text.join([own_name(l) for l in left_out], " ")} | $types"
+        }
+    }
+    last
+}
+
+priv fn removed_count(events: Vec<Found>) -> u64 {
+    let n: u64 = 0
+    for e in events { if e is .Removed { paths } { n += paths.len() } }
+    n
+}
+
+test "left out paths and types" {
+    let l = LeftOut { paths: ["/m/a", "/m/b.mp3"], types: read_types("wma, *.Ogg ;.tta;;") }
+    assert l.types == [".wma", ".ogg", ".tta"]
+    assert l.has("/m/a/x.mp3")
+    assert l.has("/m/a")
+    assert !l.has("/m/ab/x.mp3")
+    assert l.has("/m/b.mp3")
+    assert !l.has("/m/b.mp3.flac")
+    assert l.has("/m/c.WMA")
+    assert is_in("/m/a", "/")
+    assert own_name("/m/Music/") == "Music"
+}
+
+test "folders are added, named, removed and partly left out" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let one = std.path.join(dir.path(), "one")
+        let two = std.path.join(dir.path(), "two")
+        for d in ["$one/sub", "$two/live"] { std.sys.Fs.make_dir_all(d)? }
+        std.sys.Fs.write("$one/a.flac", song("flac"))?
+        std.sys.Fs.write("$one/sub/b.ogg", song("ogg"))?
+        std.sys.Fs.write("$two/c.mp3", song("mp3"))?
+        std.sys.Fs.write("$two/live/d.opus", song("opus"))?
+
+        // A folder inside another isn't one of its own, and is taken in by one around it.
+        let start = events(db, [.Open { path: "$one/sub/" }, .Open { path: one.clone() }, .Open { path: "$one/sub" }, .Open { path: two.clone() }])
+        assert folders_told(start) == "one/one/2 two/two/2 |  | "
+        assert messages(start).contains("already, as part of")
+
+        let named = events(db, [.RenameFolder { path: one.clone(), name: "Studio" }, .LeaveOut { paths: ["$two/live/"] }])
+        assert folders_told(named) == "one/Studio/2 two/two/1 | live | "
+        assert removed_count(named) == 1
+        // It stays out, even if it's looked through again or something new is in it.
+        std.sys.Fs.write("$two/live/e.opus", song("opus"))?
+        let again = events(db, [.LookAgain, .Open { path: "$two/live" }])
+        assert folders_told(again) == "one/Studio/2 two/two/1 | live | "
+
+        assert folders_told(events(db, [.TakeBack { path: "$two/live" }])) == "one/Studio/2 two/two/3 |  | "
+        assert folders_told(events(db, [.LeaveOutTypes { types: "ogg; opus" }])) == "one/Studio/1 two/two/1 |  | ogg; opus"
+        assert folders_told(events(db, [.LeaveOutTypes { types: "" }])) == "one/Studio/2 two/two/3 |  | "
+
+        // Plays outlive the folder, and the files do too.
+        let t = fyaudio.read_tags("$one/a.flac")
+        let out = events(db, [.Rate { hashes: [t.hash()], rating: 0.8 }, .RemoveFolder { path: one.clone() }])
+        assert folders_told(out) == "two/two/3 |  | "
+        assert removed_count(out) == 2
+        assert std.sys.Fs.exists("$one/a.flac")?
+        let back = events(db, [.Open { path: one.clone() }])
+        assert folders_told(back) == "one/one/2 two/two/3 |  | "
+        let stars: u64 = 0
+        for track in found_tracks(back) { if track.path == "$one/a.flac" { stars = track.stats.half_stars() } }
+        assert stars == 8
+
+        // One that's gone can be removed too.
+        std.sys.Fs.remove_tree(two)?
+        assert folders_told(events(db, [])) == "one/one/2 two/two/3/gone |  | "
+        assert folders_told(events(db, [.RemoveFolder { path: two }])) == "one/one/2 |  | "
+    }
+}
