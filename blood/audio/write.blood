@@ -13,6 +13,9 @@ priv fn ends_with_any(path: str, endings: Vec<str>) -> bool {
     false
 }
 
+/// Stands for how often a track has been played, as `RATING` does for its rating.
+pub const PLAYS: str = "#PLAYS"
+
 pub fn can_write(path: str) -> bool { !fycore.playlist.is_remote(path) && !fycore.archive.is_inside(path) && ends_with_any(path, [e.clone() for e in WRITABLE] ) }
 
 /// Whether a file keeps a number and its total together, as in `3/12`.
@@ -53,6 +56,11 @@ priv fn changes_for(t: fycore.Track, names: Vec<str>) -> Vec<fycore.Tag> {
                 let r = t.stats.rating
                 out.push(fycore.Tag { name: "FMPS_RATING", values: if r > 0.0 { [fycore.number.general(r)] } else { [] } })
                 out.push(fycore.Tag { name: "RATING", values: [] })
+            }
+            "#PLAYS" => {
+                let n = t.stats.play_count
+                out.push(fycore.Tag { name: "FMPS_PLAYCOUNT", values: if n > 0 { ["$n"] } else { [] } })
+                out.push(fycore.Tag { name: "PLAYCOUNT", values: [] })
             }
             _ => out.push(fycore.Tag { name: name.clone(), values: t.tag(name) })
         }

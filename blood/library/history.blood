@@ -240,7 +240,7 @@ priv fn remember(mut x: Index, t: fycore.Track) {
 priv fn describe(x: Index, mut t: fycore.Track) needs { std.sys.Clock } {
     let k = x.stats.lookup(t.hash()) ?? Kept {}
     t.stats = fycore.Stats {
-        play_count: std.num.max(k.play_count, 0).to_u64()
+        play_count: std.num.max(std.num.max(k.play_count, 0).to_u64(), fycore.plays_in_tags(t))
         first_played: moment(k.first_played)
         last_played: moment(k.last_played)
         rating: if k.rated { k.rating } else { fycore.rating_in_tags(t) }
@@ -290,9 +290,10 @@ priv fn follow(mut store: Store, mut x: Index, c: Change) needs { std.sys.Fs } f
 }
 
 /// Records a play that's just been counted.
-priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen, before: u64) needs { std.sys.Fs } fails { bsqlite.Error } {
     let k = x.stats.lookup(l.hash) ?? Kept {}
-    k.play_count += 1
+    // Its file can know of more plays than the library does.
+    k.play_count = std.num.max(k.play_count, before.to_i64()) + 1
     if k.first_played == 0 { k.first_played = l.at }
     k.last_played = std.num.max(k.last_played, l.at)
     store.begin()?

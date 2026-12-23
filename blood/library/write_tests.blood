@@ -39,3 +39,24 @@ test "tags are changed in files, along with what's known about them" {
         assert found_tracks(events(db, [])).len() == 1
     }
 }
+
+test "play counts go to files and back" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        for ext in ["flac", "mp3", "m4a"] {
+            let song = std.path.join(dir.path(), "a.$ext")
+            std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.$ext")?)?
+            let t = fyaudio.read_tags(song)
+            t.stats.play_count = 7
+            assert fyaudio.write_tags(t, [fyaudio.PLAYS]) == ""
+            assert fycore.plays_in_tags(fyaudio.read_tags(song)) == 7
+        }
+        let found = found_tracks(events(db, [.Open { path: dir.path().clone() }]))
+        assert found.len() == 3 && found[0].stats.play_count == 7
+        // One more on top of what the file says.
+        let _ = events(db, [.Played { listen: fycore.history.Listen.of(found[0], fycore.date.now_ms()), before: 7 }])
+        for t in found_tracks(events(db, [])) { if t.path == found[0].path { assert t.stats.play_count == 8 } }
+    }
+}

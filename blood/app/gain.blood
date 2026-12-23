@@ -22,6 +22,9 @@ pub enum GainMsg {
     Close
     ToggleApply
     ToggleClipping
+    ToggleTruePeak
+    /// What albums are told apart by, as a script.
+    AlbumScript(str)
     Use(fycore.GainKind)
     /// From 0 to 1, for -20 to 20 dB.
     WithGain(f32)
@@ -64,7 +67,8 @@ priv fn groups_of(p: Player, scan: Scan) -> Vec<Vec<fycore.Track>> needs { std.s
     let tracks = p.rated_tracks()
     if tracks.is_empty() { return [] }
     if scan != Scan.Albums { return [tracks] }
-    let script = fycore.script.parse(ALBUM_SCRIPT, .IgnoreLayout)
+    let own = fycore.script.parse(p.album_script, .IgnoreLayout)
+    let script = if own.errors.is_empty() && !own.exprs.is_empty() { own } else { fycore.script.parse(ALBUM_SCRIPT, .IgnoreLayout) }
     let cx = p.context()
     let places: Map<str, u64> = Map.new()
     let out: Vec<Vec<fycore.Track>> = []
@@ -97,6 +101,8 @@ pub fn Player.update_gain(mut p: Player, msg: GainMsg, mut jobs: Vec<fylibrary.J
         .Close => { p.gain_open = false }
         .ToggleApply => { p.gain.apply = !p.gain.apply }
         .ToggleClipping => { p.gain.prevent_clipping = !p.gain.prevent_clipping }
+        .ToggleTruePeak => { p.true_peak = !p.true_peak }
+        .AlbumScript(text) => { p.album_script = text.replace("\n", " ") }
         .Use(kind) => { p.gain.kind = kind }
         .WithGain(ratio) => { p.gain.with_gain = decibels(ratio) }
         .WithoutGain(ratio) => { p.gain.without_gain = decibels(ratio) }
@@ -107,7 +113,7 @@ pub fn Player.update_gain(mut p: Player, msg: GainMsg, mut jobs: Vec<fylibrary.J
             for g in groups { count += g.len() }
             if count == 0 { return .None }
             p.gain_page = GainPage { total: count }
-            return .Some(fylibrary.GainRequest { groups, albums: scan != Scan.Tracks })
+            return .Some(fylibrary.GainRequest { groups, albums: scan != Scan.Tracks, true_peak: p.true_peak })
         }
         .Stop => { p.gain_page.stopping = p.gain_page.total > 0 }
         .Save => {
@@ -162,7 +168,7 @@ pub fn Player.gains_found(mut p: Player, move events: Vec<fylibrary.GainFound>) 
 priv fn shown_db(x: Option<f64>) -> str { if x is .Some(db) { "${if db > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(db, 2)} dB" } else { "–" } }
 priv fn shown_peak(x: Option<f64>) -> str { if x is .Some(peak) { std.text.fmt_f64_fixed(peak, 3) } else { "–" } }
 
-pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
+pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let theme = p.look.colours.clone()
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
@@ -242,6 +248,11 @@ pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
         let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
         let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
         v.text("measure-hint", if count == 0 { "Select tracks in the list first." } else if count == 1 { "1 track is selected." } else { "${grouped(count)} tracks are selected." }, muted)
+        v.row("measure-how", line) { mut v =>
+            button(mut v, p.look, "true-peak", "Peaks between samples: ${if p.true_peak { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if p.true_peak { .Primary } else { .Secondary }, size: .Sm }, .Gain(.ToggleTruePeak))
+            v.text("album-label", "Same album if this is the same", muted)
+            v.field("album-script", ALBUM_SCRIPT, p.album_script, field) { move text => Msg.Gain(.AlbumScript(text)) }
+        }
         v.row("measure", line) { mut v =>
             button(mut v, p.look, "measure-albums", "As albums, by their tags", style, .Gain(.Measure(.Albums)))
             button(mut v, p.look, "measure-one", "As one album", style, .Gain(.Measure(.OneAlbum)))

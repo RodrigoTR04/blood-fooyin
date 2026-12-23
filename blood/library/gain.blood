@@ -5,6 +5,8 @@ pub struct GainRequest {
     /// Tracks that belong together. Without `albums`, the groups don't matter.
     pub groups: Vec<Vec<fycore.Track>>
     pub albums: bool
+    /// Whether peaks are looked for between samples too, which takes longer.
+    pub true_peak: bool = false
 }
 
 pub struct GainResult {
@@ -27,24 +29,24 @@ priv struct Measured {
 }
 
 /// Measures the tracks that `next` counts off, until there are no more.
-priv fn measure_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn measure_some(tracks: Vec<fycore.Track>, true_peak: bool, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= tracks.len() || stop.load(.Relaxed) { return }
-        let _ = out.send(Measured { at, loudness: fyaudio.measure(tracks[at].path, fyaudio.part_of(tracks[at]), stop) })
+        let _ = out.send(Measured { at, loudness: fyaudio.measure(tracks[at].path, fyaudio.part_of(tracks[at]), true_peak, stop) })
     }
 }
 
 /// Measures every track of a group, and gives what's known about each in their order.
-priv fn measure_group(tracks: Vec<fycore.Track>, stop: Atomic<bool>, before: u64, found: std.sync.Channel<GainFound>) -> Vec<Option<fyaudio.Loudness>> needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
+priv fn measure_group(tracks: Vec<fycore.Track>, true_peak: bool, stop: Atomic<bool>, before: u64, found: std.sync.Channel<GainFound>) -> Vec<Option<fyaudio.Loudness>> needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
     let next = Atomic.new<u64>(0)
     let measured = std.sync.Channel.new<Measured>(0)
     let all: Vec<Option<fyaudio.Loudness>> = [.None for _ in 0..tracks.len()]
     scope {
-        let one = fork { measure_some(tracks, next, stop, measured) }
-        let two = fork { measure_some(tracks, next, stop, measured) }
-        let three = fork { measure_some(tracks, next, stop, measured) }
-        let four = fork { measure_some(tracks, next, stop, measured) }
+        let one = fork { measure_some(tracks, true_peak, next, stop, measured) }
+        let two = fork { measure_some(tracks, true_peak, next, stop, measured) }
+        let three = fork { measure_some(tracks, true_peak, next, stop, measured) }
+        let four = fork { measure_some(tracks, true_peak, next, stop, measured) }
         let done: u64 = 0
         while done < tracks.len() && !stop.load(.Relaxed) {
             match move measured.recv_timeout(100_000_000) {
@@ -80,7 +82,7 @@ pub fn run_gains(requests: std.sync.Channel<GainRequest>, stop: Atomic<bool>, fo
         let done: u64 = 0
         for tracks in r.groups {
             if stop.load(.Relaxed) { break }
-            let all = measure_group(tracks, stop, done, found)
+            let all = measure_group(tracks, r.true_peak, stop, done, found)
             done += tracks.len()
             let known: Vec<fyaudio.Loudness> = []
             for l in all { if l is .Some(x) { known.push(x) } }

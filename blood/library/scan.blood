@@ -54,7 +54,8 @@ pub enum Job {
     /// Writes lyrics to a file next to a track. One that's there already stays unless `replace` is set.
     SaveLyrics { track: fycore.Track, text: str, replace: bool }
     /// Remembers that a track was played.
-    Played { listen: fycore.history.Listen }
+    /// It had been played `before` times, as far as was known.
+    Played { listen: fycore.history.Listen, before: u64 = 0 }
     /// Rates tracks, given by their hash, from 0 to 1. A 0 takes the rating away.
     Rate { hashes: Vec<str>, rating: f64 }
     Love { hashes: Vec<str>, loved: bool }
@@ -742,7 +743,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
             .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
             .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
-            .Played { listen } => play(mut store, mut x, listen)?
+            .Played { listen, before } => play(mut store, mut x, listen, before)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
             .Report { days } => { let _ = found.send(.Report { days, report: report(mut store, mut x, days)? }) }

@@ -70,3 +70,16 @@ test "taking gains out of files asks first" {
     let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
     assert gaining(mut p, .Remove) == ""
 }
+
+test "albums are told apart by a script of the user's own" {
+    let p = with_songs()
+    for e in p.lists[0].entries { let _ = p.selected.insert(e.id) }
+    provide { std.sys.Clock.Fixed } {
+        assert groups_of(p, .Albums).len() == 2
+        let _ = doing(mut p, .Gain(.AlbumScript("%title%")))
+        assert groups_of(p, .Albums).len() == 3
+        // One that's broken doesn't count.
+        let _ = doing(mut p, .Gain(.AlbumScript("$$if(")))
+        assert groups_of(p, .Albums).len() == 2
+    }
+}

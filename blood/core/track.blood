@@ -103,6 +103,15 @@ pub fn rating_in_tags(t: Track) -> f64 {
     if r <= 1.0 { r } else if r <= 5.0 { r / 5.0 } else if r <= 10.0 { r / 10.0 } else { r / 100.0 }
 }
 
+/// How often it's been played by what its file says, or 0.
+pub fn plays_in_tags(t: Track) -> u64 {
+    for name in ["FMPS_PLAYCOUNT", "PLAYCOUNT"] {
+        let all = t.extra_tag(name)
+        if !all.is_empty() { if fycore.number.to_int(fycore.text.trimmed(all[0])) is .Some(n) { if n > 0 && n < 1_000_000_000 { return n.to_u64() } } }
+    }
+    0
+}
+
 /// Identifies a track by what it is, so it's still known when its file moves.
 pub fn Track.hash(t: Track) -> str { fycore.md5.hex(t.identity()) }
 

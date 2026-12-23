@@ -241,6 +241,9 @@ pub struct Player {
     priv waiting: Vec<fylibrary.TagEdit> = []
     /// Whether ratings are written to files too. As in the C++ version, they aren't unless the user wants it.
     pub ratings_in_files: bool = false
+    pub plays_in_files: bool = false
+    pub true_peak: bool = false
+    pub album_script: str = ALBUM_SCRIPT
     pub watching: bool = true
     /// The library's folders, what's left out of them, and the page for both.
     pub folders: Vec<fylibrary.Folder> = []
@@ -701,13 +704,18 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
         counted_at: h.position_ms.to_i64()
         ..fycore.history.Listen.of(t, h.at)
     }
-    jobs.push(.Played { listen })
+    jobs.push(.Played { listen, before: t.stats.play_count })
     p.tell_heard()
     let now = fylibrary.moment(h.at)
     let s = t.stats.clone()
     s.play_count += 1
     if s.first_played.ms == 0 { s.first_played = now.clone() }
     s.last_played = now
+    if p.plays_in_files && !t.is_part() && fyaudio.can_write(t.path) {
+        let track = t.clone()
+        track.stats = s.clone()
+        p.hold_edits([fylibrary.TagEdit { track, names: [fyaudio.PLAYS] }])
+    }
     let changed: Map<str, fycore.Stats> = Map.new()
     changed.insert(t.identity(), s)
     show_stats(mut p, changed)
