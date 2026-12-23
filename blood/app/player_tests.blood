@@ -4,10 +4,11 @@ priv fn song(name: str, artist: str, number: str) -> fycore.Track {
     fycore.Track { path: "/$name", title: name.clone(), artists: [artist.clone()], track_number: number.clone(), duration_ms: 10_000 }
 }
 
+/// A player whose library is One, Two and Ten, in that order.
 priv fn with_songs() -> Player {
-    let p = Player.new()
+    let p = Player.new(1)
     let out: Vec<fyaudio.Command> = []
-    p.library(.Tracks { tracks: [song("Two", "B", "2"), song("Ten", "B", "10"), song("One", "A", "1")] }, mut out)
+    p.library([.Tracks { tracks: [song("Two", "B", "2"), song("Ten", "B", "10"), song("One", "A", "1")] }], mut out)
     p.resize_list(200.0)
     p
 }
@@ -32,7 +33,8 @@ priv fn show_commands(out: Vec<fyaudio.Command>) -> str {
 
 priv fn doing(mut p: Player, msg: Msg) -> str {
     let out: Vec<fyaudio.Command> = []
-    let _ = p.update(msg, mut out)
+    let jobs: Vec<fylibrary.Job> = []
+    p.update(msg, mut out, mut jobs)
     show_commands(out)
 }
 
@@ -42,30 +44,96 @@ priv fn hearing(mut p: Player, h: Heard) -> str {
     show_commands(out)
 }
 
-priv fn playing_title(p: Player) -> str { if p.playing is .Some(t) { t.title.clone() } else { "" } }
+/// The engine playing the track with `serial`.
+priv fn on(serial: u64) -> Heard { Heard { state: fyaudio.PLAYING, serial, position_ms: 40, ended: 0, failed: 0 } }
 
-test "tracks are ordered by artist, then number" {
-    let p = with_songs()
-    assert p.list.path_at(0) == .Some("/One")
-    assert p.list.path_at(1) == .Some("/Two")
-    assert p.list.path_at(2) == .Some("/Ten")
+priv fn playing_title(p: Player) -> str { if p.playing is .Some(play) { play.track.title.clone() } else { "" } }
+
+priv fn titles(p: Player) -> str { std.text.join([p.row_track(row).title.clone() for row in p.shown], " ") }
+
+test "the library is ordered by artist, then number" {
+    assert titles(with_songs()) == "One Two Ten"
 }
 
 test "search needs every word" {
     let p = with_songs()
     let _ = doing(mut p, .Search("b T"))
-    assert p.list.shown.len() == 2
+    assert titles(p) == "Two Ten"
     let _ = doing(mut p, .Search("b tw"))
-    assert p.list.shown.len() == 1
+    assert titles(p) == "Two"
 }
 
-test "playing queues the next track, then follows the engine to it" {
+test "playing prepares the next track, then follows the engine to it" {
     let p = with_songs()
     assert doing(mut p, .TogglePlay) == "load /One, queue /Two"
-    let h = Heard { state: fyaudio.PLAYING, serial: 2, position_ms: 40, ended: 0, failed: 0 }
-    assert hearing(mut p, h) == "queue /Ten"
+    assert hearing(mut p, on(2)) == "queue /Ten"
     assert playing_title(p) == "Two"
     assert p.position_ms == 40
+}
+
+test "queued tracks play first, then the playlist goes on" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    assert doing(mut p, .Enqueue) == "queue /Ten"
+    assert p.queue.items.len() == 1
+    // Serial 1 was One, 2 the first choice of Two, and 3 the queued Ten.
+    assert hearing(mut p, on(3)) == "queue /Two"
+    assert playing_title(p) == "Ten"
+    assert p.queue.items.is_empty()
+}
+
+test "the queue can be emptied before it plays" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    let _ = doing(mut p, .Enqueue)
+    let _ = doing(mut p, .Show(.Queue))
+    assert titles(p) == "Ten"
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    assert doing(mut p, .RemoveSelected) == "queue /Two"
+}
+
+test "tracks added to a playlist play from there" {
+    let p = with_songs()
+    let _ = doing(mut p, .NewPlaylist)
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: true })
+    let _ = doing(mut p, .AddTo(1))
+    let _ = doing(mut p, .Show(.List { id: 1 }))
+    assert titles(p) == "Two Ten"
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .ShiftSelected { down: false })
+    assert titles(p) == "Ten Two"
+    assert doing(mut p, .PlayAt(0)) == "load /Ten, queue /Two"
+    assert !(p.take_unsaved() is .None)
+    assert p.take_unsaved() is .None
+}
+
+test "the library can't be edited like a playlist" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .RemoveSelected)
+    let _ = doing(mut p, .DeletePlaylist)
+    assert titles(p) == "One Two Ten"
+}
+
+test "changing the mode changes what comes next" {
+    let p = with_songs()
+    assert doing(mut p, .PlayAt(2)) == "load /Ten"
+    assert doing(mut p, .CycleRepeat) == "queue /One"
+    let _ = doing(mut p, .CycleRepeat)
+    assert repeat_name(p.mode) == "album"
+    assert doing(mut p, .CycleRepeat) == "queue /Ten"
+    assert doing(mut p, .CycleRepeat) == "clear"
+}
+
+test "previous goes back, and restarts the first track" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    assert doing(mut p, .Previous) == "load /One, queue /Two"
+    assert doing(mut p, .Previous) == "load /One, queue /Two"
 }
 
 test "a track that can't be played is skipped" {
@@ -76,9 +144,31 @@ test "a track that can't be played is skipped" {
     assert !p.message.is_empty()
 }
 
+test "a next track that can't be played is passed over" {
+    let p = with_songs()
+    let _ = doing(mut p, .TogglePlay)
+    let h = Heard { state: fyaudio.PLAYING, serial: 1, position_ms: 40, ended: 0, failed: 2 }
+    assert hearing(mut p, h) == "queue /Ten"
+    assert playing_title(p) == "One"
+}
+
+test "a playlist where nothing can be played stops" {
+    let p = with_songs()
+    let _ = doing(mut p, .CycleRepeat)
+    let _ = doing(mut p, .TogglePlay)
+    let tries: u64 = 0
+    while tries < 20 {
+        let .Some(play) = p.playing else { break }
+        let _ = hearing(mut p, Heard { state: fyaudio.STOPPED, serial: 0, position_ms: 0, ended: 0, failed: play.serial })
+        tries += 1
+    }
+    assert p.playing is .None
+}
+
 test "playback stops after the last track" {
     let p = with_songs()
     assert doing(mut p, .PlayAt(2)) == "load /Ten"
+    let _ = hearing(mut p, on(1))
     let h = Heard { state: fyaudio.STOPPED, serial: 1, position_ms: 0, ended: 1, failed: 0 }
     assert hearing(mut p, h) == ""
     assert p.playing is .None
@@ -90,15 +180,27 @@ test "seeking is sent once per tick" {
     let _ = doing(mut p, .TogglePlay)
     assert doing(mut p, .Seek(0.25)) == ""
     assert doing(mut p, .Seek(0.5)) == ""
-    let h = Heard { state: fyaudio.PLAYING, serial: 1, position_ms: 40, ended: 0, failed: 0 }
-    assert hearing(mut p, h) == "seek 5000"
-    assert hearing(mut p, h) == ""
+    assert hearing(mut p, on(1)) == "seek 5000"
+    assert hearing(mut p, on(1)) == ""
 }
 
-test "new tracks keep the selection" {
+test "new tracks keep the selection and what's playing" {
     let p = with_songs()
-    let _ = doing(mut p, .Select(1))
+    let _ = doing(mut p, .PlayAt(1))
     let out: Vec<fyaudio.Command> = []
-    p.library(.Tracks { tracks: [song("Zero", "A", "0")] }, mut out)
-    assert p.selected == .Some(2)
+    p.library([.Tracks { tracks: [song("Three", "B", "3"), song("Zero", "A", "0")] }], mut out)
+    assert titles(p) == "Zero One Two Three Ten"
+    assert show_commands(out) == "queue /Three"
+    assert p.selected.contains(p.row_id(2))
+    assert p.is_playing(p.row_id(2))
+}
+
+test "saved playlists and the queue come back" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let mix = fylibrary.LoadedPlaylist { name: "Mix", tracks: [song("Two", "B", "2")] }
+    p.library([.Playlists { playlists: [mix], queue: [song("Ten", "B", "10")] }], mut out)
+    assert p.lists.len() == 2
+    assert p.lists[1].name == "Mix"
+    assert doing(mut p, .TogglePlay) == "load /Ten, queue /One"
 }

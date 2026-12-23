@@ -1,0 +1,37 @@
+/// Tracks the user has chosen to play next. They play before the playlist goes on, and leave the queue as they start.
+namespace fycore.playlist
+
+pub struct QueueItem {
+    pub id: u64
+    pub track: fycore.Track
+}
+
+pub struct Queue {
+    pub items: Vec<QueueItem> = []
+    priv last_id: u64 = 0
+}
+
+pub fn Queue.new() -> Queue { Queue {} }
+
+pub fn Queue.add(mut q: Queue, tracks: Vec<fycore.Track>) {
+    for t in tracks {
+        q.last_id += 1
+        q.items.push(QueueItem { id: q.last_id, track: t.clone() })
+    }
+}
+
+pub fn Queue.remove(mut q: Queue, ids: Vec<u64>) { q.items.retain({ item => !ids.contains(item.id) }) }
+
+/// Where `path` is in the queue, counting from 1.
+pub fn Queue.places(q: Queue, path: str) -> Vec<u64> { [i + 1 for i in 0..q.items.len() if q.items[i].track.path == path] }
+
+/// Moves the items `ids` one place up or down together, stopping at the ends.
+pub fn Queue.shift(mut q: Queue, ids: Vec<u64>, down: bool) {
+    let count = q.items.len()
+    for n in 0..count {
+        let i = if down { count - 1 - n } else { n }
+        if !ids.contains(q.items[i].id) { continue }
+        let to = if down { i + 1 } else if i > 0 { i - 1 } else { count }
+        if to < count { if !ids.contains(q.items[to].id) { q.items.swap(i, to) } }
+    }
+}

@@ -1,0 +1,125 @@
+/// Reads and writes M3U and PLS playlist files.
+namespace fycore.playlist
+
+/// What a playlist file says about one of its tracks.
+pub struct FileEntry {
+    pub path: str
+    pub title: str = ""
+    pub artist: str = ""
+    pub duration_ms: u64 = 0
+}
+
+/// Whether `path` is an address such as `http://…` rather than a file.
+pub fn is_remote(path: str) -> bool { path.contains("://") && !path.starts_with("file://") }
+
+/// The full path of an entry in a playlist file that's in `dir`.
+priv fn resolve(dir: str, entry: str) -> str {
+    if entry.starts_with("/") || is_remote(entry) || dir.is_empty() { return entry.clone() }
+    std.path.normalize(std.path.join(dir, entry))
+}
+
+/// Whether `text` lists the pieces of a stream instead of tracks.
+priv fn is_stream(text: str) -> bool {
+    let probe: view str = text[0..text.floor_char_boundary(std.num.min(text.len(), 32768))]
+    let start = std.text.ascii_upper_str(probe.to_owned())
+    start.starts_with("#EXTM3U") && start.contains("#EXT-X-")
+}
+
+/// Reads `#EXTINF:123,Artist - Title` into `e`.
+priv fn read_info(line: str, mut e: FileEntry) {
+    let .Some(colon) = (try line.find(":")).ok() else { return }
+    let info: view str = line[colon + 1..]
+    let comma = (try info.find(",")).ok() ?? info.len()
+    let .Some(seconds) = (try std.text.parse_i64(fycore.text.trimmed(info[0..comma]))).ok() else { return }
+    e.duration_ms = std.num.max(seconds, 0).to_u64() * 1000
+    e.title = ""
+    e.artist = ""
+    if comma >= info.len() { return }
+    let rest: view str = info[comma + 1..]
+    if (try rest.find(" - ")).ok() is .Some(dash) {
+        e.artist = fycore.text.trimmed(rest[0..dash])
+        e.title = fycore.text.trimmed(rest[dash + 3..])
+    } else {
+        e.title = rest.to_owned()
+    }
+}
+
+/// The tracks in an M3U file that's in `dir`.
+pub fn read_m3u(text: str, dir: str) -> Vec<FileEntry> {
+    let out: Vec<FileEntry> = []
+    if is_stream(text) { return out }
+    let extended = false
+    let info = FileEntry { path: "" }
+    for raw in text.split("\n") {
+        let line = fycore.text.trimmed(raw)
+        if line.starts_with("#EXTM3U") {
+            extended = true
+        } else if line.starts_with("#") {
+            if extended && line.starts_with("#EXT") { read_info(line, mut info) }
+        } else if !line.is_empty() {
+            info.path = resolve(dir, line)
+            out.push(std.mem.replace(mut info, FileEntry { path: "" }))
+        }
+    }
+    out
+}
+
+/// The tracks in a PLS file that's in `dir`, ordered by their numbers.
+pub fn read_pls(text: str, dir: str) -> Vec<FileEntry> {
+    let entries: Vec<(u64, FileEntry)> = []
+    for raw in text.split("\n") {
+        let line = fycore.text.trimmed(raw)
+        if line.is_empty() || line.starts_with("[") { continue }
+        let .Some(equals) = (try line.find("=")).ok() else { continue }
+        let key = std.text.ascii_lower_str(fycore.text.trimmed(line[0..equals]))
+        let value = fycore.text.trimmed(line[equals + 1..])
+        if value.is_empty() { continue }
+        let digits = key.len()
+        while digits > 0 && std.text.is_ascii_digit(key.byte(digits - 1)) { digits -= 1 }
+        let .Some(number) = (try std.text.parse_u64(key[digits..])).ok() else { continue }
+        if number == 0 || number > 2_147_483_647 { continue }
+
+        let at = entries.len()
+        for i in 0..entries.len() { if entries[i].0 == number { at = i } }
+        if at == entries.len() { entries.push((number, FileEntry { path: "" })) }
+        match key[0..digits] {
+            "file" => { entries[at].1.path = resolve(dir, value) }
+            "title" => { entries[at].1.title = value.clone() }
+            "length" => { entries[at].1.duration_ms = std.num.max((try std.text.parse_i64(value)).ok() ?? 0, 0).to_u64() * 1000 }
+            _ => {}
+        }
+    }
+    entries.sort_by { a, b => a.0.cmp(b.0) }
+    let out: Vec<FileEntry> = []
+    for e in move entries { if !e.1.path.is_empty() { out.push(e.1.clone()) } }
+    out
+}
+
+/// `path` as written in a playlist file in `dir`: relative if it's in `dir` or a folder below it.
+priv fn written(path: str, dir: str) -> str {
+    let prefix = if dir.ends_with("/") { dir.clone() } else { "$dir/" }
+    if path.starts_with(prefix) { path[prefix.len()..].clone() } else { path.clone() }
+}
+
+pub fn write_m3u(tracks: Vec<fycore.Track>, dir: str) -> str {
+    let out = "#EXTM3U\n"
+    for t in tracks {
+        out.push("#EXTINF:${t.duration_ms / 1000},${t.artist()} - ${t.title}\n")
+        out.push(written(t.path, dir))
+        out.push("\n")
+    }
+    out
+}
+
+pub fn write_pls(tracks: Vec<fycore.Track>, dir: str) -> str {
+    let out = "[playlist]\n"
+    for i in 0..tracks.len() {
+        let t = tracks[i]
+        let n = i + 1
+        out.push("File$n=${written(t.path, dir)}\n")
+        if !t.title.is_empty() { out.push("Title$n=${t.title}\n") }
+        if t.duration_ms > 0 { out.push("Length$n=${t.duration_ms / 1000}\n") }
+    }
+    out.push("NumberOfEntries=${tracks.len()}\nVersion=2\n")
+    out
+}

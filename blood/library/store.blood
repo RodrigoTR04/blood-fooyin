@@ -21,6 +21,9 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
     errdefer bsqlite.Database.close(move db)
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Libraries (Path TEXT PRIMARY KEY)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Tracks (FilePath TEXT PRIMARY KEY, ModifiedDate INTEGER, Title TEXT, Artists TEXT, Album TEXT, AlbumArtist TEXT, Genres TEXT, Date TEXT, TrackNumber TEXT, DiscNumber TEXT, Duration INTEGER, BitRate INTEGER, SampleRate INTEGER, Channels INTEGER)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaylistTracks (PlaylistIndex INTEGER, TrackIndex INTEGER, FilePath TEXT)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaybackQueue (TrackIndex INTEGER PRIMARY KEY, FilePath TEXT)")?
     Store { db }
 }
 
@@ -100,3 +103,49 @@ pub fn Store.remove(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlit
 
 pub fn Store.begin(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("BEGIN")? }
 pub fn Store.commit(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("COMMIT")? }
+
+/// A playlist's name and the paths of its tracks.
+pub struct StoredPlaylist {
+    pub name: str
+    pub paths: Vec<str> = []
+}
+
+pub fn Store.playlists(mut s: Store) -> Vec<StoredPlaylist> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let out: Vec<StoredPlaylist> = []
+    let places: Map<i64, u64> = Map.new()
+    let names = s.db.query("SELECT PlaylistIndex, Name FROM Playlists ORDER BY PlaylistIndex")?
+    for i in 0..names.len() {
+        places.insert(int_at(names, i, 0), i)
+        out.push(StoredPlaylist { name: text_at(names, i, 1) })
+    }
+    let rows = s.db.query("SELECT PlaylistIndex, FilePath FROM PlaylistTracks ORDER BY PlaylistIndex, TrackIndex")?
+    for i in 0..rows.len() {
+        if places.lookup(int_at(rows, i, 0)) is .Some(at) { out[at].paths.push(text_at(rows, i, 1)) }
+    }
+    out
+}
+
+pub fn Store.queue(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT FilePath FROM PlaybackQueue ORDER BY TrackIndex")?
+    [text_at(rows, i, 0) for i in 0..rows.len()]
+}
+
+/// Replaces the saved playlists and queue.
+pub fn Store.save_playlists(mut s: Store, playlists: Vec<StoredPlaylist>, queue: Vec<str>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    let _ = s.db.exec("DELETE FROM Playlists")?
+    let _ = s.db.exec("DELETE FROM PlaylistTracks")?
+    let _ = s.db.exec("DELETE FROM PlaybackQueue")?
+    for i in 0..playlists.len() {
+        let list = bsqlite.OwnedVal.Int(i.to_i64())
+        let _ = s.db.exec_params("INSERT INTO Playlists (PlaylistIndex, Name) VALUES (?, ?)", [list.clone(), bsqlite.OwnedVal.text(playlists[i].name)])?
+        for n in 0..playlists[i].paths.len() {
+            let values: Vec<bsqlite.OwnedVal> = [list.clone(), bsqlite.OwnedVal.Int(n.to_i64()), bsqlite.OwnedVal.text(playlists[i].paths[n])]
+            let _ = s.db.exec_params("INSERT INTO PlaylistTracks (PlaylistIndex, TrackIndex, FilePath) VALUES (?, ?, ?)", values)?
+        }
+    }
+    for n in 0..queue.len() {
+        let _ = s.db.exec_params("INSERT INTO PlaybackQueue (TrackIndex, FilePath) VALUES (?, ?)", [bsqlite.OwnedVal.Int(n.to_i64()), bsqlite.OwnedVal.text(queue[n])])?
+    }
+    s.commit()?
+}

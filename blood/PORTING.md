@@ -12,9 +12,11 @@ The plan is a small working player first, then the remaining features and plugin
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
 | Tags (`audio/tags.blood`) | Reads the common ones. Writing isn't ported |
 | Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
-| Window (`app/`) | Track list, transport, seek bar, volume and search |
+| Window (`app/`) | Tabs for the library, playlists and queue, transport, play modes, seek bar, volume and search |
 | Script evaluation, functions, variables | Not started, so the window's columns and sorting are fixed |
-| Playlists, queue, ratings, play history, statistics, artwork | Not started |
+| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U and PLS files. CUE sheets, autoplaylists, locking and sorting aren't ported |
+| Queue (`core/playlist/queue.blood`) | Works as "playlist with overrides". Using the queue as the playback source isn't ported |
+| Ratings, play history, statistics, artwork | Not started |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
@@ -41,6 +43,9 @@ interface" below for why.
 - FFmpeg's structs are read at fixed offsets, which hold for FFmpeg 6 to 8. Other versions are refused, so check the
   offsets in `audio/ffmpeg.blood` before allowing a new one.
 - Search looks for words. It doesn't use the query syntax yet.
+- Opening a playlist file leaves out addresses, since streams can't be played yet, and CUE sheets.
+- An M3U title can contain ` - `. The C++ version drops everything after a second one.
+- Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 
 ## Comparing with the C++ version
 
@@ -53,3 +58,6 @@ interface" below for why.
 Blood's `ui` package can't be used as an external dependency on Linux here: Blood blocks the inline assembly it needs
 and headers from outside the package. It works as a workspace member with `allow_ffi: true` and `wgpu-native` 29 in its
 own `linux/` folder.
+
+`pkg/ui/linux/` has one change of ours: clicks carry the modifiers that are held, for Ctrl and Shift selection. Keep it
+when updating the package.

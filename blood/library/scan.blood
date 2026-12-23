@@ -1,10 +1,30 @@
 namespace fylibrary
 
+/// What the library can be asked to do.
+pub enum Job {
+    /// Adds a folder to the library, or opens a playlist or music file.
+    Open { path: str }
+    /// Writes a playlist file, as PLS if `path` ends that way and M3U otherwise.
+    Export { path: str, tracks: Vec<fycore.Track> }
+    SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str> }
+}
+
+pub struct LoadedPlaylist {
+    pub name: str
+    pub tracks: Vec<fycore.Track>
+}
+
 pub enum Found {
     /// New or changed tracks.
     Tracks { tracks: Vec<fycore.Track> }
     /// Files that are gone.
     Removed { paths: Vec<str> }
+    /// The playlists and queue from last time.
+    Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
+    /// A playlist file that was opened. `name` is empty for a single music file.
+    Opened { name: str, tracks: Vec<fycore.Track> }
+    /// Something worth telling the user.
+    Note { message: str }
     /// Everything has been checked. `folders` is how many are in the library.
     Finished { folders: u64 }
     Failed { message: str }
@@ -55,7 +75,7 @@ priv fn scan_folder(
     mut store: Store,
     root: str,
     mut known: Map<str, i64>,
-    jobs: std.sync.Channel<str>,
+    jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
 ) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let files = find_music(root)?
@@ -99,7 +119,7 @@ priv fn save_batch(mut store: Store, mut batch: Vec<Stored>, found: std.sync.Cha
     let _ = found.send(.Tracks { tracks })
 }
 
-priv fn work(db_path: str, jobs: std.sync.Channel<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let store = Store.open(db_path)?
     defer Store.close(move store)
     let known: Map<str, i64> = Map.new()
@@ -108,7 +128,12 @@ priv fn work(db_path: str, jobs: std.sync.Channel<str>, found: std.sync.Channel<
         known.insert(item.track.path.clone(), item.modified)
         tracks.push(item.track)
     }
+    let by_path: Map<str, fycore.Track> = Map.new()
+    for t in tracks { by_path.insert(t.path.clone(), t.clone()) }
     if !tracks.is_empty() { let _ = found.send(.Tracks { tracks }) }
+    let playlists: Vec<LoadedPlaylist> = []
+    for stored in store.playlists()? { playlists.push(LoadedPlaylist { name: stored.name.clone(), tracks: tracks_at(stored.paths, by_path) }) }
+    let _ = found.send(.Playlists { playlists, queue: tracks_at(store.queue()?, by_path) })
 
     let folders = store.folders()?
     let count = folders.len()
@@ -121,21 +146,106 @@ priv fn work(db_path: str, jobs: std.sync.Channel<str>, found: std.sync.Channel<
     }
     let _ = found.send(.Finished { folders: count })
 
-    while (try jobs.recv()).ok() is .Some(folder) {
-        try {
-            scan_folder(mut store, folder, mut known, jobs, found)?
-            store.add_folder(folder)?
-        } catch {
-            std.sys.IoError { .. } => { let _ = found.send(.Failed { message: "Can't read $folder" }) }
-            _ => ?
+    while (try jobs.recv()).ok() is .Some(job) {
+        match job {
+            .Open { path } => {
+                try { open(mut store, path, mut known, jobs, found)? } catch {
+                    std.sys.IoError { .. } => { let _ = found.send(.Failed { message: "Can't read $path" }) }
+                    _ => ?
+                }
+            }
+            .Export { path, tracks } => {
+                let text = if std.text.lower(path).ends_with(".pls") {
+                    fycore.playlist.write_pls(tracks, folder_of(path))
+                } else {
+                    fycore.playlist.write_m3u(tracks, folder_of(path))
+                }
+                let saved = (try std.sys.Fs.write(path, std.bytes.of_str(text))).is_ok()
+                let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
+            }
+            .SavePlaylists { playlists, queue } => store.save_playlists(playlists, queue)?
         }
-        count = store.folders()?.len()
-        let _ = found.send(.Finished { folders: count })
     }
 }
 
-/// Loads the library, checks its folders for changes, then adds each folder sent to `jobs` until that closes.
-pub fn run(db_path: str, jobs: std.sync.Channel<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn folder_of(path: str) -> str { (try std.path.parent(path)).ok() ?? "" }
+
+/// The name of the file at `path`, without its extension.
+priv fn stem_of(path: str) -> str {
+    let start = if (try path.rfind("/")).ok() is .Some(slash) { slash + 1 } else { 0 }
+    let name: view str = path[start..]
+    let end = (try name.rfind(".")).ok() ?? name.len()
+    name[0..end].clone()
+}
+
+/// The tracks at `paths`, reading the tags of any that aren't in the library.
+priv fn tracks_at(paths: Vec<str>, library: Map<str, fycore.Track>) -> Vec<fycore.Track> needs { fyaudio.TagLib, std.Unsafe } {
+    let out: Vec<fycore.Track> = []
+    for path in paths {
+        if library.lookup(path) is .Some(t) { out.push(t) } else { out.push(fyaudio.read_tags(path)) }
+    }
+    out
+}
+
+/// Text in UTF-8, or in Windows-1252 if it isn't valid UTF-8, which older playlists use.
+priv fn decode_text(bytes: Vec<u8>) -> str {
+    let text = (try std.text.from_utf8_slice(bytes)).ok() ?? std.text.from_windows_1252(bytes)
+    if text.starts_with("\u{feff}") { text[3..].clone() } else { text }
+}
+
+/// Reads the playlist file at `path`. Files that are gone and addresses, which can't be played yet, are left out.
+priv fn read_playlist(path: str, found: std.sync.Channel<Found>) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { std.sys.IoError } {
+    let text = decode_text(std.sys.Fs.read(path)?)
+    let dir = folder_of(path)
+    let entries = if std.text.lower(path).ends_with(".pls") {
+        fycore.playlist.read_pls(text, dir)
+    } else {
+        fycore.playlist.read_m3u(text, dir)
+    }
+    let tracks: Vec<fycore.Track> = []
+    let skipped: u64 = 0
+    for e in entries {
+        // Playlists made on Windows separate folders with backslashes.
+        let place = if std.sys.Fs.exists(e.path)? { e.path.clone() } else { e.path.replace("\\", "/") }
+        if fycore.playlist.is_remote(place) || !std.sys.Fs.exists(place)? {
+            skipped += 1
+            continue
+        }
+        let t = fyaudio.read_tags(place)
+        if t.title.is_empty() { t.title = e.title.clone() }
+        if t.artists.is_empty() && !e.artist.is_empty() { t.artists.push(e.artist.clone()) }
+        if t.duration_ms == 0 { t.duration_ms = e.duration_ms }
+        tracks.push(t)
+    }
+    let _ = found.send(.Opened { name: stem_of(path), tracks })
+    if skipped > 0 { let _ = found.send(.Note { message: "Left out $skipped entries that can't be found or are online" }) }
+}
+
+pub fn is_playlist(name: str) -> bool {
+    let lower = std.text.lower(name)
+    lower.ends_with(".m3u") || lower.ends_with(".m3u8") || lower.ends_with(".pls")
+}
+
+priv fn open(
+    mut store: Store,
+    path: str,
+    mut known: Map<str, i64>,
+    jobs: std.sync.Channel<Job>,
+    found: std.sync.Channel<Found>,
+) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+    let is_dir = std.sys.Fs.stat(path)?.kind is .Dir
+    if !is_dir && is_playlist(path) { return read_playlist(path, found)? }
+    if !is_dir && is_music(path) {
+        let _ = found.send(.Opened { name: "", tracks: [fyaudio.read_tags(path)] })
+        return
+    }
+    scan_folder(mut store, path, mut known, jobs, found)?
+    store.add_folder(path)?
+    let _ = found.send(.Finished { folders: store.folders()?.len() })
+}
+
+/// Loads the library, checks its folders for changes, then does each of `jobs` until that closes.
+pub fn run(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
     try { work(db_path, jobs, found)? } catch {
         std.sys.IoError { .. } => { let _ = found.send(.Failed { message: "Can't open $db_path" }) }
         e => { let _ = found.send(.Failed { message: "The library database failed: ${e}" }) }

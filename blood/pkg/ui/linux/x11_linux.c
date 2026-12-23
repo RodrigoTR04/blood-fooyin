@@ -398,6 +398,12 @@ static inline uint8_t x11_prefer_unpreserved(uint8_t live, uint8_t target, uint8
 // Remap live Num_Lock, ISO_Level3_Shift, and ISO_Level5_Shift bits onto XKB's compiled modifier
 // bits before updating `xkb_state`, using the live `preserve_mask` (Shift|Lock|Control plus
 // Mod1..Mod5 bits still carrying Alt/Meta/Super/Hyper in Group 0).
+// The modifiers held during a pointer event, which X sends with it.
+static inline uint32_t x11_pointer_mods(uint16_t state) {
+    return ((state & XCB_MOD_MASK_CONTROL) ? MOD_PRIMARY : 0u) | ((state & XCB_MOD_MASK_SHIFT) ? MOD_SHIFT : 0u)
+         | ((state & XCB_MOD_MASK_1) ? MOD_ALT : 0u) | ((state & XCB_MOD_MASK_4) ? MOD_SUPER : 0u);
+}
+
 static inline uint8_t x11_translate_xkb_mods(
     uint8_t state_mods, const uint8_t live[3], const uint8_t xkb[3], uint8_t preserve_mask, uint8_t lock_mode
 ) {
@@ -1132,13 +1138,13 @@ UI_LINUX_INTERNAL void pump_x11(LinuxShell *s) {
         } else if (type == XCB_MOTION_NOTIFY) {
             if (!s->ignores_mouse) {
                 const xcb_motion_notify_event_t *mn = (const xcb_motion_notify_event_t *)ev;
-                push_point(s, EV_MOVE, mn->event_x / effective_scale(s), mn->event_y / effective_scale(s));
+                push_point(s, EV_MOVE, x11_pointer_mods(mn->state), mn->event_x / effective_scale(s), mn->event_y / effective_scale(s));
             }
         } else if (type == XCB_BUTTON_PRESS || type == XCB_BUTTON_RELEASE) {
             if (!s->ignores_mouse) {
                 const xcb_button_press_event_t *bp = (const xcb_button_press_event_t *)ev;
                 if (bp->detail == 1) {
-                    push_point(s, type == XCB_BUTTON_PRESS ? EV_DOWN : EV_UP, bp->event_x / effective_scale(s), bp->event_y / effective_scale(s));
+                    push_point(s, type == XCB_BUTTON_PRESS ? EV_DOWN : EV_UP, x11_pointer_mods(bp->state), bp->event_x / effective_scale(s), bp->event_y / effective_scale(s));
                 } else if (type == XCB_BUTTON_PRESS && (bp->detail == 4 || bp->detail == 5)) {
                     ui_linux_push(s, (HostEvent){ .kind = EV_SCROLL, .b = (bp->detail == 4 ? 24 : -24) * 16, .t_ns = mono_ns() });
                 }

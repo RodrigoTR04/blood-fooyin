@@ -26,14 +26,27 @@ priv fn hear(st: fyaudio.Status) -> Heard {
     }
 }
 
+/// Turns a leading `~/` into the user's home folder.
+priv fn full_path(path: str, home: str) -> str { if path.starts_with("~/") { "$home${path[1..]}" } else { path.clone() } }
+
+priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
+    match move job {
+        .Open { path } => .Open { path: full_path(path, home) }
+        .Export { path, tracks } => .Export { path: full_path(path, home), tracks }
+        other => other
+    }
+}
+
 /// Runs the window until it's closed.
 priv fn show(
     commands: std.sync.Channel<fyaudio.Command>,
     st: fyaudio.Status,
-    jobs: std.sync.Channel<str>,
+    jobs: std.sync.Channel<fylibrary.Job>,
     found: std.sync.Channel<fylibrary.Found>,
-) needs { ui.WindowHost } {
-    let p = Player.new()
+    home: str,
+) needs { ui.WindowHost, std.sys.Clock } {
+    let p = Player.new(std.sys.Clock.wall().ns.to_u64())
+    let ticks: u64 = 0
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     while r.next(
@@ -45,21 +58,29 @@ priv fn show(
         { _, p, mut v => draw(p, mut v) },
         { mut p, move msg, mut _cmds =>
             let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
             if msg is .Tick {
-                while found.try_recv() is .Ok(event) { p.library(event, mut out) }
+                let events: Vec<fylibrary.Found> = []
+                let _ = found.drain(mut events)
+                p.library(move events, mut out)
                 p.heard(hear(st), mut out)
+                // Saves about once a second at most, so moving many tracks doesn't write each step.
+                ticks += 1
+                if ticks % 10 == 0 { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
             }
-            if p.update(msg, mut out) is .Some(folder) { let _ = jobs.send(folder) }
+            p.update(msg, mut out, mut work)
+            for job in move work { let _ = jobs.send(expand_home(move job, home)) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
             for c in move out { let _ = commands.send(c) }
         },
     ) {
         let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
-        p.resize_list(list_space(height))
+        p.resize_list(list_space(p, height))
     }
+    if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
 }
 
-/// `fooyin [FOLDER...]` adds each folder to the library and opens the player.
+/// `fooyin [PATH...]` opens the player. A folder is added to the library, and a playlist or music file is opened.
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide {
         std.sys.Host,
@@ -72,17 +93,17 @@ pub fn main() -> u8 fails { std.sys.IoError } {
     } {
         let db = database_path()?
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
-        let jobs = std.sync.Channel.new<str>(0)
+        let jobs = std.sync.Channel.new<fylibrary.Job>(0)
         let found = std.sync.Channel.new<fylibrary.Found>(0)
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
             let folder = (try std.sys.Fs.resolve(arg)).ok()
-            if folder is .Some(path) { let _ = jobs.send(path) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
+            if folder is .Some(path) { let _ = jobs.send(.Open { path }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
         }
         scope {
             let engine = fork { fyaudio.run(commands, st) }
             let library = fork { fylibrary.run(db, jobs, found) }
-            show(commands, st, jobs, found)
+            show(commands, st, jobs, found, std.sys.Env.var("HOME") ?? "")
             let _ = commands.send(.Quit)
             jobs.close()
             engine.join_ok()

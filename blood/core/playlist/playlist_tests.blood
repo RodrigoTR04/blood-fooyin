@@ -1,0 +1,154 @@
+namespace fycore.playlist
+
+priv fn song(name: str, album: str, number: u64) -> fycore.Track {
+    fycore.Track { path: "/$name", title: name.clone(), artists: ["A"], album: album.clone(), track_number: "$number" }
+}
+
+/// Six tracks: a1 to a3, b1 to b2, and c1.
+priv fn sample() -> Playlist {
+    let p = Playlist.new(1, "Test")
+    p.append([song("a1", "a", 1), song("a2", "a", 2), song("a3", "a", 3), song("b1", "b", 1), song("b2", "b", 2), song("c1", "c", 1)])
+    p
+}
+
+/// Plays up to `limit` tracks from the start and names them.
+priv fn plays(mut p: Playlist, forward: bool, mode: Mode, limit: u64) -> str {
+    let random = Random { state: 7 }
+    let names: Vec<str> = []
+    while names.len() < limit {
+        let .Some(id) = p.next(forward, mode, mut random) else { break }
+        p.current = .Some(id)
+        let .Some(at) = p.index_of(id) else { break }
+        names.push(p.entries[at].track.title.clone())
+    }
+    std.text.join(names, " ")
+}
+
+priv fn sorted_words(s: str) -> str {
+    let words = s.split(" ")
+    words.sort()
+    std.text.join(words, " ")
+}
+
+test "playlists play through once" {
+    let p = sample()
+    assert plays(mut p, true, Mode {}, 20) == "a1 a2 a3 b1 b2 c1"
+    assert plays(mut p, false, Mode {}, 20) == "b2 b1 a3 a2 a1"
+}
+
+test "repeating wraps around" {
+    let p = sample()
+    assert plays(mut p, true, Mode { repeat_playlist: true }, 8) == "a1 a2 a3 b1 b2 c1 a1 a2"
+    p.current = .Some(p.entries[3].id)
+    assert plays(mut p, true, Mode { repeat_album: true }, 4) == "b2 b1 b2 b1"
+    assert plays(mut p, true, Mode { repeat_track: true }, 3) == "b1 b1 b1"
+}
+
+test "shuffling plays every track once" {
+    let p = sample()
+    let order = plays(mut p, true, Mode { shuffle_tracks: true }, 20)
+    assert sorted_words(order) == "a1 a2 a3 b1 b2 c1"
+    assert order != "a1 a2 a3 b1 b2 c1"
+}
+
+test "going back while shuffling returns to what was played" {
+    let p = sample()
+    let mode = Mode { shuffle_tracks: true }
+    let there = plays(mut p, true, mode, 4).split(" ")
+    let back = plays(mut p, false, mode, 3).split(" ")
+    assert back[0] == there[2]
+    assert back[1] == there[1]
+    assert back[2] == there[0]
+}
+
+test "shuffling starts from the current track" {
+    let p = sample()
+    p.current = .Some(p.entries[4].id)
+    let rest = plays(mut p, true, Mode { shuffle_tracks: true }, 20)
+    assert sorted_words(rest) == "a1 a2 a3 b1 c1"
+}
+
+test "shuffling albums keeps each one together" {
+    let p = sample()
+    let order = plays(mut p, true, Mode { shuffle_albums: true }, 20)
+    assert order.contains("a1 a2 a3")
+    assert order.contains("b1 b2")
+    assert order.len() == "a1 a2 a3 b1 b2 c1".len()
+}
+
+test "random stays within the album when repeating it" {
+    let p = sample()
+    p.current = .Some(p.entries[0].id)
+    assert !plays(mut p, true, Mode { random: true, repeat_album: true }, 30).contains("b")
+}
+
+test "an empty playlist plays nothing" {
+    let p = Playlist.new(1, "Empty")
+    assert plays(mut p, true, Mode { shuffle_tracks: true, repeat_playlist: true }, 3) == ""
+}
+
+test "removing the current track goes on from the one before" {
+    let p = sample()
+    p.current = .Some(p.entries[2].id)
+    p.remove([p.entries[2].id, p.entries[1].id])
+    assert plays(mut p, true, Mode {}, 2) == "b1 b2"
+}
+
+test "replacing tracks keeps the current one" {
+    let p = sample()
+    p.current = .Some(p.entries[1].id)
+    p.replace([song("new", "a", 0), song("a1", "a", 1), song("a2", "a", 2), song("c1", "c", 1)])
+    assert plays(mut p, true, Mode {}, 5) == "c1"
+}
+
+priv fn names_of(p: Playlist) -> str { std.text.join([e.track.title.clone() for e in p.entries], " ") }
+
+test "tracks move together and stop at the ends" {
+    let p = sample()
+    let ids: Vec<u64> = [p.entries[1].id, p.entries[2].id]
+    p.shift(ids, false)
+    assert names_of(p) == "a2 a3 a1 b1 b2 c1"
+    p.shift(ids, false)
+    assert names_of(p) == "a2 a3 a1 b1 b2 c1"
+    p.shift(ids, true)
+    assert names_of(p) == "a1 a2 a3 b1 b2 c1"
+}
+
+test "queue items are separate even for the same track" {
+    let q = Queue {}
+    q.add([song("x", "x", 1), song("y", "x", 2), song("x", "x", 1)])
+    assert q.places("/x") == [1, 3]
+    q.remove([q.items[0].id])
+    assert q.places("/x") == [2]
+    q.shift([q.items[1].id], false)
+    assert q.places("/x") == [1]
+}
+
+priv fn show_entries(entries: Vec<FileEntry>) -> str {
+    std.text.join(["${e.path}|${e.artist}|${e.title}|${e.duration_ms}" for e in entries], "\n")
+}
+
+test "m3u files give paths and what they say about them" {
+    let text = "#EXTM3U\r\n#EXTINF:123,Artist - Title\r\n../b/song.flac\r\n\r\n#EXTINF:5,Only title\n/abs/x.mp3\nplain.ogg\n"
+    assert show_entries(read_m3u(text, "/music/a")) == "/music/b/song.flac|Artist|Title|123000\n/abs/x.mp3||Only title|5000\n/music/a/plain.ogg|||0"
+}
+
+test "m3u stream lists aren't playlists" {
+    assert read_m3u("#EXTM3U\n#EXT-X-VERSION:3\npart1.ts\n", "/a").is_empty()
+}
+
+test "pls files are ordered by number" {
+    let text = "[playlist]\nFile2=b.mp3\nTitle2=Second\nFile1=http://x.org/live\nLength1=-1\nLength2=61\nNumberOfEntries=2\n"
+    assert show_entries(read_pls(text, "/m")) == "http://x.org/live|||0\n/m/b.mp3||Second|61000"
+}
+
+test "written playlists read back the same" {
+    let tracks: Vec<fycore.Track> = [
+        fycore.Track { path: "/m/in/a.flac", title: "One", artists: ["X"], duration_ms: 61_000 }
+        fycore.Track { path: "/other/b.flac", title: "Two", artists: ["Y"], duration_ms: 2000 }
+    ]
+    let m3u = write_m3u(tracks, "/m")
+    assert m3u.contains("\nin/a.flac\n")
+    assert show_entries(read_m3u(m3u, "/m")) == "/m/in/a.flac|X|One|61000\n/other/b.flac|Y|Two|2000"
+    assert show_entries(read_pls(write_pls(tracks, "/m"), "/m")) == "/m/in/a.flac||One|61000\n/other/b.flac||Two|2000"
+}

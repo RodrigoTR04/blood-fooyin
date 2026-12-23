@@ -9,9 +9,9 @@ test "only playable files are music" {
 
 /// Runs the library over `folder` and returns the titles found, then what a second start finds.
 priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Fs, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
-    let jobs = std.sync.Channel.new<str>(0)
+    let jobs = std.sync.Channel.new<Job>(0)
     let found = std.sync.Channel.new<Found>(0)
-    if folder is .Some(path) { let _ = jobs.send(path.clone()) }
+    if folder is .Some(path) { let _ = jobs.send(.Open { path: path.clone() }) }
     // Items sent before the channel closes are still received.
     let out: Vec<str> = []
     scope {
@@ -45,5 +45,55 @@ test "library finds music and remembers it" {
         assert first.len() == 9
         assert first.contains("FLAC Test")
         assert second == first
+    }
+}
+
+/// Starts the library on `jobs`, stops it once they're done and returns what it sent.
+priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Fs, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
+    let todo = std.sync.Channel.new<Job>(0)
+    let found = std.sync.Channel.new<Found>(0)
+    for job in move jobs { let _ = todo.send(move job) }
+    todo.close()
+    scope {
+        let worker = fork { run(db, todo, found) }
+        worker.join_ok()
+    }
+    std.sync.Channel.release(move todo)
+    std.sync.Channel.into_vec(move found)
+}
+
+priv fn opened(events: Vec<Found>) -> str {
+    for e in events {
+        if e is .Opened { name, tracks } { return "$name: ${std.text.join([t.display_title() for t in tracks], ", ")}" }
+    }
+    ""
+}
+
+test "playlist files open, export and are remembered" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let audio = std.sys.Fs.resolve("../tests/data/audio")?
+        let list = std.path.join(dir.path(), "mix.m3u8")
+        std.sys.write_text(list, "#EXTM3U\n$audio\\audiotest.mp3\n#EXTINF:1,Someone - Named\n$audio/audiotest.tak\nmissing.mp3\nhttp://example.org/live\n")?
+        let first = opened(events(db, [.Open { path: list.clone() }]))
+
+        let tracks: Vec<fycore.Track> = [fyaudio.read_tags("$audio/audiotest.ogg"), fyaudio.read_tags("$audio/audiotest.flac")]
+        let copy = std.path.join(dir.path(), "copy.pls")
+        let saved = StoredPlaylist { name: "Kept", paths: [tracks[1].path.clone()] }
+        let queue: Vec<str> = [tracks[0].path.clone()]
+        let _ = events(db, [.Export { path: copy.clone(), tracks }, .SavePlaylists { playlists: [saved], queue }])
+        let later = events(db, [.Open { path: copy.clone() }])
+
+        assert first == "mix: MP3 Test, Named"
+        assert opened(later) == "copy: OGG Test, FLAC Test"
+        let remembered = false
+        for e in later {
+            if e is .Playlists { playlists, queue } {
+                remembered = playlists.len() == 1 && playlists[0].name == "Kept" && playlists[0].tracks[0].title == "FLAC Test" && queue[0].title == "OGG Test"
+            }
+        }
+        assert remembered
     }
 }

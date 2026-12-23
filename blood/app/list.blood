@@ -1,26 +1,12 @@
-/// The library's tracks in order, and the ones the search leaves.
+/// The order of the library, and searching.
 namespace fooyin
-
-pub struct Row {
-    pub track: fycore.Track
-    /// What rows are ordered by: album artist, year, album, disc, track, then title.
-    priv order: str
-    /// Lower-case text the search looks in.
-    priv words: str
-}
-
-pub struct TrackList {
-    pub rows: Vec<Row> = []
-    /// Indexes into `rows`.
-    pub shown: Vec<u64> = []
-    pub search: str = ""
-}
 
 priv fn padded(n: u64) -> str {
     let digits = "$n"
     "${std.text.repeat("0", 5 - std.num.min(digits.len(), 5))}$digits"
 }
 
+/// What the library is ordered by: album artist, year, album, disc, track, then title.
 priv fn order_of(t: fycore.Track) -> str {
     let year: view str = t.date[0..std.num.min(t.date.floor_char_boundary(4), t.date.len())]
     let disc = padded(fycore.leading_number(t.disc_number))
@@ -28,73 +14,29 @@ priv fn order_of(t: fycore.Track) -> str {
     std.text.lower("${t.album_artist()}\u{1}$year\u{1}${t.album}\u{1}$disc\u{1}$number\u{1}${t.display_title()}\u{1}${t.path}")
 }
 
-priv fn new_row(t: fycore.Track) -> Row {
-    let words = std.text.lower("${t.display_title()}\n${t.artist()}\n${t.album_artist()}\n${t.album}")
-    Row { track: t.clone(), order: order_of(t), words }
+priv struct Sorted {
+    order: str
+    track: fycore.Track
 }
 
-/// Adds tracks, replacing any with the same path.
-pub fn TrackList.add(mut l: TrackList, tracks: Vec<fycore.Track>) {
-    let paths: Set<str> = Set.new()
-    for t in tracks { let _ = paths.insert(t.path.clone()) }
-    l.rows.retain({ r => !paths.contains(r.track.path) })
-    for t in tracks { l.rows.push(new_row(t)) }
-    l.rows.sort_by { a, b => std.text.cmp(a.order, b.order) }
-    l.refresh()
-}
-
-pub fn TrackList.remove(mut l: TrackList, gone: Vec<str>) {
-    let paths: Set<str> = Set.new()
-    for p in gone { let _ = paths.insert(p.clone()) }
-    l.rows.retain({ r => !paths.contains(r.track.path) })
-    l.refresh()
-}
-
-/// Shows only tracks that contain every word of `search`.
-pub fn TrackList.set_search(mut l: TrackList, search: str) {
-    l.search = search.clone()
-    l.refresh()
-}
-
-priv fn matches(row: Row, words: Vec<str>) -> bool {
-    for w in words {
-        if !row.words.contains(w) { return false }
+/// The library's tracks after adding `tracks`, which replace any with the same path.
+pub fn merged(library: fycore.playlist.Playlist, tracks: Map<str, fycore.Track>) -> Vec<fycore.Track> {
+    let all: Vec<Sorted> = []
+    for e in library.entries {
+        if !tracks.contains(e.track.path) { all.push(Sorted { order: order_of(e.track), track: e.track.clone() }) }
     }
+    for t in tracks.values_view() { all.push(Sorted { order: order_of(t), track: t.clone() }) }
+    all.sort_by { a, b => std.text.cmp(a.order, b.order) }
+    [s.track.clone() for s in all]
+}
+
+/// The lower-case words in `search`.
+pub fn search_words(search: str) -> Vec<str> { [w.clone() for w in std.text.lower(search).split(" ") if !w.is_empty()] }
+
+/// Whether every one of `words` is in the track's title, artists or album.
+pub fn matches(t: fycore.Track, words: Vec<str>) -> bool {
+    if words.is_empty() { return true }
+    let text = std.text.lower("${t.display_title()}\n${t.artist()}\n${t.album_artist()}\n${t.album}")
+    for w in words { if !text.contains(w) { return false } }
     true
-}
-
-pub fn TrackList.refresh(mut l: TrackList) {
-    let words: Vec<str> = []
-    for w in std.text.lower(l.search).split(" ") { if !w.is_empty() { words.push(w.clone()) } }
-    let shown: Vec<u64> = []
-    for i in 0..l.rows.len() { if matches(l.rows[i], words) { shown.push(i) } }
-    l.shown = shown
-}
-
-/// Where the track at `path` is in the shown list.
-pub fn TrackList.position(l: TrackList, path: str) -> Option<u64> {
-    for i in 0..l.shown.len() { if l.rows[l.shown[i]].track.path == path { return .Some(i) } }
-    .None
-}
-
-/// The path shown at `at`.
-pub fn TrackList.path_at(l: TrackList, at: u64) -> Option<str> {
-    if at >= l.shown.len() { return .None }
-    .Some(l.rows[l.shown[at]].track.path.clone())
-}
-
-/// What plays after `path`. If the search hides `path`, that's the first shown track.
-pub fn TrackList.after(l: TrackList, path: str) -> Option<str> {
-    if l.position(path) is .Some(at) { l.path_at(at + 1) } else { l.path_at(0) }
-}
-
-pub fn TrackList.before(l: TrackList, path: str) -> Option<str> {
-    let at = l.position(path)?
-    if at == 0 { return .None }
-    l.path_at(at - 1)
-}
-
-pub fn TrackList.find(l: TrackList, path: str) -> Option<fycore.Track> {
-    for r in l.rows { if r.track.path == path { return .Some(r.track.clone()) } }
-    .None
 }

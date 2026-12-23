@@ -2,6 +2,15 @@
 namespace fooyin
 
 pub const ROW_HEIGHT: f32 = 26.0
+/// The library is the first playlist. It always exists and orders itself.
+pub const LIBRARY: u64 = 0
+
+/// What the window's list shows.
+@derive(Copy, Eq)
+pub enum Tab {
+    List { id: u64 }
+    Queue
+}
 
 pub enum Msg {
     /// Sent several times a second to follow the other threads.
@@ -12,14 +21,28 @@ pub enum Msg {
     Previous
     Seek(f32)
     Volume(f32)
+    CycleRepeat
+    CycleShuffle
     Search(str)
-    Select(u64)
+    Show(Tab)
+    /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
+    Select { at: u64, toggle: bool, extend: bool }
     PlayAt(u64)
     PlaySelected
-    MoveSelection(i64)
+    MoveCursor(i64)
     Scroll(f32)
-    Folder(str)
-    AddFolder
+    NewPlaylist
+    /// Adds the selected tracks to a playlist.
+    AddTo(u64)
+    Enqueue
+    RemoveSelected
+    ShiftSelected { down: bool }
+    ToggleTools
+    Entry(str)
+    OpenEntry
+    ExportEntry
+    RenamePlaylist
+    DeletePlaylist
 }
 
 /// What's known about the engine at one moment.
@@ -33,32 +56,59 @@ pub struct Heard {
     pub failed: u64
 }
 
-priv struct Play {
-    serial: u64
-    path: str
+/// Where a track that's playing came from.
+@derive(Copy, Eq)
+pub enum Place {
+    Entry { list: u64, entry: u64 }
+    Queued { item: u64 }
+}
+
+/// One time a track is played. The engine reports back with its `serial`.
+pub struct Play {
+    pub serial: u64
+    pub track: fycore.Track
+    pub place: Place
 }
 
 pub struct Player {
-    pub list: TrackList = TrackList {}
+    pub lists: Vec<fycore.playlist.Playlist> = []
+    pub queue: fycore.playlist.Queue = fycore.playlist.Queue.new()
+    pub tab: Tab = .List { id: LIBRARY }
+    pub search: str = ""
+    /// Rows of the current tab that match the search, as indexes into its tracks.
+    pub shown: Vec<u64> = []
+    /// Ids of the selected rows.
+    pub selected: Set<u64> = Set.new()
+    /// The id of the row the keyboard moves from.
+    priv cursor: Option<u64> = .None
     pub view: ui.VList
-    pub selected: Option<u64> = .None
-    pub playing: Option<fycore.Track> = .None
+    pub mode: fycore.playlist.Mode = fycore.playlist.Mode {}
+    pub playing: Option<Play> = .None
+    /// What the engine has been told to play next.
+    priv upcoming: Option<Play> = .None
+    /// The playlist playback continues in.
+    priv active: u64 = LIBRARY
     pub state: u32 = fyaudio.STOPPED
     pub position_ms: u64 = 0
     /// The playing file's exact length once the engine has opened it, since tags only give whole seconds.
     priv length_ms: u64 = 0
     /// Where the user has dragged the seek bar, until the engine is told.
-    pub seeking: Option<u64> = .None
+    priv seeking: Option<u64> = .None
     pub volume: f32 = 1.0
-    pub folder: str = ""
-    pub folders: u64 = 0
+    /// Whether the row for files and playlists is open, and what's typed in it.
+    pub tools: bool = false
+    pub entry: str = ""
     pub scanning: bool = true
     pub message: str = ""
-    priv current: Play = Play { serial: 0, path: "" }
-    priv queued: Option<Play> = .None
+    /// Whether playlists or the queue have changed since they were last saved.
+    priv unsaved: bool = false
+    priv random: fycore.playlist.Random
+    priv last_list: u64 = LIBRARY
     priv last_serial: u64 = 0
     priv last_ended: u64 = 0
     priv last_failed: u64 = 0
+    /// How many tracks in a row couldn't be played.
+    priv failures: u64 = 0
 }
 
 priv fn rows_view(count: u64, height: f32) -> ui.VList {
@@ -68,65 +118,164 @@ priv fn rows_view(count: u64, height: f32) -> ui.VList {
     ui.VList.from(count, 0, heights, heads, height, ROW_HEIGHT * 4.0)
 }
 
-pub fn Player.new() -> Player { Player { view: rows_view(0, 0.0) } }
+/// `seed` decides how this run shuffles.
+pub fn Player.new(seed: u64) -> Player {
+    let library = fycore.playlist.Playlist.new(LIBRARY, "Library")
+    Player { lists: [library], view: rows_view(0, 0.0), random: fycore.playlist.Random { state: seed } }
+}
 
 /// Fits the list to `height` points, keeping its place.
 pub fn Player.resize_list(mut p: Player, height: f32) {
     let offset = p.view.offset()
-    p.view = rows_view(p.list.shown.len(), height)
+    p.view = rows_view(p.shown.len(), height)
     let _ = p.view.scroll_to(offset)
 }
 
-priv fn list_height(p: Player) -> f32 { ui.engine.points(p.view.view) }
+/// Where the playlist `id` is in `lists`.
+pub fn Player.list_at(p: Player, id: u64) -> Option<u64> {
+    for i in 0..p.lists.len() { if p.lists[i].id == id { return .Some(i) } }
+    .None
+}
 
-/// Rebuilds the list after its rows change, and keeps the same track selected.
-priv fn rows_changed(mut p: Player, selected: Option<str>) {
-    p.selected = if selected is .Some(path) { p.list.position(path) } else { .None }
-    let height = list_height(p)
+/// The playlist the current tab shows, if it isn't the queue.
+priv fn tab_list(p: Player) -> Option<u64> { if p.tab is .List { id } { p.list_at(id) } else { .None } }
+
+/// The tracks and ids in the current tab.
+priv fn row_count(p: Player) -> u64 { if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() } }
+
+pub fn Player.row_id(p: Player, row: u64) -> u64 {
+    if tab_list(p) is .Some(at) { p.lists[at].entries[row].id } else { p.queue.items[row].id }
+}
+
+pub fn Player.row_track(p: Player, row: u64) -> fycore.Track {
+    if tab_list(p) is .Some(at) { p.lists[at].entries[row].track.clone() } else { p.queue.items[row].track.clone() }
+}
+
+/// Finds the rows to show after the tab, its tracks or the search change.
+priv fn refresh(mut p: Player) {
+    let words = search_words(p.search)
+    let shown: Vec<u64> = []
+    let kept: Set<u64> = Set.new()
+    for row in 0..row_count(p) {
+        if !words.is_empty() && !matches(p.row_track(row), words) { continue }
+        shown.push(row)
+        let id = p.row_id(row)
+        if p.selected.contains(id) { let _ = kept.insert(id) }
+    }
+    p.shown = shown
+    p.selected = kept
+    let height = ui.engine.points(p.view.view)
     p.resize_list(height)
 }
 
-priv fn selected_path(p: Player) -> Option<str> {
-    let at = p.selected?
-    p.list.path_at(at)
+priv fn open_tab(mut p: Player, tab: Tab) {
+    p.tab = tab
+    p.selected = Set.new()
+    p.cursor = .None
+    refresh(mut p)
+    let _ = p.view.scroll_to(0)
 }
 
-priv fn next_serial(mut p: Player) -> u64 {
+/// The place of the row shown at `at`.
+priv fn place_at(p: Player, at: u64) -> Option<Place> {
+    if at >= p.shown.len() { return .None }
+    let id = p.row_id(p.shown[at])
+    match p.tab {
+        .List { id: list } => .Some(.Entry { list, entry: id })
+        .Queue => .Some(.Queued { item: id })
+    }
+}
+
+priv fn track_at(p: Player, place: Place) -> Option<fycore.Track> {
+    match place {
+        .Entry { list, entry } => {
+            let at = p.list_at(list)?
+            let row = p.lists[at].index_of(entry)?
+            .Some(p.lists[at].entries[row].track.clone())
+        }
+        .Queued { item } => {
+            for q in p.queue.items { if q.id == item { return .Some(q.track.clone()) } }
+            .None
+        }
+    }
+}
+
+priv fn selected_tracks(p: Player) -> Vec<fycore.Track> {
+    [p.row_track(row) for row in p.shown if p.selected.contains(p.row_id(row))]
+}
+
+/// What plays next: the queue first, then the playlist.
+priv fn decide(mut p: Player, forward: bool) -> Option<Place> {
+    if forward && !p.queue.items.is_empty() { return .Some(.Queued { item: p.queue.items[0].id }) }
+    let at = p.list_at(p.active)?
+    let random = p.random
+    let entry = p.lists[at].next(forward, p.mode, mut random)
+    p.random = random
+    .Some(.Entry { list: p.active, entry: entry? })
+}
+
+priv fn new_play(mut p: Player, place: Place) -> Option<Play> {
+    let track = track_at(p, place)?
     p.last_serial += 1
-    p.last_serial
+    .Some(Play { serial: p.last_serial, track, place })
+}
+
+/// Whether the engine's next track is still a fair choice, so random picks don't change on every edit.
+priv fn still_fits(p: Player) -> bool {
+    if !p.mode.random && !(p.mode.repeat_album && p.mode.shuffle_tracks) { return false }
+    let .Some(next) = p.upcoming else { return false }
+    match next.place {
+        .Entry { list, .. } => list == p.active && p.queue.items.is_empty() && !(track_at(p, next.place) is .None)
+        .Queued { .. } => false
+    }
 }
 
 /// Tells the engine what follows the current track, so it can start it without a gap.
-priv fn queue_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
-    if p.current.path.is_empty() { return }
-    if p.list.after(p.current.path) is .Some(path) {
-        if p.queued is .Some(q) { if q.path == path { return } }
-        let serial = next_serial(mut p)
-        p.queued = .Some(Play { serial, path: path.clone() })
-        out.push(.Queue { path, serial })
-    } else if !(p.queued is .None) {
-        p.queued = .None
+priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    let place: Option<Place> = if p.playing is .None { .None } else if still_fits(p) { return } else { decide(mut p, true) }
+    let before: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
+    if place is .Some(to) {
+        if before == .Some(to) { return }
+        p.upcoming = new_play(mut p, to)
+        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), serial: next.serial }) }
+    } else if !(before is .None) {
+        p.upcoming = .None
         out.push(.ClearQueue)
     }
 }
 
-priv fn play(mut p: Player, path: str, mut out: Vec<fyaudio.Command>) {
-    let serial = next_serial(mut p)
-    p.current = Play { serial, path: path.clone() }
-    p.queued = .None
-    p.playing = p.list.find(path)
+/// Makes `play` the current track, whether the engine was told to start it or got there by itself.
+priv fn begin(mut p: Player, move play: Play) {
+    match play.place {
+        .Entry { list, entry } => {
+            p.active = list
+            if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) }
+        }
+        .Queued { item } => {
+            p.queue.remove([item])
+            p.unsaved = true
+            if p.tab is .Queue { refresh(mut p) }
+        }
+    }
+    p.playing = .Some(move play)
     p.state = fyaudio.PLAYING
     p.position_ms = 0
     p.length_ms = 0
     p.seeking = .None
-    out.push(.Load { path: path.clone(), serial })
-    queue_next(mut p, mut out)
+}
+
+priv fn start(mut p: Player, place: Place, mut out: Vec<fyaudio.Command>) {
+    if move new_play(mut p, place) is .Some(play) {
+        out.push(.Load { path: play.track.path.clone(), serial: play.serial })
+        p.upcoming = .None
+        begin(mut p, move play)
+        prepare_next(mut p, mut out)
+    }
 }
 
 priv fn stopped(mut p: Player) {
-    p.current = Play { serial: 0, path: "" }
-    p.queued = .None
     p.playing = .None
+    p.upcoming = .None
     p.state = fyaudio.STOPPED
     p.position_ms = 0
     p.length_ms = 0
@@ -135,38 +284,72 @@ priv fn stopped(mut p: Player) {
 
 pub fn Player.duration_ms(p: Player) -> u64 {
     if p.length_ms > 0 { return p.length_ms }
-    if p.playing is .Some(t) { t.duration_ms } else { 0 }
+    if p.playing is .Some(play) { play.track.duration_ms } else { 0 }
+}
+
+priv fn go_next(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
+    // Goes where the engine was already going, so a random pick isn't made twice.
+    let ready: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
+    let place = if ready is .None { decide(mut p, true) } else { ready }
+    if place is .Some(to) {
+        start(mut p, to, mut out)
+        return true
+    }
+    false
+}
+
+/// Deals with a track that couldn't be opened, by going on to the one after it.
+priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
+    let is_current = if p.playing is .Some(play) { play.serial == serial } else { false }
+    let is_next = if p.upcoming is .Some(next) { next.serial == serial } else { false }
+    if !is_current && !is_next { return }
+    p.failures += 1
+    let count = if p.list_at(p.active) is .Some(at) { p.lists[at].entries.len() } else { 0 }
+    let give_up = p.mode.repeat_track || p.failures > count
+    if is_current {
+        if p.playing is .Some(play) { p.message = "Can't play ${play.track.path}" }
+        p.upcoming = .None
+        if give_up || !go_next(mut p, mut out) {
+            stopped(mut p)
+            out.push(.Stop)
+        }
+        return
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        p.message = "Can't play ${next.track.path}"
+        // Passes over it, as if it had played.
+        match next.place {
+            .Entry { list, entry } => { if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) } }
+            .Queued { item } => {
+                p.queue.remove([item])
+                refresh(mut p)
+            }
+        }
+    }
+    if !give_up { prepare_next(mut p, mut out) }
 }
 
 /// Catches up with the engine.
 pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
     if h.failed != p.last_failed {
         p.last_failed = h.failed
-        let skip = h.failed == p.current.serial
-        let path = if skip { p.current.path.clone() } else if p.queued is .Some(q) { q.path.clone() } else { "" }
-        p.message = "Can't play $path"
-        if skip {
-            // Goes on to the next track, as reaching the end would.
-            if p.list.after(path) is .Some(next) { play(mut p, next, mut out) } else { stopped(mut p) }
-            return
-        }
+        failed(mut p, h.failed, mut out)
     }
-    let queued_serial = if p.queued is .Some(q) { q.serial } else { 0 }
-    if queued_serial != 0 && h.serial == queued_serial {
-        // The engine moved on to the queued track by itself.
-        if std.mem.take(mut p.queued) is .Some(q) { p.current = Play { serial: q.serial, path: q.path.clone() } }
-        p.playing = p.list.find(p.current.path)
-        p.seeking = .None
-        queue_next(mut p, mut out)
+    let moved_on = if p.upcoming is .Some(next) { h.serial == next.serial } else { false }
+    if moved_on {
+        if move std.mem.take(mut p.upcoming) is .Some(next) { begin(mut p, move next) }
+        prepare_next(mut p, mut out)
     }
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
     if h.ended != p.last_ended {
         p.last_ended = h.ended
-        if h.ended == p.current.serial { stopped(mut p) }
+        if h.ended == serial { stopped(mut p) }
     }
-    if p.current.serial != 0 && h.serial == p.current.serial {
+    if serial != 0 && h.serial == serial && !(p.playing is .None) {
         p.state = h.state
         p.position_ms = h.position_ms
         p.length_ms = h.duration_ms
+        if h.position_ms > 0 { p.failures = 0 }
     }
     if p.seeking is .Some(ms) {
         p.seeking = .None
@@ -175,73 +358,210 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
     }
 }
 
-pub fn Player.library(mut p: Player, found: fylibrary.Found, mut out: Vec<fyaudio.Command>) {
-    let selected = selected_path(p)
-    match found {
-        .Tracks { tracks } => {
-            p.list.add(tracks)
-            rows_changed(mut p, selected)
-            queue_next(mut p, mut out)
-        }
-        .Removed { paths } => {
-            p.list.remove(paths)
-            rows_changed(mut p, selected)
-            queue_next(mut p, mut out)
-        }
-        .Finished { folders } => {
-            p.folders = folders
-            p.scanning = false
-        }
-        .Failed { message } => {
-            p.message = message.clone()
-            p.scanning = false
+priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
+    p.last_list += 1
+    let list = fycore.playlist.Playlist.new(p.last_list, name)
+    list.append(tracks)
+    p.lists.push(move list)
+    p.last_list
+}
+
+/// Takes in what the library thread found.
+pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out: Vec<fyaudio.Command>) {
+    if events.is_empty() { return }
+    // Tracks are added together, since each time puts the whole library in order again.
+    let tracks: Map<str, fycore.Track> = Map.new()
+    for event in events {
+        if event is .Tracks { tracks: some } { for t in some { tracks.insert(t.path.clone(), t.clone()) } }
+    }
+    if tracks.len() > 0 {
+        let all = merged(p.lists[0], tracks)
+        p.lists[0].replace(all)
+        for list in mut p.lists { if list.id != LIBRARY { list.update(tracks) } }
+    }
+    for event in move events {
+        match move event {
+            .Tracks { .. } => {}
+            .Removed { paths } => {
+                let ids: Vec<u64> = []
+                for e in p.lists[0].entries { if paths.contains(e.track.path) { ids.push(e.id) } }
+                p.lists[0].remove(ids)
+            }
+            .Playlists { playlists, queue } => {
+                for saved in playlists { let _ = add_list(mut p, saved.name, saved.tracks) }
+                p.queue.add(queue)
+            }
+            .Opened { name, tracks: opened } => {
+                p.unsaved = true
+                if name.is_empty() {
+                    // A single file goes in the playlist that's open, or in a new one from the library.
+                    let open = if p.tab is .List { id } { id } else { LIBRARY }
+                    let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
+                    if p.list_at(id) is .Some(at) { p.lists[at].append(opened) }
+                    open_tab(mut p, .List { id })
+                } else {
+                    let id = add_list(mut p, name, opened)
+                    open_tab(mut p, .List { id })
+                }
+            }
+            .Note { message } => { p.message = message.clone() }
+            .Finished { .. } => { p.scanning = false }
+            .Failed { message } => {
+                p.message = message.clone()
+                p.scanning = false
+            }
         }
     }
+    refresh(mut p)
+    prepare_next(mut p, mut out)
+}
+
+/// `Playlist 1`, or the first number that isn't taken.
+priv fn new_name(p: Player) -> str {
+    let n: u64 = 1
+    while true {
+        let taken = false
+        for list in p.lists { if list.name == "Playlist $n" { taken = true } }
+        if !taken { break }
+        n += 1
+    }
+    "Playlist $n"
+}
+
+/// The playlists and queue to save, if they've changed since the last call.
+pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
+    if !p.unsaved { return .None }
+    p.unsaved = false
+    let playlists: Vec<fylibrary.StoredPlaylist> = []
+    for list in p.lists {
+        if list.id == LIBRARY { continue }
+        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), paths: [e.track.path.clone() for e in list.entries] })
+    }
+    .Some(.SavePlaylists { playlists, queue: [q.track.path.clone() for q in p.queue.items] })
 }
 
 /// Scrolls just far enough to show the row at `at`.
 priv fn reveal(mut p: Player, at: u64) {
     let top = at.to_i64() * ui.engine.height_units(ROW_HEIGHT)
     let bottom = top + ui.engine.height_units(ROW_HEIGHT)
-    let offset = p.view.offset()
-    if top < offset {
+    if top < p.view.offset() {
         let _ = p.view.scroll_to(top)
-    } else if bottom > offset + p.view.view {
+    } else if bottom > p.view.offset() + p.view.view {
         let _ = p.view.scroll_to(bottom - p.view.view)
     }
 }
 
-/// Handles what the user did. Commands for the engine go in `out`, and a folder to add is returned.
-pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>) -> Option<str> {
+/// Where the cursor is among the shown rows.
+priv fn cursor_at(p: Player) -> Option<u64> {
+    let id = p.cursor?
+    for at in 0..p.shown.len() { if p.row_id(p.shown[at]) == id { return .Some(at) } }
+    .None
+}
+
+priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
+    if at >= p.shown.len() { return }
+    let id = p.row_id(p.shown[at])
+    if extend {
+        // From the last row clicked to this one, leaving the cursor there for the next Shift-click.
+        let from = cursor_at(p) ?? at
+        p.selected = Set.new()
+        for i in std.num.min(from, at)..=std.num.max(from, at) { let _ = p.selected.insert(p.row_id(p.shown[i])) }
+        return
+    }
+    if toggle {
+        if !p.selected.remove(id) { let _ = p.selected.insert(id) }
+    } else {
+        p.selected = Set.new()
+        let _ = p.selected.insert(id)
+    }
+    p.cursor = .Some(id)
+}
+
+/// Whether the current tab's tracks can be taken out and moved. The library orders itself.
+pub fn Player.can_edit(p: Player) -> bool { p.tab != Tab.List { id: LIBRARY } }
+
+/// What's shown on the button for repeating.
+pub fn repeat_name(m: fycore.playlist.Mode) -> str {
+    if m.repeat_track { "track" } else if m.repeat_album { "album" } else if m.repeat_playlist { "all" } else { "off" }
+}
+
+pub fn shuffle_name(m: fycore.playlist.Mode) -> str {
+    if m.shuffle_tracks { "tracks" } else if m.shuffle_albums { "albums" } else if m.random { "random" } else { "off" }
+}
+
+priv fn cycle_repeat(m: fycore.playlist.Mode) -> fycore.playlist.Mode {
+    let off = fycore.playlist.Mode { repeat_playlist: false, repeat_album: false, repeat_track: false, ..m }
+    match repeat_name(m) {
+        "off" => fycore.playlist.Mode { repeat_playlist: true, ..off }
+        "all" => fycore.playlist.Mode { repeat_album: true, ..off }
+        "album" => fycore.playlist.Mode { repeat_track: true, ..off }
+        _ => off
+    }
+}
+
+priv fn cycle_shuffle(m: fycore.playlist.Mode) -> fycore.playlist.Mode {
+    let off = fycore.playlist.Mode { shuffle_tracks: false, shuffle_albums: false, random: false, ..m }
+    match shuffle_name(m) {
+        "off" => fycore.playlist.Mode { shuffle_tracks: true, ..off }
+        "tracks" => fycore.playlist.Mode { shuffle_albums: true, ..off }
+        "albums" => fycore.playlist.Mode { random: true, ..off }
+        _ => off
+    }
+}
+
+/// After the current tab's playlist or the queue is changed by the user.
+priv fn edited(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    p.unsaved = true
+    refresh(mut p)
+    prepare_next(mut p, mut out)
+}
+
+priv fn toggle_play(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    if p.state == fyaudio.PLAYING {
+        p.state = fyaudio.PAUSED
+        out.push(.Pause)
+        return
+    }
+    if p.state == fyaudio.PAUSED {
+        p.state = fyaudio.PLAYING
+        out.push(.Resume)
+        return
+    }
+    if play_selected(mut p, mut out) { return }
+    if p.tab is .List { id } { p.active = id }
+    let _ = go_next(mut p, mut out)
+}
+
+/// Plays the first selected row, if there is one.
+priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
+    for at in 0..p.shown.len() {
+        if !p.selected.contains(p.row_id(p.shown[at])) { continue }
+        if place_at(p, at) is .Some(place) {
+            start(mut p, place, mut out)
+            return true
+        }
+    }
+    false
+}
+
+/// Handles what the user did. Commands for the engine go in `out` and work for the library in `jobs`.
+pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) {
     match msg {
         .Tick => {}
-        .TogglePlay => {
-            match p.state {
-                fyaudio.PLAYING => {
-                    p.state = fyaudio.PAUSED
-                    out.push(.Pause)
-                }
-                fyaudio.PAUSED => {
-                    p.state = fyaudio.PLAYING
-                    out.push(.Resume)
-                }
-                _ => {
-                    let first = p.list.path_at(p.selected ?? 0)
-                    if first is .Some(path) { play(mut p, path, mut out) }
-                }
-            }
-        }
+        .TogglePlay => toggle_play(mut p, mut out)
         .Stop => {
             stopped(mut p)
             out.push(.Stop)
         }
-        .Next => {
-            if p.list.after(p.current.path) is .Some(path) { play(mut p, path, mut out) }
-        }
+        .Next => { if !(p.playing is .None) { let _ = go_next(mut p, mut out) } }
         .Previous => {
-            // Goes back to the start first, unless the track has only just begun.
-            let path = if p.position_ms > 3000 { Option.Some(p.current.path.clone()) } else { p.list.before(p.current.path) }
-            if path is .Some(to) { if !to.is_empty() { play(mut p, to, mut out) } }
+            let .Some(play) = p.playing else { return }
+            let current = play.place
+            if decide(mut p, false) is .Some(place) {
+                start(mut p, place, mut out)
+            } else if current is .Entry { .. } {
+                start(mut p, current, mut out)
+            }
         }
         .Seek(ratio) => {
             let ms = (std.num.clamp(ratio, 0.0, 1.0).to_f64() * p.duration_ms().to_f64()).to_u64()
@@ -249,40 +569,108 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>) -> 
             p.position_ms = ms
         }
         .Volume(level) => { p.volume = std.num.clamp(level, 0.0, 1.0) }
+        .CycleRepeat => {
+            p.mode = cycle_repeat(p.mode)
+            prepare_next(mut p, mut out)
+        }
+        .CycleShuffle => {
+            p.mode = cycle_shuffle(p.mode)
+            prepare_next(mut p, mut out)
+        }
         .Search(text) => {
-            let selected = selected_path(p)
-            p.list.set_search(text)
-            rows_changed(mut p, selected)
-            queue_next(mut p, mut out)
+            p.search = text.clone()
+            refresh(mut p)
         }
-        .Select(at) => { p.selected = .Some(at) }
+        .Show(tab) => open_tab(mut p, tab)
+        .Select { at, toggle, extend } => select(mut p, at, toggle, extend)
         .PlayAt(at) => {
-            p.selected = .Some(at)
-            if p.list.path_at(at) is .Some(path) { play(mut p, path, mut out) }
+            select(mut p, at, false, false)
+            if place_at(p, at) is .Some(place) { start(mut p, place, mut out) }
         }
-        .PlaySelected => {
-            if selected_path(p) is .Some(path) { play(mut p, path, mut out) }
-        }
-        .MoveSelection(by) => {
-            let last = p.list.shown.len().to_i64() - 1
+        .PlaySelected => { let _ = play_selected(mut p, mut out) }
+        .MoveCursor(by) => {
+            let last = p.shown.len().to_i64() - 1
             if last >= 0 {
-                let from = if p.selected is .Some(at) { at.to_i64() + by } else { 0 }
+                let from = if cursor_at(p) is .Some(at) { at.to_i64() + by } else { 0 }
                 let to = std.num.clamp(from, 0, last).to_u64()
-                p.selected = .Some(to)
+                select(mut p, to, false, false)
                 reveal(mut p, to)
             }
         }
         .Scroll(dy) => { let _ = p.view.scroll_by(dy) }
-        .Folder(text) => { p.folder = text.clone() }
-        .AddFolder => {
-            let folder = fycore.text.trimmed(p.folder)
-            if !folder.is_empty() {
-                p.folder = ""
-                p.message = ""
-                p.scanning = true
-                return .Some(folder)
+        .NewPlaylist => {
+            let id = add_list(mut p, new_name(p), [])
+            p.unsaved = true
+            open_tab(mut p, .List { id })
+        }
+        .AddTo(id) => {
+            let tracks = selected_tracks(p)
+            if p.list_at(id) is .Some(at) {
+                p.lists[at].append(tracks)
+                p.message = "Added ${tracks.len()} to ${p.lists[at].name}"
+                edited(mut p, mut out)
+            }
+        }
+        .Enqueue => {
+            p.queue.add(selected_tracks(p))
+            edited(mut p, mut out)
+        }
+        .RemoveSelected => {
+            let ids: Vec<u64> = [id for id in p.selected.items_view()]
+            if tab_list(p) is .Some(at) {
+                if p.can_edit() { p.lists[at].remove(ids) }
+            } else {
+                p.queue.remove(ids)
+            }
+            edited(mut p, mut out)
+        }
+        .ShiftSelected { down } => {
+            let ids: Vec<u64> = [id for id in p.selected.items_view()]
+            if tab_list(p) is .Some(at) {
+                if p.can_edit() { p.lists[at].shift(ids, down) }
+            } else {
+                p.queue.shift(ids, down)
+            }
+            edited(mut p, mut out)
+        }
+        .ToggleTools => { p.tools = !p.tools }
+        .Entry(text) => { p.entry = text.clone() }
+        .OpenEntry => {
+            let path = fycore.text.trimmed(p.entry)
+            if !path.is_empty() {
+                p.entry = ""
+                p.message = "Opening $path…"
+                jobs.push(.Open { path })
+            }
+        }
+        .ExportEntry => {
+            let path = fycore.text.trimmed(p.entry)
+            if !path.is_empty() {
+                let tracks = [p.row_track(row) for row in 0..row_count(p)]
+                p.entry = ""
+                jobs.push(.Export { path, tracks })
+            }
+        }
+        .RenamePlaylist => {
+            let name = fycore.text.trimmed(p.entry)
+            if tab_list(p) is .Some(at) {
+                if p.can_edit() && !name.is_empty() {
+                    p.lists[at].name = name
+                    p.entry = ""
+                    p.unsaved = true
+                }
+            }
+        }
+        .DeletePlaylist => {
+            if tab_list(p) is .Some(at) {
+                if p.can_edit() {
+                    let _ = p.lists.remove(at) ?? fycore.playlist.Playlist.new(LIBRARY, "")
+                    if p.list_at(p.active) is .None { p.active = LIBRARY }
+                    p.unsaved = true
+                    open_tab(mut p, .List { id: LIBRARY })
+                    prepare_next(mut p, mut out)
+                }
             }
         }
     }
-    .None
 }
