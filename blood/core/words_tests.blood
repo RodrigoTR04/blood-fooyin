@@ -1,0 +1,10 @@
+namespace fycore.words
+
+test "lyrics are split and put together again" {
+    let text = "[ar:Somebody]\n[offset:+500]\n[00:01.50]One\n[1:02.345] Two <01:03.00>three\n\n[00:05.00][00:09.00]Again\nplain [x]"
+    let all = split(text)
+    assert all.len() == 7 && all[2].at_ms == .Some(1500) && all[2].text == "One" && all[3].at_ms == .Some(62_345) && all[4] == (Line {}) && all[5].text == "[00:09.00]Again" && all[6].at_ms is .None
+    assert joined(all) == text.replace("1:02.345", "01:02.34") && offset_of(all) == 500
+    assert split("a\r\nb\n").len() == 2 && split("").len() == 1 && split("[00:61]x")[0].at_ms is .None && split("[12:34.5]x")[0].at_ms == .Some(754_500)
+    assert clock(3_599_999) == "59:59.99"
+}

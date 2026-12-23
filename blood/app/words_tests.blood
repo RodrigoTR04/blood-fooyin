@@ -1,0 +1,56 @@
+namespace fooyin
+
+priv fn words(mut p: Player, msg: WordsMsg) { let _ = doing(mut p, .Words(msg.clone())) }
+
+test "lyrics are written, timed and saved" {
+    let p = with_songs()
+    words(mut p, .Open)
+    assert !p.words.open
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    words(mut p, .Open)
+    assert p.words.open && p.words.lines.len() == 1 && p.is_timing()
+    p.paste_words("[offset:-100]\nOne\nTwo\n")
+    assert p.words.lines.len() == 3
+    words(mut p, .Here(1))
+    p.position_ms = 1100
+    words(mut p, .Time)
+    assert p.words.lines[1].at_ms == .Some(1000) && p.words.at == 2
+    words(mut p, .Shift(100))
+    assert p.words.lines[2].at_ms is .None
+    p.position_ms = 3000
+    words(mut p, .Time)
+    words(mut p, .Shift(-100))
+    // The last line stays the current one, and it's played from there.
+    assert p.words.lines[2].at_ms == .Some(2800) && p.seeking == .Some(2900)
+    words(mut p, .Add)
+    words(mut p, .Edit { at: 3, text: "Three" })
+    words(mut p, .Here(0))
+    words(mut p, .Remove)
+    assert p.words.text() == "[00:01.00]One\n[00:02.80]Two\nThree"
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Words(.Save { tag: false }), mut out, mut jobs) }
+    assert jobs.len() == 1 && (if jobs[0] is .SaveLyrics { text, .. } { text.ends_with("Three") } else { false })
+    assert !p.words.open && p.lyrics.choices.len() == 1 && p.lyrics.choices[0].lyrics.is_synced()
+}
+
+test "saving over another place asks first" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    let path = fylibrary.lyrics_path(p.lists[0].entries[0].track)
+    let at = fylibrary.TrackLyrics { place: .File { path: path.clone() }, text: "a", lyrics: fycore.lyrics.parse("a") }
+    let site = fylibrary.TrackLyrics { place: .Online { site: "x" }, text: "b", lyrics: fycore.lyrics.parse("b") }
+    p.lyrics.choices = [at, site]
+    p.lyrics.at = 1
+    words(mut p, .Open)
+    words(mut p, .Save { tag: false })
+    assert p.words.open && p.words.replacing == "file"
+    words(mut p, .Save { tag: false })
+    assert !p.words.open
+    p.lyrics.at = 0
+    words(mut p, .Open)
+    words(mut p, .Save { tag: false })
+    assert !p.words.open
+}

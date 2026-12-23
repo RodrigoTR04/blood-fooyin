@@ -1,0 +1,254 @@
+/// Changing lyrics, and giving their lines times while the music plays.
+namespace fooyin
+
+pub enum WordsMsg {
+    Open
+    Cancel
+    Edit { at: u64, text: str }
+    /// Goes to a line, or by so many of them.
+    Here(u64)
+    Move(i64)
+    /// Gives the line the time it is now, and goes on to the next.
+    Time
+    /// Plays from the line.
+    Hear
+    /// Moves its time by so many milliseconds, and plays from there.
+    Shift(i64)
+    Untime
+    UntimeAll
+    Add
+    Remove
+    /// Puts in what's on the clipboard, in place of everything if that's all empty.
+    Paste
+    Reset
+    Save { tag: bool }
+    Scroll(f32)
+}
+
+pub struct WordsPage {
+    pub open: bool = false
+    pub track: Option<fycore.Track> = .None
+    pub place: Option<fylibrary.LyricsPlace> = .None
+    /// What they were at first.
+    pub start: str = ""
+    pub lines: Vec<fycore.words.Line> = []
+    pub at: u64 = 0
+    /// The first line that's shown, and how many there's room for.
+    pub top: u64 = 0
+    pub room: u64 = 10
+    priv wheel: f32 = 0.0
+    /// What saving was pressed once for, when it would replace something.
+    priv replacing: str = ""
+    pub wants_focus: bool = false
+    pub wants_paste: bool = false
+}
+
+priv const WORDS_ROW: f32 = 32.0
+priv const WORDS_GAP: f32 = 2.0
+/// What the editor has above its lines.
+priv const WORDS_HEAD: f32 = 74.0
+
+pub fn WordsPage.text(w: WordsPage) -> str { fycore.words.joined(w.lines) }
+
+/// Fits as many lines as there's room for in a window of this height.
+pub fn Player.fit_words(mut p: Player, window_height: f32) { p.words.room = std.num.max(((list_space(p, window_height) - WORDS_HEAD) / (WORDS_ROW + WORDS_GAP)).to_u64(), 3) }
+
+/// Goes to a line and keeps those around it in sight.
+priv fn go_to(mut w: WordsPage, at: u64) {
+    w.at = std.num.min(at, w.lines.len() - 1)
+    let half = w.room / 2
+    let last = w.lines.len() - std.num.min(w.room, w.lines.len())
+    if w.at < w.top + 1 || w.at + 2 > w.top + w.room { w.top = std.num.min(w.at - std.num.min(half, w.at), last) }
+}
+
+/// Whether what's playing is what the lyrics are of, so that times can be taken from it.
+pub fn Player.is_timing(p: Player) -> bool {
+    let .Some(t) = p.words.track else { return false }
+    if p.playing is .Some(play) { play.track.key() == t.key() } else { false }
+}
+
+priv fn play_at(mut p: Player, ms: u64) {
+    if !p.is_timing() { return }
+    p.seeking = .Some(ms)
+    p.position_ms = ms
+}
+
+/// Puts text from elsewhere after the current line, or in place of everything if there's nothing.
+pub fn Player.paste_words(mut p: Player, text: str) {
+    if !p.words.open || fycore.text.trimmed(text).is_empty() { return }
+    let new = fycore.words.split(text)
+    if fycore.text.trimmed(p.words.text()).is_empty() {
+        p.words.lines = new
+        go_to(mut p.words, 0)
+        return
+    }
+    let out: Vec<fycore.words.Line> = []
+    for i in 0..p.words.lines.len() {
+        out.push(p.words.lines[i].clone())
+        if i == p.words.at { for l in new { out.push(l.clone()) } }
+    }
+    p.words.lines = out
+    let at = p.words.at + new.len()
+    go_to(mut p.words, at)
+}
+
+pub fn Player.update_words(mut p: Player, msg: WordsMsg, mut jobs: Vec<fylibrary.Job>) {
+    let replacing = std.mem.take(mut p.words.replacing)
+    if msg is .Open {
+        let .Some(play) = p.playing else { return }
+        let shown = p.lyrics.shown()
+        let text = if shown is .Some(s) { s.text.clone() } else { "" }
+        let place: Option<fylibrary.LyricsPlace> = if shown is .Some(s) { .Some(s.place.clone()) } else { .None }
+        p.words = WordsPage { open: true, track: .Some(play.track.clone()), place, start: text.clone(), lines: fycore.words.split(text), room: p.words.room, wants_focus: true }
+        return
+    }
+    if !p.words.open { return }
+    let at = p.words.at
+    let offset = fycore.words.offset_of(p.words.lines)
+    match msg {
+        .Open => {}
+        .Cancel => { p.words = WordsPage { room: p.words.room } }
+        .Edit { at: which, text } => {
+            if which >= p.words.lines.len() { return }
+            p.words.at = which
+            p.words.lines[which].text = text.clone()
+        }
+        .Here(n) => go_to(mut p.words, n)
+        .Move(by) => {
+            go_to(mut p.words, std.num.clamp(at.to_i64() + by, 0, p.words.lines.len().to_i64() - 1).to_u64())
+            p.words.wants_focus = true
+        }
+        .Time => {
+            if !p.is_timing() { return }
+            p.words.lines[at].at_ms = .Some(std.num.max(p.position_ms.to_i64() + offset, 0).to_u64())
+            go_to(mut p.words, at + 1)
+            p.words.wants_focus = true
+        }
+        .Hear => { if p.words.lines[at].at_ms is .Some(ms) { play_at(mut p, std.num.max(ms.to_i64() - offset, 0).to_u64()) } }
+        .Shift(by) => {
+            if p.words.lines[at].at_ms is .Some(ms) {
+                let to = std.num.clamp(ms.to_i64() + by, 0, std.num.max(p.duration_ms().to_i64(), ms.to_i64())).to_u64()
+                p.words.lines[at].at_ms = .Some(to)
+                play_at(mut p, std.num.max(to.to_i64() - offset, 0).to_u64())
+            }
+        }
+        .Untime => { p.words.lines[at].at_ms = .None }
+        .UntimeAll => { for l in mut p.words.lines { l.at_ms = .None } }
+        .Add => {
+            p.words.lines = [if i <= at { p.words.lines[i].clone() } else if i == at + 1 { fycore.words.Line {} } else { p.words.lines[i - 1].clone() } for i in 0..p.words.lines.len() + 1]
+            go_to(mut p.words, at + 1)
+            p.words.wants_focus = true
+        }
+        .Remove => {
+            p.words.lines = [p.words.lines[i].clone() for i in 0..p.words.lines.len() if i != at]
+            if p.words.lines.is_empty() { p.words.lines = [fycore.words.Line {}] }
+            go_to(mut p.words, at)
+        }
+        .Paste => { p.words.wants_paste = true }
+        .Reset => {
+            p.words.lines = fycore.words.split(p.words.start)
+            go_to(mut p.words, at)
+        }
+        .Scroll(dy) => {
+            p.words.wheel += dy
+            let step = WORDS_ROW + WORDS_GAP
+            let last = p.words.lines.len() - std.num.min(p.words.room, p.words.lines.len())
+            while p.words.wheel >= step {
+                p.words.wheel -= step
+                p.words.top = std.num.min(p.words.top + 1, last)
+            }
+            while p.words.wheel <= -step {
+                p.words.wheel += step
+                p.words.top -= std.num.min(p.words.top, 1)
+            }
+        }
+        .Save { tag } => {
+            let .Some(track) = p.words.track.clone() else { return }
+            let text = p.words.text()
+            let lyrics = fycore.lyrics.parse(text)
+            let name = if p.words.place is .Some(place) { if place is .Tag { name: old } { old.clone() } else { tag_for(lyrics) } } else { tag_for(lyrics) }
+            let path = fylibrary.lyrics_path(track)
+            let same_song = p.is_timing()
+            // Its own place may be replaced, but not another without asking.
+            let own = if p.words.place is .Some(place) { match place {
+                .Tag { .. } => tag
+                .File { path: old } => !tag && old == path
+                .Online { .. } => false
+            } } else { false }
+            let which = if tag { "tag" } else { "file" }
+            if !own && same_song && is_taken(p.lyrics, if tag { "" } else { path }, if tag { name } else { "" }) && replacing != which {
+                p.words.replacing = which
+                return
+            }
+            if tag {
+                let t = track.clone()
+                t.set_tag(name, if fycore.text.trimmed(text).is_empty() { [] } else { [text.clone()] })
+                save_soon(mut p, [fylibrary.TagEdit { track: t, names: [name.clone()] }])
+            } else { jobs.push(.SaveLyrics { track, text: text.clone(), replace: own || replacing == which || !same_song }) }
+            if same_song {
+                let place: fylibrary.LyricsPlace = if tag { .Tag { name } } else { .File { path } }
+                let new = fylibrary.TrackLyrics { place, text, lyrics }
+                // Shown at once, though a file that's playing is only changed later.
+                let was = p.lyrics.at
+                if p.words.place is .None || was >= p.lyrics.choices.len() { p.lyrics.choices.push(new) } else { p.lyrics.choices[was] = new }
+                let now = std.num.min(was, p.lyrics.choices.len() - 1)
+                show_lyrics(mut p.lyrics, if p.words.place is .None { p.lyrics.choices.len() - 1 } else { now })
+            }
+            p.words = WordsPage { room: p.words.room }
+        }
+    }
+}
+
+priv fn draw_words(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let w = p.words
+    let t = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(t.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let current = v.style(ui.Style { bg: .Some(t.accent.with_alpha(0.25)), radius: 5.0 })
+    let plain = v.style(ui.Style {})
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let timing = p.is_timing()
+    let can_time = ui.kit.ButtonStyle { size: .Sm, disabled: !timing }
+    let timed = !(w.lines[w.at].at_ms is .None)
+    let on_timed = ui.kit.ButtonStyle { size: .Sm, disabled: !timed }
+    v.key(.Up, ui.Mods {}, .Words(.Move(-1)))
+    v.key(.Down, ui.Mods {}, .Words(.Move(1)))
+    v.key(.Enter, ui.Mods {}, .Words(.Add))
+    v.key(.Enter, ui.Mods { cmd: true }, .Words(.Time))
+    v.key(.Delete, ui.Mods { cmd: true }, .Words(.Remove))
+    v.row("words-head", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("words-title", if w.track is .Some(track) { "Lyrics of ${track.display_title()}" } else { "Lyrics" }, .Fixed { pt: std.num.max(width - 480.0, 60.0) }, .Fixed { pt: 20.0 }, strong)
+        v.space()
+        button(mut v, p.look, "words-paste", "Paste", small, .Words(.Paste))
+        button(mut v, p.look, "words-reset", "Undo all", ui.kit.ButtonStyle { size: .Sm, disabled: w.text() == w.start }, .Words(.Reset))
+        let can_tag = if w.track is .Some(track) { fyaudio.can_write(track.path) && !track.is_part() } else { false }
+        button(mut v, p.look, "words-file", if w.replacing == "file" { "Replace the file?" } else { "Save as a file" }, ui.kit.ButtonStyle { kind: if w.replacing == "file" { .Danger } else { .Primary }, size: .Sm }, .Words(.Save { tag: false }))
+        button(mut v, p.look, "words-tag", if w.replacing == "tag" { "Replace the tag?" } else { "Save in tags" }, ui.kit.ButtonStyle { kind: if w.replacing == "tag" { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Words(.Save { tag: true }))
+        button(mut v, p.look, "words-cancel", "Cancel", small, .Words(.Cancel))
+    }
+    v.row("words-tools", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        button(mut v, p.look, "words-time", "Time: ${fycore.words.clock(p.position_ms)}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !timing }, .Words(.Time))
+        button(mut v, p.look, "words-hear", "Play from here", ui.kit.ButtonStyle { size: .Sm, disabled: !timed || !timing }, .Words(.Hear))
+        button(mut v, p.look, "words-earlier", "−0.1 s", on_timed, .Words(.Shift(-100)))
+        button(mut v, p.look, "words-later", "+0.1 s", on_timed, .Words(.Shift(100)))
+        button(mut v, p.look, "words-untime", "No time", on_timed, .Words(.Untime))
+        button(mut v, p.look, "words-untime-all", "No times at all", small, .Words(.UntimeAll))
+        button(mut v, p.look, "words-remove", "Remove line", small, .Words(.Remove))
+        v.text("words-hint", if timing { "Ctrl+Enter times a line and goes on" } else { "Play the track to take times from it" }, muted)
+    }
+    v.col("words", ui.Box { w: .Fill, h: .Fill, gap: WORDS_GAP }) { mut v =>
+        for i in w.top..std.num.min(w.top + w.room, w.lines.len()) {
+            let line = w.lines[i].clone()
+            v.row("word-$i", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: WORDS_ROW }, gap: 8.0, align: .Center, style: if i == w.at { current } else { plain } }) { mut v =>
+                button(mut v, p.look, "clock", if line.at_ms is .Some(ms) { fycore.words.clock(ms) } else { "––:––.––" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Words(.Here(i)))
+                v.field("text", "", line.text, field) { move text => Msg.Words(.Edit { at: i, text }) }
+            }
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => ui.Reply.Send(Msg.Words(.Scroll(dy)))
+            _ => .Pass
+        }
+    }
+}

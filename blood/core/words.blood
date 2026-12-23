@@ -1,0 +1,52 @@
+/// Lyrics as lines that can be changed.
+namespace fycore.words
+
+/// A line and the time in front of it. One without a time can be a tag such as `[ar:Somebody]`.
+@derive(Eq)
+pub struct Line {
+    pub at_ms: Option<u64> = .None
+    pub text: str = ""
+}
+
+/// `01:02.03`, as in LRC files.
+pub fn clock(ms: u64) -> str {
+    let two = std.text.join([pad(ms / 60_000), pad(ms % 60_000 / 1000)], ":")
+    "$two.${pad(ms % 1000 / 10)}"
+}
+
+priv fn pad(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+priv fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() { if !std.text.is_ascii_digit(s.byte(i)) { return false } }
+    true
+}
+
+/// The time at the start of `s` and how long it is, brackets included.
+priv fn time_at(s: str) -> Option<(u64, u64)> {
+    if !s.starts_with("[") { return .None }
+    let end = (try s.find("]")).ok()?
+    let parts = s[1..end].clone().split(":")
+    if parts.len() != 2 || !digits(parts[0]) || parts[0].len() > 4 { return .None }
+    let seconds = parts[1].split(".")
+    if seconds.len() != 2 || !digits(seconds[0]) || !digits(seconds[1]) || seconds[0].len() > 2 || seconds[1].len() > 3 { return .None }
+    let part = fycore.leading_number(seconds[1]) * [100u64, 10u64, 1u64][seconds[1].len() - 1]
+    .Some(((fycore.leading_number(parts[0]) * 60 + fycore.leading_number(seconds[0])) * 1000 + part, end + 1))
+}
+
+/// Splits lyrics into lines. A time after the first stays in the text, since it's for a word or for singing it again.
+pub fn split(text: str) -> Vec<Line> {
+    let clean = text.replace("\r\n", "\n").replace("\r", "\n")
+    let out: Vec<Line> = []
+    for line in clean.split("\n") {
+        if time_at(line) is .Some(t) { out.push(Line { at_ms: .Some(t.0), text: line[t.1..].clone() }) } else { out.push(Line { text: line.clone() }) }
+    }
+    // What ends the last line doesn't start another.
+    if out.len() > 1 && out[out.len() - 1].text.is_empty() && out[out.len() - 1].at_ms is .None { out.truncate(out.len() - 1) }
+    out
+}
+
+pub fn joined(lines: Vec<Line>) -> str { std.text.join(["${if l.at_ms is .Some(ms) { "[${clock(ms)}]" } else { "" }}${l.text}" for l in lines], "\n") }
+
+/// How much later than its time says a line is, as `[offset:]` in the lyrics has it.
+pub fn offset_of(lines: Vec<Line>) -> i64 { fycore.lyrics.parse(joined([l.clone() for l in lines if l.at_ms is .None && l.text.starts_with("[offset:")])).offset_ms }

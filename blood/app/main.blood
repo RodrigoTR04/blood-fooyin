@@ -363,6 +363,10 @@ priv fn show(
                 p.keys.wants_search = false
                 cmds.focus(ui.Id.root().child("page").child("body").child("search-row").child("search"))
             }
+            if p.words.wants_focus {
+                p.words.wants_focus = false
+                cmds.focus(ui.Id.root().child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
+            }
             if p.keys.wants_full_screen {
                 p.keys.wants_full_screen = false
                 cmds.fullscreen()
@@ -401,6 +405,12 @@ priv fn show(
         }
         p.resize_list(list_space(p, height) - p.filter_height(height))
         p.fit_filters(height)
+        p.fit_words(height)
+        if p.words.wants_paste {
+            p.words.wants_paste = false
+            if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.paste_words(text) }
+            r.invalidate(.Main)
+        }
         p.fit_browser(list_space(p, height))
         window.store(r.window_handle(.Main), .Release)
         let wanted: Vec<fydesktop.Ask> = []
