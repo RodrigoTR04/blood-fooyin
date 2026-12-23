@@ -1,0 +1,41 @@
+namespace fyonline
+
+/// As in the C++ version's tests.
+priv fn three_songs() -> Release {
+    let songs: Vec<(str, u64)> = [("First Song", 180_000), ("Second Song", 200_000), ("Finale", 240_000)]
+    Release { id: "release", tracks: [ReleaseTrack { title: songs[i].0.clone(), disc: 1, position: i + 1, number: "${i + 1}", total: 3, length_ms: .Some(songs[i].1) } for i in 0..3] }
+}
+
+priv fn local(title: str, number: str, length: u64) -> fycore.Track { fycore.Track { path: "/tmp/$number.flac", title: title.clone(), track_number: number.clone(), disc_number: "1", duration_ms: length } }
+
+test "an album with numbers is matched" {
+    let m = match_tracks([local("First Song", "1", 180_500), local("Second Song", "2", 199_000), local("Finale", "3", 240_000)], three_songs())
+    assert m.len() == 3
+    for i in 0..3 { assert m[i].at == .Some(i) && !m[i].unsure }
+}
+
+test "tracks in another order are matched by name and length, and none twice" {
+    let m = match_tracks([local("Finale", "", 240_000), local("First Song", "", 180_000)], three_songs())
+    assert m[0].at == .Some(2) && m[1].at == .Some(0)
+    let same = match_tracks([local("First Song", "0", 180_000), local("First Song", "0", 180_000)], three_songs())
+    assert !(same[0].at is .None) && same[0].at != same[1].at
+    assert match_tracks([local("Something Else Entirely", "9", 5000)], three_songs())[0].at is .None && match_tracks([], three_songs()).is_empty()
+}
+
+priv const ALBUM: str = "{\"id\":\"rel-1\",\"title\":\"New Album\",\"date\":\"2024-06-07\",\"country\":\"JP\",\"status\":\"Official\",\"barcode\":\"123456\",\"disambiguation\":\"red cover\",\"artist-credit\":[{\"name\":\"One\",\"joinphrase\":\" & \",\"artist\":{\"id\":\"a1\",\"name\":\"One\"}},{\"artist\":{\"id\":\"a2\",\"name\":\"Two\"}}],\"label-info\":[{\"catalog-number\":\"CAT-1\",\"label\":{\"name\":\"Label\"}},{\"catalog-number\":\"CAT-1\",\"label\":null}],\"release-group\":{\"id\":\"g1\",\"first-release-date\":\"2024-06-01\",\"primary-type\":\"Album\",\"secondary-types\":[\"Soundtrack\"]},\"genres\":[{\"name\":\"anime\"}],\"media\":[{\"position\":2,\"title\":\"Main Disc\",\"format\":\"CD\",\"track-count\":1,\"tracks\":[{\"id\":\"t1\",\"title\":\"\",\"number\":\"A1\",\"position\":1,\"length\":null,\"recording\":{\"id\":\"r1\",\"title\":\"New Title\",\"length\":180000,\"isrcs\":[\"JPAAA2400001\"]}},{\"title\":\"no number\"}]}]}"
+
+test "an album is read" {
+    let .Some(r) = read_release(ALBUM) else { assert false; return }
+    assert credit_text(r.artists) == "One & Two" && r.kinds == ["Album", "Soundtrack"] && r.catalogue == ["CAT-1"] && r.labels == ["Label"] && r.tracks.len() == 1 && r.count == 1
+    let t = r.tracks[0].clone()
+    assert t.title == "New Title" && t.length_ms == .Some(180_000) && t.disc == 2 && t.disc_format == "CD"
+    let tags = std.text.join(["${x.0}=${std.text.join(x.1, ";")}" for x in release_tags(r, t)], "|")
+    assert tags == "TITLE=New Title|ARTIST=One;Two|ALBUM=New Album|ALBUMARTIST=One;Two|TRACKNUMBER=A1|TRACKTOTAL=2|DISCNUMBER=2|DISCTOTAL=1|DATE=2024-06-07|GENRE=anime|MUSICBRAINZ_ALBUMID=rel-1|MUSICBRAINZ_RELEASEGROUPID=g1|MUSICBRAINZ_ALBUMARTISTID=a1;a2|MUSICBRAINZ_TRACKID=r1|MUSICBRAINZ_RELEASETRACKID=t1|MUSICBRAINZ_ARTISTID=a1;a2|RELEASECOUNTRY=JP|RELEASESTATUS=Official|RELEASETYPE=Album;Soundtrack|ORIGINALDATE=2024-06-01|LABEL=Label|CATALOGNUMBER=CAT-1|BARCODE=123456|ISRC=JPAAA2400001|MEDIA=CD|DISCSUBTITLE=Main Disc"
+    assert read_release("{\"title\":\"x\"}") is .None && read_releases("{\"releases\":[$ALBUM,{\"title\":\"x\"}]}").len() == 1
+    assert read_releases("no").is_empty() && error_in(as_json("no")) == "its answer makes no sense" && error_in(as_json("{\"error\":\"slow\"}")) == "slow"
+}
+
+test "names are quoted for searching" {
+    assert release_query(" AC/DC ", "What's  \"Next\"? (Live)") == "release:\"What's \\\"Next\\\"\\? \\(Live\\)\" AND artist:\"AC\\/DC\""
+    assert release_query("", "X") == "release:\"X\""
+}

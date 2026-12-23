@@ -10,7 +10,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does, and addresses |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. ReplayGain by track, album or play order |
-| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names, and tracks numbered. The settings for how tags are written aren't ported |
+| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names or from an album at MusicBrainz (`online/musicbrainz.blood`, `app/lookup.blood`), and tracks numbered. Looking for discs and by MusicBrainz's numbers, matching tracks by hand and the settings for how tags are written aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out |
 | Archives (`core/archive.blood`, `audio/archive.blood`) | Music in zip, rar, tar, gz and 7z files is in the library, opens and plays without gaps, with the pictures next to it in there. As in the C++ version, nothing in an archive can be changed |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. Making new sheets, choosing whether the sheet or the files go first, and choosing which fields belong to the album aren't ported |
@@ -41,7 +41,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. AccurateRip isn't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Discord status, looking up tags online, system tray, audio CDs, game music and tracker modules, other operating systems | Not started |
+| Discord status, system tray, audio CDs, game music and tracker modules, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player

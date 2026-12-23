@@ -34,10 +34,11 @@ pub struct Editor {
     pub new_name: str = ""
     /// How file names are read.
     pub pattern: str = "%track% - %title%"
+    pub lookup: Lookup = Lookup {}
 }
 
 /// Gives a field another value for each track.
-priv fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
+pub fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
     let at = e.fields.len()
     for i in 0..e.fields.len() { if e.fields[i].name == name { at = i } }
     if at == e.fields.len() { e.fields.push(Field { name: name.clone(), label: name.clone() }) }
@@ -54,6 +55,8 @@ priv fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
         e.fields[at].touched = true
     } else {
         e.fields[at].own = values.clone()
+        // What they had isn't what they'll get.
+        e.fields[at].text = ""
     }
 }
 
@@ -130,7 +133,7 @@ pub fn Editor.new(tracks: Vec<fycore.Track>) -> Editor {
     let names = [name.clone() for name in others.items_view()]
     names.sort()
     for name in names { fields.push(field_of(tracks, name, name)) }
-    Editor { tracks: tracks.clone(), fields }
+    Editor { tracks: tracks.clone(), fields, lookup: lookup_for(tracks) }
 }
 
 /// Offers another tag. Says what's wrong if it can't be.
@@ -156,7 +159,10 @@ pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
     for i in 0..e.tracks.len() {
         let track = e.tracks[i].clone()
         for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_values(f.name, if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() })) } }
-        out.push(fylibrary.TagEdit { track, names: names.clone() })
+        // A tool can leave some of them as they were.
+        let same = true
+        for name in names { if track.tag(name) != e.tracks[i].tag(name) { same = false } }
+        if !same { out.push(fylibrary.TagEdit { track, names: names.clone() }) }
     }
     out
 }
@@ -261,8 +267,13 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
     v.row("editor-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("editor-title", if count == 1 { "Tags of ${e.tracks[0].file_name()}" } else { "Tags of $count tracks" }, strong)
         v.space()
+        button(mut v, look, "lookup-toggle", if e.lookup.open { "Show the tags" } else { "Look up online" }, small, .Lookup(.Toggle))
         button(mut v, look, "save", "Save", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !any }, .SaveTags)
         button(mut v, look, "cancel", "Cancel", small, .CancelEditing)
+    }
+    if e.lookup.open {
+        draw_lookup(e, mut v, look, width, field)
+        return
     }
     v.text("editor-hint", "Separate several values with a semicolon. Empty a field to remove the tag.", muted)
     v.row("editor-tools", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>

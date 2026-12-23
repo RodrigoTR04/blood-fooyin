@@ -1,0 +1,311 @@
+/// Finds albums at MusicBrainz, and which of their tracks are the user's.
+namespace fyonline
+
+priv const MUSICBRAINZ: str = "https://musicbrainz.org/ws/2/release/"
+/// How many albums are asked for, and how long to wait between two questions, which are the site's rules.
+priv const MOST_RELEASES: u64 = 25
+priv const PAUSE_MS: i64 = 1000
+priv const TRIES: u64 = 3
+
+/// Somebody a track or an album is credited to, and what's between them and the next.
+pub struct Credit {
+    pub name: str
+    pub join: str = ""
+    pub id: str = ""
+}
+
+/// An album as it was released once.
+pub struct Release {
+    pub id: str = ""
+    pub title: str = ""
+    pub artists: Vec<Credit> = []
+    pub date: str = ""
+    pub original_date: str = ""
+    pub country: str = ""
+    pub status: str = ""
+    /// What tells it from others that are called the same.
+    pub note: str = ""
+    pub barcode: str = ""
+    pub labels: Vec<str> = []
+    pub catalogue: Vec<str> = []
+    pub formats: Vec<str> = []
+    pub kinds: Vec<str> = []
+    pub group: str = ""
+    pub genres: Vec<str> = []
+    pub discs: u64 = 0
+    /// How many tracks it has, if that's known.
+    pub count: u64 = 0
+    /// Only there once the album itself has been asked for.
+    pub tracks: Vec<ReleaseTrack> = []
+}
+
+pub struct ReleaseTrack {
+    pub title: str
+    pub artists: Vec<Credit> = []
+    pub isrcs: Vec<str> = []
+    pub genres: Vec<str> = []
+    pub recording: str = ""
+    pub id: str = ""
+    /// The disc, and what's special about that.
+    pub disc: u64 = 0
+    pub disc_title: str = ""
+    pub disc_format: str = ""
+    pub position: u64 = 0
+    pub number: str = ""
+    /// How many there are on the disc.
+    pub total: u64 = 0
+    pub length_ms: Option<u64> = .None
+}
+
+pub enum LookupRequest {
+    Search { artist: str, album: str, turn: u64 }
+    Open { id: str, turn: u64 }
+}
+
+pub enum LookupFound {
+    Releases { all: Vec<Release>, turn: u64 }
+    Opened { release: Release, turn: u64 }
+    Failed { why: str, turn: u64 }
+}
+
+pub fn credit_text(all: Vec<Credit>) -> str { std.text.join(["${c.name}${c.join}" for c in all], "") }
+priv fn credit_names(all: Vec<Credit>) -> Vec<str> { [c.name.clone() for c in all if !c.name.is_empty()] }
+priv fn credit_ids(all: Vec<Credit>) -> Vec<str> { [c.id.clone() for c in all if !c.id.is_empty()] }
+
+priv fn text_in(v: std.json.Value, name: str) -> str { if (try v.get(name)).ok() is .Some(x) { if x is .Str { value } { return value.clone() } }; "" }
+priv fn items_in(v: std.json.Value, name: str) -> Vec<std.json.Value> { if (try v.get(name)).ok() is .Some(x) { if x is .List { items } { return [items[i].clone() for i in 0..items.len()] } }; [] }
+priv fn count_in(v: std.json.Value, name: str) -> Option<u64> { if number_at(inside(v, [name.clone()])) is .Some(n) { if n > 0 { return .Some(n.to_u64()) } }; .None }
+
+/// The texts in a list, or the names of what's in it, each once.
+priv fn names_in(v: std.json.Value, name: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in items_in(v, name) { add_once(mut out, if x is .Str { value } { value.clone() } else { text_in(x, "name") }) }
+    out
+}
+
+priv fn add_once(mut to: Vec<str>, text: str) { if !text.is_empty() && !to.contains(text) { to.push(text.clone()) } }
+
+priv fn credits_in(v: std.json.Value) -> Vec<Credit> {
+    let out: Vec<Credit> = []
+    for c in items_in(v, "artist-credit") {
+        let artist = inside(c, ["artist"])
+        let name = text_in(c, "name")
+        if name.is_empty() { name = text_in(artist, "name") }
+        let id = text_in(artist, "id")
+        if !name.is_empty() || !id.is_empty() { out.push(Credit { name, join: text_in(c, "joinphrase"), id }) }
+    }
+    out
+}
+
+/// Everything about a release but its tracks.
+priv fn release_in(v: std.json.Value) -> Release {
+    let group = inside(v, ["release-group"])
+    let r = Release {
+        id: text_in(v, "id"), title: text_in(v, "title"), artists: credits_in(v), date: text_in(v, "date"), original_date: text_in(group, "first-release-date")
+        country: text_in(v, "country"), status: text_in(v, "status"), note: text_in(v, "disambiguation"), barcode: text_in(v, "barcode"), group: text_in(group, "id"), genres: names_in(v, "genres")
+    }
+    for info in items_in(v, "label-info") {
+        add_once(mut r.catalogue, text_in(info, "catalog-number"))
+        add_once(mut r.labels, text_in(inside(info, ["label"]), "name"))
+    }
+    add_once(mut r.kinds, text_in(group, "primary-type"))
+    for kind in names_in(group, "secondary-types") { add_once(mut r.kinds, kind) }
+    for medium in items_in(v, "media") {
+        r.discs += 1
+        r.count += count_in(medium, "track-count") ?? 0
+        add_once(mut r.formats, text_in(medium, "format"))
+    }
+    r
+}
+
+/// The site's own words if it says that something's wrong.
+priv fn error_in(v: std.json.Value) -> str {
+    let error = text_in(v, "error")
+    if !error.is_empty() { return error }
+    if v is .Object { .. } { "" } else { "its answer makes no sense" }
+}
+
+pub fn read_releases(body: str) -> Vec<Release> { [release_in(v) for v in items_in(as_json(body), "releases") if !text_in(v, "id").is_empty()] }
+
+pub fn read_release(body: str) -> Option<Release> {
+    let v = as_json(body)
+    let r = release_in(v)
+    if r.id.is_empty() { return .None }
+    for medium in items_in(v, "media") {
+        let tracks = items_in(medium, "tracks")
+        for t in tracks {
+            let recording = inside(t, ["recording"])
+            let title = text_in(t, "title")
+            if title.is_empty() { title = text_in(recording, "title") }
+            let artists = credits_in(t)
+            if artists.is_empty() { artists = credits_in(recording) }
+            if artists.is_empty() { artists = r.artists.clone() }
+            let length = count_in(t, "length")
+            if length is .None { length = count_in(recording, "length") }
+            let one = ReleaseTrack {
+                title, artists, isrcs: names_in(recording, "isrcs"), genres: names_in(recording, "genres"), recording: text_in(recording, "id"), id: text_in(t, "id")
+                disc: count_in(medium, "position") ?? 0, disc_title: text_in(medium, "title"), disc_format: text_in(medium, "format"), position: count_in(t, "position") ?? 0
+                number: text_in(t, "number"), total: tracks.len(), length_ms: length
+            }
+            if !one.id.is_empty() || !one.recording.is_empty() { r.tracks.push(one) }
+        }
+    }
+    .Some(r)
+}
+
+/// Text for the site's search, where these signs mean something.
+priv fn search_term(text: str) -> str {
+    let out = ""
+    for c in std.text.join([w.clone() for w in text.split(" ") if !w.is_empty()], " ").chars() {
+        let one = std.text.from_scalar(fycore.text.scalar(c))
+        if "+-!(){}[]^\"~*?:\\/|&".contains(one) { out.push("\\") }
+        out.push(one)
+    }
+    "\"$out\""
+}
+
+/// What to search for.
+pub fn release_query(artist: str, album: str) -> str {
+    let parts: Vec<str> = []
+    if !fycore.text.trimmed(album).is_empty() { parts.push("release:${search_term(album)}") }
+    if !fycore.text.trimmed(artist).is_empty() { parts.push("artist:${search_term(artist)}") }
+    std.text.join(parts, " AND ")
+}
+
+/// Asks the site, again after a while if it's busy. `last_ms` is when it was asked before.
+priv fn ask_musicbrainz(address: str, mut last_ms: i64, why: str) -> (str, str) needs { http.Client, std.sys.Clock } {
+    let wait = PAUSE_MS
+    for n in 0..TRIES + 1 {
+        let passed = fycore.date.now_ms() - last_ms
+        if passed < wait { std.sys.Clock.sleep(std.time.millis(wait - std.num.max(passed, 0))) }
+        last_ms = fycore.date.now_ms()
+        let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 20_000, total_ms: 30_000, idle_ms: 20_000 }
+        let options = http.RequestOptions { headers: [("User-Agent", AGENT), ("Accept", "application/json")], timeout: .Some(timeout), max_response_bytes: .Some(8_000_000) }
+        let Some(reply) = (try http.Client.get(address, options)).ok() else { return ("", "$why: MusicBrainz can't be reached") }
+        let status = reply.status
+        if status == 429 || (status >= 502 && status <= 504) {
+            if n == TRIES { return ("", "$why: MusicBrainz is too busy. Try again later") }
+            wait = PAUSE_MS * [2i64, 4i64, 8i64][n]
+            continue
+        }
+        let Some(body) = (try reply.text()).ok() else { return ("", "$why: the answer didn't come through") }
+        if status != 200 { return ("", "$why: MusicBrainz answered $status") }
+        let error = error_in(as_json(body))
+        return (body, if error.is_empty() { "" } else { "$why: $error" })
+    }
+    ("", why.clone())
+}
+
+/// Answers each of `requests` until that closes. `busy` isn't 0 while it's waiting for the site.
+pub fn run_lookups(requests: std.sync.Channel<LookupRequest>, found: std.sync.Channel<LookupFound>, busy: Atomic<u64>) needs { http.Client, std.sys.Clock } {
+    let last_ms: i64 = 0
+    while (try requests.recv()).ok() is .Some(r) {
+        // Only the newest one still matters.
+        let newest = r.clone()
+        let more: Vec<LookupRequest> = []
+        if requests.drain(mut more) > 0 { newest = more[more.len() - 1].clone() }
+        let _ = busy.fetch_add(1, .AcqRel)
+        let answer: LookupFound = match newest {
+            .Search { artist, album, turn } => {
+                let query = release_query(artist, album)
+                let a = ask_musicbrainz("$MUSICBRAINZ?query=${encoded(query)}&fmt=json&limit=$MOST_RELEASES", mut last_ms, "Nothing was found")
+                if a.1.is_empty() { LookupFound.Releases { all: read_releases(a.0), turn } } else { LookupFound.Failed { why: a.1, turn } }
+            }
+            .Open { id, turn } => {
+                let a = ask_musicbrainz("$MUSICBRAINZ${encoded(id)}?fmt=json&inc=recordings%2Bartist-credits%2Brelease-groups%2Blabels%2Bdiscids%2Bisrcs%2Bgenres".replace("%2B", "+"), mut last_ms, "The album can't be opened")
+                if !a.1.is_empty() { LookupFound.Failed { why: a.1, turn } } else if read_release(a.0) is .Some(release) { LookupFound.Opened { release, turn } } else { LookupFound.Failed { why: "The album can't be opened: the answer makes no sense", turn } }
+            }
+        }
+        let _ = found.send(answer)
+        let _ = busy.fetch_sub(1, .AcqRel)
+    }
+}
+
+/// Which track of a release one of the user's is.
+@derive(Copy, Eq)
+pub struct Match {
+    pub at: Option<u64> = .None
+    pub score: i64 = 0
+    /// Whether it could be another one too.
+    pub unsure: bool = false
+}
+
+priv const LEAST_SCORE: i64 = 35
+priv const SURE_SCORE: i64 = 55
+priv const SURE_LEAD: i64 = 8
+
+/// Only the words of a name.
+priv fn plain_name(s: str) -> str {
+    let out = ""
+    let gap = false
+    for c in fycore.text.lower(s).chars() {
+        let n = fycore.text.scalar(c)
+        if fycore.text.is_letter_or_number(n) {
+            if gap && !out.is_empty() { out.push(" ") }
+            gap = false
+            out.push(std.text.from_scalar(n))
+        } else { gap = true }
+    }
+    out
+}
+
+priv fn score_of(t: fycore.Track, r: ReleaseTrack, at: u64, r_at: u64, count: u64, r_count: u64) -> i64 {
+    let score: i64 = 0
+    let ours = plain_name(t.display_title())
+    let theirs = plain_name(r.title)
+    if !ours.is_empty() && !theirs.is_empty() { score += (fycore.lyrics.similarity(ours, theirs) * 55 / 100).to_i64() }
+    if r.length_ms is .Some(length) {
+        if t.duration_ms > 0 {
+            let apart = std.num.max(t.duration_ms, length) - std.num.min(t.duration_ms, length)
+            if apart <= 2000 { score += 25 } else if apart <= 10_000 { score += 25 - ((apart - 2000) * 15 / 8000).to_i64() } else if apart <= 30_000 { score += 5 }
+        }
+    }
+    let number = fycore.leading_number(fycore.text.trimmed(t.track_number))
+    let disc = fycore.leading_number(fycore.text.trimmed(t.disc_number))
+    if number > 0 && number == r.position { score += 15 }
+    if disc > 0 && disc == r.disc { score += 10 }
+    if number > 0 && disc > 0 && (number != r.position || disc != r.disc) { score -= 25 }
+    if count > 1 && r_count > 1 {
+        let apart = std.f64.abs(at.to_f64() / (count - 1).to_f64() - r_at.to_f64() / (r_count - 1).to_f64())
+        score += std.num.max(0, 10 - (apart * 25.0).to_i64())
+    }
+    std.num.clamp(score, 0, 100)
+}
+
+/// Finds out which track of `r` each of `tracks` is, by names, lengths, numbers and order. None is used twice.
+pub fn match_tracks(tracks: Vec<fycore.Track>, r: Release) -> Vec<Match> {
+    let out: Vec<Match> = [Match {} for _ in 0..tracks.len()]
+    let scores: Vec<Vec<i64>> = [[score_of(tracks[i], r.tracks[k], i, k, tracks.len(), r.tracks.len()) for k in 0..r.tracks.len()] for i in 0..tracks.len()]
+    let taken: Set<u64> = Set.new()
+    // The best of all goes first, and the earlier one if there are several.
+    for want in 0..101 - LEAST_SCORE.to_u64() {
+        let level = 100 - want.to_i64()
+        for i in 0..tracks.len() {
+            if !(out[i].at is .None) { continue }
+            for k in 0..r.tracks.len() {
+                if scores[i][k] != level || taken.contains(k) { continue }
+                let second: i64 = 0
+                for other in 0..r.tracks.len() { if other != k { second = std.num.max(second, scores[i][other]) } }
+                out[i] = Match { at: .Some(k), score: level, unsure: level < SURE_SCORE || level - second < SURE_LEAD }
+                let _ = taken.insert(k)
+                break
+            }
+        }
+    }
+    out
+}
+
+/// The tags that a track of a release should have.
+pub fn release_tags(r: Release, t: ReleaseTrack) -> Vec<(str, Vec<str>)> {
+    let genres = if t.genres.is_empty() { r.genres.clone() } else { t.genres.clone() }
+    let all: Vec<(str, Vec<str>)> = [
+        ("TITLE", listed(t.title)), ("ARTIST", credit_names(t.artists)), ("ALBUM", listed(r.title)), ("ALBUMARTIST", credit_names(r.artists)), ("TRACKNUMBER", [if t.number.is_empty() { "${t.position}" } else { t.number.clone() }])
+        ("TRACKTOTAL", ["${t.total}"]), ("DISCNUMBER", ["${t.disc}"]), ("DISCTOTAL", ["${r.discs}"]), ("DATE", listed(r.date)), ("GENRE", genres), ("MUSICBRAINZ_ALBUMID", listed(r.id)), ("MUSICBRAINZ_RELEASEGROUPID", listed(r.group))
+        ("MUSICBRAINZ_ALBUMARTISTID", credit_ids(r.artists)), ("MUSICBRAINZ_TRACKID", listed(t.recording)), ("MUSICBRAINZ_RELEASETRACKID", listed(t.id)), ("MUSICBRAINZ_ARTISTID", credit_ids(t.artists)), ("RELEASECOUNTRY", listed(r.country))
+        ("RELEASESTATUS", listed(r.status)), ("RELEASETYPE", r.kinds.clone()), ("ORIGINALDATE", listed(r.original_date)), ("LABEL", r.labels.clone()), ("CATALOGNUMBER", r.catalogue.clone()), ("BARCODE", listed(r.barcode)), ("ISRC", t.isrcs.clone())
+        ("MEDIA", listed(t.disc_format)), ("DISCSUBTITLE", listed(t.disc_title))
+    ]
+    [x.clone() for x in all if !x.1.is_empty()]
+}
+
+priv fn listed(x: str) -> Vec<str> { if x.is_empty() { [] } else { [x.clone()] } }

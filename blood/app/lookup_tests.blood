@@ -1,0 +1,34 @@
+namespace fooyin
+
+priv fn editor_of(p: Player) -> Editor { p.editor.clone() ?? Editor.new([song("none", "", "")]) }
+
+test "an album fills in the tags of the tracks on it" {
+    let p = with_songs()
+    for e in p.lists[0].entries { let _ = p.selected.insert(e.id) }
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .Lookup(.Toggle))
+    let _ = doing(mut p, .Lookup(.Album("Counting")))
+    let _ = doing(mut p, .Lookup(.Search))
+    assert p.to_look_up.len() == 1 && (if p.to_look_up[0] is .Search { artist, album, .. } { artist == "A" && album == "Counting" } else { false })
+    let two = fyonline.ReleaseTrack { title: "Two", number: "2", position: 2, total: 2, disc: 1, length_ms: .Some(10_000), artists: [fyonline.Credit { name: "B" }] }
+    let one = fyonline.ReleaseTrack { title: "One!", number: "1", position: 1, total: 2, disc: 1, length_ms: .Some(10_000), artists: [fyonline.Credit { name: "A" }] }
+    let r = fyonline.Release { id: "x", title: "Counting", date: "1999", discs: 1, tracks: [one, two] }
+    // An answer to something else doesn't count.
+    p.looked_up([.Opened { release: r.clone(), turn: 0 }])
+    assert editor_of(p).lookup.release is .None
+    p.looked_up([.Releases { all: [r.clone()], turn: 1 }])
+    let _ = doing(mut p, .Lookup(.Choose(0)))
+    p.looked_up([.Opened { release: r, turn: 2 }])
+    let e = editor_of(p)
+    assert e.lookup.matches[0].at == .Some(0) && e.lookup.matches[1].at == .Some(1) && e.lookup.matches[2].at is .None && !e.lookup.used[2]
+    let edits = e.edits()
+    assert edits[0].track.title == "One!" && edits[0].track.album == "Counting" && edits[1].track.album == "Counting" && edits.len() == 2 && e.fields[0].text.is_empty()
+    // Leaving one out puts it back as it was.
+    let _ = doing(mut p, .Lookup(.Use(0)))
+    let after = editor_of(p).edits()
+    assert after.len() == 1 && after[0].track.title == "Two" && after[0].track.date == "1999"
+    let _ = doing(mut p, .Lookup(.Use(0)))
+    let _ = doing(mut p, .Lookup(.ToggleKeep))
+    let kept = editor_of(p).edits()
+    assert kept[0].track.title == "One" && kept[0].track.album == "Counting"
+}

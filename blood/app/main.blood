@@ -275,6 +275,8 @@ priv fn show(
     checking: std.sync.Channel<Vec<fycore.Track>>,
     checked: std.sync.Channel<fylibrary.CheckFound>,
     stop_checking: Atomic<bool>,
+    lookups: std.sync.Channel<fyonline.LookupRequest>,
+    looked_up: std.sync.Channel<fyonline.LookupFound>,
     waves: std.sync.Channel<fylibrary.WaveRequest>,
     waves_found: std.sync.Channel<fylibrary.WaveFound>,
     wave_turn: Atomic<u64>,
@@ -398,6 +400,12 @@ priv fn show(
             p.scrobbler_said(said)
             r.invalidate(.Main)
         }
+        for request in move std.mem.take(mut p.to_look_up) { let _ = lookups.send(request) }
+        let answers: Vec<fyonline.LookupFound> = []
+        if looked_up.drain(mut answers) > 0 {
+            p.looked_up(answers)
+            r.invalidate(.Main)
+        }
         if p.wants_devices {
             p.wants_devices = false
             p.devices = find_devices()
@@ -463,6 +471,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
         let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
         let stop_checking = Atomic.new<bool>(false)
+        let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
+        let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
+        let looking = Atomic.new<u64>(0)
         let stop_converting = Atomic.new<bool>(false)
         let asking = Atomic.new<u64>(0)
         let states = std.sync.Channel.new<fydesktop.State>(0)
@@ -488,10 +499,11 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
             let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
+            let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
             let stations = fork { find_radio(radio, radio_found, asking) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -503,6 +515,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             states.close()
             converting.close()
             checking.close()
+            lookups.close()
             waves.close()
             scrobbles.close()
             let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
@@ -521,9 +534,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             messenger.join_ok()
             nearby.join_ok()
             // Everything's been saved, so there's no reason to wait for a site that doesn't answer.
-            if searching.load(.Acquire) || asking.load(.Acquire) > 0 || scrobbling.load(.Acquire) > 0 { std.sys.Process.exit(0) }
+            if searching.load(.Acquire) || asking.load(.Acquire) > 0 || scrobbling.load(.Acquire) > 0 || looking.load(.Acquire) > 0 { std.sys.Process.exit(0) }
             online.join_ok()
             stations.join_ok()
+            albums.join_ok()
             scrobbler.join_ok()
             scrobbler_says.close()
             listener.join_ok()
@@ -539,6 +553,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move converted)
         std.sync.Channel.release(move checking)
         std.sync.Channel.release(move checked)
+        std.sync.Channel.release(move lookups)
+        std.sync.Channel.release(move looked_up)
         std.sync.Channel.release(move waves)
         std.sync.Channel.release(move scrobbles)
         std.sync.Channel.release(move scrobbler_says)

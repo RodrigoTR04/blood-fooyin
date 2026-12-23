@@ -85,6 +85,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// Something about filling in tags from an album.
+    Lookup(LookupMsg)
     /// Something on the page for checking files.
     Check(CheckMsg)
     /// Something on the page for scrobbling.
@@ -243,6 +245,9 @@ pub struct Player {
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
     pub check_page: CheckPage = CheckPage {}
+    /// What to ask about albums, and how often that's been done.
+    pub to_look_up: Vec<fyonline.LookupRequest> = []
+    pub lookup_turn: u64 = 0
     pub wave: WavePage = WavePage {}
     pub visual: Visual = Visual {}
     pub keys: KeysPage = KeysPage {}
@@ -1354,6 +1359,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
             }
         }
+        .Lookup(m) => p.update_lookup(m)
         .Check(m) => p.update_check(m, mut jobs)
         .Keys(m) => p.update_keys(m, mut out, mut jobs)
         .ToggleTools => { p.tools = !p.tools }

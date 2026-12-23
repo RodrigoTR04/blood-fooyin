@@ -1,0 +1,185 @@
+/// Filling in tags from an album at MusicBrainz, as a part of the tag editor.
+namespace fooyin
+
+pub enum LookupMsg {
+    Toggle
+    Artist(str)
+    Album(str)
+    Search
+    /// Opens the album at a row and fills in its tags.
+    Choose(u64)
+    /// Whether a track that was matched is changed.
+    Use(u64)
+    /// Whether tags that a track has already stay.
+    ToggleKeep
+}
+
+pub struct Lookup {
+    /// Whether it's shown in place of the tags.
+    pub open: bool = false
+    pub artist: str = ""
+    pub album: str = ""
+    pub keep: bool = false
+    pub busy: bool = false
+    pub searched: bool = false
+    pub releases: Vec<fyonline.Release> = []
+    /// The album that's been opened, which of its tracks each one is, and which of those count.
+    pub release: Option<fyonline.Release> = .None
+    pub matches: Vec<fyonline.Match> = []
+    pub used: Vec<bool> = []
+}
+
+/// What the tracks seem to be of.
+pub fn lookup_for(tracks: Vec<fycore.Track>) -> Lookup {
+    let l = Lookup {}
+    for t in tracks {
+        if l.album.is_empty() { l.album = t.album.clone() }
+        if l.artist.is_empty() { l.artist = if t.album_artist().is_empty() { t.artist() } else { t.album_artist() } }
+    }
+    l
+}
+
+/// Puts the tags of the album that's open in the fields.
+pub fn Editor.take_album(mut e: Editor) {
+    let .Some(r) = e.lookup.release.clone() else { return }
+    let found: Map<str, Vec<str>> = Map.new()
+    let names: Vec<str> = []
+    for i in 0..e.tracks.len() {
+        let .Some(at) = e.lookup.matches[i].at else { continue }
+        for one in fyonline.release_tags(r, r.tracks[at]) { if !names.contains(one.0) { names.push(one.0.clone()) } }
+    }
+    for name in names { found.insert(name.clone(), [joined(name, e.tracks[i].tag(name)) for i in 0..e.tracks.len()]) }
+    for i in 0..e.tracks.len() {
+        let .Some(at) = e.lookup.matches[i].at else { continue }
+        if !e.lookup.used[i] { continue }
+        for one in fyonline.release_tags(r, r.tracks[at]) {
+            let list = found.remove(one.0) ?? []
+            if !e.lookup.keep || list[i].is_empty() { list[i] = joined(one.0, one.1) }
+            found.insert(one.0.clone(), list)
+        }
+    }
+    for name in names { e.set_each(name, found.lookup(name) ?? []) }
+}
+
+pub fn Player.update_lookup(mut p: Player, msg: LookupMsg) {
+    let .Some(e) = move std.mem.take(mut p.editor) else { return }
+    match msg {
+        .Toggle => { e.lookup.open = !e.lookup.open }
+        .Artist(text) => { e.lookup.artist = text.clone() }
+        .Album(text) => { e.lookup.album = text.clone() }
+        .Search => {
+            if fyonline.release_query(e.lookup.artist, e.lookup.album).is_empty() { p.message = "Type an artist or an album" } else {
+                p.lookup_turn += 1
+                p.to_look_up.push(.Search { artist: e.lookup.artist.clone(), album: e.lookup.album.clone(), turn: p.lookup_turn })
+                e.lookup.busy = true
+                e.lookup.release = .None
+                e.lookup.releases = []
+                p.message = ""
+            }
+        }
+        .Choose(n) => {
+            if n < e.lookup.releases.len() {
+                p.lookup_turn += 1
+                p.to_look_up.push(.Open { id: e.lookup.releases[n].id.clone(), turn: p.lookup_turn })
+                e.lookup.busy = true
+                p.message = ""
+            }
+        }
+        .Use(i) => {
+            if i < e.lookup.used.len() {
+                e.lookup.used[i] = !e.lookup.used[i]
+                e.take_album()
+            }
+        }
+        .ToggleKeep => {
+            e.lookup.keep = !e.lookup.keep
+            e.take_album()
+        }
+    }
+    p.editor = .Some(move e)
+}
+
+/// Takes in what the site answered, unless something else was asked since.
+pub fn Player.looked_up(mut p: Player, all: Vec<fyonline.LookupFound>) {
+    let .Some(e) = move std.mem.take(mut p.editor) else { return }
+    for f in all {
+        match f {
+            .Releases { all: releases, turn } => {
+                if turn != p.lookup_turn { continue }
+                e.lookup.releases = releases.clone()
+                e.lookup.searched = true
+            }
+            .Opened { release, turn } => {
+                if turn != p.lookup_turn { continue }
+                e.lookup.matches = fyonline.match_tracks(e.tracks, release)
+                e.lookup.used = [!(m.at is .None) for m in e.lookup.matches]
+                e.lookup.release = .Some(release.clone())
+                e.take_album()
+            }
+            .Failed { why, turn } => {
+                if turn != p.lookup_turn { continue }
+                p.message = why.clone()
+            }
+        }
+        e.lookup.busy = false
+    }
+    p.editor = .Some(move e)
+}
+
+/// `2024, CD, JP, Label CAT-1, 12 tracks`, for telling albums apart.
+priv fn about_release(r: fyonline.Release) -> str {
+    let parts: Vec<str> = [r.date.clone(), std.text.join(r.formats, " and "), r.country.clone(), std.text.join([std.text.join(r.labels, ", "), std.text.join(r.catalogue, ", ")], " ")]
+    if r.count > 0 { parts.push(if r.count == 1 { "1 track" } else { "${r.count} tracks" }) }
+    if !r.status.is_empty() && r.status != "Official" { parts.push(r.status.clone()) }
+    parts.push(r.note.clone())
+    std.text.join([fycore.text.trimmed(x) for x in parts if !fycore.text.trimmed(x).is_empty()], " · ")
+}
+
+pub fn draw_lookup(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field: ui.FieldSpec) {
+    let l = e.lookup
+    let t = look.colours.clone()
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(t.accent), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let room = width - 14.0
+    let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }
+    v.row("lookup-search", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.field("lookup-artist", "Artist", l.artist, field) { move text => Msg.Lookup(.Artist(text)) }
+        v.field("lookup-album", "Album", l.album, field) { move text => Msg.Lookup(.Album(text)) }
+        button(mut v, look, "lookup-go", if l.busy { "Asking…" } else { "Search" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: l.busy }, .Lookup(.Search))
+        button(mut v, look, "lookup-keep", "Only empty tags: ${if l.keep { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if l.keep { .Primary } else { .Secondary }, size: .Sm }, .Lookup(.ToggleKeep))
+    }
+    v.scroll("lookup", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        if l.release is .Some(r) {
+            let fits: u64 = 0
+            for m in l.matches { if !(m.at is .None) { fits += 1 } }
+            v.text_box("lookup-result", "${fyonline.credit_text(r.artists)} – ${r.title}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, plain)
+            v.text_box("lookup-hint", "$fits of ${e.tracks.len()} tracks are on it. Nothing is saved yet: look at the tags, then press Save.", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+            for i in 0..e.tracks.len() {
+                v.row("match-$i", line) { mut v =>
+                    v.text_box("ours", e.tracks[i].display_title(), .Fixed { pt: room * 0.38 }, .Fixed { pt: 18.0 }, plain)
+                    if l.matches[i].at is .Some(at) {
+                        let other = r.tracks[at].clone()
+                        let length = if other.length_ms is .Some(ms) { "  ${fycore.format_duration(ms)}" } else { "" }
+                        v.text_box("theirs", "${if r.discs > 1 { "${other.disc}-" } else { "" }}${other.number}. ${other.title}$length", .Fixed { pt: room * 0.4 }, .Fixed { pt: 18.0 }, if l.used[i] { plain } else { muted })
+                        v.text_box("unsure", if l.matches[i].unsure { "Not sure" } else { "" }, .Fixed { pt: 60.0 }, .Fixed { pt: 18.0 }, bad)
+                        button(mut v, look, "use", if l.used[i] { "Leave out" } else { "Use" }, small, .Lookup(.Use(i)))
+                    } else { v.text_box("theirs", "Not on this album", .Fixed { pt: room * 0.4 }, .Fixed { pt: 18.0 }, muted) }
+                }
+            }
+            v.text_box("other-albums", if l.releases.len() > 1 { "Others that were found:" } else { "" }, .Fixed { pt: room }, .Fixed { pt: 24.0 }, muted)
+        } else if l.releases.is_empty() {
+            v.text_box("lookup-hint", if l.busy { "Asking MusicBrainz…" } else if l.searched { "There's no such album at MusicBrainz." } else { "Searching sends the artist and album above to MusicBrainz, and nothing else." }, .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+        }
+        for i in 0..l.releases.len() {
+            let r = l.releases[i].clone()
+            if l.release is .Some(open) { if open.id == r.id { continue } }
+            v.row("release-$i", line) { mut v =>
+                button(mut v, look, "choose", "Use", ui.kit.ButtonStyle { size: .Sm, disabled: l.busy }, .Lookup(.Choose(i)))
+                v.text_box("name", "${fyonline.credit_text(r.artists)} – ${r.title}", .Fixed { pt: room * 0.42 }, .Fixed { pt: 18.0 }, plain)
+                v.text_box("about", about_release(r), .Fixed { pt: room * 0.58 - 70.0 }, .Fixed { pt: 18.0 }, muted)
+            }
+        }
+    }
+}
