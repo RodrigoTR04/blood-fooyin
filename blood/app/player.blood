@@ -101,6 +101,7 @@ pub enum Msg {
     Lists(ListMsg)
     Texts(TextsMsg)
     Quick(QuickMsg)
+    Details(DetailsMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -359,6 +360,9 @@ pub struct Player {
     pub list_page: ListSettings = ListSettings {}
     pub texts: TextsPage = TextsPage {}
     pub quick: Quick = Quick {}
+    pub details: DetailsPage = DetailsPage {}
+    /// Goes up each time plays or ratings change.
+    pub stats_turn: u64 = 0
     pub mirroring: Mirroring = Mirroring {}
     /// What was selected to come next.
     pub wished: Option<Place> = .None
@@ -847,6 +851,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
 
 /// Gives every copy of some tracks new statistics. `changed` has them by the tracks' `identity`.
 priv fn show_stats(mut p: Player, changed: Map<str, fycore.Stats>) {
+    p.stats_turn += 1
     for list in mut p.lists {
         for e in mut list.entries { if changed.lookup(e.track.identity()) is .Some(s) { e.track.stats = s } }
     }
@@ -1368,6 +1373,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Tick => {
             p.show_example()
             p.tell_texts()
+            p.show_details()
             p.update_gains(mut out)
             p.follow_autos(fycore.date.now_ms(), mut out)
             if p.tab is .Lyrics { let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
@@ -1466,6 +1472,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
         .Texts(m) => p.update_texts(m)
+        .Details(m) => p.update_details(m)
         .Quick(m) => p.update_quick(m, mut jobs)
         .Gram(m) => p.update_gram(m)
         .Spectrum(m) => p.update_spectrum(m)
@@ -1491,6 +1498,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.list_page.page_open = false
             p.texts.open = false
             p.quick.open = false
+            p.details.open = false
             p.gain_open = false
             p.songs_open = false
             p.visual.page_open = false
@@ -1512,6 +1520,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.list_page.page_open = false
             p.texts.open = false
             p.quick.open = false
+            p.details.open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }

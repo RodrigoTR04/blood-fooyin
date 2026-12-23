@@ -1,0 +1,35 @@
+/// What only decoding a file tells about it.
+namespace fyaudio
+
+pub struct Facts {
+    /// The name of the format, such as `FLAC (Free Lossless Audio Codec)`, and which part of it is used, such as `LC`.
+    pub codec: str = ""
+    pub profile: str = ""
+    /// How many bits each sample has, or 0 if that means nothing for the format or it isn't known.
+    pub bits: u64 = 0
+}
+
+/// Where a codec has its long name and its number.
+priv const KIND_NAME: u64 = 8
+priv const KIND_ID: u64 = 20
+
+pub fn read_facts(t: fycore.Track) -> Facts needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    if fycore.playlist.is_remote(t.path) || fycore.songs.is_song_file(t.path) { return Facts {} }
+    let Some(d) = move Decoder.open_exact(t.path, part_of(t), false) else { return Facts {} }
+    let f = d.facts()
+    d.close()
+    f
+}
+
+/// Answers each track with its key and what's known about its file, until `wanted` closes.
+pub fn run_facts(wanted: std.sync.Channel<fycore.Track>, found: std.sync.Channel<(str, Facts)>) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    while move (try wanted.recv()).ok() is .Some(t) { let _ = found.send((t.key(), read_facts(t))) }
+}
+
+fn Decoder.facts(d: Decoder) -> Facts needs { Ffmpeg, std.Unsafe } {
+    if d.kind == 0 { return Facts {} }
+    let profile: i64 = -99
+    let _ = Ffmpeg.int_option(d.codec, c"profile", 0, mut profile)
+    let name = if profile < 0 { 0u64 } else { Ffmpeg.profile_name(field<i32>(d.kind, KIND_ID), profile.to_i32()) }
+    Facts { codec: string_at(field<u64>(d.kind, KIND_NAME)), profile: if name == 0 { "" } else { string_at(name) }, bits: std.num.max(d.bits, 0).to_u64() }
+}

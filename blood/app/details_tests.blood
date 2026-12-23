@@ -1,0 +1,18 @@
+namespace fooyin
+
+test "details follow what's selected" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Details(.Open))
+    assert p.details.open && !p.on_list() && !(p.details.to_ask is .None) && p.details.sections[0].lines[1].1 == "Two"
+    p.take_facts("/One", fyaudio.Facts { codec: "No" })
+    p.take_facts("/Two", fyaudio.Facts { codec: "Yes", profile: "LC", bits: 16 })
+    let sound = p.details.sections[2]
+    assert sound.title == "Sound" && sound.lines[sound.lines.len() - 1].1 == "Yes, LC" && sound.lines[sound.lines.len() - 2].1 == "16"
+    // Rating it shows at once.
+    let _ = doing(mut p, .Rate(8))
+    let _ = doing(mut p, .Tick)
+    let found = false
+    for s in p.details.sections { for l in s.lines { if l.0 == "Rating" { found = l.1 == "4" } } }
+    assert found
+}

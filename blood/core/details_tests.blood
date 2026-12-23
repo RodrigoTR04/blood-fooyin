@@ -1,0 +1,26 @@
+namespace fycore
+
+priv fn lines_of(all: Vec<Section>, title: str) -> str {
+    for s in all { if s.title == title { return std.text.join(["${l.0}=${l.1}" for l in s.lines], "|") } }
+    "none"
+}
+
+test "details of one track and of several" {
+    let a = Track { path: "/m/x/a.flac", title: "A", artists: ["X", "Y"], album: "L", duration_ms: 61_000, bitrate: 900, sample_rate: 44_100, channels: 2, file_size: 1536 }
+    a.set_tag("MOOD", ["Calm"])
+    a.set_tag("REPLAYGAIN_TRACK_GAIN", ["-3.5 dB"])
+    a.stats = Stats { play_count: 3, rating: 0.5, last_played: Moment { ms: 5, text: "then" } }
+    let one = details([a.clone()], [("/m", "Music")])
+    assert lines_of(one, "Tags").starts_with("Artist=X; Y|Title=A|Album=L|MOOD=Calm")
+    assert lines_of(one, "Where it is") == "File name=a.flac|Folder=/m/x|Path=/m/x/a.flac|Size=1.5 KB (1536 bytes)|Library=Music"
+    assert lines_of(one, "Sound") == "Length=01:01|Kind=FLAC|Bitrate=900 kbps|Sample rate=44100 Hz|Channels=Stereo"
+    assert lines_of(one, "Plays and ratings") == "Plays=3|Last played=then|Rating=2.5" && lines_of(one, "ReplayGain") == "Track gain=-3.50 dB"
+
+    let b = Track { path: "/m/x/b.mp3", title: "B", artists: ["X"], duration_ms: 61_000, bitrate: 300, sample_rate: 48_000, channels: 2, file_size: 512 }
+    let c = Track { path: "/m/x/b.mp3", title: "C", artists: ["X"], cue: "/m/x/b.cue", cue_number: "2", file_size: 512, sample_rate: 48_000 }
+    let all = details([a, b, c], [])
+    assert lines_of(all, "Tags").starts_with("Artist=X; Y|Title=A; B; C|")
+    assert lines_of(all, "Where it is").contains("Size of all=2.0 KB (2048 bytes)")
+    assert lines_of(all, "Sound") == "Tracks=3|Length=02:02|Kind=MP3 (66.7%); FLAC (33.3%)|Bitrate on average=600 kbps|Sample rate=48000 Hz (66.7%); 44100 Hz (33.3%)|Channels=Stereo (66.7%)"
+    assert details([], []).is_empty()
+}

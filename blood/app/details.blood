@@ -1,0 +1,82 @@
+/// The page with everything that's known about the selected tracks.
+namespace fooyin
+
+pub enum DetailsMsg { Open, Close }
+
+pub struct DetailsPage {
+    pub open: bool = false
+    pub sections: Vec<fycore.Section> = []
+    /// What they were last worked out for.
+    priv seen: str = ""
+    /// The key of the track that its file was looked at for.
+    priv asked: str = ""
+    pub to_ask: Option<fycore.Track> = .None
+}
+
+/// Changes when the page has to be worked out again.
+priv fn Player.details_key(p: Player) -> str {
+    let one = if p.selected.len() > 0 { "" } else if p.playing is .Some(play) { play.track.key() } else { "" }
+    "${p.selected.len()} $one ${p.stats_turn}"
+}
+
+pub fn Player.update_details(mut p: Player, msg: DetailsMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.details.open = true
+            p.details.seen = ""
+            p.details.asked = ""
+            p.show_details()
+        }
+        .Close => { p.details.open = false }
+    }
+}
+
+/// Works the page out again if the tracks have changed.
+pub fn Player.show_details(mut p: Player) {
+    if !p.details.open { return }
+    let key = p.details_key()
+    if key == p.details.seen { return }
+    p.details.seen = key
+    let tracks = p.rated_tracks()
+    p.details.sections = fycore.details(tracks, [(f.path.clone(), f.name.clone()) for f in p.folders])
+    if tracks.len() == 1 {
+        p.details.asked = tracks[0].key()
+        p.details.to_ask = .Some(tracks[0].clone())
+    } else { p.details.asked = "" }
+}
+
+/// Adds what looking into the file has told.
+pub fn Player.take_facts(mut p: Player, key: str, f: fyaudio.Facts) {
+    if !p.details.open || key != p.details.asked { return }
+    p.details.asked = ""
+    for s in mut p.details.sections {
+        if s.title != "Sound" { continue }
+        if f.bits > 0 { s.lines.push(("Bits", "${f.bits}")) }
+        if !f.codec.is_empty() { s.lines.push(("Format", if f.profile.is_empty() { f.codec.clone() } else { "${f.codec}, ${f.profile}" })) }
+    }
+}
+
+pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
+    v.row("details-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", "Details", strong)
+        v.space()
+        button(mut v, p.look, "close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Details(.Close))
+    }
+    if p.details.sections.is_empty() { v.text("nothing", "Select some tracks first.", muted) }
+    v.scroll("details", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        for i in 0..p.details.sections.len() {
+            let s = p.details.sections[i]
+            v.text_box("title-$i", s.title, .Fill, .Fixed { pt: 24.0 }, strong)
+            for n in 0..s.lines.len() {
+                v.row("line-$i-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v =>
+                    v.text_box("name", s.lines[n].0, .Fixed { pt: 190.0 }, .Hug, muted)
+                    v.text_box("value", s.lines[n].1, .Fixed { pt: std.num.max(width - 212.0, 80.0) }, .Hug, plain)
+                }
+            }
+        }
+    }
+}
