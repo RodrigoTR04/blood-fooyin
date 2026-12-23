@@ -35,3 +35,24 @@ test "everything can be read with every theme" {
         assert "${c.name} ${apart(c.surface, c.text) > 95} ${apart(c.accent, c.on_accent) > 85}" == "${c.name} true true"
     }
 }
+
+test "colours from a picture can still be read" {
+    for name in look_names() {
+        let l = LookSettings { name: name.clone() }.look()
+        for colour in [0x000000u32, 0xffffff, 0x101080, 0xffee00, 0x808080] {
+            for all in [false, true] {
+                let t = l.tinted(colour, all)
+                assert contrast(t.raw.accent, t.raw.bg) >= 3.0 && contrast(t.raw.on_accent, t.raw.accent) >= 4.0
+                assert contrast(chosen_colour(t.raw), t.raw.text) >= 3.0
+                if all { assert contrast(t.raw.muted, t.raw.bg) >= 4.4 && contrast(t.raw.text, t.raw.bg) >= 4.0 }
+            }
+        }
+    }
+    let p = with_songs()
+    p.wanted_look.tinted = 1
+    p.art_key = "x"
+    p.show_cover("x", .Some(Artwork { image: ui.ImageId.none(), width: 1, height: 1, tint: .Some(0x00cc44) }))
+    assert p.look.raw.accent == 0x00cc44 && read_look(p.wanted_look.text()).tinted == 1
+    p.show_cover("x", .None)
+    assert p.look.raw.accent == 0xdc2626
+}

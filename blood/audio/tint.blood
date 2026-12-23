@@ -1,0 +1,70 @@
+/// The colour that stands out in a picture.
+namespace fyaudio
+
+/// Colours are put in boxes with this many steps for red, green and blue.
+priv const STEPS: u64 = 16
+
+priv struct Heap {
+    count: u64 = 0
+    red: u64 = 0
+    green: u64 = 0
+    blue: u64 = 0
+}
+
+priv fn how_vivid(r: f64, g: f64, b: f64) -> (f64, f64) {
+    let most = std.num.max(std.num.max(r, g), b)
+    let least = std.num.min(std.num.min(r, g), b)
+    (most - least, (most + least) / 2.0)
+}
+
+/// A colour as `0xrrggbb` that much of the picture has and that isn't grey if there's another. It's `.None` for a picture
+/// that can be seen through.
+pub fn tint_of(image: Image) -> Option<u32> {
+    let pixels = std.num.min(image.width * image.height, image.rgba.len() / 4)
+    let stride = std.num.max(pixels / 50_000, 1)
+    let heaps: Vec<Heap> = [Heap {} for _ in 0..STEPS * STEPS * STEPS]
+    let total: u64 = 0
+    let at: u64 = 0
+    while at < pixels {
+        let i = at * 4
+        at += stride
+        if image.rgba[i + 3] < 128 { continue }
+        let r = image.rgba[i].to_u64()
+        let g = image.rgba[i + 1].to_u64()
+        let b = image.rgba[i + 2].to_u64()
+        let k = (r / 16) * STEPS * STEPS + (g / 16) * STEPS + b / 16
+        heaps[k].count += 1
+        heaps[k].red += r
+        heaps[k].green += g
+        heaps[k].blue += b
+        total += 1
+    }
+    if total == 0 { return .None }
+    let best = -1.0
+    let out: u32 = 0
+    for r in 0..STEPS { for g in 0..STEPS { for b in 0..STEPS {
+        if heaps[(r * STEPS + g) * STEPS + b].count == 0 { continue }
+        // Together with the boxes around it, since a colour can lie at the edge of one.
+        let h = Heap {}
+        for x in if r == 0 { 0 } else { r - 1 }..std.num.min(r + 2, STEPS) { for y in if g == 0 { 0 } else { g - 1 }..std.num.min(g + 2, STEPS) { for z in if b == 0 { 0 } else { b - 1 }..std.num.min(b + 2, STEPS) {
+            let near = (x * STEPS + y) * STEPS + z
+            h.count += heaps[near].count
+            h.red += heaps[near].red
+            h.green += heaps[near].green
+            h.blue += heaps[near].blue
+        } } }
+        if h.count * 100 < total { continue }
+        let n = h.count.to_f64()
+        let red = h.red.to_f64() / n
+        let green = h.green.to_f64() / n
+        let blue = h.blue.to_f64() / n
+        let look = how_vivid(red / 255.0, green / 255.0, blue / 255.0)
+        // The C++ version weighs its colours like this.
+        let score = std.f64.sqrt(n) * (0.15 + look.0) * (0.5 + 0.5 * std.f64.sin(3.141592653589793 * look.1))
+        if score > best {
+            best = score
+            out = std.f64.round(red).to_u32() << 16 | std.f64.round(green).to_u32() << 8 | std.f64.round(blue).to_u32()
+        }
+    } } }
+    if best < 0.0 { .None } else { .Some(out) }
+}

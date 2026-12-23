@@ -42,6 +42,8 @@ pub struct Look {
     /// What's written on the accent colour.
     pub on_accent: ui.Color
     pub light: bool
+    /// Behind rows that are selected.
+    pub chosen: ui.Color
     /// The colours as they're written.
     raw: Colours
 }
@@ -67,6 +69,7 @@ priv fn look_of(c: Colours) -> Look {
         colours: ui.Theme { bg: rgb(c.bg), surface: rgb(c.surface), border: rgb(c.border), text: rgb(c.text), muted: rgb(c.muted), subtle: rgb(c.subtle), accent: rgb(c.accent) }
         on_accent: rgb(c.on_accent)
         light: brightness(c.bg) > 127
+        chosen: rgb(chosen_colour(c))
         raw: c.clone()
     }
 }
@@ -92,6 +95,8 @@ pub struct LookSettings {
     pub controls_below: bool = false
     pub artwork_left: bool = false
     pub browser_right: bool = false
+    /// Whether the picture of what's playing gives the accent colour, which is 1, or a tint to everything too, which is 2.
+    pub tinted: u64 = 0
 }
 
 pub enum LookMsg {
@@ -101,6 +106,7 @@ pub enum LookMsg {
     ToggleControls
     ToggleArtworkSide
     ToggleBrowserSide
+    Tint(u64)
 }
 
 pub fn look_names() -> Vec<str> {
@@ -124,7 +130,7 @@ pub fn LookSettings.look(s: LookSettings) -> Look {
 /// The settings on one line, and back.
 pub fn LookSettings.text(s: LookSettings) -> str {
     let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
-    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}"], "\t")
+    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}"], "\t")
 }
 
 pub fn read_look(text: str) -> LookSettings {
@@ -137,6 +143,7 @@ pub fn read_look(text: str) -> LookSettings {
     s.controls_below = parts[2].contains("c")
     s.artwork_left = parts[2].contains("a")
     s.browser_right = parts[2].contains("b")
+    s.tinted = if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
     s
 }
 
@@ -150,8 +157,66 @@ pub fn Player.update_look(mut p: Player, msg: LookMsg) {
         .ToggleControls => { p.wanted_look.controls_below = !p.wanted_look.controls_below }
         .ToggleArtworkSide => { p.wanted_look.artwork_left = !p.wanted_look.artwork_left }
         .ToggleBrowserSide => { p.wanted_look.browser_right = !p.wanted_look.browser_right }
+        .Tint(n) => { p.wanted_look.tinted = n }
     }
-    p.look = p.wanted_look.look()
+    p.dress()
+}
+
+/// Works out the colours again, with what the picture that's shown gives them.
+pub fn Player.dress(mut p: Player) {
+    let look = p.wanted_look.look()
+    if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, p.wanted_look.tinted == 2) } } }
+    p.look = look
+}
+
+/// How bright a colour is for telling whether another can be read on it, from 0 to 1.
+priv fn luminance(c: u32) -> f64 {
+    let part: [f64; 3] = [0.2126, 0.7152, 0.0722]
+    let out: f64 = 0.0
+    for i in 0..3 {
+        let x = (c >> (16 - i.to_u32() * 8) & 0xff).to_f64() / 255.0
+        out += part[i] * (if x <= 0.04045 { x / 12.92 } else { std.f64.pow((x + 0.055) / 1.055, 2.4) })
+    }
+    out
+}
+
+priv fn contrast(a: u32, b: u32) -> f64 {
+    let x = luminance(a)
+    let y = luminance(b)
+    (std.num.max(x, y) + 0.05) / (std.num.min(x, y) + 0.05)
+}
+
+/// The accent colour over the background, as strong as it can be with the text still easy to read.
+priv fn chosen_colour(c: Colours) -> u32 {
+    let part: u32 = 62
+    // Some themes are faint to begin with, and a selection still has to be seen.
+    let least = std.num.min(5.0, contrast(c.bg, c.text) * 0.75)
+    while part > 8 && contrast(blend(c.bg, c.accent, part), c.text) < least { part -= 1 }
+    blend(c.bg, c.accent, part)
+}
+
+/// `c` with as little white or black in it as makes it stand out from `from`.
+priv fn standing_out(c: u32, from: u32, least: f64) -> u32 {
+    let to: u32 = if contrast(0, from) > contrast(0xffffff, from) { 0 } else { 0xffffff }
+    for part in 0u32..101u32 {
+        let mixed = blend(c, to, part)
+        if contrast(mixed, from) >= least { return mixed }
+    }
+    to
+}
+
+/// The look with a colour from a picture.
+pub fn Look.tinted(l: Look, colour: u32, all: bool) -> Look {
+    let c = l.raw.clone()
+    if all {
+        c.bg = blend(c.bg, colour, 9)
+        c.surface = blend(c.surface, colour, 12)
+        c.border = blend(c.border, colour, 16)
+        c.muted = standing_out(c.muted, c.bg, 4.5)
+    }
+    c.accent = standing_out(colour, c.bg, 3.0)
+    c.on_accent = if contrast(0x111111, c.accent) > contrast(0xffffff, c.accent) { 0x111111 } else { 0xffffff }
+    look_of(c)
 }
 
 priv const DISABLED: f32 = 0.45

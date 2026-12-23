@@ -117,6 +117,8 @@ pub struct CoverFound {
     pub key: str
     /// `.None` if the track has no such picture.
     pub image: Option<fyaudio.Image>
+    /// The colour that stands out in it, as `0xrrggbb`.
+    pub tint: Option<u32> = .None
 }
 
 /// Loads the picture for each of `requests` until that closes. When there are several, only the last one matters.
@@ -126,7 +128,9 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let _ = requests.drain(mut waiting)
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1]
-        let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room) })
+        let image = load_cover(r.track, r.cover, r.room)
+        let tint: Option<u32> = if image is .Some(i) { fyaudio.tint_of(i) } else { .None }
+        let _ = found.send(CoverFound { key: r.key.clone(), image, tint })
     }
 }
 
