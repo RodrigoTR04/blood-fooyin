@@ -18,6 +18,7 @@ pub struct State {
     pub loop_status: str = "None"
     pub shuffle: bool = false
     pub volume: f64 = 1.0
+    pub speed: f64 = 1.0
     pub can_next: bool = false
     pub can_previous: bool = false
     pub can_play: bool = false
@@ -141,9 +142,9 @@ pub fn root_properties() -> Vec<(str, Value)> {
 pub fn player_properties(s: State, art: str, position_ms: u64) -> Vec<(str, Value)> {
     let playing = !(s.track is .None)
     [
-        ("PlaybackStatus", .Text(s.status.clone())), ("LoopStatus", .Text(s.loop_status.clone())), ("Rate", .Double(1.0)), ("Shuffle", .Bool(s.shuffle)),
+        ("PlaybackStatus", .Text(s.status.clone())), ("LoopStatus", .Text(s.loop_status.clone())), ("Rate", .Double(s.speed)), ("Shuffle", .Bool(s.shuffle)),
         ("Metadata", .Dict(metadata(s, art))), ("Volume", .Double(s.volume)), ("Position", .Long(position_ms.to_i64() * 1000)),
-        ("MinimumRate", .Double(1.0)), ("MaximumRate", .Double(1.0)), ("CanGoNext", .Bool(s.can_next)), ("CanGoPrevious", .Bool(s.can_previous)),
+        ("MinimumRate", .Double(s.speed)), ("MaximumRate", .Double(s.speed)), ("CanGoNext", .Bool(s.can_next)), ("CanGoPrevious", .Bool(s.can_previous)),
         ("CanPlay", .Bool(s.can_play)), ("CanPause", .Bool(playing)), ("CanSeek", .Bool(playing)), ("CanControl", .Bool(true)),
     ]
 }
@@ -258,7 +259,7 @@ priv fn about_properties(h: Header, mut r: Reader, s: State, art: str, position_
             asks.push(.Volume { level: std.num.clamp(level, 0.0, 1.0) })
             return nothing()
         } }
-        // Nothing else can be played than the usual speed.
+        // The speed is chosen in the player.
         if name == "Rate" { return nothing() }
     }
     for p in all { if p.0 == name { return .Wrong { name: "org.freedesktop.DBus.Error.PropertyReadOnly", text: "$name can't be changed" } } }

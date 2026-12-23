@@ -144,6 +144,9 @@ priv struct Engine {
     /// What would have come if nobody had moved to another place, which that overlaps with, and how much of it is used up.
     tail: Vec<f32> = []
     tail_at: u64 = 0
+    /// The sample rate of what's going through the effects, which can still be the last track's.
+    own_rate: u64 = 0
+    speeder: Option<Speeder> = .None
     equaliser: Option<Equaliser> = .None
     /// What was played since somebody looked, before the volume.
     seen: Vec<f32> = []
@@ -154,15 +157,33 @@ priv struct Engine {
     ask_in: u64 = 0
 }
 
-/// How many frames are in the equaliser.
-priv fn held(e: Engine) -> u64 {
-    let channels = if e.output is .Some(o) { o.channels } else { 1 }
-    (if e.equaliser is .Some(q) { q.held } else { 0 }) + e.silence.waiting(channels)
+/// How many frames of the track have been read but not heard, since they're in the effects or the sound server.
+priv fn behind(e: Engine) -> u64 needs { Ffmpeg, Pulse } {
+    let .Some(o) = e.output else { return 0 }
+    let late = o.queued() + (if e.equaliser is .Some(q) { q.held } else { 0 })
+    // Those are the device's frames, which can last longer or shorter than the track's.
+    let own = if e.speeder is .Some(s) { (late.to_f64() * s.rate.to_f64() * s.speed / s.out_rate.to_f64()).to_u64() + s.waiting() } else { late }
+    own + e.silence.waiting(o.channels)
+}
+
+/// The rate that a track of `rate` is played at.
+priv fn device_rate(e: Engine, rate: u64) -> u64 { if e.effects.fixed_rate > 0 { e.effects.fixed_rate } else { rate } }
+
+/// Plays what's left in the speeder, and takes it out.
+priv fn empty_speeder(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
+    if move std.mem.take(mut e.speeder) is .Some(s) {
+        let some: Vec<f32> = []
+        s.finish(mut some)
+        s.close()
+        let count = some.len()
+        if e.output is .Some(o) { if count > 0 { let _ = equalise(mut e, o, mut some, count, st) } }
+    }
 }
 
 /// Forgets what's in the equaliser, for playing something else.
-priv fn clear_equaliser(mut e: Engine) {
+priv fn clear_equaliser(mut e: Engine) needs { Ffmpeg } {
     e.silence.reset()
+    if move std.mem.take(mut e.speeder) is .Some(s) { s.close() }
     if move std.mem.take(mut e.equaliser) is .Some(q) {
         q.clear()
         e.equaliser = .Some(move q)
@@ -177,7 +198,7 @@ priv fn put_out(o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> boo
 }
 
 /// Plays what's left of a track.
-priv fn empty_silence(mut e: Engine, st: Status) needs { Pulse } {
+priv fn empty_silence(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
     let rest: Vec<f32> = []
     e.silence.finish(mut rest)
     let count = rest.len()
@@ -185,8 +206,9 @@ priv fn empty_silence(mut e: Engine, st: Status) needs { Pulse } {
 }
 
 /// Plays the rest of what's in the equaliser, and takes it out.
-priv fn empty_equaliser(mut e: Engine, st: Status) needs { Pulse } {
+priv fn empty_equaliser(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
     empty_silence(mut e, st)
+    empty_speeder(mut e, st)
     if move std.mem.take(mut e.equaliser) is .Some(q) {
         e.ready.clear()
         q.finish(mut e.ready)
@@ -196,8 +218,27 @@ priv fn empty_equaliser(mut e: Engine, st: Status) needs { Pulse } {
 }
 
 /// Puts samples through everything that's on and plays them. Gives whether the sound server took them.
-priv fn shape(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Pulse } {
+priv fn shape(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Ffmpeg, Pulse } {
     if e.effects.mono || e.effects.swapped { e.effects.mix(mut samples, count / o.channels, o.channels) }
+    let rate = e.own_rate
+    let x = e.effects
+    if x.speed == 1.0 && o.rate == rate {
+        if !(e.speeder is .None) { empty_speeder(mut e, st) }
+        return equalise(mut e, o, mut samples, count, st)
+    }
+    let fits = if e.speeder is .Some(s) { s.rate == rate && s.out_rate == o.rate && s.channels == o.channels && s.speed == x.speed && s.keep_pitch == x.keep_pitch } else { false }
+    if !fits { empty_speeder(mut e, st) }
+    let s = move std.mem.take(mut e.speeder) ?? Speeder.new(rate, o.rate, o.channels, x.speed, x.keep_pitch)
+    let own: Vec<f32> = [samples[i] for i in 0..count]
+    let some: Vec<f32> = []
+    s.process(mut own, mut some)
+    e.speeder = .Some(move s)
+    let made = some.len()
+    made == 0 || equalise(mut e, o, mut some, made, st)
+}
+
+/// Puts samples for the device through the equaliser and plays them.
+priv fn equalise(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Pulse } {
     if e.curve.is_flat() {
         if st.watched.load(.Relaxed) { for i in 0..count { e.seen.push(samples[i]) } }
         return put_out(o, mut samples, count, st)
@@ -351,19 +392,20 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarc
     let rate = p.decoder.rate
     let channels = p.decoder.channels
     if e.output is .Some(o) {
-        if o.rate != rate || o.channels != channels {
+        if o.rate != device_rate(e, rate) || o.channels != channels {
             empty_equaliser(mut e, st)
             o.drain()
             close_output(mut e)
         }
     }
-    if e.output is .None { e.output = Output.open(rate, channels, e.device) }
+    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, e.device) }
     if e.output is .None {
         st.failed.store(p.serial, .Release)
         p.decoder.close()
         st.state.store(STOPPED, .Release)
         return
     }
+    e.own_rate = rate
     e.info = StreamInfo {}
     e.ask_in = 0
     e.samples.clear()
@@ -524,9 +566,9 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Puls
         return
     }
     // What's queued is dropped so the sound stops at once, then decoded again when playback resumes.
-    let queued = if e.output is .Some(o) { o.queued() } else { 0 }
+    let late = behind(e)
     let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
-    let heard = std.num.max(e.frame - std.num.min(queued + held(e), e.frame), first)
+    let heard = std.num.max(e.frame - std.num.min(late, e.frame), first)
     move_to(mut e, heard, st)
     e.paused = true
     st.state.store(PAUSED, .Release)
@@ -559,6 +601,18 @@ priv fn reconnect(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, 
         p.decoder.close()
         if move open(address, Part {}, serial, gain, st) is .Some(again) { start(mut e, move again, st) } else { stop(mut e, st) }
     }
+}
+
+/// Opens the device again, as it should be now. What hasn't been heard yet is heard from the new one.
+priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
+    let .Some(old) = e.output else { return }
+    let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
+    let heard = std.num.max(e.frame - std.num.min(behind(e), e.frame), first)
+    old.flush()
+    close_output(mut e)
+    move_to(mut e, heard, st)
+    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device)
+    if e.output is .None { stop(mut e, st) }
 }
 
 /// Returns whether to keep running.
@@ -629,22 +683,14 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         }
         .SetEffects { effects } => {
             if e.effects.skip_silence && !effects.skip_silence { empty_silence(mut e, st) }
+            let other = e.effects.fixed_rate != effects.fixed_rate
             e.effects = effects
+            if other { reopen(mut e, st) }
         }
         .SetDevice { name } => {
             if name == e.device { return true }
             e.device = name.clone()
-            if e.output is .Some(old) {
-                // What hasn't been heard yet is heard from the new one.
-                let queued = old.queued() + held(e)
-                let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
-                let heard = std.num.max(e.frame - std.num.min(queued, e.frame), first)
-                old.flush()
-                close_output(mut e)
-                move_to(mut e, heard, st)
-                e.output = Output.open(old.rate, old.channels, e.device)
-                if e.output is .None { stop(mut e, st) }
-            }
+            reopen(mut e, st)
         }
         .Pause => pause(mut e, st)
         .Resume => {
@@ -745,7 +791,7 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs,
         return
     }
     e.frame += frames
-    let queued = o.queued() + held(e)
+    let queued = behind(e)
     let stopping = e.ease > 0 && e.falling && e.settle == .Stop
     if queued + first <= e.frame && !stopping { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }

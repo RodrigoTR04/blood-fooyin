@@ -15,6 +15,11 @@ pub enum EqualiserMsg {
     /// From 0 to 1, for nothing to 2 seconds.
     Ease(f32)
     Glide(f32)
+    /// From 0 to 1, for half to twice as fast.
+    Speed(f32)
+    ToggleKeepPitch
+    /// Which of `FIXED_RATES`.
+    Rate(u64)
     Curve(u64)
     ToggleAlbums
     ToggleMono
@@ -41,12 +46,13 @@ pub struct Device {
 
 priv const MOST_BLEND: f32 = 12_000.0
 priv const MOST_EASE: f32 = 2_000.0
+priv const FIXED_RATES: [u64; 5] = [0, 44100, 48000, 96000, 192000]
 
 pub fn SoundSettings.text(s: SoundSettings) -> str {
     let e = s.effects
     let curve = ""
     for c in fyaudio.fade_curves() { if c.1 == e.curve { curve = c.0.clone() } }
-    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms}"
+    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate}"
 }
 
 pub fn read_sound(text: str) -> SoundSettings {
@@ -64,6 +70,12 @@ pub fn read_sound(text: str) -> SoundSettings {
     if a.len() > 6 {
         s.effects.ease_ms = std.num.min(fycore.leading_number(a[5]), 2_000)
         s.effects.seek_ms = std.num.min(fycore.leading_number(a[6]), 2_000)
+    }
+    if a.len() > 8 {
+        s.effects.speed = std.num.clamp(fycore.leading_number(a[7]), 50, 200).to_f64() / 100.0
+        s.effects.keep_pitch = !a[7].ends_with("p")
+        let rate = fycore.leading_number(a[8])
+        for r in FIXED_RATES { if r == rate { s.effects.fixed_rate = rate } }
     }
     s
 }
@@ -144,6 +156,10 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         .Change(x) => { p.sound.effects.change_ms = blend_time(x) }
         .Ease(x) => { p.sound.effects.ease_ms = ease_time(x) }
         .Glide(x) => { p.sound.effects.seek_ms = ease_time(x) }
+        // In steps of 5 hundredths.
+        .Speed(x) => { p.sound.effects.speed = std.f64.round((0.5 + std.num.clamp(x, 0.0, 1.0).to_f64() * 1.5) * 20.0) / 20.0 }
+        .ToggleKeepPitch => { p.sound.effects.keep_pitch = !p.sound.effects.keep_pitch }
+        .Rate(n) => { p.sound.effects.fixed_rate = FIXED_RATES[std.num.min(n, FIXED_RATES.len() - 1)] }
         .Curve(n) => { p.sound.effects.curve = fyaudio.fade_curves()[n].1 }
         .ToggleAlbums => {
             p.sound.blend_albums = !p.sound.blend_albums
@@ -206,6 +222,16 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
         sound_switch(mut v, p.look, "silence", "Skip long silences", e.skip_silence, .ToggleSilence)
         sound_switch(mut v, p.look, "mono", "Mono", e.mono, .ToggleMono)
         sound_switch(mut v, p.look, "swapped", "Swap left and right", e.swapped, .ToggleSwapped)
+    }
+    v.row("speed", line) { mut v =>
+        v.text_box("label", "Speed", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+        slider(mut v, p.look, "slider", "Speed", ((e.speed - 0.5) / 1.5).to_f32(), spec) { x => Msg.Equaliser(.Speed(x)) }
+        v.text_box("times", "${std.text.fmt_f64_fixed(e.speed, 2)} ×", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+        if e.speed != 1.0 { sound_switch(mut v, p.look, "pitch", "Keep the pitch", e.keep_pitch, .ToggleKeepPitch) }
+    }
+    v.row("rate", line) { mut v =>
+        v.text_box("label", "Sample rate", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..FIXED_RATES.len() { button(mut v, p.look, "rate-$i", if i == 0 { "Each track's own" } else { "${FIXED_RATES[i]} Hz" }, ui.kit.ButtonStyle { kind: if e.fixed_rate == FIXED_RATES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Rate(i))) }
     }
     v.row("device", line) { mut v =>
         v.text_box("label", "Play through", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
