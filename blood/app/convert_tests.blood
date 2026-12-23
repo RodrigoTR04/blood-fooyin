@@ -48,3 +48,28 @@ test "settings from before there were more of them can still be read" {
     let end = (try old.rfind("\t")).ok() ?? 0
     assert read_convert(old[0..end].clone()).folder == "/x" && read_convert(old[0..end].clone()).others == ""
 }
+
+test "dither, effects and trying out are chosen" {
+    let p = with_songs()
+    p.sound.effects.mono = true
+    provide { std.sys.Clock.Fixed } {
+        p.update_convert(.Open)
+        p.update_convert(.Folder("/new"))
+        p.update_convert(.Dither(.Always))
+        p.update_convert(.ToggleSound)
+        p.update_convert(.Part(20))
+    }
+    let back = read_convert(p.convert.text())
+    assert back.choice.dither == fycore.convert.Dither.Always && back.sound
+    let _ = doing(mut p, .SelectAll)
+    provide { std.sys.Clock.Fixed } { p.update_convert(.Start) }
+    if p.convert_page.to_convert is .Some(r) {
+        assert r.part == 20 && r.choice.dither == fycore.convert.Dither.Always
+        if r.sound is .Some(x) { assert x.effects.mono } else { assert false }
+    } else { assert false }
+    // Nothing that's on means nothing to do.
+    p.sound.effects.mono = false
+    p.convert_page = ConvertPage { open: true }
+    provide { std.sys.Clock.Fixed } { p.update_convert(.Start) }
+    if p.convert_page.to_convert is .Some(r) { assert r.sound is .None && r.part == 100 } else { assert false }
+}

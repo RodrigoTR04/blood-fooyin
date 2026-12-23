@@ -584,10 +584,12 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
                     _ => .Plain
                 }
                 let c = fycore.convert.Choice { format: a[1].clone(), rate, kbps: fycore.leading_number(a[3]), quality: fycore.number.to_double(a[4]) ?? 0.0, level: if a[5].starts_with("-") { -1 } else { fycore.leading_number(a[5]).to_i64() }, bits: fycore.leading_number(a[6]) }
+                let more = a.len() > 11
+                if more { c.dither = if a[9] == "never" { .Never } else if a[9] == "lossy" { .Lossy } else if a[9] == "always" { .Always } else { .Fitting } }
                 let t = fyaudio.read_tags(a[0])
                 let s = fycore.GainSettings { apply: true, prevent_clipping: true, kind: if a[7] == "album" { .Album } else { .Track } }
                 let gain: Option<f64> = if a[7] == "none" { .None } else { .Some(s.factor(t.gains(), false)) }
-                let made = fyaudio.join_files([fyaudio.Piece { path: a[0].clone(), part: fyaudio.Part {}, gain }], a[8], c, true, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                let made = fyaudio.join_files([fyaudio.Piece { path: a[0].clone(), part: fyaudio.Part {}, gain, lossy: fycore.history.is_lossy(t), most_ms: if more && a[11] != "100" { .Some(fylibrary.preview_length(fycore.leading_number(a[10]), fycore.leading_number(a[11]))) } else { .None } }], a[8], c, .None, true, Atomic.new<u64>(0), Atomic.new<bool>(false))
                 let wrong = made.problem.clone()
                 // What's kept as it is has to be recognised as that.
                 if wrong.is_empty() && !made.md5.is_empty() {

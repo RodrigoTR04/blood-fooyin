@@ -20,6 +20,10 @@ pub struct ConvertRequest {
     pub style: fyaudio.TagStyle = fyaudio.TagStyle {}
     /// How to change the volume, if at all.
     pub gain: Option<fycore.GainSettings> = .None
+    /// The equaliser and effects, if they're wanted in the files.
+    pub sound: Option<fyaudio.Sound> = .None
+    /// How much of each track to take, in hundredths, for trying the settings out.
+    pub part: u64 = 100
     /// Whether files that are there already are replaced instead of left alone.
     pub replace: bool
     /// Whether joined files get a sheet next to them, and FLAC files one inside.
@@ -71,7 +75,7 @@ priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs {
         let gains = t.gains()
         let _ = out.set_gains(fycore.Gains {}, true)
         out.path = path.clone()
-        if r.gain is .None { let _ = out.set_gains(gains, true) }
+        if r.gain is .None && r.sound is .None { let _ = out.set_gains(gains, true) }
         names = fycore.convert.tag_names(out)
     }
     out.path = path.clone()
@@ -102,6 +106,9 @@ priv fn add_note(mut notes: str, note: str) {
     notes.push(note)
 }
 
+/// How much `part` hundredths of a track are, in milliseconds.
+pub fn preview_length(ms: u64, part: u64) -> u64 { std.num.max(ms / 100 * part + ms % 100 * part / 100, 1) }
+
 priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> Outcome needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let t = r.files[at].track.clone()
     let f = r.files[at].clone()
@@ -119,12 +126,14 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     }
     if (try std.sys.Fs.make_dir_all(folder_of(path))).is_err() { return .Failed("the folder can't be made") }
     let hidden = hidden_beside(path, at)
-    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.part_of(one), gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None } } for one in tracks]
-    let made = fyaudio.join_files(pieces, hidden, r.choice, r.verify, heard, stop)
+    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.part_of(one), gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None }, lossy: fycore.history.is_lossy(one), most_ms: if r.part < 100 { .Some(preview_length(one.duration_ms, r.part)) } else { .None } } for one in tracks]
+    let made = fyaudio.join_files(pieces, hidden, r.choice, r.sound, r.verify, heard, stop)
     let wrong = made.problem.clone()
     let notes = if wrong.is_empty() { carry_over(r, t, hidden) } else { "" }
     let sheet = ""
-    if wrong.is_empty() && f.joined && (r.sheet || r.embed) {
+    // Tracks start somewhere else then.
+    if wrong.is_empty() && f.joined && (r.sheet || r.embed) && (r.part < 100 || !(r.sound is .None)) { add_note(mut notes, "without a sheet, since ${if r.part < 100 { "it's only a try" } else { "effects change where tracks start" }}") }
+    if wrong.is_empty() && f.joined && (r.sheet || r.embed) && r.part == 100 && r.sound is .None {
         let got = fycore.cue.sheet_for(fycore.archive.last_name(path), tracks, made.starts, made.rate, r.tags)
         sheet = got.0.clone()
         if sheet.is_empty() { add_note(mut notes, "without a sheet, since ${got.1}") }

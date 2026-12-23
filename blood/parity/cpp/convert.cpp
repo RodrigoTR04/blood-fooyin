@@ -1,5 +1,6 @@
-// convert LIST: does each line of LIST, IN|FORMAT|RATE|KBPS|QUALITY|LEVEL|BITS|GAIN|OUT, as fooyin's converter does, without
-// writing tags. GAIN is `none`, `track` or `album`. Prints what went wrong for each, or `ok`.
+// convert LIST: does each line of LIST, IN|FORMAT|RATE|KBPS|QUALITY|LEVEL|BITS|GAIN|OUT|DITHER|LENGTH|PART, as fooyin's converter does, without
+// writing tags. GAIN is `none`, `track` or `album`, DITHER `fitting`, `never`, `lossy` or `always`. PART
+// is how many hundredths of LENGTH milliseconds to convert. Prints what went wrong for each, or `ok`.
 #include <core/engine/conversion/conversionrunner.h>
 #include <core/scripting/scriptregistry.h>
 #include <core/engine/input/ffmpeg/ffmpegencoder.h>
@@ -39,8 +40,12 @@ int main(int argc, char** argv)
         preset.destination.existingFileMode = ExistingFileMode::Overwrite;
         preset.processing.transferMetadata = preset.processing.transferRating = preset.processing.transferPictures = false;
         preset.processing.replayGainMode = a[7] == "track" ? ConversionReplayGainMode::Track : a[7] == "album" ? ConversionReplayGainMode::Album : ConversionReplayGainMode::None;
+        const QStringList dithers{"never", "lossy", "always", "fitting"};
+        preset.encoder.ditherMode = DitherMode(dithers.indexOf(a[9]));
         Track track{a[0]};
         loader.readTrackMetadata(track);
+        preset.preview = {.enabled = a[11] != "100", .lengthPercentage = a[11].toInt()};
+        track.setDuration(a[10].toULongLong());
         ConversionRunner::Request request;
         request.audioLoader = &loader;
         request.encoderRegistry = &registry;
