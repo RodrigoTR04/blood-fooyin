@@ -1,0 +1,91 @@
+/// The page for trying scripts out, with everything they can use.
+namespace fooyin
+
+pub enum ScriptsMsg {
+    Open
+    Close
+    Type(str)
+    Find(str)
+    /// Puts one of `REFERENCE` at the end.
+    Use(u64)
+}
+
+pub struct ScriptsPage {
+    pub open: bool = false
+    pub script: str = "%artist% - %title%"
+    pub find: str = ""
+    pub result: str = ""
+    pub problem: str = ""
+    /// What the track is called that it's worked out for.
+    pub about: str = ""
+}
+
+pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.scripts.open = true
+        }
+        .Close => { p.scripts.open = false }
+        .Type(text) => { p.scripts.script = text.clone() }
+        .Find(text) => { p.scripts.find = text.clone() }
+        .Use(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.script = "${p.scripts.script}${fycore.script.REFERENCE[at].0}" } }
+    }
+}
+
+/// Works out what the script gives for the selected track, or the one that's playing.
+pub fn Player.try_script(mut p: Player) needs { std.sys.Clock } {
+    if !p.scripts.open { return }
+    let script = fycore.script.parse(p.scripts.script, .IgnoreLayout)
+    p.scripts.problem = if script.errors.is_empty() { "" } else { "At ${script.errors[0].position + 1}: ${script.errors[0].message}" }
+    let t = p.first_rated()
+    let .Some(track) = t else {
+        p.scripts.about = "Select a track to try it on"
+        p.scripts.result = ""
+        return
+    }
+    p.scripts.about = "For ${track.display_title()}"
+    let cx = p.context()
+    if p.playing is .Some(play) { if play.track.key() == track.key() {
+        cx.playback = .Some(fycore.script.Playback { state: if p.state == fyaudio.PAUSED { .Paused } else { .Playing }, position_ms: p.position_ms, duration_ms: p.duration_ms(), line: p.line_now() })
+    } }
+    p.scripts.result = script.evaluate(track, cx).replace(fycore.script.SEPARATOR, ", ")
+}
+
+/// The places in `REFERENCE` of what has a text in it.
+pub fn found_in_reference(find: str) -> Vec<u64> {
+    let wanted = fycore.text.upper(fycore.text.trimmed(find))
+    [i for i in 0..fycore.script.REFERENCE.len() if wanted.is_empty() || fycore.text.upper("${fycore.script.REFERENCE[i].0} ${fycore.script.REFERENCE[i].1} ${fycore.script.REFERENCE[i].2}").contains(wanted)]
+}
+
+pub fn draw_scripts(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.scripts
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(c.text) })
+    let clipped = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(c.accent), clip_children: true })
+    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    v.row("scripts-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", "Try a script", strong)
+        v.space()
+        button(mut v, p.look, "close", "Close", small, .Scripts(.Close))
+    }
+    v.row("script-row", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => v.field("script", "Script", s.script, field) { move text => Msg.Scripts(.Type(text)) } }
+    v.text_box("about", if s.problem.is_empty() { s.about.clone() } else { s.problem.clone() }, .Fill, .Fixed { pt: 20.0 }, if s.problem.is_empty() { muted } else { bad })
+    v.text_box("result", if s.result.is_empty() { " " } else { s.result.clone() }, .Fixed { pt: width - 14.0 }, .Hug, plain)
+    v.row("find-row", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => v.field("find", "Find what scripts can use", s.find, field) { move text => Msg.Scripts(.Find(text)) } }
+    v.scroll("reference", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
+        for i in found_in_reference(s.find) {
+            let r = fycore.script.REFERENCE[i]
+            v.row("ref-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center, style: row }) { mut v =>
+                v.on_click(.Scripts(.Use(i)))
+                v.text_box("name", r.0, .Fixed { pt: 260.0 }, .Hug, clipped)
+                v.text_box("what", r.2, .Fixed { pt: std.num.max(width - 460.0, 80.0) }, .Hug, muted)
+                v.text_box("kind", r.1, .Fixed { pt: 150.0 }, .Hug, muted)
+            }
+        }
+    }
+}

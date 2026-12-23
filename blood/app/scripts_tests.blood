@@ -1,0 +1,20 @@
+namespace fooyin
+
+test "scripts can be tried out" {
+    let p = with_songs()
+    let _ = doing(mut p, .Scripts(.Open))
+    let _ = doing(mut p, .Tick)
+    assert p.scripts.about == "Select a track to try it on" && !p.on_list()
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Scripts(.Open))
+    let _ = doing(mut p, .Tick)
+    assert p.scripts.result == "B - Two" && p.scripts.about == "For Two" && p.scripts.problem.is_empty()
+    let _ = doing(mut p, .Scripts(.Type("$$upper(%title%")))
+    let _ = doing(mut p, .Tick)
+    assert p.scripts.problem.starts_with("At ")
+    let _ = doing(mut p, .Scripts(.Type("")))
+    let _ = doing(mut p, .Scripts(.Use(0)))
+    assert p.scripts.script == "%title%"
+    let some = found_in_reference("leading zeroes")
+    assert some.len() == 2 && fycore.script.REFERENCE[some[0]].0 == "$$num(value,length)" && found_in_reference("").len() == fycore.script.REFERENCE.len()
+}
