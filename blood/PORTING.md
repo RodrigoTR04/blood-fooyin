@@ -28,7 +28,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays, and the screen on if that's wanted. What they say, and how long they stay, can be chosen (`app/telling.blood`). Without the usual service for notifications they go through the desktop's portal, which has only been tried with a stand-in. It can stay awake without music too |
 | Titles (`app/texts.blood`) | The window's title, the line at the bottom and the stars can be changed, and what's playing written in a file for other programs. The C++ version can also put it in the clipboard |
 | Quick tags and pages (`app/quick.blood`) | Buttons for giving the selected tracks a tag or rating, and for opening them on a page or in a program. They don't have keyboard shortcuts of their own yet, only the page does |
-| Details (`core/details.blood`, `app/details.blood`) | A page with everything that's known about the selected tracks, added up if there are several. For one, its file says the format and how many bits it has (`audio/facts.blood`). The library doesn't keep those, so scripts don't have them. Tracks can be passed over when they'd come up by themselves, or not overlap others, and their plays be forgotten |
+| Details (`core/details.blood`, `app/details.blood`) | A page with everything that's known about the selected tracks, added up if there are several. For one, FFmpeg says which part of its format is used (`audio/facts.blood`). Tracks can be passed over when they'd come up by themselves, or not overlap others, and their plays be forgotten |
 | Folders on the disk (`library/places.blood`, `app/places.blood`) | A page for looking around in them and playing what's there, without adding it to the library. It's a list, where the C++ version can show a tree too |
 | Discord status (`desktop/discord.blood`, `app/discord.blood`) | Title, artist, album and time on one's profile, if that's turned on. Only tried with a stand-in for Discord so far. What's shown can be chosen, and hidden while paused. Covers can come from the Cover Art Archive, by the MusicBrainz numbers in tags. Uploading one's own isn't ported |
 | System tray (`desktop/tray.blood`, `app/desktop.blood`) | An icon with a menu, if that's turned on. Closing the window then hides it while the music goes on, and it comes back if the tray goes away. Works with trays that know StatusNotifierItem, which GNOME only does with an extension. Only tried with a stand-in for a tray so far |
@@ -142,8 +142,8 @@ interface" below for why.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 
-- Whether a track is lossless goes by the file's extension, and by the bitrate for MP4 and Matroska files, as the port
-  doesn't keep the codec's name.
+- The format of a file, how many bits it has and whether it's lossless are what TagLib says (`audio/kinds.blood`). For kinds
+  of files that it doesn't read, they go by the file's name, where the C++ version asks FFmpeg.
 - When two tracks tie for the most days in a row, the one with the lowest hash is shown. The C++ version picks either.
 - A phone in a Namida backup is always called "Namida" when it's new, since there's nowhere to give it a name yet.
 
@@ -225,6 +225,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
 sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
 `compare_convert.py` converted files, and
+`compare_kinds.py` which format files are in, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.

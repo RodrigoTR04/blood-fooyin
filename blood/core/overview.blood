@@ -14,7 +14,7 @@ pub struct Share {
 
 /// How the library can be divided.
 @derive(Copy, Eq)
-pub enum Division { Kind, Rate, Folder, Rating, Script }
+pub enum Division { Kind, Bits, Rate, Folder, Rating, Script }
 
 priv fn Share.add(mut s: Share, t: Track) {
     s.tracks += 1
@@ -46,10 +46,8 @@ pub fn divide(tracks: Vec<Track>, by: Division, script: fycore.script.Script, fo
     let cx = fycore.script.Context {}
     for t in tracks {
         let names: Vec<str> = match by {
-            .Kind => {
-                let name = t.file_name()
-                [if (try name.rfind(".")).ok() is .Some(dot) { fycore.text.upper(name[dot + 1..].clone()) } else { "" }]
-            }
+            .Kind => [t.format()]
+            .Bits => [if t.bit_depth == 0 { "" } else { "${t.bit_depth} bits" }]
             .Rate => [if t.sample_rate == 0 { "" } else { "${t.sample_rate} Hz" }]
             .Folder => {
                 let found = ""

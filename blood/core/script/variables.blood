@@ -174,7 +174,10 @@ pub fn tech_info(t: fycore.Track, name: str) -> str {
         "BITRATE" => number_or_none(t.bitrate)
         "CHANNELS" => number_or_none(t.channels)
         "DURATION" => number_or_none(t.duration_ms)
-        "CODEC" | "CODEC_PROFILE" | "TOOL" | "ENCODING" | "TAGTYPE" | "BITDEPTH" | "OPUS_HEADER_GAIN" => ""
+        "CODEC" => t.codec.clone()
+        "ENCODING" => t.encoding.clone()
+        "BITDEPTH" => number_or_none(t.bit_depth)
+        "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "OPUS_HEADER_GAIN" => ""
         "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_TRACK_PEAK" | "REPLAYGAIN_ALBUM_GAIN" | "REPLAYGAIN_ALBUM_PEAK" => {
             if gain_tag(t, name) is .Some(x) { fycore.number.general(x) } else { "" }
         }
@@ -287,7 +290,9 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
             2 => "Stereo"
             _ => "${t.channels}ch"
         })
-        "CODEC" => Value.of(fycore.text.upper(extension(t)))
+        "CODEC" => Value.of(t.format())
+        "ENCODING" => Value.of(t.encoding.clone())
+        "BITDEPTH" => Value.of(number_or_none(t.bit_depth))
         "PLAYCOUNT" | "PLAY_COUNT" => Value.of("${t.stats.play_count}")
         "SUBSONG" => Value.of("0")
         "FIRSTPLAYED" => Value.of(t.stats.first_played.text.clone())
@@ -334,7 +339,7 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "_FOOYIN_VERSION" => Value.of("0.15.1")
 
         // Known, but nothing in the port sets them yet.
-        "CREATEDTIME" | "BITDEPTH" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "ENCODING" => Value {}
+        "CREATEDTIME" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" => Value {}
         "ISREMOTE" => Value.of(if fycore.playlist.is_remote(t.path) { "1" } else { "" })
         "ISINARCHIVE" => Value.of(if fycore.archive.is_inside(t.path) { "1" } else { "" })
         "ISVIRTUAL" | "ISLIVESTREAM" | "PLAYINGICON" | "INPUT_DECODER" => Value {}

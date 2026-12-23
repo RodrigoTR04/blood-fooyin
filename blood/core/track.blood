@@ -23,6 +23,11 @@ pub struct Track {
     pub bitrate: u64 = 0
     pub sample_rate: u64 = 0
     pub channels: u64 = 0
+    /// The format, such as `AAC`, or empty for going by the file's name. Then how many bits each sample has, or 0, and
+    /// whether it's `Lossless` or `Lossy`, as far as that's known.
+    pub codec: str = ""
+    pub bit_depth: u64 = 0
+    pub encoding: str = ""
     pub file_size: u64 = 0
     /// When the file changed and when it was added to the library.
     pub modified: Moment = Moment {}
@@ -284,6 +289,13 @@ pub fn Track.artist(t: Track) -> str { std.text.join(t.artists, ", ") }
 /// Who the album is by, which falls back to the track's artists.
 pub fn Track.album_artist(t: Track) -> str {
     if t.album_artists.is_empty() { t.artist() } else { std.text.join(t.album_artists, ", ") }
+}
+
+/// The format, or else what the file's name ends with.
+pub fn Track.format(t: Track) -> str {
+    if !t.codec.is_empty() { return t.codec.clone() }
+    let name = t.file_name()
+    if (try name.rfind(".")).ok() is .Some(dot) { fycore.text.upper(name[dot + 1..].clone()) } else { "" }
 }
 
 /// Whether its album is a compilation of several artists.

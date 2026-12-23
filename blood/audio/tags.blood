@@ -34,6 +34,19 @@ pub shareable extern service TagLib {
     fn release(block: u64) = "free";
     fn copy_in(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
     fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
+    // What they know about their format, by the kind of properties.
+    fn flac_bits(audio: u64) -> i32 = "_ZNK6TagLib4FLAC10Properties13bitsPerSampleEv";
+    fn mp4_bits(audio: u64) -> i32 = "_ZNK6TagLib3MP410Properties13bitsPerSampleEv";
+    fn mp4_codec(audio: u64) -> i32 = "_ZNK6TagLib3MP410Properties5codecEv";
+    fn pack_bits(audio: u64) -> i32 = "_ZNK6TagLib7WavPack10Properties13bitsPerSampleEv";
+    fn pack_is_lossless(audio: u64) -> u8 = "_ZNK6TagLib7WavPack10Properties10isLosslessEv";
+    fn wma_bits(audio: u64) -> i32 = "_ZNK6TagLib3ASF10Properties13bitsPerSampleEv";
+    fn wma_codec(audio: u64) -> i32 = "_ZNK6TagLib3ASF10Properties5codecEv";
+    fn ape_bits(audio: u64) -> i32 = "_ZNK6TagLib3APE10Properties13bitsPerSampleEv";
+    fn wav_bits(audio: u64) -> i32 = "_ZNK6TagLib4RIFF3WAV10Properties13bitsPerSampleEv";
+    fn aiff_bits(audio: u64) -> i32 = "_ZNK6TagLib4RIFF4AIFF10Properties13bitsPerSampleEv";
+    fn tta_bits(audio: u64) -> i32 = "_ZNK6TagLib9TrueAudio10Properties13bitsPerSampleEv";
+    fn dsf_bits(audio: u64) -> i32 = "_ZNK6TagLib3DSF10Properties13bitsPerSampleEv";
     fn audio(file: u64) -> u64 = "taglib_file_audioproperties";
     fn length(audio: u64) -> i32 = "taglib_audioproperties_length";
     fn bitrate(audio: u64) -> i32 = "taglib_audioproperties_bitrate";
@@ -121,6 +134,7 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
         sample_rate: if audio == 0 { 0 } else { std.num.max(TagLib.sample_rate(audio), 0).to_u64() }
         channels: if audio == 0 { 0 } else { std.num.max(TagLib.channels(audio), 0).to_u64() }
     }
+    read_kind(mut t, audio)
     if t.track_total.is_empty() { t.track_total = first(file, c"TOTALTRACKS") }
     if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
     t.set_number(first(file, c"TRACKNUMBER"))

@@ -113,9 +113,12 @@ pub fn Player.show_details(mut p: Player) {
 pub fn Player.take_facts(mut p: Player, key: str, f: fyaudio.Facts) {
     if !p.details.open || key != p.details.asked { return }
     p.details.asked = ""
+    // The library may know some of it.
+    let known = false
+    for s in p.details.sections { for l in s.lines { if l.0 == "Bits" { known = true } } }
     for s in mut p.details.sections {
         if s.title != "Sound" { continue }
-        if f.bits > 0 { s.lines.push(("Bits", "${f.bits}")) }
+        if f.bits > 0 && !known { s.lines.push(("Bits", "${f.bits}")) }
         if !f.codec.is_empty() { s.lines.push(("Format", if f.profile.is_empty() { f.codec.clone() } else { "${f.codec}, ${f.profile}" })) }
     }
 }

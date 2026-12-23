@@ -103,6 +103,8 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
     let rates = Together {}
     let channels = Together {}
     let codecs = Together {}
+    let depths = Together {}
+    let encodings = Together {}
     let bits: u64 = 0
     let weighed: u64 = 0
     let plays: u64 = 0
@@ -121,8 +123,9 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
         duration += t.duration_ms
         rates.add(if t.sample_rate == 0 { "" } else { "${t.sample_rate} Hz" })
         channels.add(if t.channels == 0 { "" } else if t.channels == 1 { "Mono" } else if t.channels == 2 { "Stereo" } else { "${t.channels} channels" })
-        let name = t.file_name()
-        codecs.add(if (try name.rfind(".")).ok() is .Some(dot) { fycore.text.upper(name[dot + 1..].clone()) } else { "" })
+        codecs.add(t.format())
+        depths.add(if t.bit_depth == 0 { "" } else { "${t.bit_depth}" })
+        encodings.add(t.encoding)
         if t.bitrate > 0 {
             bits += t.bitrate * (t.duration_ms / 1000 + 1)
             weighed += t.duration_ms / 1000 + 1
@@ -147,6 +150,8 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
     if several { push_line(mut sound, "Tracks", "${tracks.len()}") }
     push_line(mut sound, "Length", if duration == 0 { "" } else { fycore.script.duration_text(duration) })
     push_line(mut sound, "Kind", codecs.shares())
+    push_line(mut sound, "Sound lost", if encodings.shares() == "Lossless" { "None" } else if encodings.shares() == "Lossy" { "Some" } else { encodings.shares() })
+    push_line(mut sound, "Bits", depths.shares())
     push_line(mut sound, if several { "Bitrate on average" } else { "Bitrate" }, if weighed == 0 { "" } else { "${bits / weighed} kbps" })
     push_line(mut sound, "Sample rate", rates.shares())
     push_line(mut sound, "Channels", channels.shares())

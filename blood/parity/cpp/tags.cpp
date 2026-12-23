@@ -1,5 +1,6 @@
 // write JOBS: changes tags. A job is `file=PATH`, then `NAME=VALUE` for each value, where an empty one removes the tag
 // and RATING is from 0 to 1. There's an empty line between jobs.
+// kinds FILE...: what format each is in.
 // read PATHS: what's in each file, one to a line of PATHS.
 #include "core/engine/input/taglibparser.h"
 #include <core/engine/audioinput.h>
@@ -41,6 +42,17 @@ int main(int argc, char** argv)
             if(mode == OpusRGWriteMode::LeaveNull && t.hasOpusHeaderGain()) ready.setOpusHeaderGainQ78(0);
             return reader.writeTrack(source, ready, AudioReader::Metadata);
         });
+    }
+    if(QByteArray{argv[1]} == "kinds") {
+        // kinds FILE...: the format of each, how many bits it has and whether sound was lost.
+        for(int i{2}; i < argc; ++i) {
+            QString out = "none";
+            with(QString::fromLocal8Bit(argv[i]), QIODevice::ReadOnly, [&](auto&, auto&, Track& t) {
+                out = QString("%1|%2|%3").arg(t.codec()).arg(std::max(t.bitDepth(), 0)).arg(t.encoding()); return true;
+            });
+            std::printf("%s\n", out.toUtf8().constData());
+        }
+        return 0;
     }
     if(QByteArray{argv[1]} == "write") {
         for(const QString& job : all(argv[2]).split("\n\n", Qt::SkipEmptyParts)) {
