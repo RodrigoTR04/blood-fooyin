@@ -1,0 +1,154 @@
+/// Draws the player's window.
+namespace fooyin
+
+priv const DURATION_WIDTH: f32 = 64.0
+priv const NUMBER_WIDTH: f32 = 44.0
+/// The space around the window's contents.
+priv const MARGIN: f32 = 10.0
+/// Everything above and below the list.
+priv const CHROME_HEIGHT: f32 = 152.0
+
+pub fn list_space(window_height: f32) -> f32 { std.num.max(window_height - CHROME_HEIGHT, ROW_HEIGHT) }
+
+priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, style: ui.StyleId) {
+    v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: ROW_HEIGHT }, style)
+}
+
+@derive(Copy)
+priv struct Columns { artist: f32, title: f32, album: f32 }
+
+priv fn columns(width: f32) -> Columns {
+    let room = std.num.max(width - NUMBER_WIDTH - DURATION_WIDTH - MARGIN * 2.0, 120.0)
+    Columns { artist: room * 0.28, title: room * 0.42, album: room * 0.3 }
+}
+
+priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let play_label = if p.state == fyaudio.PLAYING { "Pause" } else { "Play" }
+    v.row("controls", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        ui.kit.button(mut v, "previous", "Previous", small, .Dark, .Previous)
+        ui.kit.button(mut v, "play", play_label, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .TogglePlay)
+        ui.kit.button(mut v, "stop", "Stop", small, .Dark, .Stop)
+        ui.kit.button(mut v, "next", "Next", small, .Dark, .Next)
+        v.space()
+        v.text("volume-label", "Volume", v.style(ui.Style { color: .Some(ui.Theme.dark().muted) }))
+        ui.kit.slider(mut v, "volume", "Volume", p.volume, ui.kit.SliderSpec { width: 120.0, step: 0.05 }, .Dark) { x => Msg.Volume(x) }
+    }
+    let duration = p.duration_ms()
+    let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
+    v.row("seek", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        let time = v.style(ui.Style { color: .Some(ui.Theme.dark().muted), text_align: .Some(.Center) })
+        v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
+        let spec = ui.kit.SliderSpec { width: std.num.max(width - 128.0, 80.0), step: 0.05, disabled: p.playing is .None }
+        ui.kit.slider(mut v, "seekbar", "Position", ratio, spec, .Dark) { x => Msg.Seek(x) }
+        v.text_box("duration", fycore.format_duration(duration), .Fixed { pt: 56.0 }, .Hug, time)
+    }
+}
+
+priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let theme = ui.Theme.dark()
+    let at = p.view.shown()
+    let c = columns(width)
+    let playing = if p.playing is .Some(t) { t.path.clone() } else { "" }
+    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let chosen = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.35)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let text = v.style(ui.Style { clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted) })
+    let heard = v.style(ui.Style { color: .Some(theme.accent), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    // The accent colour can't be read on a selected row, so weight alone marks the track there.
+    let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    v.list("tracks", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+        for i in at.first..at.end {
+            let t = p.list.rows[p.list.shown[i]].track
+            let is_playing = t.path == playing
+            let number = fycore.leading_number(t.track_number)
+            let is_chosen = p.selected == .Some(i)
+            let main = if !is_playing { text } else if is_chosen { heard_chosen } else { heard }
+            let row_style = if is_chosen { chosen } else { plain }
+            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
+                cell(mut v, "number", if number == 0 { "" } else { "$number" }, NUMBER_WIDTH, quiet)
+                cell(mut v, "title", t.display_title(), c.title, main)
+                cell(mut v, "artist", t.artist(), c.artist, main)
+                cell(mut v, "album", t.album, c.album, quiet)
+                cell(mut v, "length", fycore.format_duration(t.duration_ms), DURATION_WIDTH, quiet)
+            }
+            v.on_input { move e =>
+                match e.kind {
+                    .Down { button, clicks } if button is .Left => {
+                        if clicks == 2 { ui.Reply.Send(Msg.PlayAt(i)) } else { ui.Reply.Send(Msg.Select(i)) }
+                    }
+                    _ => .Pass
+                }
+            }
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => ui.Reply.Send(Msg.Scroll(dy))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn draw_header(mut v: ui.View<Msg>, width: f32) {
+    let c = columns(width)
+    let head = v.style(ui.Style { color: .Some(ui.Theme.dark().subtle) })
+    v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+        cell(mut v, "number", "#", NUMBER_WIDTH, head)
+        cell(mut v, "title", "Title", c.title, head)
+        cell(mut v, "artist", "Artist", c.artist, head)
+        cell(mut v, "album", "Album", c.album, head)
+        cell(mut v, "length", "Length", DURATION_WIDTH, head)
+    }
+}
+
+/// What the bottom of the window says.
+pub fn Player.status(p: Player) -> str {
+    if !p.message.is_empty() { return p.message.clone() }
+    let count = p.list.rows.len()
+    let tracks = if count == 1 { "1 track" } else { "$count tracks" }
+    if p.scanning { return "$tracks, looking for more…" }
+    if p.playing is .Some(t) { return "${t.artist()} – ${t.display_title()}   ·   ${t.sample_rate} Hz, ${t.bitrate} kbps   ·   $tracks" }
+    tracks
+}
+
+priv fn field_spec(mut v: ui.View<Msg>) -> ui.FieldSpec {
+    let theme = ui.Theme.dark()
+    let style = v.style(ui.Style {
+        bg: .Some(theme.surface)
+        border: .Some(theme.subtle.with_alpha(0.5))
+        border_w: 1.0
+        radius: 5.0
+        pad: ui.Insets.xy(8.0, 0.0)
+    })
+    ui.FieldSpec { h: .Fixed { pt: 28.0 }, style }
+}
+
+pub fn draw(p: Player, mut v: ui.View<Msg>) {
+    let width = v.width() - MARGIN * 2.0
+    let theme = ui.Theme.dark()
+    v.key(.Enter, ui.Mods {}, .PlaySelected)
+    v.key(.Down, ui.Mods {}, .MoveSelection(1))
+    v.key(.Up, ui.Mods {}, .MoveSelection(-1))
+    v.key(.PageDown, ui.Mods {}, .MoveSelection(15))
+    v.key(.PageUp, ui.Mods {}, .MoveSelection(-15))
+    v.key(.Char { ch: 'p' }, ui.Mods { cmd: true }, .TogglePlay)
+    let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
+    v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
+        draw_controls(p, mut v, width)
+        let field = field_spec(mut v)
+        v.field("search", "Search", p.list.search, field) { move text => Msg.Search(text) }
+        if p.list.rows.is_empty() && !p.scanning {
+            v.text("hint", "Add the folder your music is in:", v.style(ui.Style { color: .Some(theme.muted) }))
+            v.row("folder-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                v.field("folder", "Folder", p.folder, field) { move text => Msg.Folder(text) }
+                ui.kit.button(mut v, "add", "Add folder", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .AddFolder)
+            }
+            v.spacer("rest", .Fill, .Fill)
+        } else {
+            draw_header(mut v, width)
+            draw_rows(p, mut v, width)
+        }
+        v.text("status", p.status(), v.style(ui.Style { color: .Some(theme.muted) }))
+    }
+}

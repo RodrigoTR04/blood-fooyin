@@ -1,0 +1,132 @@
+/// Dates as they're written in scripts and tags: `YYYY[-MM[-DD[ HH[:mm[:ss]]]]]`, in local time.
+namespace fycore.date
+
+@derive(Copy, Eq)
+pub enum Precision { Year, Month, Day, Hour, Minute, Second }
+
+@derive(Copy)
+pub struct Parsed {
+    pub date: std.time.Date
+    /// Seconds since midnight.
+    pub seconds: i64
+    pub precision: Precision
+}
+
+/// A span of time in milliseconds since the epoch. `end` isn't part of it.
+@derive(Copy, Eq)
+pub struct Range {
+    pub start: i64
+    pub end: i64
+}
+
+priv fn digits(s: str, from: u64, count: u64) -> Option<i64> {
+    let n: i64 = 0
+    for i in from..from + count {
+        let c = s.byte(i)
+        if c < '0' || c > '9' { return .None }
+        n = n * 10 + (c - '0').to_i64()
+    }
+    .Some(n)
+}
+
+priv fn precision_of(len: u64) -> Option<Precision> {
+    match len {
+        4 => .Some(.Year)
+        7 => .Some(.Month)
+        10 => .Some(.Day)
+        13 => .Some(.Hour)
+        16 => .Some(.Minute)
+        19 => .Some(.Second)
+        _ => .None
+    }
+}
+
+pub fn civil(year: i64, month: i64, day: i64) -> Option<std.time.Date> {
+    // There's no year 0.
+    if year == 0 || month < 1 || month > 12 || day < 1 || day > 31 { return .None }
+    (try std.time.date(year.to_i32(), std.time.Month(month.to_u8()), std.time.Day(day.to_u8()))).ok()
+}
+
+pub fn parse(s: str) -> Option<Parsed> {
+    let len = s.len()
+    let precision = precision_of(len)?
+    if len >= 7 && s.byte(4) != '-' { return .None }
+    if len >= 10 && s.byte(7) != '-' { return .None }
+    if len >= 13 && s.byte(10) != ' ' { return .None }
+    if len >= 16 && s.byte(13) != ':' { return .None }
+    if len >= 19 && s.byte(16) != ':' { return .None }
+
+    let year = digits(s, 0, 4)?
+    let month = if len >= 7 { digits(s, 5, 2)? } else { 1 }
+    let day = if len >= 10 { digits(s, 8, 2)? } else { 1 }
+    let hour = if len >= 13 { digits(s, 11, 2)? } else { 0 }
+    let minute = if len >= 16 { digits(s, 14, 2)? } else { 0 }
+    let second = if len >= 19 { digits(s, 17, 2)? } else { 0 }
+    if hour > 23 || minute > 59 || second > 59 { return .None }
+    let date = civil(year, month, day)?
+    .Some(Parsed { date, seconds: hour * 3600 + minute * 60 + second, precision })
+}
+
+/// The clock covers the years 1677 to 2262. A later moment has the offset of the same day in a year near the end of
+/// that range which starts on the same weekday and is as long, since daylight saving follows weekdays.
+priv fn within_clock(at: i64) -> i64 {
+    let limit: i64 = 9_000_000_000
+    if at <= limit { return std.num.max(at, -limit) }
+    let year = std.time.civil_from_days(at / 86400).year
+    let Some(first) = civil(year.to_i64(), 1, 1) else { return limit }
+    for y in 2201..2229 {
+        let Some(other) = civil(y.to_i64(), 1, 1) else { continue }
+        if std.time.is_leap(year) == std.time.is_leap(other.year) && std.time.weekday(first) == std.time.weekday(other) {
+            return at - (std.time.days_from_civil(first) - std.time.days_from_civil(other)) * 86400
+        }
+    }
+    limit
+}
+
+/// Seconds east of UTC at `at`, in seconds since the epoch.
+priv fn offset_at(at: i64) -> Option<i64> needs { std.sys.Clock } {
+    let secs = within_clock(at)
+    (try std.sys.Clock.zone_offset(std.time.Timestamp { ns: secs * 1_000_000_000 })).ok()
+}
+
+/// The moment local clocks show `date` plus `seconds`. A time that clocks skip is read with the offset from before
+/// they changed, and one that happens twice is its first occurrence.
+pub fn local_ms(date: std.time.Date, seconds: i64) -> Option<i64> needs { std.sys.Clock } {
+    let wall = std.time.days_from_civil(date) * 86400 + seconds
+    let before = offset_at(wall - 86400)?
+    let after = offset_at(wall + 86400)?
+    if before != after && offset_at(wall - before)? != before && offset_at(wall - after)? == after {
+        return .Some((wall - after) * 1000)
+    }
+    .Some((wall - before) * 1000)
+}
+
+pub fn Parsed.to_ms(p: Parsed) -> Option<i64> needs { std.sys.Clock } { local_ms(p.date, p.seconds) }
+
+/// Everything `s` covers: `2024` is the whole year and `2024-03-09 08` is an hour.
+pub fn range(s: str) -> Option<Range> needs { std.sys.Clock } {
+    let p = parse(s)?
+    let start = p.to_ms()?
+    let end = match p.precision {
+        .Year => local_ms(std.time.add_months(p.date, 12), p.seconds)?
+        .Month => local_ms(std.time.add_months(p.date, 1), p.seconds)?
+        .Day => local_ms(std.time.add_days(p.date, 1), p.seconds)?
+        .Hour => start + 3_600_000
+        .Minute => start + 60_000
+        .Second => start + 1000
+    }
+    .Some(Range { start, end })
+}
+
+pub fn now_ms() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1_000_000 }
+
+/// `now` moved by whole days and months on the local calendar, keeping the time of day.
+pub fn shift(now: i64, months: i64, days: i64) -> Option<i64> needs { std.sys.Clock } {
+    let local = now + offset_at(now / 1000)? * 1000
+    let day = local / 86_400_000
+    let in_day = local - day * 86_400_000
+    let date = std.time.add_months_checked(std.time.civil_from_days(day), months)?
+    let moved = std.time.add_days_checked(date, days)?
+    let ms = local_ms(moved, in_day / 1000)?
+    .Some(ms + in_day % 1000)
+}

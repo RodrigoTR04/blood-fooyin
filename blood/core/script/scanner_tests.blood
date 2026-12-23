@@ -1,0 +1,47 @@
+namespace fycore.script
+
+/// Writes tokens as `Kind(text)`, separated by spaces.
+priv fn dump(input: str, mode: WhitespaceMode) -> str {
+    let s = Scanner.new(input.clone(), mode)
+    let out: str = ""
+    while true {
+        let t = s.next()
+        if t.kind is .Eos { break }
+        if !out.is_empty() { out.push(" ") }
+        out.push("${t.kind}(${s.text(t)})")
+    }
+    out.replace("TokenKind.", "")
+}
+
+test "scanner splits variables, functions and text" {
+    assert dump("%title%", .IgnoreLayout) == "Var(%) Literal(title) Var(%)"
+    assert dump("$$num(1,2)", .IgnoreLayout) == "Func($$) Literal(num) LeftParen(() Literal(1) Comma(,) Literal(2) RightParen())"
+}
+
+test "scanner joins text around keyword letters" {
+    assert dump("I am A Test", .IgnoreLayout) == "Literal(I am A Test)"
+    assert dump("ANDROID", .IgnoreAll) == "Literal(ANDROID)"
+}
+
+test "scanner reads keywords and plurals" {
+    assert dump("DAY DAYS WEEKS", .IgnoreAll) == "Day(DAY) Day(DAYS) Week(WEEKS)"
+    assert dump("HAS ANY", .IgnoreAll) == "Contains(HAS) Any(ANY)"
+}
+
+test "scanner treats capitals outside ASCII as part of a word" {
+    assert dump("ANDÉ", .IgnoreAll) == "Literal(ANDÉ)"
+    assert dump("ANDé", .IgnoreAll) == "And(AND) Literal(é)"
+}
+
+test "scanner only reads comments at the start of a line" {
+    assert dump("a\n// note\nb", .IgnoreLayout) == "Literal(a) Comment(// note) Literal(b)"
+    assert dump("a // b", .IgnoreLayout) == "Literal(a ) Slash(/) Slash(/) Literal( b)"
+    assert dump("\"// q\"", .IgnoreLayout) == "Quote(\") Slash(/) Slash(/) Literal( q) Quote(\")"
+}
+
+test "scanner peeks without moving" {
+    let s = Scanner.new("%a%", .IgnoreLayout)
+    assert s.peek(2).kind == TokenKind.Literal
+    assert s.next().kind == TokenKind.Var
+    assert s.peek(3).kind == TokenKind.Eos
+}

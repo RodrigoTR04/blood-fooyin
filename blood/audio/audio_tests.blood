@@ -1,0 +1,78 @@
+namespace fyaudio
+
+priv const DATA: str = "../tests/data/audio"
+
+priv fn count_frames(name: str) -> u64 needs { Sndfile } {
+    let .Some(d) = Decoder.open("$DATA/$name") else { return 0 }
+    let buf: Vec<f32> = []
+    for _ in 0..4096 { buf.push(0.0) }
+    let total: u64 = 0
+    while true {
+        let n = d.read(mut buf.items.slice_mut(0, 4096))
+        if n == 0 { break }
+        total += n
+    }
+    d.close()
+    total
+}
+
+test "decoder reads every frame of each format" {
+    provide { Sndfile } {
+        let flac = count_frames("audiotest.flac")
+        assert flac > 0
+        assert count_frames("audiotest.wav") == flac
+        assert count_frames("audiotest.aiff") == flac
+        assert count_frames("audiotest.mp3") > 0
+        assert count_frames("audiotest.ogg") > 0
+        assert count_frames("audiotest.opus") > 0
+    }
+}
+
+test "decoder refuses files that aren't audio" {
+    provide { Sndfile } { assert count_frames("missing.flac") == 0 }
+}
+
+test "tags are read from each format" {
+    provide { TagLib, std.Unsafe } {
+        for ext in ["flac", "mp3", "ogg", "opus", "m4a", "wav", "aiff"] {
+            let t = read_tags("$DATA/audiotest.$ext")
+            assert t.title.ends_with(" Test")
+            assert t.artist() == "Fooyin"
+            assert t.sample_rate > 0
+        }
+    }
+}
+
+/// Waits up to five seconds for `serial` to be the track that finished last.
+priv fn wait_for_end(st: Status, serial: u64) -> bool needs { std.sys.Clock } {
+    for _ in 0..500 {
+        if st.ended.load(.Acquire) == serial { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    false
+}
+
+test "engine plays into the queued track and reports the end" {
+    provide { Sndfile, Pulse, std.sys.Clock.Live, std.tasks.PoolTasks } {
+        // Machines without a sound server can't run this.
+        let Some(probe) = Output.open(44100, 2) else { return }
+        probe.close()
+        let st = Status.new()
+        st.volume.store(0, .Release)
+        let commands = std.sync.Channel.new<Command>(0)
+        let finished = scope {
+            let engine = fork { run(commands, st) }
+            let _ = commands.send(.Load { path: "$DATA/audiotest.flac", serial: 1 })
+            let _ = commands.send(.Seek { ms: 1700 })
+            let _ = commands.send(.Queue { path: "$DATA/audiotest.mp3", serial: 2 })
+            let ok = wait_for_end(st, 2)
+            let _ = commands.send(.Load { path: "missing.flac", serial: 3 })
+            let _ = commands.send(.Quit)
+            engine.join_ok()
+            ok
+        }
+        std.sync.Channel.release(move commands)
+        assert finished
+        assert st.failed.load(.Acquire) == 3
+    }
+}

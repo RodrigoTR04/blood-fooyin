@@ -1,0 +1,71 @@
+/// The tree a script or query is parsed into.
+namespace fycore.script
+
+@derive(Copy, Eq, Show)
+pub enum ExprKind {
+    Null
+    Literal
+    Variable
+    VariableList
+    VariableRaw
+    Date
+    Function
+    FunctionArg
+    Conditional
+    Not
+    Group
+    And
+    Or
+    XOr
+    Equals
+    Contains
+    Greater
+    GreaterEqual
+    Less
+    LessEqual
+    SortAscending
+    SortDescending
+    All
+    QuotedLiteral
+    Missing
+    Present
+    Before
+    After
+    Since
+    During
+    Limit
+    StartsWith
+    EndsWith
+    In
+    ContainsAny
+    ContainsWord
+    Between
+}
+
+pub struct Expr {
+    pub kind: ExprKind = .Null
+    /// A literal's text, a variable or function's name, or a date in milliseconds since the epoch.
+    pub text: str = ""
+    pub args: Vec<Expr> = []
+    /// Date comparisons work out their operands while parsing, so these keep what was written.
+    pub operand: str = ""
+    pub end_operand: str = ""
+}
+
+/// Whether `kind` carries its value in `text` and not in `args`.
+pub fn ExprKind.has_text(kind: ExprKind) -> bool {
+    match kind {
+        .Null | .Literal | .QuotedLiteral | .Variable | .VariableList | .VariableRaw | .Date => true
+        .SortAscending | .SortDescending | .All | .Limit => true
+        _ => false
+    }
+}
+
+/// Whether `kind` only has a meaning in library queries.
+pub fn ExprKind.is_query(kind: ExprKind) -> bool {
+    match kind {
+        .Null | .Literal | .Variable | .VariableList | .VariableRaw => false
+        .Function | .FunctionArg | .Conditional | .QuotedLiteral => false
+        _ => true
+    }
+}

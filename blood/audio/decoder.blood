@@ -1,0 +1,56 @@
+namespace fyaudio
+
+@repr(C) @derive(Copy)
+pub struct SfInfo {
+    pub frames: i64 = 0
+    pub rate: i32 = 0
+    pub channels: i32 = 0
+    pub format: i32 = 0
+    pub sections: i32 = 0
+    pub seekable: i32 = 0
+}
+
+pub shareable extern service Sndfile {
+    fn open(path: std.ffi.CStr, mode: i32, mut info: SfInfo) -> u64 = "sf_open";
+    fn read(file: u64, @ptr mut out: [f32], frames: i64) -> i64 = "sf_readf_float";
+    fn seek(file: u64, frames: i64, whence: i32) -> i64 = "sf_seek";
+    fn close(file: u64) -> i32 = "sf_close";
+}
+
+priv const SFM_READ: i32 = 0x10
+
+/// An open audio file, read as interleaved 32-bit floats. Whoever opened it calls `close`, once.
+@derive(Copy)
+pub struct Decoder {
+    priv file: u64
+    pub rate: u64
+    pub channels: u64
+    pub frames: u64
+}
+
+/// `.None` if the file can't be opened or isn't a format libsndfile reads.
+pub fn Decoder.open(path: str) -> Option<Decoder> needs { Sndfile } {
+    let info = SfInfo {}
+    let file = provide { std.mem.Arena } {
+        try { Sndfile.open(std.ffi.CStr.from_str(path)?, SFM_READ, mut info) } catch { std.Malformed { .. } => 0 }
+    }
+    if file == 0 { return .None }
+    if info.rate <= 0 || info.channels <= 0 {
+        Sndfile.close(file)
+        return .None
+    }
+    .Some(Decoder { file, rate: info.rate.to_u64(), channels: info.channels.to_u64(), frames: std.num.max(info.frames, 0).to_u64() })
+}
+
+/// Fills `out` with whole frames and returns how many were read, which is 0 at the end.
+pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Sndfile } {
+    let frames = out.len() / d.channels
+    std.num.max(Sndfile.read(d.file, mut out, frames.to_i64()), 0).to_u64()
+}
+
+/// Moves to `frame` and returns the frame it's now at.
+pub fn Decoder.seek(d: Decoder, frame: u64) -> u64 needs { Sndfile } {
+    std.num.max(Sndfile.seek(d.file, std.num.min(frame, d.frames).to_i64(), 0), 0).to_u64()
+}
+
+pub fn Decoder.close(d: Decoder) needs { Sndfile } { let _ = Sndfile.close(d.file) }

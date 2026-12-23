@@ -1,0 +1,50 @@
+# Porting fooyin to Blood
+
+The C++ in `src/` stays the reference until the Blood version of a module replaces it. A module counts as ported once
+its tests are ported and it gives the same results as the C++ code on generated input.
+
+The plan is a small working player first, then the remaining features and plugins.
+
+| Module | Status |
+| --- | --- |
+| Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
+| Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
+| Tags (`audio/tags.blood`) | Reads the common ones. Writing isn't ported |
+| Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
+| Window (`app/`) | Track list, transport, seek bar, volume and search |
+| Script evaluation, functions, variables | Not started, so the window's columns and sorting are fixed |
+| Playlists, queue, ratings, play history, statistics, artwork | Not started |
+| Layouts, themes, settings, plugins | Not started |
+
+## Building the player
+
+Needs the libsndfile, PulseAudio and TagLib development packages, and what Blood's `ui` package needs on Linux.
+
+```sh
+sh tools/fetch-wgpu.sh                      # once
+blood build fooyin.main -o fooyin           # or add --dev for a faster build
+./fooyin ~/Music                            # adds the folder; later starts remember it
+```
+
+`pkg/` holds Blood 0.0.19's `ui` packages without their tests, plus the library folder for wgpu. See "Building the
+interface" below for why.
+
+## Differences from the C++ version
+
+- An open quote after `<` in a function's arguments, as in `$if(<"x`, is a parse error. The C++ parser never returns.
+- `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
+- Functions added by plugins aren't recognised yet, only the built-in ones.
+- The library is in `~/.local/share/fooyin-blood/`, apart from the C++ version's, so neither can damage the other's.
+- M4A, WMA, APE and other formats libsndfile can't read are skipped. They need the FFmpeg decoder.
+- Search looks for words. It doesn't use the query syntax yet.
+
+## Comparing with the C++ version
+
+`parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
+`libfooyin_core`, and the scripts that generate inputs and compare the results.
+
+## Building the interface
+
+Blood's `ui` package can't be used as an external dependency on Linux here: Blood blocks the inline assembly it needs
+and headers from outside the package. It works as a workspace member with `allow_ffi: true` and `wgpu-native` 29 in its
+own `linux/` folder.

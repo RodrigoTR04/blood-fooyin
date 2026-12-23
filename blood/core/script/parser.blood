@@ -1,0 +1,546 @@
+/// Parses FooScript, which formats text, and queries, which search the library.
+namespace fycore.script
+
+pub struct ParseError {
+    /// Where the error is, in UTF-16 units.
+    pub position: u64
+    pub value: str
+    pub message: str
+}
+
+pub struct Script {
+    pub input: str = ""
+    pub exprs: Vec<Expr> = []
+    pub errors: Vec<ParseError> = []
+}
+
+pub fn Script.is_valid(s: Script) -> bool { s.errors.is_empty() && !s.exprs.is_empty() }
+
+priv struct Parser {
+    scanner: Scanner
+    current: Token
+    previous: Token
+    query: bool
+    errors: Vec<ParseError>
+}
+
+priv fn text_expr(kind: ExprKind, move text: str) -> Expr { Expr { kind, text } }
+priv fn list_expr(kind: ExprKind, move args: Vec<Expr>) -> Expr { Expr { kind, args } }
+
+/// Moves to the next token, passing over comments.
+priv fn step(mut p: Parser) {
+    p.previous = p.current
+    p.current = p.scanner.next()
+    while p.current.kind is .Comment { p.current = p.scanner.next() }
+}
+
+priv fn at(p: Parser, kind: TokenKind) -> bool { p.current.kind == kind }
+
+priv fn accept(mut p: Parser, kind: TokenKind) -> bool {
+    if !at(p, kind) { return false }
+    step(mut p)
+    true
+}
+
+priv fn error_at(mut p: Parser, token: Token, message: str) {
+    let value = p.scanner.text(token).clone()
+    let before: view str = p.scanner.input[0..token.start]
+    let position = fycore.text.utf16_len(before)
+    let place = if token.kind is .Eos { " at end of string" } else { ": '$value'" }
+    p.errors.push(ParseError { position, value, message: "[$position] Error$place ($message)" })
+}
+
+priv fn error_here(mut p: Parser, message: str) {
+    let token = p.current
+    error_at(mut p, token, message)
+}
+
+priv fn error_before(mut p: Parser, message: str) {
+    let token = p.previous
+    error_at(mut p, token, message)
+}
+
+priv fn expect(mut p: Parser, kind: TokenKind, message: str) {
+    if !accept(mut p, kind) { error_here(mut p, message) }
+}
+
+priv fn previous_text(p: Parser) -> str { p.scanner.text(p.previous).clone() }
+
+/// What was written from `start` up to the end of the last token read.
+priv fn written_from(p: Parser, start: u64) -> str {
+    if p.previous.end < start { return p.scanner.input[start..].clone() }
+    p.scanner.input[start..p.previous.end].clone()
+}
+
+/// A bare word on the left of an operator names a field, so `artist IS x` means `%artist% IS x`.
+priv fn as_field(move e: Expr) -> Expr {
+    if !(e.kind is .Literal) { return e }
+    text_expr(.Variable, fycore.text.upper(fycore.text.trimmed(e.text)))
+}
+
+priv fn push_some(mut args: Vec<Expr>, move e: Expr) {
+    if !(e.kind is .Null) { args.push(move e) }
+}
+
+priv fn literal(p: Parser) -> Expr {
+    let value = previous_text(p)
+    if p.query {
+        value = fycore.text.trimmed(value)
+        if value.is_empty() { return Expr {} }
+    }
+    text_expr(.Literal, value)
+}
+
+priv fn expression(mut p: Parser) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    match p.previous.kind {
+        .Var => variable(mut p)
+        .Func => function(mut p)
+        .Quote => quote(mut p)
+        .LeftSquare => conditional(mut p)
+        .Escape => {
+            step(mut p)
+            literal(p)
+        }
+        .LeftParen => if p.query { group(mut p) } else { literal(p) }
+        .Not => if p.query { not_operator(mut p, Expr {}) } else { literal(p) }
+        .All => if p.query { Expr { kind: .All } } else { literal(p) }
+        .Sort => if p.query { sort(mut p) } else { literal(p) }
+        .Limit => limit(mut p)
+        .Comment | .Eos => Expr {}
+        _ => literal(p)
+    }
+}
+
+priv fn quote(mut p: Parser) -> Expr {
+    let text: str = ""
+    while !at(p, .Quote) && !at(p, .Eos) {
+        if at(p, .Escape) {
+            step(mut p)
+            if at(p, .Quote) || at(p, .Escape) {
+                text.push(p.scanner.text(p.current))
+                step(mut p)
+            } else {
+                text.push(previous_text(p))
+            }
+            continue
+        }
+        step(mut p)
+        text.push(previous_text(p))
+    }
+    expect(mut p, .Quote, "Expected '' to close quote")
+    text_expr(.QuotedLiteral, text)
+}
+
+/// Joins the last token with everything before the next `close`.
+priv fn text_until(mut p: Parser, close: TokenKind) -> str {
+    let text = previous_text(p)
+    while !at(p, close) && !at(p, .Eos) {
+        step(mut p)
+        text.push(previous_text(p))
+    }
+    text
+}
+
+priv fn variable(mut p: Parser) -> Expr {
+    step(mut p)
+    let kind: ExprKind = .Variable
+    let name: str = ""
+    if p.previous.kind is .LeftAngle {
+        step(mut p)
+        kind = .VariableList
+        name = fycore.text.upper(text_until(mut p, .RightAngle))
+        expect(mut p, .RightAngle, "Expected '>' to close variable list")
+    } else {
+        name = text_until(mut p, .Var)
+        if p.query { name = fycore.text.trimmed(name) }
+        name = fycore.text.upper(name)
+    }
+    expect(mut p, .Var, "Expected '%' to close variable")
+    text_expr(kind, name)
+}
+
+priv fn function(mut p: Parser) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    if !(p.previous.kind is .Literal) { error_before(mut p, "Expected function name") }
+    let name = fycore.text.lower(previous_text(p))
+    if !is_builtin_function(name) { error_before(mut p, "Function not found") }
+    expect(mut p, .LeftParen, "Expected '(' after function name")
+
+    let args: Vec<Expr> = []
+    if !at(p, .RightParen) {
+        args.push(function_arg(mut p))
+        while accept(mut p, .Comma) { args.push(function_arg(mut p)) }
+    }
+    expect(mut p, .RightParen, "Expected ')' at end of function")
+    Expr { kind: .Function, text: name, args }
+}
+
+priv fn function_arg(mut p: Parser) -> Expr needs { std.sys.Clock } {
+    let parts: Vec<Expr> = []
+    while !at(p, .Comma) && !at(p, .RightParen) && !at(p, .Eos) {
+        // `<b>` in an argument is text for the formatter, so commas inside it don't end the argument.
+        if at(p, .Escape) && p.scanner.peek(1).kind is .LeftAngle {
+            parts.push(if closes_angle(p, 2) { angle_text(mut p) } else { escaped_angle(mut p) })
+        } else if at(p, .LeftAngle) && closes_angle(p, 1) {
+            parts.push(angle_text(mut p))
+        } else {
+            push_some(mut parts, expression(mut p))
+        }
+    }
+    list_expr(.FunctionArg, parts)
+}
+
+/// Whether there's a `>` before the argument ends, looking from `ahead` tokens on.
+priv fn closes_angle(p: Parser, ahead: u64) -> bool {
+    let in_quote = false
+    let delta = ahead
+    while true {
+        match p.scanner.peek(delta).kind {
+            .Eos => return false
+            .Quote => { in_quote = !in_quote }
+            .RightAngle => { if !in_quote { return true } }
+            .RightParen | .RightSquare => { if !in_quote { return false } }
+            _ => {}
+        }
+        delta += 1
+    }
+    false
+}
+
+priv fn escaped_angle(mut p: Parser) -> Expr {
+    let text: str = ""
+    if accept(mut p, .Escape) { text.push(previous_text(p)) }
+    if accept(mut p, .LeftAngle) { text.push(previous_text(p)) }
+    text_expr(.Literal, text)
+}
+
+priv fn angle_text(mut p: Parser) -> Expr {
+    let e = escaped_angle(mut p)
+    while !at(p, .RightAngle) && !at(p, .Eos) {
+        step(mut p)
+        e.text.push(previous_text(p))
+    }
+    if accept(mut p, .RightAngle) { e.text.push(previous_text(p)) }
+    e
+}
+
+priv fn conditional(mut p: Parser) -> Expr needs { std.sys.Clock } {
+    let args: Vec<Expr> = []
+    while !at(p, .RightSquare) && !at(p, .Eos) { push_some(mut args, expression(mut p)) }
+    expect(mut p, .RightSquare, "Expected ']' to close conditional")
+    list_expr(.Conditional, args)
+}
+
+/// An expression and every operator that follows it.
+priv fn operand_chain(mut p: Parser) -> Expr needs { std.sys.Clock } {
+    let e = expression(mut p)
+    while true {
+        let start = p.current.start
+        e = operator(mut p, move e)
+        if p.current.start == start { break }
+    }
+    e
+}
+
+priv fn group(mut p: Parser) -> Expr needs { std.sys.Clock } {
+    let args: Vec<Expr> = []
+    while !at(p, .RightParen) && !at(p, .Eos) { push_some(mut args, operand_chain(mut p)) }
+    let e = list_expr(.Group, args)
+    // Brackets around plain text are part of the text.
+    if e.args.len() == 1 && (e.args[0].kind is .Literal || e.args[0].kind is .QuotedLiteral) {
+        e = text_expr(e.args[0].kind, "(${e.args[0].text})")
+    }
+    expect(mut p, .RightParen, "Expected ')' to close group")
+    e
+}
+
+priv fn not_operator(mut p: Parser, move key: Expr) -> Expr needs { std.sys.Clock } {
+    let args: Vec<Expr> = []
+    if at(p, .Not) {
+        step(mut p)
+        let key_kind = key.kind
+        let e = operator(mut p, move key)
+        if e.kind != key_kind { push_some(mut args, move e) }
+    } else {
+        let grouped = at(p, .LeftParen)
+        let e = expression(mut p)
+        if !grouped { e = operator(mut p, move e) }
+        push_some(mut args, move e)
+    }
+    list_expr(.Not, args)
+}
+
+priv fn logical(mut p: Parser, move key: Expr, kind: ExprKind) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    let args: Vec<Expr> = []
+    args.push(move key)
+    if !at(p, .Eos) {
+        let e = expression(mut p)
+        push_some(mut args, operator(mut p, move e))
+    }
+    list_expr(kind, args)
+}
+
+/// Reads `key OP value`. `or_equal` is the operator to use when `=` follows, or `.Null` if it can't.
+priv fn relational(mut p: Parser, move key: Expr, kind: ExprKind, or_equal: ExprKind) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    let args: Vec<Expr> = []
+    args.push(as_field(move key))
+    let used = kind
+    if !(or_equal is .Null) && accept(mut p, .Equals) { used = or_equal }
+    if !at(p, .Eos) { push_some(mut args, expression(mut p)) }
+    list_expr(used, args)
+}
+
+priv fn boundary(mut p: Parser, move key: Expr, kind: ExprKind) -> Expr needs { std.sys.Clock } {
+    let word = p.scanner.text(p.current).clone()
+    step(mut p)
+    if !at(p, .With) {
+        error_here(mut p, "Expected ‘WITH’ after ‘$word’")
+        return Expr {}
+    }
+    relational(mut p, move key, kind, .Null)
+}
+
+priv fn contains(mut p: Parser, move key: Expr) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    if at(p, .Word) { return relational(mut p, move key, .ContainsWord, .Null) }
+    let args: Vec<Expr> = []
+    if accept(mut p, .Any) {
+        if at(p, .LeftParen) { return value_list(mut p, move key, .ContainsAny, "HAS ANY") }
+        args.push(as_field(move key))
+        args.push(literal(p))
+    } else {
+        args.push(as_field(move key))
+        if !at(p, .Eos) { push_some(mut args, expression(mut p)) }
+    }
+    list_expr(.Contains, args)
+}
+
+priv fn value_list(mut p: Parser, move key: Expr, kind: ExprKind, word: str) -> Expr needs { std.sys.Clock } {
+    if !accept(mut p, .LeftParen) {
+        error_here(mut p, "Expected ‘(’ after ‘$word’")
+        return Expr {}
+    }
+    let args: Vec<Expr> = []
+    args.push(as_field(move key))
+    while true {
+        if at(p, .Comma) || at(p, .RightParen) || at(p, .Eos) {
+            error_here(mut p, "Expected a value in ‘$word’ list")
+            break
+        }
+        let value = expression(mut p)
+        if value.kind is .Null {
+            error_before(mut p, "Expected a value in ‘$word’ list")
+            break
+        }
+        args.push(move value)
+        if !accept(mut p, .Comma) { break }
+    }
+    expect(mut p, .RightParen, "Expected ‘)’ at end of ‘$word’ list")
+    list_expr(kind, args)
+}
+
+priv fn presence(mut p: Parser, move key: Expr, kind: ExprKind) -> Expr {
+    step(mut p)
+    let args: Vec<Expr> = []
+    args.push(as_field(move key))
+    list_expr(kind, args)
+}
+
+priv fn date_expr(ms: i64) -> Expr { text_expr(.Date, "$ms") }
+
+priv fn date_compare(mut p: Parser, move key: Expr, kind: ExprKind) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    let args: Vec<Expr> = []
+    args.push(as_field(move key))
+    let start = p.current.start
+    if !at(p, .Eos) {
+        let e = expression(mut p)
+        if e.kind.has_text() && fycore.date.parse(e.text) is .Some(when) {
+            if when.to_ms() is .Some(ms) { args.push(date_expr(ms)) }
+        }
+    }
+    Expr { kind, args, operand: written_from(p, start) }
+}
+
+priv fn date_range(e: Expr) -> Option<fycore.date.Range> needs { std.sys.Clock } {
+    if !e.kind.has_text() { return .None }
+    fycore.date.range(e.text)
+}
+
+/// The number in `text`, if it's one a period can be counted with.
+priv fn period_count(text: str) -> Option<i64> {
+    let number = fycore.text.trimmed(text)
+    let from: u64 = if number.starts_with("+") { 1 } else { 0 }
+    let digits: view str = number[from..]
+    let n = (try std.text.parse_u64(digits)).ok()?
+    if n == 0 || n >= 2147483647 { return .None }
+    .Some(n.to_i64())
+}
+
+/// When `count` of the period named by `unit` ago was. Outer `.None` means `unit` isn't a period.
+priv fn periods_ago(unit: TokenKind, count: i64, now: i64) -> Option<Option<i64>> needs { std.sys.Clock } {
+    match unit {
+        .Year => .Some(fycore.date.shift(now, -12 * count, 0))
+        .Month => .Some(fycore.date.shift(now, -count, 0))
+        .Week => .Some(fycore.date.shift(now, 0, -7 * count))
+        .Day => .Some(fycore.date.shift(now, 0, -count))
+        .Hour => .Some(.Some(now - 3_600_000 * count))
+        .Minute => .Some(.Some(now - 60_000 * count))
+        .Second => .Some(.Some(now - 1000 * count))
+        _ => .None
+    }
+}
+
+priv fn during(mut p: Parser, move key: Expr) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    let args: Vec<Expr> = []
+    args.push(as_field(move key))
+    let start = p.current.start
+    if accept(mut p, .Last) {
+        let count: Option<i64> = .Some(1)
+        if at(p, .Literal) {
+            let e = expression(mut p)
+            if e.kind is .Null { return Expr {} }
+            count = period_count(e.text)
+        }
+        let now = fycore.date.now_ms()
+        if periods_ago(p.current.kind, count ?? 1, now) is .Some(from) {
+            step(mut p)
+            if count is .None { return Expr {} }
+            args.push(date_expr(from ?? 0))
+            args.push(date_expr(now))
+        }
+    } else if !at(p, .Eos) {
+        if date_range(expression(mut p)) is .Some(r) {
+            args.push(date_expr(r.start))
+            args.push(date_expr(r.end))
+        }
+    }
+    Expr { kind: .During, args, operand: written_from(p, start) }
+}
+
+priv struct Endpoint {
+    range: Option<fycore.date.Range>
+    written: str
+}
+
+priv fn endpoint(mut p: Parser) -> Endpoint needs { std.sys.Clock } {
+    let token = p.current
+    if !at(p, .Literal) && !at(p, .Quote) {
+        error_here(mut p, "Expected a date in ‘BETWEEN’ range")
+        return Endpoint { range: .None, written: "" }
+    }
+    let range = date_range(expression(mut p))
+    if range is .None { error_at(mut p, token, "Invalid date in ‘BETWEEN’ range") }
+    Endpoint { range, written: written_from(p, token.start) }
+}
+
+priv fn between(mut p: Parser, move key: Expr) -> Expr needs { std.sys.Clock } {
+    step(mut p)
+    let first = endpoint(mut p)
+    if !accept(mut p, .And) {
+        error_here(mut p, "Expected ‘AND’ between dates in ‘BETWEEN’ range")
+        return Expr {}
+    }
+    let last = endpoint(mut p)
+    let .Some(from) = first.range else { return Expr {} }
+    let .Some(to) = last.range else { return Expr {} }
+    if from.start >= to.end {
+        error_before(mut p, "The start date must not be after the end date in ‘BETWEEN’ range")
+        return Expr {}
+    }
+    let args: Vec<Expr> = []
+    args.push(as_field(move key))
+    args.push(date_expr(from.start))
+    args.push(date_expr(to.end))
+    Expr { kind: .Between, args, operand: first.written.clone(), end_operand: last.written.clone() }
+}
+
+priv fn sort(mut p: Parser) -> Expr {
+    let kind: ExprKind = .Null
+    if accept(mut p, .By) || accept(mut p, .Plus) {
+        kind = .SortAscending
+    } else if accept(mut p, .Minus) {
+        kind = .SortDescending
+    } else if accept(mut p, .Ascending) {
+        kind = .SortAscending
+        expect(mut p, .By, "Expected 'BY' after 'ASCENDING'")
+    } else if accept(mut p, .Descending) {
+        kind = .SortDescending
+        expect(mut p, .By, "Expected 'BY' after 'DESCENDING'")
+    }
+
+    let text: str = ""
+    let in_quote = false
+    let escaped = false
+    while !at(p, .Eos) && (in_quote || !at(p, .Limit)) {
+        if escaped {
+            escaped = false
+        } else if in_quote && at(p, .Escape) {
+            escaped = true
+        } else if at(p, .Quote) {
+            in_quote = !in_quote
+        }
+        step(mut p)
+        text.push(previous_text(p))
+    }
+    text_expr(kind, fycore.text.trimmed(text))
+}
+
+priv fn limit(mut p: Parser) -> Expr {
+    if at(p, .Eos) { return Expr { kind: .Limit } }
+    step(mut p)
+    text_expr(.Limit, previous_text(p))
+}
+
+/// Applies the operator at the current token to `key`, or returns `key` if there isn't one.
+priv fn operator(mut p: Parser, move key: Expr) -> Expr needs { std.sys.Clock } {
+    if !p.query { return key }
+    match p.current.kind {
+        .Contains => contains(mut p, move key)
+        .Starts => boundary(mut p, move key, .StartsWith)
+        .Ends => boundary(mut p, move key, .EndsWith)
+        .Equals => relational(mut p, move key, .Equals, .Null)
+        .In => {
+            step(mut p)
+            value_list(mut p, move key, .In, "IN")
+        }
+        .Not => not_operator(mut p, move key)
+        .And => logical(mut p, move key, .And)
+        .Or => logical(mut p, move key, .Or)
+        .XOr => logical(mut p, move key, .XOr)
+        .Missing => presence(mut p, move key, .Missing)
+        .Present => presence(mut p, move key, .Present)
+        .LeftAngle => relational(mut p, move key, .Less, .LessEqual)
+        .RightAngle => relational(mut p, move key, .Greater, .GreaterEqual)
+        .Before => date_compare(mut p, move key, .Before)
+        .After => date_compare(mut p, move key, .After)
+        .Since => date_compare(mut p, move key, .Since)
+        .During => during(mut p, move key)
+        .Between => between(mut p, move key)
+        _ => key
+    }
+}
+
+priv fn run(input: str, mode: WhitespaceMode, query: bool) -> Script needs { std.sys.Clock } {
+    if input.is_empty() { return Script {} }
+    let scanner = Scanner.new(input.clone(), mode)
+    let start = Token { kind: .Eos, start: 0, end: 0 }
+    let p = Parser { scanner, current: start, previous: start, query, errors: [] }
+    let exprs: Vec<Expr> = []
+    step(mut p)
+    while !at(p, .Eos) {
+        let e = if query { operand_chain(mut p) } else { expression(mut p) }
+        push_some(mut exprs, move e)
+    }
+    Script { input: input.clone(), exprs, errors: std.mem.take(mut p.errors) }
+}
+
+/// Parses text to format, such as `[%artist% - ]%title%`.
+pub fn parse(input: str, mode: WhitespaceMode) -> Script needs { std.sys.Clock } { run(input, mode, false) }
+
+/// Parses a search, such as `genre IS rock AND playcount > 5`.
+pub fn parse_query(input: str) -> Script needs { std.sys.Clock } { run(input, .IgnoreAll, true) }

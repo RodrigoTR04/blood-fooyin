@@ -1,0 +1,55 @@
+/// `parity WHAT FILE`: runs each record of FILE (separated by 0x1e) through the port and prints the result.
+/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script` or `query`.
+namespace parity
+
+priv fn put_tokens(mut out: std.bytes.Bytes, record: str, mode: fycore.script.WhitespaceMode) {
+    let s = fycore.script.Scanner.new(record.clone(), mode)
+    while true {
+        let t = s.next()
+        if t.kind is .Eos { break }
+        out.push_str("${t.kind}:${s.text(t)}\u{1f}")
+    }
+}
+
+priv fn put_expr(mut out: std.bytes.Bytes, e: fycore.script.Expr) {
+    out.push_str("${e.kind}\u{1f}${e.text}")
+    for arg in e.args {
+        out.push_str("(")
+        put_expr(mut out, arg)
+        out.push_str(")")
+    }
+    match e.kind {
+        .Before | .After | .Since | .During | .Between => out.push_str("\u{1d}${e.operand}\u{1d}${e.end_operand}")
+        _ => {}
+    }
+}
+
+priv fn put_script(mut out: std.bytes.Bytes, s: fycore.script.Script) {
+    for e in s.exprs {
+        put_expr(mut out, e)
+        out.push_str("\u{1c}")
+    }
+    for e in s.errors { out.push_str("E${e.position} ${e.value} ${e.message}\u{1c}") }
+}
+
+pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    if args.len() < 2 {
+        std.sys.Stdio.eprintln("usage: parity WHAT FILE")
+        return 2
+    }
+    let out = std.bytes.Bytes.new()
+    let input = std.sys.Fs.read_text(args[1])?
+    for record in input.split("\u{1e}") {
+        match args[0] {
+            "scan-preserve" => put_tokens(mut out, record, .Preserve)
+            "scan-layout" => put_tokens(mut out, record, .IgnoreLayout)
+            "scan-all" => put_tokens(mut out, record, .IgnoreAll)
+            "script" => put_script(mut out, fycore.script.parse(record, .IgnoreLayout))
+            _ => put_script(mut out, fycore.script.parse_query(record))
+        }
+        out.push_str("\u{1e}")
+    }
+    std.sys.Stdio.write_out(out)?
+    0
+}

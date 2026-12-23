@@ -1,0 +1,49 @@
+namespace fylibrary
+
+test "only playable files are music" {
+    assert is_music("A.FLAC")
+    assert is_music("b.opus")
+    assert !is_music("cover.jpg")
+    assert !is_music("flac")
+}
+
+/// Runs the library over `folder` and returns the titles found, then what a second start finds.
+priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Fs, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
+    let jobs = std.sync.Channel.new<str>(0)
+    let found = std.sync.Channel.new<Found>(0)
+    if folder is .Some(path) { let _ = jobs.send(path.clone()) }
+    // Items sent before the channel closes are still received.
+    let out: Vec<str> = []
+    scope {
+        let worker = fork { run(db, jobs, found) }
+        let finishes: u64 = if folder is .Some(_) { 2 } else { 1 }
+        while finishes > 0 {
+            let Some(event) = (try found.recv()).ok() else { break }
+            match event {
+                .Tracks { tracks } => { for t in tracks { out.push(t.display_title()) } }
+                .Finished { .. } => { finishes -= 1 }
+                .Failed { message } => { out.push(message.clone()); break }
+                _ => {}
+            }
+        }
+        jobs.close()
+        worker.join_ok()
+    }
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move found)
+    out.sort()
+    out
+}
+
+test "library finds music and remembers it" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        let db = std.path.join(dir.path(), "library.db")
+        let first = titles(db, .Some("../tests/data/audio"))
+        let second = titles(db, .None)
+        std.r#test.TempDir.close(move dir)?
+        assert first.len() == 6
+        assert first.contains("FLAC Test")
+        assert second == first
+    }
+}

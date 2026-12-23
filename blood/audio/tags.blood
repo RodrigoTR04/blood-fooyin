@@ -1,0 +1,80 @@
+namespace fyaudio
+
+pub shareable extern service TagLib {
+    fn open(path: std.ffi.CStr) -> u64 = "taglib_file_new";
+    fn is_valid(file: u64) -> i32 = "taglib_file_is_valid";
+    fn free(file: u64) = "taglib_file_free";
+    fn properties(file: u64, name: std.ffi.CStr) -> u64 = "taglib_property_get";
+    fn free_properties(values: u64) = "taglib_property_free";
+    fn audio(file: u64) -> u64 = "taglib_file_audioproperties";
+    fn length(audio: u64) -> i32 = "taglib_audioproperties_length";
+    fn bitrate(audio: u64) -> i32 = "taglib_audioproperties_bitrate";
+    fn sample_rate(audio: u64) -> i32 = "taglib_audioproperties_samplerate";
+    fn channels(audio: u64) -> i32 = "taglib_audioproperties_channels";
+}
+
+/// Copies the C string at `addr`.
+priv fn string_at(addr: u64) -> str needs { std.Unsafe } {
+    let p = std.ffi.Ptr.from_raw<u8>(addr)
+    let bytes: Vec<u8> = []
+    let i: u64 = 0
+    while true {
+        let c = p.read_at(i)
+        if c == 0 { break }
+        bytes.push(c)
+        i += 1
+    }
+    std.text.from_utf8_lossy(bytes)
+}
+
+/// Every value of the tag `name`.
+priv fn values(file: u64, name: std.ffi.CStr) -> Vec<str> needs { TagLib, std.Unsafe } {
+    let out: Vec<str> = []
+    let list = TagLib.properties(file, name)
+    if list == 0 { return out }
+    let p = std.ffi.Ptr.from_raw<u64>(list)
+    let i: u64 = 0
+    while true {
+        let addr = p.read_at(i)
+        if addr == 0 { break }
+        out.push(string_at(addr))
+        i += 1
+    }
+    TagLib.free_properties(list)
+    out
+}
+
+priv fn first(file: u64, name: std.ffi.CStr) -> str needs { TagLib, std.Unsafe } {
+    let all = values(file, name)
+    if all.is_empty() { "" } else { all[0].clone() }
+}
+
+priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsafe } {
+    let audio = TagLib.audio(file)
+    fycore.Track {
+        path: path.clone()
+        title: first(file, c"TITLE")
+        artists: values(file, c"ARTIST")
+        album: first(file, c"ALBUM")
+        album_artists: values(file, c"ALBUMARTIST")
+        genres: values(file, c"GENRE")
+        date: first(file, c"DATE")
+        track_number: first(file, c"TRACKNUMBER")
+        disc_number: first(file, c"DISCNUMBER")
+        duration_ms: if audio == 0 { 0 } else { std.num.max(TagLib.length(audio), 0).to_u64() * 1000 }
+        bitrate: if audio == 0 { 0 } else { std.num.max(TagLib.bitrate(audio), 0).to_u64() }
+        sample_rate: if audio == 0 { 0 } else { std.num.max(TagLib.sample_rate(audio), 0).to_u64() }
+        channels: if audio == 0 { 0 } else { std.num.max(TagLib.channels(audio), 0).to_u64() }
+    }
+}
+
+/// Reads a file's tags. A file TagLib can't read gives a track with only its path.
+pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe } {
+    let file = provide { std.mem.Arena } {
+        try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
+    }
+    if file == 0 { return fycore.Track { path: path.clone() } }
+    let track = if TagLib.is_valid(file) != 0 { read_open(file, path) } else { fycore.Track { path: path.clone() } }
+    TagLib.free(file)
+    track
+}

@@ -1,0 +1,71 @@
+namespace fycore.script
+
+/// Writes an expression as `Kind(text; args)`.
+priv fn show_expr(e: Expr) -> str {
+    let out = "${e.kind}".replace("ExprKind.", "")
+    if e.text.is_empty() && e.args.is_empty() { return out }
+    out.push("(")
+    out.push(e.text)
+    for i in 0..e.args.len() {
+        if i > 0 || !e.text.is_empty() { out.push("; ") }
+        out.push(show_expr(e.args[i]))
+    }
+    out.push(")")
+    out
+}
+
+priv fn show_script(s: Script) -> str {
+    let out: str = ""
+    for e in s.exprs {
+        if !out.is_empty() { out.push(" ") }
+        out.push(show_expr(e))
+    }
+    for e in s.errors { out.push(" !${e.message}") }
+    out
+}
+
+priv fn format_tree(input: str) -> str {
+    provide { std.sys.Clock.Fixed } { show_script(parse(input, .IgnoreLayout)) }
+}
+
+priv fn query_tree(input: str) -> str {
+    provide { std.sys.Clock.Fixed } { show_script(parse_query(input)) }
+}
+
+test "parser reads variables, functions and conditionals" {
+    assert format_tree("[%artist% - ]%title%") == "Conditional(Variable(ARTIST); Literal( ); Literal(-); Literal( )) Variable(TITLE)"
+    assert format_tree("%<artist>%") == "VariableList(ARTIST)"
+    assert format_tree("$$num(1,2)") == "Function(num; FunctionArg(Literal(1)); FunctionArg(Literal(2)))"
+}
+
+test "parser reads escapes and quotes" {
+    assert format_tree("a\\%b") == "Literal(a) Literal(%) Literal(b)"
+    assert format_tree("\"I %am% \\\"x\\\"\"") == "QuotedLiteral(I %am% \"x\")"
+    assert format_tree("\"\\d+\"") == "QuotedLiteral(\\d+)"
+}
+
+test "parser reports unknown functions and unclosed text" {
+    assert format_tree("$$nope(1)") == "Function(nope; FunctionArg(Literal(1))) ![1] Error: 'nope' (Function not found)"
+    assert format_tree("%title") == "Variable(TITLE) ![1] Error at end of string (Expected '%' to close variable)"
+}
+
+test "parser stops at the end of an argument with an open quote" {
+    assert !provide { std.sys.Clock.Fixed } { parse("$$if(<\"x", .IgnoreLayout) }.is_valid()
+}
+
+test "parser reads query operators" {
+    assert query_tree("artist IS Ed") == "Equals(Variable(ARTIST); Literal(Ed))"
+    assert query_tree("playcount >= 5") == "GreaterEqual(Variable(PLAYCOUNT); Literal(5))"
+    assert query_tree("genre IN (rock, pop)") == "In(Variable(GENRE); Literal(rock); Literal(pop))"
+    assert query_tree("a HAS b AND c MISSING") == "And(Contains(Variable(A); Literal(b)); Missing(Variable(C)))"
+}
+
+test "parser turns dates into moments" {
+    assert query_tree("lastplayed AFTER \"1970-01-02\"") == "After(Variable(LASTPLAYED); Date(86400000))"
+    assert query_tree("lastplayed DURING 1970") == "During(Variable(LASTPLAYED); Date(0); Date(31536000000))"
+    assert query_tree("added BETWEEN \"1970-01-01\" AND \"1970-01-02\"") == "Between(Variable(ADDED); Date(0); Date(172800000))"
+}
+
+test "names use full Unicode case rules" {
+    assert format_tree("%straße%") == "Variable(STRASSE)"
+}

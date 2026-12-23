@@ -1,0 +1,56 @@
+/// A piece of music in the library.
+namespace fycore
+
+pub struct Track {
+    pub path: str
+    pub title: str = ""
+    pub artists: Vec<str> = []
+    pub album: str = ""
+    pub album_artists: Vec<str> = []
+    pub genres: Vec<str> = []
+    pub date: str = ""
+    /// As tagged, so it can be `3` or `3/12`.
+    pub track_number: str = ""
+    pub disc_number: str = ""
+    pub duration_ms: u64 = 0
+    pub bitrate: u64 = 0
+    pub sample_rate: u64 = 0
+    pub channels: u64 = 0
+}
+
+/// The title, or the file's name if it isn't tagged.
+pub fn Track.display_title(t: Track) -> str {
+    if !t.title.is_empty() { return t.title.clone() }
+    let parts = t.path.split("/")
+    if parts.is_empty() { return t.path.clone() }
+    parts[parts.len() - 1].clone()
+}
+
+pub fn Track.artist(t: Track) -> str { std.text.join(t.artists, ", ") }
+
+/// Who the album is by, which falls back to the track's artists.
+pub fn Track.album_artist(t: Track) -> str {
+    if t.album_artists.is_empty() { t.artist() } else { std.text.join(t.album_artists, ", ") }
+}
+
+/// The number before any `/`, or 0.
+pub fn leading_number(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < '0' || c > '9' || n > 99_999_999 { break }
+        n = n * 10 + (c - '0').to_u64()
+    }
+    n
+}
+
+/// `3:07`, or `1:02:07` from an hour up.
+pub fn format_duration(ms: u64) -> str {
+    let secs = ms / 1000
+    let seconds = two_digits(secs % 60)
+    let minutes = secs / 60
+    if minutes < 60 { return "$minutes:$seconds" }
+    "${minutes / 60}:${two_digits(minutes % 60)}:$seconds"
+}
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }

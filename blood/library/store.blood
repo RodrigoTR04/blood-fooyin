@@ -1,0 +1,102 @@
+/// The library database. It's separate from the C++ version's until the port can read that one.
+namespace fylibrary
+
+/// An open library. Pass it to `close` when done.
+pub linear struct Store { priv db: bsqlite.Database }
+
+/// A track and when its file last changed, in nanoseconds since the epoch.
+pub struct Stored {
+    pub track: fycore.Track
+    pub modified: i64
+}
+
+/// Joins a tag's values in one column, as the C++ version does.
+priv const SEPARATOR: str = "\u{1f}"
+
+priv const COLUMNS: str = "FilePath, ModifiedDate, Title, Artists, Album, AlbumArtist, Genres, Date, TrackNumber, DiscNumber, Duration, BitRate, SampleRate, Channels"
+
+pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error, std.sys.IoError } {
+    if !std.sys.Fs.exists(path)? { std.sys.Fs.write(path, [])? }
+    let db = bsqlite.Database.open_rw(path)?
+    errdefer bsqlite.Database.close(move db)
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Libraries (Path TEXT PRIMARY KEY)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Tracks (FilePath TEXT PRIMARY KEY, ModifiedDate INTEGER, Title TEXT, Artists TEXT, Album TEXT, AlbumArtist TEXT, Genres TEXT, Date TEXT, TrackNumber TEXT, DiscNumber TEXT, Duration INTEGER, BitRate INTEGER, SampleRate INTEGER, Channels INTEGER)")?
+    Store { db }
+}
+
+pub fn Store.close(move s: Store) needs { std.sys.Fs } {
+    let Store { db } = move s
+    bsqlite.Database.close(move db)
+}
+
+priv fn text_at(rows: bsqlite.RowSet, row: u64, column: u64) -> str {
+    let Some(cell) = rows.cell(row, column) else { return "" }
+    cell.as_str() ?? ""
+}
+
+priv fn int_at(rows: bsqlite.RowSet, row: u64, column: u64) -> i64 {
+    let Some(cell) = rows.cell(row, column) else { return 0 }
+    cell.as_i64() ?? 0
+}
+
+priv fn split_values(s: str) -> Vec<str> { if s.is_empty() { [] } else { s.split(SEPARATOR) } }
+
+pub fn Store.folders(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT Path FROM Libraries ORDER BY Path")?
+    [text_at(rows, i, 0) for i in 0..rows.len()]
+}
+
+pub fn Store.add_folder(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO Libraries (Path) VALUES (?)", [bsqlite.OwnedVal.text(path)])?
+}
+
+pub fn Store.tracks(mut s: Store) -> Vec<Stored> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT $COLUMNS FROM Tracks")?
+    let out: Vec<Stored> = []
+    for i in 0..rows.len() {
+        let track = fycore.Track {
+            path: text_at(rows, i, 0)
+            title: text_at(rows, i, 2)
+            artists: split_values(text_at(rows, i, 3))
+            album: text_at(rows, i, 4)
+            album_artists: split_values(text_at(rows, i, 5))
+            genres: split_values(text_at(rows, i, 6))
+            date: text_at(rows, i, 7)
+            track_number: text_at(rows, i, 8)
+            disc_number: text_at(rows, i, 9)
+            duration_ms: int_at(rows, i, 10).to_u64()
+            bitrate: int_at(rows, i, 11).to_u64()
+            sample_rate: int_at(rows, i, 12).to_u64()
+            channels: int_at(rows, i, 13).to_u64()
+        }
+        out.push(Stored { track, modified: int_at(rows, i, 1) })
+    }
+    out
+}
+
+pub fn Store.save(mut s: Store, t: fycore.Track, modified: i64) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let values: Vec<bsqlite.OwnedVal> = [
+        bsqlite.OwnedVal.text(t.path)
+        bsqlite.OwnedVal.Int(modified)
+        bsqlite.OwnedVal.text(t.title)
+        bsqlite.OwnedVal.text(std.text.join(t.artists, SEPARATOR))
+        bsqlite.OwnedVal.text(t.album)
+        bsqlite.OwnedVal.text(std.text.join(t.album_artists, SEPARATOR))
+        bsqlite.OwnedVal.text(std.text.join(t.genres, SEPARATOR))
+        bsqlite.OwnedVal.text(t.date)
+        bsqlite.OwnedVal.text(t.track_number)
+        bsqlite.OwnedVal.text(t.disc_number)
+        bsqlite.OwnedVal.Int(t.duration_ms.to_i64())
+        bsqlite.OwnedVal.Int(t.bitrate.to_i64())
+        bsqlite.OwnedVal.Int(t.sample_rate.to_i64())
+        bsqlite.OwnedVal.Int(t.channels.to_i64())
+    ]
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO Tracks ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+}
+
+pub fn Store.remove(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("DELETE FROM Tracks WHERE FilePath = ?", [bsqlite.OwnedVal.text(path)])?
+}
+
+pub fn Store.begin(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("BEGIN")? }
+pub fn Store.commit(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("COMMIT")? }

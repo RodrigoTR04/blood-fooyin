@@ -1,0 +1,95 @@
+namespace fooyin
+
+@derive(Copy, Eq)
+priv enum Win { Main }
+
+priv const WIDTH: f32 = 980.0
+priv const HEIGHT: f32 = 640.0
+
+/// Where the library is kept.
+priv fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let home = std.sys.Env.var("HOME") ?? "/tmp"
+    let data = std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"
+    let dir = "$data/fooyin-blood"
+    std.sys.Fs.make_dir_all(dir)?
+    "$dir/library.db"
+}
+
+priv fn hear(st: fyaudio.Status) -> Heard {
+    Heard {
+        state: st.state.load(.Acquire)
+        serial: st.serial.load(.Acquire)
+        position_ms: st.position_ms.load(.Acquire)
+        ended: st.ended.load(.Acquire)
+        failed: st.failed.load(.Acquire)
+    }
+}
+
+/// Runs the window until it's closed.
+priv fn show(
+    commands: std.sync.Channel<fyaudio.Command>,
+    st: fyaudio.Status,
+    jobs: std.sync.Channel<str>,
+    found: std.sync.Channel<fylibrary.Found>,
+) needs { ui.WindowHost } {
+    let p = Player.new()
+    let r = ui.app.Runner.open<Win, Msg>()
+    defer r.close()
+    while r.next(
+        mut p,
+        { _, mut sh =>
+            sh.window(.Main, "fooyin", WIDTH, HEIGHT)
+            sh.every("tick", std.time.millis(100), .Tick)
+        },
+        { _, p, mut v => draw(p, mut v) },
+        { mut p, move msg, mut _cmds =>
+            let out: Vec<fyaudio.Command> = []
+            if msg is .Tick {
+                while found.try_recv() is .Ok(event) { p.library(event, mut out) }
+                p.heard(hear(st), mut out)
+            }
+            if p.update(msg, mut out) is .Some(folder) { let _ = jobs.send(folder) }
+            st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
+            for c in move out { let _ = commands.send(c) }
+        },
+    ) {
+        let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
+        p.resize_list(list_space(height))
+    }
+}
+
+/// `fooyin [FOLDER...]` adds each folder to the library and opens the player.
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide {
+        std.sys.Host,
+        std.tasks.PoolTasks,
+        std.Unsafe,
+        ui.WindowHost,
+        fyaudio.Sndfile,
+        fyaudio.Pulse,
+        fyaudio.TagLib,
+    } {
+        let db = database_path()?
+        let commands = std.sync.Channel.new<fyaudio.Command>(0)
+        let jobs = std.sync.Channel.new<str>(0)
+        let found = std.sync.Channel.new<fylibrary.Found>(0)
+        let st = fyaudio.Status.new()
+        for arg in std.os.args() {
+            let folder = (try std.sys.Fs.resolve(arg)).ok()
+            if folder is .Some(path) { let _ = jobs.send(path) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
+        }
+        scope {
+            let engine = fork { fyaudio.run(commands, st) }
+            let library = fork { fylibrary.run(db, jobs, found) }
+            show(commands, st, jobs, found)
+            let _ = commands.send(.Quit)
+            jobs.close()
+            engine.join_ok()
+            library.join_ok()
+        }
+        std.sync.Channel.release(move commands)
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move found)
+    }
+    0
+}

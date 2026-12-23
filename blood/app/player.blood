@@ -1,0 +1,279 @@
+/// The player's state, and what each thing the user or another thread does changes in it.
+namespace fooyin
+
+pub const ROW_HEIGHT: f32 = 26.0
+
+pub enum Msg {
+    /// Sent several times a second to follow the other threads.
+    Tick
+    TogglePlay
+    Stop
+    Next
+    Previous
+    Seek(f32)
+    Volume(f32)
+    Search(str)
+    Select(u64)
+    PlayAt(u64)
+    PlaySelected
+    MoveSelection(i64)
+    Scroll(f32)
+    Folder(str)
+    AddFolder
+}
+
+/// What's known about the engine at one moment.
+@derive(Copy)
+pub struct Heard {
+    pub state: u32
+    pub serial: u64
+    pub position_ms: u64
+    pub ended: u64
+    pub failed: u64
+}
+
+priv struct Play {
+    serial: u64
+    path: str
+}
+
+pub struct Player {
+    pub list: TrackList = TrackList {}
+    pub view: ui.VList
+    pub selected: Option<u64> = .None
+    pub playing: Option<fycore.Track> = .None
+    pub state: u32 = fyaudio.STOPPED
+    pub position_ms: u64 = 0
+    /// Where the user has dragged the seek bar, until the engine is told.
+    pub seeking: Option<u64> = .None
+    pub volume: f32 = 1.0
+    pub folder: str = ""
+    pub folders: u64 = 0
+    pub scanning: bool = true
+    pub message: str = ""
+    priv current: Play = Play { serial: 0, path: "" }
+    priv queued: Option<Play> = .None
+    priv last_serial: u64 = 0
+    priv last_ended: u64 = 0
+    priv last_failed: u64 = 0
+}
+
+priv fn rows_view(count: u64, height: f32) -> ui.VList {
+    let units = ui.engine.height_units(ROW_HEIGHT)
+    let heights: Vec<i64> = [units for _ in 0..count]
+    let heads: Vec<bool> = [false for _ in 0..count]
+    ui.VList.from(count, 0, heights, heads, height, ROW_HEIGHT * 4.0)
+}
+
+pub fn Player.new() -> Player { Player { view: rows_view(0, 0.0) } }
+
+/// Fits the list to `height` points, keeping its place.
+pub fn Player.resize_list(mut p: Player, height: f32) {
+    let offset = p.view.offset()
+    p.view = rows_view(p.list.shown.len(), height)
+    let _ = p.view.scroll_to(offset)
+}
+
+priv fn list_height(p: Player) -> f32 { ui.engine.points(p.view.view) }
+
+/// Rebuilds the list after its rows change, and keeps the same track selected.
+priv fn rows_changed(mut p: Player, selected: Option<str>) {
+    p.selected = if selected is .Some(path) { p.list.position(path) } else { .None }
+    let height = list_height(p)
+    p.resize_list(height)
+}
+
+priv fn selected_path(p: Player) -> Option<str> {
+    let at = p.selected?
+    p.list.path_at(at)
+}
+
+priv fn next_serial(mut p: Player) -> u64 {
+    p.last_serial += 1
+    p.last_serial
+}
+
+/// Tells the engine what follows the current track, so it can start it without a gap.
+priv fn queue_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    if p.current.path.is_empty() { return }
+    if p.list.after(p.current.path) is .Some(path) {
+        if p.queued is .Some(q) { if q.path == path { return } }
+        let serial = next_serial(mut p)
+        p.queued = .Some(Play { serial, path: path.clone() })
+        out.push(.Queue { path, serial })
+    } else if !(p.queued is .None) {
+        p.queued = .None
+        out.push(.ClearQueue)
+    }
+}
+
+priv fn play(mut p: Player, path: str, mut out: Vec<fyaudio.Command>) {
+    let serial = next_serial(mut p)
+    p.current = Play { serial, path: path.clone() }
+    p.queued = .None
+    p.playing = p.list.find(path)
+    p.state = fyaudio.PLAYING
+    p.position_ms = 0
+    p.seeking = .None
+    out.push(.Load { path: path.clone(), serial })
+    queue_next(mut p, mut out)
+}
+
+priv fn stopped(mut p: Player) {
+    p.current = Play { serial: 0, path: "" }
+    p.queued = .None
+    p.playing = .None
+    p.state = fyaudio.STOPPED
+    p.position_ms = 0
+    p.seeking = .None
+}
+
+pub fn Player.duration_ms(p: Player) -> u64 { if p.playing is .Some(t) { t.duration_ms } else { 0 } }
+
+/// Catches up with the engine.
+pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
+    if h.failed != p.last_failed {
+        p.last_failed = h.failed
+        let skip = h.failed == p.current.serial
+        let path = if skip { p.current.path.clone() } else if p.queued is .Some(q) { q.path.clone() } else { "" }
+        p.message = "Can't play $path"
+        if skip {
+            // Goes on to the next track, as reaching the end would.
+            if p.list.after(path) is .Some(next) { play(mut p, next, mut out) } else { stopped(mut p) }
+            return
+        }
+    }
+    let queued_serial = if p.queued is .Some(q) { q.serial } else { 0 }
+    if queued_serial != 0 && h.serial == queued_serial {
+        // The engine moved on to the queued track by itself.
+        if std.mem.take(mut p.queued) is .Some(q) { p.current = Play { serial: q.serial, path: q.path.clone() } }
+        p.playing = p.list.find(p.current.path)
+        p.seeking = .None
+        queue_next(mut p, mut out)
+    }
+    if h.ended != p.last_ended {
+        p.last_ended = h.ended
+        if h.ended == p.current.serial { stopped(mut p) }
+    }
+    if p.current.serial != 0 && h.serial == p.current.serial {
+        p.state = h.state
+        p.position_ms = h.position_ms
+    }
+    if p.seeking is .Some(ms) {
+        p.seeking = .None
+        p.position_ms = ms
+        out.push(.Seek { ms })
+    }
+}
+
+pub fn Player.library(mut p: Player, found: fylibrary.Found, mut out: Vec<fyaudio.Command>) {
+    let selected = selected_path(p)
+    match found {
+        .Tracks { tracks } => {
+            p.list.add(tracks)
+            rows_changed(mut p, selected)
+            queue_next(mut p, mut out)
+        }
+        .Removed { paths } => {
+            p.list.remove(paths)
+            rows_changed(mut p, selected)
+            queue_next(mut p, mut out)
+        }
+        .Finished { folders } => {
+            p.folders = folders
+            p.scanning = false
+        }
+        .Failed { message } => {
+            p.message = message.clone()
+            p.scanning = false
+        }
+    }
+}
+
+/// Scrolls just far enough to show the row at `at`.
+priv fn reveal(mut p: Player, at: u64) {
+    let top = at.to_i64() * ui.engine.height_units(ROW_HEIGHT)
+    let bottom = top + ui.engine.height_units(ROW_HEIGHT)
+    let offset = p.view.offset()
+    if top < offset {
+        let _ = p.view.scroll_to(top)
+    } else if bottom > offset + p.view.view {
+        let _ = p.view.scroll_to(bottom - p.view.view)
+    }
+}
+
+/// Handles what the user did. Commands for the engine go in `out`, and a folder to add is returned.
+pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>) -> Option<str> {
+    match msg {
+        .Tick => {}
+        .TogglePlay => {
+            match p.state {
+                fyaudio.PLAYING => {
+                    p.state = fyaudio.PAUSED
+                    out.push(.Pause)
+                }
+                fyaudio.PAUSED => {
+                    p.state = fyaudio.PLAYING
+                    out.push(.Resume)
+                }
+                _ => {
+                    let first = p.list.path_at(p.selected ?? 0)
+                    if first is .Some(path) { play(mut p, path, mut out) }
+                }
+            }
+        }
+        .Stop => {
+            stopped(mut p)
+            out.push(.Stop)
+        }
+        .Next => {
+            if p.list.after(p.current.path) is .Some(path) { play(mut p, path, mut out) }
+        }
+        .Previous => {
+            // Goes back to the start first, unless the track has only just begun.
+            let path = if p.position_ms > 3000 { Option.Some(p.current.path.clone()) } else { p.list.before(p.current.path) }
+            if path is .Some(to) { if !to.is_empty() { play(mut p, to, mut out) } }
+        }
+        .Seek(ratio) => {
+            let ms = (std.num.clamp(ratio, 0.0, 1.0).to_f64() * p.duration_ms().to_f64()).to_u64()
+            p.seeking = .Some(ms)
+            p.position_ms = ms
+        }
+        .Volume(level) => { p.volume = std.num.clamp(level, 0.0, 1.0) }
+        .Search(text) => {
+            let selected = selected_path(p)
+            p.list.set_search(text)
+            rows_changed(mut p, selected)
+            queue_next(mut p, mut out)
+        }
+        .Select(at) => { p.selected = .Some(at) }
+        .PlayAt(at) => {
+            p.selected = .Some(at)
+            if p.list.path_at(at) is .Some(path) { play(mut p, path, mut out) }
+        }
+        .PlaySelected => {
+            if selected_path(p) is .Some(path) { play(mut p, path, mut out) }
+        }
+        .MoveSelection(by) => {
+            let last = p.list.shown.len().to_i64() - 1
+            if last >= 0 {
+                let from = if p.selected is .Some(at) { at.to_i64() + by } else { 0 }
+                let to = std.num.clamp(from, 0, last).to_u64()
+                p.selected = .Some(to)
+                reveal(mut p, to)
+            }
+        }
+        .Scroll(dy) => { let _ = p.view.scroll_by(dy) }
+        .Folder(text) => { p.folder = text.clone() }
+        .AddFolder => {
+            let folder = fycore.text.trimmed(p.folder)
+            if !folder.is_empty() {
+                p.folder = ""
+                p.message = ""
+                p.scanning = true
+                return .Some(folder)
+            }
+        }
+    }
+    .None
+}

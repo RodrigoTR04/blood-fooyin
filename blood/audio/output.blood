@@ -1,0 +1,60 @@
+namespace fyaudio
+
+@repr(C) @derive(Copy)
+pub struct PaSpec { pub format: i32, pub rate: u32, pub channels: u8 }
+
+@repr(C) @derive(Copy)
+pub struct PaBuffer { pub max: u32, pub target: u32, pub prebuf: u32, pub min_request: u32, pub fragment: u32 }
+
+pub shareable extern service Pulse {
+    fn open(server: u64, name: std.ffi.CStr, direction: i32, device: u64, stream: std.ffi.CStr, spec: PaSpec, map: u64, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
+    fn write(stream: u64, @ptr data: [f32], bytes: u64, error: u64) -> i32 = "pa_simple_write";
+    fn latency(stream: u64, error: u64) -> u64 = "pa_simple_get_latency";
+    fn flush(stream: u64, error: u64) -> i32 = "pa_simple_flush";
+    fn drain(stream: u64, error: u64) -> i32 = "pa_simple_drain";
+    fn free(stream: u64) = "pa_simple_free";
+}
+
+priv const PLAYBACK: i32 = 1
+priv const FLOAT32LE: i32 = 5
+priv const DEFAULT: u32 = 0xffff_ffff
+/// How much sound is kept queued, which is also how long a volume change takes to be heard.
+priv const BUFFER_MS: u64 = 150
+
+/// An open connection to the sound server. Whoever opened it calls `close`, once.
+@derive(Copy)
+pub struct Output {
+    priv stream: u64
+    pub rate: u64
+    pub channels: u64
+}
+
+pub fn Output.open(rate: u64, channels: u64) -> Option<Output> needs { Pulse } {
+    if channels > 32 { return .None }
+    let spec = PaSpec { format: FLOAT32LE, rate: rate.to_u32(), channels: channels.to_u8() }
+    let target = (rate * channels * 4 * BUFFER_MS / 1000).to_u32()
+    let buffer = PaBuffer { max: DEFAULT, target, prebuf: DEFAULT, min_request: DEFAULT, fragment: DEFAULT }
+    let stream = Pulse.open(0, c"fooyin", PLAYBACK, 0, c"Music", spec, 0, buffer, 0)
+    if stream == 0 { return .None }
+    .Some(Output { stream, rate, channels })
+}
+
+/// Queues samples, waiting for room. Returns whether the server took them.
+pub fn Output.write(o: Output, samples: [f32]) -> bool needs { Pulse } {
+    Pulse.write(o.stream, samples, samples.len() * 4, 0) >= 0
+}
+
+/// Frames that are queued but haven't been heard yet.
+pub fn Output.queued(o: Output) -> u64 needs { Pulse } {
+    let us = Pulse.latency(o.stream, 0)
+    // Errors are reported as the largest value.
+    if us > 10_000_000 { 0 } else { us * o.rate / 1_000_000 }
+}
+
+/// Drops everything that hasn't been heard yet.
+pub fn Output.flush(o: Output) needs { Pulse } { let _ = Pulse.flush(o.stream, 0) }
+
+/// Waits until everything has been heard.
+pub fn Output.drain(o: Output) needs { Pulse } { let _ = Pulse.drain(o.stream, 0) }
+
+pub fn Output.close(o: Output) needs { Pulse } { Pulse.free(o.stream) }

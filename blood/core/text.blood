@@ -1,0 +1,141 @@
+/// Text helpers that follow Unicode, where `std.text`'s own only follow ASCII.
+namespace fycore.text
+
+pub fn is_space(c: u32) -> bool {
+    if c < 128 { return c == ' ' || (c >= 9 && c <= 13) }
+    match c {
+        0x85 | 0xa0 | 0x1680 | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 => true
+        _ => c >= 0x2000 && c <= 0x200a
+    }
+}
+
+priv fn utf8_len(c: u32) -> u64 {
+    if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 }
+}
+
+pub fn trimmed(s: str) -> str {
+    let start = s.len()
+    let end: u64 = 0
+    let at: u64 = 0
+    for c in s.chars() {
+        let next = at + utf8_len(c)
+        if !is_space(c) {
+            if start > at { start = at }
+            end = next
+        }
+        at = next
+    }
+    if end == 0 { return "" }
+    s[start..end].clone()
+}
+
+/// How many UTF-16 units `s` takes. Positions shown to users count these.
+pub fn utf16_len(s: str) -> u64 {
+    let n: u64 = 0
+    for c in s.chars() { n += if c >= 0x10000 { 2 } else { 1 } }
+    n
+}
+
+/// Letters whose uppercase form is several letters, from Unicode's SpecialCasing.txt.
+priv fn long_upper(c: u32) -> Option<str> {
+    match c {
+        0xdf => .Some("\u{53}\u{53}")
+        0x149 => .Some("\u{2bc}\u{4e}")
+        0x1f0 => .Some("\u{4a}\u{30c}")
+        0x390 | 0x1fd3 => .Some("\u{399}\u{308}\u{301}")
+        0x3b0 | 0x1fe3 => .Some("\u{3a5}\u{308}\u{301}")
+        0x587 => .Some("\u{535}\u{552}")
+        0x1e96 => .Some("\u{48}\u{331}")
+        0x1e97 => .Some("\u{54}\u{308}")
+        0x1e98 => .Some("\u{57}\u{30a}")
+        0x1e99 => .Some("\u{59}\u{30a}")
+        0x1e9a => .Some("\u{41}\u{2be}")
+        0x1f50 => .Some("\u{3a5}\u{313}")
+        0x1f52 => .Some("\u{3a5}\u{313}\u{300}")
+        0x1f54 => .Some("\u{3a5}\u{313}\u{301}")
+        0x1f56 => .Some("\u{3a5}\u{313}\u{342}")
+        0x1f80 | 0x1f88 => .Some("\u{1f08}\u{399}")
+        0x1f81 | 0x1f89 => .Some("\u{1f09}\u{399}")
+        0x1f82 | 0x1f8a => .Some("\u{1f0a}\u{399}")
+        0x1f83 | 0x1f8b => .Some("\u{1f0b}\u{399}")
+        0x1f84 | 0x1f8c => .Some("\u{1f0c}\u{399}")
+        0x1f85 | 0x1f8d => .Some("\u{1f0d}\u{399}")
+        0x1f86 | 0x1f8e => .Some("\u{1f0e}\u{399}")
+        0x1f87 | 0x1f8f => .Some("\u{1f0f}\u{399}")
+        0x1f90 | 0x1f98 => .Some("\u{1f28}\u{399}")
+        0x1f91 | 0x1f99 => .Some("\u{1f29}\u{399}")
+        0x1f92 | 0x1f9a => .Some("\u{1f2a}\u{399}")
+        0x1f93 | 0x1f9b => .Some("\u{1f2b}\u{399}")
+        0x1f94 | 0x1f9c => .Some("\u{1f2c}\u{399}")
+        0x1f95 | 0x1f9d => .Some("\u{1f2d}\u{399}")
+        0x1f96 | 0x1f9e => .Some("\u{1f2e}\u{399}")
+        0x1f97 | 0x1f9f => .Some("\u{1f2f}\u{399}")
+        0x1fa0 | 0x1fa8 => .Some("\u{1f68}\u{399}")
+        0x1fa1 | 0x1fa9 => .Some("\u{1f69}\u{399}")
+        0x1fa2 | 0x1faa => .Some("\u{1f6a}\u{399}")
+        0x1fa3 | 0x1fab => .Some("\u{1f6b}\u{399}")
+        0x1fa4 | 0x1fac => .Some("\u{1f6c}\u{399}")
+        0x1fa5 | 0x1fad => .Some("\u{1f6d}\u{399}")
+        0x1fa6 | 0x1fae => .Some("\u{1f6e}\u{399}")
+        0x1fa7 | 0x1faf => .Some("\u{1f6f}\u{399}")
+        0x1fb2 => .Some("\u{1fba}\u{399}")
+        0x1fb3 | 0x1fbc => .Some("\u{391}\u{399}")
+        0x1fb4 => .Some("\u{386}\u{399}")
+        0x1fb6 => .Some("\u{391}\u{342}")
+        0x1fb7 => .Some("\u{391}\u{342}\u{399}")
+        0x1fc2 => .Some("\u{1fca}\u{399}")
+        0x1fc3 | 0x1fcc => .Some("\u{397}\u{399}")
+        0x1fc4 => .Some("\u{389}\u{399}")
+        0x1fc6 => .Some("\u{397}\u{342}")
+        0x1fc7 => .Some("\u{397}\u{342}\u{399}")
+        0x1fd2 => .Some("\u{399}\u{308}\u{300}")
+        0x1fd6 => .Some("\u{399}\u{342}")
+        0x1fd7 => .Some("\u{399}\u{308}\u{342}")
+        0x1fe2 => .Some("\u{3a5}\u{308}\u{300}")
+        0x1fe4 => .Some("\u{3a1}\u{313}")
+        0x1fe6 => .Some("\u{3a5}\u{342}")
+        0x1fe7 => .Some("\u{3a5}\u{308}\u{342}")
+        0x1ff2 => .Some("\u{1ffa}\u{399}")
+        0x1ff3 | 0x1ffc => .Some("\u{3a9}\u{399}")
+        0x1ff4 => .Some("\u{38f}\u{399}")
+        0x1ff6 => .Some("\u{3a9}\u{342}")
+        0x1ff7 => .Some("\u{3a9}\u{342}\u{399}")
+        0xfb00 => .Some("\u{46}\u{46}")
+        0xfb01 => .Some("\u{46}\u{49}")
+        0xfb02 => .Some("\u{46}\u{4c}")
+        0xfb03 => .Some("\u{46}\u{46}\u{49}")
+        0xfb04 => .Some("\u{46}\u{46}\u{4c}")
+        0xfb05 | 0xfb06 => .Some("\u{53}\u{54}")
+        0xfb13 => .Some("\u{544}\u{546}")
+        0xfb14 => .Some("\u{544}\u{535}")
+        0xfb15 => .Some("\u{544}\u{53b}")
+        0xfb16 => .Some("\u{54e}\u{546}")
+        0xfb17 => .Some("\u{544}\u{53d}")
+        _ => .None
+    }
+}
+
+pub fn upper(s: str) -> str {
+    let out: str = ""
+    for c in s.chars() {
+        if c >= 0x80 && long_upper(c) is .Some(letters) {
+            out.push(letters)
+        } else {
+            out.push_scalar(std.text.upper_char(std.text.Char(c)))
+        }
+    }
+    out
+}
+
+pub fn lower(s: str) -> str {
+    let out: str = ""
+    for c in s.chars() {
+        if c == 0x130 {
+            // `İ` keeps its dot.
+            out.push("i\u{307}")
+        } else {
+            out.push_scalar(std.text.lower_char(std.text.Char(c)))
+        }
+    }
+    out
+}
