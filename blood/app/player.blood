@@ -337,6 +337,9 @@ pub struct Player {
     priv thumb_turn: u64 = 0
     /// How long the rows that are shown take together.
     pub shown_ms: u64 = 0
+    /// How long the selected ones are, and what that was worked out for.
+    pub chosen_ms: u64 = 0
+    priv chosen_for: str = ""
     pub keys: KeysPage = KeysPage {}
     pub sound: SoundSettings = SoundSettings {}
     pub devices: Vec<Device> = []
@@ -564,6 +567,15 @@ priv fn open_tab(mut p: Player, tab: Tab) {
     p.sorted_by = .None
     refresh(mut p)
     let _ = p.view.scroll_to(0)
+}
+
+/// Works out how long the selected tracks are, if others are selected now.
+priv fn Player.measure_selected(mut p: Player) {
+    let key = "${p.selected.len()} ${p.cursor ?? 0} ${p.shown.len()} ${p.shown_ms}"
+    if key == p.chosen_for { return }
+    p.chosen_for = key
+    p.chosen_ms = 0
+    if p.selected.len() > 1 { for row in p.shown { if p.selected.contains(p.row_id(row)) { p.chosen_ms += p.row_length(row) } } }
 }
 
 /// The place of the row shown at `at`.
@@ -1429,6 +1441,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Tick => {
             p.show_example()
             p.tell_texts()
+            p.measure_selected()
             p.show_details()
             p.try_script()
             p.update_gains(mut out)

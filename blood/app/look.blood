@@ -100,6 +100,8 @@ pub struct LookSettings {
     /// The family of the font for everything, and for lyrics. The desktop chooses if they're empty.
     pub font: str = ""
     pub lyrics_font: str = ""
+    /// Colours for the visuals, for their peaks and lines, and for the played part of the waveform. Empty ones are the theme's.
+    pub visuals: Vec<str> = ["", "", ""]
     /// Themes from files.
     pub kept: Vec<Colours> = []
 }
@@ -114,6 +116,8 @@ pub enum LookMsg {
     Use(u64)
     /// One of the user's own colours: which, and what it is.
     Own { at: u64, text: str }
+    /// The same for the visuals.
+    Visual { at: u64, text: str }
     ToggleControls
     ToggleArtworkSide
     ToggleBrowserSide
@@ -166,8 +170,11 @@ pub fn LookSettings.look(s: LookSettings) -> Look {
 /// The settings on one line, and back.
 pub fn LookSettings.text(s: LookSettings) -> str {
     let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
-    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " ")], "\t")
+    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " "), std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.visuals], " ")], "\t")
 }
+
+/// One of the colours for the visuals, or `usual`.
+pub fn LookSettings.visual_colour(s: LookSettings, at: u64, usual: u32) -> u32 { read_colour(s.visuals[at]) ?? usual }
 
 /// Where pictures are looked for on one line, and back.
 pub fn places_text(a: fylibrary.ArtPlaces) -> str { std.text.join([if a.inside_first { "inside" } else { "nearby" }, a.front.replace("\t", " "), a.back.replace("\t", " "), a.artist.replace("\t", " "), "${if a.front_for_artist { "f" } else { "-" }}", a.no_front.replace("\t", " "), a.no_back.replace("\t", " "), a.no_artist.replace("\t", " "), "."], "\t") }
@@ -199,6 +206,10 @@ pub fn read_look(text: str) -> LookSettings {
     // Empty ones at the end can have been cut off.
     if parts.len() > 3 { s.font = parts[3].clone() }
     if parts.len() > 4 { s.lyrics_font = parts[4].clone() }
+    if parts.len() > 5 {
+        let some = parts[5].split(" ")
+        if some.len() == 3 { for i in 0..3 { if !(read_colour(some[i]) is .None) { s.visuals[i] = "#${some[i]}" } } }
+    }
     s.tinted = if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
     s
 }
@@ -221,6 +232,7 @@ pub fn Player.update_look(mut p: Player, msg: LookMsg) {
             p.wanted_look.kept = [c.clone() for c in p.wanted_look.kept if c.name != name]
             p.wanted_look.fall_back()
         }
+        .Visual { at, text } => { if at < 3 { p.wanted_look.visuals[at] = text.clone() } }
         .Own { at, text } => {
             p.wanted_look.own[at] = text.clone()
             p.wanted_look.name = OWN

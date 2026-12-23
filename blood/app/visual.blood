@@ -85,8 +85,10 @@ pub fn Player.spectrogram_found(mut p: Player, f: fylibrary.SpectrumFound) { if 
 pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) -> Option<fyaudio.Canvas> {
     if p.visual.kind == .Off { return .None }
     let c = p.look.raw.clone()
+    c.accent = p.wanted_look.visual_colour(0, c.accent)
+    let peak = p.wanted_look.visual_colour(1, blend(c.bg, c.text, 75))
     let sharp = std.num.max(scale, 1.0)
-    let look = "${p.visual.kind.name()} ${p.visual.tall} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "${p.visual.meter_style.text()} ${p.visual.shape_style.text()}" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
+    let look = "${p.visual.kind.name()} ${p.visual.tall} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} $peak ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "${p.visual.meter_style.text()} ${p.visual.shape_style.text()}" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
     let passed = now_ms - p.visual.last_ms
     let moves = p.visual_moves() && passed >= VISUAL_PACE - 5
     if !moves && look == p.visual.drawn { return .None }
@@ -110,12 +112,12 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
                     if p.visual.analyser is .Some(a) { p.visual.bars.show(a.magnitudes(some, channels), rate) }
                 }
             }
-            p.visual.bars.draw(mut canvas, fyaudio.SpectrumColours { bar: c.accent, peak: blend(c.bg, c.text, 75), grid: blend(c.bg, c.text, 14), white: blend(c.bg, c.text, 16), black: blend(c.bg, c.text, 5), between: c.bg }, sharp)
+            p.visual.bars.draw(mut canvas, fyaudio.SpectrumColours { bar: c.accent, peak, grid: blend(c.bg, c.text, 14), white: blend(c.bg, c.text, 16), black: blend(c.bg, c.text, 5), between: c.bg }, sharp)
         }
         .Loudness | .Peaks => {
             if p.state != fyaudio.PAUSED { p.visual.meters.fall(ms, p.visual.meter_style) }
             if playing { if p.visual.heard.window(now_ms, LEVEL_MS * rate / 1000, false) is .Some(some) { p.visual.meters.show(some, channels, p.visual.kind == .Loudness, p.visual.meter_style) } }
-            p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), blend(c.bg, c.text, 75), p.visual.meter_style, sharp)
+            p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), peak, p.visual.meter_style, sharp)
         }
         .Whole => { if p.visual.whole is .Some(s) { s.draw(mut canvas, blend(c.bg, c.text, 3), c.accent, c.text) } }
         .Scrolling => {
