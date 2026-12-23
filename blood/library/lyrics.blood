@@ -38,7 +38,7 @@ priv fn add_from_tags(mut out: Vec<TrackLyrics>, t: fycore.Track) {
 }
 
 /// The lyrics in files next to a track and then those in its tags.
-pub fn lyrics_nearby(t: fycore.Track) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+pub fn lyrics_nearby(t: fycore.Track) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let out: Vec<TrackLyrics> = []
     for path in files_like(fycore.script.parse(LYRICS_PLACE, .IgnoreLayout).evaluate(t, fycore.script.Context {})) {
         let Some(st) = (try stat_file(path)).ok() else { continue }
@@ -72,7 +72,7 @@ pub struct LyricsFound {
 }
 
 /// Finds the lyrics for each of `requests` until that closes. When there are several, only the last one matters.
-pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     while (try requests.recv()).ok() is .Some(first) {
         let waiting: Vec<LyricsRequest> = [first]
         let _ = requests.drain(mut waiting)

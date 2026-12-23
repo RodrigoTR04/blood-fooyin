@@ -81,8 +81,8 @@ pub fn WaveMeter.take(mut m: WaveMeter, samples: Vec<f32>, frames: u64) -> bool 
 
 /// Measures part of a file that lasts `ms`, or as long as the file says if that's 0. It's `.None` if it can't be decoded,
 /// or once `turn` isn't `mine` any more.
-pub fn read_waveform(path: str, part: Part, ms: u64, turn: Atomic<u64>, mine: u64) -> Option<Waveform> needs { Ffmpeg, Libarchive, std.Unsafe } {
-    let .Some(d) = move Decoder.open(path) else { return .None }
+pub fn read_waveform(path: str, part: Part, ms: u64, turn: Atomic<u64>, mine: u64) -> Option<Waveform> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part.song, 0) else { return .None }
     let first = frame_of(part.start, d.rate)
     if first > 0 { let _ = d.seek(first) }
     let length = if part.end > part.start { frame_of(part.end, d.rate) - first } else if part.start > 0 && ms > 0 { ms * d.rate / 1000 } else { d.duration_ms * d.rate / 1000 }

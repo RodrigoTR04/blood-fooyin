@@ -17,18 +17,18 @@ priv struct Checked {
     check: fyaudio.FileCheck
 }
 
-priv fn check_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Checked>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+priv fn check_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Checked>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= tracks.len() || stop.load(.Relaxed) { return }
         let t = tracks[at].clone()
-        let check = if fycore.playlist.is_remote(t.path) { fyaudio.FileCheck { problem: "it's on the internet" } } else { fyaudio.check_file(t.path, fyaudio.Part { start: t.cue_start, end: t.cue_end }, heard, stop) }
+        let check = if fycore.playlist.is_remote(t.path) { fyaudio.FileCheck { problem: "it's on the internet" } } else { fyaudio.check_file(t.path, fyaudio.part_of(t), heard, stop) }
         let _ = out.send(Checked { at, check })
     }
 }
 
 /// Does each of `requests` until that closes, a few files at a time. Setting `stop` ends the one that's being done.
-pub fn run_checks(requests: std.sync.Channel<Vec<fycore.Track>>, stop: Atomic<bool>, found: std.sync.Channel<CheckFound>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
+pub fn run_checks(requests: std.sync.Channel<Vec<fycore.Track>>, stop: Atomic<bool>, found: std.sync.Channel<CheckFound>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
     while (try requests.recv()).ok() is .Some(tracks) {
         // This may still be set from the last one. Closing comes before setting it, so that isn't missed.
         stop.store(false, .Relaxed)

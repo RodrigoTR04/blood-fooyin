@@ -49,8 +49,8 @@ priv fn read_promise(path: str) -> Option<(str, u64)> needs { std.sys.Fs } {
 }
 
 /// Decodes a file or part of it, stopping at anything that's wrong. Adds what's been heard to `heard`, in milliseconds.
-pub fn check_file(path: str, part: Part, heard: Atomic<u64>, stop: Atomic<bool>) -> FileCheck needs { Ffmpeg, Libarchive, std.Unsafe, std.sys.Fs } {
-    let .Some(d) = move Decoder.open_strict(path) else { return FileCheck { problem: "it can't be decoded" } }
+pub fn check_file(path: str, part: Part, heard: Atomic<u64>, stop: Atomic<bool>) -> FileCheck needs { Ffmpeg, Libarchive, Songs, std.Unsafe, std.sys.Fs } {
+    let .Some(d) = move Decoder.open_strict(path, part.song) else { return FileCheck { problem: "it can't be decoded" } }
     let at = frame_of(part.start, d.rate)
     if at > 0 { at = d.seek(at) }
     let last = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }
@@ -98,7 +98,7 @@ pub fn check_file(path: str, part: Part, heard: Atomic<u64>, stop: Atomic<bool>)
     if r.frames == 0 { return FileCheck { problem: "there's no sound in it" } }
     r.md5 = std.text.to_hex(digest)
     r.crc = ~crc
-    if part.start == 0 && part.end == 0 {
+    if part.start == 0 && part.end == 0 && part.song == 0 {
         if read_promise(path) is .Some(promise) {
             if promise.1 > 0 && promise.1 != r.frames { r.problem = "it has ${r.frames} frames of sound instead of ${promise.1}" } else if promise.0 != EMPTY_MD5 {
                 if promise.0 == r.md5 { r.proven = true } else { r.problem = "its sound isn't what its checksum says" }

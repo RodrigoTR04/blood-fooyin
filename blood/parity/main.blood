@@ -317,7 +317,7 @@ priv fn history(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Fs } fails
     report_text(fycore.history.report(fycore.history.History.of(e.listens, first, last), first, last, shelf))
 }
 
-priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Stdio } fails { std.sys.IoError } {
     let .Some(d) = move fyaudio.Decoder.open(path) else { return 1 }
     defer fyaudio.Decoder.close(move d)
     if from > 0 { let _ = d.seek(from) }
@@ -335,7 +335,7 @@ priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libar
 }
 
 /// `parity put JOBS` does what `cpp/cover.cpp` says.
-priv fn put_covers(path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn put_covers(path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let out: str = ""
     for job in std.sys.Fs.read_text(path)?.split("\n") {
         let parts = job.split("|")
@@ -349,7 +349,7 @@ priv fn put_covers(path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive,
 }
 
 /// `parity factor|measure …` does what `cpp/gain.cpp` says.
-priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let out: str = ""
     if args[0] == "measure" {
         let known: Vec<fyaudio.Loudness> = []
@@ -383,7 +383,7 @@ priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudi
 }
 
 /// `parity embedded|nearby|pixels …` does what `cpp/cover.cpp` says.
-priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.TagLib, std.Unsafe, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     if args[0] == "pixels" || args[0] == "scaled" {
         let room = if args[0] == "pixels" { 100_000 } else { fycore.leading_number(args[1]) }
         let Some(image) = fyaudio.decode_image(std.sys.Fs.read(args[args.len() - 1])?, room) else { return 1 }
@@ -406,7 +406,7 @@ priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.Libarchive
 }
 
 /// `parity write JOBS` and `parity read PATHS` do what `cpp/tags.cpp` says.
-priv fn tags(args: Vec<str>) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn tags(args: Vec<str>) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let out: str = ""
     let text = std.sys.Fs.read_text(args[1])?
     if args[0] == "write" {
@@ -465,16 +465,17 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         return 2
     }
     if args[0] == "factor" || args[0] == "measure" {
-        std.sys.Stdio.write_out(provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } { gain(args)? })?
+        std.sys.Stdio.write_out(provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { gain(args)? })?
         return 0
     }
     if args[0] == "listen" {
-        // The first seconds of an address as samples, and what it says about itself: ADDRESS SECONDS FILE.
-        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
-            let Some(d) = move fyaudio.Decoder.open(args[1]) else {
+        // The first seconds of an address as samples, and what it says about itself: ADDRESS SECONDS FILE [SONG [FRAME]].
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let Some(d) = move fyaudio.Decoder.open_from(args[1], if args.len() > 4 { fycore.leading_number(args[4]) } else { 0 }, 0) else {
                 std.sys.Stdio.eprintln("can't open it")
                 return 1
             }
+            if args.len() > 5 { let _ = d.seek(fycore.leading_number(args[5])) }
             let left = fycore.leading_number(args[2]) * d.rate
             let samples: Vec<f32> = [0.0 for _ in 0..1024 * d.channels]
             let bytes: Vec<u8> = []
@@ -499,9 +500,18 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "songs" {
+        // What's known about each song in a file.
+        provide { fyaudio.Songs, std.Unsafe } {
+            for t in fyaudio.read_songs(args[1]) {
+                std.sys.Stdio.write_out("${t.key().replace("\u{1f}", "|")}\t${t.title}\t${std.text.join(t.artists, ";")}\t${t.album}\t${t.duration_ms}\t${std.text.join(["${e.name}=${std.text.join(e.values, ";")}" for e in t.extra], ",").replace("\n", "/")}\n")?
+            }
+        }
+        return 0
+    }
     if args[0] == "check" {
         // Whether each file is damaged, and its sound's checksums.
-        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
             let heard = Atomic.new<u64>(0)
             let stop = Atomic.new<bool>(false)
             for i in 1..args.len() {
@@ -545,7 +555,7 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
     }
     if args[0] == "convert" {
         // Does each line of a file as parity/cpp/convert.cpp does.
-        provide { fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+        provide { fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
             for line in std.text.from_utf8_lossy(std.sys.Fs.read(args[1])?).split("\n") {
                 let a = line.split("|")
                 if a.len() < 9 { continue }
@@ -596,17 +606,17 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         return 0
     }
     if args[0] == "put" {
-        std.sys.Stdio.write_out(provide { fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } { put_covers(args[1])? })?
+        std.sys.Stdio.write_out(provide { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { put_covers(args[1])? })?
         return 0
     }
     if args[0] == "write" || args[0] == "read" {
-        std.sys.Stdio.write_out(provide { fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } { tags(args)? })?
+        std.sys.Stdio.write_out(provide { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { tags(args)? })?
         return 0
     }
     if args[0] == "embedded" || args[0] == "nearby" || args[0] == "pixels" || args[0] == "scaled" {
-        return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.TagLib, std.Unsafe } { picture(args)? }
+        return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe } { picture(args)? }
     }
-    if args[0] == "decode" { return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } { decode(args[1], if args.len() > 2 { fycore.leading_number(args[2]) } else { 0 })? } }
+    if args[0] == "decode" { return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { decode(args[1], if args.len() > 2 { fycore.leading_number(args[2]) } else { 0 })? } }
     if args[0] == "hash" || args[0] == "match" || args[0] == "rewrite" || args[0] == "stats" || args[0] == "merge" {
         std.sys.Stdio.write_out(history(args)?)?
         return 0

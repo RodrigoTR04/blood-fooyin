@@ -46,7 +46,7 @@ pub struct ArchiveReader {
     priv piece: Vec<u8> = []
 }
 
-pub fn ArchiveReader.open(path: str) -> Option<ArchiveReader> needs { Libarchive, std.Unsafe } {
+pub fn ArchiveReader.open(path: str) -> Option<ArchiveReader> needs { Libarchive, Songs, std.Unsafe } {
     let handle = Libarchive.new_reader()
     if handle == 0 { return .None }
     let _ = Libarchive.all_filters(handle)
@@ -61,12 +61,12 @@ pub fn ArchiveReader.open(path: str) -> Option<ArchiveReader> needs { Libarchive
     .Some(ArchiveReader { handle, piece: [0u8 for _ in 0..PIECE] })
 }
 
-pub fn ArchiveReader.close(move r: ArchiveReader) needs { Libarchive } { let _ = Libarchive.free_reader(r.handle) }
+pub fn ArchiveReader.close(move r: ArchiveReader) needs { Libarchive, Songs } { let _ = Libarchive.free_reader(r.handle) }
 
-fn ArchiveReader.format(r: ArchiveReader) -> i32 needs { Libarchive } { Libarchive.format(r.handle) & 0xff0000 }
+fn ArchiveReader.format(r: ArchiveReader) -> i32 needs { Libarchive, Songs } { Libarchive.format(r.handle) & 0xff0000 }
 
 /// The next file in it. It's `.None` at the end, and if it's damaged or needs a password.
-pub fn ArchiveReader.next(mut r: ArchiveReader) -> Option<ArchiveEntry> needs { Libarchive, std.Unsafe } {
+pub fn ArchiveReader.next(mut r: ArchiveReader) -> Option<ArchiveEntry> needs { Libarchive, Songs, std.Unsafe } {
     while !r.failed {
         let entry: u64 = 0
         let result = Libarchive.next_header(r.handle, mut entry)
@@ -85,7 +85,7 @@ pub fn ArchiveReader.next(mut r: ArchiveReader) -> Option<ArchiveEntry> needs { 
 }
 
 /// Reads the next piece of the current file and gives its size, which is 0 at the end.
-fn ArchiveReader.advance(mut r: ArchiveReader) -> u64 needs { Libarchive } {
+fn ArchiveReader.advance(mut r: ArchiveReader) -> u64 needs { Libarchive, Songs } {
     if r.failed { return 0 }
     let got = Libarchive.read_data(r.handle, mut r.piece.items.slice_mut(0, PIECE), PIECE)
     if got < 0 { r.failed = true }
@@ -93,7 +93,7 @@ fn ArchiveReader.advance(mut r: ArchiveReader) -> u64 needs { Libarchive } {
 }
 
 /// The whole of the current file, or nothing if it's too large to be a picture.
-fn ArchiveReader.read_picture(mut r: ArchiveReader) -> Vec<u8> needs { Libarchive } {
+fn ArchiveReader.read_picture(mut r: ArchiveReader) -> Vec<u8> needs { Libarchive, Songs } {
     let out: Vec<u8> = []
     while true {
         let n = r.advance()
@@ -113,7 +113,7 @@ pub struct TakenOut {
 }
 
 /// Starts a file with the same ending as `name`, which is what TagLib goes by.
-fn TakenOut.start(name: str) -> Option<TakenOut> needs { Libarchive, std.Unsafe } {
+fn TakenOut.start(name: str) -> Option<TakenOut> needs { Libarchive, Songs, std.Unsafe } {
     let ending = ""
     let last = fycore.archive.last_name(name)
     if (try last.rfind(".")).ok() is .Some(dot) {
@@ -137,7 +137,7 @@ fn TakenOut.start(name: str) -> Option<TakenOut> needs { Libarchive, std.Unsafe 
 }
 
 /// Adds the piece that was read last. Gives whether that worked.
-fn TakenOut.add(t: TakenOut, piece: Vec<u8>, size: u64) -> bool needs { Libarchive } {
+fn TakenOut.add(t: TakenOut, piece: Vec<u8>, size: u64) -> bool needs { Libarchive, Songs } {
     let at: u64 = 0
     while at < size {
         let n = Libarchive.write_file(t.file, piece.view_of()[at..size], size - at)
@@ -148,14 +148,14 @@ fn TakenOut.add(t: TakenOut, piece: Vec<u8>, size: u64) -> bool needs { Libarchi
 }
 
 /// Removes the file. Whoever has it open can go on reading it.
-pub fn TakenOut.remove(move t: TakenOut) needs { Libarchive } {
+pub fn TakenOut.remove(move t: TakenOut) needs { Libarchive, Songs } {
     let _ = Libarchive.close_file(t.file)
     let _ = Libarchive.remove_file(t.name)
     Libarchive.free_text(t.name)
 }
 
 /// Unpacks the current file.
-pub fn ArchiveReader.take_out(mut r: ArchiveReader, name: str) -> Option<TakenOut> needs { Libarchive, std.Unsafe } {
+pub fn ArchiveReader.take_out(mut r: ArchiveReader, name: str) -> Option<TakenOut> needs { Libarchive, Songs, std.Unsafe } {
     let .Some(t) = move TakenOut.start(name) else { return .None }
     let ok = true
     while ok {
@@ -182,7 +182,7 @@ struct Unpacking {
 @derive(Copy, Eq)
 enum Progress { More, Ready, Failed }
 
-fn Unpacking.start(path: str) -> Option<Unpacking> needs { Libarchive, std.Unsafe } {
+fn Unpacking.start(path: str) -> Option<Unpacking> needs { Libarchive, Songs, std.Unsafe } {
     let parts = fycore.archive.split(path)
     if parts.0.is_empty() { return .None }
     let .Some(reader) = move ArchiveReader.open(parts.0) else { return .None }
@@ -190,7 +190,7 @@ fn Unpacking.start(path: str) -> Option<Unpacking> needs { Libarchive, std.Unsaf
 }
 
 /// Goes on by a piece or a file.
-fn Unpacking.step(mut u: Unpacking) -> Progress needs { Libarchive, std.Unsafe } {
+fn Unpacking.step(mut u: Unpacking) -> Progress needs { Libarchive, Songs, std.Unsafe } {
     if u.reader.failed { return .Failed }
     if move std.mem.take(mut u.out) is .Some(t) {
         let n = u.reader.advance()
@@ -210,14 +210,14 @@ fn Unpacking.step(mut u: Unpacking) -> Progress needs { Libarchive, std.Unsafe }
 }
 
 /// Ends it, and gives the file if it has been unpacked.
-fn Unpacking.end(move u: Unpacking) -> Option<TakenOut> needs { Libarchive } {
+fn Unpacking.end(move u: Unpacking) -> Option<TakenOut> needs { Libarchive, Songs } {
     let h = move u
     h.reader.close()
     move h.out
 }
 
 /// Unpacks what's at a path inside an archive.
-pub fn take_out(path: str) -> Option<TakenOut> needs { Libarchive, std.Unsafe } {
+pub fn take_out(path: str) -> Option<TakenOut> needs { Libarchive, Songs, std.Unsafe } {
     let .Some(u) = move Unpacking.start(path) else { return .None }
     let progress: Progress = .More
     while progress is .More { progress = u.step() }
@@ -237,7 +237,7 @@ priv fn is_picture_name(name: str) -> bool {
 priv fn folder_part(name: str) -> str { if (try name.rfind("/")).ok() is .Some(at) { name[0..at].clone() } else { "" } }
 
 /// The picture that's in a track's file, or for a track in an archive the first picture file in the same folder of it.
-pub fn picture_of(path: str, cover: Cover) -> Vec<u8> needs { Libarchive, TagLib, std.Unsafe } {
+pub fn picture_of(path: str, cover: Cover) -> Vec<u8> needs { Libarchive, Songs, TagLib, std.Unsafe } {
     if !fycore.archive.is_inside(path) { return read_cover(path, cover) }
     if move take_out(path) is .Some(t) {
         let data = read_cover(t.path, cover)

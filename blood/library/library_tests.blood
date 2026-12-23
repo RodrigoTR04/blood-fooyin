@@ -9,7 +9,7 @@ test "only playable files are music" {
 }
 
 /// Runs the library over `folder` and returns the titles found, then what a second start finds.
-priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let jobs = std.sync.Channel.new<Job>(0)
     let found = std.sync.Channel.new<Found>(0)
     if folder is .Some(path) { let _ = jobs.send(.Open { path: path.clone() }) }
@@ -37,7 +37,7 @@ priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Clock, 
 }
 
 test "library finds music and remembers it" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         let db = std.path.join(dir.path(), "library.db")
         let first = titles(db, .Some("../tests/data/audio"))
@@ -50,7 +50,7 @@ test "library finds music and remembers it" {
 }
 
 /// Starts the library on `jobs`, stops it once they're done and returns what it sent.
-priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let todo = std.sync.Channel.new<Job>(0)
     let found = std.sync.Channel.new<Found>(0)
     // Closing the channel stops a scan, so this waits for the answer to a last job.
@@ -87,7 +87,7 @@ priv fn opened(events: Vec<Found>) -> str {
 }
 
 test "playlist files open, export and are remembered" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let db = std.path.join(dir.path(), "library.db")
@@ -116,7 +116,7 @@ test "playlist files open, export and are remembered" {
 }
 
 test "autoplaylists come back, in databases from before them too" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let path = std.path.join(dir.path(), "library.db")
@@ -137,7 +137,7 @@ test "autoplaylists come back, in databases from before them too" {
 }
 
 test "stations and addresses in playlists come back" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let db = std.path.join(dir.path(), "library.db")

@@ -26,8 +26,8 @@ pub struct Loudness {
 priv fn gain_from(result: i32, loudness: f64) -> Option<f64> { if result == 0 && std.f64.is_finite(loudness) { .Some(REFERENCE - loudness) } else { .None } }
 
 /// Measures part of a file. It's `.None` if it can't be decoded, or when `stop` is set meanwhile.
-pub fn measure(path: str, part: Part, stop: Atomic<bool>) -> Option<Loudness> needs { Ebur, Ffmpeg, Libarchive, std.Unsafe } {
-    let .Some(d) = move Decoder.open(path) else { return .None }
+pub fn measure(path: str, part: Part, stop: Atomic<bool>) -> Option<Loudness> needs { Ebur, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part.song, 0) else { return .None }
     defer Decoder.close(move d)
     let at = frame_of(part.start, d.rate)
     if at > 0 { at = d.seek(at) }

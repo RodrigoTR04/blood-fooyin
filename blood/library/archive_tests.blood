@@ -37,7 +37,7 @@ priv fn names_after(all: Vec<Found>) -> str {
 }
 
 test "music in archives is in the library" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let db = std.path.join(dir.path(), "library.db")
@@ -78,7 +78,7 @@ test "music in archives is in the library" {
 }
 
 test "archives open like playlists, and playlists keep what's in them" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let db = std.path.join(dir.path(), "library.db")
@@ -98,7 +98,7 @@ test "archives open like playlists, and playlists keep what's in them" {
 }
 
 /// Every sample of a file, added up in a way that depends on their order.
-priv fn sum_of(path: str) -> (u64, u64) needs { fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+priv fn sum_of(path: str) -> (u64, u64) needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let .Some(d) = move fyaudio.Decoder.open(path) else { return (0, 0) }
     let samples: Vec<f32> = [0.0 for _ in 0..1024 * d.channels]
     let sum: u64 = 0
@@ -115,7 +115,7 @@ priv fn sum_of(path: str) -> (u64, u64) needs { fyaudio.Ffmpeg, fyaudio.Libarchi
 }
 
 test "music in archives decodes as it does outside them" {
-    provide { std.sys.Host, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let archive = std.path.join(dir.path(), "c.zip")
@@ -129,7 +129,7 @@ test "music in archives decodes as it does outside them" {
 }
 
 test "a picture in the same folder of an archive is the front cover" {
-    provide { std.sys.Host, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    provide { std.sys.Host, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
         let dir = std.r#test.TempDir.with_prefix("fylibrary")?
         defer std.r#test.TempDir.close_quiet(move dir)
         let path = std.path.join(dir.path(), "d.zip")

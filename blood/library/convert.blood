@@ -51,7 +51,7 @@ priv fn is_same_place(a: str, b: str) -> bool needs { std.sys.Fs } {
 }
 
 /// Puts what the track had into its new file. Gives what went wrong, or nothing.
-priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.sys.Fs } {
+priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } {
     let out = t.clone()
     let names: Vec<str> = []
     if r.tags {
@@ -77,7 +77,7 @@ priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs {
     wrong
 }
 
-priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> Outcome needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> Outcome needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let t = r.files[at].track.clone()
     let path = r.files[at].path.clone()
     if fycore.playlist.is_remote(t.path) { return .Failed("it's on the internet") }
@@ -88,7 +88,7 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     if (try std.sys.Fs.make_dir_all(folder_of(path))).is_err() { return .Failed("the folder can't be made") }
     let hidden = hidden_beside(path, at)
     let gain: Option<f64> = if r.gain is .Some(s) { .Some(s.factor(t.gains(), false)) } else { .None }
-    let wrong = fyaudio.convert_file(t.path, fyaudio.Part { start: t.cue_start, end: t.cue_end }, hidden, r.choice, gain, heard, stop)
+    let wrong = fyaudio.convert_file(t.path, fyaudio.part_of(t), hidden, r.choice, gain, heard, stop)
     let notes = if wrong.is_empty() { carry_over(r, t, hidden) } else { "" }
     if wrong.is_empty() && (try std.sys.Fs.rename(hidden, path)).is_err() { wrong = "it can't be put in its place" }
     if !wrong.is_empty() {
@@ -98,7 +98,7 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     if notes.is_empty() { .Made } else { .Failed("the file was made, but $notes") }
 }
 
-priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= r.files.len() || stop.load(.Relaxed) { return }
@@ -107,7 +107,7 @@ priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, s
 }
 
 /// Does each of `requests` until that closes, a few files at a time. Setting `stop` ends the one that's being done.
-pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<bool>, found: std.sync.Channel<ConvertFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
+pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<bool>, found: std.sync.Channel<ConvertFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.tasks.Tasks } {
     while (try requests.recv()).ok() is .Some(r) {
         // This may still be set from the last one. Closing comes before setting it, so that isn't missed.
         stop.store(false, .Relaxed)

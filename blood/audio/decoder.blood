@@ -31,6 +31,8 @@ pub struct Decoder {
     /// Whether anything that's damaged is an error, and the address of the first one.
     priv strict: bool = false
     priv wrong: u64 = 0
+    /// What plays it, for a file with songs, and room for what comes out of that.
+    priv song: Option<SongPlayer> = .None
     pub rate: u64 = 0
     pub channels: u64 = 0
     /// Roughly how long the file is, or 0 if it doesn't say.
@@ -41,18 +43,18 @@ pub struct Decoder {
 priv fn scale(a: i64, b: i64, c: i64) -> i64 { a / c * b + a % c * b / c }
 
 /// `.None` if the file can't be opened or has no audio FFmpeg can decode.
-pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { Decoder.open_from(path, 0) }
+pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { Decoder.open_from(path, 0, 0) }
 
-/// Opens a file or an address. For an address, writing HURRY to `flag` ends any waiting.
-pub fn Decoder.open_from(path: str, flag: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { open_as(path, flag, Decoder {}) }
+/// Opens a file or an address, and song number `song` if it's a file with several. For an address, writing HURRY to `flag` ends any waiting.
+pub fn Decoder.open_from(path: str, song: u64, flag: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, song, flag, Decoder {}) }
 
 /// Opens a file for getting its samples as they're stored, or as doubles. `read` can't be used then.
-fn Decoder.open_exact(path: str, as_doubles: bool) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
-    open_as(path, 0, Decoder { exact: !as_doubles, kind_out: 4 })
+fn Decoder.open_exact(path: str, song: u64, as_doubles: bool) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    open_as(path, song, 0, Decoder { exact: !as_doubles, kind_out: 4 })
 }
 
 /// Opens a file for finding out whether it's damaged. Its samples come out as they're stored.
-fn Decoder.open_strict(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { open_as(path, 0, Decoder { exact: true, kind_out: 4, strict: true }) }
+fn Decoder.open_strict(path: str, song: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, song, 0, Decoder { exact: true, kind_out: 4, strict: true }) }
 
 /// The first thing that was wrong with a strict one, or 0.
 fn Decoder.trouble(d: Decoder) -> i32 needs { std.Unsafe } { if d.wrong == 0 { 0 } else { field<i32>(d.wrong, 0) } }
@@ -66,14 +68,15 @@ priv fn note(d: Decoder, error: i32) -> bool needs { std.Unsafe } {
 
 priv const FILE_END: i32 = -541478725
 
-priv fn open_as(path: str, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
+priv fn open_as(path: str, song: u64, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
     if !is_supported() { return .None }
     if fycore.archive.is_inside(path) {
         let .Some(t) = move take_out(path) else { return .None }
-        let d = open_as(t.path, 0, move how)
+        let d = if fycore.songs.is_song_file(path) { open_song_file(t.path, path, song, move how) } else { open_as(t.path, 0, 0, move how) }
         t.remove()
         return move d
     }
+    if fycore.songs.is_song_file(path) { return open_song_file(path, path, song, move how) }
     Ffmpeg.set_log_level(LOG_FATAL)
     let d = move how
     if d.strict { d.wrong = Ffmpeg.zeroed(8) }
@@ -94,6 +97,39 @@ priv fn open_as(path: str, flag: u64, move how: Decoder) -> Option<Decoder> need
     }
     d.close()
     .None
+}
+
+/// Everything in a file. No song takes more than this.
+priv const MOST_SONG_BYTES: u64 = 100_000_000
+
+priv fn bytes_in(path: str) -> Vec<u8> needs { Ffmpeg } {
+    let source: u64 = 0
+    let opened = provide { std.mem.Arena } { try { Ffmpeg.open_file(mut source, std.ffi.CStr.from_str("file:$path")?, 1) } catch { std.Malformed { .. } => -1 } }
+    if opened < 0 { return [] }
+    let size = std.num.clamp(Ffmpeg.file_size(source), 0, MOST_SONG_BYTES.to_i64()).to_u64()
+    let out: Vec<u8> = [0u8 for _ in 0..size]
+    let done: u64 = 0
+    while done < size {
+        let n = Ffmpeg.read_file(source, mut out.items.slice_mut(done, size), std.num.min(size - done, 1_000_000).to_i32())
+        if n <= 0 { break }
+        done += n.to_u64()
+    }
+    let _ = Ffmpeg.close_source(mut source)
+    out.truncate(done)
+    out
+}
+
+/// Opens a file with songs at `path`, which is called `name`.
+priv fn open_song_file(path: str, name: str, song: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Songs, std.Unsafe } {
+    let d = move how
+    // What a song that repeats would do again doesn't belong in another file.
+    let .Some(s) = open_song(bytes_in(path), name, song, if d.exact || d.kind_out != SAMPLE_FLOAT { 1 } else { LOOPS }) else { return .None }
+    if d.exact { d.kind_out = if s.game != 0 { S_16 } else { SAMPLE_FLOAT } }
+    d.rate = SONG_RATE
+    d.channels = 2
+    d.duration_ms = s.length_ms
+    d.song = .Some(s)
+    .Some(d)
 }
 
 priv fn open_stream(mut d: Decoder, path: str) -> bool needs { Ffmpeg, std.Unsafe } {
@@ -191,9 +227,10 @@ priv fn feed_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
 }
 
 /// Fills `out` with whole frames and returns how many were read, which is 0 at the end.
-pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, std.Unsafe } {
+pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
     let frames = (out.len() / d.channels).to_i32()
     if frames == 0 { return 0 }
+    if d.song is .Some(s) { return s.read(mut out) }
     let plane: u64 = 0
     let line_size: i32 = 0
     if Ffmpeg.plane_of(mut plane, mut line_size, mut out, d.channels.to_i32(), frames, SAMPLE_FLOAT, 1) < 0 { return 0 }
@@ -201,7 +238,8 @@ pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, std.Unsaf
 }
 
 /// Fills the memory at `plane` with up to `frames`, of the kind that comes out.
-fn Decoder.read_plane(d: Decoder, plane: u64, frames: u64) -> u64 needs { Ffmpeg, std.Unsafe } {
+fn Decoder.read_plane(d: Decoder, plane: u64, frames: u64) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    if d.song is .Some(s) { return read_song(d, s, plane, frames) }
     while true {
         let to = plane
         let taken = Ffmpeg.take(d.converter, mut to, frames.to_i32(), 0, 0)
@@ -209,6 +247,16 @@ fn Decoder.read_plane(d: Decoder, plane: u64, frames: u64) -> u64 needs { Ffmpeg
         if taken < 0 || !next_frame(d) || !feed_frame(d) { return 0 }
     }
     0
+}
+
+/// The same for a song.
+priv fn read_song(d: Decoder, s: SongPlayer, plane: u64, frames: u64) -> u64 needs { Songs, std.Unsafe } {
+    let some: Vec<f32> = [0.0 for _ in 0..frames * 2]
+    let n = s.read(mut some.items.slice_mut(0, frames * 2))
+    for i in 0..n * 2 {
+        if d.kind_out == S_16 { std.ffi.MutPtr.from_raw<i16>(plane + i * 2).write((some[i] * 32768.0).to_i16()) } else if d.kind_out == SAMPLE_FLOAT { std.ffi.MutPtr.from_raw<f32>(plane + i * 4).write(some[i]) } else { std.ffi.MutPtr.from_raw<f64>(plane + i * 8).write(some[i].to_f64()) }
+    }
+    n
 }
 
 /// Goes back to the start with a new decoder, since a used one may treat the first packets differently.
@@ -235,7 +283,7 @@ priv fn read_up_to(d: Decoder, ticks: i64) needs { Ffmpeg, std.Unsafe } {
 }
 
 /// Decodes up to `target` and returns the frame that will be read next, or `.None` if the file ends first.
-priv fn settle(d: Decoder, target: i64) -> Option<u64> needs { Ffmpeg, std.Unsafe } {
+priv fn settle(d: Decoder, target: i64) -> Option<u64> needs { Songs, Ffmpeg, std.Unsafe } {
     // Starting the converter again drops what it was holding.
     if Ffmpeg.init_converter(d.converter) < 0 { return .None }
     while next_frame(d) {
@@ -254,7 +302,11 @@ priv fn settle(d: Decoder, target: i64) -> Option<u64> needs { Ffmpeg, std.Unsaf
 }
 
 /// Moves to `frame` and returns the frame it's now at.
-pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, std.Unsafe } {
+pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    if d.song is .Some(s) {
+        s.seek(frame)
+        return frame
+    }
     let rate = d.rate.to_i64()
     let target = frame.to_i64()
     // Lossy decoders need to hear a little of what comes before to get the target right.
@@ -273,7 +325,7 @@ pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, std.Unsaf
     settle(d, target) ?? frame
 }
 
-priv fn skip(d: Decoder, frames: u64) needs { Ffmpeg, std.Unsafe } {
+priv fn skip(d: Decoder, frames: u64) needs { Songs, Ffmpeg, std.Unsafe } {
     // No kind of sample is larger than this.
     let unwanted: Vec<u8> = [0u8 for _ in 0..4096 * d.channels * 8]
     let done: u64 = 0
@@ -287,9 +339,10 @@ priv fn skip(d: Decoder, frames: u64) needs { Ffmpeg, std.Unsafe } {
     }
 }
 
-pub fn Decoder.close(move d: Decoder) needs { Ffmpeg } {
+pub fn Decoder.close(move d: Decoder) needs { Ffmpeg, Songs } {
     // Each of these does nothing when it's given 0.
     let h = move d
+    if h.song is .Some(s) { s.close() }
     Ffmpeg.free_block(h.wrong)
     Ffmpeg.free_converter(mut h.converter)
     Ffmpeg.free_codec(mut h.codec)

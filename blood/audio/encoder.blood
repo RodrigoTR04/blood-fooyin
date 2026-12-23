@@ -325,8 +325,8 @@ priv const FRAMES_AT_ONCE: u64 = 16384
 
 /// Makes a file at `out` from part of the one at `path`. `gain` is what to multiply every sample by. `heard` goes up by
 /// the milliseconds that are done. Gives what went wrong, or nothing. Setting `stop` ends it with an error.
-pub fn convert_file(path: str, part: Part, out: str, c: fycore.convert.Choice, gain: Option<f64>, heard: Atomic<u64>, stop: Atomic<bool>) -> str needs { Ffmpeg, Libarchive, std.Unsafe } {
-    let .Some(d) = move Decoder.open_exact(path, !(gain is .None)) else { return "it can't be decoded" }
+pub fn convert_file(path: str, part: Part, out: str, c: fycore.convert.Choice, gain: Option<f64>, heard: Atomic<u64>, stop: Atomic<bool>) -> str needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_exact(path, part.song, !(gain is .None)) else { return "it can't be decoded" }
     let at = frame_of(part.start, d.rate)
     if at > 0 { at = d.seek(at) }
     let last = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }

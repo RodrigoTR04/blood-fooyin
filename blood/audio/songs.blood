@@ -1,0 +1,235 @@
+/// Playing tracker modules through libopenmpt, and music from games through Game_Music_Emu.
+namespace fyaudio
+
+pub shareable extern service Songs {
+    fn open_module(@ptr data: [u8], count: u64, log: u64, log_user: u64, failed: u64, failed_user: u64, error: u64, text: u64, controls: u64) -> u64 = "openmpt_module_create_from_memory2";
+    fn close_module(module: u64) = "openmpt_module_destroy";
+    fn set_switch(module: u64, name: std.ffi.CStr, on: i32) -> i32 = "openmpt_module_ctl_set_boolean";
+    fn choose_song(module: u64, song: i32) -> i32 = "openmpt_module_select_subsong";
+    fn song_count(module: u64) -> i32 = "openmpt_module_get_num_subsongs";
+    fn length(module: u64) -> f64 = "openmpt_module_get_duration_seconds";
+    fn go_to(module: u64, seconds: f64) -> f64 = "openmpt_module_set_position_seconds";
+    fn play(module: u64, rate: i32, frames: u64, @ptr mut out: [f32]) -> u64 = "openmpt_module_read_interleaved_float_stereo";
+    fn field_names(module: u64) -> u64 = "openmpt_module_get_metadata_keys";
+    fn field(module: u64, name: std.ffi.CStr) -> u64 = "openmpt_module_get_metadata";
+    fn song_name(module: u64, song: i32) -> u64 = "openmpt_module_get_subsong_name";
+    fn count_channels(module: u64) -> i32 = "openmpt_module_get_num_channels";
+    fn count_patterns(module: u64) -> i32 = "openmpt_module_get_num_patterns";
+    fn count_instruments(module: u64) -> i32 = "openmpt_module_get_num_instruments";
+    fn count_samples(module: u64) -> i32 = "openmpt_module_get_num_samples";
+    fn channel_name(module: u64, at: i32) -> u64 = "openmpt_module_get_channel_name";
+    fn pattern_name(module: u64, at: i32) -> u64 = "openmpt_module_get_pattern_name";
+    fn instrument_name(module: u64, at: i32) -> u64 = "openmpt_module_get_instrument_name";
+    fn sample_name(module: u64, at: i32) -> u64 = "openmpt_module_get_sample_name";
+    fn free_text(text: u64) = "openmpt_free_string";
+
+    fn open_game(@ptr data: [u8], count: i64, mut game: u64, rate: i32) -> u64 = "gme_open_data";
+    fn close_game(game: u64) = "gme_delete";
+    fn load_list(game: u64, path: std.ffi.CStr) -> u64 = "gme_load_m3u";
+    fn game_song_count(game: u64) -> i32 = "gme_track_count";
+    fn game_info(game: u64, mut info: u64, song: i32) -> u64 = "gme_track_info";
+    fn free_info(info: u64) = "gme_free_info";
+    fn be_accurate(game: u64, on: i32) = "gme_enable_accuracy";
+    fn start_song(game: u64, song: i32) -> u64 = "gme_start_track";
+    fn fade(game: u64, from_ms: i32, length_ms: i32) = "gme_set_fade_msecs";
+    fn go_to_sample(game: u64, sample: i32) -> u64 = "gme_seek_samples";
+    fn sample_at(game: u64) -> i32 = "gme_tell_samples";
+    fn is_over(game: u64) -> i32 = "gme_track_ended";
+    fn play_game(game: u64, samples: i32, @ptr mut out: [i16]) -> u64 = "gme_play";
+}
+
+pub const SONG_RATE: u64 = 44100
+/// Only its information is wanted, not its sound.
+priv const NO_SOUND: i32 = -1
+/// How long a game's song plays if nothing says so, how often one that repeats does, and how long it takes to fade out.
+priv const USUAL_MS: u64 = 180_000
+priv const LOOPS: u64 = 2
+priv const FADE_MS: u64 = 4000
+/// Where the names in a game's information start.
+priv const GAME_TEXTS: u64 = 64
+
+/// A song that's being played. One of the two is 0.
+struct SongPlayer {
+    module: u64 = 0
+    game: u64 = 0
+    length_ms: u64 = 0
+    /// How many frames there are of a game's song that doesn't end by itself.
+    frames: Option<u64> = .None
+}
+
+priv fn taken_text(text: u64) -> str needs { Songs, std.Unsafe } {
+    if text == 0 { return "" }
+    let out = string_at(text)
+    Songs.free_text(text)
+    out
+}
+
+/// How long a game's song is, and how much of that it fades out for.
+priv fn game_length(info: u64, loops: u64) -> (u64, u64) needs { std.Unsafe } {
+    let length = field<i32>(info, 0)
+    let intro = field<i32>(info, 4)
+    let loop_ms = field<i32>(info, 8)
+    let own_fade = field<i32>(info, 16)
+    let ms = if length > 0 { length.to_u64() } else if loop_ms > 0 { std.num.max(intro, 0).to_u64() + loop_ms.to_u64() * loops } else { USUAL_MS }
+    let fade = if loop_ms <= 0 { 0 } else if own_fade >= 0 { own_fade.to_u64() } else { FADE_MS }
+    (ms + fade, fade)
+}
+
+/// Opens a game's file along with the playlist that has its songs' names, if there's one next to it.
+priv fn open_game(data: Vec<u8>, path: str, rate: i32) -> u64 needs { Songs } {
+    let game: u64 = 0
+    let _ = Songs.open_game(data.view_of(), data.len().to_i64(), mut game, rate)
+    if game == 0 { return 0 }
+    let name = fycore.archive.last_name(path)
+    if (try name.rfind(".")).ok() is .Some(dot) {
+        provide { std.mem.Arena } {
+            // It says so if there isn't one, which doesn't matter.
+            if (try std.ffi.CStr.from_str("${path[0..path.len() - name.len() + dot]}.m3u")).ok() is .Some(list) { let _ = Songs.load_list(game, list) }
+        }
+    }
+    game
+}
+
+priv fn open_module(data: Vec<u8>) -> u64 needs { Songs } { Songs.open_module(data.view_of(), data.len(), 0, 0, 0, 0, 0, 0, 0) }
+
+/// Gets song number `song` ready.
+fn open_song(data: Vec<u8>, path: str, song: u64, loops: u64) -> Option<SongPlayer> needs { Songs, std.Unsafe } {
+    if data.is_empty() { return .None }
+    if fycore.songs.is_game(path) {
+        let game = open_game(data, path, SONG_RATE.to_i32())
+        if game == 0 { return .None }
+        let s = SongPlayer { game }
+        let info: u64 = 0
+        let fade: u64 = 0
+        if Songs.game_info(game, mut info, song.to_i32()) == 0 && info != 0 {
+            let length = game_length(info, loops)
+            Songs.free_info(info)
+            s.length_ms = length.0
+            fade = length.1
+        }
+        Songs.be_accurate(game, 1)
+        if Songs.start_song(game, song.to_i32()) != 0 {
+            Songs.close_game(game)
+            return .None
+        }
+        if fade > 0 { Songs.fade(game, (s.length_ms - fade).to_i32(), fade.to_i32()) } else if s.length_ms > 0 { s.frames = .Some(s.length_ms * SONG_RATE / 1000) }
+        return .Some(s)
+    }
+    let module = open_module(data)
+    if module == 0 { return .None }
+    let _ = Songs.set_switch(module, c"seek.sync_samples", 1)
+    let _ = Songs.set_switch(module, c"render.resampler.emulate_amiga", 1)
+    let _ = Songs.choose_song(module, song.to_i32())
+    .Some(SongPlayer { module, length_ms: std.num.max(Songs.length(module) * 1000.0, 0.0).to_u64() })
+}
+
+fn SongPlayer.close(s: SongPlayer) needs { Songs } {
+    if s.module != 0 { Songs.close_module(s.module) }
+    if s.game != 0 { Songs.close_game(s.game) }
+}
+
+/// Fills `out` with two channels, and gives how many frames that were.
+fn SongPlayer.read(s: SongPlayer, mut out: [f32]) -> u64 needs { Songs } {
+    let frames = out.len() / 2
+    if s.module != 0 { return Songs.play(s.module, SONG_RATE.to_i32(), frames, mut out) }
+    let count = if s.frames is .Some(all) { std.num.min(frames, all - std.num.min(Songs.sample_at(s.game).to_u64() / 2, all)) } else { frames }
+    if count == 0 || Songs.is_over(s.game) != 0 { return 0 }
+    let short: Vec<i16> = [0i16 for _ in 0..count * 2]
+    if Songs.play_game(s.game, (count * 2).to_i32(), mut short.items.slice_mut(0, count * 2)) != 0 { return 0 }
+    for i in 0..count * 2 { out[i] = short[i].to_f32() / 32768.0 }
+    count
+}
+
+/// Goes to a frame, exactly.
+fn SongPlayer.seek(s: SongPlayer, frame: u64) needs { Songs } {
+    if s.game != 0 {
+        let _ = Songs.go_to_sample(s.game, (frame * 2).to_i32())
+        return
+    }
+    // It goes to the start of the next row. From the one before, the rest of the way is played without being heard.
+    let at = frame + 1
+    let back = 0.0
+    while at > frame {
+        let to = std.num.max(frame.to_f64() / SONG_RATE.to_f64() - back, 0.0)
+        at = (std.num.max(Songs.go_to(s.module, to), 0.0) * SONG_RATE.to_f64() + 0.5).to_u64()
+        if to == 0.0 { break }
+        back = back * 2.0 + 0.1
+    }
+    let unwanted: Vec<f32> = [0.0 for _ in 0..8192]
+    while at < frame {
+        let n = s.read(mut unwanted.items.slice_mut(0, std.num.min(frame - at, 4096) * 2))
+        if n == 0 { break }
+        at += n
+    }
+}
+
+priv fn put_names(mut t: fycore.Track, what: str, names: Vec<str>) {
+    for i in 0..names.len() { if !fycore.text.trimmed(names[i]).is_empty() { t.extra.push(fycore.Tag { name: "$what${if i < 10 { "0" } else { "" }}$i", values: [names[i].clone()] }) } }
+}
+
+priv fn module_track(module: u64, path: str, song: u64) -> fycore.Track needs { Songs, std.Unsafe } {
+    let _ = Songs.choose_song(module, song.to_i32())
+    let t = fycore.Track { path: path.clone(), duration_ms: std.num.max(Songs.length(module) * 1000.0, 0.0).to_u64() }
+    t.title = taken_text(Songs.song_name(module, song.to_i32()))
+    for name in taken_text(Songs.field_names(module)).split(";") {
+        if name.is_empty() { continue }
+        let value = provide { std.mem.Arena } { try { taken_text(Songs.field(module, std.ffi.CStr.from_str(name)?)) } catch { std.Malformed { .. } => "" } }
+        if value.is_empty() { continue }
+        match name {
+            "title" => { if t.title.is_empty() { t.title = value } }
+            "artist" => { t.artists = [value] }
+            "date" => { t.date = value }
+            // What the player's own list shows would only be in the way of the names below.
+            "message_raw" | "warnings" => {}
+            _ => t.extra.push(fycore.Tag { name: fycore.text.upper(name), values: [value] })
+        }
+    }
+    put_names(mut t, "CHAN", [taken_text(Songs.channel_name(module, i.to_i32())) for i in 0..Songs.count_channels(module).to_u64()])
+    put_names(mut t, "PATT", [taken_text(Songs.pattern_name(module, i.to_i32())) for i in 0..Songs.count_patterns(module).to_u64()])
+    put_names(mut t, "INST", [taken_text(Songs.instrument_name(module, i.to_i32())) for i in 0..Songs.count_instruments(module).to_u64()])
+    put_names(mut t, "SMPL", [taken_text(Songs.sample_name(module, i.to_i32())) for i in 0..Songs.count_samples(module).to_u64()])
+    t
+}
+
+priv fn game_track(game: u64, path: str, song: u64) -> fycore.Track needs { Songs, std.Unsafe } {
+    let t = fycore.Track { path: path.clone() }
+    let info: u64 = 0
+    if Songs.game_info(game, mut info, song.to_i32()) != 0 || info == 0 { return t }
+    t.duration_ms = game_length(info, LOOPS).0
+    let texts = [string_at(field<u64>(info, GAME_TEXTS + i * 8)) for i in 0..6]
+    Songs.free_info(info)
+    t.title = texts[2].clone()
+    if !texts[3].is_empty() { t.artists = [texts[3].clone()] }
+    if !texts[0].is_empty() {
+        t.album_artists = [texts[0].clone()]
+        t.extra.push(fycore.Tag { name: "SYSTEM", values: [texts[0].clone()] })
+    }
+    t.album = texts[1].clone()
+    if !texts[4].is_empty() { t.extra.push(fycore.Tag { name: "COPYRIGHT", values: [texts[4].clone()] }) }
+    t.comment = texts[5].clone()
+    t
+}
+
+/// Every song in a file. It's empty if that can't be played.
+pub fn read_songs(path: str) -> Vec<fycore.Track> needs { Songs, std.Unsafe, std.sys.Fs } {
+    let data = (try std.sys.Fs.read(path)).ok() ?? []
+    if data.is_empty() { return [] }
+    let is_game = fycore.songs.is_game(path)
+    let file = if is_game { open_game(data, path, NO_SOUND) } else { open_module(data) }
+    if file == 0 { return [] }
+    let count = std.num.clamp(if is_game { Songs.game_song_count(file) } else { Songs.song_count(file) }, 1, 1000).to_u64()
+    let out: Vec<fycore.Track> = []
+    for i in 0..count {
+        let t = if is_game { game_track(file, path, i) } else { module_track(file, path, i) }
+        t.sample_rate = SONG_RATE
+        t.channels = 2
+        if i > 0 {
+            t.cue = fycore.cue.EMBEDDED
+            t.cue_number = "${i + 1}"
+            t.cue_start = i
+        }
+        out.push(t)
+    }
+    if is_game { Songs.close_game(file) } else { Songs.close_module(file) }
+    out
+}
