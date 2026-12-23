@@ -3,10 +3,10 @@ namespace fooyin
 
 /// The pages that have them.
 @derive(Copy, Eq)
-pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree }
+pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns }
 
 pub struct Preset {
-    /// `equaliser`, `sound`, `convert`, `organise`, `auto` or `tree`.
+    /// `equaliser`, `sound`, `convert`, `organise`, `auto`, `tree` or `columns`.
     pub kind: str
     pub name: str
     /// The settings as they're remembered.
@@ -28,6 +28,7 @@ priv fn kind_name(k: PresetKind) -> str {
         .Organise => "organise"
         .Auto => "auto"
         .Tree => "tree"
+        .Columns => "columns"
     }
 }
 
@@ -39,13 +40,13 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree") || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns") || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
 }
 
-pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Name(text) => { p.preset_name = text.replace("\t", " ") }
         .Save(kind) => {
@@ -61,6 +62,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                 .Organise => p.organise.text()
                 .Auto => "${p.auto_page.query}\t${p.auto_page.sort}\t${if p.auto_page.sorted { "sorted" } else { "" }}"
                 .Tree => p.browse.typed.clone()
+                .Columns => columns_text(p.columns_page.drafts)
             }
             let new = Preset { kind: kind_name(kind), name, text }
             p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
@@ -91,6 +93,10 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                 }
                 "convert" => { p.convert = read_convert(one.text) }
                 "organise" => p.organise.read(one.text)
+                "columns" => {
+                    p.columns_page.drafts = column_drafts(one.text)
+                    p.use_drafts(mut jobs)
+                }
                 "tree" => {
                     p.browse.typed = one.text.clone()
                     p.update_browser(.UseOwn, mut out)

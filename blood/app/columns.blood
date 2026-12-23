@@ -1,0 +1,152 @@
+/// The page for choosing the columns of lists.
+namespace fooyin
+
+pub enum ColumnsMsg {
+    Open
+    Close
+    Name { at: u64, text: str }
+    Script { at: u64, text: str }
+    Width { at: u64, width: u64 }
+    Move { at: u64, up: bool }
+    Remove(u64)
+    /// Adds one of `READY_COLUMNS`, or an empty one.
+    Add(u64)
+    AddOwn
+    Usual
+}
+
+/// A column as it's being changed.
+pub struct ColumnDraft {
+    pub name: str = ""
+    pub script: str = ""
+    pub width: u64 = 4
+}
+
+pub struct ColumnsPage {
+    pub open: bool = false
+    pub drafts: Vec<ColumnDraft> = []
+    /// Why they can't be used as they are. The list keeps the ones from before then.
+    pub problem: str = ""
+}
+
+/// Columns that can be added as they are, mostly the C++ version's.
+pub const READY_COLUMNS: [(str, str, u64); 26] = [
+    ("Track", "[%disc%.]$$num(%track%,2)", 2), ("Title", "%title%", 8), ("Artist", "%artist%", 6), ("Artist and album", "$$join( - ,%albumartist%,%album%)", 8)
+    ("Album artist", "%albumartist%", 6), ("Album", "%album%", 6), ("Length", "%duration%", 2), ("Date", "%date%", 3), ("Year", "%year%", 2), ("Genre", "%genre%", 4)
+    ("Composer", "%composer%", 5), ("Codec", "%codec%", 3), ("File type", "%extension%", 2), ("Bitrate", "%bitrate% kbps", 3), ("Sample rate", "%samplerate% Hz", 3)
+    ("Channels", "%channels%", 2), ("Bits", "%bitdepth%", 1), ("Size", "%filesize_natural%", 3), ("Changed", "%lastmodified%", 5), ("Added", "%addedtime%", 5)
+    ("Plays", "$$ifgreater(%playcount%,0,%playcount%)", 2), ("Rating", "%rating_stars_padded%", 3), ("Loved", "$$if(%loved%,♥)", 1), ("First played", "%firstplayed%", 5)
+    ("Last played", "%lastplayed%", 5), ("File name", "%filename%", 7)
+]
+
+priv const WIDTHS: [u64; 14] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 30, 50]
+
+/// The columns in a text, for changing them.
+pub fn column_drafts(text: str) -> Vec<ColumnDraft> {
+    let out: Vec<ColumnDraft> = []
+    for part in split_columns(text) {
+        let .Some(equals) = (try part.find("=")).ok() else { continue }
+        let name = fycore.text.trimmed(part[0..equals])
+        let width: u64 = 4
+        if (try name.rfind(" ")).ok() is .Some(space) { if fycore.number.to_int(name[space + 1..]) is .Some(n) { if n > 0 && n <= 100 {
+            width = n.to_u64()
+            name = fycore.text.trimmed(name[0..space])
+        } } }
+        out.push(ColumnDraft { name, script: fycore.text.trimmed(part[equals + 1..]), width })
+    }
+    out
+}
+
+/// The same as a text again. The width is always there, since a name can end in a number.
+pub fn columns_text(drafts: Vec<ColumnDraft>) -> str { std.text.join(["${d.name} ${d.width} = ${d.script}" for d in drafts], " | ") }
+
+pub fn Player.open_columns(mut p: Player) {
+    close_pages(mut p)
+    p.columns_page = ColumnsPage { open: true, drafts: column_drafts(p.columns_text) }
+}
+
+pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let count = p.columns_page.drafts.len()
+    match msg {
+        .Open => { p.open_columns(); return }
+        .Close => { p.columns_page.open = false; return }
+        .Name { at, text } => { if at < count { p.columns_page.drafts[at].name = text.replace("=", "").replace("|", "") } }
+        .Script { at, text } => { if at < count { p.columns_page.drafts[at].script = text.clone() } }
+        .Width { at, width } => { if at < count { p.columns_page.drafts[at].width = std.num.clamp(width, 1, 100) } }
+        .Move { at, up } => {
+            let to = if up { if at == 0 { return } else { at - 1 } } else { at + 1 }
+            if at >= count || to >= count { return }
+            p.columns_page.drafts.swap(at, to)
+        }
+        .Remove(at) => { let _ = (try p.columns_page.drafts.remove(at)).is_ok() }
+        .Add(n) => {
+            if n >= READY_COLUMNS.len() { return }
+            let c = READY_COLUMNS[n]
+            p.columns_page.drafts.push(ColumnDraft { name: c.0.clone(), script: c.1.clone(), width: c.2 })
+        }
+        .AddOwn => p.columns_page.drafts.push(ColumnDraft { name: "New", script: "%title%" })
+        .Usual => { p.columns_page.drafts = column_drafts(DEFAULT_COLUMNS) }
+    }
+    p.use_drafts(mut jobs)
+}
+
+/// Has lists show the columns as they are on the page, if they're right.
+fn Player.use_drafts(mut p: Player, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let text = columns_text(p.columns_page.drafts)
+    let before = p.message.clone()
+    if use_columns(mut p, text) {
+        p.columns_page.problem = ""
+        jobs.push(.Set { name: "Columns", value: text })
+    } else {
+        p.columns_page.problem = p.message.clone()
+        p.message = before
+    }
+}
+
+/// How a column's text is put in order, for what would be in the wrong one as it's shown.
+pub fn sorting_script(s: fycore.script.Script) -> fycore.script.Script {
+    let text = s.input.clone()
+    for pair in [("%duration%", "%duration_ms%"), ("%length%", "%duration_ms%"), ("%filesize_natural%", "%filesize%")] { text = text.replace(pair.0, pair.1) }
+    if text == s.input { return s.clone() }
+    // The time doesn't matter to these.
+    provide { std.sys.Clock.Fixed } { fycore.script.parse(text, .IgnoreLayout) }
+}
+
+pub fn draw_columns(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let q = p.columns_page
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let number = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Center) })
+    let bad = v.style(ui.Style { color: .Some(c.accent), clip_children: true })
+    v.row("columns-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", "Columns", strong)
+        v.text_box("problem", q.problem, .Fixed { pt: std.num.max(width - 330.0, 80.0) }, .Fixed { pt: 20.0 }, bad)
+        v.space()
+        button(mut v, p.look, "usual", "Use the usual ones", small, .Columns(.Usual))
+        button(mut v, p.look, "close", "Close", small, .Columns(.Close))
+    }
+    draw_presets(p, mut v, .Columns, width, field)
+    v.scroll("columns-page", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        for i in 0..q.drafts.len() {
+            let d = q.drafts[i]
+            v.row("column-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.row("name-part", ui.Box { w: .Fixed { pt: 170.0 }, h: .Fixed { pt: 32.0 }, align: .Center }) { mut v => v.field("name", "Name", d.name, field) { move text => Msg.Columns(.Name { at: i, text }) } }
+                v.field("script", "Script", d.script, field) { move text => Msg.Columns(.Script { at: i, text }) }
+                button(mut v, p.look, "narrower", "−", small, .Columns(.Width { at: i, width: next_to(WIDTHS, d.width, false) }))
+                v.text_box("width", "${d.width}", .Fixed { pt: 26.0 }, .Hug, number)
+                button(mut v, p.look, "wider", "+", small, .Columns(.Width { at: i, width: next_to(WIDTHS, d.width, true) }))
+                button(mut v, p.look, "up", "Up", ui.kit.ButtonStyle { size: .Sm, disabled: i == 0 }, .Columns(.Move { at: i, up: true }))
+                button(mut v, p.look, "down", "Down", ui.kit.ButtonStyle { size: .Sm, disabled: i + 1 == q.drafts.len() }, .Columns(.Move { at: i, up: false }))
+                button(mut v, p.look, "remove", "Remove", ui.kit.ButtonStyle { size: .Sm, disabled: q.drafts.len() == 1 }, .Columns(.Remove(i)))
+            }
+        }
+        v.text_box("add-title", "Add", .Fill, .Fixed { pt: 26.0 }, strong)
+        draw_choices(mut v, p.look, "add", [r.0.clone() for r in READY_COLUMNS], .None) { i => Msg.Columns(.Add(i)) }
+        v.row("own", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, gap: 8.0 }) { mut v =>
+            button(mut v, p.look, "add-own", "One of your own", small, .Columns(.AddOwn))
+            v.text("hint", "Widths are shares of the room there is. Settings has a page for trying scripts out.", muted)
+        }
+    }
+}

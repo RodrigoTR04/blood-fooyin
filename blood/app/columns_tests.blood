@@ -1,0 +1,39 @@
+namespace fooyin
+
+test "columns are changed on their page" {
+    let p = with_songs()
+    let _ = doing(mut p, .SetColumns)
+    assert p.columns_page.open && p.columns_page.drafts.len() == 5 && p.columns_page.drafts[1].width == 8
+    assert columns_text(p.columns_page.drafts) == DEFAULT_COLUMNS
+    let _ = doing(mut p, .Columns(.Remove(0)))
+    let _ = doing(mut p, .Columns(.Move { at: 0, up: false }))
+    let _ = doing(mut p, .Columns(.Width { at: 0, width: 9 }))
+    let _ = doing(mut p, .Columns(.Name { at: 1, text: "A=1 | 2" }))
+    assert p.columns_text.starts_with("Artist 9 = %artist% | A1  2 8 = %title% |") && p.columns[1].name == "A1  2" && p.columns[1].width == 8.0
+    // One that's wrong isn't used.
+    let _ = doing(mut p, .Columns(.Script { at: 0, text: "$$upper(%title%" }))
+    assert !p.columns_page.problem.is_empty() && p.columns_text.starts_with("Artist 9 = %artist%")
+    let _ = doing(mut p, .Columns(.Script { at: 0, text: "$$upper(%title%)" }))
+    assert p.columns_page.problem.is_empty() && p.columns_text.starts_with("Artist 9 = $$upper(%title%)")
+    let _ = doing(mut p, .Presets(.Name("Mine")))
+    let _ = doing(mut p, .Presets(.Save(.Columns)))
+    let _ = doing(mut p, .Columns(.Usual))
+    assert p.columns_text == DEFAULT_COLUMNS
+    let _ = doing(mut p, .Presets(.Use(0)))
+    assert p.columns_text.starts_with("Artist 9 = $$upper") && read_preset(p.presets[0].line()) is .Some(_)
+}
+
+test "every ready column works" {
+    let p = with_songs()
+    let _ = doing(mut p, .Columns(.Open))
+    for i in 0..READY_COLUMNS.len() { let _ = doing(mut p, .Columns(.Add(i))) }
+    assert p.columns_page.problem == "" && p.columns.len() == 5 + READY_COLUMNS.len()
+}
+
+test "lengths are put in order as numbers" {
+    let p = with_list(["hour", "minute"])
+    p.lists[1].entries[0].track.duration_ms = 3_700_000
+    p.lists[1].entries[1].track.duration_ms = 3_000_000
+    let _ = doing(mut p, .SortBy(4))
+    assert titles(p) == "minute hour"
+}
