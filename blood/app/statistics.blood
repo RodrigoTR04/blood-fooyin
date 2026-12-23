@@ -252,7 +252,7 @@ priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, 
 priv fn draw_ranges(p: Player, mut v: ui.View<Msg>) {
     v.row("ranges", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
         for days in RANGES {
-            let kind: ui.kit.ButtonKind = if p.days == days && p.year == 0 { .Primary } else { .Secondary }
+            let kind: ui.kit.ButtonKind = if p.days == days && p.year == 0 && !p.records.library && !p.records.listens { .Primary } else { .Secondary }
             button(mut v, p.look, "range-$days", range_name(days), ui.kit.ButtonStyle { kind, size: .Sm }, .ShowDays(days))
         }
         let now = if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { 0 }
@@ -261,6 +261,8 @@ priv fn draw_ranges(p: Player, mut v: ui.View<Msg>) {
             button(mut v, p.look, "year-$year", "$year", ui.kit.ButtonStyle { kind: if p.year == year { .Primary } else { .Ghost }, size: .Sm }, .ShowYear(year))
         } }
         v.space()
+        button(mut v, p.look, "library", "The library", ui.kit.ButtonStyle { kind: if p.records.library { .Primary } else { .Secondary }, size: .Sm }, .Records(.Library))
+        button(mut v, p.look, "listens", "Listens", ui.kit.ButtonStyle { kind: if p.records.listens { .Primary } else { .Secondary }, size: .Sm }, .Records(.Listens))
         button(mut v, p.look, "devices", "Devices", ui.kit.ButtonStyle { kind: if p.devices_page.open { .Primary } else { .Secondary }, size: .Sm }, .Devices(.Toggle))
     }
 }
@@ -270,6 +272,14 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     draw_ranges(p, mut v)
     if p.devices_page.open {
         draw_devices(p, mut v, width, field)
+        return
+    }
+    if p.records.library {
+        draw_library_numbers(p, mut v, width, field)
+        return
+    }
+    if p.records.listens {
+        draw_listens(p, mut v, width, field)
         return
     }
     let .Some(r) = p.report else {

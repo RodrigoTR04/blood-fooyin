@@ -102,6 +102,7 @@ pub enum Msg {
     Texts(TextsMsg)
     Quick(QuickMsg)
     Details(DetailsMsg)
+    Records(RecordsMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -361,6 +362,7 @@ pub struct Player {
     pub texts: TextsPage = TextsPage {}
     pub quick: Quick = Quick {}
     pub details: DetailsPage = DetailsPage {}
+    pub records: RecordsPage = RecordsPage {}
     /// Goes up each time plays or ratings change.
     pub stats_turn: u64 = 0
     pub mirroring: Mirroring = Mirroring {}
@@ -1204,6 +1206,14 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     p.year_before = before.clone()
                 }
             }
+            .Listens { listens, total, find } => {
+                if find == p.records.find {
+                    p.records.found = listens.clone()
+                    p.records.times = [fylibrary.moment(l.at).text.clone() for l in listens]
+                    p.records.total = total
+                    p.records.waiting = false
+                }
+            }
             .Devices { devices } => { p.devices_page.all = devices.clone() }
             .Imported { message } => {
                 p.message = message.clone()
@@ -1472,6 +1482,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
         .Texts(m) => p.update_texts(m)
+        .Records(m) => p.update_records(m, mut jobs)
         .Details(m) => p.update_details(m)
         .Quick(m) => p.update_quick(m, mut jobs)
         .Gram(m) => p.update_gram(m)
@@ -1563,12 +1574,16 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
         .Devices(m) => p.update_devices(m, mut jobs)
         .ShowYear(year) => {
+            p.records.library = false
+            p.records.listens = false
             p.year = year
             p.devices_page.open = false
             p.report = .None
             p.outdated = true
         }
         .ShowDays(days) => {
+            p.records.library = false
+            p.records.listens = false
             p.days = days
             p.year = 0
             p.devices_page.open = false

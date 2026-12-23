@@ -1,0 +1,83 @@
+/// What a library adds up to, as a whole and by groups.
+namespace fycore
+
+pub struct Share {
+    pub name: str = ""
+    pub tracks: u64 = 0
+    pub duration_ms: u64 = 0
+    pub bytes: u64 = 0
+    pub plays: u64 = 0
+    /// For how many there's a rating, and what those add up to, from 0 to 1 each.
+    pub rated: u64 = 0
+    pub ratings: f64 = 0.0
+}
+
+/// How the library can be divided.
+@derive(Copy, Eq)
+pub enum Division { Kind, Rate, Folder, Rating, Script }
+
+priv fn Share.add(mut s: Share, t: Track) {
+    s.tracks += 1
+    s.duration_ms += t.duration_ms
+    s.bytes += t.file_size
+    s.plays += t.stats.play_count
+    if t.stats.rating > 0.0 {
+        s.rated += 1
+        s.ratings += t.stats.rating
+    }
+}
+
+/// Everything together. Tracks that share a file have its size once.
+pub fn overview(tracks: Vec<Track>) -> Share {
+    let all = Share {}
+    let counted: Set<str> = Set.new()
+    for t in tracks {
+        all.add(t)
+        if !counted.insert(t.path.clone()) { all.bytes -= t.file_size }
+    }
+    all
+}
+
+/// The groups that tracks are in, the largest first. One can be in several if the script gives several values. `folders`
+/// are the library's, with what they're called.
+pub fn divide(tracks: Vec<Track>, by: Division, script: fycore.script.Script, folders: Vec<(str, str)>) -> Vec<Share> {
+    let out: Vec<Share> = []
+    let known: Map<str, u64> = Map.new()
+    let cx = fycore.script.Context {}
+    for t in tracks {
+        let names: Vec<str> = match by {
+            .Kind => {
+                let name = t.file_name()
+                [if (try name.rfind(".")).ok() is .Some(dot) { fycore.text.upper(name[dot + 1..].clone()) } else { "" }]
+            }
+            .Rate => [if t.sample_rate == 0 { "" } else { "${t.sample_rate} Hz" }]
+            .Folder => {
+                let found = ""
+                for f in folders { if t.path.starts_with("${f.0}/") { found = f.1.clone(); break } }
+                [found]
+            }
+            .Rating => {
+                let half = t.stats.half_stars()
+                [if half == 0 { "Not rated" } else if half % 2 == 0 { "${half / 2} out of 5" } else { "${half / 2}.5 out of 5" }]
+            }
+            .Script => {
+                let once: Set<str> = Set.new()
+                [x.clone() for x in script.evaluate_with(t, cx, 0).split(fycore.script.SEPARATOR) if once.insert(x.clone())]
+            }
+        }
+        for name in names {
+            let shown = if name.is_empty() { "Unknown" } else { name.clone() }
+            let at = known.lookup(shown) ?? out.len()
+            if at == out.len() {
+                known.insert(shown.clone(), at)
+                out.push(Share { name: shown })
+            }
+            out[at].add(t)
+        }
+    }
+    out.sort_by { a, b =>
+        let more = b.tracks.cmp(a.tracks)
+        if more is .Equal { std.text.cmp(a.name, b.name) } else { more }
+    }
+    out
+}

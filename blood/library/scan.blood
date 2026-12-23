@@ -73,6 +73,9 @@ pub enum Job {
     /// Works out the statistics of the last `days` days, or of all time if it's 0.
     /// Those of a whole year instead if `year` isn't 0.
     Report { days: u64, year: i64 = 0 }
+    /// Asks for the latest `most` listens that have `find` in them, and forgets all of them.
+    Listens { find: str, most: u64 }
+    ClearHistory
     /// Asks for the devices in the history, or changes them.
     Devices
     RenameDevice { id: i64, name: str }
@@ -128,6 +131,8 @@ pub enum Found {
     /// The playlists and queue from last time.
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
+    /// Some listens, and how many there are.
+    Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str }
     /// If it `plays`, the one at `at` starts.
     Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0 }
     /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`.
@@ -821,6 +826,16 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 let now = report(mut store, mut x, days, year)?
                 let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else { .None }
                 let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
+            }
+            .Listens { find, most } => {
+                let all = find_listens(mut store, mut x, find)?
+                let total = all.len()
+                let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone() })
+            }
+            .ClearHistory => {
+                let _ = store.db.exec("DELETE FROM PlayHistory")?
+                x.listens = .None
+                x.heard = Set.new()
             }
             .Devices => send_devices(mut store, found)?
             .RenameDevice { id, name } => {

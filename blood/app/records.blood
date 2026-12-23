@@ -1,0 +1,169 @@
+/// The parts of the Statistics tab about the library as it is, and about single listens.
+namespace fooyin
+
+pub enum RecordsMsg {
+    /// Shows the library or the listens, or goes back.
+    Library
+    Listens
+    Divide(u64)
+    Script(str)
+    UseScript
+    Find(str)
+    More
+    /// Takes two presses.
+    Clear
+}
+
+pub struct RecordsPage {
+    pub library: bool = false
+    pub listens: bool = false
+    pub by: fycore.Division = .Kind
+    pub script: str = ""
+    pub all: fycore.Share = fycore.Share {}
+    pub parts: Vec<fycore.Share> = []
+    pub find: str = ""
+    pub most: u64 = FIRST_LISTENS
+    pub found: Vec<fycore.history.Listen> = []
+    /// When each was.
+    pub times: Vec<str> = []
+    pub total: u64 = 0
+    pub waiting: bool = false
+    priv clearing: bool = false
+}
+
+priv const FIRST_LISTENS: u64 = 100
+priv const MORE_LISTENS: u64 = 400
+/// How many groups are shown.
+priv const MOST_PARTS: u64 = 300
+priv const DIVISIONS: [fycore.Division; 5] = [.Kind, .Rate, .Folder, .Rating, .Script]
+priv fn division_names() -> Vec<str> { ["Kind of file", "Sample rate", "Library folder", "Rating", "A script"] }
+
+pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylibrary.Job>) {
+    let clearing = std.mem.take(mut p.records.clearing)
+    p.devices_page.open = false
+    match msg {
+        .Library => {
+            p.records.library = !p.records.library
+            p.records.listens = false
+            p.divide_library()
+        }
+        .Listens => {
+            p.records.listens = !p.records.listens
+            p.records.library = false
+            p.records.most = FIRST_LISTENS
+            p.ask_listens(mut jobs)
+        }
+        .Divide(n) => {
+            p.records.by = DIVISIONS[std.num.min(n, DIVISIONS.len() - 1)]
+            p.divide_library()
+        }
+        .Script(text) => { p.records.script = text.clone() }
+        .UseScript => p.divide_library()
+        .Find(text) => {
+            p.records.find = text.clone()
+            p.records.most = FIRST_LISTENS
+            p.ask_listens(mut jobs)
+        }
+        .More => {
+            p.records.most += MORE_LISTENS
+            p.ask_listens(mut jobs)
+        }
+        .Clear => {
+            if !clearing {
+                p.records.clearing = true
+                return
+            }
+            jobs.push(.ClearHistory)
+            p.outdated = true
+            p.ask_listens(mut jobs)
+        }
+    }
+}
+
+priv fn Player.ask_listens(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+    if !p.records.listens { return }
+    p.records.waiting = true
+    jobs.push(.Listens { find: p.records.find.clone(), most: p.records.most })
+}
+
+/// Works out the numbers again.
+pub fn Player.divide_library(mut p: Player) {
+    if !p.records.library { return }
+    let tracks = [e.track.clone() for e in p.lists[0].entries]
+    p.records.all = fycore.overview(tracks)
+    let script = album_script(p.records.script, "%<genre>%")
+    p.records.parts = []
+    if p.records.by == .Script && !script.errors.is_empty() {
+        p.message = "Something's wrong with the script"
+        return
+    }
+    p.records.parts = fycore.divide(tracks, p.records.by, script, [(f.path.clone(), f.name.clone()) for f in p.folders])
+}
+
+priv fn draw_library_numbers(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let r = p.records
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Right), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Right), clip_children: true })
+    let a = r.all
+    let numbers: Vec<(str, str)> = [
+        ("Tracks", grouped(a.tracks)), ("Length", long_time((a.duration_ms / 1000).to_i64())), ("Size", fycore.script.size_text(a.bytes)), ("Plays", grouped(a.plays))
+        ("Rating on average", if a.rated == 0 { "–" } else { "${std.text.fmt_f64_fixed(a.ratings * 5.0 / a.rated.to_f64(), 2)} out of 5" }), ("Not rated", grouped(a.tracks - a.rated))
+    ]
+    v.scroll("library-numbers", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        for i in 0..numbers.len() { v.row("number-$i", ui.Box { w: .Fill, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("name", numbers[i].0, .Fixed { pt: 190.0 }, .Hug, muted)
+            v.text_box("value", numbers[i].1, .Fixed { pt: 300.0 }, .Hug, plain)
+        } }
+        v.text_box("divide-title", "Divided by", .Fill, .Fixed { pt: 26.0 }, strong)
+        let now: Option<u64> = .None
+        for i in 0..DIVISIONS.len() { if DIVISIONS[i] == r.by { now = .Some(i) } }
+        draw_choices(mut v, p.look, "divide", division_names(), now) { i => Msg.Records(.Divide(i)) }
+        if r.by == .Script { v.row("script", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 700.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.field("field", "%<genre>%", r.script, field) { move text => Msg.Records(.Script(text)) }
+            button(mut v, p.look, "use", "Use it", ui.kit.ButtonStyle { size: .Sm }, .Records(.UseScript))
+        } }
+        let name = std.num.max(width - 14.0 - 440.0, 100.0)
+        let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }
+        v.row("heads", line) { mut v =>
+            v.text_box("name", "", .Fixed { pt: name }, .Hug, muted)
+            for i in 0..4 { v.text_box("head-$i", ["Tracks", "Length", "Size", "Plays"][i], .Fixed { pt: 100.0 }, .Hug, quiet) }
+        }
+        for i in 0..std.num.min(r.parts.len(), MOST_PARTS) {
+            let s = r.parts[i]
+            let values = [grouped(s.tracks), fycore.format_duration(s.duration_ms), fycore.script.size_text(s.bytes), grouped(s.plays)]
+            v.row("part-$i", line) { mut v =>
+                v.text_box("name", s.name, .Fixed { pt: name }, .Hug, plain)
+                for n in 0..4 { v.text_box("value-$n", values[n], .Fixed { pt: 100.0 }, .Hug, right) }
+            }
+        }
+        if r.parts.len() > MOST_PARTS { v.text("rest", "And ${grouped(r.parts.len() - MOST_PARTS)} more", muted) }
+    }
+}
+
+priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let r = p.records
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    v.row("listens-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.field("find", "Find in titles, artists and albums", r.find, field) { move text => Msg.Records(.Find(text)) }
+        button(mut v, p.look, "clear", if r.clearing { "Really forget every listen?" } else { "Clear the history" }, ui.kit.ButtonStyle { kind: if r.clearing { .Danger } else { .Secondary }, size: .Sm }, .Records(.Clear))
+    }
+    v.text("listens-count", if r.waiting && r.found.is_empty() { "Looking…" } else if r.total == 0 { "There are none." } else if r.clearing { "How often each track has played stays, and so do ratings. This can't be undone." } else { "${grouped(r.found.len())} of ${grouped(r.total)}, the latest first" }, muted)
+    v.scroll("listens", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
+        let room = std.num.max(width - 14.0 - 170.0 - 24.0, 150.0)
+        for i in 0..r.found.len() {
+            let l = r.found[i]
+            v.row("listen-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("when", r.times[i], .Fixed { pt: 170.0 }, .Hug, muted)
+                v.text_box("title", l.title, .Fixed { pt: room * 0.4 }, .Hug, plain)
+                v.text_box("artist", std.text.join(l.artists, ", "), .Fixed { pt: room * 0.3 }, .Hug, plain)
+                v.text_box("album", l.album, .Fixed { pt: room * 0.3 }, .Hug, muted)
+            }
+        }
+        if r.found.len() < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", "Show more", small, .Records(.More)) } }
+    }
+}

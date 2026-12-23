@@ -1,0 +1,33 @@
+namespace fooyin
+
+test "the library is added up and divided" {
+    let p = with_songs()
+    let _ = doing(mut p, .Records(.Library))
+    assert p.records.library && p.records.all.tracks == 3 && p.records.all.duration_ms == 30_000 && p.records.parts.len() == 1
+    let _ = doing(mut p, .Records(.Divide(4)))
+    let _ = doing(mut p, .Records(.Script("%artist%")))
+    let _ = doing(mut p, .Records(.UseScript))
+    assert p.records.parts.len() == 2 && p.records.parts[0].name == "B" && p.records.parts[0].tracks == 2
+    let _ = doing(mut p, .Records(.Script("[%artist%")))
+    let _ = doing(mut p, .Records(.UseScript))
+    assert p.records.parts.is_empty() && p.message.contains("wrong")
+}
+
+test "listens are asked for, and clearing them takes two presses" {
+    let p = with_songs()
+    assert recorded(mut p, .Listens) == "listens  100"
+    assert recorded(mut p, .Find("x")) == "listens x 100" && recorded(mut p, .More) == "listens x 500"
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Listens { listens: [fycore.history.Listen { at: 1, hash: "h" }], total: 7, find: "older" }], mut out) }
+    assert p.records.total == 0
+    provide { std.sys.Clock.Fixed } { p.library([.Listens { listens: [fycore.history.Listen { at: 1, hash: "h" }], total: 7, find: "x" }], mut out) }
+    assert p.records.total == 7 && p.records.found.len() == 1
+    assert recorded(mut p, .Clear) == "" && recorded(mut p, .Find("x")) == "listens x 100" && recorded(mut p, .Clear) == ""
+    assert recorded(mut p, .Clear) == "clear, listens x 100"
+}
+
+priv fn recorded(mut p: Player, move msg: RecordsMsg) -> str {
+    let jobs: Vec<fylibrary.Job> = []
+    p.update_records(msg, mut jobs)
+    std.text.join([match j { .Listens { find, most } => "listens $find $most", .ClearHistory => "clear", _ => "other" } for j in jobs], ", ")
+}

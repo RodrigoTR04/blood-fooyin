@@ -347,6 +347,14 @@ priv fn mark(mut store: Store, mut x: Index, hashes: Vec<str>, rating: Option<f6
     store.commit()?
 }
 
+/// The listens with a text in their title, artist or album, the first one first.
+priv fn find_listens(mut store: Store, mut x: Index, find: str) -> Vec<fycore.history.Listen> needs { std.sys.Fs } fails { bsqlite.Error } {
+    if x.listens is .None { x.listens = .Some(store.listens()?) }
+    let wanted = fycore.text.upper(fycore.text.trimmed(find))
+    let .Some(all) = x.listens else { return [] }
+    [l.clone() for l in all if wanted.is_empty() || fycore.text.upper("${l.title}\n${std.text.join(l.artists, ", ")}\n${l.album}").contains(wanted)]
+}
+
 /// The year of the first listen, once the history has been read, or 0.
 priv fn first_year(x: Index) -> i64 needs { std.sys.Clock } {
     let .Some(all) = x.listens else { return 0 }
