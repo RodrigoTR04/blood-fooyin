@@ -2,7 +2,7 @@ namespace fyaudio
 
 priv const DATA: str = "../tests/data/audio"
 
-priv fn count_frames(name: str) -> u64 needs { Sndfile } {
+priv fn count_frames(name: str) -> u64 needs { Ffmpeg, std.Unsafe } {
     let .Some(d) = Decoder.open("$DATA/$name") else { return 0 }
     let buf: Vec<f32> = []
     for _ in 0..4096 { buf.push(0.0) }
@@ -17,19 +17,18 @@ priv fn count_frames(name: str) -> u64 needs { Sndfile } {
 }
 
 test "decoder reads every frame of each format" {
-    provide { Sndfile } {
+    provide { Ffmpeg, std.Unsafe } {
         let flac = count_frames("audiotest.flac")
         assert flac > 0
-        assert count_frames("audiotest.wav") == flac
-        assert count_frames("audiotest.aiff") == flac
-        assert count_frames("audiotest.mp3") > 0
-        assert count_frames("audiotest.ogg") > 0
-        assert count_frames("audiotest.opus") > 0
+        for ext in ["wav", "aiff", "m4a", "mp3", "ogg", "opus"] { assert count_frames("audiotest.$ext") == flac }
+        // These two are shorter recordings.
+        assert count_frames("audiotest.tak") == 44100
+        assert count_frames("audiotest.tta") == 4410
     }
 }
 
 test "decoder refuses files that aren't audio" {
-    provide { Sndfile } { assert count_frames("missing.flac") == 0 }
+    provide { Ffmpeg, std.Unsafe } { assert count_frames("missing.flac") == 0 }
 }
 
 test "tags are read from each format" {
@@ -53,7 +52,7 @@ priv fn wait_for_end(st: Status, serial: u64) -> bool needs { std.sys.Clock } {
 }
 
 test "engine plays into the queued track and reports the end" {
-    provide { Sndfile, Pulse, std.sys.Clock.Live, std.tasks.PoolTasks } {
+    provide { Ffmpeg, Pulse, std.Unsafe, std.sys.Clock.Live, std.tasks.PoolTasks } {
         // Machines without a sound server can't run this.
         let Some(probe) = Output.open(44100, 2) else { return }
         probe.close()
@@ -74,5 +73,37 @@ test "engine plays into the queued track and reports the end" {
         std.sync.Channel.release(move commands)
         assert finished
         assert st.failed.load(.Acquire) == 3
+    }
+}
+
+/// Reads `count` samples from `d`, or fewer at the end.
+priv fn read_samples(d: Decoder, count: u64) -> Vec<f32> needs { Ffmpeg, std.Unsafe } {
+    let buf: Vec<f32> = []
+    for _ in 0..count { buf.push(0.0) }
+    let done: u64 = 0
+    while done < count {
+        let n = d.read(mut buf.items.slice_mut(done, count))
+        if n == 0 { break }
+        done += n * d.channels
+    }
+    buf.truncate(done)
+    buf
+}
+
+test "seeking lands on the exact frame" {
+    provide { Ffmpeg, std.Unsafe } {
+        for ext in ["flac", "wav", "aiff", "tta", "tak"] {
+            let .Some(d) = move Decoder.open("$DATA/audiotest.$ext") else { fail std.NotFound {} }
+            let all = read_samples(d, 10_000_000)
+            let length = all.len() / d.channels
+            for frame in [length / 2 + 7, 0, length / 7, length - 100] {
+                let at = d.seek(frame)
+                assert at == frame
+                let part = read_samples(d, 64)
+                let from = frame * d.channels
+                assert part.view_of().eq(all.view_of()[from..from + 64])
+            }
+            d.close()
+        }
     }
 }

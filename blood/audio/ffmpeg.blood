@@ -1,0 +1,77 @@
+/// FFmpeg's C functions. Its contexts are only passed around as addresses, apart from the few fields read below.
+namespace fyaudio
+
+/// `AVChannelLayout`, whose size and first fields are part of FFmpeg's ABI.
+@repr(C) @derive(Copy)
+pub struct ChannelLayout {
+    pub order: i32 = 0
+    pub count: i32 = 0
+    pub mask: u64 = 0
+    pub opaque: u64 = 0
+}
+
+pub shareable extern service Ffmpeg {
+    fn format_version() -> u32 = "avformat_version";
+    fn util_version() -> u32 = "avutil_version";
+    fn set_log_level(level: i32) = "av_log_set_level";
+    fn open_input(mut format: u64, url: std.ffi.CStr, input: u64, options: u64) -> i32 = "avformat_open_input";
+    fn find_stream_info(format: u64, options: u64) -> i32 = "avformat_find_stream_info";
+    fn best_stream(format: u64, kind: i32, wanted: i32, related: i32, mut codec: u64, flags: i32) -> i32 = "av_find_best_stream";
+    fn read_frame(format: u64, packet: u64) -> i32 = "av_read_frame";
+    fn seek_file(format: u64, stream: i32, min: i64, target: i64, max: i64, flags: i32) -> i32 = "avformat_seek_file";
+    fn close_input(mut format: u64) = "avformat_close_input";
+    fn alloc_codec(codec: u64) -> u64 = "avcodec_alloc_context3";
+    fn set_parameters(codec: u64, parameters: u64) -> i32 = "avcodec_parameters_to_context";
+    fn open_codec(context: u64, codec: u64, options: u64) -> i32 = "avcodec_open2";
+    fn send_packet(codec: u64, packet: u64) -> i32 = "avcodec_send_packet";
+    fn receive_frame(codec: u64, frame: u64) -> i32 = "avcodec_receive_frame";
+    fn flush(codec: u64) = "avcodec_flush_buffers";
+    fn free_codec(mut codec: u64) = "avcodec_free_context";
+    fn alloc_packet() -> u64 = "av_packet_alloc";
+    fn unref_packet(packet: u64) = "av_packet_unref";
+    fn free_packet(mut packet: u64) = "av_packet_free";
+    fn alloc_frame() -> u64 = "av_frame_alloc";
+    fn free_frame(mut frame: u64) = "av_frame_free";
+    fn set_option(object: u64, name: std.ffi.CStr, value: std.ffi.CStr, flags: i32) -> i32 = "av_opt_set";
+    fn int_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: i64) -> i32 = "av_opt_get_int";
+    fn layout_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: ChannelLayout) -> i32 = "av_opt_get_chlayout";
+    fn free_layout(mut layout: ChannelLayout) = "av_channel_layout_uninit";
+    fn plane_of(mut plane: u64, mut line_size: i32, @ptr mut samples: [f32], channels: i32, frames: i32, format: i32, align: i32) -> i32 = "av_samples_fill_arrays";
+    fn set_converter(mut converter: u64, out_layout: ChannelLayout, out_format: i32, out_rate: i32, in_layout: ChannelLayout, in_format: i32, in_rate: i32, log_offset: i32, log: u64) -> i32 = "swr_alloc_set_opts2";
+    fn init_converter(converter: u64) -> i32 = "swr_init";
+    fn feed(converter: u64, out: u64, out_frames: i32, input: u64, frames: i32) -> i32 = "swr_convert";
+    fn take(converter: u64, mut out: u64, out_frames: i32, input: u64, frames: i32) -> i32 = "swr_convert";
+    fn free_converter(mut converter: u64) = "swr_free";
+}
+
+priv const AUDIO: i32 = 1
+priv const SAMPLE_FLOAT: i32 = 3
+priv const LOG_FATAL: i32 = 8
+priv const AGAIN: i32 = -11
+priv const NO_PTS: i64 = std.i64.MIN
+
+/// Where the fields this port reads are. They've been in these places from FFmpeg 6 to 8.
+priv const FORMAT_INPUT: u64 = 8
+priv const INPUT_NAME: u64 = 0
+priv const FORMAT_STREAMS: u64 = 48
+priv const STREAM_PARAMETERS: u64 = 16
+priv const STREAM_TIME_BASE: u64 = 32
+priv const STREAM_START: u64 = 40
+priv const STREAM_DURATION: u64 = 48
+priv const PACKET_PTS: u64 = 8
+priv const PACKET_STREAM: u64 = 36
+priv const FRAME_PLANES: u64 = 96
+priv const FRAME_SAMPLES: u64 = 112
+priv const FRAME_FORMAT: u64 = 116
+priv const FRAME_PTS: u64 = 136
+
+/// Whether the FFmpeg that's loaded lays its structs out as described above.
+priv fn is_supported() -> bool needs { Ffmpeg } {
+    let format = Ffmpeg.format_version() >> 16
+    let util = Ffmpeg.util_version() >> 16
+    format >= 60 && format <= 62 && util >= 58 && util <= 60
+}
+
+priv fn field<T: std.Copy>(object: u64, offset: u64) -> T needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<T>(object + offset).read()
+}

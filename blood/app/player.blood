@@ -28,6 +28,7 @@ pub struct Heard {
     pub state: u32
     pub serial: u64
     pub position_ms: u64
+    pub duration_ms: u64 = 0
     pub ended: u64
     pub failed: u64
 }
@@ -44,6 +45,8 @@ pub struct Player {
     pub playing: Option<fycore.Track> = .None
     pub state: u32 = fyaudio.STOPPED
     pub position_ms: u64 = 0
+    /// The playing file's exact length once the engine has opened it, since tags only give whole seconds.
+    priv length_ms: u64 = 0
     /// Where the user has dragged the seek bar, until the engine is told.
     pub seeking: Option<u64> = .None
     pub volume: f32 = 1.0
@@ -114,6 +117,7 @@ priv fn play(mut p: Player, path: str, mut out: Vec<fyaudio.Command>) {
     p.playing = p.list.find(path)
     p.state = fyaudio.PLAYING
     p.position_ms = 0
+    p.length_ms = 0
     p.seeking = .None
     out.push(.Load { path: path.clone(), serial })
     queue_next(mut p, mut out)
@@ -125,10 +129,14 @@ priv fn stopped(mut p: Player) {
     p.playing = .None
     p.state = fyaudio.STOPPED
     p.position_ms = 0
+    p.length_ms = 0
     p.seeking = .None
 }
 
-pub fn Player.duration_ms(p: Player) -> u64 { if p.playing is .Some(t) { t.duration_ms } else { 0 } }
+pub fn Player.duration_ms(p: Player) -> u64 {
+    if p.length_ms > 0 { return p.length_ms }
+    if p.playing is .Some(t) { t.duration_ms } else { 0 }
+}
 
 /// Catches up with the engine.
 pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
@@ -158,6 +166,7 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
     if p.current.serial != 0 && h.serial == p.current.serial {
         p.state = h.state
         p.position_ms = h.position_ms
+        p.length_ms = h.duration_ms
     }
     if p.seeking is .Some(ms) {
         p.seeking = .None

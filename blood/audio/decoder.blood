@@ -1,56 +1,224 @@
 namespace fyaudio
 
-@repr(C) @derive(Copy)
-pub struct SfInfo {
-    pub frames: i64 = 0
-    pub rate: i32 = 0
-    pub channels: i32 = 0
-    pub format: i32 = 0
-    pub sections: i32 = 0
-    pub seekable: i32 = 0
-}
-
-pub shareable extern service Sndfile {
-    fn open(path: std.ffi.CStr, mode: i32, mut info: SfInfo) -> u64 = "sf_open";
-    fn read(file: u64, @ptr mut out: [f32], frames: i64) -> i64 = "sf_readf_float";
-    fn seek(file: u64, frames: i64, whence: i32) -> i64 = "sf_seek";
-    fn close(file: u64) -> i32 = "sf_close";
-}
-
-priv const SFM_READ: i32 = 0x10
-
 /// An open audio file, read as interleaved 32-bit floats. Whoever opened it calls `close`, once.
-@derive(Copy)
+///
+/// It isn't `Copy`, since seeking can replace the C objects it points to and a copy would keep the old ones.
 pub struct Decoder {
-    priv file: u64
-    pub rate: u64
-    pub channels: u64
-    pub frames: u64
+    priv format: u64 = 0
+    priv codec: u64 = 0
+    /// The codec and stream `codec` is opened from.
+    priv kind: u64 = 0
+    priv source: u64 = 0
+    priv converter: u64 = 0
+    priv packet: u64 = 0
+    priv frame: u64 = 0
+    priv stream: i32 = 0
+    /// A second is `tick_rate / tick_size` of the stream's own ticks.
+    priv tick_size: i64 = 1
+    priv tick_rate: i64 = 1
+    /// The timestamps the file and its first decoded frame start at.
+    priv file_start: i64 = 0
+    priv start: i64 = 0
+    /// Whether the file has no index, so FFmpeg would only guess where to seek to from its size.
+    priv unindexed: bool = false
+    pub rate: u64 = 0
+    pub channels: u64 = 0
+    /// Roughly how long the file is, or 0 if it doesn't say.
+    pub duration_ms: u64 = 0
 }
 
-/// `.None` if the file can't be opened or isn't a format libsndfile reads.
-pub fn Decoder.open(path: str) -> Option<Decoder> needs { Sndfile } {
-    let info = SfInfo {}
-    let file = provide { std.mem.Arena } {
-        try { Sndfile.open(std.ffi.CStr.from_str(path)?, SFM_READ, mut info) } catch { std.Malformed { .. } => 0 }
+/// `a * b / c`, for values whose product may not fit in 64 bits.
+priv fn scale(a: i64, b: i64, c: i64) -> i64 { a / c * b + a % c * b / c }
+
+/// `.None` if the file can't be opened or has no audio FFmpeg can decode.
+pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } {
+    if !is_supported() { return .None }
+    Ffmpeg.set_log_level(LOG_FATAL)
+    let d = Decoder {}
+    if open_stream(mut d, path) && next_frame(d) && open_converter(mut d) && feed_frame(d) {
+        let first = field<i64>(d.frame, FRAME_PTS)
+        d.start = if first == NO_PTS { d.file_start } else { first }
+        return .Some(d)
     }
-    if file == 0 { return .None }
-    if info.rate <= 0 || info.channels <= 0 {
-        Sndfile.close(file)
-        return .None
+    d.close()
+    .None
+}
+
+priv fn open_stream(mut d: Decoder, path: str) -> bool needs { Ffmpeg, std.Unsafe } {
+    let opened = provide { std.mem.Arena } {
+        // `file:` keeps a name such as `a:b.mp3` from being read as a protocol.
+        try { Ffmpeg.open_input(mut d.format, std.ffi.CStr.from_str("file:$path")?, 0, 0) } catch { std.Malformed { .. } => -1 }
     }
-    .Some(Decoder { file, rate: info.rate.to_u64(), channels: info.channels.to_u64(), frames: std.num.max(info.frames, 0).to_u64() })
+    if opened < 0 || Ffmpeg.find_stream_info(d.format, 0) < 0 { return false }
+
+    let codec: u64 = 0
+    d.stream = Ffmpeg.best_stream(d.format, AUDIO, -1, -1, mut codec, 0)
+    if d.stream < 0 || codec == 0 { return false }
+    d.kind = codec
+    let stream = field<u64>(field<u64>(d.format, FORMAT_STREAMS), d.stream.to_u64() * 8)
+    d.source = stream
+    d.tick_size = field<i32>(stream, STREAM_TIME_BASE).to_i64()
+    d.tick_rate = field<i32>(stream, STREAM_TIME_BASE + 4).to_i64()
+    if d.tick_size <= 0 || d.tick_rate <= 0 { return false }
+    let start = field<i64>(stream, STREAM_START)
+    d.file_start = if start == NO_PTS { 0 } else { start }
+    let name = string_at(field<u64>(field<u64>(d.format, FORMAT_INPUT), INPUT_NAME))
+    d.unindexed = name == "mp3" || name == "aac"
+    let length = field<i64>(stream, STREAM_DURATION)
+    if length > 0 { d.duration_ms = scale(length, d.tick_size * 1000, d.tick_rate).to_u64() }
+
+    d.packet = Ffmpeg.alloc_packet()
+    d.frame = Ffmpeg.alloc_frame()
+    d.packet != 0 && d.frame != 0 && open_codec(mut d)
+}
+
+/// Starts a new decoder for the stream.
+priv fn open_codec(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    Ffmpeg.free_codec(mut d.codec)
+    d.codec = Ffmpeg.alloc_codec(d.kind)
+    if d.codec == 0 || Ffmpeg.set_parameters(d.codec, field<u64>(d.source, STREAM_PARAMETERS)) < 0 { return false }
+    // Lets the decoder correct its timestamps for the silence encoders add at the start.
+    provide { std.mem.Arena } {
+        let base = (try std.ffi.CStr.from_str("${d.tick_size}/${d.tick_rate}")).ok()
+        if base is .Some(value) { let _ = Ffmpeg.set_option(d.codec, c"pkt_timebase", value, 0) }
+    }
+    Ffmpeg.open_codec(d.codec, d.kind, 0) >= 0
+}
+
+/// Sets up the conversion to interleaved floats from the format of the first frame.
+priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    let rate: i64 = 0
+    let layout = ChannelLayout {}
+    if Ffmpeg.int_option(d.codec, c"ar", 0, mut rate) < 0 || rate <= 0 { return false }
+    if Ffmpeg.layout_option(d.codec, c"ch_layout", 0, mut layout) < 0 { return false }
+    defer Ffmpeg.free_layout(mut layout)
+    if layout.count <= 0 { return false }
+    d.rate = rate.to_u64()
+    d.channels = layout.count.to_u64()
+    let hz = rate.to_i32()
+    let format = field<i32>(d.frame, FRAME_FORMAT)
+    if Ffmpeg.set_converter(mut d.converter, layout, SAMPLE_FLOAT, hz, layout, format, hz, 0, 0) < 0 { return false }
+    Ffmpeg.init_converter(d.converter) >= 0
+}
+
+/// Decodes the next frame. Returns false at the end of the file. Damaged packets are passed over.
+priv fn next_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    while true {
+        let received = Ffmpeg.receive_frame(d.codec, d.frame)
+        if received == 0 { return true }
+        // Anything else means the decoder is finished, or broken in a way more input won't fix.
+        if received != AGAIN { return false }
+        if Ffmpeg.read_frame(d.format, d.packet) < 0 {
+            // Without a packet, the decoder gives back the frames it was holding.
+            let _ = Ffmpeg.send_packet(d.codec, 0)
+            continue
+        }
+        if field<i32>(d.packet, PACKET_STREAM) == d.stream { let _ = Ffmpeg.send_packet(d.codec, d.packet) }
+        Ffmpeg.unref_packet(d.packet)
+    }
+    false
+}
+
+/// Hands the current frame to the converter, which keeps it until it's read.
+priv fn feed_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    Ffmpeg.feed(d.converter, 0, 0, field<u64>(d.frame, FRAME_PLANES), field<i32>(d.frame, FRAME_SAMPLES)) >= 0
 }
 
 /// Fills `out` with whole frames and returns how many were read, which is 0 at the end.
-pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Sndfile } {
-    let frames = out.len() / d.channels
-    std.num.max(Sndfile.read(d.file, mut out, frames.to_i64()), 0).to_u64()
+pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, std.Unsafe } {
+    let frames = (out.len() / d.channels).to_i32()
+    if frames == 0 { return 0 }
+    while true {
+        let plane: u64 = 0
+        let line_size: i32 = 0
+        if Ffmpeg.plane_of(mut plane, mut line_size, mut out, d.channels.to_i32(), frames, SAMPLE_FLOAT, 1) < 0 { return 0 }
+        let taken = Ffmpeg.take(d.converter, mut plane, frames, 0, 0)
+        if taken > 0 { return taken.to_u64() }
+        if taken < 0 || !next_frame(d) || !feed_frame(d) { return 0 }
+    }
+    0
+}
+
+/// Goes back to the start with a new decoder, since a used one may treat the first packets differently.
+priv fn rewind(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
+    let _ = Ffmpeg.seek_file(d.format, d.stream, std.i64.MIN, d.file_start, d.file_start, 0)
+    open_codec(mut d)
+}
+
+/// Jumps to just before `ticks`.
+priv fn jump(d: Decoder, ticks: i64) needs { Ffmpeg } {
+    let _ = Ffmpeg.seek_file(d.format, d.stream, std.i64.MIN, ticks, ticks, 0)
+    Ffmpeg.flush(d.codec)
+}
+
+/// Goes to `ticks` by reading through the file from the start, without decoding what comes before.
+priv fn read_up_to(d: Decoder, ticks: i64) needs { Ffmpeg, std.Unsafe } {
+    jump(d, d.file_start)
+    while Ffmpeg.read_frame(d.format, d.packet) >= 0 {
+        let wanted = field<i32>(d.packet, PACKET_STREAM) == d.stream && field<i64>(d.packet, PACKET_PTS) >= ticks
+        if wanted { let _ = Ffmpeg.send_packet(d.codec, d.packet) }
+        Ffmpeg.unref_packet(d.packet)
+        if wanted { return }
+    }
+}
+
+/// Decodes up to `target` and returns the frame that will be read next, or `.None` if the file ends first.
+priv fn settle(d: Decoder, target: i64) -> Option<u64> needs { Ffmpeg, std.Unsafe } {
+    // Starting the converter again drops what it was holding.
+    if Ffmpeg.init_converter(d.converter) < 0 { return .None }
+    while next_frame(d) {
+        // Some decoders can't date the first frames after a seek. The early start leaves time for that.
+        let pts = field<i64>(d.frame, FRAME_PTS)
+        if pts == NO_PTS { continue }
+        let at = scale(pts - d.start, d.tick_size * d.rate.to_i64(), d.tick_rate)
+        let length = field<i32>(d.frame, FRAME_SAMPLES).to_i64()
+        if at + length <= target { continue }
+        let _ = feed_frame(d)
+        if at >= target { return .Some(at.to_u64()) }
+        skip(d, (target - at).to_u64())
+        return .Some(target.to_u64())
+    }
+    .None
 }
 
 /// Moves to `frame` and returns the frame it's now at.
-pub fn Decoder.seek(d: Decoder, frame: u64) -> u64 needs { Sndfile } {
-    std.num.max(Sndfile.seek(d.file, std.num.min(frame, d.frames).to_i64(), 0), 0).to_u64()
+pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, std.Unsafe } {
+    let rate = d.rate.to_i64()
+    let target = frame.to_i64()
+    // Lossy decoders need to hear a little of what comes before to get the target right.
+    let early = target - rate / 5
+    if early <= 0 {
+        if !rewind(mut d) { return frame }
+        return settle(d, target) ?? frame
+    }
+    let ticks = d.start + scale(early, d.tick_rate, rate * d.tick_size)
+    if !d.unindexed {
+        jump(d, ticks)
+        if settle(d, target) is .Some(at) { return at }
+        // FFmpeg can fail to jump near the end of a FLAC file.
+    }
+    read_up_to(d, ticks)
+    settle(d, target) ?? frame
 }
 
-pub fn Decoder.close(d: Decoder) needs { Sndfile } { let _ = Sndfile.close(d.file) }
+priv fn skip(d: Decoder, frames: u64) needs { Ffmpeg, std.Unsafe } {
+    let unwanted: Vec<f32> = []
+    for _ in 0..frames * d.channels { unwanted.push(0.0) }
+    let done: u64 = 0
+    while done < frames {
+        let size = unwanted.len()
+        let n = d.read(mut unwanted.items.slice_mut(done * d.channels, size))
+        if n == 0 { break }
+        done += n
+    }
+}
+
+pub fn Decoder.close(move d: Decoder) needs { Ffmpeg } {
+    // Each of these does nothing when it's given 0.
+    let h = move d
+    Ffmpeg.free_converter(mut h.converter)
+    Ffmpeg.free_codec(mut h.codec)
+    Ffmpeg.free_frame(mut h.frame)
+    Ffmpeg.free_packet(mut h.packet)
+    Ffmpeg.close_input(mut h.format)
+}

@@ -8,6 +8,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Module | Status |
 | --- | --- |
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
+| FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does. Network streams aren't ported |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
 | Tags (`audio/tags.blood`) | Reads the common ones. Writing isn't ported |
 | Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
@@ -18,7 +19,7 @@ The plan is a small working player first, then the remaining features and plugin
 
 ## Building the player
 
-Needs the libsndfile, PulseAudio and TagLib development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg, PulseAudio and TagLib development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -35,13 +36,17 @@ interface" below for why.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
 - The library is in `~/.local/share/fooyin-blood/`, apart from the C++ version's, so neither can damage the other's.
-- M4A, WMA, APE and other formats libsndfile can't read are skipped. They need the FFmpeg decoder.
+- Seeking in MP3 and raw AAC files is exact. FFmpeg only estimates it for variable bitrates, so the port reads through
+  the packets instead. WMA is exact to a millisecond, which is all its timestamps allow.
+- FFmpeg's structs are read at fixed offsets, which hold for FFmpeg 6 to 8. Other versions are refused, so check the
+  offsets in `audio/ffmpeg.blood` before allowing a new one.
 - Search looks for words. It doesn't use the query syntax yet.
 
 ## Comparing with the C++ version
 
 `parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
-`libfooyin_core`, and the scripts that generate inputs and compare the results.
+`libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
+`compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
 
 ## Building the interface
 

@@ -1,5 +1,8 @@
 /// `parity WHAT FILE`: runs each record of FILE (separated by 0x1e) through the port and prints the result.
 /// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script` or `query`.
+///
+/// `parity decode FILE [FRAME]` writes an audio file's samples as 32-bit floats, as `ffmpeg -f f32le` does, starting
+/// from FRAME if it's given.
 namespace parity
 
 priv fn put_tokens(mut out: std.bytes.Bytes, record: str, mode: fycore.script.WhitespaceMode) {
@@ -32,12 +35,30 @@ priv fn put_script(mut out: std.bytes.Bytes, s: fycore.script.Script) {
     for e in s.errors { out.push_str("E${e.position} ${e.value} ${e.message}\u{1c}") }
 }
 
+priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, std.Unsafe, std.sys.Stdio } fails { std.sys.IoError } {
+    let .Some(d) = move fyaudio.Decoder.open(path) else { return 1 }
+    defer fyaudio.Decoder.close(move d)
+    if from > 0 { let _ = d.seek(from) }
+    let samples: Vec<f32> = [0.0 for _ in 0..4096 * d.channels]
+    let out = std.bytes.Bytes.new()
+    while true {
+        let size = samples.len()
+        let n = d.read(mut samples.items.slice_mut(0, size))
+        if n == 0 { break }
+        out.clear()
+        for i in 0..n * d.channels { out.push_u32_le(samples[i].to_bits()) }
+        std.sys.Stdio.write_out(out)?
+    }
+    0
+}
+
 pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let args = std.os.args()
     if args.len() < 2 {
         std.sys.Stdio.eprintln("usage: parity WHAT FILE")
         return 2
     }
+    if args[0] == "decode" { return provide { fyaudio.Ffmpeg, std.Unsafe } { decode(args[1], if args.len() > 2 { fycore.leading_number(args[2]) } else { 0 })? } }
     let out = std.bytes.Bytes.new()
     let input = std.sys.Fs.read_text(args[1])?
     for record in input.split("\u{1e}") {
