@@ -348,6 +348,8 @@ pub struct Player {
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
     pub habits: Habits = Habits {}
+    /// Whether compilations are by "Various Artists".
+    pub various: bool = false
     pub list_page: ListSettings = ListSettings {}
     pub mirroring: Mirroring = Mirroring {}
     /// What was selected to come next.
@@ -425,7 +427,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
     let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else if p.tab is .Radio { "Radio" } else { "Queue" }
-    fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
+    fycore.script.Context { now: p.now.clone(), various: p.various, playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
 }
 
 /// What scripts can use for the row shown at `at`.
@@ -640,7 +642,7 @@ priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
 }
 
 priv fn choose_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
-    let place: Option<Place> = if p.playing is .None || p.stop_after { .None } else if still_fits(p) { return } else { decide(mut p, true) }
+    let place: Option<Place> = if p.playing is .None || p.stop_after || !p.habits.gapless { .None } else if still_fits(p) { return } else { decide(mut p, true) }
     // Connecting to a station takes a while, and most never end, so it isn't done ahead.
     if place is .Some(to) { if track_at(p, to) is .Some(t) { if is_remote(t) { place = .None } } }
     let before: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
@@ -666,6 +668,8 @@ priv fn begin(mut p: Player, move play: Play) {
         .Queued { item } => {
             if p.queue.keeps {
                 p.queue.current = .Some(item)
+                // Shuffled ones that are before it may not have played.
+                if !p.mode.shuffle_tracks && !p.mode.shuffle_albums && !p.mode.random { let _ = p.queue.prune(p.habits.played) }
                 // Its playlist knows too, for when that's what plays again.
                 if p.list_at(p.active) is .Some(at) { for e in p.lists[at].entries { if e.track.key() == play.track.key() { p.lists[at].current = .Some(e.id); break } } }
             } else { p.queue.remove([item]) }
@@ -681,7 +685,7 @@ priv fn begin(mut p: Player, move play: Play) {
         let id = play.track.extra_tag(fyonline.STATION_ID)
         if !id.is_empty() { p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, listening: id[0].clone() }) }
     }
-    p.tracker = fycore.history.Tracker.start(play.track.duration_ms)
+    p.tracker = fycore.history.Tracker.start(play.track.duration_ms, p.habits.enough())
     p.playing = .Some(move play)
     p.state = fyaudio.PLAYING
     p.position_ms = 0
@@ -695,10 +699,19 @@ priv fn through_queue(mut p: Player, place: Place) -> Place {
     let .Entry { list, entry } = place else { return place }
     let .Some(at) = p.list_at(list) else { return place }
     let .Some(row) = p.lists[at].index_of(entry) else { return place }
-    let tracks = [e.track.clone() for e in p.lists[at].entries]
+    let entries = p.lists[at].entries
+    let some: Vec<u64> = match p.habits.takes {
+        .List => [i for i in 0..entries.len()]
+        // What's selected counts if it's what was pressed.
+        .Selected | .Next => if (p.tab == Tab.List { id: list }) && p.selected.contains(entry) { [i for i in 0..entries.len() if p.selected.contains(entries[i].id)] } else { [row] }
+        .Album => fycore.playlist.album_with(entries, row)
+    }
+    let first: u64 = 0
+    for i in 0..some.len() { if some[i] == row { first = i } }
+    let tracks = [entries[i].track.clone() for i in some]
     p.active = list
     p.unsaved = true
-    let item = p.queue.fill(tracks, row)
+    let item = if p.habits.takes == .Next { p.queue.put_next(tracks) + first } else { p.queue.fill(tracks, first) }
     if p.tab is .Queue {
         p.selected = Set.new()
         refresh(mut p)
@@ -971,6 +984,12 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
         p.jumps += 1
         out.push(.Seek { ms })
     }
+}
+
+/// Does so again after something that scripts depend on has changed.
+pub fn Player.reorder(mut p: Player) {
+    order_library(mut p)
+    refresh(mut p)
 }
 
 /// Puts the library in the order the user chose.

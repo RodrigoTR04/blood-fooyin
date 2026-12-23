@@ -74,3 +74,46 @@ test "playback can stop with its playlist" {
         assert (p.playing is .None) == stops && done.contains("stop") == stops
     }
 }
+
+test "what playing something puts in the queue can be chosen" {
+    let p = with_habit(Habits { takes: .Selected })
+    let _ = doing(mut p, .Setting(.UseQueue))
+    let _ = doing(mut p, .PlayAt(1))
+    assert p.queue.items.len() == 1 && playing_title(p) == "Two"
+    let _ = doing(mut p, .Setting(.Habits(Habits { takes: .Next })))
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .PlayAt(2))
+    assert std.text.join([e.track.title.clone() for e in p.queue.items], " ") == "Two One Ten" && playing_title(p) == "Ten"
+    // Played ones only stay for as long as they should.
+    let _ = doing(mut p, .Setting(.Habits(Habits { played: 1 })))
+    let _ = doing(mut p, .PlayAt(0))
+    assert p.queue.items.len() == 3
+    let _ = doing(mut p, .Next)
+    let _ = doing(mut p, .Next)
+    assert std.text.join([e.track.title.clone() for e in p.queue.items], " ") == "Two Ten" && playing_title(p) == "Ten"
+}
+
+test "an album can go in the queue" {
+    let p = with_habit(Habits { takes: .Album })
+    let _ = doing(mut p, .Setting(.UseQueue))
+    let some = [fycore.Track { path: "/$n", title: n.clone(), album: a.clone(), track_number: n.clone() } for (n, a) in [("2", "A"), ("3", "B"), ("1", "A")]]
+    let id = add_list(mut p, "Mixed", some)
+    open_tab(mut p, .List { id })
+    let _ = doing(mut p, .PlayAt(0))
+    assert std.text.join([e.track.title.clone() for e in p.queue.items], " ") == "1 2" && playing_title(p) == "2"
+}
+
+test "tracks don't have to be ready for each other" {
+    let p = with_habit(Habits { gapless: false, percent: 0 })
+    assert doing(mut p, .PlayAt(0)) == "load /One"
+    // It still goes on when the first is over.
+    let _ = hearing(mut p, on(1))
+    assert p.playing is .Some(play) && play.track.stats.play_count == 1
+    assert hearing(mut p, Heard { ended: 1, ..on(1) }) == "load /Two"
+    let own = Habits { percent: 75, longest: 60, loudness: 10, played: 5, takes: .Album }
+    assert read_habits(own.text()) == own && read_habits("1 0 0 0 0 0 1 4 30") == Habits { stop_once: true }
+    let _ = doing(mut p, .Setting(.Habits(own)))
+    p.volume = 0.5
+    let _ = doing(mut p, .Keys(.Run(action("louder"))))
+    assert std.f32.abs(p.volume - 0.6) < 0.001
+}

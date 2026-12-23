@@ -22,6 +22,7 @@ pub enum SettingMsg {
     PlaysInFiles
     Tags(fyaudio.TagStyle)
     Albums
+    Various
     ListPictures
     /// Which of `visual_names` to show.
     Visual(u64)
@@ -135,6 +136,10 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
             p.show_albums = !p.show_albums
             refresh(mut p)
         }
+        .Various => {
+            p.various = !p.various
+            p.reorder()
+        }
         .PlaysInFiles => { p.plays_in_files = !p.plays_in_files }
         .Tags(style) => { p.tag_style = style }
         .Wave => { p.wave.on = !p.wave.on }
@@ -150,6 +155,7 @@ priv fn choices(p: Player) -> Vec<Choice> {
         Choice { key: "tray", title: "Icon in the system tray", about: "Closing the window only hides it then, and the music goes on. Quit in the icon's menu ends the player.", on: p.tray, msg: .Setting(.Tray) }
         Choice { key: "discord", title: "Show what's playing on Discord", about: "Others see the title, artist and album on your profile while Discord is running.", on: p.discord, msg: .Setting(.Discord) }
         Choice { key: "albums", title: "Show albums with their covers", about: "Above the first track of each album in the library and playlists.", on: p.show_albums, msg: .Setting(.Albums) }
+        Choice { key: "various", title: "Compilations are by Various Artists", about: "If their COMPILATION tag is 1 and they don't name an album artist.", on: p.various, msg: .Setting(.Various) }
         Choice { key: "list-pictures", title: "Covers in the browse panel and filters", about: "Each row has the cover of the first track in it.", on: p.list_pictures, msg: .Setting(.ListPictures) }
         Choice { key: "wave", title: "Show the sound in the seek bar", about: "Its shape shows where a track is loud and quiet. Each track is read once for that.", on: p.wave.on, msg: .Setting(.Wave) }
         Choice { key: "controls-below", title: "Controls at the bottom", about: "Play, the seek bar and the volume go below everything else.", on: p.wanted_look.controls_below, msg: .Look(.ToggleControls) }

@@ -101,3 +101,17 @@ test "sorting puts numbers by value and accents next to their letters" {
     assert in_order("(x)", "1")
     assert in_order("9", "a")
 }
+
+test "compilations can be by various artists" {
+    let t = fycore.Track { path: "/x", artists: ["Someone"] }
+    t.set_tag("COMPILATION", ["1"])
+    provide { std.sys.Clock.Fixed } {
+        let by = parse("%albumartist%", .IgnoreLayout)
+        assert by.evaluate(t, Context {}) == "Someone" && by.evaluate(t, Context { various: true }) == "Various Artists"
+        t.set_tag("COMPILATION", ["0"])
+        assert by.evaluate(t, Context { various: true }) == "Someone"
+        t.set_tag("COMPILATION", ["1"])
+        t.album_artists = ["Label"]
+        assert by.evaluate(t, Context { various: true }) == "Label"
+    }
+}

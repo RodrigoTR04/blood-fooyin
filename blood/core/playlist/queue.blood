@@ -38,6 +38,33 @@ pub fn Queue.fill(mut q: Queue, tracks: Vec<fycore.Track>, at: u64) -> u64 {
     first + at
 }
 
+/// Puts tracks right after the current one, and gives the `id` of the first.
+pub fn Queue.put_next(mut q: Queue, tracks: Vec<fycore.Track>) -> u64 {
+    let at: u64 = 0
+    for i in 0..q.items.len() { if q.current == .Some(q.items[i].id) { at = i + 1 } }
+    let first = q.last_id + 1
+    let new: Vec<Entry> = [e.clone() for e in q.items[..at]]
+    for t in tracks {
+        q.last_id += 1
+        new.push(Entry { id: q.last_id, track: t.clone() })
+        let _ = q.added.insert(q.last_id)
+    }
+    for e in q.items[at..] { new.push(e.clone()) }
+    q.items = new
+    q.order.reset()
+    first
+}
+
+/// Leaves only `most` tracks before the current one. Says whether any had to go.
+pub fn Queue.prune(mut q: Queue, most: u64) -> bool {
+    let at: u64 = 0
+    for i in 0..q.items.len() { if q.current == .Some(q.items[i].id) { at = i } }
+    if at <= most { return false }
+    q.items = [e.clone() for e in q.items[at - most..]]
+    q.order.reset()
+    true
+}
+
 /// Whether tracks stay from now on. Those of a playlist go when they don't.
 pub fn Queue.set_keeps(mut q: Queue, keeps: bool) {
     if q.keeps == keeps { return }

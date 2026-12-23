@@ -1,12 +1,16 @@
 /// Works out when a track has been listened to for long enough to count as played.
 namespace fycore.history
 
-/// Half of a track has to be heard, but no more than four minutes of it.
-priv const FRACTION: f64 = 0.5
-priv const LONGEST_MS: u64 = 240_000
+/// How much of a track has to be heard: half of it, but no more than four minutes, unless that's changed.
+@derive(Copy)
+pub struct Enough {
+    pub percent: u64 = 50
+    pub longest_ms: u64 = 240_000
+}
 
 pub struct Tracker {
     priv threshold_ms: u64 = 0
+    priv enough: Enough = Enough {}
     pub position_ms: u64 = 0
     pub listened_ms: u64 = 0
     priv seeking: bool = false
@@ -14,20 +18,20 @@ pub struct Tracker {
 }
 
 /// How much of a track lasting `duration_ms` has to be heard. A length of 0 means it isn't known.
-pub fn threshold(duration_ms: u64) -> u64 {
-    if duration_ms == 0 { return std.num.max(30_000, LONGEST_MS) }
-    let part = if duration_ms > 200 { ((duration_ms - 200).to_f64() * FRACTION).to_u64() } else { 0 }
-    std.num.min(part, LONGEST_MS)
+pub fn threshold(duration_ms: u64, e: Enough = Enough {}) -> u64 {
+    if duration_ms == 0 { return std.num.max(30_000, e.longest_ms) }
+    let part = if duration_ms > 200 { ((duration_ms - 200).to_f64() * (e.percent.to_f64() / 100.0)).to_u64() } else { 0 }
+    std.num.min(part, e.longest_ms)
 }
 
 /// A tracker for a track that's just started.
-pub fn Tracker.start(duration_ms: u64) -> Tracker { Tracker { threshold_ms: threshold(duration_ms), counted: false } }
+pub fn Tracker.start(duration_ms: u64, enough: Enough = Enough {}) -> Tracker { Tracker { threshold_ms: threshold(duration_ms, enough), enough, counted: false } }
 
 /// A tracker that never counts, for when nothing is playing.
 pub fn Tracker.idle() -> Tracker { Tracker {} }
 
 /// Corrects the length, once the file has been opened.
-pub fn Tracker.set_duration(mut t: Tracker, duration_ms: u64) { t.threshold_ms = threshold(duration_ms) }
+pub fn Tracker.set_duration(mut t: Tracker, duration_ms: u64) { t.threshold_ms = threshold(duration_ms, t.enough) }
 
 /// Notes a jump, so that what's skipped isn't counted as heard.
 pub fn Tracker.seek(mut t: Tracker, position_ms: u64) {

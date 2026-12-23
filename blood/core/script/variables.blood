@@ -51,8 +51,9 @@ priv fn primary_artist(t: fycore.Track) -> str {
     joined(t.performers)
 }
 
-priv fn effective_album_artist(t: fycore.Track) -> str {
+priv fn effective_album_artist(t: fycore.Track, various: bool) -> str {
     if !t.album_artists.is_empty() { return joined(t.album_artists) }
+    if various && t.is_compilation() { return "Various Artists" }
     if !t.artists.is_empty() { return joined(t.artists) }
     if !t.composers.is_empty() { return joined(t.composers) }
     joined(t.performers)
@@ -266,7 +267,7 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "TITLE" => Value.of(if t.title.is_empty() { t.base_name() } else { t.title.clone() })
         "ARTIST" => Value.of(primary_artist(t))
         "TRACKARTIST" | "UNIQUEARTIST" | "TRACK ARTIST" => Value.of(unique_artists(t))
-        "ALBUMARTIST" | "ALBUM ARTIST" => Value.of(effective_album_artist(t))
+        "ALBUMARTIST" | "ALBUM ARTIST" => Value.of(effective_album_artist(t, cx.various))
         "TRACK" | "TRACKNUMBER" | "TRACK NUMBER" => Value.of(t.track_number.clone())
         "TRACKTOTAL" | "TOTALTRACKS" => Value.of(t.track_total.clone())
         "DISC" | "DISCNUMBER" => Value.of(t.disc_number.clone())
