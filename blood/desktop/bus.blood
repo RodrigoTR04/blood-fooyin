@@ -95,10 +95,13 @@ priv fn own_mark() -> str needs { Dbus } { "cover-${Dbus.own_number()}-" }
 
 /// Finds the picture of a track for the desktop, which wants the address of a file. One that's inside the music is
 /// written to `cache` first.
-priv fn find_art(t: fycore.Track, cache: str) -> str needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
-    let nearby = fylibrary.picture_nearby(t, .Front)
-    if !nearby.path.is_empty() { return file_address(nearby.path) }
-    let data = fyaudio.picture_of(t.path, .Front)
+priv fn find_art(t: fycore.Track, cache: str, places: fylibrary.ArtPlaces) -> str needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let data: Vec<u8> = if places.inside_first { fyaudio.picture_of(t.path, .Front) } else { [] }
+    if data.is_empty() {
+        let nearby = fylibrary.picture_nearby(t, .Front, places)
+        if !nearby.path.is_empty() { return file_address(nearby.path) }
+        data = fyaudio.picture_of(t.path, .Front)
+    }
     let ending = fyaudio.image_ending(data)
     if ending.is_empty() { return "" }
     // The name says what's in it, since the desktop remembers pictures by their address.
@@ -136,7 +139,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
         if states.drain(mut news) > 0 {
             let next = news[news.len() - 1].clone()
             let other = next.play != now.play || !same_file(next, now)
-            let next_art = if !other { art.clone() } else if next.track is .Some(t) { find_art(t, cache) } else { "" }
+            let next_art = if !other { art.clone() } else if next.track is .Some(t) { find_art(t, cache, next.places) } else { "" }
             if next.notify && (next.note.again || !same_song(next, now)) && (next.play != now.play || !same_song(next, now)) { notes.waiting = note_for(next, next_art) }
             if next.notify && !listening {
                 // Signals only come to those who ask for them.

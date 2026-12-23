@@ -70,3 +70,18 @@ test "fonts are remembered" {
     p.no_lyrics_font = true
     assert p.lyrics_face() == ui.FACE_SEMIBOLD
 }
+
+test "where pictures are looked for is remembered" {
+    let p = with_songs()
+    let before = p.art_version
+    let _ = doing(mut p, .Look(.Places { cover: .Back, text: "/covers/%album% back.*" }))
+    let _ = doing(mut p, .Look(.InsideFirst))
+    assert p.art_version == before + 2
+    let back = read_session(p.session(900.0, 600.0).text())
+    assert back.places == p.places && back.places.back == "/covers/%album% back.*" && back.places.inside_first
+    p.places.front = ""
+    assert read_places(places_text(p.places)).front.is_empty()
+    let _ = doing(mut p, .Look(.UsualPlaces))
+    let usual = fylibrary.ArtPlaces {}
+    assert p.places == usual
+}

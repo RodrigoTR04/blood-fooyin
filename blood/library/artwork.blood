@@ -1,13 +1,24 @@
 /// Finds the pictures that go with a track: files next to it, or else ones inside it.
 namespace fylibrary
 
-/// Where pictures are looked for, as scripts. A `*` stands for anything in a name, and the first picture found is used.
-priv fn places(cover: fyaudio.Cover) -> Vec<str> {
-    match cover {
-        .Front => ["%path%/folder.*", "%path%/cover.*", "%path%/front.*", "%path%/../Artwork/folder.*"]
-        .Back => ["%path%/back.*"]
-        .Artist => ["%path%/artist.*", "%path%/%albumartist%.*"]
+/// Where pictures are looked for, as scripts with a `;` between them. A `*` stands for anything in a name, and the first
+/// picture that's found is used.
+@derive(Eq)
+pub struct ArtPlaces {
+    pub front: str = "%path%/folder.*; %path%/cover.*; %path%/front.*; %path%/../Artwork/folder.*"
+    pub back: str = "%path%/back.*"
+    pub artist: str = "%path%/artist.*; %path%/%albumartist%.*"
+    /// Whether pictures inside files go first.
+    pub inside_first: bool = false
+}
+
+fn ArtPlaces.scripts(a: ArtPlaces, cover: fyaudio.Cover) -> Vec<str> {
+    let text = match cover {
+        .Front => a.front.clone()
+        .Back => a.back.clone()
+        .Artist => a.artist.clone()
     }
+    [fycore.text.trimmed(part) for part in text.split(";") if !fycore.text.trimmed(part).is_empty()]
 }
 
 /// Whether `name` fits `pattern`, in which `*` is any text and `?` any character. Capitals don't matter.
@@ -81,9 +92,11 @@ pub struct Picture {
 }
 
 /// Finds the picture file that goes with a track. It's empty if there isn't one.
-pub fn picture_nearby(t: fycore.Track, cover: fyaudio.Cover) -> Picture needs { std.sys.Clock, std.sys.Fs } {
-    for place in places(cover) {
+pub fn picture_nearby(t: fycore.Track, cover: fyaudio.Cover, places: ArtPlaces) -> Picture needs { std.sys.Clock, std.sys.Fs } {
+    for place in places.scripts(cover) {
         let pattern = fycore.script.parse(place, .IgnoreLayout).evaluate(t, fycore.script.Context {})
+        // Anything else would be looked for wherever the player was started.
+        if !pattern.starts_with("/") { continue }
         for path in files_like(pattern) {
             let Some(st) = (try std.sys.Fs.stat(path)).ok() else { continue }
             if st.len > fyaudio.MAX_IMAGE_BYTES { continue }
@@ -95,13 +108,17 @@ pub fn picture_nearby(t: fycore.Track, cover: fyaudio.Cover) -> Picture needs { 
 }
 
 /// Loads the picture that goes with a track, made to fit in a square of `room` pixels.
-pub fn load_cover(t: fycore.Track, cover: fyaudio.Cover, room: u64) -> Option<fyaudio.Image> needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe } {
-    let nearby = picture_nearby(t, cover).data
+pub fn load_cover(t: fycore.Track, cover: fyaudio.Cover, room: u64, places: ArtPlaces) -> Option<fyaudio.Image> needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe } {
+    if places.inside_first {
+        let inside = fyaudio.decode_image(fyaudio.picture_of(t.path, cover), room)
+        if !(inside is .None) { return inside }
+    }
+    let nearby = picture_nearby(t, cover, places).data
     if !nearby.is_empty() {
         let image = fyaudio.decode_image(nearby, room)
         if !(image is .None) { return image }
     }
-    fyaudio.decode_image(fyaudio.picture_of(t.path, cover), room)
+    if places.inside_first { .None } else { fyaudio.decode_image(fyaudio.picture_of(t.path, cover), room) }
 }
 
 pub struct CoverRequest {
@@ -111,6 +128,7 @@ pub struct CoverRequest {
     pub cover: fyaudio.Cover
     /// The most pixels it can be wide or high.
     pub room: u64
+    pub places: ArtPlaces = ArtPlaces {}
 }
 
 pub struct CoverFound {
@@ -128,7 +146,7 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let _ = requests.drain(mut waiting)
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1]
-        let image = load_cover(r.track, r.cover, r.room)
+        let image = load_cover(r.track, r.cover, r.room, r.places)
         let tint: Option<u32> = if image is .Some(i) { fyaudio.tint_of(i) } else { .None }
         let _ = found.send(CoverFound { key: r.key.clone(), image, tint })
     }
@@ -142,8 +160,8 @@ priv fn put_cover(t: fycore.Track, c: CoverEdit, style: fyaudio.TagStyle) -> str
             if bytes.is_empty() { return "there's no picture" }
             bytes.clone()
         }
-        .Nearby => {
-            let found = picture_nearby(t, c.cover)
+        .Nearby { places } => {
+            let found = picture_nearby(t, c.cover, places)
             if found.path.is_empty() { return "there's no picture next to it" }
             found.data
         }
@@ -216,6 +234,6 @@ pub fn run_thumbs(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1].clone()
         waiting.truncate(waiting.len() - 1)
-        let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room) })
+        let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room, r.places) })
     }
 }

@@ -20,18 +20,18 @@ test "pictures are found next to a track, in order" {
         std.sys.Fs.make_dir_all(album)?
         std.sys.Fs.make_dir_all(shared)?
         let t = fycore.Track { path: std.path.join(album, "a.mp3"), album_artists: ["Someone"] }
-        assert picture_nearby(t, .Front).path == ""
+        assert picture_nearby(t, .Front, ArtPlaces {}).path == ""
 
         // Only the first bytes are looked at here.
         let gif = "GIF89a, or at least it starts like one"
         std.sys.write_text(std.path.join(shared, "folder.gif"), gif)?
-        assert picture_nearby(t, .Front).path.ends_with("/Artwork/folder.gif")
+        assert picture_nearby(t, .Front, ArtPlaces {}).path.ends_with("/Artwork/folder.gif")
         std.sys.write_text(std.path.join(album, "Cover.gif"), gif)?
         std.sys.write_text(std.path.join(album, "folder.txt"), "Not a picture, whatever its name says")?
-        assert picture_nearby(t, .Front).path.ends_with("/Album/Cover.gif")
-        assert picture_nearby(t, .Back).path == ""
+        assert picture_nearby(t, .Front, ArtPlaces {}).path.ends_with("/Album/Cover.gif")
+        assert picture_nearby(t, .Back, ArtPlaces {}).path == ""
         std.sys.write_text(std.path.join(album, "someone.gif"), gif)?
-        assert picture_nearby(t, .Artist).path.ends_with("/Album/someone.gif")
+        assert picture_nearby(t, .Artist, ArtPlaces {}).path.ends_with("/Album/someone.gif")
     }
 }
 
@@ -44,7 +44,7 @@ test "pictures move between files and folders" {
         let picture = std.path.join(dir.path(), "cover.gif")
         std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
         let t = fyaudio.read_tags(song)
-        let put = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .Nearby }] }
+        let put = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .Nearby { places: ArtPlaces {} } }] }
         assert messages(events(db, [.WriteTags { edits: [put.clone()] }])).contains("no picture next to it")
 
         std.sys.write_text(picture, "GIF89a, as far as anyone can tell")?
@@ -72,4 +72,9 @@ test "pictures move between files and folders" {
         assert messages(events(db, [.WriteTags { edits: [out] }])) == "Saved 1 file"
         assert fyaudio.read_cover(song, .Front).is_empty()
     }
+}
+
+test "pictures are looked for where that's wanted" {
+    let a = ArtPlaces { front: " /a/*.png;; %path%/x.* ;", artist: "" }
+    assert a.scripts(.Front) == ["/a/*.png", "%path%/x.*"] && a.scripts(.Artist).is_empty()
 }

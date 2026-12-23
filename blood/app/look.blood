@@ -112,6 +112,10 @@ pub enum LookMsg {
     Tint(u64)
     Font(str)
     LyricsFont(str)
+    /// Where pictures of a kind are looked for.
+    Places { cover: fyaudio.Cover, text: str }
+    UsualPlaces
+    InsideFirst
 }
 
 /// The slot of the lyrics' font, if they have one of their own.
@@ -139,6 +143,15 @@ pub fn LookSettings.look(s: LookSettings) -> Look {
 pub fn LookSettings.text(s: LookSettings) -> str {
     let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
     std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " ")], "\t")
+}
+
+/// Where pictures are looked for on one line, and back.
+pub fn places_text(a: fylibrary.ArtPlaces) -> str { std.text.join([if a.inside_first { "inside" } else { "nearby" }, a.front.replace("\t", " "), a.back.replace("\t", " "), a.artist.replace("\t", " "), "."], "\t") }
+
+pub fn read_places(text: str) -> fylibrary.ArtPlaces {
+    let parts = text.split("\t")
+    if parts.len() != 5 { return fylibrary.ArtPlaces {} }
+    fylibrary.ArtPlaces { inside_first: parts[0] == "inside", front: parts[1].clone(), back: parts[2].clone(), artist: parts[3].clone() }
 }
 
 pub fn read_look(text: str) -> LookSettings {
@@ -170,6 +183,22 @@ pub fn Player.update_look(mut p: Player, msg: LookMsg) {
         .ToggleBrowserSide => { p.wanted_look.browser_right = !p.wanted_look.browser_right }
         .Tint(n) => { p.wanted_look.tinted = n }
         .Font(text) => { p.wanted_look.font = text.clone() }
+        .Places { cover, text } => {
+            match cover {
+                .Front => { p.places.front = text.clone() }
+                .Back => { p.places.back = text.clone() }
+                .Artist => { p.places.artist = text.clone() }
+            }
+            p.art_version += 1
+        }
+        .UsualPlaces => {
+            p.places = fylibrary.ArtPlaces {}
+            p.art_version += 1
+        }
+        .InsideFirst => {
+            p.places.inside_first = !p.places.inside_first
+            p.art_version += 1
+        }
         .LyricsFont(text) => { p.wanted_look.lyrics_font = text.clone() }
     }
     p.dress()
