@@ -31,6 +31,8 @@ pub struct Session {
     pub visual: VisualKind = .Off
     /// The keys of each shortcut.
     pub keys: Vec<str> = usual_keys()
+    /// The names of the actions that work everywhere.
+    pub anywhere: str = ""
     pub equaliser: EqualiserSettings = EqualiserSettings {}
     pub convert: ConvertSettings = ConvertSettings {}
     pub scrobble: ScrobbleSettings = ScrobbleSettings {}
@@ -75,7 +77,7 @@ pub fn Session.text(s: Session) -> str {
     if s.true_peak { options.push("true-peak") }
     if !s.albums { options.push("no-albums") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\ntell=${s.telling.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\ntell=${s.telling.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -144,6 +146,7 @@ pub fn read_session(text: str) -> Session {
             "preset" => { if read_preset(line[equals + 1..].clone()) is .Some(x) { s.presets.push(x) } }
             "stations" => { if !value.is_empty() { s.searches.push(value) } }
             "keys" => { s.keys = read_keys(value) }
+            "anywhere" => { s.anywhere = KeysPage { anywhere: read_anywhere(value) }.anywhere_text() }
             "playing" => { s.playing = read_resumption(line[equals + 1..].clone()) }
             "browse" => {
                 s.group = std.num.min(fycore.leading_number(value), fycore.tree.groupings().len())
@@ -165,7 +168,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, keys: p.keys.chords.clone(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -188,6 +191,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.show_albums = s.albums
     p.visual.kind = s.visual
     p.keys.chords = s.keys.clone()
+    p.keys.anywhere = read_anywhere(s.anywhere)
     p.presets = s.presets.clone()
     p.radio.searches = s.searches.clone()
     p.browse.own = s.tree.clone()

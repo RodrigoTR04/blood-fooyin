@@ -1,0 +1,286 @@
+/// Shortcuts that work while another program has the keyboard. The desktop keeps their keys, and asks which to use.
+namespace fydesktop
+
+priv const PORTAL: str = "org.freedesktop.portal.Desktop"
+priv const PORTAL_PATH: str = "/org/freedesktop/portal/desktop"
+const SHORTCUTS: str = "org.freedesktop.portal.GlobalShortcuts"
+priv const REQUEST: str = "org.freedesktop.portal.Request"
+priv const PORTAL_SESSION: str = "org.freedesktop.portal.Session"
+/// How long a key is held before what it does is repeated, in milliseconds.
+priv const HOLD: i64 = 400
+
+/// What can be done from anywhere.
+@derive(Eq)
+pub struct Anywhere {
+    /// Which action it is, and what the desktop calls it.
+    pub id: str
+    pub about: str
+    /// Whether holding its keys does it again and again.
+    pub repeats: bool = false
+}
+
+@derive(Copy, Eq)
+priv enum Stage {
+    /// Nothing is asked for yet, or there's something new.
+    Idle
+    /// The desktop is making a session.
+    Opening
+    /// It's asking for the keys.
+    Binding
+    Ready
+    /// It wouldn't. Nothing is tried again until something else is wanted.
+    Failed
+}
+
+struct Global {
+    wanted: Vec<Anywhere> = []
+    stage: Stage = .Idle
+    /// The number of the question whose first answer isn't there yet.
+    asked: u32 = 0
+    /// Where the last question's answer comes from, and the name it was given.
+    request: str = ""
+    token: u32 = 0
+    session: str = ""
+    /// Whether the player's name was given, and signals asked for.
+    introduced: bool = false
+    /// Whether the desktop's page for the keys is wanted.
+    configure: bool = false
+    /// The action whose keys are held, and when it's done again.
+    held: str = ""
+    again: i64 = 0
+}
+
+/// Takes in what's wanted from now on. Gives a session that's no longer right, which is to be closed.
+fn Global.want(mut g: Global, wanted: Vec<Anywhere>, configure: bool) -> Option<Errand> {
+    g.configure = g.configure || configure
+    if wanted == g.wanted {
+        if configure && g.stage == .Failed { g.stage = .Idle }
+        return .None
+    }
+    g.wanted = wanted.clone()
+    let (old, path, kind) = if !g.session.is_empty() { (true, g.session.clone(), PORTAL_SESSION) } else { (!g.request.is_empty(), g.request.clone(), REQUEST) }
+    g.stage = .Idle
+    g.asked = 0
+    g.request = ""
+    g.session = ""
+    g.held = ""
+    if old { .Some(call(PORTAL, path, kind, "Close", "", Writer {})) } else { .None }
+}
+
+/// The next things to ask. They're sent in this order, and only the last one's answer matters.
+fn Global.step(mut g: Global) -> Vec<Errand> {
+    let out: Vec<Errand> = []
+    if g.stage == .Ready && g.configure {
+        g.configure = false
+        let body = Writer {}
+        body.value(.Object(g.session.clone()))
+        body.text("")
+        body.value(.Dict([]))
+        return [call(PORTAL, PORTAL_PATH, SHORTCUTS, "ConfigureShortcuts", "osa{sv}", body)]
+    }
+    if g.stage != .Idle || g.wanted.is_empty() { return out }
+    if !g.introduced {
+        g.introduced = true
+        for rule in ["type='signal',sender='$PORTAL',interface='$REQUEST'", "type='signal',sender='$PORTAL',interface='$SHORTCUTS'", "type='signal',sender='$PORTAL',interface='$PORTAL_SESSION'"] {
+            let body = Writer {}
+            body.text(rule)
+            out.push(call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s", body))
+        }
+        // Without a name the desktop can't remember the keys. It doesn't matter if it has no use for one.
+        let body = Writer {}
+        body.text("org.fooyin.fooyin")
+        body.value(.Dict([]))
+        out.push(call(PORTAL, PORTAL_PATH, "org.freedesktop.host.portal.Registry", "Register", "sa{sv}", body))
+    }
+    g.stage = .Opening
+    g.token += 1
+    let body = Writer {}
+    body.value(.Dict([("handle_token", .Text("fooyin_${g.token}")), ("session_handle_token", .Text("fooyin_keys_${g.token}"))]))
+    out.push(call(PORTAL, PORTAL_PATH, SHORTCUTS, "CreateSession", "a{sv}", body))
+    out
+}
+
+priv fn Global.bind(mut g: Global) -> Errand {
+    g.stage = .Binding
+    g.token += 1
+    let body = Writer {}
+    body.value(.Object(g.session.clone()))
+    let at = body.begin_array(8)
+    for w in g.wanted {
+        body.pad(8)
+        body.text(w.id)
+        body.value(.Dict([("description", .Text(w.about.clone()))]))
+    }
+    body.end_array(at, 8)
+    body.text("")
+    body.value(.Dict([("handle_token", .Text("fooyin_${g.token}"))]))
+    call(PORTAL, PORTAL_PATH, SHORTCUTS, "BindShortcuts", "oa(sa{sv})sa{sv}", body)
+}
+
+priv fn Global.fail(mut g: Global, why: str) -> Ask {
+    g.stage = .Failed
+    g.session = ""
+    g.request = ""
+    g.held = ""
+    g.configure = false
+    .AnywhereFailed { why: why.clone() }
+}
+
+/// Takes in the first answer to a question, which only says where the real one will come from.
+fn Global.answered(mut g: Global, h: Header, mut r: Reader) -> Option<Ask> {
+    g.asked = 0
+    if h.kind == ERROR { return .Some(g.fail("Your desktop doesn't have shortcuts that work everywhere")) }
+    if h.signature == "o" { g.request = r.text() }
+    .None
+}
+
+/// Takes in a signal. Gives what the player should do, and what's to be asked next.
+fn Global.heard(mut g: Global, h: Header, mut r: Reader, now: i64, mut asks: Vec<Ask>) -> Option<Errand> {
+    if g.wanted.is_empty() { return .None }
+    if h.interface == PORTAL_SESSION && h.member == "Closed" && !g.session.is_empty() && h.path == g.session {
+        asks.push(g.fail("Your desktop has stopped the shortcuts that work everywhere"))
+        return .None
+    }
+    if h.interface == REQUEST && h.member == "Response" && h.signature == "ua{sv}" {
+        // The end of the path is the name that was given with the question, so other programs' answers don't count.
+        if !h.path.ends_with("/fooyin_${g.token}") || (!g.request.is_empty() && h.path != g.request) || (g.stage != .Opening && g.stage != .Binding) { return .None }
+        g.request = ""
+        let code = r.u32()
+        if code != 0 {
+            asks.push(g.fail(if code == 1 { "No shortcuts work everywhere, since that was cancelled" } else { "Your desktop refused the shortcuts that work everywhere" }))
+            return .None
+        }
+        let found = r.results()
+        if g.stage == .Opening {
+            g.session = found.session.clone()
+            if g.session.is_empty() {
+                asks.push(g.fail("Your desktop refused the shortcuts that work everywhere"))
+                return .None
+            }
+            return .Some(g.bind())
+        }
+        g.stage = .Ready
+        // It has just asked for the keys if it didn't know them.
+        asks.push(.AnywhereIs { keys: found.keys.clone() })
+        return .None
+    }
+    if h.interface != SHORTCUTS || g.session.is_empty() || r.text() != g.session { return .None }
+    match h.member {
+        "Activated" => {
+            let id = r.text()
+            for w in g.wanted {
+                if w.id != id || g.held == id { continue }
+                asks.push(.Do { id: id.clone() })
+                g.held = id.clone()
+                g.again = if w.repeats { now + HOLD } else { 0 }
+            }
+        }
+        "Deactivated" => { if r.text() == g.held { g.held = "" } }
+        "ShortcutsChanged" => {
+            g.held = ""
+            asks.push(.AnywhereIs { keys: r.shortcuts() })
+        }
+        _ => {}
+    }
+    .None
+}
+
+/// Does what's held again when it's time.
+fn Global.repeat(g: Global, now: i64) -> Option<Ask> {
+    if g.held.is_empty() || g.again == 0 || now < g.again { .None } else { .Some(Ask.Do { id: g.held.clone() }) }
+}
+
+priv struct Results {
+    session: str = ""
+    keys: Vec<(str, str)> = []
+}
+
+/// What a request came to.
+priv fn Reader.results(mut r: Reader) -> Results {
+    let out = Results {}
+    let size = r.u32().to_u64()
+    r.pad(8)
+    let end = r.at + size
+    while r.at < end && !r.broken {
+        r.pad(8)
+        let name = r.text()
+        let kind = r.signature()
+        if name == "session_handle" && (kind == "s" || kind == "o") { out.session = r.text() } else if name == "shortcuts" && kind == "a(sa{sv})" { out.keys = r.shortcuts() } else { r.skip(kind) }
+    }
+    out
+}
+
+/// The actions the desktop knows, each with the name of its keys.
+fn Reader.shortcuts(mut r: Reader) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let size = r.u32().to_u64()
+    r.pad(8)
+    let end = r.at + size
+    while r.at < end && !r.broken {
+        r.pad(8)
+        let id = r.text()
+        let keys = ""
+        let inner = r.u32().to_u64()
+        r.pad(8)
+        let stop = r.at + inner
+        while r.at < stop && !r.broken {
+            r.pad(8)
+            let name = r.text()
+            let kind = r.signature()
+            if name == "trigger_description" && kind == "s" { keys = r.text() } else { r.skip(kind) }
+        }
+        if !r.broken { out.push((id, keys)) }
+    }
+    out
+}
+
+/// How many letters of `s` the first type takes.
+priv fn type_length(s: str) -> u64 {
+    if s.is_empty() { return 0 }
+    if s.byte(0) == 'a' { return 1 + type_length(s[1..]) }
+    if s.byte(0) != '(' && s.byte(0) != '{' { return 1 }
+    let depth: i64 = 0
+    for i in 0..s.len() {
+        if s.byte(i) == '(' || s.byte(i) == '{' { depth += 1 }
+        if s.byte(i) == ')' || s.byte(i) == '}' { depth -= 1 }
+        if depth == 0 { return i + 1 }
+    }
+    s.len()
+}
+
+/// Goes past a value of any type.
+fn Reader.skip(mut r: Reader, signature: str) {
+    let left = signature.clone()
+    while !left.is_empty() && !r.broken {
+        let size = type_length(left)
+        let one = left[..size].clone()
+        left = left[size..].clone()
+        match one.byte(0) {
+            'y' => { let _ = r.byte() }
+            'n' | 'q' => {
+                r.pad(2)
+                let _ = r.byte()
+                let _ = r.byte()
+            }
+            'b' | 'i' | 'u' | 'h' => { let _ = r.u32() }
+            'x' | 't' | 'd' => { let _ = r.u64() }
+            's' | 'o' => { let _ = r.text() }
+            'g' => { let _ = r.signature() }
+            'v' => {
+                let kind = r.signature()
+                r.skip(kind)
+            }
+            '(' | '{' => {
+                r.pad(8)
+                r.skip(one[1..one.len() - 1])
+            }
+            'a' => {
+                let bytes = r.u32().to_u64()
+                let first = if one.len() > 1 { one.byte(1) } else { 'y' }
+                if first == '(' || first == '{' || first == 'x' || first == 't' || first == 'd' { r.pad(8) }
+                if bytes > r.bytes.len() { r.broken = true } else { r.at += bytes }
+            }
+            _ => { r.broken = true }
+        }
+    }
+}

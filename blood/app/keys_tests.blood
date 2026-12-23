@@ -37,6 +37,38 @@ test "shortcuts are changed and remembered" {
     assert p.keys.text() == ""
 }
 
+test "an action can have several shortcuts" {
+    let p = with_songs()
+    let _ = doing(mut p, .Keys(.Add(action("play"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("F5"))))
+    let _ = doing(mut p, .Keys(.Add(action("play"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("F5"))))
+    assert p.keys.chords[action("play")] == "Ctrl+P|F5" && p.keys.text() == "play:Ctrl+P|F5"
+    assert read_keys(p.keys.text()) == p.keys.chords && read_keys("play:F5|Nope|F5|F6")[action("play")] == "F5|F6"
+    // Taking one away leaves the other.
+    let _ = doing(mut p, .Keys(.Change(action("stop"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Ctrl+P"))))
+    assert p.keys.chords[action("play")] == "F5" && p.message.contains("Ctrl+P any more")
+}
+
+test "actions can work everywhere" {
+    let p = with_songs()
+    p.volume = 0.5
+    let _ = doing(mut p, .Keys(.Anywhere(action("louder"))))
+    assert read_session(p.session(900.0, 600.0).text()).anywhere == "louder" && read_anywhere("love mute nothing").len() == 1
+    let news = provide { std.sys.Clock.Fixed } { p.news() }
+    if news is .Some(s) { assert s.anywhere.len() == 1 && s.anywhere[0].about == "Louder" && s.anywhere[0].repeats } else { assert false }
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } {
+        p.obey(.AnywhereIs { keys: [("louder", "Meta+Up")] }, mut out, mut jobs)
+        p.obey(.Do { id: "louder" }, mut out, mut jobs)
+        // This one wasn't allowed to.
+        p.obey(.Do { id: "mute" }, mut out, mut jobs)
+    }
+    assert p.volume > 0.54 && p.volume < 0.56 && (p.keys.desktop_keys.get("louder") ?? "") == "Meta+Up"
+}
+
 test "shortcuts do what they say" {
     let p = with_songs()
     p.volume = 0.5

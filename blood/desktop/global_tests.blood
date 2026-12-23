@@ -1,0 +1,89 @@
+namespace fydesktop
+
+priv fn signal_of(path: str, interface: str, member: str, signature: str) -> Header { Header { kind: SIGNAL, serial: 9, path: path.clone(), interface: interface.clone(), member: member.clone(), signature: signature.clone() } }
+
+priv fn pressed(session: str, id: str) -> Reader {
+    let w = Writer {}
+    w.value(.Object(session.clone()))
+    w.text(id)
+    w.u64(5)
+    w.value(.Dict([]))
+    Reader.new(w.bytes)
+}
+
+test "the desktop is asked for shortcuts that work everywhere" {
+    let g = Global {}
+    let asks: Vec<Ask> = []
+    assert g.step().is_empty()
+    assert g.want([Anywhere { id: "play", about: "Play or pause" }, Anywhere { id: "louder", about: "Louder", repeats: true }], false) is .None
+    let first = g.step()
+    assert first.len() == 5 && first[4].header.member == "CreateSession" && g.step().is_empty()
+    g.asked = 7
+    let where = Writer {}
+    where.value(.Object("/r/1_2/fooyin_1"))
+    assert g.answered(Header { kind: REPLY, serial: 1, reply_to: 7, signature: "o" }, mut Reader.new(where.bytes)) is .None
+    let made = Writer {}
+    made.u32(0)
+    made.value(.Dict([("later", .Texts(["x", "yy"])), ("session_handle", .Text("/s/1"))]))
+    // An answer to someone else.
+    assert g.heard(signal_of("/r/1_3/fooyin_1", REQUEST, "Response", "ua{sv}"), mut Reader.new(made.bytes), 0, mut asks) is .None
+    let .Some(bind) = g.heard(signal_of("/r/1_2/fooyin_1", REQUEST, "Response", "ua{sv}"), mut Reader.new(made.bytes), 0, mut asks) else { assert false }
+    assert bind.header.member == "BindShortcuts" && bind.header.signature == "oa(sa{sv})sa{sv}"
+    let r = Reader.new(bind.body.bytes)
+    assert r.text() == "/s/1" && [x.0.clone() for x in r.shortcuts()] == ["play", "louder"] && r.text() == "" && !r.broken
+    let bound = Writer {}
+    bound.u32(0)
+    let all = bound.begin_array(8)
+    bound.pad(8)
+    bound.text("shortcuts")
+    bound.signature("a(sa{sv})")
+    let list = bound.begin_array(8)
+    for id in ["play", "louder"] {
+        bound.pad(8)
+        bound.text(id)
+        bound.value(.Dict([("description", .Text("What")), ("trigger_description", .Text("Meta+$id"))]))
+    }
+    bound.end_array(list, 8)
+    bound.end_array(all, 8)
+    assert g.heard(signal_of("/r/1_2/fooyin_2", REQUEST, "Response", "ua{sv}"), mut Reader.new(bound.bytes), 0, mut asks) is .None
+    if asks[0] is .AnywhereIs { keys } { assert keys.len() == 2 && keys[1].1 == "Meta+louder" } else { assert false }
+
+    // Pressing, holding and letting go.
+    let _ = g.heard(signal_of("/p", SHORTCUTS, "Activated", "osta{sv}"), mut pressed("/s/2", "louder"), 1000, mut asks)
+    assert asks.len() == 1
+    let _ = g.heard(signal_of("/p", SHORTCUTS, "Activated", "osta{sv}"), mut pressed("/s/1", "louder"), 1000, mut asks)
+    assert asks.len() == 2 && (g.repeat(1300) is .None) && !(g.repeat(1400) is .None)
+    let _ = g.heard(signal_of("/p", SHORTCUTS, "Deactivated", "osta{sv}"), mut pressed("/s/1", "louder"), 1500, mut asks)
+    assert g.repeat(1600) is .None
+    let _ = g.heard(signal_of("/p", SHORTCUTS, "Activated", "osta{sv}"), mut pressed("/s/1", "play"), 2000, mut asks)
+    assert asks.len() == 3 && (g.repeat(9000) is .None)
+
+    // The page for the keys, and wanting others.
+    let _ = g.want(g.wanted.clone(), true)
+    let page = g.step()
+    assert page.len() == 1 && page[0].header.member == "ConfigureShortcuts" && g.step().is_empty()
+    let .Some(old) = g.want([], false) else { assert false }
+    assert old.header.member == "Close" && old.header.path == "/s/1" && g.step().is_empty()
+}
+
+test "a desktop without such shortcuts is only asked once" {
+    let g = Global {}
+    let _ = g.want([Anywhere { id: "play", about: "Play or pause" }], false)
+    let _ = g.step()
+    assert g.answered(Header { kind: ERROR, serial: 1, reply_to: 7 }, mut Reader.new([])) is .Some(_)
+    assert g.step().is_empty()
+    let _ = g.want([Anywhere { id: "play", about: "Play or pause" }], true)
+    assert g.step().len() == 1
+}
+
+test "values of any type can be skipped" {
+    let w = Writer {}
+    w.byte(1)
+    w.variant(.Icon { size: 2, argb: [1, 2, 3, 4] })
+    w.variant(.Dict([("a", .Double(1.0)), ("b", .Texts(["x"]))]))
+    w.value(.Tip { title: "t" })
+    w.text("end")
+    let r = Reader.new(w.bytes)
+    r.skip("yvv(sa(iiay)ss)")
+    assert r.text() == "end" && !r.broken
+}
