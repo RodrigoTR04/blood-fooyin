@@ -150,6 +150,8 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
         ui.kit.button(mut v, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, .NewPlaylist)
         ui.kit.button(mut v, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, .Auto(.New))
         v.space()
+        let browse: ui.kit.ButtonKind = if p.browse.open { .Primary } else { .Secondary }
+        ui.kit.button(mut v, "browse", "Browse", ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Dark, .Browse(.Toggle))
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         ui.kit.button(mut v, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Dark, .Show(.Queue))
         let lyrics: ui.kit.ButtonKind = if p.tab is .Lyrics { .Primary } else { .Secondary }
@@ -316,7 +318,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         if p.enlarged {
             let height = v.height()
             draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
-        } else if p.shown.is_empty() && !p.scanning {
+        } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) {
             let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
                 "Type the folder your music is in above and press Open."
             } else if !p.search.is_empty() {
@@ -331,6 +333,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         } else {
             v.row("content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
                 let room = p.list_width(width)
+                if p.has_browser(width) { draw_browser(p, mut v) }
                 v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
                     draw_header(p, mut v, room)
                     draw_rows(p, mut v, room)

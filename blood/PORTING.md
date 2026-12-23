@@ -25,6 +25,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Raising the window, full screen and the settings for it aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Lyrics (`core/lyrics.blood`, `library/lyrics.blood`, `online/`, `app/lyrics.blood`) | A tab that follows the playing track by line or word, with clicking to seek, from LRC files, tags, LRCLIB and lyrics.ovh. They can be saved in a file or in tags. Editing lyrics, the search dialog, saving by itself, NetEase, QQ, Kugou, DarkLyrics, `%lyrics_line%` in scripts and the settings for looks, places and sources aren't ported |
+| Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported, nor are the separate filter columns |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
@@ -130,7 +131,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, and
+sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.

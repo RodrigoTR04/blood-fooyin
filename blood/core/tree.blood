@@ -1,0 +1,94 @@
+/// The library as a tree, such as of artists and their albums.
+namespace fycore.tree
+
+/// A way to group tracks. In `script`, `||` goes one level down.
+pub struct Grouping {
+    pub name: str
+    pub script: str
+}
+
+/// The same ones as in the C++ version.
+pub fn groupings() -> Vec<Grouping> {
+    [
+        Grouping { name: "Artists", script: "[%albumartist%]||[%album%][ (%year%)]||[%disc%.][$$num(%track%,2). ]%title%" }
+        Grouping { name: "Albums", script: "[%album%][ (%year%)]||[%disc%.][$$num(%track%,2). ]%title%" }
+        Grouping { name: "Folders", script: "$$replace(%relativepath%,/,||)" }
+    ]
+}
+
+pub struct Node {
+    pub title: str
+    /// The titles down to this one, which tells it apart from others with the same title.
+    pub path: str
+    pub level: u64
+    pub children: Vec<u64> = []
+    /// The tracks in it and below it, as indexes into those the tree was made from.
+    pub tracks: Vec<u64> = []
+}
+
+pub struct Tree {
+    pub nodes: Vec<Node> = []
+    /// The nodes at the top.
+    pub roots: Vec<u64> = []
+}
+
+priv const PATH_SEPARATOR: str = "\u{1e}"
+
+/// Puts tracks into a tree. A track with several values, such as genres, is in several places.
+pub fn build(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Tree {
+    let out = Tree {}
+    let known: Map<str, u64> = Map.new()
+    for i in 0..tracks.len() {
+        for value in script.evaluate(tracks[i].track, cx).split(fycore.script.SEPARATOR) {
+            if value.is_empty() { continue }
+            let path = ""
+            let parent: Option<u64> = .None
+            let level: u64 = 0
+            for part in value.split("||") {
+                let title = fycore.text.trimmed(part)
+                path = if level == 0 { title.clone() } else { "$path$PATH_SEPARATOR$title" }
+                let at = out.nodes.len()
+                if known.lookup(path) is .Some(old) {
+                    at = old
+                } else {
+                    known.insert(path.clone(), at)
+                    out.nodes.push(Node { title, path: path.clone(), level })
+                    if parent is .Some(p) { out.nodes[p].children.push(at) } else { out.roots.push(at) }
+                }
+                out.nodes[at].tracks.push(i)
+                parent = .Some(at)
+                level += 1
+            }
+        }
+    }
+    let keys = [fycore.text.sort_key(n.title) for n in out.nodes]
+    out.roots.sort_by { a, b => in_order(keys, a, b) }
+    for n in mut out.nodes { n.children.sort_by { a, b => in_order(keys, a, b) } }
+    out
+}
+
+priv fn in_order(keys: Vec<Vec<u8>>, a: u64, b: u64) -> Ordering {
+    let order = fycore.text.compare_keys(keys[a], keys[b])
+    if order is .Equal { a.cmp(b) } else { order }
+}
+
+/// The node with a path.
+pub fn Tree.find(t: Tree, path: str) -> Option<u64> {
+    for i in 0..t.nodes.len() { if t.nodes[i].path == path { return .Some(i) } }
+    .None
+}
+
+/// The nodes to show from top to bottom, with the ones inside those whose paths are in `open`.
+pub fn Tree.rows(t: Tree, open: Set<str>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    // The next one to look at is the last.
+    let waiting: Vec<u64> = []
+    for i in 0..t.roots.len() { waiting.push(t.roots[t.roots.len() - 1 - i]) }
+    while (try waiting.pop()).ok() is .Some(at) {
+        out.push(at)
+        if !open.contains(t.nodes[at].path) { continue }
+        let n = t.nodes[at].children.len()
+        for i in 0..n { waiting.push(t.nodes[at].children[n - 1 - i]) }
+    }
+    out
+}

@@ -1,0 +1,61 @@
+namespace fooyin
+
+priv fn browsing() -> Player {
+    let p = with_songs()
+    let _ = doing(mut p, .Browse(.Toggle))
+    p
+}
+
+priv fn rows(p: Player) -> str { std.text.join([p.browse.tree.nodes[i].title.clone() for i in p.browse.rows], " ") }
+
+test "choosing an artist leaves only its tracks" {
+    let p = browsing()
+    assert rows(p) == "A B" && titles(p) == "One Two Ten"
+    let _ = doing(mut p, .Browse(.Choose(2)))
+    assert titles(p) == "Two Ten"
+    let _ = doing(mut p, .Search("ten"))
+    assert titles(p) == "Ten"
+    let _ = doing(mut p, .Search(""))
+    let _ = doing(mut p, .Browse(.Choose(0)))
+    assert titles(p) == "One Two Ten"
+    // Closing the panel shows everything again.
+    let _ = doing(mut p, .Browse(.Choose(1)))
+    let _ = doing(mut p, .Browse(.Toggle))
+    assert titles(p) == "One Two Ten"
+}
+
+test "nodes open and play" {
+    let p = browsing()
+    let _ = doing(mut p, .Browse(.Unfold(2)))
+    let _ = doing(mut p, .Browse(.Unfold(3)))
+    assert rows(p) == "A B  02. Two 10. Ten"
+    assert doing(mut p, .Browse(.Play(2))) == "load /Two, queue /Ten"
+    p.fit_browser(200.0)
+    assert p.browse.playing.contains(p.browse.rows[1]) && !p.browse.playing.contains(p.browse.rows[0])
+    let _ = doing(mut p, .Browse(.Unfold(2)))
+    assert rows(p) == "A B"
+}
+
+test "the tree follows the library and what's chosen stays" {
+    let p = browsing()
+    let _ = doing(mut p, .Browse(.Choose(2)))
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } {
+        p.library([.Tracks { tracks: [song("Nine", "B", "9"), song("New", "AA", "1")] }], mut out)
+        p.update_tree()
+    }
+    assert rows(p) == "A AA B" && titles(p) == "Two Nine Ten"
+    provide { std.sys.Clock.Fixed } {
+        p.library([.Removed { paths: ["/Two", "/Nine", "/Ten"] }], mut out)
+        p.update_tree()
+        assert p.browse.chosen is .None
+    }
+    assert titles(p) == "One New"
+}
+
+test "choosing something opens the library" {
+    let p = browsing()
+    let _ = doing(mut p, .Show(.Queue))
+    let _ = doing(mut p, .Browse(.Choose(1)))
+    assert p.tab == Tab.List { id: LIBRARY } && titles(p) == "One"
+}

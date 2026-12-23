@@ -73,6 +73,8 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    /// Something in the panel for browsing the library.
+    Browse(BrowseMsg)
     /// Something on the page for autoplaylists.
     Auto(AutoMsg)
     /// Something on the page for lyrics.
@@ -206,6 +208,7 @@ pub struct Player {
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
+    pub browse: BrowsePage
     pub auto_page: AutoPage = AutoPage {}
     /// Whether autoplaylists may have other tracks by now, and when they were last filled.
     priv stale: bool = false
@@ -249,6 +252,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
     Player {
         lists: [library]
         view: rows_view(0, 0.0)
+        browse: BrowsePage { view: rows_view(0, 0.0) }
         lyrics: LyricsPage { view: rows_view(0, 0.0) }
         random: fycore.playlist.Random { state: seed }
         auto_seed: seed
@@ -321,7 +325,8 @@ pub fn Player.row_track(p: Player, row: u64) -> fycore.Track {
 priv fn refresh(mut p: Player) {
     let cx = p.context()
     let all = p.search.is_empty()
-    let shown: Vec<u64> = [row for row in 0..row_count(p) if all || p.query.matches(p.row_track(row), cx)]
+    let browsing = (p.tab == Tab.List { id: LIBRARY }) && p.browse.open && !(p.browse.chosen is .None)
+    let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (all || p.query.matches(p.row_track(row), cx))]
     if !all && p.query.arranges() {
         shown = [shown[i] for i in p.query.arrange([p.row_track(row) for row in shown], cx)]
     }
@@ -637,6 +642,7 @@ priv fn order_library(mut p: Player) {
     let cx = p.context()
     p.lists[0].sort(p.sort, false, cx)
     p.stale = true
+    p.browse.stale = true
     if (p.tab == Tab.List { id: LIBRARY }) { p.sorted_by = .None }
 }
 
@@ -760,6 +766,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 for e in p.lists[0].entries { if paths.contains(e.track.key()) { ids.push(e.id) } }
                 p.lists[0].remove(ids)
                 p.stale = true
+                p.browse.stale = true
             }
             .Playlists { playlists, queue } => {
                 for saved in playlists {
@@ -1003,6 +1010,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.Watch { on: p.watching })
         }
         .Auto(m) => p.update_auto(m, mut out)
+        .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
             p.gain_open = false
             p.auto_page.open = false

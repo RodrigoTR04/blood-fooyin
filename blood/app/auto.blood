@@ -76,8 +76,10 @@ pub fn Player.check_auto(mut p: Player) needs { std.sys.Clock } {
 /// Follows the page and keeps every autoplaylist up to date, once a second at most.
 pub fn Player.follow_autos(mut p: Player, now: i64, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     if p.auto_page.typed is .Some(at) { if now - at >= TYPING { p.check_auto() } }
-    if !p.stale || (now - p.refilled < 1000 && now >= p.refilled) { return }
+    if !(p.stale || (p.browse.stale && p.browse.open)) || (now - p.refilled < 1000 && now >= p.refilled) { return }
     p.refilled = now
+    p.update_tree()
+    if !p.stale { return }
     p.refill(mut out)
     // The page says how many tracks there are now.
     if p.auto_page.open && p.auto_page.typed is .None { p.check_auto() }

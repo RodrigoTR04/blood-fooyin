@@ -180,6 +180,19 @@ priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.
         }
         return out
     }
+    if args[0] == "tree" {
+        let library = fycore.playlist.Playlist.new(0, "")
+        library.append(read_tracks(args[2])?)
+        cx.libraries = ["/m"]
+        for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+            let t = fycore.tree.build(fycore.script.parse(record, .IgnoreLayout), library.entries, cx)
+            let open: Set<str> = Set.new()
+            for n in t.nodes { let _ = open.insert(n.path.clone()) }
+            for i in t.rows(open) { out.push("${t.nodes[i].level} ${t.nodes[i].title} ${std.text.join(["$x" for x in t.nodes[i].tracks], ",")}\n") }
+            out.push("\u{1e}")
+        }
+        return out
+    }
     if args[0] == "sort" {
         let script = fycore.script.parse(args[2], .IgnoreLayout)
         for at in fycore.script.sorted(script, read_tracks(args[1])?, false, cx) { out.push("$at ") }
