@@ -1,0 +1,310 @@
+namespace fycore.script
+
+/// `05:07`, with hours, days and weeks in front as they're needed.
+pub fn duration_text(ms: u64) -> str {
+    let seconds = ms / 1000
+    let two = "${two_digits(seconds / 60 % 60)}:${two_digits(seconds % 60)}"
+    let hours = seconds / 3600 % 24
+    let days = seconds / 86400 % 7
+    let weeks = seconds / 604800
+    "${if weeks > 0 { "${weeks}wk " } else { "" }}${if days > 0 { "${days}d " } else { "" }}${if hours > 0 { "${two_digits(hours)}:" } else { "" }}$two"
+}
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn size_text(bytes: u64) -> str {
+    if bytes == 0 { return "0 B" }
+    let units = ["B", "KB", "MB", "GB", "TB"]
+    let size = bytes.to_f64()
+    let unit: u64 = 0
+    while size >= 1024.0 && unit < 4 {
+        size = size / 1024.0
+        unit += 1
+    }
+    "${std.text.fmt_f64_fixed(size, 1)} ${units[unit]}"
+}
+
+priv fn joined(values: Vec<str>) -> str { std.text.join(values, SEPARATOR) }
+
+/// The part of a file's name before its last dot.
+priv fn base_name(t: fycore.Track) -> str {
+    let name = t.file_name()
+    let end = (try name.rfind(".")).ok() ?? name.len()
+    name[0..end].clone()
+}
+
+priv fn extension(t: fycore.Track) -> str {
+    let name = t.file_name()
+    let .Some(dot) = (try name.rfind(".")).ok() else { return "" }
+    name[dot + 1..].clone()
+}
+
+priv fn folder_path(t: fycore.Track) -> str {
+    let end = (try t.path.rfind("/")).ok() ?? 0
+    if end == 0 { "/" } else { t.path[0..end].clone() }
+}
+
+priv fn last_part(path: str) -> str {
+    let start = if (try path.rfind("/")).ok() is .Some(slash) { slash + 1 } else { 0 }
+    path[start..].clone()
+}
+
+/// The track's artists, or whoever else is credited.
+priv fn primary_artist(t: fycore.Track) -> str {
+    if !t.artists.is_empty() { return joined(t.artists) }
+    if !t.album_artists.is_empty() { return joined(t.album_artists) }
+    if !t.composers.is_empty() { return joined(t.composers) }
+    joined(t.performers)
+}
+
+priv fn effective_album_artist(t: fycore.Track) -> str {
+    if !t.album_artists.is_empty() { return joined(t.album_artists) }
+    if !t.artists.is_empty() { return joined(t.artists) }
+    if !t.composers.is_empty() { return joined(t.composers) }
+    joined(t.performers)
+}
+
+/// Artists who aren't also album artists, such as guests. It's empty if there's no album artist to compare with.
+priv fn unique_artists(t: fycore.Track) -> str {
+    if t.album_artists.is_empty() { return "" }
+    joined([a.clone() for a in t.artists if !t.album_artists.contains(a)])
+}
+
+/// The date in a track's tags. It can be in the middle of other text.
+priv struct TagDate {
+    year: i64
+    month: i64
+    day: i64
+}
+
+priv fn digits_at(s: str, at: u64, count: u64) -> Option<i64> {
+    if at + count > s.len() { return .None }
+    let n: i64 = 0
+    for i in at..at + count {
+        let c = s.byte(i)
+        if c < '0' || c > '9' { return .None }
+        n = n * 10 + (c - '0').to_i64()
+    }
+    .Some(n)
+}
+
+/// Whether text stops being a word at `at`.
+priv fn word_ends(s: str, at: u64) -> bool { at >= s.len() || !(std.text.is_ascii_alnum(s.byte(at)) || s.byte(at) == '_') }
+
+priv fn tag_date(date: str) -> Option<TagDate> {
+    let month_only: Option<TagDate> = .None
+    let year_only: Option<TagDate> = .None
+    for i in 0..date.len() {
+        if i > 0 && !word_ends(date, i - 1) { continue }
+        let .Some(year) = digits_at(date, i, 4) else { continue }
+        if !word_ends(date, i + 4) { continue }
+        if year_only is .None { year_only = .Some(TagDate { year, month: 1, day: 1 }) }
+        if i + 4 >= date.len() || date.byte(i + 4) != '-' { continue }
+        let .Some(month) = digits_at(date, i + 5, 2) else { continue }
+        if i + 7 < date.len() && date.byte(i + 7) == '-' {
+            if digits_at(date, i + 8, 2) is .Some(day) {
+                if word_ends(date, i + 10) { return .Some(TagDate { year, month, day }) }
+            }
+        }
+        if month_only is .None && word_ends(date, i + 7) { month_only = .Some(TagDate { year, month, day: 1 }) }
+    }
+    if month_only is .None { year_only } else { month_only }
+}
+
+/// Milliseconds since the epoch at the start of a day, in UTC. Months and days that don't exist run on into the next.
+priv fn day_ms(year: i64, month: i64, day: i64) -> Option<i64> {
+    let first = fycore.date.civil(year, std.num.clamp(month, 1, 12), 1)?
+    .Some((std.time.days_from_civil(first) + day - 1) * 86_400_000)
+}
+
+/// When something happened to a track, for date queries.
+pub fn date_value(t: fycore.Track, name: str) -> Option<i64> {
+    match name {
+        "DATE" | "YEAR" => {
+            let .Some(d) = tag_date(t.date) else { return .Some(0) }
+            if name == "YEAR" { day_ms(d.year, 1, 1) } else { day_ms(d.year, d.month, d.day) }
+        }
+        "LASTMODIFIED" => .Some(t.modified.ms)
+        "ADDEDTIME" => .Some(t.added.ms)
+        "FIRSTPLAYED" | "LASTPLAYED" | "CREATEDTIME" => .Some(0)
+        _ => .None
+    }
+}
+
+/// The tag `name` as it's written in the file, without falling back to anything else.
+pub fn raw_tag(t: fycore.Track, name: str) -> str {
+    match name {
+        "TITLE" => t.title.clone()
+        "ARTIST" => joined(t.artists)
+        "ALBUM" => t.album.clone()
+        "ALBUMARTIST" => joined(t.album_artists)
+        "TRACK" => t.track_number.clone()
+        "TRACKTOTAL" => t.track_total.clone()
+        "DISC" => t.disc_number.clone()
+        "DISCTOTAL" => t.disc_total.clone()
+        "GENRE" => joined(t.genres)
+        "COMPOSER" => joined(t.composers)
+        "PERFORMER" => joined(t.performers)
+        "COMMENT" => t.comment.clone()
+        "DATE" => t.date.clone()
+        "YEAR" => {
+            if tag_date(t.date) is .Some(d) { "${d.year}" } else { "" }
+        }
+        "LOVED" | "LOVE_EDITOR" => "0"
+        "RATING" | "RATING_NORMALIZED" | "STARS" | "RATING_EDITOR" => ""
+        _ => joined(t.extra_tag(name))
+    }
+}
+
+priv fn number_or_none(n: u64) -> str { if n > 0 { "$n" } else { "" } }
+
+/// Technical details, for `$info`.
+pub fn tech_info(t: fycore.Track, name: str) -> str {
+    match name {
+        "SAMPLERATE" => number_or_none(t.sample_rate)
+        "BITRATE" => number_or_none(t.bitrate)
+        "CHANNELS" => number_or_none(t.channels)
+        "DURATION" => number_or_none(t.duration_ms)
+        "CODEC" | "CODEC_PROFILE" | "TOOL" | "ENCODING" | "TAGTYPE" | "BITDEPTH" | "OPUS_HEADER_GAIN" => ""
+        "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_TRACK_PEAK" | "REPLAYGAIN_ALBUM_GAIN" | "REPLAYGAIN_ALBUM_PEAK" => {
+            if gain_tag(t, name) is .Some(x) { fycore.number.general(x) } else { "" }
+        }
+        _ => joined(t.extra_tag(name))
+    }
+}
+
+/// A ReplayGain tag's number, which may be followed by `dB`.
+priv fn gain_tag(t: fycore.Track, name: str) -> Option<f64> {
+    let values = t.extra_tag(name)
+    if values.is_empty() { return .None }
+    let words = fycore.text.trimmed(values[0]).split(" ")
+    fycore.number.to_double(words[0])
+}
+
+priv fn peak_db(peak: f64) -> str {
+    let db = 20.0 * std.f64.log10(peak)
+    "${if db > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(db, 2)} dB"
+}
+
+priv fn library_of(t: fycore.Track, cx: Context) -> str {
+    for folder in cx.libraries { if t.path.starts_with("$folder/") { return folder.clone() } }
+    ""
+}
+
+/// About the whole list. Without one, the variable is left as written, for whatever shows the script to notice.
+priv fn total(name: str, cx: Context) -> Value {
+    let .Some(all) = cx.totals else { return Value.of("%$name%") }
+    match name {
+        "TRACKCOUNT" => Value.of("${all.count}")
+        "PLAYTIME" | "PLAYLIST_DURATION" => Value.of(duration_text(all.duration_ms))
+        "PLAYLIST_SIZE" => Value.of(size_text(all.bytes))
+        "AVGBITRATE" => Value.of(number_or_none(all.bitrate))
+        "GENRES" => Value.of(all.genres.clone())
+        _ => Value {}
+    }
+}
+
+priv fn playback_value(name: str, cx: Context) -> Value {
+    let .Some(p) = cx.playback else { return Value {} }
+    let on = !(p.state is .Stopped)
+    let left = if p.position_ms >= p.duration_ms { 0 } else { p.duration_ms / 1000 - p.position_ms / 1000 }
+    let has_left = on && p.position_ms < p.duration_ms
+    match name {
+        "ISPLAYING" => Value.of(if p.state is .Playing { "1" } else { "" })
+        "ISPAUSED" => Value.of(if p.state is .Paused { "1" } else { "" })
+        "ISSTOPPED" => Value.of(if on { "" } else { "1" })
+        "PLAYBACK_TIME" => if on { Value.of(duration_text(p.position_ms)) } else { Value {} }
+        "PLAYBACK_TIME_S" | "PLAYBACK_TIME_SECONDS" => if on { Value.of("${p.position_ms / 1000}") } else { Value {} }
+        "PLAYBACK_TIME_REMAINING" => if has_left { Value.of(duration_text(left * 1000)) } else { Value {} }
+        "PLAYBACK_TIME_REMAINING_S" | "PLAYBACK_TIME_REMAINING_SECONDS" => if has_left { Value.of("$left") } else { Value {} }
+        _ => Value {}
+    }
+}
+
+priv fn row_value(name: str, cx: Context) -> Value {
+    let .Some(row) = cx.row else { return Value {} }
+    match name {
+        "LIST_INDEX" => {
+            let width = if row.count > 0 { "${row.count}".len() } else { 2 }
+            Value.of(fycore.number.zero_padded((row.index + 1).to_i64(), width.to_i64()))
+        }
+        "DEPTH" => Value.of("0")
+        "QUEUE_INDEX" | "QUEUEINDEX" => if row.queued.is_empty() { Value {} } else { Value.of("${row.queued[0]}") }
+        "QUEUE_INDEXES" | "QUEUEINDEXES" => Value.of(std.text.join(["$n" for n in row.queued], ", "))
+        "QUEUE_TOTAL" | "QUEUETOTAL" => if row.queued.is_empty() { Value {} } else { Value.of("${row.queue_total}") }
+        _ => Value {}
+    }
+}
+
+/// The value of the variable `name`, which is in upper case. A tag with several values has them separated by `SEPARATOR`.
+pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
+    match name {
+        "TITLE" => Value.of(if t.title.is_empty() { base_name(t) } else { t.title.clone() })
+        "ARTIST" => Value.of(primary_artist(t))
+        "TRACKARTIST" | "UNIQUEARTIST" | "TRACK ARTIST" => Value.of(unique_artists(t))
+        "ALBUMARTIST" | "ALBUM ARTIST" => Value.of(effective_album_artist(t))
+        "TRACK" | "TRACKNUMBER" | "TRACK NUMBER" => Value.of(t.track_number.clone())
+        "TRACKTOTAL" | "TOTALTRACKS" => Value.of(t.track_total.clone())
+        "DISC" | "DISCNUMBER" => Value.of(t.disc_number.clone())
+        "DISCTOTAL" | "TOTALDISCS" => Value.of(t.disc_total.clone())
+        "ALBUM" | "GENRE" | "COMPOSER" | "PERFORMER" | "COMMENT" | "DATE" | "YEAR" => Value.of(raw_tag(t, name))
+
+        "DURATION" | "LENGTH" => if t.duration_ms == 0 { Value {} } else { Value.of(duration_text(t.duration_ms)) }
+        "DURATION_S" | "LENGTH_SECONDS" => if t.duration_ms == 0 { Value {} } else { Value.of("${t.duration_ms / 1000}") }
+        "DURATION_MS" => Value.of(number_or_none(t.duration_ms))
+        "FILESIZE" => Value.of("${t.file_size}")
+        "FILESIZE_NATURAL" => Value.of(size_text(t.file_size))
+        "BITRATE" => Value.of(number_or_none(t.bitrate))
+        "SAMPLERATE" => Value.of(number_or_none(t.sample_rate))
+        "CHANNELS" => Value.of(match t.channels {
+            0 => ""
+            1 => "Mono"
+            2 => "Stereo"
+            _ => "${t.channels}ch"
+        })
+        "CODEC" => Value.of(fycore.text.upper(extension(t)))
+        "PLAYCOUNT" | "PLAY_COUNT" | "SUBSONG" => Value.of("0")
+        "LASTMODIFIED" => Value.of(t.modified.text.clone())
+        "ADDEDTIME" => Value.of(t.added.text.clone())
+
+        "FILEPATH" => Value.of(t.path.clone())
+        "FILENAME" => Value.of(base_name(t))
+        "FILENAME_EXT" => Value.of(t.file_name())
+        "EXTENSION" => Value.of(extension(t))
+        "PATH" => Value.of(folder_path(t))
+        "DIRECTORY" => Value.of(last_part(folder_path(t)))
+        "LIBRARYPATH" => Value.of(library_of(t, cx))
+        "LIBRARYNAME" => Value.of(last_part(library_of(t, cx)))
+        "RELATIVEPATH" => {
+            let library = library_of(t, cx)
+            if library.is_empty() { Value {} } else { Value.of(t.path[library.len() + 1..].clone()) }
+        }
+
+        "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_ALBUM_GAIN" => {
+            if gain_tag(t, name) is .Some(x) { Value.of("${fycore.number.general(x)} dB") } else { Value {} }
+        }
+        "REPLAYGAIN_TRACK_PEAK" | "REPLAYGAIN_ALBUM_PEAK" => {
+            if gain_tag(t, name) is .Some(x) { Value.of(fycore.number.general(x)) } else { Value {} }
+        }
+        "REPLAYGAIN_TRACK_PEAK_DB" | "REPLAYGAIN_ALBUM_PEAK_DB" => {
+            if gain_tag(t, name[0..name.len() - 3]) is .Some(x) { Value.of(peak_db(x)) } else { Value {} }
+        }
+
+        "TRACKCOUNT" | "PLAYTIME" | "PLAYLIST_DURATION" | "PLAYLIST_SIZE" | "PLAYLIST_ELAPSED" | "AVGBITRATE" | "GENRES" => total(name, cx)
+        "PLAYLIST_NAME" => Value.of(cx.playlist.clone())
+        "LIST_INDEX" | "DEPTH" | "QUEUE_INDEX" | "QUEUEINDEX" | "QUEUE_INDEXES" | "QUEUEINDEXES" | "QUEUE_TOTAL" | "QUEUETOTAL" => row_value(name, cx)
+        "QUEUE_MODE" | "QUEUEMODE" => if cx.playback is .None { Value {} } else { Value.of("playlist") }
+        "ISPLAYING" | "ISPAUSED" | "ISSTOPPED" | "PLAYBACK_TIME" | "PLAYBACK_TIME_S" | "PLAYBACK_TIME_SECONDS" => playback_value(name, cx)
+        "PLAYBACK_TIME_REMAINING" | "PLAYBACK_TIME_REMAINING_S" | "PLAYBACK_TIME_REMAINING_SECONDS" => playback_value(name, cx)
+        "DATETIME" => Value.of(cx.now.clone())
+        "_FOOYIN_VERSION" => Value.of("0.15.1")
+
+        "RATING_STARS_PADDED" => Value.of("☆☆☆☆☆")
+        // Known, but nothing in the port sets them yet.
+        "RATING" | "RATING_NORMALIZED" | "STARS" | "RATING_STARS" | "RATING_EDITOR" | "LOVED" | "LOVE_EDITOR" => Value {}
+        "FIRSTPLAYED" | "LASTPLAYED" | "CREATEDTIME" | "BITDEPTH" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "ENCODING" => Value {}
+        "ISREMOTE" | "ISVIRTUAL" | "ISINARCHIVE" | "ISLIVESTREAM" | "PLAYINGICON" | "INPUT_DECODER" => Value {}
+        "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" | "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}
+        _ => if name.starts_with("OUTPUT_") { Value {} } else { Value.of(joined(t.extra_tag(name))) }
+    }
+}

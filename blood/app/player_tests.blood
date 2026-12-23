@@ -6,9 +6,9 @@ priv fn song(name: str, artist: str, number: str) -> fycore.Track {
 
 /// A player whose library is One, Two and Ten, in that order.
 priv fn with_songs() -> Player {
-    let p = Player.new(1)
+    let p = provide { std.sys.Clock.Fixed } { Player.new(1) }
     let out: Vec<fyaudio.Command> = []
-    p.library([.Tracks { tracks: [song("Two", "B", "2"), song("Ten", "B", "10"), song("One", "A", "1")] }], mut out)
+    provide { std.sys.Clock.Fixed } { p.library([.Tracks { tracks: [song("Two", "B", "2"), song("Ten", "B", "10"), song("One", "A", "1")] }], mut out) }
     p.resize_list(200.0)
     p
 }
@@ -34,7 +34,7 @@ priv fn show_commands(out: Vec<fyaudio.Command>) -> str {
 priv fn doing(mut p: Player, msg: Msg) -> str {
     let out: Vec<fyaudio.Command> = []
     let jobs: Vec<fylibrary.Job> = []
-    p.update(msg, mut out, mut jobs)
+    provide { std.sys.Clock.Fixed } { p.update(msg, mut out, mut jobs) }
     show_commands(out)
 }
 
@@ -188,7 +188,7 @@ test "new tracks keep the selection and what's playing" {
     let p = with_songs()
     let _ = doing(mut p, .PlayAt(1))
     let out: Vec<fyaudio.Command> = []
-    p.library([.Tracks { tracks: [song("Three", "B", "3"), song("Zero", "A", "0")] }], mut out)
+    provide { std.sys.Clock.Fixed } { p.library([.Tracks { tracks: [song("Three", "B", "3"), song("Zero", "A", "0")] }], mut out) }
     assert titles(p) == "Zero One Two Three Ten"
     assert show_commands(out) == "queue /Three"
     assert p.selected.contains(p.row_id(2))
@@ -199,8 +199,59 @@ test "saved playlists and the queue come back" {
     let p = with_songs()
     let out: Vec<fyaudio.Command> = []
     let mix = fylibrary.LoadedPlaylist { name: "Mix", tracks: [song("Two", "B", "2")] }
-    p.library([.Playlists { playlists: [mix], queue: [song("Ten", "B", "10")] }], mut out)
+    provide { std.sys.Clock.Fixed } { p.library([.Playlists { playlists: [mix], queue: [song("Ten", "B", "10")] }], mut out) }
     assert p.lists.len() == 2
     assert p.lists[1].name == "Mix"
     assert doing(mut p, .TogglePlay) == "load /Ten, queue /One"
+}
+
+test "searches can be queries" {
+    let p = with_songs()
+    let _ = doing(mut p, .Search("artist IS b AND track > 5"))
+    assert titles(p) == "Ten"
+    let _ = doing(mut p, .Search("duration_s > 5 SORT- track LIMIT 2"))
+    assert titles(p) == "Ten Two"
+}
+
+test "columns sort the list, then the other way" {
+    let p = with_songs()
+    let _ = doing(mut p, .SortBy(1))
+    assert titles(p) == "One Ten Two"
+    let _ = doing(mut p, .SortBy(1))
+    assert titles(p) == "Two Ten One"
+}
+
+test "the library's order can be a script" {
+    let p = with_songs()
+    let _ = doing(mut p, .Entry("$$sub(0,%track%)"))
+    let _ = doing(mut p, .SortLibrary)
+    assert titles(p) == "One Two Ten"
+    let _ = doing(mut p, .Entry("%nope"))
+    let _ = doing(mut p, .SortLibrary)
+    assert p.message.contains("Expected")
+    assert p.entry == "%nope"
+}
+
+priv fn columns_of(text: str) -> str {
+    provide { std.sys.Clock.Fixed } {
+        match parse_columns(text) {
+            .Ok(columns) => std.text.join(["${c.name}:${c.width}" for c in columns], " ")
+            .Err(problem) => "error: $problem"
+        }
+    }
+}
+
+test "columns are read from text" {
+    assert columns_of("Title 3 = %title% | Year = $$if(%year%,%year%,\"a|b\")") == "Title:3.0 Year:4.0"
+    assert columns_of("Title").starts_with("error")
+    assert columns_of("Bad = $$nope(1)").starts_with("error")
+    assert !columns_of(DEFAULT_COLUMNS).starts_with("error")
+}
+
+test "cells show scripts for each row" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    let row = provide { std.sys.Clock.Fixed } { fycore.script.parse("%list_index% %title%[ (%artist%)]$$if(%isplaying%, playing)", .IgnoreLayout) }
+    assert row.evaluate(p.row_track(1), p.row_context(1)) == "2 Two (B) playing"
+    assert row.evaluate(p.row_track(0), p.row_context(0)) == "1 One (A)"
 }

@@ -1,8 +1,6 @@
 /// Draws the player's window.
 namespace fooyin
 
-priv const DURATION_WIDTH: f32 = 64.0
-priv const NUMBER_WIDTH: f32 = 44.0
 /// The space around the window's contents.
 priv const MARGIN: f32 = 10.0
 /// Everything above and below the list.
@@ -19,12 +17,12 @@ priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, style: ui.Sty
     v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: ROW_HEIGHT }, style)
 }
 
-@derive(Copy)
-priv struct Columns { artist: f32, title: f32, album: f32 }
-
-priv fn columns(width: f32) -> Columns {
-    let room = std.num.max(width - NUMBER_WIDTH - DURATION_WIDTH - MARGIN * 2.0, 120.0)
-    Columns { artist: room * 0.28, title: room * 0.42, album: room * 0.3 }
+/// How wide each column is in a list of `width`.
+priv fn column_widths(p: Player, width: f32) -> Vec<f32> {
+    let total: f32 = 0.0
+    for c in p.columns { total += c.width }
+    let room = std.num.max(width - MARGIN * 2.0, 120.0)
+    [room * c.width / total for c in p.columns]
 }
 
 priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
@@ -55,11 +53,10 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
 priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let theme = ui.Theme.dark()
     let at = p.view.shown()
-    let c = columns(width)
+    let widths = column_widths(p, width)
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.35)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let text = v.style(ui.Style { clip_children: true })
-    let quiet = v.style(ui.Style { color: .Some(theme.muted) })
     let heard = v.style(ui.Style { color: .Some(theme.accent), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     // The accent colour can't be read on a selected row, so weight alone marks the track there.
     let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
@@ -68,19 +65,19 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let row = p.shown[i]
             let id = p.row_id(row)
             let t = p.row_track(row)
+            let cx = p.row_context(i)
             let is_playing = p.is_playing(id)
             let is_chosen = p.selected.contains(id)
-            let number = fycore.leading_number(t.track_number)
             let main = if !is_playing { text } else if is_chosen { heard_chosen } else { heard }
             let row_style = if is_chosen { chosen } else { plain }
-            let places = if p.tab is .Queue { [] } else { p.queue.places(t.path) }
-            let title = if places.is_empty() { t.display_title() } else { "${t.display_title()}  [${std.text.join(["$n" for n in places], ", ")}]" }
+            let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
-                cell(mut v, "number", if number == 0 { "" } else { "$number" }, NUMBER_WIDTH, quiet)
-                cell(mut v, "title", title, c.title, main)
-                cell(mut v, "artist", t.artist(), c.artist, main)
-                cell(mut v, "album", t.album, c.album, quiet)
-                cell(mut v, "length", fycore.format_duration(t.duration_ms), DURATION_WIDTH, quiet)
+                for n in 0..p.columns.len() {
+                    let value = p.columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
+                    // The first column wide enough for a title says where the track is in the queue.
+                    if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
+                    cell(mut v, "column-$n", value, widths[n], main)
+                }
             }
             v.on_input { move e =>
                 match e.kind {
@@ -102,15 +99,23 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
 }
 
-priv fn draw_header(mut v: ui.View<Msg>, width: f32) {
-    let c = columns(width)
-    let head = v.style(ui.Style { color: .Some(ui.Theme.dark().subtle) })
+/// The widest column, which is usually the title.
+pub fn Player.main_column(p: Player) -> u64 {
+    let best: u64 = 0
+    for n in 0..p.columns.len() { if p.columns[n].width > p.columns[best].width { best = n } }
+    best
+}
+
+priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let widths = column_widths(p, width)
+    let theme = ui.Theme.dark()
+    let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
     v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
-        cell(mut v, "number", "#", NUMBER_WIDTH, head)
-        cell(mut v, "title", "Title", c.title, head)
-        cell(mut v, "artist", "Artist", c.artist, head)
-        cell(mut v, "album", "Album", c.album, head)
-        cell(mut v, "length", "Length", DURATION_WIDTH, head)
+        for n in 0..p.columns.len() {
+            let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
+            cell(mut v, "head-$n", "${p.columns[n].name}$mark", widths[n], head)
+            v.on_click(.SortBy(n))
+        }
     }
 }
 
@@ -171,10 +176,12 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let style = ui.kit.ButtonStyle { size: .Sm }
     let list = p.can_edit() && !(p.tab is .Queue)
     v.row("tools-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        let label = if list { "Path to open or save, or a new name" } else { "Path of a folder, playlist or track" }
+        let label = if list { "Path, new name or columns" } else { "Path, columns or order" }
         v.field("entry", label, p.entry, field) { move text => Msg.Entry(text) }
         ui.kit.button(mut v, "open", "Open", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .OpenEntry)
         ui.kit.button(mut v, "export", "Save as", style, .Dark, .ExportEntry)
+        ui.kit.button(mut v, "columns", "Columns", style, .Dark, .SetColumns)
+        if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
         if list {
             ui.kit.button(mut v, "rename", "Rename", style, .Dark, .RenamePlaylist)
             ui.kit.button(mut v, "delete", "Delete playlist", ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .Dark, .DeletePlaylist)
@@ -230,7 +237,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             v.text("hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
             v.spacer("rest", .Fill, .Fill)
         } else {
-            draw_header(mut v, width)
+            draw_header(p, mut v, width)
             draw_rows(p, mut v, width)
         }
         v.text("status", p.status(), v.style(ui.Style { color: .Some(theme.muted) }))

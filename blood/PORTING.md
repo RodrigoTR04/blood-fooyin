@@ -12,9 +12,9 @@ The plan is a small working player first, then the remaining features and plugin
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
 | Tags (`audio/tags.blood`) | Reads the common ones. Writing isn't ported |
 | Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
-| Window (`app/`) | Tabs for the library, playlists and queue, transport, play modes, seek bar, volume and search |
-| Script evaluation, functions, variables | Not started, so the window's columns and sorting are fixed |
-| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U and PLS files. CUE sheets, autoplaylists, locking and sorting aren't ported |
+| Window (`app/`) | Tabs for the library, playlists and queue, columns and sorting by script, searches, transport, play modes, seek bar and volume |
+| Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
+| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U and PLS files. CUE sheets, autoplaylists and locking aren't ported |
 | Queue (`core/playlist/queue.blood`) | Works as "playlist with overrides". Using the queue as the playback source isn't ported |
 | Ratings, play history, statistics, artwork | Not started |
 | Layouts, themes, settings, plugins | Not started |
@@ -42,7 +42,14 @@ interface" below for why.
   the packets instead. WMA is exact to a millisecond, which is all its timestamps allow.
 - FFmpeg's structs are read at fixed offsets, which hold for FFmpeg 6 to 8. Other versions are refused, so check the
   offsets in `audio/ffmpeg.blood` before allowing a new one.
-- Search looks for words. It doesn't use the query syntax yet.
+- `$timems()` without an argument gives nothing. It crashes the C++ version, as does `$mod` by zero, and `$progress2`
+  with a total of 0 makes it draw billions of characters.
+- `$longest` gives the longest text. The C++ version gives the last one alphabetically.
+- Searching for `strasse` finds `Straße`.
+- Functions count characters, where the C++ version counts an emoji as two.
+- Without a date, `%<year>%` is empty and not `-1`. A negative width in `$num` and `$hex` doesn't add zeros at the end,
+  and `$applink` encodes text that's already encoded once more, so it comes back as it was.
+- Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
 - Opening a playlist file leaves out addresses, since streams can't be played yet, and CUE sheets.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
@@ -51,7 +58,7 @@ interface" below for why.
 
 `parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
-`compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
+`compare_eval.py` compares evaluation, searches and sorting. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
 
 ## Building the interface
 

@@ -5,6 +5,7 @@ pub shareable extern service TagLib {
     fn is_valid(file: u64) -> i32 = "taglib_file_is_valid";
     fn free(file: u64) = "taglib_file_free";
     fn properties(file: u64, name: std.ffi.CStr) -> u64 = "taglib_property_get";
+    fn property_names(file: u64) -> u64 = "taglib_property_keys";
     fn free_properties(values: u64) = "taglib_property_free";
     fn audio(file: u64) -> u64 = "taglib_file_audioproperties";
     fn length(audio: u64) -> i32 = "taglib_audioproperties_length";
@@ -27,10 +28,9 @@ priv fn string_at(addr: u64) -> str needs { std.Unsafe } {
     std.text.from_utf8_lossy(bytes)
 }
 
-/// Every value of the tag `name`.
-priv fn values(file: u64, name: std.ffi.CStr) -> Vec<str> needs { TagLib, std.Unsafe } {
+/// Copies a list of C strings that ends with a null pointer, and frees it.
+priv fn take_strings(list: u64) -> Vec<str> needs { TagLib, std.Unsafe } {
     let out: Vec<str> = []
-    let list = TagLib.properties(file, name)
     if list == 0 { return out }
     let p = std.ffi.Ptr.from_raw<u64>(list)
     let i: u64 = 0
@@ -44,6 +44,30 @@ priv fn values(file: u64, name: std.ffi.CStr) -> Vec<str> needs { TagLib, std.Un
     out
 }
 
+/// Every value of the tag `name`.
+priv fn values(file: u64, name: std.ffi.CStr) -> Vec<str> needs { TagLib, std.Unsafe } { take_strings(TagLib.properties(file, name)) }
+
+/// Whether the tag `name` is kept in a field of its own.
+priv fn has_field(name: str) -> bool {
+    match name {
+        "TITLE" | "ARTIST" | "ALBUM" | "ALBUMARTIST" | "GENRE" | "DATE" | "COMPOSER" | "PERFORMER" | "COMMENT" => true
+        "TRACKNUMBER" | "TRACKTOTAL" | "TOTALTRACKS" | "DISCNUMBER" | "DISCTOTAL" | "TOTALDISCS" => true
+        _ => false
+    }
+}
+
+priv fn other_tags(file: u64) -> Vec<fycore.Tag> needs { TagLib, std.Unsafe } {
+    let out: Vec<fycore.Tag> = []
+    for name in take_strings(TagLib.property_names(file)) {
+        if has_field(name) { continue }
+        let found = provide { std.mem.Arena } {
+            try { values(file, std.ffi.CStr.from_str(name)?) } catch { std.Malformed { .. } => [] }
+        }
+        out.push(fycore.Tag { name: fycore.text.upper(name), values: found })
+    }
+    out
+}
+
 priv fn first(file: u64, name: std.ffi.CStr) -> str needs { TagLib, std.Unsafe } {
     let all = values(file, name)
     if all.is_empty() { "" } else { all[0].clone() }
@@ -51,7 +75,7 @@ priv fn first(file: u64, name: std.ffi.CStr) -> str needs { TagLib, std.Unsafe }
 
 priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsafe } {
     let audio = TagLib.audio(file)
-    fycore.Track {
+    let t = fycore.Track {
         path: path.clone()
         title: first(file, c"TITLE")
         artists: values(file, c"ARTIST")
@@ -59,13 +83,22 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
         album_artists: values(file, c"ALBUMARTIST")
         genres: values(file, c"GENRE")
         date: first(file, c"DATE")
-        track_number: first(file, c"TRACKNUMBER")
-        disc_number: first(file, c"DISCNUMBER")
+        composers: values(file, c"COMPOSER")
+        performers: values(file, c"PERFORMER")
+        comment: first(file, c"COMMENT")
+        track_total: first(file, c"TRACKTOTAL")
+        disc_total: first(file, c"DISCTOTAL")
+        extra: other_tags(file)
         duration_ms: if audio == 0 { 0 } else { std.num.max(TagLib.length(audio), 0).to_u64() * 1000 }
         bitrate: if audio == 0 { 0 } else { std.num.max(TagLib.bitrate(audio), 0).to_u64() }
         sample_rate: if audio == 0 { 0 } else { std.num.max(TagLib.sample_rate(audio), 0).to_u64() }
         channels: if audio == 0 { 0 } else { std.num.max(TagLib.channels(audio), 0).to_u64() }
     }
+    if t.track_total.is_empty() { t.track_total = first(file, c"TOTALTRACKS") }
+    if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
+    t.set_number(first(file, c"TRACKNUMBER"))
+    t.set_disc(first(file, c"DISCNUMBER"))
+    t
 }
 
 /// Reads a file's tags. A file TagLib can't read gives a track with only its path.

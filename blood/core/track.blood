@@ -9,13 +9,47 @@ pub struct Track {
     pub album_artists: Vec<str> = []
     pub genres: Vec<str> = []
     pub date: str = ""
-    /// As tagged, so it can be `3` or `3/12`.
+    pub composers: Vec<str> = []
+    pub performers: Vec<str> = []
+    pub comment: str = ""
+    /// As tagged, so it can be `03`.
     pub track_number: str = ""
+    pub track_total: str = ""
     pub disc_number: str = ""
+    pub disc_total: str = ""
+    /// Every other tag, with its name in upper case.
+    pub extra: Vec<Tag> = []
     pub duration_ms: u64 = 0
     pub bitrate: u64 = 0
     pub sample_rate: u64 = 0
     pub channels: u64 = 0
+    pub file_size: u64 = 0
+    /// When the file changed and when it was added to the library.
+    pub modified: Moment = Moment {}
+    pub added: Moment = Moment {}
+}
+
+pub struct Tag {
+    pub name: str
+    pub values: Vec<str>
+}
+
+/// A time, in milliseconds since the epoch and as written on the user's clock. It's 0 and empty if unknown.
+pub struct Moment {
+    pub ms: i64 = 0
+    pub text: str = ""
+}
+
+/// The values of a tag that has no field of its own. `name` is in upper case.
+pub fn Track.extra_tag(t: Track, name: str) -> Vec<str> {
+    for tag in t.extra { if tag.name == name { return tag.values.clone() } }
+    []
+}
+
+/// The file's name, without its folder.
+pub fn Track.file_name(t: Track) -> str {
+    let start = if (try t.path.rfind("/")).ok() is .Some(slash) { slash + 1 } else { 0 }
+    t.path[start..].clone()
 }
 
 /// The title, or the file's name if it isn't tagged.
@@ -31,6 +65,19 @@ pub fn Track.artist(t: Track) -> str { std.text.join(t.artists, ", ") }
 /// Who the album is by, which falls back to the track's artists.
 pub fn Track.album_artist(t: Track) -> str {
     if t.album_artists.is_empty() { t.artist() } else { std.text.join(t.album_artists, ", ") }
+}
+
+/// Sets the track's number from a tag, which can have the total after it as in `3/12`.
+pub fn Track.set_number(mut t: Track, text: str) {
+    let parts = text.split("/")
+    t.track_number = fycore.text.trimmed(parts[0])
+    if parts.len() > 1 && !fycore.text.trimmed(parts[1]).is_empty() { t.track_total = fycore.text.trimmed(parts[1]) }
+}
+
+pub fn Track.set_disc(mut t: Track, text: str) {
+    let parts = text.split("/")
+    t.disc_number = fycore.text.trimmed(parts[0])
+    if parts.len() > 1 && !fycore.text.trimmed(parts[1]).is_empty() { t.disc_total = fycore.text.trimmed(parts[1]) }
 }
 
 /// The number before any `/`, or 0.

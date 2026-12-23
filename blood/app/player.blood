@@ -37,6 +37,11 @@ pub enum Msg {
     Enqueue
     RemoveSelected
     ShiftSelected { down: bool }
+    /// Orders the current tab by a column, or the other way round if it already is.
+    SortBy(u64)
+    /// Orders the library by the script that's typed in.
+    SortLibrary
+    SetColumns
     ToggleTools
     Entry(str)
     OpenEntry
@@ -75,6 +80,17 @@ pub struct Player {
     pub queue: fycore.playlist.Queue = fycore.playlist.Queue.new()
     pub tab: Tab = .List { id: LIBRARY }
     pub search: str = ""
+    priv query: fycore.script.Query = fycore.script.Query.all()
+    pub columns: Vec<Column>
+    /// The columns as they were typed, to change them again.
+    pub columns_text: str = DEFAULT_COLUMNS
+    pub sort_text: str = DEFAULT_SORT
+    priv sort: fycore.script.Script
+    /// The column the current tab was last ordered by, and whether that was backwards.
+    pub sorted_by: Option<u64> = .None
+    pub descending: bool = false
+    /// The time now, for scripts.
+    pub now: str = ""
     /// Rows of the current tab that match the search, as indexes into its tracks.
     pub shown: Vec<u64> = []
     /// Ids of the selected rows.
@@ -119,9 +135,39 @@ priv fn rows_view(count: u64, height: f32) -> ui.VList {
 }
 
 /// `seed` decides how this run shuffles.
-pub fn Player.new(seed: u64) -> Player {
+pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
     let library = fycore.playlist.Playlist.new(LIBRARY, "Library")
-    Player { lists: [library], view: rows_view(0, 0.0), random: fycore.playlist.Random { state: seed } }
+    Player {
+        lists: [library]
+        view: rows_view(0, 0.0)
+        random: fycore.playlist.Random { state: seed }
+        columns: parse_columns(DEFAULT_COLUMNS).unwrap_or([])
+        sort: fycore.script.parse(DEFAULT_SORT, .IgnoreLayout)
+    }
+}
+
+/// What scripts can use that's the same for every row.
+pub fn Player.context(p: Player) -> fycore.script.Context {
+    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else { "Queue" }
+    fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state }
+}
+
+/// What scripts can use for the row shown at `at`.
+pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
+    let cx = p.context()
+    let row = p.shown[at]
+    let t = p.row_track(row)
+    cx.row = .Some(fycore.script.RowInfo {
+        index: row
+        count: row_count(p)
+        queued: if p.tab is .Queue { [] } else { p.queue.places(t.path) }
+        queue_total: p.queue.items.len()
+    })
+    if p.is_playing(p.row_id(row)) {
+        let state: fycore.script.PlayState = if p.state == fyaudio.PAUSED { .Paused } else { .Playing }
+        cx.playback = .Some(fycore.script.Playback { state, position_ms: p.position_ms, duration_ms: p.duration_ms() })
+    }
+    cx
 }
 
 /// Fits the list to `height` points, keeping its place.
@@ -153,12 +199,14 @@ pub fn Player.row_track(p: Player, row: u64) -> fycore.Track {
 
 /// Finds the rows to show after the tab, its tracks or the search change.
 priv fn refresh(mut p: Player) {
-    let words = search_words(p.search)
-    let shown: Vec<u64> = []
+    let cx = p.context()
+    let all = p.search.is_empty()
+    let shown: Vec<u64> = [row for row in 0..row_count(p) if all || p.query.matches(p.row_track(row), cx)]
+    if !all && p.query.arranges() {
+        shown = [shown[i] for i in p.query.arrange([p.row_track(row) for row in shown], cx)]
+    }
     let kept: Set<u64> = Set.new()
-    for row in 0..row_count(p) {
-        if !words.is_empty() && !matches(p.row_track(row), words) { continue }
-        shown.push(row)
+    for row in shown {
         let id = p.row_id(row)
         if p.selected.contains(id) { let _ = kept.insert(id) }
     }
@@ -172,6 +220,7 @@ priv fn open_tab(mut p: Player, tab: Tab) {
     p.tab = tab
     p.selected = Set.new()
     p.cursor = .None
+    p.sorted_by = .None
     refresh(mut p)
     let _ = p.view.scroll_to(0)
 }
@@ -358,6 +407,53 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
     }
 }
 
+/// Puts the library in the order the user chose.
+priv fn order_library(mut p: Player) {
+    let cx = p.context()
+    p.lists[0].sort(p.sort, false, cx)
+    if (p.tab == Tab.List { id: LIBRARY }) { p.sorted_by = .None }
+}
+
+/// Uses `text` to order the library, unless there's something wrong with it.
+priv fn use_sort(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
+    let script = fycore.script.parse(text, .IgnoreLayout)
+    if !script.is_valid() {
+        p.message = if script.errors.is_empty() { "Type a script to sort by" } else { script.errors[0].message.clone() }
+        return false
+    }
+    p.sort = script
+    p.sort_text = text.clone()
+    order_library(mut p)
+    true
+}
+
+priv fn use_columns(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
+    match move parse_columns(text) {
+        .Ok(columns) => {
+            p.columns = columns
+            p.columns_text = text.clone()
+            p.sorted_by = .None
+            true
+        }
+        .Err(problem) => {
+            p.message = problem
+            false
+        }
+    }
+}
+
+priv fn sort_by(mut p: Player, column: u64) {
+    if column >= p.columns.len() { return }
+    let same = p.sorted_by == .Some(column)
+    p.descending = same && !p.descending
+    p.sorted_by = .Some(column)
+    let cx = p.context()
+    if tab_list(p) is .Some(at) {
+        p.lists[at].sort(p.columns[column].script, p.descending, cx)
+        if p.lists[at].id != LIBRARY { p.unsaved = true }
+    }
+}
+
 priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
     p.last_list += 1
     let list = fycore.playlist.Playlist.new(p.last_list, name)
@@ -367,7 +463,7 @@ priv fn add_list(mut p: Player, name: str, tracks: Vec<fycore.Track>) -> u64 {
 }
 
 /// Takes in what the library thread found.
-pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out: Vec<fyaudio.Command>) {
+pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     if events.is_empty() { return }
     // Tracks are added together, since each time puts the whole library in order again.
     let tracks: Map<str, fycore.Track> = Map.new()
@@ -377,11 +473,16 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
     if tracks.len() > 0 {
         let all = merged(p.lists[0], tracks)
         p.lists[0].replace(all)
+        order_library(mut p)
         for list in mut p.lists { if list.id != LIBRARY { list.update(tracks) } }
     }
     for event in move events {
         match move event {
             .Tracks { .. } => {}
+            .Settings { columns, sort } => {
+                if !columns.is_empty() { let _ = use_columns(mut p, columns) }
+                if !sort.is_empty() { let _ = use_sort(mut p, sort) }
+            }
             .Removed { paths } => {
                 let ids: Vec<u64> = []
                 for e in p.lists[0].entries { if paths.contains(e.track.path) { ids.push(e.id) } }
@@ -545,7 +646,7 @@ priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
 }
 
 /// Handles what the user did. Commands for the engine go in `out` and work for the library in `jobs`.
-pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) {
+pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Tick => {}
         .TogglePlay => toggle_play(mut p, mut out)
@@ -579,6 +680,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Search(text) => {
             p.search = text.clone()
+            p.query = fycore.script.Query.parse(text)
             refresh(mut p)
         }
         .Show(tab) => open_tab(mut p, tab)
@@ -632,6 +734,32 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.queue.shift(ids, down)
             }
             edited(mut p, mut out)
+        }
+        .SortBy(column) => {
+            sort_by(mut p, column)
+            refresh(mut p)
+            prepare_next(mut p, mut out)
+        }
+        .SortLibrary => {
+            // With nothing typed in, the current script is offered for changing.
+            if fycore.text.trimmed(p.entry).is_empty() {
+                p.entry = p.sort_text.clone()
+            } else if use_sort(mut p, p.entry.clone()) {
+                p.entry = ""
+                p.message = "Sorted the library"
+                jobs.push(.Set { name: "Sort", value: p.sort_text.clone() })
+                refresh(mut p)
+                prepare_next(mut p, mut out)
+            }
+        }
+        .SetColumns => {
+            if fycore.text.trimmed(p.entry).is_empty() {
+                p.entry = p.columns_text.clone()
+            } else if use_columns(mut p, p.entry.clone()) {
+                p.entry = ""
+                p.message = "Changed the columns"
+                jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
+            }
         }
         .ToggleTools => { p.tools = !p.tools }
         .Entry(text) => { p.entry = text.clone() }

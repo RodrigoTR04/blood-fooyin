@@ -1,0 +1,408 @@
+/// Works out what a parsed script gives for a track.
+namespace fycore.script
+
+/// What a script remembers while it runs.
+priv struct Runner {
+    variables: Map<str, str> = Map.new()
+    random: fycore.playlist.Random
+}
+
+/// Adds each of `value`'s parts to each of `before`, so `$add` works on tags with several values.
+priv fn combined(before: Vec<str>, value: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in value.split(SEPARATOR) {
+        if before.is_empty() { out.push(part.clone()) } else { for b in before { out.push("$b$part") } }
+    }
+    out
+}
+
+/// Joins the results of several expressions in a row.
+priv fn append(mut lists: Vec<str>, value: str) {
+    if value.contains(SEPARATOR) {
+        let all = combined(lists, value)
+        lists = all
+    } else if lists.is_empty() {
+        lists.push(value.clone())
+    } else {
+        for text in mut lists { text.push(value) }
+    }
+}
+
+priv fn is_text(e: Expr) -> bool { e.kind is .Literal || e.kind is .QuotedLiteral }
+
+priv fn found(move value: Value, cx: Context) -> Value {
+    if !value.ok { return Value { text: cx.missing.clone(), ok: false } }
+    if value.text.contains(SEPARATOR) { return Value { text: value.text.replace(SEPARATOR, ", "), ok: true } }
+    value
+}
+
+/// Several expressions in a row, in an argument or in brackets.
+priv fn sequence(mut r: Runner, args: Vec<Expr>, t: fycore.Track, cx: Context) -> Value {
+    let lists: Vec<str> = []
+    let ok = false
+    for e in args {
+        let value = eval(mut r, e, t, cx)
+        // Text alone doesn't count, so `[ - ]` gives nothing.
+        if !is_text(e) && value.ok { ok = true }
+        append(mut lists, value.text)
+    }
+    Value { text: std.text.join(lists, SEPARATOR), ok }
+}
+
+priv fn number_of(mut r: Runner, e: Expr, t: fycore.Track, cx: Context) -> f64 {
+    fycore.number.to_double(eval(mut r, e, t, cx).text) ?? 0.0
+}
+
+priv fn arithmetic(mut r: Runner, e: Expr, t: fycore.Track, cx: Context) -> Value {
+    if e.args.len() < 2 { return Value {} }
+    let .Some(first) = fycore.number.to_double(eval(mut r, e.args[0], t, cx).text) else { return Value {} }
+    let total = first
+    for i in 1..e.args.len() {
+        // Anything that isn't a number is left out.
+        let .Some(n) = fycore.number.to_double(eval(mut r, e.args[i], t, cx).text) else { continue }
+        match e.text {
+            "add" => { total += n }
+            "sub" => { total -= n }
+            "mul" => { total *= n }
+            _ => { total = total / n }
+        }
+    }
+    Value.of(fycore.number.general(total))
+}
+
+priv fn padded_text(args: Vec<Value>, before: bool) -> str {
+    let .Some(width) = int_arg(args, 1) else { return "" }
+    if width < 0 { return "" }
+    let fill = chars_of(arg(args, 2))
+    let size = chars_of(args[0].text).len()
+    let missing = std.num.min(width, 100_000).to_u64()
+    if missing <= size { return args[0].text.clone() }
+    let pad = std.text.repeat(if fill.is_empty() { " " } else { text_of([fill[0]]) }, missing - size)
+    if before { "$pad${args[0].text}" } else { "${args[0].text}$pad" }
+}
+
+priv fn function_value(mut r: Runner, e: Expr, t: fycore.Track, cx: Context) -> Value {
+    let count = e.args.len()
+    match e.text {
+        "get" => {
+            if count != 1 { return Value {} }
+            let name = fycore.text.lower(fycore.text.trimmed(eval(mut r, e.args[0], t, cx).text))
+            Value.of(r.variables.lookup(name) ?? "")
+        }
+        "put" | "puts" => {
+            if count != 2 { return Value {} }
+            let name = fycore.text.lower(fycore.text.trimmed(eval(mut r, e.args[0], t, cx).text))
+            if name.is_empty() { return Value {} }
+            let value = eval(mut r, e.args[1], t, cx).text.clone()
+            r.variables.insert(name, value.clone())
+            if e.text == "put" { Value.of(value) } else { Value {} }
+        }
+        "if" => {
+            if count < 2 || count > 3 { return Value {} }
+            if eval(mut r, e.args[0], t, cx).ok { return eval(mut r, e.args[1], t, cx) }
+            if count == 3 { eval(mut r, e.args[2], t, cx) } else { Value {} }
+        }
+        "if2" => {
+            if count < 1 || count > 2 { return Value {} }
+            let first = eval(mut r, e.args[0], t, cx)
+            if first.ok { return first }
+            if count == 2 { eval(mut r, e.args[1], t, cx) } else { Value {} }
+        }
+        "if3" => {
+            if count < 2 { return Value {} }
+            for i in 0..count - 1 {
+                let value = eval(mut r, e.args[i], t, cx)
+                if value.ok { return value }
+            }
+            eval(mut r, e.args[count - 1], t, cx)
+        }
+        "ifequal" => {
+            if count != 4 { return Value {} }
+            let same = number_of(mut r, e.args[0], t, cx) == number_of(mut r, e.args[1], t, cx)
+            if same { eval(mut r, e.args[2], t, cx) } else { eval(mut r, e.args[3], t, cx) }
+        }
+        "ifgreater" => {
+            if count < 3 || count > 4 { return Value {} }
+            let greater = number_of(mut r, e.args[0], t, cx) > number_of(mut r, e.args[1], t, cx)
+            if greater { return eval(mut r, e.args[2], t, cx) }
+            if count == 4 { eval(mut r, e.args[3], t, cx) } else { Value {} }
+        }
+        "iflonger" => {
+            if count != 4 { return Value {} }
+            let size = chars_of(eval(mut r, e.args[0], t, cx).text).len().to_i64()
+            let .Some(limit) = fycore.number.to_long(eval(mut r, e.args[1], t, cx).text) else { return Value {} }
+            if size > limit { eval(mut r, e.args[2], t, cx) } else { eval(mut r, e.args[3], t, cx) }
+        }
+        "select" => {
+            if count < 2 { return Value {} }
+            let .Some(index) = fycore.number.to_int(eval(mut r, e.args[0], t, cx).text) else { return Value {} }
+            if index < 1 || index.to_u64() >= count { return Value {} }
+            eval(mut r, e.args[index.to_u64()], t, cx)
+        }
+        "add" | "sub" | "mul" | "div" => arithmetic(mut r, e, t, cx)
+        _ => {
+            let args: Vec<Value> = []
+            for a in e.args { args.push(eval(mut r, a, t, cx)) }
+            match e.text {
+                "mod" => {
+                    if count < 2 { return Value {} }
+                    let total = int_arg(args, 0) ?? 0
+                    for i in 1..count {
+                        let by = int_arg(args, i) ?? 0
+                        // There's no remainder when dividing by nothing.
+                        if by == 0 { return Value {} }
+                        total = total % by
+                    }
+                    Value.of("$total")
+                }
+                "num" => {
+                    if count < 1 || count > 2 { return Value {} }
+                    let number = int_arg(args, 0)
+                    let width = int_arg(args, 1)
+                    if number is .Some(n) { if width is .Some(w) { return Value.of(fycore.number.zero_padded(n, w)) } }
+                    Value.of(args[0].text.clone())
+                }
+                "pad" | "padright" => {
+                    if count < 2 || count > 3 { return Value {} }
+                    // Named for the side the text is on in `$pad`, but the side the padding is on in neither.
+                    Value.of(padded_text(args, e.text == "padright"))
+                }
+                name => call(name, args, t, cx, mut r.random)
+            }
+        }
+    }
+}
+
+/// Whether every word of `search` is somewhere in the track's tags or path. A phrase has to be there as it is.
+priv fn in_track(t: fycore.Track, search: str, phrase: bool, whole_word: bool) -> bool {
+    if search.is_empty() { return !whole_word }
+    let fields: Vec<str> = []
+    for name in ["ARTIST", "TITLE", "ALBUM", "ALBUMARTIST", "PERFORMER", "COMPOSER", "GENRE", "COMMENT"] {
+        let text = raw_tag(t, name)
+        if !text.is_empty() { fields.push(fycore.text.folded(text)) }
+    }
+    fields.push(fycore.text.folded(t.path))
+    let terms: Vec<str> = if phrase || whole_word { [search.clone()] } else { split_words(search, " ") }
+    for term in terms {
+        let wanted = fycore.text.folded(term)
+        let hit = false
+        for text in fields {
+            if (if whole_word { fycore.text.contains_word(text, wanted) } else { text.contains(wanted) }) {
+                hit = true
+                break
+            }
+        }
+        if !hit { return false }
+    }
+    true
+}
+
+/// `HAS`, `STARTS WITH` and the like, against each of the values after the field.
+priv fn text_match(mut r: Runner, e: Expr, t: fycore.Track, cx: Context) -> bool {
+    if e.args.len() < 2 { return false }
+    let first = eval(mut r, e.args[0], t, cx)
+    if !first.ok { return false }
+    let text = fycore.text.folded(first.text)
+    let anywhere = e.args[0].kind is .All && !(e.kind is .StartsWith | .EndsWith)
+    for i in 1..e.args.len() {
+        let value = eval(mut r, e.args[i], t, cx)
+        if !value.ok { continue }
+        if anywhere {
+            if in_track(t, value.text, e.args[i].kind is .QuotedLiteral, e.kind is .ContainsWord) { return true }
+            continue
+        }
+        let wanted = fycore.text.folded(value.text)
+        let hit = match e.kind {
+            .ContainsWord => fycore.text.contains_word(text, wanted)
+            .StartsWith => text.starts_with(wanted)
+            .EndsWith => text.ends_with(wanted)
+            _ => text.contains(wanted)
+        }
+        if hit { return true }
+    }
+    false
+}
+
+priv fn number_match(mut r: Runner, e: Expr, t: fycore.Track, cx: Context) -> bool {
+    if e.args.len() < 2 { return false }
+    let first = eval(mut r, e.args[0], t, cx)
+    let second = eval(mut r, e.args[1], t, cx)
+    if !first.ok || !second.ok { return false }
+    let .Some(a) = fycore.number.to_double(first.text) else { return false }
+    let .Some(b) = fycore.number.to_double(second.text) else { return false }
+    match e.kind {
+        .Greater => a > b
+        .GreaterEqual => a >= b
+        .Less => a < b
+        _ => a <= b
+    }
+}
+
+priv fn date_match(e: Expr, t: fycore.Track) -> bool {
+    if e.args.len() < 2 { return false }
+    let .Some(when) = date_value(t, fycore.text.upper(e.args[0].text)) else { return false }
+    let from = fycore.number.to_long(e.args[1].text) ?? 0
+    match e.kind {
+        .Before => when < from
+        .After => when > from
+        .Since => when >= from
+        _ => e.args.len() > 2 && when >= from && when < (fycore.number.to_long(e.args[2].text) ?? 0)
+    }
+}
+
+priv fn eval(mut r: Runner, e: Expr, t: fycore.Track, cx: Context) -> Value {
+    match e.kind {
+        .Literal | .QuotedLiteral => Value { text: e.text.clone(), ok: true }
+        .Variable => found(variable_value(e.text, t, cx), cx)
+        .VariableList => {
+            let value = variable_value(e.text, t, cx)
+            if value.ok || cx.missing.is_empty() { value } else { Value { text: cx.missing.clone(), ok: false } }
+        }
+        .VariableRaw => found(Value.of(raw_tag(t, fycore.text.upper(e.text))), cx)
+        .Function => function_value(mut r, e, t, cx)
+        .FunctionArg => {
+            if e.args.is_empty() { return Value {} }
+            if e.args.len() == 1 { return eval(mut r, e.args[0], t, cx) }
+            sequence(mut r, e.args, t, cx)
+        }
+        .Conditional => {
+            let value = sequence(mut r, e.args, t, cx)
+            if value.ok { value } else { Value {} }
+        }
+        .All => Value.flag(true)
+        .Not => Value.flag(e.args.is_empty() || !eval(mut r, e.args[0], t, cx).ok)
+        .Group => {
+            for a in e.args { if !eval(mut r, a, t, cx).ok { return Value {} } }
+            Value.flag(true)
+        }
+        .And => Value.flag(e.args.len() > 1 && eval(mut r, e.args[0], t, cx).ok && eval(mut r, e.args[1], t, cx).ok)
+        .Or => Value.flag(e.args.len() > 1 && (eval(mut r, e.args[0], t, cx).ok || eval(mut r, e.args[1], t, cx).ok))
+        .XOr => Value.flag(e.args.len() > 1 && eval(mut r, e.args[0], t, cx).ok != eval(mut r, e.args[1], t, cx).ok)
+        .Missing | .Present => {
+            if e.args.len() != 1 { return Value {} }
+            let has = !raw_tag(t, fycore.text.upper(e.args[0].text)).is_empty()
+            Value.flag(has == (e.kind is .Present))
+        }
+        .Equals | .In => {
+            if e.args.len() < 2 { return Value {} }
+            let first = eval(mut r, e.args[0], t, cx)
+            if !first.ok { return Value {} }
+            for i in 1..e.args.len() {
+                let value = eval(mut r, e.args[i], t, cx)
+                if value.ok && std.text.eq_fold(first.text, value.text) { return Value.flag(true) }
+            }
+            Value {}
+        }
+        .Contains | .ContainsAny | .ContainsWord | .StartsWith | .EndsWith => Value.flag(text_match(mut r, e, t, cx))
+        .Greater | .GreaterEqual | .Less | .LessEqual => Value.flag(number_match(mut r, e, t, cx))
+        .Before | .After | .Since | .During | .Between => Value.flag(date_match(e, t))
+        // These say how to arrange the results, and leave every track in.
+        .Limit | .SortAscending | .SortDescending => Value.flag(true)
+        .Null | .Date => Value {}
+    }
+}
+
+priv fn new_runner(cx: Context) -> Runner { Runner { random: fycore.playlist.Random { state: cx.seed } } }
+
+/// What `s` gives for the track `t`. If that's several values, they're separated by `SEPARATOR`.
+pub fn Script.evaluate(s: Script, t: fycore.Track, cx: Context) -> str {
+    if !s.is_valid() { return "" }
+    let r = new_runner(cx)
+    let lists: Vec<str> = []
+    for e in s.exprs { append(mut lists, eval(mut r, e, t, cx).text) }
+    std.text.join(lists, SEPARATOR)
+}
+
+/// A search that's ready to run.
+pub struct Query {
+    priv exprs: Vec<Expr> = []
+    /// Orders the results, if the search says how.
+    priv sort: Option<Script> = .None
+    priv descending: bool = false
+    priv limit: u64 = 0
+}
+
+/// A search that keeps everything.
+pub fn Query.all() -> Query { Query {} }
+
+/// Finds the first `SORT` and `LIMIT`, wherever they are.
+priv fn find_options(exprs: Vec<Expr>, mut q: Query) needs { std.sys.Clock } {
+    for e in exprs {
+        match e.kind {
+            .Limit => { if q.limit == 0 { q.limit = std.num.max(fycore.number.to_int(e.text) ?? 0, 0).to_u64() } }
+            .SortAscending | .SortDescending => {
+                if q.sort is .None && !e.text.is_empty() {
+                    let script = parse(e.text, .IgnoreLayout)
+                    // `SORT BY title` names a field, as `artist IS x` does.
+                    if script.exprs.len() == 1 {
+                        let field = as_field(script.exprs[0].clone())
+                        script.exprs = [field]
+                    }
+                    q.sort = .Some(script)
+                    q.descending = e.kind is .SortDescending
+                }
+            }
+            _ => find_options(e.args, mut q)
+        }
+    }
+}
+
+/// Reads `search` as a query, or as words to look for if it isn't one.
+pub fn Query.parse(search: str) -> Query needs { std.sys.Clock } {
+    if search.is_empty() { return Query {} }
+    let script = parse_query(search)
+    let is_query = script.is_valid()
+    for e in script.exprs { if !is_text(e) && !e.kind.is_query() { is_query = false } }
+    let words: Vec<Expr> = [text_expr(.Literal, fycore.text.trimmed(search))]
+    let exprs = if is_query { script.exprs.clone() } else { words }
+    let q = Query { exprs }
+    let all = q.exprs.clone()
+    find_options(all, mut q)
+    q
+}
+
+/// Whether the search keeps `t`. An empty search keeps everything.
+pub fn Query.matches(q: Query, t: fycore.Track, cx: Context) -> bool {
+    let r = new_runner(cx)
+    for e in q.exprs {
+        let ok = if is_text(e) { in_track(t, e.text, e.kind is .QuotedLiteral, false) } else { eval(mut r, e, t, cx).ok }
+        if !ok { return false }
+    }
+    true
+}
+
+priv struct Ranked {
+    key: Vec<u8>
+    at: u64
+}
+
+/// The indexes of `tracks` in the order `script` gives, keeping equal ones as they are.
+pub fn sorted(script: Script, tracks: Vec<fycore.Track>, descending: bool, cx: Context) -> Vec<u64> {
+    let ranked: Vec<Ranked> = [
+        Ranked { key: fycore.text.sort_key(script.evaluate(tracks[at], cx)), at } for at in 0..tracks.len()
+    ]
+    ranked.sort_by { a, b =>
+        let order = fycore.text.compare_keys(a.key, b.key)
+        if order is .Equal { return a.at.cmp(b.at) }
+        if !descending { return order }
+        if order is .Less { .Greater } else { .Less }
+    }
+    [r.at for r in ranked]
+}
+
+/// Whether the search says how to order or limit what it finds.
+pub fn Query.arranges(q: Query) -> bool { !(q.sort is .None) || q.limit > 0 }
+
+/// Which of the tracks a search found to show, in the order it asks for.
+pub fn Query.arrange(q: Query, found: Vec<fycore.Track>, cx: Context) -> Vec<u64> {
+    let order: Vec<u64> = if q.sort is .Some(script) { sorted(script, found, q.descending, cx) } else { [i for i in 0..found.len()] }
+    if q.limit > 0 && order.len() > q.limit { order.truncate(q.limit) }
+    order
+}
+
+/// The indexes of the tracks the search finds, in the order it asks for.
+pub fn Query.run(q: Query, tracks: Vec<fycore.Track>, cx: Context) -> Vec<u64> {
+    let found: Vec<u64> = [at for at in 0..tracks.len() if q.matches(tracks[at], cx)]
+    if !q.arranges() { return found }
+    [found[i] for i in q.arrange([tracks[at].clone() for at in found], cx)]
+}

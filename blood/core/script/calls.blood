@@ -1,0 +1,668 @@
+/// The functions scripts can call. `$if`, `$put` and others that don't always evaluate every argument are in
+/// `eval.blood`.
+///
+/// Positions and lengths count characters.
+namespace fycore.script
+
+priv fn chars_of(s: str) -> Vec<u32> { [fycore.text.scalar(c) for c in s.chars()] }
+
+priv fn text_of(chars: [u32]) -> str {
+    let out: str = ""
+    for c in chars { out.push_scalar(c) }
+    out
+}
+
+/// The text of argument `at`, or nothing if it's missing.
+priv fn arg(args: Vec<Value>, at: u64) -> str { if at < args.len() { args[at].text.clone() } else { "" } }
+
+priv fn int_arg(args: Vec<Value>, at: u64) -> Option<i64> { if at < args.len() { fycore.number.to_int(args[at].text) } else { .None } }
+
+priv fn split_words(s: str, separator: str) -> Vec<str> { [w.clone() for w in s.split(separator) if !w.is_empty()] }
+
+/// Where `needle` is in `hay`, looking from `from` to the end, or back to the start if `backwards` is set.
+priv fn index_of(hay: Vec<u32>, needle: Vec<u32>, from: u64, backwards: bool) -> Option<u64> {
+    if needle.len() > hay.len() { return .None }
+    let last = hay.len() - needle.len()
+    if from > last && !backwards { return .None }
+    let at = std.num.min(from, last)
+    while true {
+        if hay.view_of()[at..at + needle.len()].eq(needle.view_of()) { return .Some(at) }
+        if backwards {
+            if at == 0 { break }
+            at -= 1
+        } else {
+            if at == last { break }
+            at += 1
+        }
+    }
+    .None
+}
+
+priv fn find_text(args: Vec<Value>, backwards: bool, fold: bool) -> str {
+    if args.len() < 2 || args.len() > 3 || args[0].text.is_empty() { return "" }
+    let hay = chars_of(if fold { fold_simple(args[0].text) } else { args[0].text.clone() })
+    let needle = chars_of(if fold { fold_simple(args[1].text) } else { args[1].text.clone() })
+    let size = hay.len().to_i64()
+    let from: i64 = if backwards { size - 1 } else { 0 }
+    if args.len() == 3 {
+        let .Some(given) = fycore.number.to_long(args[2].text) else { return "" }
+        from = if given < 0 { given + size } else { given }
+        if backwards && (from < 0 || (from > size && needle.is_empty())) { return "" }
+        from = std.num.max(from, 0)
+    }
+    if index_of(hay, needle, from.to_u64(), backwards) is .Some(at) { "${at + 1}" } else { "" }
+}
+
+/// Ignores case one letter at a time, so positions stay the same.
+priv fn fold_simple(s: str) -> str {
+    let out: str = ""
+    for c in s.chars() { out.push_scalar(std.text.fold_char(c)) }
+    out
+}
+
+priv fn find_char(args: Vec<Value>, backwards: bool) -> str {
+    if args.len() != 2 { return "" }
+    let needle = chars_of(args[1].text)
+    let hay = chars_of(args[0].text)
+    if needle.len() != 1 { return "" }
+    if index_of(hay, needle, if backwards { hay.len() } else { 0 }, backwards) is .Some(at) { "${at + 1}" } else { "" }
+}
+
+/// Replaces several texts at once, so that one replacement isn't changed by the next.
+priv fn replace(args: Vec<Value>) -> str {
+    if args.len() < 3 { return arg(args, 0) }
+    let text = args[0].text.clone()
+    let out: str = ""
+    let at: u64 = 0
+    while at < text.len() {
+        let used: Option<u64> = .None
+        let pair: u64 = 1
+        while pair + 1 < args.len() {
+            // The last one that matches here wins.
+            if !args[pair].text.is_empty() && text.matches_at(at, args[pair].text) { used = .Some(pair) }
+            pair += 2
+        }
+        if used is .Some(p) {
+            out.push(args[p + 1].text)
+            at += args[p].text.len()
+            continue
+        }
+        let next = at + 1
+        while next < text.len() && !text.is_char_boundary(next) { next += 1 }
+        out.push(text[at..next])
+        at = next
+    }
+    out
+}
+
+priv enum Pattern {
+    /// Runs in linear time and knows Unicode, but not every feature.
+    Plain { matcher: regex.Matcher }
+    /// For patterns that look around or refer back to a group.
+    Full { matcher: regex.PcreMatcher }
+}
+
+priv fn compile(pattern: str, flags: str) -> Option<Pattern> {
+    for i in 0..flags.len() {
+        match flags.byte(i) {
+            'i' | 'm' | 's' | 'x' | 'U' => {}
+            _ => return .None
+        }
+    }
+    let full = if flags.is_empty() { pattern.clone() } else { "(?$flags)$pattern" }
+    let plain = (try regex.Matcher.compile(full, regex.CompileOptions { ucp: true, budget: .Runtime })).ok()
+    if move plain is .Some(matcher) { return .Some(.Plain { matcher }) }
+    let pcre = (try regex.compile_pcre_with(full, regex.PcreOptions {})).ok()
+    if move pcre is .Some(matcher) { return .Some(.Full { matcher }) }
+    .None
+}
+
+/// The groups of the first match at or after `at`, with the whole match first.
+priv fn match_at(p: Pattern, text: str, at: u64) -> Option<Vec<Option<regex.Span>>> {
+    match p {
+        .Plain { matcher } => {
+            let found = matcher.captures_at(text, at)?
+            .Some([found.get(i) for i in 0..found.len()])
+        }
+        .Full { matcher } => matcher.captures_at(std.bytes.of_str(text), at)
+    }
+}
+
+/// Every match in `text`.
+priv fn all_matches(p: Pattern, text: str) -> Vec<Vec<Option<regex.Span>>> {
+    let out: Vec<Vec<Option<regex.Span>>> = []
+    let at: u64 = 0
+    while at <= text.len() {
+        let .Some(groups) = match_at(p, text, at) else { break }
+        let .Some(whole) = groups[0] else { break }
+        at = whole.hi
+        if whole.hi == whole.lo {
+            // Steps past an empty match, so it isn't found again.
+            at += 1
+            while at < text.len() && !text.is_char_boundary(at) { at += 1 }
+        }
+        out.push(groups.clone())
+    }
+    out
+}
+
+/// The number of the group `name`, which can be a number itself.
+priv fn group_index(p: Pattern, name: str) -> Option<u64> {
+    if fycore.number.to_int(name) is .Some(n) { return if n < 0 { .None } else { .Some(n.to_u64()) } }
+    match p {
+        .Plain { matcher } => matcher.capture_index(name)
+        .Full { matcher } => {
+            let at = matcher.capture_index(name)?
+            .Some(at.to_u64())
+        }
+    }
+}
+
+priv fn group_text(text: str, groups: Vec<Option<regex.Span>>, index: u64) -> str {
+    if index >= groups.len() { return "" }
+    if groups[index] is .Some(span) { text[span.lo..span.hi].clone() } else { "" }
+}
+
+priv fn regex_match(args: Vec<Value>) -> str {
+    if args.len() < 2 || args.len() > 4 { return "" }
+    let .Some(p) = compile(args[1].text, arg(args, 3)) else { return "" }
+    let .Some(index) = group_index(p, if args.len() > 2 { arg(args, 2) } else { "0" }) else { return "" }
+    let .Some(groups) = match_at(p, args[0].text, 0) else { return "" }
+    group_text(args[0].text, groups, index)
+}
+
+priv fn regex_matches(args: Vec<Value>) -> str {
+    if args.len() < 3 || args.len() > 5 { return "" }
+    let .Some(p) = compile(args[1].text, arg(args, 4)) else { return "" }
+    let .Some(index) = group_index(p, if args.len() > 3 { arg(args, 3) } else { "0" }) else { return "" }
+    std.text.join([group_text(args[0].text, m, index) for m in all_matches(p, args[0].text)], args[2].text)
+}
+
+/// Puts groups in place of `\1` to `\99` in `template`.
+priv fn expand(template: str, text: str, groups: Vec<Option<regex.Span>>) -> str {
+    let out: str = ""
+    let at: u64 = 0
+    let from: u64 = 0
+    while at < template.len() {
+        if template.byte(at) != '\\' || at + 1 >= template.len() || !std.text.is_ascii_digit(template.byte(at + 1)) {
+            at += 1
+            continue
+        }
+        let end = at + 2
+        let index = (template.byte(at + 1) - '0').to_u64()
+        if end < template.len() && std.text.is_ascii_digit(template.byte(end)) {
+            // Two digits only if there are that many groups.
+            let both = index * 10 + (template.byte(end) - '0').to_u64()
+            if both < groups.len() {
+                index = both
+                end += 1
+            }
+        }
+        if index == 0 || index >= groups.len() {
+            at += 1
+            continue
+        }
+        out.push(template[from..at])
+        out.push(group_text(text, groups, index))
+        at = end
+        from = end
+    }
+    out.push(template[from..])
+    out
+}
+
+priv fn regex_replace(args: Vec<Value>) -> str {
+    if args.len() < 3 || args.len() > 4 { return "" }
+    let .Some(p) = compile(args[1].text, arg(args, 3)) else { return "" }
+    let text = args[0].text.clone()
+    let out: str = ""
+    let from: u64 = 0
+    for groups in all_matches(p, text) {
+        if groups[0] is .Some(whole) {
+            out.push(text[from..whole.lo])
+            out.push(expand(args[2].text, text, groups))
+            from = whole.hi
+        }
+    }
+    out.push(text[from..])
+    out
+}
+
+/// Part of `s`, from character `from` up to `count` more.
+priv fn part(s: str, from: u64, count: u64) -> str {
+    let chars = chars_of(s)
+    let start = std.num.min(from, chars.len())
+    let end = start + std.num.min(count, chars.len() - start)
+    text_of(chars.view_of()[start..end])
+}
+
+priv fn slice(args: Vec<Value>) -> str {
+    if args.len() < 2 || args.len() > 3 || args[0].text.is_empty() { return "" }
+    let size = chars_of(args[0].text).len().to_i64()
+    let .Some(from) = int_arg(args, 1) else { return "" }
+    if from < 0 || from > size { return "" }
+    if args.len() == 2 { return part(args[0].text, from.to_u64(), size.to_u64()) }
+    let .Some(count) = int_arg(args, 2) else { return "" }
+    if count < 0 || from + count > size { return "" }
+    part(args[0].text, from.to_u64(), count.to_u64())
+}
+
+priv fn split(args: Vec<Value>) -> str {
+    if args.len() < 2 || args.len() > 3 { return "" }
+    let pieces: Vec<str> = if args[1].text.is_empty() {
+        [text_of([c]) for c in chars_of(args[0].text)]
+    } else {
+        split_words(args[0].text, args[1].text)
+    }
+    let parts: Vec<str> = [fycore.text.trimmed(p) for p in pieces]
+    if args.len() == 2 { return std.text.join(parts, SEPARATOR) }
+    let .Some(index) = int_arg(args, 2) else { return "" }
+    if index <= 0 || index.to_u64() > parts.len() { return "" }
+    parts[index.to_u64() - 1].clone()
+}
+
+/// Takes a word such as `The` off the front of each value, and puts it at the end if `keep` is set.
+priv fn move_prefix(args: Vec<Value>, keep: bool) -> str {
+    if args.is_empty() { return "" }
+    let prefixes: Vec<str> = if args.len() > 1 { [args[i].text.clone() for i in 1..args.len()] } else { ["A", "The"] }
+    let out: Vec<str> = []
+    for value in split_words(args[0].text, SEPARATOR) {
+        let words = split_words(value, " ")
+        if words.is_empty() {
+            out.push(value.clone())
+            continue
+        }
+        let has_prefix = false
+        for p in prefixes { if std.text.eq_fold(p, words[0]) { has_prefix = true } }
+        let rest = std.text.join([words[i].clone() for i in 1..words.len()], " ")
+        if !has_prefix || (keep && words.len() == 1) {
+            out.push(fycore.text.trimmed(std.text.join(words, " ")))
+        } else if keep {
+            out.push("$rest, ${words[0]}")
+        } else {
+            out.push(fycore.text.trimmed(rest))
+        }
+    }
+    std.text.join(out, SEPARATOR)
+}
+
+priv fn abbreviate(args: Vec<Value>) -> str {
+    if args.is_empty() { return "" }
+    if args.len() == 2 {
+        if int_arg(args, 1) is .Some(limit) { if chars_of(args[0].text).len().to_i64() <= limit { return args[0].text.clone() } }
+    }
+    let out: str = ""
+    let fresh = true
+    for c in args[0].text.chars() {
+        let gap = c == '(' || c == ')' || fycore.text.is_space(fycore.text.scalar(c))
+        if !gap && fresh { out.push_scalar(fycore.text.scalar(c)) }
+        fresh = gap
+    }
+    out
+}
+
+priv fn elide(args: Vec<Value>, middle: bool) -> str {
+    if args.len() != 2 && args.len() != 3 { return "" }
+    let .Some(limit) = fycore.number.to_long(args[1].text) else { return "" }
+    if limit < (if middle { 2 } else { 1 }) { return "" }
+    let mark = if args.len() == 2 { "…" } else { args[2].text.clone() }
+    let size = chars_of(args[0].text).len()
+    let keep = limit.to_u64()
+    if size <= keep { return args[0].text.clone() }
+    if !middle { return "${part(args[0].text, 0, keep)}$mark" }
+    let right = keep / 2
+    "${part(args[0].text, 0, keep - right)}$mark${part(args[0].text, size - right, right)}"
+}
+
+/// The folder `path` is in, or one `level` further up. Negative levels count from the top.
+priv fn folder(args: Vec<Value>, cx: Context) -> str {
+    if args.is_empty() || args.len() > 2 || args[0].text.is_empty() { return "" }
+    let level: i64 = 1
+    if args.len() == 2 {
+        let .Some(given) = fycore.number.to_long(args[1].text) else { return "" }
+        level = given
+    }
+    if level == 0 { return "" }
+    let path = args[0].text.clone()
+    let dir = if (try path.rfind("/")).ok() is .Some(at) { if at == 0 { "/" } else { path[0..at].clone() } } else { "." }
+    let full = std.path.normalize(if dir.starts_with("/") { dir } else { std.path.join(cx.folder, dir) })
+    if level == 1 { return full }
+    let names = split_words(full, "/")
+    let depth = names.len().to_i64()
+    if level > depth || level < -depth { return "" }
+    let keep = if level > 0 { depth - level + 1 } else { -level }
+    "/${std.text.join([names[i].clone() for i in 0..keep.to_u64()], "/")}"
+}
+
+priv fn file_part(path: str, want_extension: bool) -> str {
+    let start = if (try path.rfind("/")).ok() is .Some(slash) { slash + 1 } else { 0 }
+    let name = path[start..].clone()
+    if (try name.rfind(".")).ok() is .Some(dot) {
+        if want_extension { name[dot + 1..].clone() } else { name[0..dot].clone() }
+    } else if want_extension {
+        ""
+    } else {
+        name
+    }
+}
+
+priv fn progress(args: Vec<Value>, fill: bool) -> str {
+    if args.len() != 5 { return "" }
+    let position = int_arg(args, 0) ?? 0
+    let range = int_arg(args, 1) ?? 0
+    let length = int_arg(args, 2) ?? 0
+    if range == 0 { return "" }
+    let mark = std.f64.trunc(position.to_f64() / range.to_f64() * length.to_f64()).to_i64()
+    let out: str = ""
+    // Filling past the end still draws every filled piece.
+    let count = if fill { std.num.max(mark, 0) + std.num.max(length - mark, 0) } else { length }
+    for i in 0..std.num.max(count, 0).to_u64() {
+        let filled = if fill { i.to_i64() < mark } else { i.to_i64() == mark }
+        out.push(if filled { args[3].text } else { args[4].text })
+    }
+    out
+}
+
+/// Writes every byte that isn't a letter, a digit or in `keep` as `%XX`.
+priv fn percent_encoded(s: str, keep: str) -> str {
+    let out: str = ""
+    for b in std.bytes.of_str(s) {
+        let plain = std.text.is_ascii_alnum(b) || (b < 128 && std.bytes.of_str(keep).contains(b))
+        if plain { out.push_byte(b) } else { out.push("%${std.text.fmt_hex_u64_upper(b.to_u64(), 2)}") }
+    }
+    out
+}
+
+priv fn link(args: Vec<Value>, href: str) -> str { "<a href=\"$href\">${args[0].text}</a>" }
+
+priv fn app_link(args: Vec<Value>) -> str {
+    if args.len() < 2 || args.len() > 4 || args[0].text.is_empty() || args[1].text.is_empty() { return "" }
+    let names = ["application", "arguments", "directory"]
+    let query: Vec<str> = [
+        // An empty value is left out, but not its name.
+        if args[i].text.is_empty() { names[i - 1].clone() } else { "${names[i - 1]}=${percent_encoded(args[i].text, "-._~!$$'()*,;:@/?=+[]")}" } for i in 1..args.len()
+    ]
+    link(args, "fooyin://application/run?${std.text.join(query, "&")}")
+}
+
+priv fn crc32(s: str) -> u64 {
+    let crc: u64 = 0xffff_ffff
+    for b in std.bytes.of_str(s) {
+        crc = crc ^ b.to_u64()
+        for _ in 0..8 { crc = if crc & 1 == 1 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 } }
+    }
+    crc ^ 0xffff_ffff
+}
+
+priv fn hex(args: Vec<Value>) -> str {
+    if args.len() != 2 { return "" }
+    let .Some(n) = fycore.number.to_long(args[0].text) else { return "" }
+    let .Some(width) = int_arg(args, 1) else { return "" }
+    let sign = if n < 0 { "-" } else { "" }
+    let digits = std.text.fmt_hex_u64_upper(if n < 0 { (-(n + 1)).to_u64() + 1 } else { n.to_u64() }, 1)
+    let missing = std.num.clamp(width - (digits.len() + sign.len()).to_i64(), 0, 100_000)
+    "$sign${std.text.repeat("0", missing.to_u64())}$digits"
+}
+
+/// The argument that's smallest or largest as a number.
+priv fn extreme(args: Vec<Value>, largest: bool) -> str {
+    if args.len() < 2 { return "" }
+    let best: u64 = 0
+    for i in 1..args.len() {
+        let a = int_arg(args, i) ?? 0
+        let b = int_arg(args, best) ?? 0
+        if (if largest { a > b } else { a < b }) { best = i }
+    }
+    args[best].text.clone()
+}
+
+/// The first argument with the most or fewest characters.
+priv fn by_length(args: Vec<Value>, longest: bool) -> str {
+    if args.is_empty() { return "" }
+    let best: u64 = 0
+    for i in 1..args.len() {
+        let a = chars_of(args[i].text).len()
+        let b = chars_of(args[best].text).len()
+        if (if longest { a > b } else { a < b }) { best = i }
+    }
+    args[best].text.clone()
+}
+
+priv fn round(args: Vec<Value>) -> str {
+    if args.is_empty() || args.len() > 2 { return "" }
+    let .Some(x) = fycore.number.to_double(args[0].text) else { return "" }
+    if args.len() == 1 {
+        let out: str = ""
+        std.text.push_f64_shortest(mut out, x)
+        return if out.contains("e") { fycore.number.without_zeros(std.text.fmt_f64_fixed(x, 17)) } else { fycore.number.without_zeros(out) }
+    }
+    let .Some(places) = int_arg(args, 1) else { return "" }
+    if places < 0 { return "" }
+    fycore.number.without_zeros(std.text.fmt_f64_fixed(x, std.num.min(places, 100).to_u64()))
+}
+
+priv fn repeated(s: str, count: Option<i64>, otherwise: str) -> str {
+    let .Some(n) = count else { return otherwise.clone() }
+    // More than this can only be a mistake, and would use up all the memory.
+    std.text.repeat(s, std.num.clamp(n, 0, 100_000).to_u64())
+}
+
+/// Part of a date and time, for `$year` and the like.
+priv fn date_part(args: Vec<Value>, name: str) -> str {
+    if args.len() != 1 || args[0].text.is_empty() { return "" }
+    let text = args[0].text.clone()
+    let .Some(p) = fycore.date.parse(text) else { return "" }
+    let whole = std.time.format_date(p.date)
+    match name {
+        "year" => whole[0..4].clone()
+        "month" => whole[5..7].clone()
+        "day_of_month" => whole[8..10].clone()
+        "date" => whole
+        _ => match p.precision {
+            .Hour => "${text[11..13]}:00"
+            .Minute | .Second => text[11..].clone()
+            _ => ""
+        }
+    }
+}
+
+/// Every value of the tag `name`.
+priv fn tag_values(t: fycore.Track, name: str) -> Vec<str> {
+    let tag = fycore.text.upper(name)
+    split_words(raw_tag(t, tag), SEPARATOR)
+}
+
+priv fn meta(args: Vec<Value>, t: fycore.Track) -> str {
+    if args.is_empty() { return "" }
+    let values = tag_values(t, args[0].text)
+    if args.len() == 1 { return std.text.join(values, ", ") }
+    let .Some(index) = int_arg(args, 1) else { return "" }
+    if index < 0 || index.to_u64() >= values.len() { return "" }
+    values[index.to_u64()].clone()
+}
+
+priv fn meta_sep(args: Vec<Value>, t: fycore.Track) -> str {
+    if args.len() < 2 || args.len() > 3 { return "" }
+    let values = tag_values(t, args[0].text)
+    let out: str = ""
+    for i in 0..values.len() {
+        if i > 0 { out.push(if args.len() == 3 && i + 1 == values.len() { args[2].text } else { args[1].text }) }
+        out.push(values[i])
+    }
+    out
+}
+
+priv fn every_char(args: Vec<Value>, accepts: u32 -> bool) -> Value {
+    if args.len() != 1 || args[0].text.is_empty() { return Value {} }
+    for c in args[0].text.chars() { if !accepts(fycore.text.scalar(c)) { return Value {} } }
+    Value.flag(true)
+}
+
+/// Calls the function `name` on its evaluated arguments.
+priv fn call(name: str, args: Vec<Value>, t: fycore.Track, cx: Context, mut random: fycore.playlist.Random) -> Value {
+    let count = args.len()
+    match name {
+        "min" => Value.of(extreme(args, false))
+        "max" => Value.of(extreme(args, true))
+        "round" => Value.of(round(args))
+        "greater" => {
+            if count != 2 { return Value {} }
+            let .Some(a) = fycore.number.to_long(args[0].text) else { return Value {} }
+            let .Some(b) = fycore.number.to_long(args[1].text) else { return Value {} }
+            Value.flag(a > b)
+        }
+        "rand" => {
+            let low: i64 = 0
+            let high: i64 = 4_294_967_295
+            if count >= 2 {
+                low = fycore.number.to_long(args[0].text) ?? -1
+                high = fycore.number.to_long(args[1].text) ?? -1
+            }
+            if low < 0 || high < low || high > 4_294_967_295 { return Value {} }
+            Value.of("${low.to_u64() + random.below((high - low).to_u64() + 1)}")
+        }
+        "hex" => Value.of(hex(args))
+        "crc32" => if count == 1 { Value.of("${crc32(args[0].text)}") } else { Value {} }
+
+        "replace" => Value.of(replace(args))
+        "regex_match" => Value.of(regex_match(args))
+        "regex_matches" => Value.of(regex_matches(args))
+        "regex_replace" => Value.of(regex_replace(args))
+        "regex_test" => {
+            if count < 2 || count > 3 { return Value {} }
+            let .Some(p) = compile(args[1].text, arg(args, 2)) else { return Value {} }
+            Value.flag(!(match_at(p, args[0].text, 0) is .None))
+        }
+
+        "ascii" => {
+            let out: str = ""
+            for c in fycore.text.unaccented(arg(args, 0)).chars() { if c < 128 { out.push_scalar(fycore.text.scalar(c)) } }
+            Value.of(out)
+        }
+        "slice" => Value.of(slice(args))
+        "chop" => {
+            if count != 2 { return Value {} }
+            let size = chars_of(args[0].text).len().to_i64()
+            let .Some(n) = int_arg(args, 1) else { return Value {} }
+            if n < 0 || n > size { return Value {} }
+            Value.of(part(args[0].text, 0, (size - n).to_u64()))
+        }
+        "left" | "cut" => {
+            if count != 2 { return Value {} }
+            let .Some(n) = int_arg(args, 1) else { return Value {} }
+            // A negative count means all of it.
+            Value.of(if n < 0 { args[0].text.clone() } else { part(args[0].text, 0, n.to_u64()) })
+        }
+        "right" => {
+            if count != 2 { return Value {} }
+            let size = chars_of(args[0].text).len().to_i64()
+            let .Some(n) = int_arg(args, 1) else { return Value {} }
+            if n < 0 || n > size { return Value {} }
+            Value.of(part(args[0].text, (size - n).to_u64(), n.to_u64()))
+        }
+        "insert" => {
+            if count < 2 || count > 3 { return Value {} }
+            let size = chars_of(args[0].text).len()
+            let at = size
+            if count == 3 {
+                let .Some(n) = int_arg(args, 2) else { return Value {} }
+                if n < 0 { return Value {} }
+                at = n.to_u64()
+            }
+            if args[1].text.is_empty() { return Value.of(args[0].text.clone()) }
+            let gap = if at > size { std.text.repeat(" ", std.num.min(at - size, 100_000)) } else { "" }
+            Value.of("${part(args[0].text, 0, at)}$gap${args[1].text}${part(args[0].text, at, size)}")
+        }
+        "substr" => {
+            if count != 3 { return Value {} }
+            let .Some(from) = int_arg(args, 1) else { return Value {} }
+            let .Some(to) = int_arg(args, 2) else { return Value {} }
+            if from < 0 || to < from { return Value {} }
+            Value.of(part(args[0].text, from.to_u64(), (to - from + 1).to_u64()))
+        }
+        "strstr" => Value.of(find_text(args, false, false))
+        "stristr" => Value.of(find_text(args, false, true))
+        "strstrlast" => Value.of(find_text(args, true, false))
+        "stristrlast" => Value.of(find_text(args, true, true))
+        "strchr" => Value.of(find_char(args, false))
+        "strrchr" => Value.of(find_char(args, true))
+        "split" => Value.of(split(args))
+        "join" => {
+            if count < 2 { return Value {} }
+            Value.of(std.text.join([args[i].text.clone() for i in 1..count if !args[i].text.is_empty()], args[0].text))
+        }
+        "len" => if count == 0 { Value {} } else { Value.of("${chars_of(args[0].text).len()}") }
+        "longest" => Value.of(by_length(args, true))
+        "shortest" => Value.of(by_length(args, false))
+        "strcmp" => if count == 2 && args[0].text == args[1].text { Value.of("1") } else { Value {} }
+        "stricmp" => if count == 2 && std.text.eq_fold(args[0].text, args[1].text) { Value.of("1") } else { Value {} }
+        "longer" => Value.flag(count == 2 && chars_of(arg(args, 0)).len() > chars_of(arg(args, 1)).len())
+        "crlf" => Value.of(repeated("\n", if count == 0 { Option<i64>.None } else { int_arg(args, 0) }, "\n"))
+        "tab" => Value.of(repeated("\t", if count == 0 { Option<i64>.None } else { int_arg(args, 0) }, "\t"))
+        "repeat" => if count == 2 { Value.of(repeated(args[0].text, int_arg(args, 1), "")) } else { Value {} }
+        "sep" => Value.of("/")
+        "swapprefix" => Value.of(move_prefix(args, true))
+        "stripprefix" => Value.of(move_prefix(args, false))
+        "trim" => Value.of(fycore.text.trimmed(arg(args, 0)))
+        "upper" => Value.of(fycore.text.upper(arg(args, 0)))
+        "lower" => Value.of(fycore.text.lower(arg(args, 0)))
+        "caps" => Value.of(fycore.text.capitalised(arg(args, 0)))
+        "abbr" => Value.of(abbreviate(args))
+        "elide_end" => Value.of(elide(args, false))
+        "elide_mid" => Value.of(elide(args, true))
+        "isalpha" => every_char(args) { c => fycore.text.is_letter(c) }
+        "isalnum" => every_char(args) { c => fycore.text.is_letter_or_number(c) }
+        "isnum" => every_char(args) { c => fycore.text.is_number(c) }
+
+        "directory_path" => Value.of(folder(args, cx))
+        "directory" => {
+            let path = folder(args, cx)
+            Value.of(last_part(path))
+        }
+        "ext" => Value.of(file_part(arg(args, 0), true))
+        "filename" => Value.of(file_part(arg(args, 0), false))
+        "progress" => Value.of(progress(args, false))
+        "progress2" => Value.of(progress(args, true))
+        "urlencode" => if count == 1 { Value.of(percent_encoded(args[0].text, "-._~")) } else { Value {} }
+        "doclink" => {
+            if count != 2 || args[0].text.is_empty() || args[1].text.is_empty() { return Value {} }
+            Value.of(link(args, args[1].text.replace("\"", "%22")))
+        }
+        "cmdlink" => {
+            if count != 2 || args[0].text.is_empty() || args[1].text.is_empty() { return Value {} }
+            Value.of(link(args, "fooyin://command/${percent_encoded(args[1].text, "-._~")}"))
+        }
+        "applink" => Value.of(app_link(args))
+
+        "timems" => {
+            if count != 1 || args[0].text.is_empty() { return Value {} }
+            Value.of(duration_text(std.num.max(fycore.number.to_long(args[0].text) ?? 0, 0).to_u64()))
+        }
+        "year" | "month" | "day_of_month" | "date" | "time" => Value.of(date_part(args, name))
+
+        "and" => {
+            for a in args { if !a.ok { return Value {} } }
+            Value.flag(count > 0)
+        }
+        "or" => {
+            for a in args { if a.ok { return Value.flag(true) } }
+            Value {}
+        }
+        "not" => Value.flag(count == 1 && !args[0].ok)
+        "xor" => {
+            let odd = false
+            for a in args { if a.ok { odd = !odd } }
+            Value.flag(odd)
+        }
+
+        "meta" => Value.of(meta(args, t))
+        "meta_sep" => Value.of(meta_sep(args, t))
+        "meta_num" => if count == 1 { Value.of("${tag_values(t, args[0].text).len()}") } else { Value {} }
+        "meta_test" => {
+            for a in args { if tag_values(t, a.text).is_empty() { return Value {} } }
+            Value.of(if count == 0 { "" } else { "1" })
+        }
+        "info" => if count == 0 { Value {} } else { Value.of(tech_info(t, fycore.text.upper(args[0].text))) }
+        _ => Value {}
+    }
+}

@@ -1,0 +1,105 @@
+/// Puts text in the order people expect: accents and case only decide between words that are otherwise the same, and
+/// numbers go by value, so `Track 2` comes before `Track 10`.
+namespace fycore.text
+
+/// Where a character goes. Spaces come first, then punctuation, symbols, numbers and letters.
+priv fn rank(c: u32) -> u32 {
+    if is_space(c) { return 1 }
+    if c < 128 {
+        // The Unicode collation order of ASCII punctuation and symbols.
+        let order = "_-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$$"
+        for i in 0..order.len() { if order.byte(i).to_u32() == c { return 2 + i.to_u32() } }
+    }
+    if is_letter(c) { return 0x1000 + c }
+    if is_number(c) { return 0xf00 }
+    // Other punctuation goes between ASCII's and the numbers.
+    0x100 + c % 0x800
+}
+
+/// Letters that sort as if they were others, with the difference only deciding between equal words.
+priv fn sorts_as(c: u32) -> Option<str> {
+    match c {
+        0xf8 => .Some("o")
+        0xe6 => .Some("ae")
+        0x153 => .Some("oe")
+        0x111 | 0xf0 => .Some("d")
+        0x142 => .Some("l")
+        0x127 => .Some("h")
+        0xfe => .Some("th")
+        0x1c6 => .Some("dz")
+        _ => .None
+    }
+}
+
+/// `s` without zeros at the start of its numbers.
+priv fn without_leading_zeros(s: str) -> str {
+    let out: str = ""
+    let in_number = false
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let is_digit = c >= '0' && c <= '9'
+        let next_is_digit = i + 1 < s.len() && s.byte(i + 1) >= '0' && s.byte(i + 1) <= '9'
+        if c == '0' && !in_number && next_is_digit { continue }
+        in_number = is_digit
+        if s.is_char_boundary(i) {
+            let end = i + 1
+            while end < s.len() && !s.is_char_boundary(end) { end += 1 }
+            out.push(s[i..end])
+        }
+    }
+    out
+}
+
+priv fn push_rank(mut key: Vec<u8>, n: u32) {
+    key.push((n >> 16 & 0xff).to_u8())
+    key.push((n >> 8 & 0xff).to_u8())
+    key.push((n & 0xff).to_u8())
+}
+
+/// Bytes that compare in the order `text` should sort in.
+pub fn sort_key(text: str) -> Vec<u8> {
+    let key: Vec<u8> = []
+    let s = without_leading_zeros(text)
+    let chars: Vec<u32> = []
+    for c in folded(s).chars() {
+        if sorts_as(c) is .Some(letters) { for l in letters.chars() { chars.push(scalar(l)) } } else { chars.push(scalar(c)) }
+    }
+    let i: u64 = 0
+    while i < chars.len() {
+        let c = chars[i]
+        if c < '0' || c > '9' {
+            push_rank(mut key, rank(c))
+            i += 1
+            continue
+        }
+        // A number is its length, then its digits.
+        let end = i
+        while end < chars.len() && chars[end] >= '0' && chars[end] <= '9' { end += 1 }
+        push_rank(mut key, 0xf01)
+        key.push(std.num.min(end - i, 255).to_u8())
+        for d in i..end { key.push((chars[d] & 0xff).to_u8()) }
+        i = end
+    }
+    // Then accents, then case, with lower case first.
+    push_rank(mut key, 0)
+    for c in s.chars() {
+        let one: str = ""
+        one.push_scalar(scalar(c))
+        let plain = folded(one)
+        if plain == lower(one) && sorts_as(std.text.fold_char(c)) is .None {
+            key.push(1)
+        } else {
+            key.push(2)
+            push_rank(mut key, std.text.fold_char(c))
+        }
+    }
+    push_rank(mut key, 0)
+    for c in s.chars() { key.push(if std.text.fold_char(c) == c { 1 } else { 2 }) }
+    key
+}
+
+pub fn compare_keys(a: Vec<u8>, b: Vec<u8>) -> Ordering {
+    let size = std.num.min(a.len(), b.len())
+    for i in 0..size { if a[i] != b[i] { return a[i].cmp(b[i]) } }
+    a.len().cmp(b.len())
+}
