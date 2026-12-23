@@ -17,6 +17,9 @@ S=['%<genre>%','%<albumartist>%','%<artist>%','%album%','%date%','%year%','$left
 S+=[' '.join(rnd.choice(parts) for _ in range(rnd.randint(1,2))) for _ in range(150)]
 def column(): return '\x1d'.join([rnd.choice(parts[:9]),rnd.choice(['','','%year%','%title%','[%album%]','%<genre>%','x']),rnd.choice(['','','%album%','%<genre>%','$left(%title%,1)'])])
 S+=['\x1c'.join(column() for _ in range(rnd.choice([1,1,2,2,3]))) for _ in range(400)]
+# With what's about all the tracks of a row.
+totals=['%trackcount%','%playtime%','%genres%','[%album% ](%trackcount%)','%<genre>% %trackcount%','$num(%trackcount%,3)','$if(%trackcount%,y,n)']
+S+=['\x1c'.join(rnd.choice([column(),rnd.choice(totals),rnd.choice(totals)+'\x1d'+rnd.choice(['','%album%','%trackcount%'])+'\x1d'+rnd.choice(['%album%','%<genre>%','']),'%artist%\x1d'+rnd.choice(totals)]) for _ in range(rnd.choice([1,2,2,3]))) for _ in range(400)]
 f=O+'/filter.in'; open(f,'w').write('\x1e'.join(S))
 env=dict(os.environ,TZ='UTC',LC_ALL='en_US.UTF-8',XDG_CONFIG_HOME=O+'/noconfig')
 a,b=[subprocess.run([O+'/'+x,'filter',f,T],capture_output=True,timeout=60,env=env,cwd='/') for x in ('filter_oracle','parity')]

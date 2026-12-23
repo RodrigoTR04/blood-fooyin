@@ -160,14 +160,14 @@ pub fn Player.use_filters(mut p: Player, text: str) -> str needs { std.sys.Clock
 /// Works out the filters for the library's tracks in `among`, and gives the ones that are left.
 pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
     if !p.filters.open { return among.clone() }
+    let cx = p.context()
     if p.filters.stale {
-        let cx = p.context()
         for c in mut p.filters.columns { c.values = fycore.filter.values_of(c.scripts, p.lists[0].entries, cx) }
         p.filters.stale = false
     }
     let left = among.clone()
     for c in mut p.filters.columns {
-        c.rows = fycore.filter.rows_of(c.values, left, c.by, c.descending)
+        c.rows = fycore.filter.rows_of(c.values, left, c.by, c.descending, c.scripts, p.lists[0].entries, cx)
         let chosen = std.mem.take(mut c.chosen)
         left = fycore.filter.narrowed(c.rows, left, mut chosen)
         c.chosen = move chosen

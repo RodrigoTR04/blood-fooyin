@@ -218,8 +218,9 @@ priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.
                 let own = column.split("\u{1d}")
                 parts.push(fycore.filter.Part { show: own[0].clone(), sort: if own.len() > 1 { own[1].clone() } else { "" }, group: if own.len() > 2 { own[2].clone() } else { "" } })
             }
-            let values = fycore.filter.values_of(fycore.filter.Scripts.new(parts), library.entries, cx)
-            for by in 0..parts.len() { for r in fycore.filter.rows_of(values, [i for i in 0..library.entries.len()], by, false) { out.push("${std.text.join(r.columns, "/")} ${std.text.join(["$x" for x in r.tracks], ",")}\n") } }
+            let scripts = fycore.filter.Scripts.new(parts)
+            let values = fycore.filter.values_of(scripts, library.entries, cx)
+            for by in 0..parts.len() { for r in fycore.filter.rows_of(values, [i for i in 0..library.entries.len()], by, false, scripts, library.entries, cx) { out.push("${std.text.join(r.columns, "/")} ${std.text.join(["$x" for x in r.tracks], ",")}\n") } }
             out.push("\u{1e}")
         }
         return out
