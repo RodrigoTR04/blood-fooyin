@@ -87,3 +87,21 @@ test "the spectrogram moves with what's playing" {
     let .Some(r) = p.next_spectrogram() else { assert false; return }
     assert r.gram.columns == 2048
 }
+
+test "how the meters and the oscilloscope look can be changed" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Visual(3)))
+    let _ = doing(mut p, .Meters(.Open))
+    let style = fyaudio.MeterStyle { labels: true, sections: 21, fall_db: 30 }
+    let shape = fyaudio.ShapeStyle { ms: 300, zoom: 200 }
+    let _ = doing(mut p, .Meters(.Set(style)))
+    let _ = doing(mut p, .Meters(.Shape(shape)))
+    assert p.visual.meters_open && !p.on_list() && p.has_labels()
+    let saved = read_session(p.session(900.0, 600.0).text())
+    assert saved.meters == style && saved.shape == shape
+    let c = p.draw_visual(1000, 200.0, 1.0)
+    // The labels take some of the strip.
+    assert (if c is .Some(some) { some.height == 70 } else { false })
+    let _ = doing(mut p, .Setting(.Visual(4)))
+    assert !p.has_labels()
+}

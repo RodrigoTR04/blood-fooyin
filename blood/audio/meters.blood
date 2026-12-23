@@ -1,0 +1,84 @@
+/// How the meters and the oscilloscope look.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub struct MeterStyle {
+    /// How fast the bars and their peaks fall, in decibels a second, and how long peaks wait for that.
+    pub fall_db: u64 = 13
+    pub peaks: bool = true
+    pub hold_ms: u64 = 500
+    pub peak_fall_db: u64 = 13
+    /// What's between two channels, how many pieces a bar has and what's between those.
+    pub gap: u64 = 2
+    pub sections: u64 = 1
+    pub section_gap: u64 = 1
+    pub labels: bool = false
+}
+
+@derive(Copy, Eq)
+pub struct ShapeStyle {
+    /// How much sound it shows, and how much larger than it is, in percent.
+    pub ms: u64 = 150
+    pub zoom: u64 = 100
+    /// One line for all channels, and a line where silence is.
+    pub mixed: bool = false
+    pub middle: bool = true
+}
+
+pub fn MeterStyle.text(s: MeterStyle) -> str { "${s.fall_db} ${if s.peaks { "p" } else { "-" }}${if s.labels { "l" } else { "" }} ${s.hold_ms} ${s.peak_fall_db} ${s.gap} ${s.sections} ${s.section_gap}" }
+
+pub fn read_meter_style(text: str) -> MeterStyle {
+    let a = text.split(" ")
+    if a.len() != 7 { return MeterStyle {} }
+    MeterStyle {
+        fall_db: std.num.clamp(fycore.leading_number(a[0]), 1, 500)
+        peaks: a[1].contains("p")
+        labels: a[1].contains("l")
+        hold_ms: std.num.min(fycore.leading_number(a[2]), 5000)
+        peak_fall_db: std.num.clamp(fycore.leading_number(a[3]), 1, 500)
+        gap: std.num.min(fycore.leading_number(a[4]), 20)
+        sections: std.num.clamp(fycore.leading_number(a[5]), 1, 100)
+        section_gap: std.num.clamp(fycore.leading_number(a[6]), 1, 20)
+    }
+}
+
+pub fn ShapeStyle.text(s: ShapeStyle) -> str { "${s.ms} ${s.zoom} -${if s.mixed { "x" } else { "" }}${if s.middle { "z" } else { "" }}" }
+
+pub fn read_shape_style(text: str) -> ShapeStyle {
+    let a = text.split(" ")
+    if a.len() != 3 { return ShapeStyle {} }
+    ShapeStyle { ms: std.num.clamp(fycore.leading_number(a[0]), 25, 1000), zoom: std.num.clamp(fycore.leading_number(a[1]), 50, 800), mixed: a[2].contains("x"), middle: a[2].contains("z") }
+}
+
+/// What's written below the meters, and how far along each is, from 0 to 1.
+pub fn meter_marks() -> Vec<(str, f64)> {
+    let range = (METER_MAX_DB - METER_MIN_DB).to_f64()
+    [("$db", (db.to_f64() - METER_MIN_DB.to_f64()) / range) for db in [-60i64, -50, -40, -30, -20, -10, 0]]
+}
+
+/// Draws the meters, with `sharp` pixels for each point.
+pub fn Meters.draw(m: Meters, mut c: Canvas, bar: u32, empty: u32, peak: u32, s: MeterStyle, sharp: f32) {
+    let count = m.levels.len()
+    if count == 0 { return }
+    let range = METER_MAX_DB - METER_MIN_DB
+    let thin = std.num.max(c.width / 400, 2)
+    let between = std.num.max((s.section_gap.to_f32() * sharp).to_u64(), 1)
+    let pieces = s.sections
+    while pieces > 1 && c.width < between * (pieces - 1) + pieces { pieces -= 1 }
+    for i in 0..count {
+        let from = i * c.height / count
+        let room = (i + 1) * c.height / count - from
+        let gap = if i + 1 == count { 0 } else { std.num.min((s.gap.to_f32() * sharp).to_u64(), room - std.num.min(room, 1)) }
+        let tall = std.num.max(room - gap, 1)
+        let level = ((m.levels[i] - METER_MIN_DB) / range * c.width.to_f32()).to_u64()
+        for k in 0..pieces {
+            let start = k * (c.width + between) / pieces
+            let end = (k + 1) * (c.width + between) / pieces - between
+            c.fill(start, from, end - start, tall, empty)
+            if level > start { c.fill(start, from, std.num.min(level, end) - start, tall, bar) }
+        }
+        if m.peaks.len() <= i || !s.peaks { continue }
+        let mark = ((m.peaks[i] - METER_MIN_DB) / range * c.width.to_f32()).to_u64()
+        if mark > 0 { c.fill(std.num.min(mark, c.width - std.num.min(thin, c.width)), from, thin, tall, peak) }
+    }
+}

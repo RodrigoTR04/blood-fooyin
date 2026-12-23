@@ -28,8 +28,10 @@ pub fn Visual.use_style(mut v: Visual, style: fyaudio.SpectrumStyle) {
     v.bars = fyaudio.Bars.new(style)
 }
 
+fn Player.has_labels(p: Player) -> bool { (p.visual.kind == .Spectrum && p.visual.style.labels) || ((p.visual.kind == .Loudness || p.visual.kind == .Peaks) && p.visual.meter_style.labels) }
+
 /// How high the picture is, without what's below it.
-fn Player.picture_height(p: Player) -> f32 { if p.visual.kind == .Spectrum && p.visual.style.labels { p.visual.height() - LABEL_HEIGHT } else { p.visual.height() } }
+fn Player.picture_height(p: Player) -> f32 { if p.has_labels() { p.visual.height() - LABEL_HEIGHT } else { p.visual.height() } }
 
 /// Which labels fit next to each other, and where each starts. If not all do, it's every second one, or third and so on.
 pub fn label_places(marks: Vec<(str, f64)>, width: f32) -> Vec<(str, f32)> {
@@ -56,7 +58,7 @@ priv fn draw_labels(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("labels", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: LABEL_HEIGHT } }) { mut v =>
         let at: f32 = 0.0
         let i: u64 = 0
-        for l in label_places(p.visual.style.marks(), width) {
+        for l in label_places(if p.visual.kind == .Spectrum { p.visual.style.marks() } else { fyaudio.meter_marks() }, width) {
             if l.1 > at { v.spacer("gap-$i", .Fixed { pt: l.1 - at }, .Fixed { pt: 1.0 }) }
             v.text_box("label-$i", l.0, .Fixed { pt: LABEL_WIDTH }, .Fixed { pt: LABEL_HEIGHT }, style)
             at = l.1 + LABEL_WIDTH

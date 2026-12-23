@@ -12,8 +12,7 @@ pub const VISUAL_HEIGHTS: [f32; 3] = [84.0, 140.0, 220.0]
 priv const VISUAL_GAP: f32 = 8.0
 /// How often it moves, in milliseconds.
 priv const VISUAL_PACE: i64 = 33
-/// How much sound the shape is of, as in the C++ version, and the levels.
-priv const SHAPE_MS: u64 = 150
+/// How much sound the levels are of.
 priv const LEVEL_MS: u64 = 40
 
 pub struct Visual {
@@ -24,6 +23,9 @@ pub struct Visual {
     pub style: fyaudio.SpectrumStyle = fyaudio.SpectrumStyle {}
     pub page_open: bool = false
     pub gram_open: bool = false
+    pub meters_open: bool = false
+    pub meter_style: fyaudio.MeterStyle = fyaudio.MeterStyle {}
+    pub shape_style: fyaudio.ShapeStyle = fyaudio.ShapeStyle {}
     /// Which of `VISUAL_HEIGHTS` it has.
     pub tall: u64 = 0
     /// The spectrogram that moves, whose style counts for the other one too.
@@ -84,7 +86,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
     if p.visual.kind == .Off { return .None }
     let c = p.look.raw.clone()
     let sharp = std.num.max(scale, 1.0)
-    let look = "${p.visual.kind.name()} ${p.visual.tall} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
+    let look = "${p.visual.kind.name()} ${p.visual.tall} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "${p.visual.meter_style.text()} ${p.visual.shape_style.text()}" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
     let passed = now_ms - p.visual.last_ms
     let moves = p.visual_moves() && passed >= VISUAL_PACE - 5
     if !moves && look == p.visual.drawn { return .None }
@@ -111,9 +113,9 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
             p.visual.bars.draw(mut canvas, c.accent, blend(c.bg, c.text, 75), blend(c.bg, c.text, 14), sharp)
         }
         .Loudness | .Peaks => {
-            if p.state != fyaudio.PAUSED { p.visual.meters.fall(ms) }
-            if playing { if p.visual.heard.window(now_ms, LEVEL_MS * rate / 1000, false) is .Some(some) { p.visual.meters.show(some, channels, p.visual.kind == .Loudness) } }
-            p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), blend(c.bg, c.text, 75))
+            if p.state != fyaudio.PAUSED { p.visual.meters.fall(ms, p.visual.meter_style) }
+            if playing { if p.visual.heard.window(now_ms, LEVEL_MS * rate / 1000, false) is .Some(some) { p.visual.meters.show(some, channels, p.visual.kind == .Loudness, p.visual.meter_style) } }
+            p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), blend(c.bg, c.text, 75), p.visual.meter_style, sharp)
         }
         .Whole => { if p.visual.whole is .Some(s) { s.draw(mut canvas, blend(c.bg, c.text, 3), c.accent, c.text) } }
         .Scrolling => {
@@ -127,7 +129,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
             p.visual.roll.draw(mut canvas, blend(c.bg, c.text, 3), c.accent, c.text)
         }
         .Shape => {
-            if p.visual.heard.window(now_ms, SHAPE_MS * rate / 1000, false) is .Some(some) { fyaudio.draw_shape(some, channels, mut canvas, c.accent, blend(c.bg, c.text, 20)) }
+            if p.visual.heard.window(now_ms, p.visual.shape_style.ms * rate / 1000, false) is .Some(some) { fyaudio.draw_shape(some, channels, mut canvas, c.accent, blend(c.bg, c.text, 20), p.visual.shape_style) }
         }
     }
     .Some(canvas)
@@ -153,7 +155,7 @@ priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.decorative()
         v.col("parts", ui.Box.fill()) { mut v =>
             if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: p.picture_height() }, p.visual.picture) }
-            if p.visual.kind == .Spectrum && p.visual.style.labels { draw_labels(p, mut v, width) }
+            if p.has_labels() { draw_labels(p, mut v, width) }
         }
     }
 }

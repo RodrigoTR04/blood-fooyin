@@ -240,9 +240,6 @@ priv fn Analyser.by_four(t: Analyser, re: Vec<f32>, im: Vec<f32>, mut to_re: Vec
     }
 }
 
-/// How long the peaks of the meters stay.
-priv const PEAK_HOLD_MS: f32 = 500.0
-
 @derive(Copy)
 priv struct BandRange {
     from: u64
@@ -390,7 +387,6 @@ pub fn Bars.show(mut b: Bars, magnitudes: Vec<f32>, rate: u64) {
 
 pub const METER_MIN_DB: f32 = -60.0
 pub const METER_MAX_DB: f32 = 3.0
-priv const METER_FALL_DB: f32 = 13.0
 
 /// How loud each channel is, in decibels.
 pub struct Meters {
@@ -406,16 +402,17 @@ pub fn Meters.is_empty(m: Meters) -> bool {
     true
 }
 
-pub fn Meters.fall(mut m: Meters, ms: f32) {
-    let by = METER_FALL_DB / 1000.0 * ms
+pub fn Meters.fall(mut m: Meters, ms: f32, s: MeterStyle) {
+    let by = s.fall_db.to_f32() / 1000.0 * ms
+    let peaks_by = s.peak_fall_db.to_f32() / 1000.0 * ms
     for i in 0..m.levels.len() {
         m.levels[i] = std.num.max(m.levels[i] - by, METER_MIN_DB)
-        if m.hold[i] > 0.0 { m.hold[i] = std.num.max(m.hold[i] - ms, 0.0) } else { m.peaks[i] = std.num.max(m.levels[i], m.peaks[i] - by) }
+        if m.hold[i] > 0.0 { m.hold[i] = std.num.max(m.hold[i] - ms, 0.0) } else { m.peaks[i] = std.num.max(m.levels[i], m.peaks[i] - peaks_by) }
     }
 }
 
 /// Shows the last samples, by their average power or else by the highest of them.
-pub fn Meters.show(mut m: Meters, samples: Vec<f32>, channels: u64, average: bool) {
+pub fn Meters.show(mut m: Meters, samples: Vec<f32>, channels: u64, average: bool, s: MeterStyle) {
     if channels == 0 { return }
     if m.levels.len() != channels {
         m.levels = [METER_MIN_DB for _ in 0..channels]
@@ -436,7 +433,7 @@ pub fn Meters.show(mut m: Meters, samples: Vec<f32>, channels: u64, average: boo
         m.levels[c] = std.num.max(m.levels[c], db)
         if db > m.peaks[c] {
             m.peaks[c] = db
-            m.hold[c] = PEAK_HOLD_MS
+            m.hold[c] = s.hold_ms.to_f32()
         }
     }
 }
@@ -471,25 +468,11 @@ pub fn Canvas.fill(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, colour: u32) {
     }
 }
 
-pub fn Meters.draw(m: Meters, mut c: Canvas, bar: u32, empty: u32, peak: u32) {
-    let count = m.levels.len()
-    if count == 0 { return }
-    let range = METER_MAX_DB - METER_MIN_DB
-    let thin = std.num.max(c.width / 400, 2)
-    for i in 0..count {
-        let from = i * c.height / count
-        let tall = std.num.max((i + 1) * c.height / count - from, 3) - 2
-        c.fill(0, from, c.width, tall, empty)
-        c.fill(0, from, ((m.levels[i] - METER_MIN_DB) / range * c.width.to_f32()).to_u64(), tall, bar)
-        let mark = ((m.peaks[i] - METER_MIN_DB) / range * c.width.to_f32()).to_u64()
-        if mark > 0 { c.fill(std.num.min(mark, c.width - thin), from, thin, tall, peak) }
-    }
-}
-
 /// Draws the shape of samples, with up to two channels above each other.
-pub fn draw_shape(samples: Vec<f32>, channels: u64, mut c: Canvas, line: u32, middle: u32) {
+pub fn draw_shape(samples: Vec<f32>, channels: u64, mut c: Canvas, line: u32, middle: u32, s: ShapeStyle) {
     if channels == 0 { return }
-    let lanes = std.num.min(channels, 2)
+    let lanes = if s.mixed { 1 } else { std.num.min(channels, 2) }
+    let zoom = s.zoom.to_f32() / 100.0
     let frames = samples.len() / channels
     let thin = std.num.max(c.height / 90, 1)
     let points = std.num.min(frames, c.width)
@@ -497,14 +480,16 @@ pub fn draw_shape(samples: Vec<f32>, channels: u64, mut c: Canvas, line: u32, mi
         let tall = c.height.to_f32() / lanes.to_f32()
         let centre = tall * (lane.to_f32() + 0.5)
         let reach = tall * 0.46
-        c.fill(0, centre.to_u64(), c.width, 1, middle)
+        if s.middle { c.fill(0, centre.to_u64(), c.width, 1, middle) }
         let before = centre
         for x in 0..points {
             let sum = 0.0
             let from = x * frames / points
             let to = std.num.max((x + 1) * frames / points, from + 1)
-            for f in from..to { sum += samples[f * channels + lane].to_f64() }
-            let y = centre - std.num.clamp((sum / (to - from).to_f64()).to_f32(), -1.0, 1.0) * reach
+            for f in from..to {
+                if s.mixed { for k in 0..channels { sum += samples[f * channels + k].to_f64() / channels.to_f64() } } else { sum += samples[f * channels + lane].to_f64() }
+            }
+            let y = centre - std.num.clamp((sum / (to - from).to_f64()).to_f32() * zoom, -1.0, 1.0) * reach
             if x == 0 { before = y }
             // From where the last one was, so that it's one line.
             let top = std.num.min(y, before)
