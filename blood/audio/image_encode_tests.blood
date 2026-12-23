@@ -1,0 +1,47 @@
+namespace fyaudio
+
+/// A picture that goes from black to a colour, and is half see-through on the right if that's wanted.
+priv fn faded(clear: bool) -> Image {
+    let rgba: Vec<u8> = []
+    for y in 0..48 { for x in 0..64 {
+        rgba.push((x * 4).to_u8())
+        rgba.push((y * 5).to_u8())
+        rgba.push(128)
+        rgba.push(if clear && x >= 32 { 128 } else { 255 })
+    } }
+    Image { width: 64, height: 48, rgba }
+}
+
+/// The most that any colour of two pictures is apart.
+priv fn furthest(a: Image, b: Image) -> u64 {
+    let most: u64 = 0
+    for i in 0..a.rgba.len() { most = std.num.max(most, std.num.max(a.rgba[i], b.rgba[i]).to_u64() - std.num.min(a.rgba[i], b.rgba[i]).to_u64()) }
+    most
+}
+
+test "pictures are turned into other kinds" {
+    provide { Ffmpeg, std.Unsafe } {
+        for clear in [false, true] {
+            let i = faded(clear)
+            let png = i.encode(.Png, 0)
+            assert image_type(png) == "image/png"
+            let .Some(same) = decode_image(png, 1000) else { assert false; return }
+            assert same.width == 64 && same.height == 48 && furthest(same, i) <= 1
+            let jpeg = i.encode(.Jpeg, 90)
+            let low = i.encode(.Jpeg, 20)
+            assert image_type(jpeg) == "image/jpeg" && low.len() > 0 && low.len() < jpeg.len()
+            let .Some(near) = decode_image(jpeg, 1000) else { assert false; return }
+            // What's see-through is on white there.
+            assert furthest(near, if clear { i.on_white() } else { i.clone() }) < if clear { 90 } else { 20 }
+            // Not every FFmpeg can write these.
+            let webp = i.encode(.Webp, 90)
+            if !webp.is_empty() {
+                assert image_type(webp) == "image/webp" && picture_as(webp, .Webp, 10) == webp
+                assert decode_image(webp, 1000) is .Some(_)
+            }
+            assert picture_as(png, .Same, 90) == png && picture_as(png, .Png, 90) == png && image_type(picture_as(png, .Jpeg, 90)) == "image/jpeg"
+        }
+        assert picture_as([1u8, 2, 3], .Jpeg, 90) == [1u8, 2, 3] && Image { width: 0, height: 0, rgba: [] }.encode(.Png, 0).is_empty()
+        assert jpeg_scale(100) == 1.0 && jpeg_scale(50) == 8.0 && jpeg_scale(1) == 31.0
+    }
+}

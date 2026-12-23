@@ -124,6 +124,9 @@ pub enum LookMsg {
     Places { cover: fyaudio.Cover, text: str }
     UsualPlaces
     InsideFirst
+    /// The picture for when there's none of a kind.
+    Standing { cover: fyaudio.Cover, text: str }
+    FrontForArtist
 }
 
 /// The slot of the lyrics' font, if they have one of their own.
@@ -167,12 +170,19 @@ pub fn LookSettings.text(s: LookSettings) -> str {
 }
 
 /// Where pictures are looked for on one line, and back.
-pub fn places_text(a: fylibrary.ArtPlaces) -> str { std.text.join([if a.inside_first { "inside" } else { "nearby" }, a.front.replace("\t", " "), a.back.replace("\t", " "), a.artist.replace("\t", " "), "."], "\t") }
+pub fn places_text(a: fylibrary.ArtPlaces) -> str { std.text.join([if a.inside_first { "inside" } else { "nearby" }, a.front.replace("\t", " "), a.back.replace("\t", " "), a.artist.replace("\t", " "), "${if a.front_for_artist { "f" } else { "-" }}", a.no_front.replace("\t", " "), a.no_back.replace("\t", " "), a.no_artist.replace("\t", " "), "."], "\t") }
 
 pub fn read_places(text: str) -> fylibrary.ArtPlaces {
     let parts = text.split("\t")
-    if parts.len() != 5 { return fylibrary.ArtPlaces {} }
-    fylibrary.ArtPlaces { inside_first: parts[0] == "inside", front: parts[1].clone(), back: parts[2].clone(), artist: parts[3].clone() }
+    if parts.len() != 5 && parts.len() != 9 { return fylibrary.ArtPlaces {} }
+    let out = fylibrary.ArtPlaces { inside_first: parts[0] == "inside", front: parts[1].clone(), back: parts[2].clone(), artist: parts[3].clone() }
+    if parts.len() == 9 {
+        out.front_for_artist = parts[4] == "f"
+        out.no_front = parts[5].clone()
+        out.no_back = parts[6].clone()
+        out.no_artist = parts[7].clone()
+    }
+    out
 }
 
 pub fn read_look(text: str) -> LookSettings {
@@ -230,6 +240,18 @@ pub fn Player.update_look(mut p: Player, msg: LookMsg) {
         }
         .UsualPlaces => {
             p.places = fylibrary.ArtPlaces {}
+            p.art_version += 1
+        }
+        .Standing { cover, text } => {
+            match cover {
+                .Front => { p.places.no_front = text.clone() }
+                .Back => { p.places.no_back = text.clone() }
+                .Artist => { p.places.no_artist = text.clone() }
+            }
+            p.art_version += 1
+        }
+        .FrontForArtist => {
+            p.places.front_for_artist = !p.places.front_for_artist
             p.art_version += 1
         }
         .InsideFirst => {

@@ -78,3 +78,25 @@ test "pictures are looked for where that's wanted" {
     let a = ArtPlaces { front: " /a/*.png;; %path%/x.* ;", artist: "" }
     assert a.scripts(.Front) == ["/a/*.png", "%path%/x.*"] && a.scripts(.Artist).is_empty()
 }
+
+test "a picture of one's own stands in for one that isn't there" {
+    provide { std.sys.Host, fyaudio.TagLib, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let own = std.path.join(dir.path(), "own.png")
+        let red: Vec<u8> = [[200u8, 0u8, 0u8, 255u8][i % 4] for i in 0..64]
+        std.sys.Fs.write(own, fyaudio.Image { width: 4, height: 4, rgba: red }.encode(.Png, 0))?
+        let t = fycore.Track { path: std.path.join(dir.path(), "a.flac") }
+        let r = CoverRequest { key: "", track: t, cover: .Artist, room: 100, places: ArtPlaces { no_artist: own.clone() } }
+        let one = shown_cover(r)
+        assert (if one.0 is .Some(i) { i.width == 4 && i.rgba[0] == 200 } else { false }) && !one.1
+        r.cover = .Front
+        assert shown_cover(r).0 is .None
+        // The front goes before it, if there's one and that's wanted.
+        std.sys.Fs.write(std.path.join(dir.path(), "cover.png"), fyaudio.Image { width: 2, height: 2, rgba: [255u8 for _ in 0..16] }.encode(.Png, 0))?
+        r.cover = .Artist
+        r.places.front_for_artist = true
+        let two = shown_cover(r)
+        assert (if two.0 is .Some(i) { i.width == 2 } else { false }) && two.1
+    }
+}

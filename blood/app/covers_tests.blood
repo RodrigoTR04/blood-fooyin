@@ -34,3 +34,15 @@ test "the sites for pictures can be chosen" {
     let _ = doing(mut p, .Covers(.Search))
     assert p.covers.to_ask[0].sites == ["deezer", "audiodb"]
 }
+
+test "what pictures are turned into, and those for when there's none, are remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Covers(.Kind(1)))
+    let _ = doing(mut p, .Covers(.Quality(-5)))
+    let _ = doing(mut p, .Look(.Standing { cover: .Back, text: "/a b.png" }))
+    let _ = doing(mut p, .Look(.FrontForArtist))
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.covers.kind_out == .Jpeg && q.covers.quality == 85 && q.places.no_back == "/a b.png" && q.places.front_for_artist && q.places.no_front.is_empty()
+    assert read_places("inside\ta\tb\tc\t.").inside_first && read_picture("x").1 == 90
+}

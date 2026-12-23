@@ -10,6 +10,12 @@ pub struct ArtPlaces {
     pub artist: str = "%path%/artist.*; %path%/%albumartist%.*"
     /// Whether pictures inside files go first.
     pub inside_first: bool = false
+    /// Pictures of one's own for when there's none.
+    pub no_front: str = ""
+    pub no_back: str = ""
+    pub no_artist: str = ""
+    /// Whether an artist without a picture has the front of the track first.
+    pub front_for_artist: bool = false
 }
 
 fn ArtPlaces.scripts(a: ArtPlaces, cover: fyaudio.Cover) -> Vec<str> {
@@ -121,6 +127,25 @@ pub fn load_cover(t: fycore.Track, cover: fyaudio.Cover, room: u64, places: ArtP
     if places.inside_first { .None } else { fyaudio.decode_image(fyaudio.picture_of(t.path, cover), room) }
 }
 
+/// The picture to show for a track: its own, or else one that stands for it. Gives whether it's its own.
+priv fn shown_cover(r: CoverRequest) -> (Option<fyaudio.Image>, bool) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe } {
+    let own = load_cover(r.track, r.cover, r.room, r.places)
+    if !(own is .None) { return (own, true) }
+    if r.cover == .Artist && r.places.front_for_artist {
+        let front = load_cover(r.track, .Front, r.room, r.places)
+        if !(front is .None) { return (front, true) }
+    }
+    let path = fycore.text.trimmed(match r.cover {
+        .Front => r.places.no_front.clone()
+        .Back => r.places.no_back.clone()
+        .Artist => r.places.no_artist.clone()
+    })
+    if !path.starts_with("/") { return (.None, false) }
+    let size = if (try std.sys.Fs.stat(path)).ok() is .Some(st) { st.len } else { 0 }
+    if size == 0 || size > fyaudio.MAX_IMAGE_BYTES { return (.None, false) }
+    (fyaudio.decode_image((try std.sys.Fs.read(path)).ok() ?? [], r.room), false)
+}
+
 pub struct CoverRequest {
     /// What `CoverFound` is told apart by.
     pub key: str
@@ -146,8 +171,9 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let _ = requests.drain(mut waiting)
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1]
-        let image = load_cover(r.track, r.cover, r.room, r.places)
-        let tint: Option<u32> = if image is .Some(i) { fyaudio.tint_of(i) } else { .None }
+        let (image, own) = shown_cover(r)
+        // One that stands for others says nothing about the track.
+        let tint: Option<u32> = if own { if image is .Some(i) { fyaudio.tint_of(i) } else { .None } } else { .None }
         let _ = found.send(CoverFound { key: r.key.clone(), image, tint })
     }
 }
@@ -234,6 +260,6 @@ pub fn run_thumbs(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1].clone()
         waiting.truncate(waiting.len() - 1)
-        let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room, r.places) })
+        let _ = found.send(CoverFound { key: r.key.clone(), image: shown_cover(r).0 })
     }
 }

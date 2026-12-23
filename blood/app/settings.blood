@@ -210,6 +210,19 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 v.field("places", "Such as %path%/cover.*", k.2, field) { move text => Msg.Look(.Places { cover, text }) }
             }
         }
+        v.row("standing-head", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text("standing-title", "Pictures for when there's none", plain)
+            v.space()
+            button(mut v, p.look, "front-for-artist", if p.places.front_for_artist { "The front for artists without one: yes" } else { "The front for artists without one: no" }, ui.kit.ButtonStyle { size: .Sm }, .Look(.FrontForArtist))
+        }
+        let standing: Vec<(str, fyaudio.Cover, str)> = [("Front", .Front, p.places.no_front.clone()), ("Back", .Back, p.places.no_back.clone()), ("Artist", .Artist, p.places.no_artist.clone())]
+        for k in standing {
+            v.row("standing-${k.0}", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("label", k.0, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+                let cover = k.1
+                v.field("path", "Path of a picture", k.2, field) { move text => Msg.Look(.Standing { cover, text }) }
+            }
+        }
         v.row("words-head", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
             v.text("words-title", "Where lyrics are, with ; in between", plain)
             v.space()
