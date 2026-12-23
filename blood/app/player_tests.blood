@@ -294,3 +294,35 @@ test "moved files keep their places in playlists" {
     assert !(p.take_unsaved() is .None)
     assert show_commands(out) == ""
 }
+
+priv fn queue_text(p: Player) -> str { std.text.join(["${if p.queue.current == .Some(e.id) { "*" } else { "" }}${e.track.title}" for e in p.queue.items], " ") }
+
+test "the queue can be what plays" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.UseQueue))
+    // Playing something puts its list in the queue, and it stays there.
+    assert doing(mut p, .PlayAt(1)) == "load /Two, queue /Ten" && queue_text(p) == "One *Two Ten" && p.is_playing(p.row_id(1))
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Ten" && queue_text(p) == "One Two *Ten"
+    let _ = doing(mut p, .Previous)
+    assert playing_title(p) == "Two" && queue_text(p) == "One *Two Ten"
+    // What's added goes to the end, and what's removed isn't played.
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Enqueue)
+    assert queue_text(p) == "One *Two Ten One"
+    let _ = doing(mut p, .Show(.Queue))
+    let _ = p.selected.insert(p.queue.items[2].id)
+    let _ = doing(mut p, .RemoveSelected)
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "One" && queue_text(p) == "One Two *One" && p.is_playing(p.row_id(2))
+    // Without it only what the user added is left, and the playlist goes on.
+    let q = with_songs()
+    let _ = doing(mut q, .PlayAt(0))
+    let _ = doing(mut q, .Setting(.UseQueue))
+    assert queue_text(q) == "*One Two Ten" && q.session(900.0, 600.0).use_queue
+    let _ = doing(mut q, .Next)
+    let _ = doing(mut q, .Setting(.UseQueue))
+    assert queue_text(q) == ""
+    let _ = doing(mut q, .Next)
+    assert playing_title(q) == "Ten"
+}

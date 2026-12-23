@@ -18,7 +18,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. They can be locked |
 | Autoplaylists (`core/playlist/auto.blood`, `core/playlist/rules.blood`, `app/auto.blood`) | Playlists that fill themselves from a search and keep up with the library, with the C++ version's presets. Rules can be added by choosing them, joined another way and taken out, and searches saved as presets. Formatting the query isn't ported |
-| Queue (`core/playlist/queue.blood`) | Works as "playlist with overrides". Using the queue as the playback source isn't ported |
+| Queue (`core/playlist/queue.blood`) | Comes in between the playlist, or is what plays, if that's chosen in the settings |
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. So are play counts. Ratings of WMA files, and play counts in `POPM` frames, aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. The devices that listens came from can be renamed, merged and removed (`app/devices.blood`) |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. Each year has a review (`app/year.blood`), in fewer parts than the C++ version's |
@@ -98,6 +98,8 @@ interface" below for why.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
 - An archive only goes in the trash after extracting if everything in it is there. The C++ version doesn't mind files whose
   names it finds unsafe.
+- When the queue is what plays, playing something always puts its whole list there. The C++ version can also take only the
+  selected tracks or their album.
 - Everything in a list is selected with Ctrl+Shift+A, since Ctrl+A is for text here.
 - A shortcut needs Ctrl or Alt or one of F1 to F12, since it comes before typing. So play and pause is Ctrl+P and not the
   space bar, and going half a minute back or forward is with Alt+Shift and an arrow, not with Ctrl.

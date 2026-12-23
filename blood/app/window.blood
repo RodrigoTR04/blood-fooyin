@@ -134,6 +134,12 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
 pub fn Player.is_playing(p: Player, id: u64) -> bool {
     let .Some(play) = p.playing else { return false }
     if play.place is .Station { entry } { return (p.tab is .Radio) && entry == id }
+    if play.place is .Queued { item } {
+        if !p.queue.keeps { return false }
+        if p.tab is .Queue { return item == id }
+        let Some(at) = p.list_at(p.active) else { return false }
+        return p.tab == Tab.List { id: p.active } && p.lists[at].current == .Some(id)
+    }
     if play.place is .Entry { list, entry } { (p.tab == Tab.List { id: list }) && entry == id } else { false }
 }
 

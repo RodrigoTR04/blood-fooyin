@@ -1,13 +1,15 @@
 /// Tracks the user has chosen to play next. They play before the playlist goes on, and leave the queue as they start.
+/// Or, if the queue `keeps` them, they stay and it's what plays in place of playlists.
 namespace fycore.playlist
 
-pub struct QueueItem {
-    pub id: u64
-    pub track: fycore.Track
-}
-
 pub struct Queue {
-    pub items: Vec<QueueItem> = []
+    pub items: Vec<Entry> = []
+    pub keeps: bool = false
+    /// The one that's playing or played last, if they're kept.
+    pub current: Option<u64> = .None
+    /// The ones the user added, not a playlist that was played.
+    priv added: Set<u64> = Set.new()
+    priv order: Order = Order {}
     priv last_id: u64 = 0
 }
 
@@ -16,11 +18,62 @@ pub fn Queue.new() -> Queue { Queue {} }
 pub fn Queue.add(mut q: Queue, tracks: Vec<fycore.Track>) {
     for t in tracks {
         q.last_id += 1
-        q.items.push(QueueItem { id: q.last_id, track: t.clone() })
+        q.items.push(Entry { id: q.last_id, track: t.clone() })
+        let _ = q.added.insert(q.last_id)
     }
+    q.order.reset()
 }
 
-pub fn Queue.remove(mut q: Queue, ids: Vec<u64>) { q.items.retain({ item => !ids.contains(item.id) }) }
+/// Puts the tracks of a playlist in place of what's there, and gives the `id` of the one at `at`.
+pub fn Queue.fill(mut q: Queue, tracks: Vec<fycore.Track>, at: u64) -> u64 {
+    q.items = []
+    q.current = .None
+    q.added = Set.new()
+    let first = q.last_id + 1
+    for t in tracks {
+        q.last_id += 1
+        q.items.push(Entry { id: q.last_id, track: t.clone() })
+    }
+    q.order.reset()
+    first + at
+}
+
+/// Whether tracks stay from now on. Those of a playlist go when they don't.
+pub fn Queue.set_keeps(mut q: Queue, keeps: bool) {
+    if q.keeps == keeps { return }
+    q.keeps = keeps
+    let gone = q.current
+    q.current = .None
+    if !keeps {
+        let added = q.added.clone()
+        q.items = [e.clone() for e in q.items if added.contains(e.id) && gone != .Some(e.id)]
+    }
+    q.order.reset()
+}
+
+/// What plays after the current one, or before it if `forward` is false.
+pub fn Queue.next(mut q: Queue, forward: bool, mode: Mode, mut random: Random) -> Option<u64> {
+    let at: Option<u64> = .None
+    for i in 0..q.items.len() { if q.current == .Some(q.items[i].id) { at = .Some(i) } }
+    let next = q.order.next(q.items, at, forward, mode, mut random)?
+    .Some(q.items[next].id)
+}
+
+pub fn Queue.remove(mut q: Queue, ids: Vec<u64>) {
+    // It goes on from what came before the current one if that's removed.
+    if q.current is .Some(current) {
+        if ids.contains(current) {
+            let kept: Option<u64> = .None
+            for e in q.items {
+                if e.id == current { break }
+                if !ids.contains(e.id) { kept = .Some(e.id) }
+            }
+            q.current = kept
+        }
+    }
+    q.items.retain({ item => !ids.contains(item.id) })
+    q.order.reset()
+}
 
 /// Where the track with `key` is in the queue, counting from 1.
 pub fn Queue.places(q: Queue, key: str) -> Vec<u64> { [i + 1 for i in 0..q.items.len() if q.items[i].track.key() == key] }
@@ -34,4 +87,5 @@ pub fn Queue.shift(mut q: Queue, ids: Vec<u64>, down: bool) {
         let to = if down { i + 1 } else if i > 0 { i - 1 } else { count }
         if to < count { if !ids.contains(q.items[to].id) { q.items.swap(i, to) } }
     }
+    q.order.reset()
 }

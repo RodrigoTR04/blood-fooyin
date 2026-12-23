@@ -16,6 +16,7 @@ pub struct Session {
     pub filtering: bool = false
     pub filters: str = fycore.filter.DEFAULT_FILTERS
     pub stop_after: bool = false
+    pub use_queue: bool = false
     pub rewind: bool = false
     pub resume: bool = false
     pub stay_awake: bool = true
@@ -63,6 +64,7 @@ pub fn Session.text(s: Session) -> str {
     let options: Vec<str> = []
     if s.stop_after { options.push("stop-after") }
     if s.rewind { options.push("rewind") }
+    if s.use_queue { options.push("play-from-queue") }
     if s.resume { options.push("resume") }
     if !s.stay_awake { options.push("may-sleep") }
     if s.notify { options.push("notify") }
@@ -125,6 +127,7 @@ pub fn read_session(text: str) -> Session {
                 let on = value.split(" ")
                 s.stop_after = on.contains("stop-after")
                 s.rewind = on.contains("rewind")
+                s.use_queue = on.contains("play-from-queue")
                 s.resume = on.contains("resume")
                 s.stay_awake = !on.contains("may-sleep")
                 s.notify = on.contains("notify")
@@ -162,7 +165,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, keys: p.keys.chords.clone(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, keys: p.keys.chords.clone(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -171,6 +174,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.browse.open = s.browsing
     p.browse.group = s.group
     p.stop_after = s.stop_after
+    p.queue.keeps = s.use_queue
     p.rewind = s.rewind
     p.resume = s.resume
     p.stay_awake = s.stay_awake

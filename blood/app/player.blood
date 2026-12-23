@@ -393,7 +393,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
     cx.row = .Some(fycore.script.RowInfo {
         index: row
         count: row_count(p)
-        queued: if p.tab is .Queue { [] } else { p.queue.places(t.key()) }
+        queued: if (p.tab is .Queue) || p.queue.keeps { [] } else { p.queue.places(t.key()) }
         queue_total: p.queue.items.len()
     })
     if p.is_playing(p.row_id(row)) {
@@ -526,6 +526,12 @@ priv fn selected_tracks(p: Player) -> Vec<fycore.Track> {
 
 /// What plays next: the queue first, then the playlist.
 priv fn decide(mut p: Player, forward: bool) -> Option<Place> {
+    if p.queue.keeps && !p.queue.items.is_empty() {
+        let random = p.random
+        let item = p.queue.next(forward, p.mode, mut random)
+        p.random = random
+        return .Some(.Queued { item: item? })
+    }
     if forward && !p.queue.items.is_empty() { return .Some(.Queued { item: p.queue.items[0].id }) }
     let at = p.list_at(p.active)?
     let random = p.random
@@ -549,7 +555,8 @@ priv fn still_fits(p: Player) -> bool {
     let .Some(next) = p.upcoming else { return false }
     match next.place {
         .Entry { list, .. } => list == p.active && p.queue.items.is_empty() && !(track_at(p, next.place) is .None)
-        .Queued { .. } | .Station { .. } => false
+        .Queued { .. } => p.queue.keeps && !(track_at(p, next.place) is .None)
+        .Station { .. } => false
     }
 }
 
@@ -577,7 +584,11 @@ priv fn begin(mut p: Player, move play: Play) {
             if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) }
         }
         .Queued { item } => {
-            p.queue.remove([item])
+            if p.queue.keeps {
+                p.queue.current = .Some(item)
+                // Its playlist knows too, for when that's what plays again.
+                if p.list_at(p.active) is .Some(at) { for e in p.lists[at].entries { if e.track.key() == play.track.key() { p.lists[at].current = .Some(e.id); break } } }
+            } else { p.queue.remove([item]) }
             p.unsaved = true
             if p.tab is .Queue { refresh(mut p) }
         }
@@ -595,7 +606,51 @@ priv fn begin(mut p: Player, move play: Play) {
     p.seeking = .None
 }
 
-priv fn start(mut p: Player, place: Place, mut out: Vec<fyaudio.Command>) {
+/// Where a track is once its playlist has been put in the queue, if that's what plays.
+priv fn through_queue(mut p: Player, place: Place) -> Place {
+    if !p.queue.keeps { return place }
+    let .Entry { list, entry } = place else { return place }
+    let .Some(at) = p.list_at(list) else { return place }
+    let .Some(row) = p.lists[at].index_of(entry) else { return place }
+    let tracks = [e.track.clone() for e in p.lists[at].entries]
+    p.active = list
+    p.unsaved = true
+    let item = p.queue.fill(tracks, row)
+    if p.tab is .Queue {
+        p.selected = Set.new()
+        refresh(mut p)
+    }
+    .Queued { item }
+}
+
+/// Has the queue be what plays, or only what comes in between.
+pub fn Player.use_queue(mut p: Player, on: bool, mut out: Vec<fyaudio.Command>) {
+    p.queue.set_keeps(on)
+    if on {
+        let place: Option<Place> = if p.playing is .Some(play) { .Some(play.place) } else { .None }
+        if place is .Some(old) {
+            let new = through_queue(mut p, old)
+            if new is .Queued { item } {
+                p.queue.current = .Some(item)
+                if move std.mem.take(mut p.playing) is .Some(play) {
+                    play.place = new
+                    p.playing = .Some(move play)
+                }
+            }
+        }
+    }
+    p.unsaved = true
+    p.upcoming = .None
+    p.stale = true
+    refresh(mut p)
+    if !(p.playing is .None) {
+        out.push(.ClearQueue)
+        prepare_next(mut p, mut out)
+    }
+}
+
+priv fn start(mut p: Player, chosen: Place, mut out: Vec<fyaudio.Command>) {
+    let place = through_queue(mut p, chosen)
     if move new_play(mut p, place) is .Some(play) {
         out.push(.Load { path: play.track.path.clone(), part: part_of(play.track), serial: play.serial, gain: play.gain })
         p.upcoming = .None
@@ -643,7 +698,7 @@ priv fn skip(mut p: Player, forward: bool, mut out: Vec<fyaudio.Command>) {
         let _ = go_next(mut p, mut out)
     } else if decide(mut p, false) is .Some(place) {
         start(mut p, place, mut out)
-    } else if current is .Entry { .. } {
+    } else if (current is .Entry { .. }) || (p.queue.keeps && (current is .Queued { .. })) {
         start(mut p, current, mut out)
     }
     if again {
@@ -675,7 +730,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
         match next.place {
             .Entry { list, entry } => { if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) } }
             .Queued { item } => {
-                p.queue.remove([item])
+                if p.queue.keeps { p.queue.current = .Some(item) } else { p.queue.remove([item]) }
                 refresh(mut p)
             }
             .Station { .. } => {}

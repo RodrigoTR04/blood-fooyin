@@ -5,6 +5,7 @@ pub enum SettingMsg {
     Open
     Close
     StopAfter
+    UseQueue
     Rewind
     Resume
     StayAwake
@@ -63,10 +64,12 @@ pub fn Player.resumption(p: Player) -> Option<Resumption> {
 pub fn Player.go_on(mut p: Player, r: Resumption, mut out: Vec<fyaudio.Command>) {
     if r.list >= p.lists.len() || !(p.playing is .None) { return }
     let list = p.lists[r.list].id
-    let entry: Option<u64> = .None
-    for e in p.lists[r.list].entries { if entry is .None && e.track.key() == r.key { entry = .Some(e.id) } }
-    let .Some(id) = entry else { return }
-    start(mut p, .Entry { list, entry: id }, mut out)
+    let place: Option<Place> = .None
+    if p.queue.keeps { for q in p.queue.items { if place is .None && q.track.key() == r.key { place = .Some(.Queued { item: q.id }) } } }
+    if place is .None { for e in p.lists[r.list].entries { if place is .None && e.track.key() == r.key { place = .Some(.Entry { list, entry: e.id }) } } }
+    p.active = list
+    let .Some(to) = place else { return }
+    start(mut p, to, mut out)
     if p.playing is .None { return }
     // The engine does all of these before it plays anything.
     if r.position_ms > 0 {
@@ -92,6 +95,7 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
             p.stop_after = !p.stop_after
             prepare_next(mut p, mut out)
         }
+        .UseQueue => p.use_queue(!p.queue.keeps, mut out)
         .Rewind => { p.rewind = !p.rewind }
         .Resume => { p.resume = !p.resume }
         .StayAwake => { p.stay_awake = !p.stay_awake }
@@ -114,6 +118,7 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
 priv fn choices(p: Player) -> Vec<Choice> {
     [
         Choice { key: "stop-after", title: "Stop after each track", about: "Playback waits at the end of a track. Play goes on with the next one.", on: p.stop_after, msg: .Setting(.StopAfter) }
+        Choice { key: "queue", title: "Play from the queue", about: "Playing something puts its whole list in the queue, where tracks stay after they've played. Otherwise the queue only comes in between.", on: p.queue.keeps, msg: .Setting(.UseQueue) }
         Choice { key: "rewind", title: "Previous starts a track again", about: "Once more than five seconds of it have played.", on: p.rewind, msg: .Setting(.Rewind) }
         Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
         Choice { key: "awake", title: "Keep the computer awake", about: "It doesn't go to sleep by itself while music plays. The screen still can.", on: p.stay_awake, msg: .Setting(.StayAwake) }
