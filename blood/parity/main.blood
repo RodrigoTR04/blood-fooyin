@@ -605,6 +605,40 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         std.sys.Stdio.write_out(out)?
         return 0
     }
+    if args[0] == "share" {
+        // As parity/cpp/share.cpp, for each line of FILE.
+        let said = ""
+        for line in std.sys.Fs.read_text(args[1])?.split("\n") {
+            if line.is_empty() { continue }
+            let n = [fycore.leading_number(x).to_i64() for x in line.split(" ")]
+            let items: Vec<fycore.share.Item> = []
+            let at: u64 = 5
+            while at + 3 < n.len() {
+                items.push(fycore.share.Item { size: n[at], locked: n[at + 1] == 1, min: n[at + 2], max: n[at + 3] })
+                at += 4
+            }
+            // What's locked keeps what it had in the first room.
+            let first = [fycore.share.Item { locked: false, ..x } for x in items]
+            let a = fycore.share.shares(first, n[0], n[1])
+            for i in 0..items.len() { if items[i].locked { items[i].size = a[i].size } }
+            let b = fycore.share.shares(items, n[0], n[2])
+            let c = if n[3] > 0 { fycore.share.drag(items, b, n[0], n[2], n[3].to_u64(), n[4]) } else { [s.size for s in b] }
+            for all in [a, b] { said.push("${std.text.join(["${s.at},${s.size}" for s in all], " ")} \t") }
+            said.push("${std.text.join(["$s" for s in c], " ")}\n")
+        }
+        std.sys.Stdio.write_out(said)?
+        return 0
+    }
+    if args[0] == "layout" {
+        // Reads layout files and writes each of them again.
+        for i in 1..args.len() {
+            match fycore.layout.read_layout(std.sys.Fs.read_text(args[i])?) {
+                .Ok(l) => std.sys.Stdio.write_out("${l.text()}\n")?
+                .Err(why) => std.sys.Stdio.write_out("refused\t$why\n")?
+            }
+        }
+        return 0
+    }
     if args[0] == "theme" {
         // As parity/cpp/theme.cpp, with the colours that are used here. `theme-out` writes each of them again.
         for i in 1..args.len() {

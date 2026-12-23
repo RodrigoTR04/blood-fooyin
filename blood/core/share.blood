@@ -1,0 +1,208 @@
+/// Sharing out the room between things that are next to each other, where the edges between them can be dragged. It gives
+/// the same whole numbers as the C++ version's splitter, so a layout looks the same in both.
+namespace fycore.share
+
+/// Something that gets a part of the room.
+@derive(Copy, Eq)
+pub struct Item {
+    /// How large it was last. Things that aren't locked get room in proportion to it.
+    pub size: i64
+    /// Whether it keeps its size when there's more or less room.
+    pub locked: bool = false
+    pub min: i64 = 0
+    pub max: i64 = MOST
+}
+
+pub const MOST: i64 = 16_777_215
+
+/// Where something is, and how large.
+@derive(Copy, Eq, Show)
+pub struct Span {
+    pub at: i64
+    pub size: i64
+}
+
+/// An item or an edge while the room is shared out.
+@derive(Copy)
+priv struct Piece {
+    stretch: i64 = 0
+    min: i64 = 0
+    max: i64 = MOST
+    expands: bool = false
+    empty: bool = true
+    done: bool = false
+    size: i64 = 0
+}
+
+/// Sizes are worked out in 256ths, and what's lost by rounding one goes to the next.
+priv const FINE: i64 = 256
+priv fn rounded(n: i64) -> i64 { if n % FINE < FINE / 2 { n / FINE } else { n / FINE + 1 } }
+
+priv fn bound(low: i64, n: i64, high: i64) -> i64 { std.num.max(low, std.num.min(high, n)) }
+
+/// There's less room than everything needs, so the largest are cut off.
+priv fn cut(mut all: Vec<Piece>, room: i64) {
+    let least = [p.min for p in all]
+    least.sort()
+    let count = all.len().to_i64()
+    let sum: i64 = 0
+    let at: i64 = 0
+    let used: i64 = 0
+    let now: i64 = 0
+    while at < count && used < room {
+        now = least[at.to_u64()]
+        used = sum + now * (count - at)
+        sum += now
+        at += 1
+    }
+    at -= 1
+    let some = count - at
+    let over = used - room
+    let most = now - over / some
+    let rest: i64 = 0
+    for i in 0..all.len() {
+        let limit = most
+        rest += over % some
+        if rest >= some {
+            limit -= 1
+            rest -= some
+        }
+        all[i].size = std.num.min(all[i].min, limit)
+    }
+}
+
+/// Gives everything its part of the room, in proportion to `stretch`. The result is what nobody could take.
+priv fn stretch(mut all: Vec<Piece>, room: i64) -> i64 {
+    let left = room
+    let count = all.len().to_i64()
+    let total: i64 = 0
+    let expanding: i64 = 0
+    let still = true
+    for p in all {
+        total += p.stretch
+        if p.expands { expanding += 1 }
+        still = still && p.empty && !p.expands && p.stretch <= 0
+    }
+    // Those that can't get any larger come first.
+    for i in 0..all.len() {
+        let p = all[i]
+        if p.max <= p.min || (!still && p.empty && !p.expands && p.stretch == 0) {
+            all[i].size = p.min
+            all[i].done = true
+            left -= p.min
+            total -= p.stretch
+            if p.expands { expanding -= 1 }
+            count -= 1
+        }
+    }
+    while count > 0 {
+        let surplus: i64 = 0
+        let deficit: i64 = 0
+        let fine = left * FINE
+        let given: i64 = 0
+        for i in 0..all.len() {
+            let p = all[i]
+            if p.done { continue }
+            if total > 0 { given += fine * p.stretch / total } else if expanding > 0 { given += (if p.expands { fine } else { 0 }) / expanding } else { given += fine / count }
+            let size = rounded(given)
+            all[i].size = size
+            given -= size * FINE
+            if size < p.min { deficit += p.min - size } else if size > p.max { surplus += size - p.max }
+        }
+        // If more is missing than is left over, those with too little get what they need, or else the others lose some.
+        if deficit > 0 && surplus <= deficit {
+            for i in 0..all.len() {
+                let p = all[i]
+                if p.done || p.size >= p.min { continue }
+                all[i].size = p.min
+                all[i].done = true
+                left -= p.min
+                total -= p.stretch
+                if p.expands { expanding -= 1 }
+                count -= 1
+            }
+        }
+        if surplus > 0 && surplus >= deficit {
+            for i in 0..all.len() {
+                let p = all[i]
+                if p.done || p.size <= p.max { continue }
+                all[i].size = p.max
+                all[i].done = true
+                left -= p.max
+                total -= p.stretch
+                if p.expands { expanding -= 1 }
+                count -= 1
+            }
+        }
+        if surplus == deficit { break }
+    }
+    if count == 0 { left } else { 0 }
+}
+
+/// How `room` is shared out between `items`, with `gap` between them.
+pub fn shares(items: Vec<Item>, gap: i64, room: i64) -> Vec<Span> {
+    if items.is_empty() { return [] }
+    let all: Vec<Piece> = []
+    for i in 0..items.len() {
+        all.push(if i == 0 { Piece { max: 0 } } else { Piece { min: gap, max: gap, empty: false } })
+        let x = items[i]
+        if x.locked {
+            let size = bound(x.min, x.size, x.max)
+            all.push(Piece { min: size, max: size, empty: false })
+        } else {
+            all.push(Piece { stretch: x.size, min: x.min, max: x.max, expands: true, empty: false })
+        }
+    }
+    let least: i64 = 0
+    for p in all { least += p.min }
+    let rest: i64 = 0
+    if room < least { cut(mut all, std.num.max(room, 0)) } else { rest = stretch(mut all, room) }
+    // That goes between everything, and to both ends.
+    let extra = rest / all.len().to_i64()
+    let at = extra
+    let out: Vec<Span> = []
+    for i in 0..all.len() {
+        if i % 2 == 1 { out.push(Span { at, size: all[i].size }) }
+        at += all[i].size
+        if !all[i].empty { at += extra }
+    }
+    out
+}
+
+/// How large everything is after the edge before item `edge` is dragged to `to`, when it's all at `now`. What's locked only
+/// changes if it's right next to the edge.
+pub fn drag(items: Vec<Item>, now: Vec<Span>, gap: i64, room: i64, edge: u64, to: i64) -> Vec<i64> {
+    let out = [s.size for s in now]
+    if edge == 0 || edge >= items.len() || now.len() != items.len() { return out }
+    let before: (i64, i64) = (0, 0)
+    let after: (i64, i64) = (0, 0)
+    for i in 0..items.len() {
+        let x = items[i]
+        let own = if i > 0 { gap } else { 0 }
+        let kept = bound(x.min, now[i].size, x.max)
+        let some = if x.locked && i != edge && i + 1 != edge { (own + kept, own + kept) } else { (own + x.min, own + x.max) }
+        if i < edge { before = (before.0 + some.0, before.1 + some.1) } else { after = (after.0 + some.0, after.1 + some.1) }
+    }
+    // Nothing can give way when there's less room than everything needs.
+    if before.0 + after.0 > room { return out }
+    let low = std.num.max(before.0, room - after.1)
+    let high = std.num.min(before.1, room - after.0)
+    let place = if to >= low { std.num.min(to, high) } else { low }
+    // From the edge to the end, and then back to the start. Only what's reached first gives or takes room, until it can't.
+    let at = place
+    for i in edge..items.len() {
+        let x = items[i]
+        let size = bound(x.min, if x.locked && i != edge { now[i].size } else { now[i].at + now[i].size - at - gap }, x.max)
+        out[i] = size
+        at += gap + size
+    }
+    at = place
+    for n in 0..edge {
+        let i = edge - 1 - n
+        let x = items[i]
+        let size = bound(x.min, if x.locked && i + 1 != edge { now[i].size } else { at - now[i].at }, x.max)
+        out[i] = size
+        at -= size + if i > 0 { gap } else { 0 }
+    }
+    out
+}

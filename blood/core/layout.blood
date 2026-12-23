@@ -1,0 +1,508 @@
+/// How the window is divided: parts next to each other, below each other or behind tabs. It reads and writes the C++
+/// version's layout files.
+namespace fycore.layout
+
+pub const ROWS: str = "SplitterVertical"
+pub const COLUMNS: str = "SplitterHorizontal"
+pub const TABS: str = "TabStack"
+/// Tabs for the playlists, with whatever shows the one that's open below them.
+pub const LISTS: str = "PlaylistTabs"
+/// A place for a part that hasn't been chosen yet.
+pub const NOTHING: str = "Dummy"
+
+/// Between things next to each other. It's also where they're dragged.
+pub const GAP: i64 = 8
+/// How high a row of tabs is.
+pub const TABS_HEIGHT: i64 = 32
+/// What something gets that has no size yet.
+priv const FIRST_SIZE: i64 = 200
+
+/// A part, or something with others in it.
+pub struct Node {
+    /// What it is, by the C++ version's name for it.
+    pub widget: str = NOTHING
+    /// Where the things in it are among the layout's nodes.
+    pub children: Vec<u64> = []
+    /// How wide or high it is in what it's in, and whether it stays that way when the window changes.
+    pub size: i64 = FIRST_SIZE
+    pub locked: bool = false
+    /// Its other settings, as JSON. Those that aren't known here are kept for the C++ version.
+    pub config: Vec<(str, str)> = []
+    /// What its tab is called, if it's behind one.
+    pub title: str = ""
+    /// Which tab is open.
+    pub open: u64 = 0
+}
+
+pub fn Node.is_split(n: Node) -> bool { n.widget == ROWS || n.widget == COLUMNS }
+/// Whether others go in it.
+pub fn Node.holds(n: Node) -> bool { n.is_split() || n.widget == TABS || n.widget == LISTS }
+
+pub struct Layout {
+    pub name: str = ""
+    pub nodes: Vec<Node> = [Node {}]
+    pub root: u64 = 0
+    /// What else a file says, such as the size of the window.
+    pub rest: Vec<(str, str)> = []
+}
+
+/// A setting of a part as text, or nothing if it's not there or no text.
+pub fn Node.text_of(n: Node, name: str) -> str {
+    for c in n.config { if c.0 == name { return (try std.json.decode<str>(c.1)).ok() ?? "" } }
+    ""
+}
+pub fn Node.set_text(mut n: Node, name: str, value: str) {
+    let text = std.json.encode(value)
+    for i in 0..n.config.len() {
+        if n.config[i].0 == name {
+            n.config[i] = (name, text)
+            return
+        }
+    }
+    n.config.push((name, text))
+}
+
+// Files.
+
+priv const TITLES_APART: str = "\u{1f}"
+
+priv fn bytes_as_number(b: Vec<u8>, at: u64) -> i64 {
+    let n: u32 = 0
+    for i in at..at + 4 { n = n << 8 | b[i].to_u32() }
+    if n >= 0x8000_0000 { n.to_i64() - 0x1_0000_0000 } else { n.to_i64() }
+}
+
+/// The sizes in a splitter's state, which is Qt's for its own: a mark, a version, how many there are, and then each.
+pub fn read_sizes(state: str) -> Vec<i64> {
+    let b = fycore.inflate.from_base64(state)
+    if b.len() < 12 || bytes_as_number(b, 0) != 0xff { return [] }
+    let count = bytes_as_number(b, 8)
+    if count < 0 || count > 1000 || b.len() < 12 + count.to_u64() * 4 { return [] }
+    [bytes_as_number(b, 12 + i * 4) for i in 0..count.to_u64()]
+}
+
+priv const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+priv fn to_base64(b: Vec<u8>) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < b.len() {
+        let n: u32 = 0
+        for i in 0..3 { n = n << 8 | if at + i < b.len() { b[at + i].to_u32() } else { 0 } }
+        for i in 0..4 {
+            if at + i > b.len() { out.push("=") } else {
+                let letter = (n >> (18 - 6 * i.to_u32()) & 63).to_u64()
+                out.push(LETTERS[letter..letter + 1])
+            }
+        }
+        at += 3
+    }
+    out
+}
+
+pub fn sizes_text(sizes: Vec<i64>, columns: bool) -> str {
+    let out: Vec<u8> = []
+    let numbers: Vec<i64> = [0xff, 1, sizes.len().to_i64()]
+    for s in sizes { numbers.push(s) }
+    for n in numbers { for i in 0u32..4u32 { out.push((n >> (24 - 8 * i).to_i64() & 0xff).to_u8()) } }
+    // That they can be made to disappear, the usual handles, that they move at once, and which way they go.
+    for x in [0u8, 255u8, 255u8, 255u8, 255u8, 1u8, 0u8, 0u8, 0u8, if columns { 1u8 } else { 2u8 }, 0u8] { out.push(x) }
+    to_base64(out)
+}
+
+priv const MOST_NODES: u64 = 500
+priv const DEEPEST: u64 = 60
+
+/// Puts what an entry of `Widgets` is about in the layout, and gives where it is.
+priv fn read_node(mut l: Layout, v: std.json.Value, depth: u64) -> Option<u64> {
+    let .Object { keys, values } = v else { return .None }
+    if keys.len() == 0 || depth > DEEPEST || l.nodes.len() >= MOST_NODES { return .None }
+    let node = Node { widget: keys[0].clone() }
+    let at = l.nodes.len()
+    l.nodes.push(node.clone())
+    let locks: Vec<bool> = []
+    let state = ""
+    if values[0] is .Object { keys: names, values: settings } {
+        for i in 0..names.len() {
+            let name = names[i].clone()
+            if name == "Widgets" && node.holds() {
+                let .List { items } = settings[i] else { continue }
+                for k in 0..items.len() { let x = items[k];  if read_node(mut l, x, depth + 1) is .Some(child) { node.children.push(child) } }
+            } else if name == "Locked" && node.is_split() {
+                let .List { items } = settings[i] else { continue }
+                for k in 0..items.len() { let x = items[k];  locks.push(if x is .Bool { value } { value } else { false }) }
+            } else if name == "State" && node.holds() {
+                if settings[i] is .Str { value } { state = value.clone() }
+            } else {
+                node.config.push((name, std.json.encode(settings[i])))
+            }
+        }
+    }
+    if node.is_split() {
+        let sizes = read_sizes(state)
+        for i in 0..node.children.len() {
+            let child = node.children[i]
+            if i < sizes.len() { l.nodes[child].size = std.num.max(sizes[i], 0) }
+            // Something has to give way when the window changes.
+            let others = [n for n in 0..node.children.len() if n != i && !l.nodes[node.children[n]].locked]
+            if i < locks.len() { l.nodes[child].locked = locks[i] && !others.is_empty() }
+        }
+    }
+    if node.widget == TABS {
+        let titles = state.split(TITLES_APART)
+        for i in 0..node.children.len() { if i < titles.len() { l.nodes[node.children[i]].title = titles[i].clone() } }
+        for c in node.config { if c.0 == "LastTab" { node.open = fycore.leading_number(c.1) } }
+        node.config.retain({ c => c.0 != "LastTab" })
+        if node.open >= node.children.len() { node.open = 0 }
+    }
+    l.nodes[at] = node
+    .Some(at)
+}
+
+/// Reads a layout file, or says why it isn't one.
+pub fn read_layout(text: str) -> Result<Layout, str> {
+    let Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return .Err("it isn't JSON") }
+    let .Object { keys, values } = v else { return .Err("it isn't a layout") }
+    let l = Layout { nodes: [] }
+    let tops: Vec<u64> = []
+    for i in 0..keys.len() {
+        if keys[i] == "Name" {
+            if values[i] is .Str { value } { l.name = value.clone() }
+        } else if keys[i] == "Widgets" {
+            if values[i] is .List { items } { for k in 0..items.len() { let x = items[k];  if read_node(mut l, x, 0) is .Some(at) { tops.push(at) } } }
+        } else {
+            l.rest.push((keys[i].clone(), std.json.encode(values[i])))
+        }
+    }
+    if fycore.text.trimmed(l.name).is_empty() { return .Err("it has no name") }
+    if tops.is_empty() { return .Err("there's nothing in it") }
+    l.root = tops[0]
+    if tops.len() > 1 {
+        l.root = l.nodes.len()
+        l.nodes.push(Node { widget: ROWS, children: tops })
+    }
+    .Ok(l)
+}
+
+priv fn node_text(l: Layout, at: u64) -> str {
+    let n = l.nodes[at]
+    let parts = ["${std.json.encode(c.0)}:${c.1}" for c in n.config]
+    if n.holds() {
+        if n.is_split() {
+            let all = [l.nodes[c].locked for c in n.children]
+            if all.contains(true) { parts.push("\"Locked\":[${std.text.join([if x { "true" } else { "false" } for x in all], ",")}]") }
+            parts.push("\"State\":\"${sizes_text([l.nodes[c].size for c in n.children], n.widget == COLUMNS)}\"")
+        } else if n.widget == TABS {
+            if n.open > 0 { parts.push("\"LastTab\":${n.open}") }
+            parts.push("\"State\":${std.json.encode(std.text.join([l.nodes[c].title.clone() for c in n.children], TITLES_APART))}")
+        }
+        parts.push("\"Widgets\":[${std.text.join([node_text(l, c) for c in n.children], ",")}]")
+    }
+    "{${std.json.encode(n.widget)}:{${std.text.join(parts, ",")}}}"
+}
+
+/// The layout as a file, on one line.
+pub fn Layout.text(l: Layout) -> str {
+    let parts: Vec<str> = ["\"Name\":${std.json.encode(l.name)}"]
+    for r in l.rest { parts.push("${std.json.encode(r.0)}:${r.1}") }
+    parts.push("\"Widgets\":[${node_text(l, l.root)}]")
+    "{${std.text.join(parts, ",")}}"
+}
+
+// Where everything goes.
+
+/// How small and large something can be.
+@derive(Copy, Eq)
+pub struct Limits {
+    pub min_w: i64 = 40
+    pub max_w: i64 = fycore.share.MOST
+    pub min_h: i64 = 24
+    pub max_h: i64 = fycore.share.MOST
+}
+
+/// Where something is in the window. What's behind another tab isn't shown.
+@derive(Copy, Eq, Show)
+pub struct Place {
+    pub x: i64 = 0
+    pub y: i64 = 0
+    pub w: i64 = 0
+    pub h: i64 = 0
+    pub shown: bool = false
+}
+
+/// Fills in the limits of what holds others from theirs.
+priv fn limit(l: Layout, at: u64, mut all: Vec<Limits>) {
+    let n = l.nodes[at]
+    if !n.holds() { return }
+    if n.children.is_empty() {
+        all[at] = Limits {}
+        return
+    }
+    let columns = n.widget == COLUMNS
+    let gaps = GAP * (n.children.len().to_i64() - 1)
+    let out = Limits { min_w: 0, max_w: 0, min_h: 0, max_h: 0 }
+    for c in n.children {
+        limit(l, c, mut all)
+        let x = all[c]
+        if columns { out.min_w += x.min_w } else { out.min_w = std.num.max(out.min_w, x.min_w) }
+        if columns { out.max_w += x.max_w } else { out.max_w = std.num.max(out.max_w, x.max_w) }
+        if n.widget == ROWS { out.min_h += x.min_h } else { out.min_h = std.num.max(out.min_h, x.min_h) }
+        if n.widget == ROWS { out.max_h += x.max_h } else { out.max_h = std.num.max(out.max_h, x.max_h) }
+    }
+    if columns {
+        out.min_w += gaps
+        out.max_w += gaps
+    } else if n.widget == ROWS {
+        out.min_h += gaps
+        out.max_h += gaps
+    } else {
+        out.min_h += TABS_HEIGHT
+        out.max_h += TABS_HEIGHT
+    }
+    out.max_w = std.num.min(out.max_w, fycore.share.MOST)
+    out.max_h = std.num.min(out.max_h, fycore.share.MOST)
+    all[at] = out
+}
+
+/// What a split shares its room between.
+priv fn items_of(l: Layout, at: u64, limits: Vec<Limits>) -> Vec<fycore.share.Item> {
+    let n = l.nodes[at]
+    let columns = n.widget == COLUMNS
+    [fycore.share.Item {
+        size: l.nodes[c].size
+        locked: l.nodes[c].locked
+        min: if columns { limits[c].min_w } else { limits[c].min_h }
+        max: if columns { limits[c].max_w } else { limits[c].max_h }
+    } for c in n.children]
+}
+
+priv fn put(l: Layout, at: u64, room: Place, limits: Vec<Limits>, mut out: Vec<Place>) {
+    out[at] = room
+    let n = l.nodes[at]
+    if n.is_split() {
+        let columns = n.widget == COLUMNS
+        let spans = fycore.share.shares(items_of(l, at, limits), GAP, if columns { room.w } else { room.h })
+        for i in 0..spans.len() {
+            let s = spans[i]
+            put(l, n.children[i], if columns { Place { x: room.x + s.at, w: s.size, ..room } } else { Place { y: room.y + s.at, h: s.size, ..room } }, limits, mut out)
+        }
+    } else if n.holds() {
+        for i in 0..n.children.len() {
+            put(l, n.children[i], Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), shown: room.shown && (n.widget == LISTS || i == n.open), ..room }, limits, mut out)
+        }
+    }
+}
+
+/// Where each of the layout's nodes is in a window of this size. `limits` are those of each node, but only what holds
+/// no others needs to have any.
+pub fn Layout.places(l: Layout, limits: Vec<Limits>, width: i64, height: i64) -> Vec<Place> {
+    let all = limits.clone()
+    limit(l, l.root, mut all)
+    let out = [Place {} for _ in l.nodes]
+    put(l, l.root, Place { w: width, h: height, shown: true }, all, mut out)
+    out
+}
+
+/// Drags the edge before child `edge` of a split to `to`, from its left or upper side.
+pub fn Layout.drag(mut l: Layout, at: u64, edge: u64, to: i64, limits: Vec<Limits>, places: Vec<Place>) {
+    if at >= l.nodes.len() || at >= places.len() || !l.nodes[at].is_split() { return }
+    let all = limits.clone()
+    limit(l, l.root, mut all)
+    let columns = l.nodes[at].widget == COLUMNS
+    let children = l.nodes[at].children.clone()
+    let now = [if columns { fycore.share.Span { at: places[c].x - places[at].x, size: places[c].w } } else { fycore.share.Span { at: places[c].y - places[at].y, size: places[c].h } } for c in children]
+    let sizes = fycore.share.drag(items_of(l, at, all), now, GAP, if columns { places[at].w } else { places[at].h }, edge, to)
+    for i in 0..children.len() { l.nodes[children[i]].size = sizes[i] }
+}
+
+// Changing it.
+
+/// What a node is in, and where in that.
+pub fn Layout.parent(l: Layout, at: u64) -> Option<(u64, u64)> {
+    for i in 0..l.nodes.len() {
+        for n in 0..l.nodes[i].children.len() { if l.nodes[i].children[n] == at { return .Some((i, n)) } }
+    }
+    .None
+}
+
+/// Everything that's in the layout, from the start to the end.
+pub fn Layout.all(l: Layout) -> Vec<u64> {
+    let out: Vec<u64> = [l.root]
+    let i: u64 = 0
+    // Those in something come right after it.
+    while i < out.len() {
+        let some = l.nodes[out[i]].children.clone()
+        for n in 0..some.len() { out.insert(i + 1 + n, some[n]) }
+        i += 1
+    }
+    out
+}
+
+/// Leaves out what was removed, and gives where `at` is then.
+priv fn tidy(mut l: Layout, at: u64) -> u64 {
+    let all = l.all()
+    let new: Map<u64, u64> = Map.new()
+    for i in 0..all.len() { new.insert(all[i], i) }
+    let nodes: Vec<Node> = []
+    for i in all {
+        let n = l.nodes[i].clone()
+        n.children = [new.lookup(c) ?? 0 for c in n.children]
+        nodes.push(n)
+    }
+    l.nodes = nodes
+    l.root = 0
+    new.lookup(at) ?? 0
+}
+
+/// Puts `new` where `at` is, with its size and tab.
+priv fn put_in_place(mut l: Layout, at: u64, new: u64) {
+    let old = l.nodes[at].clone()
+    l.nodes[new].size = old.size
+    l.nodes[new].locked = old.locked
+    l.nodes[new].title = old.title.clone()
+    if l.parent(at) is .Some(p) { l.nodes[p.0].children[p.1] = new } else { l.root = new }
+}
+
+/// Something has to give way when the window changes, so not everything next to each other is locked.
+priv fn unlock_one(mut l: Layout, at: u64) {
+    let children = l.nodes[at].children.clone()
+    if !l.nodes[at].is_split() || children.is_empty() { return }
+    for c in children { if !l.nodes[c].locked { return } }
+    let largest = children[0]
+    for c in children { if l.nodes[c].size > l.nodes[largest].size { largest = c } }
+    l.nodes[largest].locked = false
+}
+
+/// Puts a part next to `at`: to its right or below it, or with `before` to its left or above it. Gives where it is then.
+pub fn Layout.insert(mut l: Layout, at: u64, widget: str, columns: bool, before: bool) -> u64 {
+    let kind = if columns { COLUMNS } else { ROWS }
+    let new = l.nodes.len()
+    l.nodes.push(Node { widget })
+    if l.parent(at) is .Some(p) {
+        if l.nodes[p.0].widget == kind {
+            // They share the room it had.
+            if !l.nodes[at].locked {
+                let half = std.num.max(l.nodes[at].size / 2, 1)
+                l.nodes[at].size = half
+                l.nodes[new].size = half
+            }
+            l.nodes[p.0].children.insert(if before { p.1 } else { p.1 + 1 }, new)
+            return tidy(mut l, new)
+        }
+    }
+    let split = l.nodes.len()
+    l.nodes.push(Node { widget: kind })
+    put_in_place(mut l, at, split)
+    l.nodes[split].children = if before { [new, at] } else { [at, new] }
+    l.nodes[at].size = FIRST_SIZE
+    l.nodes[at].locked = false
+    l.nodes[at].title = ""
+    tidy(mut l, new)
+}
+
+/// Puts a part behind a tab next to `at`'s, and opens it. If `at` isn't behind a tab yet, it is then.
+pub fn Layout.add_tab(mut l: Layout, at: u64, widget: str, title: str, own_title: str) -> u64 {
+    let new = l.nodes.len()
+    l.nodes.push(Node { widget, title })
+    if l.parent(at) is .Some(p) {
+        if l.nodes[p.0].widget == TABS {
+            l.nodes[p.0].children.insert(p.1 + 1, new)
+            l.nodes[p.0].open = p.1 + 1
+            return tidy(mut l, new)
+        }
+    }
+    let tabs = l.nodes.len()
+    l.nodes.push(Node { widget: TABS })
+    put_in_place(mut l, at, tabs)
+    l.nodes[tabs].children = [at, new]
+    l.nodes[tabs].open = 1
+    l.nodes[at].title = own_title
+    tidy(mut l, new)
+}
+
+/// Has another part where `at` is.
+pub fn Layout.replace(mut l: Layout, at: u64, widget: str) {
+    if l.nodes[at].widget == widget { return }
+    l.nodes[at].widget = widget
+    l.nodes[at].config = []
+    l.nodes[at].children = []
+    if l.nodes[at].widget == LISTS {
+        l.nodes[at].children = [l.nodes.len()]
+        l.nodes.push(Node { widget: "Playlist" })
+    }
+    let _ = tidy(mut l, at)
+}
+
+/// Removes something with all that's in it. What's left alone takes the place of what it was in. Gives what's near it.
+pub fn Layout.remove(mut l: Layout, at: u64) -> u64 {
+    let Some(p) = l.parent(at) else {
+        l.nodes = [Node {}]
+        l.root = 0
+        return 0
+    }
+    let holder = p.0
+    let _ = (try l.nodes[holder].children.remove(p.1)).ok()
+    let left = l.nodes[holder].children.clone()
+    if left.is_empty() {
+        l.nodes[holder].widget = NOTHING
+        l.nodes[holder].config = []
+        return tidy(mut l, holder)
+    }
+    if left.len() == 1 && l.nodes[holder].widget != LISTS {
+        put_in_place(mut l, holder, left[0])
+        return tidy(mut l, left[0])
+    }
+    if l.nodes[holder].open >= left.len() || l.nodes[holder].open > p.1 { l.nodes[holder].open = std.num.max(l.nodes[holder].open, 1) - 1 }
+    unlock_one(mut l, holder)
+    tidy(mut l, left[std.num.min(p.1, left.len() - 1)])
+}
+
+/// Changes places with what comes before or after it in the same split or row of tabs.
+pub fn Layout.shift(mut l: Layout, at: u64, later: bool) -> u64 {
+    let Some(p) = l.parent(at) else { return at }
+    let count = l.nodes[p.0].children.len()
+    if (later && p.1 + 1 >= count) || (!later && p.1 == 0) { return at }
+    let to = if later { p.1 + 1 } else { p.1 - 1 }
+    l.nodes[p.0].children[p.1] = l.nodes[p.0].children[to]
+    l.nodes[p.0].children[to] = at
+    if l.nodes[p.0].open == p.1 { l.nodes[p.0].open = to } else if l.nodes[p.0].open == to { l.nodes[p.0].open = p.1 }
+    tidy(mut l, at)
+}
+
+/// Whether `at` is `other` or in it.
+pub fn Layout.is_in(l: Layout, at: u64, other: u64) -> bool {
+    let now = at
+    while true {
+        if now == other { return true }
+        if l.parent(now) is .Some(p) { now = p.0 } else { return false }
+    }
+    false
+}
+
+/// Has two parts change places. Each gets the size of the other's place. Gives where the first is then.
+pub fn Layout.swap(mut l: Layout, at: u64, other: u64) -> u64 {
+    if l.is_in(at, other) || l.is_in(other, at) { return at }
+    let (Some(a), Some(b)) = (l.parent(at), l.parent(other)) else { return at }
+    l.nodes[a.0].children[a.1] = other
+    l.nodes[b.0].children[b.1] = at
+    let (one, two) = (l.nodes[at].clone(), l.nodes[other].clone())
+    l.nodes[at].size = two.size
+    l.nodes[at].locked = two.locked
+    l.nodes[other].size = one.size
+    l.nodes[other].locked = one.locked
+    tidy(mut l, at)
+}
+
+/// Has it keep its size or not. Gives whether that's possible, since something next to it has to give way.
+pub fn Layout.lock(mut l: Layout, at: u64, locked: bool, places: Vec<Place>) -> bool {
+    let Some(p) = l.parent(at) else { return false }
+    if !l.nodes[p.0].is_split() { return false }
+    if locked {
+        let others = [c for c in l.nodes[p.0].children if c != at && !l.nodes[c].locked]
+        if others.is_empty() { return false }
+        // It keeps the size it has now, and not the one it once had in another window.
+        if at < places.len() { l.nodes[at].size = if l.nodes[p.0].widget == COLUMNS { places[at].w } else { places[at].h } }
+    }
+    l.nodes[at].locked = locked
+    true
+}
