@@ -37,6 +37,8 @@ pub enum Msg {
     PlayAt(u64)
     PlaySelected
     MoveCursor(i64)
+    /// Selects every row that's shown.
+    SelectAll
     Scroll(f32)
     NewPlaylist
     /// Adds the selected tracks to a playlist.
@@ -1313,12 +1315,14 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Devices(m) => p.update_devices(m, mut jobs)
         .ShowYear(year) => {
             p.year = year
+            p.devices_page.open = false
             p.report = .None
             p.outdated = true
         }
         .ShowDays(days) => {
             p.days = days
             p.year = 0
+            p.devices_page.open = false
             p.report = .None
             p.outdated = true
         }
@@ -1371,6 +1375,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if place_at(p, at) is .Some(place) { start(mut p, place, mut out) }
         }
         .PlaySelected => { let _ = play_selected(mut p, mut out) }
+        .SelectAll => {
+            p.selected = Set.new()
+            for row in p.shown { let _ = p.selected.insert(p.row_id(row)) }
+        }
         .MoveCursor(by) => {
             let last = p.shown.len().to_i64() - 1
             if last >= 0 {

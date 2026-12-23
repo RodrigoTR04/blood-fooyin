@@ -48,6 +48,18 @@ priv fn read_promise(path: str) -> Option<(str, u64)> needs { std.sys.Fs } {
     .None
 }
 
+/// Adds samples to a checksum, as files have them. Gives how many bytes that was, which are what's in `bytes` then.
+priv fn add_sound(md5: u64, mut bytes: Vec<u8>, samples: u64, size: u64, is_24: bool) -> u64 needs { Ffmpeg } {
+    let count = samples * size
+    if is_24 {
+        // They come out in the upper part of 32 bits, but files have just the three bytes.
+        count = samples * 3
+        for i in 0..samples { for k in 0..3 { bytes[i * 3 + k] = bytes[i * 4 + k + 1] } }
+    }
+    Ffmpeg.add_md5(md5, bytes.view_of()[0..count], count)
+    count
+}
+
 /// Decodes a file or part of it, stopping at anything that's wrong. Adds what's been heard to `heard`, in milliseconds.
 pub fn check_file(path: str, part: Part, heard: Atomic<u64>, stop: Atomic<bool>) -> FileCheck needs { Ffmpeg, Libarchive, Songs, std.Unsafe, std.sys.Fs } {
     let .Some(d) = move Decoder.open_strict(path, part.song) else { return FileCheck { problem: "it can't be decoded" } }
@@ -75,13 +87,7 @@ pub fn check_file(path: str, part: Part, heard: Atomic<u64>, stop: Atomic<bool>)
         if frames == 0 { break }
         at += frames
         r.frames += frames
-        let count = frames * size
-        if is_24 {
-            // They come out in the upper part of 32 bits, but files have just the three bytes.
-            count = frames * d.channels * 3
-            for i in 0..frames * d.channels { for k in 0..3 { bytes[i * 3 + k] = bytes[i * 4 + k + 1] } }
-        }
-        Ffmpeg.add_md5(md5, bytes.view_of()[0..count], count)
+        let count = add_sound(md5, mut bytes, frames * d.channels, sample_size(d.kind_out), is_24)
         crc = Ffmpeg.add_crc(table, crc, bytes.view_of()[0..count], count)
         left += frames * 1000
         let _ = heard.fetch_add(left / d.rate, .Relaxed)

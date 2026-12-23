@@ -56,8 +56,20 @@ priv fn cue_file(path: str) -> fycore.Track {
 priv fn gain_text(x: Option<f64>) -> str { if x is .Some(n) { std.text.fmt_f64_fixed(n, 3) } else { "-" } }
 
 priv fn cue_text(record: str) -> str {
-    if record.is_empty() { return "" }
     let text = record[1..].clone()
+    if record.starts_with("W") {
+        let parts = text.split("\u{1f}")
+        let tracks: Vec<fycore.Track> = []
+        let starts: Vec<u64> = []
+        for i in 3..parts.len() {
+            let a = parts[i].split("\u{1c}")
+            starts.push((fycore.number.to_double(a[0]) ?? 0.0).to_u64())
+            tracks.push(fycore.Track { path: "/x.flac", title: a[1].clone(), artists: values_in(a[2]), album: a[3].clone(), album_artists: values_in(a[4]), genres: values_in(a[5]), date: a[6].clone(), disc_number: a[7].clone(), composers: values_in(a[8]) })
+        }
+        let made = fycore.cue.sheet_for(parts[0], tracks, starts, fycore.leading_number(parts[1]), parts[2] == "1")
+        return if made.0.is_empty() { "refused" } else { made.0.clone() }
+    }
+    if record.is_empty() { return "" }
     let between = "\u{1d}"
     if record.starts_with("E") {
         let parts = text.split("\u{1f}")
@@ -572,7 +584,14 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
                 let t = fyaudio.read_tags(a[0])
                 let s = fycore.GainSettings { apply: true, prevent_clipping: true, kind: if a[7] == "album" { .Album } else { .Track } }
                 let gain: Option<f64> = if a[7] == "none" { .None } else { .Some(s.factor(t.gains(), false)) }
-                let wrong = fyaudio.convert_file(a[0], fyaudio.Part {}, a[8], c, gain, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                let made = fyaudio.join_files([fyaudio.Piece { path: a[0].clone(), part: fyaudio.Part {}, gain }], a[8], c, true, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                let wrong = made.problem.clone()
+                // What's kept as it is has to be recognised as that.
+                if wrong.is_empty() && !made.md5.is_empty() {
+                    let now = fyaudio.check_file(a[8], fyaudio.Part {}, Atomic.new<u64>(0), Atomic.new<bool>(false))
+                    if now.md5 != made.md5 { wrong = "doesn't have the same sound: ${now.problem}" }
+                    std.sys.Stdio.eprintln("checked")
+                }
                 std.sys.Stdio.write_out(if wrong.is_empty() { "ok\n" } else { "$wrong\n" })?
             }
         }
@@ -658,3 +677,5 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
     std.sys.Stdio.write_out(out)?
     0
 }
+
+priv fn values_in(text: str) -> Vec<str> { if text.is_empty() { [] } else { text.split("\u{1d}") } }

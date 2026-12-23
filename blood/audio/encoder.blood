@@ -136,6 +136,8 @@ struct Encoder {
     rate_in: u64
     channels: u64
     format_out: i32 = 0
+    /// Whether samples are encoded as they come in.
+    same_kind: bool = false
     rate_out: u64 = 0
     /// How many samples the encoder takes at once, or 0 if any number will do.
     frame_size: u64 = 0
@@ -168,6 +170,8 @@ priv fn begin(mut e: Encoder, path: str, c: fycore.convert.Choice, source: Kind)
     let name = if f.codec == "pcm" { wav_codec(wanted ?? source) } else { f.codec.clone() }
     let .Some(best) = chosen(taken_by(name), source, wanted) else { return "this format can't have that many bits" }
     e.format_out = best.0
+    // FFmpeg reads WavPack files of 8 bits as 16.
+    e.same_kind = best.1 == source && (source.format != S_U8 || f.codec == "pcm")
     let rates = rates_of(name)
     e.rate_out = if rates.is_empty() || rates.contains(e.rate_in) { e.rate_in } else { rates[0] }
     provide { std.mem.Arena } {
@@ -323,50 +327,112 @@ priv fn end(mut e: Encoder) -> bool needs { Ffmpeg, std.Unsafe } {
 /// How many frames are converted at a time.
 priv const FRAMES_AT_ONCE: u64 = 16384
 
-/// Makes a file at `out` from part of the one at `path`. `gain` is what to multiply every sample by. `heard` goes up by
-/// the milliseconds that are done. Gives what went wrong, or nothing. Setting `stop` ends it with an error.
-pub fn convert_file(path: str, part: Part, out: str, c: fycore.convert.Choice, gain: Option<f64>, heard: Atomic<u64>, stop: Atomic<bool>) -> str needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    let .Some(d) = move Decoder.open_exact(path, part.song, !(gain is .None)) else { return "it can't be decoded" }
-    let at = frame_of(part.start, d.rate)
+/// Something to make a file from. `gain` is what to multiply every sample by.
+pub struct Piece {
+    pub path: str
+    pub part: Part
+    pub gain: Option<f64> = .None
+}
+
+pub struct Joined {
+    /// What went wrong, or empty.
+    pub problem: str = ""
+    /// Where each piece starts in the new file, in frames at `rate`.
+    pub starts: Vec<u64> = []
+    pub rate: u64 = 0
+    /// The checksum that the new file's sound should have, or empty if it can't be the same as before.
+    pub md5: str = ""
+}
+
+/// Encodes a piece that's been opened. Gives how many frames it had and what went wrong.
+priv fn copy_sound(mut e: Encoder, mut d: Decoder, p: Piece, md5: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> (u64, str) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let at = frame_of(p.part.start, d.rate)
     if at > 0 { at = d.seek(at) }
-    let last = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }
-    let source = Kind { format: d.kind_out, is_24: d.kind_out == S_32 && d.bits == 24 }
-    let e = Encoder { at: places(), format_in: d.kind_out, rate_in: d.rate, channels: d.channels }
-    let problem = begin(mut e, out, c, source)
+    let last = if p.part.end > p.part.start { frame_of(p.part.end, d.rate) } else { std.u64.MAX }
     let size = sample_size(d.kind_out) * d.channels
-    let bytes: Vec<u8> = [0u8 for _ in 0..if gain is .None { FRAMES_AT_ONCE * size } else { 0 }]
-    let doubles: Vec<f64> = [0.0 for _ in 0..if gain is .None { 0 } else { FRAMES_AT_ONCE * d.channels }]
+    let is_24 = d.kind_out == S_32 && d.bits == 24
+    let whole = p.gain is .None
+    let bytes: Vec<u8> = [0u8 for _ in 0..if whole { FRAMES_AT_ONCE * size } else { 0 }]
+    let doubles: Vec<f64> = [0.0 for _ in 0..if whole { 0 } else { FRAMES_AT_ONCE * d.channels }]
     let left: u64 = 0
-    while problem.is_empty() && at < last {
-        if stop.load(.Relaxed) {
-            problem = "stopped"
-            break
-        }
+    let done: u64 = 0
+    while at < last {
+        if stop.load(.Relaxed) { return (done, "stopped") }
         let plane: u64 = 0
         let line: i32 = 0
         let room = FRAMES_AT_ONCE.to_i32()
-        let found = if gain is .None {
+        let found = if whole {
             Ffmpeg.plane_of_bytes(mut plane, mut line, mut bytes.items.slice_mut(0, FRAMES_AT_ONCE * size), d.channels.to_i32(), room, d.kind_out, 1)
         } else {
             Ffmpeg.plane_of_doubles(mut plane, mut line, mut doubles.items.slice_mut(0, FRAMES_AT_ONCE * d.channels), d.channels.to_i32(), room, d.kind_out, 1)
         }
-        if found < 0 {
-            problem = "the samples can't be read"
-            break
-        }
+        if found < 0 { return (done, "the samples can't be read") }
         let frames = std.num.min(d.read_plane(plane, FRAMES_AT_ONCE), last - at)
         if frames == 0 { break }
         at += frames
-        if gain is .Some(x) { if x != 1.0 { for i in 0..frames * d.channels { doubles[i] = doubles[i] * x } } }
-        if !take_samples(mut e, plane, frames) { problem = "the encoder failed" }
+        done += frames
+        if p.gain is .Some(x) { if x != 1.0 { for i in 0..frames * d.channels { doubles[i] = doubles[i] * x } } }
+        if !take_samples(mut e, plane, frames) { return (done, "the encoder failed") }
+        if md5 != 0 { add_sound(md5, mut bytes, frames * d.channels, sample_size(d.kind_out), is_24) }
         left += frames * 1000
         let _ = heard.fetch_add(left / d.rate, .Relaxed)
         left = left % d.rate
     }
-    if problem.is_empty() && !end(mut e) { problem = "the file couldn't be finished. The disk may be full" }
+    (done, "")
+}
+
+/// Makes a file at `out` from others, one after the other without a gap. They need to have the same kind of samples.
+/// `heard` goes up by the milliseconds that are done. Setting `stop` ends it with an error. The checksum is only there
+/// if it's `wanted`.
+pub fn join_files(pieces: Vec<Piece>, out: str, c: fycore.convert.Choice, wanted: bool, heard: Atomic<u64>, stop: Atomic<bool>) -> Joined needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let r = Joined {}
+    if pieces.is_empty() { return Joined { problem: "there's nothing to convert" } }
+    let .Some(d) = move Decoder.open_exact(pieces[0].path, pieces[0].part.song, !(pieces[0].gain is .None)) else { return Joined { problem: "it can't be decoded" } }
+    let source = Kind { format: d.kind_out, is_24: d.kind_out == S_32 && d.bits == 24 }
+    r.rate = d.rate
+    let e = Encoder { at: places(), format_in: d.kind_out, rate_in: d.rate, channels: d.channels }
+    r.problem = begin(mut e, out, c, source)
+    let md5: u64 = 0
+    if wanted && r.problem.is_empty() && pieces[0].gain is .None && fycore.convert.format_of(c.format).bits.len() > 0 && e.same_kind && e.rate_in == e.rate_out {
+        md5 = Ffmpeg.alloc_md5()
+        Ffmpeg.start_md5(md5)
+    }
+    let total: u64 = 0
+    for i in 0..pieces.len() {
+        if !r.problem.is_empty() { break }
+        r.starts.push(total)
+        if i > 0 {
+            d.close()
+            let .Some(next) = move Decoder.open_exact(pieces[i].path, pieces[i].part.song, !(pieces[i].gain is .None)) else {
+                if md5 != 0 { Ffmpeg.free_block(md5) }
+                e.close()
+                return Joined { problem: "${fycore.archive.last_name(pieces[i].path)} can't be decoded" }
+            }
+            d = move next
+            if d.rate != e.rate_in || d.channels != e.channels || d.kind_out != source.format || (d.kind_out == S_32 && d.bits == 24) != source.is_24 {
+                r.problem = "tracks can only be joined if they have the same sample rate, channels and bits"
+                break
+            }
+        }
+        let got = copy_sound(mut e, mut d, pieces[i], md5, heard, stop)
+        total += got.0
+        r.problem = got.1.clone()
+    }
+    if r.problem.is_empty() && !end(mut e) { r.problem = "the file couldn't be finished. The disk may be full" }
+    if md5 != 0 {
+        let digest: Vec<u8> = [0u8 for _ in 0..16]
+        Ffmpeg.end_md5(md5, mut digest.items.slice_mut(0, 16))
+        Ffmpeg.free_block(md5)
+        r.md5 = std.text.to_hex(digest)
+    }
     e.close()
     d.close()
-    problem
+    r
+}
+
+/// Makes a file at `out` from part of the one at `path`. Gives what went wrong, or nothing.
+pub fn convert_file(path: str, part: Part, out: str, c: fycore.convert.Choice, gain: Option<f64>, heard: Atomic<u64>, stop: Atomic<bool>) -> str needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    join_files([Piece { path: path.clone(), part: part.clone(), gain }], out, c, false, heard, stop).problem
 }
 
 /// Whether FFmpeg has an encoder for a format.

@@ -51,3 +51,36 @@ test "shortcuts do what they say" {
     let _ = doing(mut p, .Keys(.Run(action("quit"))))
     assert p.quitting
 }
+
+test "everything that's shown can be selected" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.SelectAll, mut out, mut jobs) }
+    assert p.selected.len() == p.shown.len() && p.selected.len() > 1
+}
+
+test "tracks with the same name share a converted file if that's wanted" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } {
+        p.update(.SelectAll, mut out, mut jobs)
+        p.update_convert(.Open)
+        p.update_convert(.Folder("/new"))
+        p.update_convert(.Pattern("%artist%"))
+        p.update_convert(.Join(.ByName))
+        p.update_convert(.Start)
+    }
+    let words: Vec<str> = []
+    if p.convert_page.to_convert is .Some(r) { for f in r.files { words.push("${f.path} ${f.all().len()} ${f.joined}") } }
+    assert std.text.join(words, ", ") == "/new/A.flac 1 true, /new/B.flac 2 true"
+    assert read_convert(p.convert.text()).join == fycore.convert.Join.ByName
+    p.convert_page = ConvertPage { open: true }
+    provide { std.sys.Clock.Fixed } {
+        p.update_convert(.Join(.All))
+        p.update_convert(.ToggleSheet)
+        p.update_convert(.Start)
+    }
+    if p.convert_page.to_convert is .Some(r) { assert r.files.len() == 1 && r.files[0].all().len() == 3 && !r.sheet } else { assert false }
+}

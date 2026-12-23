@@ -34,7 +34,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-priv const ACTIONS: [(str, str, str, bool); 39] = [
+priv const ACTIONS: [(str, str, str, bool); 40] = [
     ("play", "Play or pause", "Ctrl+P", false)
     ("stop", "Stop", "", false)
     ("next", "Next track", "", false)
@@ -63,6 +63,8 @@ priv const ACTIONS: [(str, str, str, bool); 39] = [
     ("full-screen", "Full screen", "F11", false)
     ("quit", "Quit", "Ctrl+Q", false)
     ("new-playlist", "New playlist", "Ctrl+N", false)
+    // Ctrl+A alone would be taken away from the search field.
+    ("select-all", "Select everything", "Ctrl+Shift+A", true)
     ("enqueue", "Add to the queue", "Ctrl+E", true)
     ("remove", "Remove from the playlist", "Ctrl+Delete", true)
     ("up", "Move up", "Ctrl+Up", true)
@@ -124,7 +126,7 @@ priv fn problem_of(c: Chord) -> str {
     if !c.mods.cmd && !c.mods.opt && !c.mods.ctrl { return "A shortcut needs Ctrl or Alt, or one of F1 to F12, so that typing still works" }
     if c.mods.cmd && !c.mods.opt && !c.mods.ctrl {
         let typing = match c.key {
-            .Char { ch } => ch == 'a' || ch == 'c' || ch == 'v' || ch == 'x' || ch == 'z'
+            .Char { ch } => (ch == 'a' && !c.mods.shift) || ch == 'c' || ch == 'v' || ch == 'x' || ch == 'z'
             .Left | .Right | .Home | .End | .Backspace => true
             _ => false
         }
@@ -158,6 +160,7 @@ pub fn Player.on_list(p: Player) -> bool {
 priv fn message_of(name: str) -> Option<Msg> {
     .Some(match name {
         "play" => .TogglePlay
+        "select-all" => .SelectAll
         "stop" => .Stop
         "next" => .Next
         "previous" => .Previous

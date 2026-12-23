@@ -1,0 +1,51 @@
+/// Making a sheet for tracks that have been joined into one file.
+namespace fycore.cue
+
+/// CUE sheets count in these, of which there are 75 in a second.
+priv fn sector_of(frame: u64, rate: u64) -> u64 { frame / rate * 75 + (frame % rate * 75 + rate / 2) / rate }
+
+priv fn sector_text(sector: u64) -> str {
+    "${two_digits(sector / 4500)}:${two_digits(sector / 75 % 60)}:${two_digits(sector % 75)}"
+}
+
+/// The sheet for a file called `name`, in which `tracks` start at the frames in `starts`. Without `fields` it only says
+/// that. Gives the sheet, or nothing and why there can't be one.
+pub fn sheet_for(name: str, tracks: Vec<fycore.Track>, starts: Vec<u64>, rate: u64, fields: bool) -> (str, str) {
+    if tracks.is_empty() || tracks.len() != starts.len() || rate == 0 || starts[0] != 0 { return ("", "the tracks can't be told apart") }
+    if tracks.len() > 99 { return ("", "a sheet can't have more than 99 tracks") }
+    if name.contains("\"") || name.contains("\r") || name.contains("\n") || name.contains("\u{0}") { return ("", "a sheet can't have the name of this file") }
+    let lower = fycore.text.lower(name)
+    let kind = if lower.ends_with(".mp3") { "MP3" } else if lower.ends_with(".aif") || lower.ends_with(".aiff") || lower.ends_with(".aifc") { "AIFF" } else { "WAVE" }
+    let first = tracks[0].clone()
+    let album_artist = std.text.join(if first.album_artists.is_empty() { first.artists.clone() } else { first.album_artists.clone() }, "; ")
+    let out = ""
+    if fields {
+        add_line(mut out, "REM GENRE", std.text.join(first.genres, "; "))
+        add_line(mut out, "REM DATE", first.date)
+        add_line(mut out, "REM DISCNUMBER", first.disc_number)
+        add_line(mut out, "PERFORMER", album_artist)
+        add_line(mut out, "TITLE", first.album)
+    }
+    out.push("FILE ${quoted(name)} $kind\r\n")
+    let before: u64 = 0
+    for i in 0..tracks.len() {
+        let sector = sector_of(starts[i], rate)
+        if sector >= 4_500_000 { return ("", "a sheet can't have tracks that start this late") }
+        if i > 0 && sector <= before { return ("", "a sheet can't have tracks this short") }
+        before = sector
+        out.push("  TRACK ${two_digits(i + 1)} AUDIO\r\n")
+        if fields {
+            let t = tracks[i].clone()
+            add_line(mut out, "    TITLE", t.title)
+            let artist = std.text.join(t.artists, "; ")
+            if artist != album_artist { add_line(mut out, "    PERFORMER", artist) }
+            add_line(mut out, "    SONGWRITER", std.text.join(t.composers, "; "))
+        }
+        out.push("    INDEX 01 ${sector_text(sector)}\r\n")
+    }
+    (out, "")
+}
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+priv fn add_line(mut out: str, start: str, value: str) { if !value.is_empty() { out.push("$start ${quoted(value)}\r\n") } }

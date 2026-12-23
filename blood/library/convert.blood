@@ -5,6 +5,10 @@ pub struct Conversion {
     pub track: fycore.Track
     /// Where the new file goes.
     pub path: str
+    /// What comes after the track in the same file.
+    pub more: Vec<fycore.Track> = []
+    /// Whether it's a file for several tracks, even if there's just one.
+    pub joined: bool = false
 }
 
 pub struct ConvertRequest {
@@ -17,6 +21,11 @@ pub struct ConvertRequest {
     pub gain: Option<fycore.GainSettings> = .None
     /// Whether files that are there already are replaced instead of left alone.
     pub replace: bool
+    /// Whether joined files get a sheet next to them, and FLAC files one inside.
+    pub sheet: bool = false
+    pub embed: bool = false
+    /// Whether new files are decoded again to see that they're whole.
+    pub verify: bool = false
 }
 
 pub enum ConvertFound {
@@ -77,23 +86,66 @@ priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs {
     wrong
 }
 
+/// Every track of the file.
+pub fn Conversion.all(c: Conversion) -> Vec<fycore.Track> {
+    let out = [c.track.clone()]
+    for t in c.more { out.push(t.clone()) }
+    out
+}
+
+priv fn add_note(mut notes: str, note: str) {
+    if note.is_empty() { return }
+    if !notes.is_empty() { notes.push(", ") }
+    notes.push(note)
+}
+
 priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> Outcome needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let t = r.files[at].track.clone()
-    let path = r.files[at].path.clone()
-    if fycore.playlist.is_remote(t.path) { return .Failed("it's on the internet") }
+    let f = r.files[at].clone()
+    let path = f.path.clone()
+    let tracks = f.all()
+    for one in tracks { if fycore.playlist.is_remote(one.path) { return .Failed("it's on the internet") } }
     if (try std.sys.Fs.exists(path)).ok() ?? false {
         if !r.replace { return .Skipped }
-        if is_same_place(fycore.archive.on_disk(t.path), path) { return .Failed("it would replace the file it's made from") }
+        for one in tracks { if is_same_place(fycore.archive.on_disk(one.path), path) { return .Failed("it would replace the file it's made from") } }
+    }
+    let sheet_path = if f.joined && r.sheet { "$path.cue" } else { "" }
+    if !sheet_path.is_empty() && ((try std.sys.Fs.exists(sheet_path)).ok() ?? false) {
+        if !r.replace { return .Skipped }
+        for one in tracks { if is_same_place(one.cue, sheet_path) { return .Failed("its sheet would replace the one it's made from") } }
     }
     if (try std.sys.Fs.make_dir_all(folder_of(path))).is_err() { return .Failed("the folder can't be made") }
     let hidden = hidden_beside(path, at)
-    let gain: Option<f64> = if r.gain is .Some(s) { .Some(s.factor(t.gains(), false)) } else { .None }
-    let wrong = fyaudio.convert_file(t.path, fyaudio.part_of(t), hidden, r.choice, gain, heard, stop)
+    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.part_of(one), gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None } } for one in tracks]
+    let made = fyaudio.join_files(pieces, hidden, r.choice, r.verify, heard, stop)
+    let wrong = made.problem.clone()
     let notes = if wrong.is_empty() { carry_over(r, t, hidden) } else { "" }
+    let sheet = ""
+    if wrong.is_empty() && f.joined && (r.sheet || r.embed) {
+        let got = fycore.cue.sheet_for(fycore.archive.last_name(path), tracks, made.starts, made.rate, r.tags)
+        sheet = got.0.clone()
+        if sheet.is_empty() { add_note(mut notes, "without a sheet, since ${got.1}") }
+        if !sheet.is_empty() && r.embed && r.choice.format == "flac" {
+            let inside = fycore.Track { path: hidden.clone() }
+            inside.set_tag("CUESHEET", [sheet.clone()])
+            add_note(mut notes, fyaudio.write_tags(inside, ["CUESHEET"]))
+        }
+    }
+    if wrong.is_empty() && r.verify {
+        let checked = fyaudio.check_file(hidden, fyaudio.Part {}, Atomic.new<u64>(0), stop)
+        if checked.problem == "stopped" { wrong = "stopped" } else if !checked.problem.is_empty() { wrong = "the new file is damaged: ${checked.problem}" } else if !made.md5.is_empty() && made.md5 != checked.md5 { wrong = "the new file doesn't have exactly the same sound. FLAC and Apple Lossless files only keep 24 of 32 bits" }
+    }
     if wrong.is_empty() && (try std.sys.Fs.rename(hidden, path)).is_err() { wrong = "it can't be put in its place" }
     if !wrong.is_empty() {
         let _ = (try std.sys.Fs.remove(hidden)).is_ok()
         return .Failed(wrong)
+    }
+    if !sheet.is_empty() && !sheet_path.is_empty() {
+        let part = hidden_beside(sheet_path, at)
+        if (try std.sys.write_text(part, sheet)).is_err() || (try std.sys.Fs.rename(part, sheet_path)).is_err() {
+            let _ = (try std.sys.Fs.remove(part)).is_ok()
+            add_note(mut notes, "its sheet couldn't be written")
+        }
     }
     if notes.is_empty() { .Made } else { .Failed("the file was made, but $notes") }
 }
@@ -116,7 +168,7 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
         let heard = Atomic.new<u64>(0)
         let results = std.sync.Channel.new<Converted>(0)
         let total: u64 = 0
-        for f in r.files { total += f.track.duration_ms }
+        for f in r.files { for t in f.all() { total += t.duration_ms } }
         let made: u64 = 0
         let skipped: u64 = 0
         let failed: Vec<(str, str)> = []

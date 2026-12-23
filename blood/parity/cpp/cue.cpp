@@ -1,9 +1,12 @@
 // Prints what's made of the CUE sheet in each record (ending with 0x1e) of the given file. Records are the letter P, F
 // or E, for a sheet, one in a file, or one to change first, and the sheet. For E, what to change is before it: the track,
-// 0x1f, fields as NAME=value with 0x1d between values and 0x1c between fields, and 0x1f.
+// 0x1f, fields as NAME=value with 0x1d between values and 0x1c between fields, and 0x1f. W makes a sheet from a file's
+// name, 0x1f, its rate, 0x1f, whether to write fields, and tracks after 0x1f: start, title, artists, album, album artists,
+// genres, date, disc and composers with 0x1c between them.
 #include <core/playlist/cuedocument.h>
 #include <core/playlist/parsers/cueparser.h>
 #include <core/track.h>
+#include "core/playlist/cuewriter.cpp"
 #include <QBuffer>
 #include <QDir>
 #include <QFile>
@@ -28,7 +31,23 @@ int main(int, char** argv)
         if(!rec.isEmpty()) {
             const char kind = rec[0];
             QByteArray text = rec.mid(1);
-            if(kind == 'E') {
+            if(kind == 'W') {
+                const auto parts = QString::fromUtf8(text).split(QChar{0x1f});
+                TrackList tracks;
+                std::vector<uint64_t> starts;
+                const auto list = [](const QString& s) { return s.isEmpty() ? QStringList{} : s.split(QChar{0x1d}); };
+                for(qsizetype i{3}; i < parts.size(); ++i) {
+                    const auto a = parts[i].split(QChar{0x1c});
+                    Track t{u"/x.flac"_s};
+                    starts.push_back(a[0].toULongLong());
+                    t.setTitle(a[1]); t.setArtists(list(a[2])); t.setAlbum(a[3]); t.setAlbumArtists(list(a[4])); t.setGenres(list(a[5]));
+                    t.setDate(a[6]); t.setDiscNumber(a[7]); t.setComposers(list(a[8]));
+                    tracks.push_back(t);
+                }
+                const auto made = CueWriter::generate(parts[0], tracks, starts, parts[1].toInt(), parts[2] == u"1");
+                out += made ? *made : QByteArray{"refused"};
+            }
+            else if(kind == 'E') {
                 const auto parts = text.split('\x1f');
                 CueMetadata changes;
                 for(const auto& c : parts[1].split('\x1c')) {

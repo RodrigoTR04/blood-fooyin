@@ -79,3 +79,33 @@ test "parts of a file are converted to what they last" {
         assert std.sys.Fs.list(std.path.join(dir.path(), "x"))?.is_empty()
     }
 }
+
+test "tracks are joined with a sheet and checked" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "all.flac")
+        let whole = "../tests/data/audio/audiotest.flac"
+        let one = fycore.Track { path: whole.clone(), title: "One", artists: ["A", "B"], album: "Both", cue: "x.cue", cue_end: 15 }
+        let two = fycore.Track { path: whole.clone(), title: "The \"rest\"", artists: ["C"], album: "Both", cue: "x.cue", cue_start: 15 }
+        let r = ConvertRequest { files: [Conversion { track: one, path: path.clone(), more: [two], joined: true }], choice: fycore.convert.format_of("flac").usual, tags: true, ratings: true, pictures: true, replace: false, sheet: true, embed: true, verify: true }
+        assert after(r.clone()) == "1 0 "
+        let sheet = "PERFORMER \"A; B\"\r\nTITLE \"Both\"\r\nFILE \"all.flac\" WAVE\r\n  TRACK 01 AUDIO\r\n    TITLE \"One\"\r\n    INDEX 01 00:00:00\r\n  TRACK 02 AUDIO\r\n    TITLE \"The 'rest'\"\r\n    PERFORMER \"C\"\r\n    INDEX 01 00:00:15\r\n"
+        assert std.text.from_utf8_lossy(std.sys.Fs.read("$path.cue")?) == sheet
+        assert fyaudio.read_tags(path).extra_tag("CUESHEET")[0] == sheet
+        // Two parts of a file come together as it was.
+        let still = Atomic.new<bool>(false)
+        assert fyaudio.check_file(path, fyaudio.Part {}, Atomic.new<u64>(0), still).md5 == fyaudio.check_file(whole, fyaudio.Part {}, Atomic.new<u64>(0), still).md5
+        assert std.sys.Fs.list(dir.path())?.len() == 2
+        assert after(r.clone()) == "0 1 "
+        r.replace = true
+        assert after(r.clone()) == "1 0 "
+        r.files[0].more[0].cue = "$path.cue"
+        assert after(r.clone()) == "0 0 One: its sheet would replace the one it's made from"
+        // Different sample rates can't be joined, and that leaves nothing behind.
+        r.files[0].more = [fycore.Track { path: "../tests/data/audio/audiotest.opus", title: "Other" }]
+        r.files[0].path = std.path.join(dir.path(), "none.flac")
+        assert after(r).contains("tracks can only be joined if")
+        assert std.sys.Fs.list(dir.path())?.len() == 2
+    }
+}

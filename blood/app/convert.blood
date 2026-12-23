@@ -15,6 +15,12 @@ pub struct ConvertSettings {
     pub replace: bool = false
     /// 0 leaves the volume as it is, 1 makes it even by track and 2 by album.
     pub gain: u64 = 0
+    pub join: fycore.convert.Join = .Separate
+    /// Whether joined files get a sheet, next to them and inside FLAC files.
+    pub sheet: bool = true
+    pub embed: bool = false
+    /// Whether new files are decoded again to see that they're whole.
+    pub verify: bool = false
 }
 
 pub struct ConvertPage {
@@ -48,6 +54,10 @@ pub enum ConvertMsg {
     TogglePictures
     ToggleReplace
     Gain(u64)
+    Join(fycore.convert.Join)
+    ToggleSheet
+    ToggleEmbed
+    ToggleVerify
     Start
     Stop
 }
@@ -61,7 +71,7 @@ pub fn ConvertSettings.text(s: ConvertSettings) -> str {
     let c = s.choice
     let rate = ""
     for r in RATES { if r.1 == c.rate { rate = r.0.clone() } }
-    let yes = "${if s.tags { "t" } else { "" }}${if s.ratings { "r" } else { "" }}${if s.pictures { "p" } else { "" }}${if s.replace { "x" } else { "" }}"
+    let yes = "${if s.tags { "t" } else { "" }}${if s.ratings { "r" } else { "" }}${if s.pictures { "p" } else { "" }}${if s.replace { "x" } else { "" }}${if s.join == fycore.convert.Join.ByName { "j" } else if s.join == fycore.convert.Join.All { "a" } else { "" }}${if s.sheet { "" } else { "n" }}${if s.embed { "e" } else { "" }}${if s.verify { "v" } else { "" }}"
     std.text.join([c.format.clone(), rate, "${c.kbps}", "${c.quality}", "${c.level}", "${c.bits}", "-$yes", "${s.gain}", s.folder.replace("\t", " "), s.pattern.replace("\t", " ")], "\t")
 }
 
@@ -78,7 +88,7 @@ pub fn read_convert(text: str) -> ConvertSettings {
     if f.level.is_used() { c.level = std.num.min(fycore.leading_number(a[4]), f.level.most.to_u64()).to_i64() }
     let bits = fycore.leading_number(a[5])
     if f.bits.contains(bits) { c.bits = bits }
-    ConvertSettings { choice: c, folder: a[8].clone(), pattern: a[9].clone(), tags: a[6].contains("t"), ratings: a[6].contains("r"), pictures: a[6].contains("p"), replace: a[6].contains("x"), gain: std.num.min(fycore.leading_number(a[7]), 2) }
+    ConvertSettings { choice: c, folder: a[8].clone(), pattern: a[9].clone(), tags: a[6].contains("t"), ratings: a[6].contains("r"), pictures: a[6].contains("p"), replace: a[6].contains("x"), gain: std.num.min(fycore.leading_number(a[7]), 2), join: if a[6].contains("j") { .ByName } else if a[6].contains("a") { .All } else { .Separate }, sheet: !a[6].contains("n"), embed: a[6].contains("e"), verify: a[6].contains("v") }
 }
 
 /// Where a track's new file goes with the settings as they are.
@@ -110,6 +120,10 @@ pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clo
         .TogglePictures => { p.convert.pictures = !p.convert.pictures }
         .ToggleReplace => { p.convert.replace = !p.convert.replace }
         .Gain(n) => { p.convert.gain = n }
+        .Join(j) => { p.convert.join = j }
+        .ToggleSheet => { p.convert.sheet = !p.convert.sheet }
+        .ToggleEmbed => { p.convert.embed = !p.convert.embed }
+        .ToggleVerify => { p.convert.verify = !p.convert.verify }
         .Start => p.start_converting()
         .Stop => { p.convert_page.stopping = p.convert_page.total > 0 }
     }
@@ -125,18 +139,25 @@ priv fn Player.start_converting(mut p: Player) needs { std.sys.Clock } {
     }
     let files: Vec<fylibrary.Conversion> = []
     let failed: Vec<(str, str)> = []
-    let taken: Set<str> = Set.new()
+    // Which file has each path.
+    let taken: Map<str, u64> = Map.new()
+    let join = p.convert.join
     for t in p.rated_tracks() {
-        let path = new_path(p.convert, t)
+        let path = if join == fycore.convert.Join.All && !files.is_empty() { files[0].path.clone() } else { new_path(p.convert, t) }
         // Some file systems don't tell capitals apart.
-        if taken.insert(fycore.text.folded(path)) { files.push(fylibrary.Conversion { track: t.clone(), path }) } else { failed.push((t.display_title(), "another one of these is called ${fycore.archive.last_name(path)} already")) }
+        let name = fycore.text.folded(path)
+        let there = taken.lookup(name)
+        if there is .None { taken.insert(name, files.len()) }
+        if join != fycore.convert.Join.Separate {
+            if there is .Some(at) { files[at].more.push(t.clone()) } else { files.push(fylibrary.Conversion { track: t.clone(), path, joined: true }) }
+        } else if there is .None { files.push(fylibrary.Conversion { track: t.clone(), path }) } else { failed.push((t.display_title(), "another one of these is called ${fycore.archive.last_name(path)} already")) }
     }
     if files.is_empty() { return }
     let s = p.convert
     let gain: Option<fycore.GainSettings> = if s.gain == 0 { .None } else { .Some(fycore.GainSettings { apply: true, prevent_clipping: true, kind: if s.gain == 1 { .Track } else { .Album } }) }
     p.message = ""
     p.convert_page = ConvertPage { open: true, total: files.len(), failed }
-    p.convert_page.to_convert = .Some(fylibrary.ConvertRequest { files, choice: s.choice.clone(), tags: s.tags, ratings: s.ratings, pictures: s.pictures, gain, replace: s.replace })
+    p.convert_page.to_convert = .Some(fylibrary.ConvertRequest { files, choice: s.choice.clone(), tags: s.tags, ratings: s.ratings, pictures: s.pictures, gain, replace: s.replace, sheet: s.sheet, embed: s.embed, verify: s.verify })
 }
 
 /// Takes in what the converting threads say.
@@ -254,6 +275,19 @@ pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             switch_button(mut v, p.look, "keep-ratings", "Ratings", s.ratings, .ToggleRatings)
             switch_button(mut v, p.look, "keep-pictures", "Pictures", s.pictures, .TogglePictures)
             switch_button(mut v, p.look, "replace", "Replace files that are there", s.replace, .ToggleReplace)
+        }
+        v.row("join", line) { mut v =>
+            v.text_box("join-label", "Files", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            let joins: Vec<(str, fycore.convert.Join)> = [("One for each track", .Separate), ("One for each name", .ByName), ("All in one", .All)]
+            for i in 0..joins.len() {
+                let one = joins[i].1
+                button(mut v, p.look, "join-$i", joins[i].0, ui.kit.ButtonStyle { kind: if s.join == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Join(one)))
+            }
+            if s.join != fycore.convert.Join.Separate {
+                switch_button(mut v, p.look, "sheet", "CUE sheet", s.sheet, .ToggleSheet)
+                if f.id == "flac" { switch_button(mut v, p.look, "embed", "Sheet inside", s.embed, .ToggleEmbed) }
+            }
+            switch_button(mut v, p.look, "verify", "Check afterwards", s.verify, .ToggleVerify)
         }
         v.row("volume", line) { mut v =>
             v.text_box("volume-label", "Volume", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
