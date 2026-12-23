@@ -2,20 +2,21 @@
 namespace fooyin
 
 /// What to tell Discord, if it's anything new.
-pub fn Player.presence(mut p: Player, now_ms: i64) -> Option<fydesktop.Presence> {
+pub fn Player.presence(mut p: Player, now_ms: i64) -> Option<fydesktop.Presence> needs { std.sys.Clock } {
     let about = ""
     if p.playing is .Some(play) { about = "${play.serial} ${p.state} ${p.jumps} ${p.sound.effects.speed} ${p.duration_ms()} ${play.track.display_title()} ${play.track.artist()} ${play.track.album}" }
-    let key = if p.discord { "on $about" } else { "off" }
+    let key = if p.discord { "on ${p.telling.text()} $about" } else { "off" }
     if key == p.told_discord { return .None }
     p.told_discord = key
     let out = fydesktop.Presence { on: p.discord }
     if !p.discord { return .Some(out) }
     if p.playing is .Some(play) {
-        if p.state != fyaudio.STOPPED {
+        if p.state != fyaudio.STOPPED && !(p.telling.hide_paused && p.state == fyaudio.PAUSED) {
             out.shown = true
-            out.title = play.track.display_title()
-            out.artist = play.track.artist()
-            out.album = play.track.album.clone()
+            out.title = if p.telling.title == "%title%" { play.track.display_title() } else { script_text(p.telling.title, play.track) }
+            out.artist = if p.telling.artist == "%artist%" { play.track.artist() } else { script_text(p.telling.artist, play.track) }
+            out.album = script_text(p.telling.album, play.track)
+            out.icon = p.telling.icon
             out.paused = p.state == fyaudio.PAUSED
             if !out.paused {
                 let speed = p.sound.effects.speed

@@ -79,3 +79,9 @@ test "only buttons on its own notifications count" {
     let asked = n.heard(h, mut Reader.new(own.bytes))
     assert if asked is .Some(a) { a is .Next } else { false }
 }
+
+test "notifications can say something else" {
+    let state = State { status: "Playing", track: .Some(fycore.Track { path: "/a.mp3", title: "T", artists: ["X"] }), play: 1, note: NoteStyle { title: "%artist%", body: "now", art: false, buttons: false, stays: 0 } }
+    let .Some(n) = (provide { std.sys.Clock.Fixed } { note_for(state, "file:///a.png") }) else { assert false; return }
+    assert n.title == "X" && n.body == "now" && n.art.is_empty() && n.buttons.is_empty() && n.stays == 0
+}

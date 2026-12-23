@@ -39,6 +39,8 @@ pub struct Presence {
     pub artist: str = ""
     pub album: str = ""
     pub paused: bool = false
+    /// Whether to show if it's paused.
+    pub icon: bool = true
     /// Seconds since the epoch, or 0.
     pub start: i64 = 0
     pub end: i64 = 0
@@ -55,7 +57,8 @@ pub fn presence_text(p: Presence, number: i32, turn: u64) -> str {
         let times: Vec<str> = []
         if p.start > 0 { times.push("\"start\":${p.start}") }
         if p.end > 0 { times.push("\"end\":${p.end}") }
-        activity = "{\"type\":2,\"instance\":false,\"state\":${q[0]},\"details\":${q[1]},\"timestamps\":{${std.text.join(times, ",")}},\"assets\":{\"large_text\":${q[2]},\"small_image\":\"${if p.paused { "pause" } else { "play" }}\",\"small_text\":\"${if p.paused { "Paused" } else { "Playing" }}\"}}"
+        let icon = if p.icon { ",\"small_image\":\"${if p.paused { "pause" } else { "play" }}\",\"small_text\":\"${if p.paused { "Paused" } else { "Playing" }}\"" } else { "" }
+        activity = "{\"type\":2,\"instance\":false,\"state\":${q[0]},\"details\":${q[1]},\"timestamps\":{${std.text.join(times, ",")}},\"assets\":{\"large_text\":${q[2]}$icon}}"
     }
     "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":$number,\"activity\":$activity},\"nonce\":\"$number-$turn\"}"
 }

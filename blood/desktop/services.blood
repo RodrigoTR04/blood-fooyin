@@ -123,6 +123,7 @@ struct Note {
     body: str
     art: str
     buttons: Vec<str>
+    stays: i64 = -1
 }
 
 priv fn written(script: str, t: fycore.Track) -> str needs { std.sys.Clock } {
@@ -132,6 +133,7 @@ priv fn written(script: str, t: fycore.Track) -> str needs { std.sys.Clock } {
 fn note_for(s: State, art: str) -> Option<Note> needs { std.sys.Clock } {
     let Some(t) = s.track else { return .None }
     let buttons: Vec<str> = []
+    if !s.note.buttons { return .Some(Note { title: written(s.note.title, t), body: written(s.note.body, t), art: if s.note.art { art.clone() } else { "" }, buttons, stays: s.note.stays }) }
     if s.can_previous {
         buttons.push("previous")
         buttons.push("Previous")
@@ -142,7 +144,7 @@ fn note_for(s: State, art: str) -> Option<Note> needs { std.sys.Clock } {
         buttons.push("next")
         buttons.push("Next")
     }
-    .Some(Note { title: written("%title%", t), body: written("%artist%[ - %album%]", t), art: art.clone(), buttons })
+    .Some(Note { title: written(s.note.title, t), body: written(s.note.body, t), art: if s.note.art { art.clone() } else { "" }, buttons, stays: s.note.stays })
 }
 
 /// `text` for a desktop that takes some of it as formatting.
@@ -163,7 +165,7 @@ fn Notes.step(mut n: Notes, now: i64) -> Option<Errand> {
     let hints: Vec<(str, Value)> = [("desktop-entry", .Text("org.fooyin.fooyin"))]
     if !note.art.is_empty() { hints.push(("image-path", .Text(note.art.clone()))) }
     body.value(.Dict(hints))
-    body.value(.Int(-1))
+    body.value(.Int(note.stays.to_i32()))
     n.since = now
     .Some(call(NOTES, NOTES_PATH, NOTES, "Notify", "susssasa{sv}i", body))
 }
