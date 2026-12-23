@@ -36,3 +36,21 @@ test "the spectrogram is only asked for once and while it's shown" {
     let _ = doing(mut p, .Next)
     assert !(p.next_spectrogram() is .None)
 }
+
+test "how the spectrum looks can be changed" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Visual(1)))
+    let _ = doing(mut p, .Spectrum(.Open))
+    let style = fyaudio.SpectrumStyle { notes: true, lowest_note: 24, highest_note: 71, labels: true, curve: true }
+    let _ = doing(mut p, .Spectrum(.Set(style)))
+    assert p.visual.page_open && !p.on_list() && p.visual.bars.levels.len() == 48
+    assert read_session(p.session(900.0, 600.0).text()).spectrum == style
+    let c = p.draw_visual(1000, 200.0, 2.0)
+    assert (if c is .Some(some) { some.height == 140 && some.width == 400 } else { false })
+    let _ = doing(mut p, .Spectrum(.Close))
+    // All four Cs fit, and closer together only every second one.
+    assert label_places(style.marks(), 400.0).len() == 4 && label_places(style.marks(), 100.0).len() == 2
+    let steps: [u64; 3] = [1, 5, 10]
+    assert next_to(steps, 5, true) == 10 && next_to(steps, 10, true) == 10 && next_to(steps, 7, false) == 5 && next_to(steps, 1, false) == 1
+    assert note_name(57) == "A4"
+}

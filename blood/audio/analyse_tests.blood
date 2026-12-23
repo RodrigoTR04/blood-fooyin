@@ -22,7 +22,7 @@ test "a tone has its own frequency and strength" {
 }
 
 test "bars and their peaks fall" {
-    let b = Bars.new(80)
+    let b = Bars.new(SpectrumStyle {})
     let t = Analyser.new(4800)
     b.show(t.magnitudes(wave(4800, 48000, 1000.0, 1.0), 1), 48000)
     let top: u64 = 0
@@ -64,11 +64,38 @@ test "the listener gives what's heard now" {
 
 test "pictures have their colours where they belong" {
     let c = Canvas.new(8, 4)
-    let b = Bars.new(2)
+    let b = Bars.new(SpectrumStyle { bands: 2, gap: 0 })
     b.levels = [1.0, 0.5]
-    b.draw(mut c, 0x112233, 0xffffff)
+    b.draw(mut c, 0x112233, 0xffffff, 0, 1.0)
     assert c.pixels[3] == 255 && c.pixels[0] == 0x11 && c.pixels[7 * 4 + 3] == 0 && c.pixels[(3 * 8 + 5) * 4 + 1] == 0x22
     let d = Canvas.new(16, 16)
     draw_shape([0.0 for _ in 0..64], 2, mut d, 0xff0000, 0x00ff00)
     assert d.pixels[4 * 16 * 4] == 255 && d.pixels[12 * 16 * 4] == 255 && d.pixels[0] == 0
+}
+
+test "the spectrum's settings are remembered and used" {
+    let usual = SpectrumStyle {}
+    assert read_spectrum_style(usual.text()) == usual && read_spectrum_style("nothing") == usual
+    let own = SpectrumStyle { notes: true, lowest_note: 24, highest_note: 60, transpose: -3, min_db: -90, max_db: 6, window: .Hann, falls: true, hold_ms: 200, sections: 4, labels: true, peaks: false }
+    assert read_spectrum_style(own.text()) == own && own.count() == 37
+    assert std.f64.abs(SpectrumStyle { notes: true }.hertz(57) - 440.0) < 0.001 && std.f64.abs(usual.hertz(79) - 25_000.0) < 0.01
+    let marks = own.marks()
+    assert marks.len() == 4 && marks[0].0 == "C2" && marks[3].0 == "C5" && usual.marks()[0].0 == "63"
+    let b = Bars.new(SpectrumStyle { bands: 10, falls: true, hold_ms: 100, fall_db: 60 })
+    for i in 0..10 { b.levels[i] = 1.0 }
+    b.show([1.0 for _ in 0..2401], 48_000)
+    b.show([0.0 for _ in 0..2401], 48_000)
+    b.fall(500.0, false)
+    assert std.f32.abs(b.levels[4] - 0.5) < 0.01
+    // Four pieces of two pixels, with one in between, as high as the bar is.
+    let s = Bars.new(SpectrumStyle { bands: 1, sections: 4, gap: 0, peaks: false })
+    s.levels = [0.5]
+    let c = Canvas.new(2, 11)
+    s.draw(mut c, 0xffffff, 0, 0, 1.0)
+    assert [c.pixels[y * 8 + 3] > 0 for y in 0..11] == [false, false, false, false, false, false, true, true, false, true, true]
+    let curve = Bars.new(SpectrumStyle { bands: 2, curve: true, peaks: false })
+    curve.levels = [0.0, 1.0]
+    let d = Canvas.new(8, 8)
+    curve.draw(mut d, 0xffffff, 0, 0, 1.0)
+    assert d.pixels[7 * 4 + 3] == 255 && d.pixels[3] == 0 && d.pixels[(7 * 8 + 4) * 4 + 3] == 255 && d.pixels[4 * 4 + 3] == 0
 }

@@ -1,0 +1,169 @@
+/// How the spectrum looks, and what it's of.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub enum Window { BlackmanHarris, Hann, None }
+
+@derive(Copy, Eq)
+pub struct SpectrumStyle {
+    pub bands: u64 = 80
+    pub lowest_hz: u64 = 50
+    pub highest_hz: u64 = 25_000
+    /// Whether each band is a note, counted from the C sixteen Hertz high.
+    pub notes: bool = false
+    pub lowest_note: u64 = 0
+    pub highest_note: u64 = 125
+    /// How high the A above middle C is, and how many halftones all are moved by.
+    pub pitch_hz: u64 = 440
+    pub transpose: i64 = 0
+    pub min_db: i64 = -60
+    pub max_db: i64 = 0
+    pub window: Window = .BlackmanHarris
+    /// Whether low bands that share a frequency are on a curve.
+    pub smooth: bool = true
+    /// How much sound it's of.
+    pub ms: u64 = 100
+    /// Whether bars take their time to fall, after waiting. They do that when nothing plays any more in any case.
+    pub falls: bool = false
+    pub hold_ms: u64 = 0
+    pub fall_db: u64 = 100
+    pub peaks: bool = true
+    pub peak_hold_ms: u64 = 500
+    pub peak_fall_db: u64 = 50
+    pub curve: bool = false
+    pub filled: bool = true
+    /// How many pieces a bar has, and what's between two bars or pieces.
+    pub sections: u64 = 1
+    pub gap: u64 = 1
+    pub section_gap: u64 = 1
+    pub labels: bool = false
+    pub grid: bool = false
+}
+
+/// Which note the A above middle C is.
+priv const A4: i64 = 57
+
+pub fn SpectrumStyle.text(s: SpectrumStyle) -> str {
+    let window = match s.window { .BlackmanHarris => "0", .Hann => "1", .None => "2" }
+    let bits = std.text.join([if on { "1" } else { "0" } for on in [s.notes, s.smooth, s.falls, s.peaks, s.curve, s.filled, s.labels, s.grid]], " ")
+    "$bits ${s.bands} ${s.lowest_hz} ${s.highest_hz} ${s.lowest_note} ${s.highest_note} ${s.pitch_hz} ${s.transpose + 24} ${s.min_db + 120} ${s.max_db + 120} $window ${s.ms} ${s.hold_ms} ${s.fall_db} ${s.peak_hold_ms} ${s.peak_fall_db} ${s.sections} ${s.gap} ${s.section_gap}"
+}
+
+pub fn read_spectrum_style(text: str) -> SpectrumStyle {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() != 26 { return SpectrumStyle {} }
+    let low = std.num.clamp(n[9], 20, 24_999)
+    let note = std.num.min(n[11], 113)
+    let quiet = std.num.min(n[15], 131)
+    SpectrumStyle {
+        notes: n[0] == 1
+        smooth: n[1] == 1
+        falls: n[2] == 1
+        peaks: n[3] == 1
+        curve: n[4] == 1
+        filled: n[5] == 1
+        labels: n[6] == 1
+        grid: n[7] == 1
+        bands: std.num.clamp(n[8], 1, 2048)
+        lowest_hz: low
+        highest_hz: std.num.clamp(n[10], low + 1, 25_000)
+        lowest_note: note
+        highest_note: std.num.clamp(n[12], note + 12, 125)
+        pitch_hz: std.num.clamp(n[13], 220, 880)
+        transpose: std.num.min(n[14], 48).to_i64() - 24
+        min_db: quiet.to_i64() - 120
+        max_db: std.num.clamp(n[16], quiet + 1, 132).to_i64() - 120
+        window: if n[17] == 1 { .Hann } else if n[17] == 2 { .None } else { .BlackmanHarris }
+        ms: std.num.clamp(n[18], 6, 372)
+        hold_ms: std.num.min(n[19], 5000)
+        fall_db: std.num.min(n[20], 500)
+        peak_hold_ms: std.num.min(n[21], 5000)
+        peak_fall_db: std.num.min(n[22], 500)
+        sections: std.num.clamp(n[23], 1, 200)
+        gap: std.num.min(n[24], 20)
+        section_gap: std.num.clamp(n[25], 1, 20)
+    }
+}
+
+pub fn SpectrumStyle.count(s: SpectrumStyle) -> u64 { if s.notes { s.highest_note - s.lowest_note + 1 } else { s.bands } }
+
+/// The frequency in the middle of a band.
+pub fn SpectrumStyle.hertz(s: SpectrumStyle, band: u64) -> f64 {
+    if s.notes { return s.pitch_hz.to_f64() * std.f64.pow(2.0, (band.to_i64() + s.lowest_note.to_i64() - A4 - s.transpose).to_f64() / 12.0) }
+    let t = if s.bands > 1 { band.to_f64() / (s.bands - 1).to_f64() } else { 0.0 }
+    s.lowest_hz.to_f64() * std.f64.pow(s.highest_hz.to_f64() / s.lowest_hz.to_f64(), t)
+}
+
+/// What's written below it, and how far along each is, from 0 to 1. Notes only have their Cs.
+pub fn SpectrumStyle.marks(s: SpectrumStyle) -> Vec<(str, f64)> {
+    let out: Vec<(str, f64)> = []
+    if s.notes {
+        for n in s.lowest_note..s.highest_note + 1 { if n % 12 == 0 { out.push(("C${n / 12}", ((n - s.lowest_note).to_f64() + 0.5) / s.count().to_f64())) } }
+        return out
+    }
+    let low = std.f64.ln(s.lowest_hz.to_f64())
+    let high = std.f64.ln(s.highest_hz.to_f64())
+    let marks: Vec<(str, f64)> = [("20", 20.0), ("31", 31.25), ("63", 62.5), ("125", 125.0), ("250", 250.0), ("500", 500.0), ("1k", 1000.0), ("2k", 2000.0), ("4k", 4000.0), ("8k", 8000.0), ("16k", 16_000.0)]
+    for m in marks { if m.1 >= s.lowest_hz.to_f64() && m.1 <= s.highest_hz.to_f64() { out.push((m.0.clone(), (std.f64.ln(m.1) - low) / (high - low))) } }
+    out
+}
+
+/// Draws the bars or the curve, with `sharp` pixels for each point.
+pub fn Bars.draw(b: Bars, mut c: Canvas, bar: u32, peak: u32, grid: u32, sharp: f32) {
+    let s = b.style
+    let count = b.levels.len()
+    let high = c.height.to_f32()
+    if count == 0 { return }
+    if s.grid {
+        for i in 0..7 { c.fill(0, (c.height - 1) * i / 6, c.width, 1, grid) }
+        for m in s.marks() { c.fill((m.1 * (c.width - 1).to_f64()).to_u64(), 0, 1, c.height, grid) }
+    }
+    let thin = std.num.max(c.height / 60, 1)
+    let line = std.num.max(sharp.to_u64(), 1)
+    let wanted = (s.gap.to_f32() * sharp).to_u64()
+    if s.curve {
+        // From the middle of each band to the next one's.
+        let before = c.height
+        for x in 0..c.width {
+            let at = std.num.clamp((x.to_f32() + 0.5) * count.to_f32() / c.width.to_f32() - 0.5, 0.0, (count - 1).to_f32())
+            let i = at.to_u64()
+            let part = at - i.to_f32()
+            let level = b.levels[i] * (1.0 - part) + b.levels[std.num.min(i + 1, count - 1)] * part
+            let y = c.height - std.num.min(std.f32.round(level * high).to_u64(), c.height)
+            if s.filled { c.fill(x, y, 1, c.height, bar) } else if x > 0 && (y < c.height || before < c.height) {
+                let top = std.num.min(y, before)
+                c.fill(x, std.num.min(top, c.height - line), 1, std.num.max(std.num.max(y, before) - top, line), bar)
+            }
+            before = y
+        }
+    }
+    let pieces = s.sections
+    let between = std.num.max((s.section_gap.to_f32() * sharp).to_u64(), 1)
+    while pieces > 1 && c.height < between * (pieces - 1) + pieces { pieces -= 1 }
+    let piece = (c.height - between * (pieces - 1)) / pieces
+    for i in 0..count {
+        let from = i * c.width / count
+        let room = (i + 1) * c.width / count - from
+        let gap = if room > 3 { std.num.min(wanted, room - 1) } else { 0 }
+        let wide = std.num.max(room, gap + 1) - gap
+        let tall = std.num.min(std.f32.round(b.levels[i] * high).to_u64(), c.height)
+        if !s.curve && tall > 0 {
+            for k in 0..pieces {
+                let start = if pieces == 1 { 0 } else { k * (piece + between) }
+                if start >= tall { break }
+                let some = std.num.min(tall - start, if pieces == 1 { c.height } else { piece })
+                let top = c.height - start - some
+                if s.filled {
+                    c.fill(from, top, wide, some, bar)
+                } else {
+                    c.fill(from, top, wide, std.num.min(line, some), bar)
+                    c.fill(from, c.height - start - std.num.min(line, some), wide, std.num.min(line, some), bar)
+                    c.fill(from, top, std.num.min(line, wide), some, bar)
+                    c.fill(from + wide - std.num.min(line, wide), top, std.num.min(line, wide), some, bar)
+                }
+            }
+        }
+        let mark = std.f32.round(b.peaks[i] * high).to_u64()
+        if s.peaks && mark > 0 { c.fill(from, c.height - std.num.min(mark, c.height), wide, thin, peak) }
+    }
+}

@@ -78,6 +78,7 @@ priv fn is_smooth(n: u64) -> bool {
 /// Works out how strong each frequency is in a number of samples that `transform_size` gives.
 pub struct Analyser {
     pub size: u64
+    pub kind: Window
     priv window: Vec<f32>
     priv scale: f32
     /// The size's factors, and points on a circle of that many.
@@ -86,13 +87,19 @@ pub struct Analyser {
     priv sin: Vec<f32>
 }
 
-pub fn Analyser.new(size: u64) -> Analyser {
+pub fn Analyser.new(size: u64) -> Analyser { Analyser.with_window(size, .BlackmanHarris) }
+
+pub fn Analyser.with_window(size: u64, kind: Window) -> Analyser {
     let turn = 6.283185307179586
     let window: Vec<f32> = []
     let sum = 0.0
     for i in 0..size {
         let x = i.to_f64() * turn / (size - 1).to_f64()
-        let gain = 0.35875 - 0.48829 * std.f64.cos(x) + 0.14128 * std.f64.cos(2.0 * x) - 0.01168 * std.f64.cos(3.0 * x)
+        let gain = match kind {
+            .BlackmanHarris => 0.35875 - 0.48829 * std.f64.cos(x) + 0.14128 * std.f64.cos(2.0 * x) - 0.01168 * std.f64.cos(3.0 * x)
+            .Hann => 0.5 * (1.0 - std.f64.cos(x))
+            .None => 1.0
+        }
         window.push(gain.to_f32())
         sum += gain
     }
@@ -101,7 +108,7 @@ pub fn Analyser.new(size: u64) -> Analyser {
     for by in [5u64, 3u64, 2u64] { while left % by == 0 { factors.push(by); left /= by } }
     let cos: Vec<f32> = [std.f64.cos(turn * i.to_f64() / size.to_f64()).to_f32() for i in 0..size]
     let sin: Vec<f32> = [(-std.f64.sin(turn * i.to_f64() / size.to_f64())).to_f32() for i in 0..size]
-    Analyser { size, window, scale: (1.0 / sum).to_f32(), factors, cos, sin }
+    Analyser { size, kind, window, scale: (1.0 / sum).to_f32(), factors, cos, sin }
 }
 
 /// The strongest of any channel for each frequency, from none up to half the sample rate. A full wave is 1.
@@ -165,14 +172,8 @@ priv fn Analyser.run(t: Analyser, mut re: Vec<f32>, mut im: Vec<f32>) {
     }
 }
 
-/// What the spectrum shows, as in the C++ version unless it's changed.
-priv const LOWEST_HZ: f64 = 50.0
-priv const HIGHEST_HZ: f64 = 25000.0
-priv const SPECTRUM_MIN_DB: f32 = -60.0
-priv const SPECTRUM_MAX_DB: f32 = 0.0
+/// How long the peaks of the meters stay.
 priv const PEAK_HOLD_MS: f32 = 500.0
-priv const PEAK_FALL_DB: f32 = 50.0
-priv const BAR_FALL_DB: f32 = 100.0
 
 @derive(Copy)
 priv struct BandRange {
@@ -187,7 +188,9 @@ priv struct BandRange {
 pub struct Bars {
     pub levels: Vec<f32> = []
     pub peaks: Vec<f32> = []
+    pub style: SpectrumStyle = SpectrumStyle {}
     priv hold: Vec<f32> = []
+    priv bar_hold: Vec<f32> = []
     priv ranges: Vec<BandRange> = []
     /// The bars at the bottom that share a frequency with others, up to `shared`, and those between which they're drawn.
     priv shared: Option<u64> = .None
@@ -196,7 +199,10 @@ pub struct Bars {
     priv made_rate: u64 = 0
 }
 
-pub fn Bars.new(count: u64) -> Bars { Bars { levels: [0.0 for _ in 0..count], peaks: [0.0 for _ in 0..count], hold: [0.0 for _ in 0..count] } }
+pub fn Bars.new(style: SpectrumStyle) -> Bars {
+    let count = style.count()
+    Bars { style, levels: [0.0 for _ in 0..count], peaks: [0.0 for _ in 0..count], hold: [0.0 for _ in 0..count], bar_hold: [0.0 for _ in 0..count] }
+}
 
 /// Whether there's anything to see.
 pub fn Bars.is_empty(b: Bars) -> bool {
@@ -205,18 +211,20 @@ pub fn Bars.is_empty(b: Bars) -> bool {
     true
 }
 
-/// Lets time pass. The bars only fall when nothing plays any more, since they follow the music otherwise.
+/// Lets time pass. Unless they're meant to take their time, bars only fall when nothing plays any more, since they follow
+/// the music otherwise.
 pub fn Bars.fall(mut b: Bars, ms: f32, stopped: bool) {
-    let range = SPECTRUM_MAX_DB - SPECTRUM_MIN_DB
+    let s = b.style
+    let range = (s.max_db - s.min_db).to_f32()
     for i in 0..b.levels.len() {
-        if stopped { b.levels[i] = std.num.max(b.levels[i] - BAR_FALL_DB / range / 1000.0 * ms, 0.0) }
-        if b.hold[i] > 0.0 { b.hold[i] = std.num.max(b.hold[i] - ms, 0.0) } else { b.peaks[i] = std.num.max(b.levels[i], b.peaks[i] - PEAK_FALL_DB / range / 1000.0 * ms) }
+        if s.falls && b.bar_hold[i] > 0.0 { b.bar_hold[i] = std.num.max(b.bar_hold[i] - ms, 0.0) } else if s.falls || stopped { b.levels[i] = std.num.max(b.levels[i] - s.fall_db.to_f32() / range / 1000.0 * ms, 0.0) }
+        if b.hold[i] > 0.0 { b.hold[i] = std.num.max(b.hold[i] - ms, 0.0) } else { b.peaks[i] = std.num.max(b.levels[i], b.peaks[i] - s.peak_fall_db.to_f32() / range / 1000.0 * ms) }
     }
 }
 
-priv fn as_level(magnitude: f32) -> f32 {
+priv fn SpectrumStyle.level(s: SpectrumStyle, magnitude: f32) -> f32 {
     let db = 20.0 * std.f32.log10(std.num.max(magnitude, 1.0e-9))
-    std.num.clamp((db - SPECTRUM_MIN_DB) / (SPECTRUM_MAX_DB - SPECTRUM_MIN_DB), 0.0, 1.0)
+    std.num.clamp((db - s.min_db.to_f32()) / (s.max_db - s.min_db).to_f32(), 0.0, 1.0)
 }
 
 /// Finds out which frequencies belong to each bar.
@@ -228,8 +236,7 @@ priv fn Bars.lay_out(mut b: Bars, size: u64, rate: u64) {
     let last = size / 2
     let all: Vec<BandRange> = []
     for i in 0..count {
-        let t = if count > 1 { i.to_f64() / (count - 1).to_f64() } else { 0.0 }
-        let hz = LOWEST_HZ * std.f64.pow(HIGHEST_HZ / LOWEST_HZ, t)
+        let hz = b.style.hertz(i)
         // The C++ version works out how far apart they are with less precision.
         let bin = hz / (rate.to_f32() / size.to_f32()).to_f64()
         all.push(BandRange { from: 0, to: 0, key: std.num.clamp(std.f64.round(bin).to_u64(), 1, last), middle: std.num.clamp(bin, 1.0, last.to_f64()), there: hz <= rate.to_f64() / 2.0 })
@@ -279,11 +286,19 @@ pub fn Bars.show(mut b: Bars, magnitudes: Vec<f32>, rate: u64) {
         if !r.there { continue }
         let most: f32 = 0.0
         for k in r.from..r.to { most = std.num.max(most, magnitudes[k]) }
-        next[i] = as_level(most)
+        next[i] = b.style.level(most)
     }
     if b.shared is .Some(end) {
-        if b.anchors.len() >= 2 {
-            let points: Vec<f32> = [as_level(magnitudes[b.ranges[i].key]) for i in b.anchors]
+        if !b.style.smooth {
+            for i in 0..end + 1 {
+                // What's between the two frequencies next to it.
+                let middle = b.ranges[i].middle
+                let left = middle.to_u64()
+                let right = std.num.min(left + 1, magnitudes.len() - 1)
+                next[i] = b.style.level(magnitudes[left] + (magnitudes[right] - magnitudes[left]) * (middle - left.to_f64()).to_f32())
+            }
+        } else if b.anchors.len() >= 2 {
+            let points: Vec<f32> = [b.style.level(magnitudes[b.ranges[i].key]) for i in b.anchors]
             for a in 0..b.anchors.len() - 1 {
                 let from = std.num.min(b.anchors[a], end + 1)
                 let to = std.num.min(std.num.max(b.anchors[a + 1], from + 1), end + 1)
@@ -294,10 +309,13 @@ pub fn Bars.show(mut b: Bars, magnitudes: Vec<f32>, rate: u64) {
         }
     }
     for i in 0..count {
-        b.levels[i] = next[i]
+        if !b.style.falls || next[i] > b.levels[i] {
+            b.levels[i] = next[i]
+            b.bar_hold[i] = b.style.hold_ms.to_f32()
+        }
         if next[i] > b.peaks[i] {
             b.peaks[i] = next[i]
-            b.hold[i] = PEAK_HOLD_MS
+            b.hold[i] = b.style.peak_hold_ms.to_f32()
         }
     }
 }
@@ -373,20 +391,6 @@ pub fn Canvas.fill(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, colour: u32) {
             c.pixels[at + 2] = (colour & 0xff).to_u8()
             c.pixels[at + 3] = 255
         }
-    }
-}
-
-pub fn Bars.draw(b: Bars, mut c: Canvas, bar: u32, peak: u32) {
-    let count = b.levels.len()
-    let thin = std.num.max(c.height / 60, 1)
-    let gap: u64 = if c.width / count > 3 { 1 } else { 0 }
-    for i in 0..count {
-        let from = i * c.width / count
-        let wide = std.num.max((i + 1) * c.width / count - from, gap + 1) - gap
-        let tall = std.f32.round(b.levels[i] * c.height.to_f32()).to_u64()
-        c.fill(from, c.height - std.num.min(tall, c.height), wide, tall, bar)
-        let mark = std.f32.round(b.peaks[i] * c.height.to_f32()).to_u64()
-        if mark > 0 { c.fill(from, c.height - std.num.min(mark, c.height), wide, thin, peak) }
     }
 }
 
