@@ -73,6 +73,8 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    /// Something on the page for settings.
+    Setting(SettingMsg)
     /// Something in the panel for browsing the library.
     Browse(BrowseMsg)
     /// Something on the page for autoplaylists.
@@ -208,6 +210,14 @@ pub struct Player {
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
+    pub settings_open: bool = false
+    /// Whether playback stops at the end of each track, `Previous` can start a track again, and the player goes on where it
+    /// was the next time it opens.
+    pub stop_after: bool = false
+    pub rewind: bool = false
+    pub resume: bool = false
+    /// What to go on with once the playlists are loaded.
+    pub wanted_play: Option<Resumption> = .None
     pub browse: BrowsePage
     pub auto_page: AutoPage = AutoPage {}
     /// Whether autoplaylists may have other tracks by now, and when they were last filled.
@@ -410,7 +420,7 @@ priv fn still_fits(p: Player) -> bool {
 
 /// Tells the engine what follows the current track, so it can start it without a gap.
 priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
-    let place: Option<Place> = if p.playing is .None { .None } else if still_fits(p) { return } else { decide(mut p, true) }
+    let place: Option<Place> = if p.playing is .None || p.stop_after { .None } else if still_fits(p) { return } else { decide(mut p, true) }
     let before: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
     if place is .Some(to) {
         if before == .Some(to) { return }
@@ -476,6 +486,28 @@ priv fn go_next(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
         return true
     }
     false
+}
+
+/// Goes to the next track or the one before because the user wants to, which repeating a track doesn't stop.
+priv fn skip(mut p: Player, forward: bool, mut out: Vec<fyaudio.Command>) {
+    let .Some(play) = p.playing else { return }
+    let current = play.place
+    let again = p.mode.repeat_track
+    if again {
+        p.mode.repeat_track = false
+        p.upcoming = .None
+    }
+    if forward {
+        let _ = go_next(mut p, mut out)
+    } else if decide(mut p, false) is .Some(place) {
+        start(mut p, place, mut out)
+    } else if current is .Entry { .. } {
+        start(mut p, current, mut out)
+    }
+    if again {
+        p.mode.repeat_track = true
+        prepare_next(mut p, mut out)
+    }
 }
 
 /// Deals with a track that couldn't be opened, by going on to the one after it.
@@ -776,6 +808,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.stale = true
                 p.queue.add(queue)
                 if std.mem.take(mut p.wanted_list) is .Some(n) { if n < p.lists.len() { open_tab(mut p, .List { id: p.lists[n].id }) } }
+                if move std.mem.take(mut p.wanted_play) is .Some(r) { p.go_on(r, mut out) }
             }
             .Opened { name, tracks: opened } => {
                 p.unsaved = true
@@ -1010,13 +1043,16 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.Watch { on: p.watching })
         }
         .Auto(m) => p.update_auto(m, mut out)
+        .Setting(m) => p.update_settings(m, mut out)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
+            p.settings_open = false
             p.gain_open = false
             p.auto_page.open = false
             p.update_folders(m, mut jobs)
         }
         .Gain(m) => {
+            p.settings_open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }
@@ -1065,14 +1101,13 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             stopped(mut p)
             out.push(.Stop)
         }
-        .Next => { if !(p.playing is .None) { let _ = go_next(mut p, mut out) } }
+        .Next => skip(mut p, true, mut out)
         .Previous => {
-            let .Some(play) = p.playing else { return }
-            let current = play.place
-            if decide(mut p, false) is .Some(place) {
-                start(mut p, place, mut out)
-            } else if current is .Entry { .. } {
-                start(mut p, current, mut out)
+            if p.rewind && !(p.playing is .None) && p.position_ms > REWIND_AFTER {
+                p.seeking = .Some(0)
+                p.position_ms = 0
+            } else {
+                skip(mut p, false, mut out)
             }
         }
         .Seek(ratio) => {

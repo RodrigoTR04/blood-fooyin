@@ -169,6 +169,7 @@ priv fn show(
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
     let session = read_session(saved)
     let saved_at: i64 = 0
+    let saved_rest = ""
     let now_size: (f32, f32) = (session.width, session.height)
     p.restore(session)
     let kept: Vec<Uploaded> = []
@@ -212,8 +213,16 @@ priv fn show(
             // The size it opens with stays as it is, so the one to remember is kept apart.
             now_size = (info.w, info.h)
             let second = fycore.date.now_ms() / 1000
-            let text = p.session(info.w, info.h).text()
-            if text != saved && second != saved_at {
+            let now = p.session(info.w, info.h)
+            let text = now.text()
+            // The place in a track is always moving, so for that alone it's not worth writing more than now and then.
+            if move std.mem.take(mut now.playing) is .Some(r) {
+                r.position_ms = 0
+                now.playing = .Some(move r)
+            }
+            let rest = "${now.text()}${p.jumps}"
+            if text != saved && ((rest != saved_rest && second != saved_at) || second - saved_at >= 10) {
+                saved_rest = rest
                 saved_at = second
                 saved = text
                 save_session(session_path, saved)

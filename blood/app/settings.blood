@@ -1,0 +1,128 @@
+/// The page with the choices that are either on or off.
+namespace fooyin
+
+pub enum SettingMsg {
+    Open
+    Close
+    StopAfter
+    Rewind
+    Resume
+}
+
+/// One of the choices.
+priv struct Choice {
+    key: str
+    title: str
+    about: str
+    on: bool
+    msg: Msg
+}
+
+/// How far into a track `Previous` starts it again and doesn't go to the one before, if that's on. In milliseconds.
+priv const REWIND_AFTER: u64 = 5000
+
+/// Where playback was when the player closed.
+pub struct Resumption {
+    /// Which playlist it was in, and the key of the track.
+    pub list: u64 = 0
+    pub key: str = ""
+    pub position_ms: u64 = 0
+    pub paused: bool = false
+}
+
+/// `list position playing|paused key`, and back.
+pub fn Resumption.text(r: Resumption) -> str { "${r.list} ${r.position_ms} ${if r.paused { "paused" } else { "playing" }} ${r.key}" }
+
+pub fn read_resumption(text: str) -> Option<Resumption> {
+    let parts = text.split(" ")
+    if parts.len() < 4 { return .None }
+    let at = parts[0].len() + parts[1].len() + parts[2].len() + 3
+    .Some(Resumption { list: fycore.leading_number(parts[0]), position_ms: fycore.leading_number(parts[1]), paused: parts[2] == "paused", key: text[at..].clone() })
+}
+
+/// Where playback is now, if it should be remembered.
+pub fn Player.resumption(p: Player) -> Option<Resumption> {
+    if !p.resume { return .None }
+    // Until playlists are here, it's still what it was last time.
+    if !(p.wanted_play is .None) { return p.wanted_play.clone() }
+    let .Some(play) = p.playing else { return .None }
+    let list = p.list_at(p.active) ?? 0
+    .Some(Resumption { list, key: play.track.key(), position_ms: p.position_ms, paused: p.state == fyaudio.PAUSED })
+}
+
+/// Goes on from where playback was.
+pub fn Player.go_on(mut p: Player, r: Resumption, mut out: Vec<fyaudio.Command>) {
+    if r.list >= p.lists.len() || !(p.playing is .None) { return }
+    let list = p.lists[r.list].id
+    let entry: Option<u64> = .None
+    for e in p.lists[r.list].entries { if entry is .None && e.track.key() == r.key { entry = .Some(e.id) } }
+    let .Some(id) = entry else { return }
+    start(mut p, .Entry { list, entry: id }, mut out)
+    if p.playing is .None { return }
+    // The engine does all of these before it plays anything.
+    if r.position_ms > 0 {
+        out.push(.Seek { ms: r.position_ms })
+        p.position_ms = r.position_ms
+        p.tracker.seek(r.position_ms)
+        p.jumps += 1
+    }
+    if r.paused {
+        out.push(.Pause)
+        p.state = fyaudio.PAUSED
+    }
+}
+
+pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaudio.Command>) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.settings_open = true
+        }
+        .Close => { p.settings_open = false }
+        .StopAfter => {
+            p.stop_after = !p.stop_after
+            prepare_next(mut p, mut out)
+        }
+        .Rewind => { p.rewind = !p.rewind }
+        .Resume => { p.resume = !p.resume }
+    }
+}
+
+priv fn choices(p: Player) -> Vec<Choice> {
+    [
+        Choice { key: "stop-after", title: "Stop after each track", about: "Playback waits at the end of a track. Play goes on with the next one.", on: p.stop_after, msg: .Setting(.StopAfter) }
+        Choice { key: "rewind", title: "Previous starts a track again", about: "Once more than five seconds of it have played.", on: p.rewind, msg: .Setting(.Rewind) }
+        Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
+        Choice { key: "ratings", title: "Save ratings in files", about: "Ratings you give from then on are in the files' tags too, for other players.", on: p.ratings_in_files, msg: .ToggleRatingsInFiles }
+        Choice { key: "watch", title: "Notice changes in your folders", about: "New, changed and removed music shows up by itself.", on: p.watching, msg: .ToggleWatching }
+        Choice { key: "lyrics-online", title: "Look for lyrics online", about: "Sends the names of songs without lyrics to LRCLIB and lyrics.ovh, while the Lyrics tab is open.", on: p.lyrics.auto, msg: .Lyrics(.ToggleAuto) }
+    ]
+}
+
+pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let theme = ui.Theme.dark()
+    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
+    let plain = v.style(ui.Style { clip_children: true })
+    v.row("settings-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("settings-title", "Settings", strong)
+        v.space()
+        ui.kit.button(mut v, "settings-close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Setting(.Close))
+    }
+    v.scroll("settings", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        for c in choices(p) {
+            v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
+                let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }
+                ui.kit.button(mut v, "switch", if c.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, c.msg.clone())
+                v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
+                    v.text_box("title", c.title, .Fill, .Fixed { pt: 18.0 }, plain)
+                    v.text_box("more", c.about, .Fill, .Fixed { pt: 18.0 }, muted)
+                }
+            }
+        }
+        v.row("more-pages", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+            ui.kit.button(mut v, "open-folders", "Library folders", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Folders(.Open))
+            ui.kit.button(mut v, "open-gain", "ReplayGain", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Gain(.Open))
+        }
+    }
+}

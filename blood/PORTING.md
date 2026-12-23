@@ -13,7 +13,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. Filling tags from file names, numbering tracks, changing capitals and the settings for how tags are written aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out. Archives aren't ported |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. Making new sheets, choosing whether the sheet or the files go first, and choosing which fields belong to the album aren't ported |
-| Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume. The volume, modes, tab and size are remembered (`app/session.blood`). Going on with the track that was playing isn't ported |
+| Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume. The volume, modes, tab and size are remembered (`app/session.blood`). So is what's playing, if that's turned on. A page for settings (`app/settings.blood`) has what can be on or off |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. Locking isn't ported |
 | Autoplaylists (`core/playlist/auto.blood`, `core/playlist/rules.blood`, `app/auto.blood`) | Playlists that fill themselves from a search and keep up with the library, with the C++ version's presets. Rules can be added by choosing them. Changing rules that are already there, saving presets of one's own and formatting the query aren't ported |
@@ -104,6 +104,7 @@ interface" below for why.
 - A track that starts somewhere else after its sheet is edited keeps its place in playlists, like one whose file moves.
 - Files that a CUE sheet names but that aren't there are left out. The C++ version has a setting for that.
 - Tracks of a sheet in a file's tags don't have the sheet itself as a tag, so it isn't offered for editing.
+- Going on from where you left off is one setting. The C++ version has one for the playlist and one for whether it plays.
 - Autoplaylists follow plays, ratings and loves within a second. In the C++ version those only show after something else
   changes in the library.
 - A random order in an autoplaylist stays the same until the player closes. In the C++ version it's another one each time

@@ -12,6 +12,11 @@ pub struct Session {
     /// Whether the panel for browsing is open, and how it groups the library.
     pub browsing: bool = false
     pub group: u64 = 0
+    pub stop_after: bool = false
+    pub rewind: bool = false
+    pub resume: bool = false
+    /// What was playing, if that's to be remembered.
+    pub playing: Option<Resumption> = .None
 }
 
 priv const WIDTH: f32 = 980.0
@@ -27,7 +32,12 @@ pub fn Session.text(s: Session) -> str {
     if m.shuffle_tracks { modes.push("shuffle-tracks") }
     if m.shuffle_albums { modes.push("shuffle-albums") }
     if m.random { modes.push("random") }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\n"
+    let options: Vec<str> = []
+    if s.stop_after { options.push("stop-after") }
+    if s.rewind { options.push("rewind") }
+    if s.resume { options.push("resume") }
+    let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -62,6 +72,13 @@ pub fn read_session(text: str) -> Session {
                 }
             }
             "tab" => { s.tab = value }
+            "options" => {
+                let on = value.split(" ")
+                s.stop_after = on.contains("stop-after")
+                s.rewind = on.contains("rewind")
+                s.resume = on.contains("resume")
+            }
+            "playing" => { s.playing = read_resumption(line[equals + 1..].clone()) }
             "browse" => {
                 s.group = std.num.min(fycore.leading_number(value), fycore.tree.groupings().len() - 1)
                 s.browsing = value.ends_with(" open")
@@ -81,7 +98,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -89,6 +106,10 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.mode = s.mode
     p.browse.open = s.browsing
     p.browse.group = s.group
+    p.stop_after = s.stop_after
+    p.rewind = s.rewind
+    p.resume = s.resume
+    if s.resume { p.wanted_play = s.playing.clone() }
     match s.tab {
         "queue" => open_tab(mut p, .Queue)
         "lyrics" => open_tab(mut p, .Lyrics)

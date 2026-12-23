@@ -1,0 +1,69 @@
+namespace fooyin
+
+/// The engine at the end of the track with `serial`.
+priv fn ended(serial: u64) -> Heard { Heard { at: 0, state: fyaudio.STOPPED, serial, position_ms: 0, ended: serial, failed: 0 } }
+
+test "stopping after each track lets Play go on with the next" {
+    let p = with_songs()
+    assert doing(mut p, .PlayAt(0)) == "load /One, queue /Two"
+    assert doing(mut p, .Setting(.StopAfter)) == "clear"
+    assert hearing(mut p, ended(1)) == "" && p.playing is .None
+    p.selected = Set.new()
+    assert doing(mut p, .TogglePlay) == "load /Two"
+    // Going on by hand isn't stopped.
+    assert doing(mut p, .Next) == "load /Ten"
+    assert doing(mut p, .Setting(.StopAfter)) == ""
+    let _ = doing(mut p, .PlayAt(0))
+    assert playing_title(p) == "One" && !(p.upcoming is .None)
+}
+
+test "previous starts a track again once it's been playing for a while" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    let _ = doing(mut p, .Setting(.Rewind))
+    p.position_ms = 6000
+    assert doing(mut p, .Previous) == ""
+    assert hearing(mut p, on(1)).contains("seek 0") && playing_title(p) == "Two"
+    p.position_ms = 4000
+    let _ = doing(mut p, .Previous)
+    assert playing_title(p) == "One"
+}
+
+test "repeating a track doesn't hold on to it when the user skips" {
+    let p = with_songs()
+    p.mode.repeat_track = true
+    assert doing(mut p, .PlayAt(0)) == "load /One, queue /One"
+    assert doing(mut p, .Next).starts_with("load /Two") && p.mode.repeat_track
+    if p.upcoming is .Some(next) { assert next.track.title == "Two" }
+    let _ = doing(mut p, .Previous)
+    assert playing_title(p) == "One"
+}
+
+test "playback goes on where it was" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    assert p.session(980.0, 640.0).playing is .None
+    let _ = doing(mut p, .Setting(.Resume))
+    p.position_ms = 4321
+    p.state = fyaudio.PAUSED
+    let text = p.session(980.0, 640.0).text()
+    let next = with_songs()
+    next.restore(read_session(text))
+    // It isn't forgotten if the player closes before everything is loaded.
+    assert next.session(980.0, 640.0).text() == text
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { next.library([.Playlists { playlists: [], queue: [] }], mut out) }
+    assert show_commands(out) == "load /Two, queue /Ten, seek 4321, pause"
+    assert next.state == fyaudio.PAUSED && next.position_ms == 4321
+}
+
+test "a track that's gone isn't gone on with" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    p.go_on(Resumption { key: "/nowhere", position_ms: 5 }, mut out)
+    p.go_on(Resumption { list: 9, key: "/One" }, mut out)
+    assert out.is_empty()
+    let r = read_resumption("2 10 paused /a b/c d.flac") ?? Resumption {}
+    assert r.key == "/a b/c d.flac" && r.paused && r.list == 2
+    assert read_resumption("x") is .None
+}
