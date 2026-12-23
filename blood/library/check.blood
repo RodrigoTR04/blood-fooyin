@@ -1,0 +1,67 @@
+/// Checking tracks for damage, on threads of its own.
+namespace fylibrary
+
+pub struct CheckResult {
+    pub track: fycore.Track
+    pub check: fyaudio.FileCheck
+}
+
+pub enum CheckFound {
+    Progress { done: u64, percent: u64, name: str }
+    /// What was found out about each track, in their order. Those that weren't reached are missing.
+    Done { results: Vec<CheckResult>, stopped: bool }
+}
+
+priv struct Checked {
+    at: u64
+    check: fyaudio.FileCheck
+}
+
+priv fn check_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Checked>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+    while true {
+        let at = next.fetch_add(1, .Relaxed)
+        if at >= tracks.len() || stop.load(.Relaxed) { return }
+        let t = tracks[at].clone()
+        let check = if fycore.playlist.is_remote(t.path) { fyaudio.FileCheck { problem: "it's on the internet" } } else { fyaudio.check_file(t.path, fyaudio.Part { start: t.cue_start, end: t.cue_end }, heard, stop) }
+        let _ = out.send(Checked { at, check })
+    }
+}
+
+/// Does each of `requests` until that closes, a few files at a time. Setting `stop` ends the one that's being done.
+pub fn run_checks(requests: std.sync.Channel<Vec<fycore.Track>>, stop: Atomic<bool>, found: std.sync.Channel<CheckFound>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
+    while (try requests.recv()).ok() is .Some(tracks) {
+        // This may still be set from the last one. Closing comes before setting it, so that isn't missed.
+        stop.store(false, .Relaxed)
+        if requests.is_closed() { return }
+        let next = Atomic.new<u64>(0)
+        let heard = Atomic.new<u64>(0)
+        let results = std.sync.Channel.new<Checked>(0)
+        let all: Vec<Option<fyaudio.FileCheck>> = [.None for _ in 0..tracks.len()]
+        let total: u64 = 0
+        for t in tracks { total += t.duration_ms }
+        let name = ""
+        scope {
+            let one = fork { check_some(tracks, next, heard, stop, results) }
+            let two = fork { check_some(tracks, next, heard, stop, results) }
+            let three = fork { check_some(tracks, next, heard, stop, results) }
+            let four = fork { check_some(tracks, next, heard, stop, results) }
+            let done: u64 = 0
+            while done < tracks.len() {
+                if move results.recv_timeout(200_000_000) is .Ok(c) {
+                    done += 1
+                    name = tracks[c.at].display_title()
+                    if c.check.problem != "stopped" { all[c.at] = .Some(c.check.clone()) }
+                } else if stop.load(.Relaxed) { break }
+                let _ = found.send(.Progress { done, percent: if total == 0 { 0 } else { std.num.min(heard.load(.Relaxed) * 100 / total, 100) }, name: name.clone() })
+            }
+            one.join_ok()
+            two.join_ok()
+            three.join_ok()
+            four.join_ok()
+        }
+        std.sync.Channel.release(move results)
+        let known: Vec<CheckResult> = []
+        for i in 0..tracks.len() { if all[i] is .Some(check) { known.push(CheckResult { track: tracks[i].clone(), check: check.clone() }) } }
+        let _ = found.send(.Done { results: known, stopped: stop.load(.Relaxed) })
+    }
+}

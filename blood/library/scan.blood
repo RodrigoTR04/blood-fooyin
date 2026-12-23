@@ -27,6 +27,8 @@ pub enum Job {
     Open { path: str }
     /// Writes a playlist file, as PLS if `path` ends that way and M3U otherwise.
     Export { path: str, tracks: Vec<fycore.Track> }
+    /// Writes a text, with another name if there's a file called that already.
+    SaveReport { path: str, text: str }
     /// Remembers how the user wants something.
     Set { name: str, value: str }
     /// Takes a folder out of the library.
@@ -672,6 +674,18 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 }
                 let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
                 let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
+            }
+            .SaveReport { path, text } => {
+                let to = path.clone()
+                let stem = path[0..path.len() - 4].clone()
+                let n: u64 = 2
+                while (try std.sys.Fs.exists(to)).ok() ?? true {
+                    if n > 1000 { break }
+                    to = "$stem ($n).txt"
+                    n += 1
+                }
+                let saved = n <= 1000 && (try save_file(to, std.bytes.of_str(text))).is_ok()
+                let _ = found.send(.Note { message: if saved { "Saved $to" } else { "Can't write $to" } })
             }
             .RemoveFolder { path } => {
                 remove_folder(mut store, mut x, mut w, path, found)?

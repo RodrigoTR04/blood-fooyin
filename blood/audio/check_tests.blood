@@ -1,0 +1,25 @@
+namespace fyaudio
+
+test "damage is noticed" {
+    provide { Ffmpeg, Libarchive, std.Unsafe, std.sys.Host } {
+        let heard = Atomic.new<u64>(0)
+        let stop = Atomic.new<bool>(false)
+        let good = check_file("$DATA/audiotest.flac", Part {}, heard, stop)
+        assert good.problem.is_empty() && good.proven && good.md5.len() == 32 && heard.load(.Relaxed) > 1000
+        // Another format has the same sound.
+        let same = check_file("$DATA/audiotest.wav", Part {}, heard, stop)
+        assert same.problem.is_empty() && !same.proven && same.frames > 0
+        let half = check_file("$DATA/audiotest.flac", Part { start: 15, end: 75 }, heard, stop)
+        assert half.problem.is_empty() && half.frames == frame_of(75, 48000) - frame_of(15, 48000) && !half.proven
+        assert check_file("$DATA/audiotest.flac", Part { start: 0, end: 7500 }, heard, stop).problem == "it ends before the track does"
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let bytes = std.sys.Fs.read("$DATA/audiotest.flac")?
+        let path = std.path.join(dir.path(), "x.flac")
+        std.sys.Fs.write(path, [if i == bytes.len() - 5000 { bytes[i] ^ 0x55 } else { bytes[i] } for i in 0..bytes.len()])?
+        assert !check_file(path, Part {}, heard, stop).problem.is_empty()
+        assert check_file("$DATA/none.flac", Part {}, heard, stop).problem == "it can't be decoded"
+        stop.store(true, .Relaxed)
+        assert check_file("$DATA/audiotest.flac", Part {}, heard, stop).problem == "stopped"
+    }
+}

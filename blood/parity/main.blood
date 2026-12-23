@@ -499,6 +499,18 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "check" {
+        // Whether each file is damaged, and its sound's checksums.
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
+            let heard = Atomic.new<u64>(0)
+            let stop = Atomic.new<bool>(false)
+            for i in 1..args.len() {
+                let r = fyaudio.check_file(args[i], fyaudio.Part {}, heard, stop)
+                std.sys.Stdio.write_out("${args[i]}|${r.problem}|${r.frames}|${r.md5}|${r.crc}|${r.proven}\n")?
+            }
+        }
+        return 0
+    }
     if args[0] == "spectrum" {
         // As parity/cpp/spectrum.cpp.
         let bytes = std.sys.Fs.read(args[1])?

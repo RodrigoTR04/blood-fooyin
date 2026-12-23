@@ -28,6 +28,9 @@ pub struct Decoder {
     bits: i64 = 0
     /// Whether they come out as they're stored.
     priv exact: bool = false
+    /// Whether anything that's damaged is an error, and the address of the first one.
+    priv strict: bool = false
+    priv wrong: u64 = 0
     pub rate: u64 = 0
     pub channels: u64 = 0
     /// Roughly how long the file is, or 0 if it doesn't say.
@@ -48,6 +51,21 @@ fn Decoder.open_exact(path: str, as_doubles: bool) -> Option<Decoder> needs { Ff
     open_as(path, 0, Decoder { exact: !as_doubles, kind_out: 4 })
 }
 
+/// Opens a file for finding out whether it's damaged. Its samples come out as they're stored.
+fn Decoder.open_strict(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { open_as(path, 0, Decoder { exact: true, kind_out: 4, strict: true }) }
+
+/// The first thing that was wrong with a strict one, or 0.
+fn Decoder.trouble(d: Decoder) -> i32 needs { std.Unsafe } { if d.wrong == 0 { 0 } else { field<i32>(d.wrong, 0) } }
+
+/// Remembers an error that isn't just the end or a wish for more. Gives whether decoding should stop.
+priv fn note(d: Decoder, error: i32) -> bool needs { std.Unsafe } {
+    if !d.strict || error >= 0 || error == AGAIN || error == FILE_END { return false }
+    if d.trouble() == 0 { std.ffi.MutPtr.from_raw<i32>(d.wrong).write(error) }
+    true
+}
+
+priv const FILE_END: i32 = -541478725
+
 priv fn open_as(path: str, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
     if !is_supported() { return .None }
     if fycore.archive.is_inside(path) {
@@ -58,6 +76,7 @@ priv fn open_as(path: str, flag: u64, move how: Decoder) -> Option<Decoder> need
     }
     Ffmpeg.set_log_level(LOG_FATAL)
     let d = move how
+    if d.strict { d.wrong = Ffmpeg.zeroed(8) }
     if fycore.playlist.is_remote(path) {
         d.source_of_bytes = open_address(path, flag)
         if d.source_of_bytes == 0 { return .None }
@@ -115,6 +134,7 @@ priv fn open_codec(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
         let base = (try std.ffi.CStr.from_str("${d.tick_size}/${d.tick_rate}")).ok()
         if base is .Some(value) { let _ = Ffmpeg.set_option(d.codec, c"pkt_timebase", value, 0) }
     }
+    if d.strict { let _ = Ffmpeg.set_option(d.codec, c"err_detect", c"+crccheck+explode", 0) }
     Ffmpeg.open_codec(d.codec, d.kind, 0) >= 0
 }
 
@@ -142,13 +162,24 @@ priv fn next_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
         let received = Ffmpeg.receive_frame(d.codec, d.frame)
         if received == 0 { return true }
         // Anything else means the decoder is finished, or broken in a way more input won't fix.
-        if received != AGAIN { return false }
-        if Ffmpeg.read_frame(d.format, d.packet) < 0 {
+        if received != AGAIN {
+            let _ = note(d, received)
+            return false
+        }
+        let got = Ffmpeg.read_frame(d.format, d.packet)
+        if got < 0 {
+            if note(d, got) { return false }
             // Without a packet, the decoder gives back the frames it was holding.
             let _ = Ffmpeg.send_packet(d.codec, 0)
             continue
         }
-        if field<i32>(d.packet, PACKET_STREAM) == d.stream { let _ = Ffmpeg.send_packet(d.codec, d.packet) }
+        if field<i32>(d.packet, PACKET_STREAM) == d.stream {
+            let sent = Ffmpeg.send_packet(d.codec, d.packet)
+            if note(d, sent) {
+                Ffmpeg.unref_packet(d.packet)
+                return false
+            }
+        }
         Ffmpeg.unref_packet(d.packet)
     }
     false
@@ -259,6 +290,7 @@ priv fn skip(d: Decoder, frames: u64) needs { Ffmpeg, std.Unsafe } {
 pub fn Decoder.close(move d: Decoder) needs { Ffmpeg } {
     // Each of these does nothing when it's given 0.
     let h = move d
+    Ffmpeg.free_block(h.wrong)
     Ffmpeg.free_converter(mut h.converter)
     Ffmpeg.free_codec(mut h.codec)
     Ffmpeg.free_frame(mut h.frame)

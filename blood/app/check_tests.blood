@@ -1,0 +1,22 @@
+namespace fooyin
+
+test "files are checked and there's a report" {
+    let p = with_songs()
+    let _ = doing(mut p, .Check(.Start))
+    assert p.check_page.open && p.check_page.to_check is .None
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Check(.Start))
+    let .Some(tracks) = p.check_page.to_check.clone() else { assert false; return }
+    assert tracks.len() == 1 && p.check_page.total == 1 && p.pace() == 100
+    let t = tracks[0].clone()
+    t.path = "/m/An Album/1.flac"
+    t.album = "What?/Now."
+    let good = fylibrary.CheckResult { track: t.clone(), check: fyaudio.FileCheck { frames: 4, md5: "ab01", crc: 0x00c0ffee, proven: true } }
+    let bad = fylibrary.CheckResult { track: t.clone(), check: fyaudio.FileCheck { problem: "some of it is damaged" } }
+    p.checked([.Done { results: [good.clone(), bad], stopped: false }])
+    assert p.message == "1 track has a problem" && p.check_page.total == 0
+    assert report_path(t) == "/m/An Album/A - What__Now.txt"
+    let text = check_report(p.check_page.results, "now")
+    assert text.contains("CRC32: 00C0FFEE\n") && text.contains("MD5: AB01\n") && text.contains("Error: some of it is damaged") && text.ends_with("1 of 2 item(s) decoded successfully.\n")
+    assert check_report([good], "now").ends_with("All items decoded successfully.\n")
+}

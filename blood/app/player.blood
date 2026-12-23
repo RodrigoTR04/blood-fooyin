@@ -85,6 +85,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// Something on the page for checking files.
+    Check(CheckMsg)
     /// Something on the page for scrobbling.
     Scrobble(ScrobbleMsg)
     /// Something on the page for renaming and moving files.
@@ -240,6 +242,7 @@ pub struct Player {
     pub page: FolderPage = FolderPage {}
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
+    pub check_page: CheckPage = CheckPage {}
     pub wave: WavePage = WavePage {}
     pub visual: Visual = Visual {}
     pub keys: KeysPage = KeysPage {}
@@ -349,7 +352,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 pub fn Player.pace(p: Player) -> i64 {
     if p.visual_moves() { return VISUAL_PACE }
     if (p.tab is .Lyrics) && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
-    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
+    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || p.check_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
 }
 
 /// Fits the list to `height` points, keeping its place.
@@ -1174,6 +1177,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.organise.open = false
             p.scrobble.open = false
             p.keys.open = false
+            p.check_page.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1185,6 +1189,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.organise.open = false
             p.scrobble.open = false
             p.keys.open = false
+            p.check_page.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1349,6 +1354,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
             }
         }
+        .Check(m) => p.update_check(m, mut jobs)
         .Keys(m) => p.update_keys(m, mut out, mut jobs)
         .ToggleTools => { p.tools = !p.tools }
         .Entry(text) => { p.entry = text.clone() }
