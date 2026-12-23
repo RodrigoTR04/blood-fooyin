@@ -47,6 +47,8 @@ pub struct Status {
     pub failed: Atomic<u64>
     /// Thousandths of full volume.
     pub volume: Atomic<u32>
+    /// Whether somebody wants to look at the sound, which then goes to `heard`.
+    pub watched: Atomic<bool>
     /// The address of a number that's HURRY while the engine should stop waiting for the internet, or 0 before it runs.
     priv hurry: Atomic<u64>
 }
@@ -60,6 +62,7 @@ pub fn Status.new() -> Status {
         ended: Atomic.new(0)
         failed: Atomic.new(0)
         volume: Atomic.new(1000)
+        watched: Atomic.new(false)
         hurry: Atomic.new(0)
     }
 }
@@ -137,6 +140,8 @@ priv struct Engine {
     tail: Vec<f32> = []
     tail_at: u64 = 0
     equaliser: Option<Equaliser> = .None
+    /// What was played since somebody looked, before the volume.
+    seen: Vec<f32> = []
     /// What came out of it.
     ready: Vec<f32> = []
     /// What the station that's playing last said, and how many chunks until it's asked again.
@@ -188,7 +193,10 @@ priv fn empty_equaliser(mut e: Engine, st: Status) needs { Pulse } {
 /// Puts samples through everything that's on and plays them. Gives whether the sound server took them.
 priv fn shape(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Pulse } {
     if e.effects.mono || e.effects.swapped { e.effects.mix(mut samples, count / o.channels, o.channels) }
-    if e.curve.is_flat() { return put_out(o, mut samples, count, st) }
+    if e.curve.is_flat() {
+        if st.watched.load(.Relaxed) { for i in 0..count { e.seen.push(samples[i]) } }
+        return put_out(o, mut samples, count, st)
+    }
     // The volume comes after it, so that turning it down is heard as soon as without it.
     let q = move std.mem.take(mut e.equaliser) ?? Equaliser.new(o.rate, o.channels, e.curve)
     if q.rate != o.rate || q.channels != o.channels { q = Equaliser.new(o.rate, o.channels, e.curve) }
@@ -196,6 +204,7 @@ priv fn shape(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: S
     q.process(samples.view_of()[0..count], mut e.ready)
     e.equaliser = .Some(move q)
     let ready = e.ready.len()
+    if st.watched.load(.Relaxed) { for x in e.ready { e.seen.push(x) } }
     put_out(o, mut e.ready, ready, st)
 }
 
@@ -753,8 +762,18 @@ priv fn ask_station(mut e: Engine, news: std.sync.Channel<StreamNews>) needs { F
     }
 }
 
-/// Runs until it's told to quit or `commands` closes. What stations say goes to `news`.
-pub fn run(commands: std.sync.Channel<Command>, st: Status, news: std.sync.Channel<StreamNews>) needs { Ffmpeg, Libarchive, Pulse, std.Unsafe } {
+/// Passes on what's just been played for the one who wants to look at it, with when it'll be heard.
+priv fn show_sound(mut e: Engine, heard: std.sync.Channel<HeardPiece>) needs { Pulse, std.sys.Clock } {
+    if e.seen.is_empty() { return }
+    let samples = std.mem.take(mut e.seen)
+    let Some(o) = e.output else { return }
+    let ahead = o.queued().to_i64() - (samples.len() / o.channels).to_i64()
+    let _ = heard.send(HeardPiece { samples: move samples, channels: o.channels, rate: o.rate, at_ms: fycore.date.now_ms() + ahead * 1000 / o.rate.to_i64() })
+}
+
+/// Runs until it's told to quit or `commands` closes. What stations say goes to `news`, and the sound to `heard` while
+/// it's watched.
+pub fn run(commands: std.sync.Channel<Command>, st: Status, news: std.sync.Channel<StreamNews>, heard: std.sync.Channel<HeardPiece>) needs { Ffmpeg, Libarchive, Pulse, std.sys.Clock, std.Unsafe } {
     st.hurry.store(Ffmpeg.zeroed(8), .Release)
     let e = Engine {}
     let running = true
@@ -769,6 +788,7 @@ pub fn run(commands: std.sync.Channel<Command>, st: Status, news: std.sync.Chann
                 .Err(.Closed) => { running = false }
                 .Err(.Empty) => {
                     play_chunk(mut e, st)
+                    show_sound(mut e, heard)
                     ask_station(mut e, news)
                     unpack_next(mut e, false, st)
                 }

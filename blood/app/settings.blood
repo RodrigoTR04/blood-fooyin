@@ -10,6 +10,8 @@ pub enum SettingMsg {
     StayAwake
     Notify
     Wave
+    /// Which of `visual_names` to show.
+    Visual(u64)
 }
 
 /// One of the choices.
@@ -90,6 +92,10 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
         .Resume => { p.resume = !p.resume }
         .StayAwake => { p.stay_awake = !p.stay_awake }
         .Notify => { p.notify = !p.notify }
+        .Visual(n) => {
+            p.visual.kind = visual_at(n)
+            p.visual.heard.clear()
+        }
         .Wave => { p.wave.on = !p.wave.on }
     }
 }
@@ -140,6 +146,10 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 }
             }
         }
+        v.text("visual-title", "Moving with the music", plain)
+        let kind: Option<u64> = .None
+        for i in 0..visual_names().len() { if visual_at(i) == p.visual.kind { kind = .Some(i) } }
+        draw_choices(mut v, p.look, "visual", visual_names(), kind) { i => Msg.Setting(.Visual(i)) }
         for c in choices(p) {
             v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
                 let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }

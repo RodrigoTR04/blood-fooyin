@@ -164,6 +164,20 @@ priv fn show_wave(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.s
     r.invalidate(.Main)
 }
 
+/// Draws the strip that moves with the music.
+priv fn show_visual(mut r: ui.app.Runner<Win, Msg>, mut p: Player, heard: std.sync.Channel<fyaudio.HeardPiece>, st: fyaudio.Status) needs { ui.WindowHost, std.sys.Clock } {
+    st.watched.store(p.visual.kind != .Off, .Relaxed)
+    let pieces: Vec<fyaudio.HeardPiece> = []
+    let _ = heard.drain(mut pieces)
+    for piece in pieces { p.visual.heard.take(piece) }
+    let Some(info) = r.window(.Main) else { return }
+    let .Some(c) = p.draw_visual(fycore.date.now_ms(), info.w - MARGIN * 2.0, info.scale) else { return }
+    let id = p.visual.picture
+    let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, c.pixels.view_of(), c.width, c.height) }
+    p.visual.picture = id
+    r.invalidate(.Main)
+}
+
 /// Keeps the lyrics up to date with what's playing and the size of the window.
 priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.LyricsRequest>, found: std.sync.Channel<fylibrary.LyricsFound>, searches: std.sync.Channel<fylibrary.LyricsRequest>) needs { ui.WindowHost, std.sys.Clock } {
     if p.next_lyrics() is .Some(request) { let _ = requests.send(request) }
@@ -254,6 +268,7 @@ priv fn show(
     radio: std.sync.Channel<RadioRequest>,
     radio_found: std.sync.Channel<RadioFound>,
     news: std.sync.Channel<fyaudio.StreamNews>,
+    heard: std.sync.Channel<fyaudio.HeardPiece>,
     converting: std.sync.Channel<fylibrary.ConvertRequest>,
     converted: std.sync.Channel<fylibrary.ConvertFound>,
     stop_converting: Atomic<bool>,
@@ -372,6 +387,7 @@ priv fn show(
             r.invalidate(.Main)
         }
         show_wave(mut r, mut p, waves, wave_turn, waves_found)
+        show_visual(mut r, mut p, heard, st)
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
         follow_radio(mut r, mut p, radio, radio_found, news)
     }
@@ -417,6 +433,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let radio = std.sync.Channel.new<RadioRequest>(0)
         let radio_found = std.sync.Channel.new<RadioFound>(0)
         let news = std.sync.Channel.new<fyaudio.StreamNews>(0)
+        let heard = std.sync.Channel.new<fyaudio.HeardPiece>(0)
         let converting = std.sync.Channel.new<fylibrary.ConvertRequest>(0)
         let converted = std.sync.Channel.new<fylibrary.ConvertFound>(0)
         let scrobbles = std.sync.Channel.new<fyonline.ScrobbleJob>(0)
@@ -440,7 +457,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             if found_path is .Some(path) { let _ = jobs.send(.Open { path }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
         }
         scope {
-            let engine = fork { fyaudio.run(commands, st, news) }
+            let engine = fork { fyaudio.run(commands, st, news, heard) }
             let library = fork { fylibrary.run(db, jobs, found) }
             let artwork = fork { fylibrary.run_covers(requests, covers) }
             let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
@@ -453,7 +470,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let stations = fork { find_radio(radio, radio_found, asking) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, converting, converted, stop_converting, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -507,6 +524,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move radio)
         std.sync.Channel.release(move radio_found)
         std.sync.Channel.release(move news)
+        std.sync.Channel.release(move heard)
         std.sync.Channel.release(move states)
         std.sync.Channel.release(move asks)
         std.sync.Channel.release(move orders)

@@ -1,0 +1,104 @@
+/// A strip that moves with the music.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape }
+
+priv const KINDS: [(str, str, VisualKind); 5] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape)]
+
+pub const VISUAL_HEIGHT: f32 = 84.0
+/// What's between two parts of the window.
+priv const VISUAL_GAP: f32 = 8.0
+/// How often it moves, in milliseconds.
+priv const VISUAL_PACE: i64 = 33
+/// How much sound the spectrum and the shape are of, as in the C++ version, and the levels.
+priv const SPECTRUM_MS: u64 = 100
+priv const SHAPE_MS: u64 = 150
+priv const LEVEL_MS: u64 = 40
+priv const BARS: u64 = 80
+
+pub struct Visual {
+    pub kind: VisualKind = .Off
+    pub heard: fyaudio.Listener = fyaudio.Listener.new()
+    priv analyser: Option<fyaudio.Analyser> = .None
+    pub bars: fyaudio.Bars = no_bars()
+    pub meters: fyaudio.Meters = fyaudio.Meters.new()
+    priv last_ms: i64 = 0
+    /// What was drawn last, so that nothing's done while nothing moves.
+    priv drawn: str = ""
+    pub picture: ui.ImageId = no_picture()
+}
+
+priv fn no_bars() -> fyaudio.Bars { fyaudio.Bars.new(BARS) }
+priv fn no_picture() -> ui.ImageId { ui.ImageId.none() }
+
+pub fn visual_names() -> Vec<str> { [k.1.clone() for k in KINDS] }
+pub fn VisualKind.name(kind: VisualKind) -> str {
+    for k in KINDS { if k.2 == kind { return k.0.clone() } }
+    "off"
+}
+pub fn read_visual(name: str) -> VisualKind {
+    for k in KINDS { if k.0 == name { return k.2 } }
+    .Off
+}
+pub fn visual_at(n: u64) -> VisualKind { KINDS[std.num.min(n, KINDS.len() - 1)].2 }
+
+/// How much less room there is for everything else.
+pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off { 0.0 } else { VISUAL_HEIGHT + VISUAL_GAP } }
+
+/// Whether it's moving, or still has to come to rest.
+pub fn Player.visual_moves(p: Player) -> bool {
+    if p.visual.kind == .Off { return false }
+    p.state == fyaudio.PLAYING || (p.state == fyaudio.STOPPED && !(p.visual.bars.is_empty() && p.visual.meters.is_empty()))
+}
+
+/// Another picture, if it's time for one. It has `scale` pixels for each point.
+pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) -> Option<fyaudio.Canvas> {
+    if p.visual.kind == .Off { return .None }
+    let c = p.look.raw.clone()
+    let sharp = std.num.max(scale, 1.0)
+    let look = "${p.visual.kind.name()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${p.state == fyaudio.STOPPED}"
+    let passed = now_ms - p.visual.last_ms
+    let moves = p.visual_moves() && passed >= VISUAL_PACE - 5
+    if !moves && look == p.visual.drawn { return .None }
+    p.visual.drawn = look
+    p.visual.last_ms = now_ms
+    let ms = std.num.clamp(passed, 0, 1000).to_f32()
+    let stopped = p.state == fyaudio.STOPPED
+    let canvas = fyaudio.Canvas.new(std.num.clamp((width * sharp).to_u64(), 1, 4000), (VISUAL_HEIGHT * sharp).to_u64())
+    let rate = p.visual.heard.rate
+    let channels = p.visual.heard.channels
+    let playing = p.state == fyaudio.PLAYING && rate > 0
+    match p.visual.kind {
+        .Off => {}
+        .Spectrum => {
+            if p.state != fyaudio.PAUSED { p.visual.bars.fall(ms, stopped) }
+            if playing {
+                let size = fyaudio.transform_size(std.num.max(SPECTRUM_MS * rate / 1000, 32))
+                let fits = if p.visual.analyser is .Some(a) { a.size == size } else { false }
+                if !fits { p.visual.analyser = .Some(fyaudio.Analyser.new(size)) }
+                if p.visual.heard.window(now_ms, size, true) is .Some(some) {
+                    if p.visual.analyser is .Some(a) { p.visual.bars.show(a.magnitudes(some, channels), rate) }
+                }
+            }
+            p.visual.bars.draw(mut canvas, c.accent, blend(c.bg, c.text, 75))
+        }
+        .Loudness | .Peaks => {
+            if p.state != fyaudio.PAUSED { p.visual.meters.fall(ms) }
+            if playing { if p.visual.heard.window(now_ms, LEVEL_MS * rate / 1000, false) is .Some(some) { p.visual.meters.show(some, channels, p.visual.kind == .Loudness) } }
+            p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), blend(c.bg, c.text, 75))
+        }
+        .Shape => {
+            if p.visual.heard.window(now_ms, SHAPE_MS * rate / 1000, false) is .Some(some) { fyaudio.draw_shape(some, channels, mut canvas, c.accent, blend(c.bg, c.text, 20)) }
+        }
+    }
+    .Some(canvas)
+}
+
+priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
+    if p.visual.kind == .Off { return }
+    v.stack("visual", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: VISUAL_HEIGHT } }) { mut v =>
+        v.decorative()
+        if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: VISUAL_HEIGHT }, p.visual.picture) }
+    }
+}

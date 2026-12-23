@@ -1,0 +1,23 @@
+namespace fooyin
+
+test "the strip follows the music and comes to rest" {
+    let p = with_songs()
+    assert p.draw_visual(1000, 200.0, 1.0) is .None && p.visual_space() == 0.0
+    let calm = p.pace()
+    let _ = doing(mut p, .Setting(.Visual(2)))
+    assert p.visual.kind == .Loudness && p.visual_space() > 80.0 && p.pace() == calm
+    assert read_session(p.session(900.0, 600.0).text()).visual == .Loudness
+    p.state = fyaudio.PLAYING
+    assert p.pace() == VISUAL_PACE
+    p.visual.heard.take(fyaudio.HeardPiece { samples: [0.5 for _ in 0..2000], channels: 2, rate: 1000, at_ms: 5000 })
+    let c = p.draw_visual(5500, 200.0, 1.0)
+    assert !(c is .None) && p.visual.meters.levels.len() == 2 && std.f32.abs(p.visual.meters.levels[0] + 6.02) < 0.01
+    assert p.draw_visual(5510, 200.0, 1.0) is .None
+    // Another size is drawn at once.
+    assert !(p.draw_visual(5511, 300.0, 1.0) is .None)
+    p.state = fyaudio.PAUSED
+    assert !p.visual_moves() && p.draw_visual(9000, 300.0, 1.0) is .None
+    p.state = fyaudio.STOPPED
+    for i in 0i64..12i64 { let _ = p.draw_visual(10_000 + i * 1000, 300.0, 1.0) }
+    assert !p.visual_moves() && p.pace() == calm
+}
