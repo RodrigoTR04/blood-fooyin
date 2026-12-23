@@ -93,3 +93,52 @@ test "files go to the trash and can come back" {
         assert exists("$data/Trash/files/2.ä b%.tta")
     }
 }
+
+test "files are taken out of archives" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let data = std.path.join(dir.path(), "data")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.make_dir_all(data)?
+        let song = std.sys.Fs.read("../tests/data/audio/audiotest.flac")?
+        let archive = zip.Archive.new()
+        archive.put("Album/a.flac", song.clone(), .Stored)?
+        archive.put("Album/cover.txt", std.bytes.of_str("picture"), .Deflated)?
+        archive.put("notes.txt", std.bytes.of_str("notes"), .Deflated)?
+        let path = std.path.join(music, "pack.zip")
+        std.sys.Fs.write(path, archive.to_bytes())?
+        let tracks = found_tracks(events(db, [.Open { path: music.clone() }]))
+        assert tracks.len() == 1 && fycore.archive.is_inside(tracks[0].path)
+
+        let o = Organising { operation: .Extract, tracks: tracks.clone(), folder: std.path.join(music, "out"), pattern: "%title%", data: data.clone() }
+        let one = planned(events(db, [.Plan { organising: o.clone() }]))
+        assert one.len() == 1 && one[0].to == std.path.join(music, "out/FLAC Test.flac")
+        let after = events(db, [.Organise { organising: o.clone(), steps: one }])
+        assert result_of(after) == "Extracted 1 file " && std.sys.Fs.read(std.path.join(music, "out/FLAC Test.flac"))? == song && exists(path)
+        // It's there now.
+        assert planned(events(db, [.Plan { organising: o.clone() }]))[0].why == "there's a file there already"
+
+        o.whole = true
+        o.tidy = true
+        o.folder = std.path.join(music, "all")
+        let all = planned(events(db, [.Plan { organising: o.clone() }]))
+        assert std.text.join([s.to[music.len()..].clone() for s in all], " ") == "/all/FLAC Test.flac /all/cover.txt /all/notes.txt"
+        assert result_of(events(db, [.Organise { organising: o, steps: all }])) == "Extracted 3 files "
+        assert !exists(path) && exists(std.path.join(data, "Trash/files/pack.zip")) && std.sys.Fs.read(std.path.join(music, "all/cover.txt"))? == std.bytes.of_str("picture")
+        let left = found_tracks(events(db, []))
+        assert left.len() == 2
+        for t in left { assert !fycore.archive.is_inside(t.path) }
+
+        // Deleting for good leaves nothing in the trash.
+        let _ = events(db, [.ThrowAway { paths: [left[0].path.clone()], data: data.clone(), forever: true }])
+        assert !exists(left[0].path) && std.sys.Fs.list(std.path.join(data, "Trash/files"))?.len() == 1
+    }
+}
+
+test "names in archives can't lead out of a folder" {
+    for bad in ["../x", "a/../../x", "/x", "a\\b", ""] { assert leads_out(bad) }
+    for good in ["x", "a/b.flac", "..a/b..", "a b/c"] { assert !leads_out(good) }
+}

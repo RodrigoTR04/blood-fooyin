@@ -8,6 +8,8 @@ pub struct OrganisePage {
     pub pattern: str = "%filename%"
     pub whole: bool = false
     pub tidy: bool = true
+    /// Whether archives go in the trash once everything in them has been extracted.
+    pub bin: bool = false
     /// What would be done, once that's been asked for, and for what.
     pub steps: Option<Vec<fylibrary.Step>> = .None
     priv planned: Option<fylibrary.Organising> = .None
@@ -16,17 +18,19 @@ pub struct OrganisePage {
     pub failed: Vec<fylibrary.Step> = []
     /// The files that were to be thrown away when that was pressed.
     pub throwing: Vec<str> = []
+    /// Whether that was for good.
+    pub forever: bool = false
     /// The folder with the user's data, which has the trash.
     pub data: str = ""
 }
 
-priv const OPERATIONS: [(str, fylibrary.Operation); 3] = [("rename", .Rename), ("move", .Move), ("copy", .Copy)]
+priv const OPERATIONS: [(str, fylibrary.Operation); 4] = [("rename", .Rename), ("move", .Move), ("copy", .Copy), ("extract", .Extract)]
 
 /// The settings with tabs in between, and back.
 pub fn OrganisePage.text(o: OrganisePage) -> str {
     let name = ""
     for one in OPERATIONS { if one.1 == o.operation { name = one.0.clone() } }
-    "$name\t${if o.whole { "whole" } else { "" }}\t${if o.tidy { "tidy" } else { "" }}\t${o.folder}\t${o.pattern}"
+    "$name\t${if o.whole { "whole" } else { "" }}\t${if o.tidy { "tidy" } else { "" }}\t${o.folder}\t${o.pattern}\t${if o.bin { "bin" } else { "" }}"
 }
 
 pub fn OrganisePage.read(mut o: OrganisePage, text: str) {
@@ -37,6 +41,7 @@ pub fn OrganisePage.read(mut o: OrganisePage, text: str) {
     o.tidy = parts[2] == "tidy"
     o.folder = parts[3].clone()
     o.pattern = parts[4].clone()
+    o.bin = parts.len() > 5 && parts[5] == "bin"
     o.steps = .None
 }
 
@@ -48,16 +53,18 @@ pub enum OrganiseMsg {
     Pattern(str)
     ToggleWhole
     ToggleTidy
+    ToggleBin
     Preview
     Start
-    Trash
+    /// Puts the files in the trash, or deletes them for good. It has to be pressed twice.
+    Trash { forever: bool }
 }
 
 /// What the page is set to for the selected tracks.
 priv fn organising(p: Player) -> fylibrary.Organising {
     let o = p.organise
     let move_it = o.operation != fylibrary.Operation.Rename
-    fylibrary.Organising { operation: o.operation, tracks: selected_tracks(p), folder: fycore.text.trimmed(o.folder), pattern: fycore.text.trimmed(o.pattern), whole: o.whole && move_it, tidy: o.tidy && o.operation == fylibrary.Operation.Move }
+    fylibrary.Organising { operation: o.operation, tracks: selected_tracks(p), folder: fycore.text.trimmed(o.folder), pattern: fycore.text.trimmed(o.pattern), whole: o.whole && move_it, tidy: if o.operation == fylibrary.Operation.Extract { o.bin && o.whole } else { o.tidy && o.operation == fylibrary.Operation.Move }, data: o.data.clone() }
 }
 
 priv fn files_of(p: Player) -> Vec<str> {
@@ -99,10 +106,13 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
             jobs.push(.Organise { organising: o, steps })
             return
         }
-        .Trash => {
+        .Trash { forever } => {
             let files = files_of(p)
             if files.is_empty() { return }
-            if throwing == files { jobs.push(.ThrowAway { paths: files, data: p.organise.data.clone() }) } else { p.organise.throwing = files }
+            if throwing == files && forever == p.organise.forever { jobs.push(.ThrowAway { paths: files, data: p.organise.data.clone(), forever }) } else {
+                p.organise.throwing = files
+                p.organise.forever = forever
+            }
             return
         }
         .Use(operation) => { p.organise.operation = operation }
@@ -110,6 +120,7 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
         .Pattern(text) => { p.organise.pattern = text.clone() }
         .ToggleWhole => { p.organise.whole = !p.organise.whole }
         .ToggleTidy => { p.organise.tidy = !p.organise.tidy }
+        .ToggleBin => { p.organise.bin = !p.organise.bin }
     }
     // Whatever was planned isn't what would happen now.
     p.organise.steps = .None
@@ -148,7 +159,7 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     }
     v.scroll("organise", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         v.row("operation", line) { mut v =>
-            for one in [("Rename", fylibrary.Operation.Rename), ("Move", fylibrary.Operation.Move), ("Copy", fylibrary.Operation.Copy)] {
+            for one in [("Rename", fylibrary.Operation.Rename), ("Move", fylibrary.Operation.Move), ("Copy", fylibrary.Operation.Copy), ("Extract from archives", fylibrary.Operation.Extract)] {
                 button(mut v, p.look, "operation-${one.0}", one.0, ui.kit.ButtonStyle { kind: if o.operation == one.1 { .Primary } else { .Ghost }, size: .Sm }, .Organise(.Use(one.1)))
             }
             v.text("organise-count", if count == 0 { "Select tracks in the list first." } else if count == 1 { "1 track is selected." } else { "${grouped(count)} tracks are selected." }, muted)
@@ -165,32 +176,37 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         }
         draw_presets(p, mut v, .Organise, room, field)
         v.row("organise-options", line) { mut v =>
-            if o.operation != fylibrary.Operation.Rename { button(mut v, p.look, "whole", "Take everything in their folders along: ${if o.whole { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.whole { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleWhole)) }
+            if o.operation != fylibrary.Operation.Rename { button(mut v, p.look, "whole", "${if o.operation == fylibrary.Operation.Extract { "Everything in the archives" } else { "Take everything in their folders along" }}: ${if o.whole { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.whole { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleWhole)) }
             if o.operation == fylibrary.Operation.Move { button(mut v, p.look, "tidy", "Remove folders that are empty then: ${if o.tidy { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.tidy { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleTidy)) }
+            if o.operation == fylibrary.Operation.Extract && o.whole { button(mut v, p.look, "bin", "Put the archives in the trash then: ${if o.bin { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.bin { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleBin)) }
             button(mut v, p.look, "preview", if o.busy { "Working…" } else { "Preview" }, ui.kit.ButtonStyle { kind: if o.steps is .None { .Primary } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Preview))
             v.space()
             let files = if o.throwing.is_empty() { [] } else { files_of(p) }
             let sure = !files.is_empty() && files == o.throwing
-            button(mut v, p.look, "trash", if sure { "Really put ${if files.len() == 1 { "1 file" } else { "${files.len()} files" }} in the trash?" } else { "Put the files in the trash" }, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Trash))
+            let some = if files.len() == 1 { "1 file" } else { "${files.len()} files" }
+            for forever in [false, true] {
+                let this = sure && o.forever == forever
+                button(mut v, p.look, if forever { "delete" } else { "trash" }, if this { if forever { "Really delete $some for good?" } else { "Really put $some in the trash?" } } else if forever { "Delete" } else { "Trash" }, ui.kit.ButtonStyle { kind: if this { .Danger } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Trash { forever }))
+            }
         }
         if o.steps is .Some(steps) {
             let able: u64 = 0
             for s in steps { if s.why.is_empty() { able += 1 } }
             if able > 0 {
                 v.row("organise-start", line) { mut v =>
-                    let word = if o.operation == fylibrary.Operation.Rename { "Rename" } else if o.operation == fylibrary.Operation.Move { "Move" } else { "Copy" }
+                    let word = if o.operation == fylibrary.Operation.Rename { "Rename" } else if o.operation == fylibrary.Operation.Move { "Move" } else if o.operation == fylibrary.Operation.Copy { "Copy" } else { "Extract" }
                     button(mut v, p.look, "start", "$word ${if able == 1 { "1 file" } else { "$able files" }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Organise(.Start))
                     v.text("start-hint", "Nothing has been changed yet. This is what would happen:", muted)
                 }
             }
             for i in 0..std.num.min(steps.len(), 200) {
                 let s = steps[i].clone()
-                v.text_box("from-$i", s.from, .Fixed { pt: room }, .Fixed { pt: 18.0 }, muted)
+                v.text_box("from-$i", fycore.archive.readable(s.from), .Fixed { pt: room }, .Fixed { pt: 18.0 }, muted)
                 if s.why.is_empty() { v.text_box("to-$i", "→ ${s.to}", .Fixed { pt: room }, .Fixed { pt: 22.0 }, plain) } else { v.text_box("to-$i", "It stays, since ${s.why}", .Fixed { pt: room }, .Fixed { pt: 22.0 }, bad) }
             }
             if steps.len() > 200 { v.text("more-steps", "And ${steps.len() - 200} more", muted) }
         } else {
-            for i in 0..std.num.min(o.failed.len(), 200) { v.text_box("failed-$i", "${o.failed[i].from}: ${o.failed[i].why}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, bad) }
+            for i in 0..std.num.min(o.failed.len(), 200) { v.text_box("failed-$i", "${fycore.archive.readable(o.failed[i].from)}: ${o.failed[i].why}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, bad) }
         }
     }
 }

@@ -75,7 +75,7 @@ pub enum Job {
     /// Does it, as it was planned.
     Organise { organising: Organising, steps: Vec<Step> }
     /// Puts files in the trash. `data` is the folder with the user's data.
-    ThrowAway { paths: Vec<str>, data: str }
+    ThrowAway { paths: Vec<str>, data: str, forever: bool = false }
     /// Remembers these radio stations.
     SaveStations { stations: Vec<fycore.Track> }
 }
@@ -782,11 +782,11 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             }
             .Plan { organising } => {
                 let known: Map<str, fycore.Track> = Map.new()
-                if organising.whole { for t in store.tracks()? { if t.cue.is_empty() && !fycore.archive.is_inside(t.path) { known.insert(t.path.clone(), t.clone()) } } }
+                if organising.whole { for t in store.tracks()? { if t.cue.is_empty() { known.insert(t.path.clone(), t.clone()) } } }
                 let _ = found.send(.Planned { steps: plan(organising, known, store.folders()?) })
             }
             .Organise { organising, steps } => organise(mut store, mut x, organising, steps, jobs, found)?
-            .ThrowAway { paths, data } => throw_away(mut store, mut x, paths, data, jobs, found)?
+            .ThrowAway { paths, data, forever } => throw_away(mut store, mut x, paths, data, forever, jobs, found)?
             .SaveStations { stations } => store.save_stations(stations)?
         }
     }

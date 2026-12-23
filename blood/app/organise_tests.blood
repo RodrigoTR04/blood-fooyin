@@ -15,7 +15,7 @@ priv fn organise_jobs(mut p: Player, move msg: OrganiseMsg) -> str {
 test "files are only touched after a preview, and thrown away when that's pressed twice" {
     let p = with_songs()
     let _ = organise_jobs(mut p, .Open)
-    assert organise_jobs(mut p, .Preview) == "" && organise_jobs(mut p, .Trash) == ""
+    assert organise_jobs(mut p, .Preview) == "" && organise_jobs(mut p, .Trash { forever: false }) == ""
     let _ = p.selected.insert(p.lists[0].entries[0].id)
     let _ = p.selected.insert(p.lists[0].entries[1].id)
     let _ = organise_jobs(mut p, .Pattern("%title%"))
@@ -30,9 +30,19 @@ test "files are only touched after a preview, and thrown away when that's presse
     assert organise_jobs(mut p, .Start) == "do 1" && organise_jobs(mut p, .Start) == ""
     let _ = organise_jobs(mut p, .Use(.Move))
     assert organise_jobs(mut p, .Preview) == "" && p.message == "The folder has to start with / or ~/"
-    assert organise_jobs(mut p, .Trash) == ""
-    assert organise_jobs(mut p, .Trash) == "trash 2"
-    let _ = organise_jobs(mut p, .Trash)
+    assert organise_jobs(mut p, .Trash { forever: false }) == ""
+    assert organise_jobs(mut p, .Trash { forever: false }) == "trash 2"
+    let _ = organise_jobs(mut p, .Trash { forever: false })
     let _ = p.selected.remove(p.lists[0].entries[1].id)
-    assert organise_jobs(mut p, .Trash) == ""
+    assert organise_jobs(mut p, .Trash { forever: false }) == ""
+}
+
+test "deleting for good is asked for by itself" {
+    let p = with_songs()
+    let _ = organise_jobs(mut p, .Open)
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.SelectAll, mut out, mut jobs) }
+    assert organise_jobs(mut p, .Trash { forever: false }) == "" && organise_jobs(mut p, .Trash { forever: true }) == ""
+    assert organise_jobs(mut p, .Trash { forever: true }) == "trash 3"
 }

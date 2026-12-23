@@ -2,7 +2,7 @@
 namespace fylibrary
 
 @derive(Copy, Eq)
-pub enum Operation { Rename, Move, Copy }
+pub enum Operation { Rename, Move, Copy, Extract }
 
 pub struct Organising {
     pub operation: Operation
@@ -12,8 +12,11 @@ pub struct Organising {
     pub pattern: str = "%filename%"
     /// Whether everything else in their folders comes along.
     pub whole: bool = false
-    /// Whether folders that are empty then are removed, up to the library's.
+    /// Whether folders that are empty then are removed, up to the library's, or archives go in the trash once everything
+    /// in them has been extracted.
     pub tidy: bool = false
+    /// The folder with the user's data, which has the trash.
+    pub data: str = ""
 }
 
 /// A file that goes somewhere, or can't.
@@ -48,11 +51,15 @@ priv fn all_files(folder: str) -> Option<Vec<str>> needs { std.sys.Fs } {
 }
 
 /// What would be done with the files, without doing it. `known` has the library's tracks by their files.
-pub fn plan(o: Organising, known: Map<str, fycore.Track>, roots: Vec<str>) -> Vec<Step> needs { std.sys.Clock, std.sys.Fs } {
+pub fn plan(o: Organising, known: Map<str, fycore.Track>, roots: Vec<str>) -> Vec<Step> needs { std.sys.Clock, std.sys.Fs, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let out: Vec<Step> = []
     let done: Set<str> = Set.new()
     let folders: Set<str> = Set.new()
     let taken: Set<str> = Set.new()
+    if o.operation == Operation.Extract {
+        plan_extracting(o, known, mut out)
+        return out
+    }
     for t in o.tracks {
         if fycore.playlist.is_remote(t.path) || fycore.archive.is_inside(t.path) {
             if done.insert(t.path.clone()) { out.push(Step { from: fycore.archive.readable(t.path), to: "", why: "it isn't a file of its own" }) }
@@ -104,6 +111,111 @@ pub fn plan(o: Organising, known: Map<str, fycore.Track>, roots: Vec<str>) -> Ve
         }
     }
     out
+}
+
+/// The ending of a file's name with its dot, in small letters.
+priv fn ending_of(name: str) -> str { if (try name.rfind(".")).ok() is .Some(dot) { std.text.lower(name[dot..].clone()) } else { "" } }
+
+/// Whether what an archive calls a file could end up outside the folder it's meant for.
+fn leads_out(inner: str) -> bool {
+    if inner.is_empty() || inner.starts_with("/") || inner.contains("\\") || inner.contains("\u{0}") { return true }
+    for part in inner.split("/") { if part == ".." { return true } }
+    false
+}
+
+/// What would be taken out of archives.
+priv fn plan_extracting(o: Organising, known: Map<str, fycore.Track>, mut out: Vec<Step>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let done: Set<str> = Set.new()
+    let taken: Set<str> = Set.new()
+    for t in o.tracks {
+        if done.contains(t.path) { continue }
+        if !fycore.archive.is_inside(t.path) {
+            if done.insert(t.path.clone()) { out.push(Step { from: t.path.clone(), to: "", why: "it isn't in an archive" }) }
+            continue
+        }
+        let both = fycore.archive.split(t.path)
+        let target = "${place_for(t, "${o.folder}/${o.pattern}")}${ending_of(both.1)}"
+        if !o.whole {
+            let _ = done.insert(t.path.clone())
+            add_file(mut out, mut taken, t.path, target)
+            continue
+        }
+        if !done.insert(both.0.clone()) { continue }
+        let base = folder_of(target)
+        let level = if (try both.1.rfind("/")).ok() is .Some(at) { both.1[0..at + 1].clone() } else { "" }
+        let .Some(r) = move fyaudio.ArchiveReader.open(both.0) else {
+            out.push(Step { from: both.0.clone(), to: "", why: "it can't be opened" })
+            continue
+        }
+        while r.next() is .Some(e) {
+            let from = fycore.archive.address(both.0, e.name)
+            if leads_out(e.name) {
+                out.push(Step { from, to: "", why: "its place in the archive makes no sense" })
+                continue
+            }
+            if !done.insert(from.clone()) { continue }
+            let relative = if e.name.starts_with(level) { e.name[level.len()..].clone() } else { e.name.clone() }
+            add_file(mut out, mut taken, from, if known.lookup(from) is .Some(other) { "${place_for(other, "${o.folder}/${o.pattern}")}${ending_of(e.name)}" } else { "$base/$relative" })
+        }
+        if r.failed { out.push(Step { from: both.0.clone(), to: "", why: "some of it can't be read" }) }
+        r.close()
+    }
+}
+
+/// Takes files out of the archive at `path`, going through it once. Gives the steps that didn't work.
+priv fn extract(path: str, steps: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<Step> needs { std.sys.Fs, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let failed: Vec<Step> = []
+    let wanted: Map<str, Step> = Map.new()
+    for s in steps { wanted.insert(s.from.clone(), s.clone()) }
+    let .Some(r) = move fyaudio.ArchiveReader.open(path) else { return [Step { from: s.from.clone(), to: s.to.clone(), why: "the archive can't be opened" } for s in steps] }
+    while !jobs.is_closed() {
+        let .Some(e) = r.next() else { break }
+        let .Some(s) = wanted.remove(fycore.archive.address(path, e.name)) else { continue }
+        let wrong = if (try std.sys.Fs.make_dir_all(folder_of(s.to))).is_err() { "the folder can't be made" } else if move r.take_out(e.name) is .Some(file) {
+            let result = copy_file(file.path, s.to)
+            file.remove()
+            result
+        } else { "it can't be taken out of the archive" }
+        if !wrong.is_empty() { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: wrong }) }
+    }
+    r.close()
+    for s in steps { if wanted.contains(s.from) { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: "it isn't in the archive any more" }) } }
+    failed
+}
+
+/// Takes what was planned out of archives. Those go in the trash if that's wanted and nothing is missing.
+priv fn extract_all(o: Organising, steps: Vec<Step>, mut done: Vec<Step>, mut failed: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let archives: Map<str, Vec<Step>> = Map.new()
+    let order: Vec<str> = []
+    let spoiled: Set<str> = Set.new()
+    for s in steps {
+        let path = fycore.archive.on_disk(s.from)
+        if !s.why.is_empty() {
+            failed.push(s.clone())
+            let _ = spoiled.insert(path)
+            continue
+        }
+        let all = archives.remove(path) ?? []
+        if all.is_empty() { order.push(path.clone()) }
+        all.push(s.clone())
+        archives.insert(path, all)
+    }
+    let gone: Vec<str> = []
+    for path in order {
+        if jobs.is_closed() { break }
+        let all = archives.lookup(path) ?? []
+        let bad = extract(path, all, jobs)
+        for s in all {
+            let wrong = false
+            for b in bad { if b.from == s.from { wrong = true } }
+            if !wrong { done.push(s.clone()) }
+        }
+        for b in bad { failed.push(b.clone()) }
+        if !o.whole || !o.tidy || !bad.is_empty() || spoiled.contains(path) || jobs.is_closed() { continue }
+        let wrong = trash_file(path, o.data)
+        if wrong.is_empty() { gone.push(path.clone()) } else { failed.push(Step { from: path.clone(), to: "", why: wrong }) }
+    }
+    gone
 }
 
 priv fn add_step(mut out: Vec<Step>, mut taken: Set<str>, t: fycore.Track, to: str) needs { std.sys.Fs } {
@@ -172,7 +284,8 @@ priv fn organise(
     let roots = store.folders()?
     let failed: Vec<Step> = []
     let done: Vec<Step> = []
-    for s in steps {
+    let gone: Vec<str> = []
+    if o.operation == Operation.Extract { gone = extract_all(o, steps, mut done, mut failed, jobs) } else { for s in steps {
         if jobs.is_closed() { break }
         if !s.why.is_empty() {
             failed.push(s.clone())
@@ -180,13 +293,17 @@ priv fn organise(
         }
         let wrong = if (try std.sys.Fs.make_dir_all(folder_of(s.to))).is_err() { "the folder can't be made" } else if o.operation == Operation.Copy { copy_file(s.from, s.to) } else { move_file(s.from, s.to) }
         if wrong.is_empty() { done.push(s.clone()) } else { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: wrong }) }
-    }
-    follow_moves(mut store, mut x, if o.operation == Operation.Copy { [] } else { done }, [s.to.clone() for s in done], roots, jobs, found)?
+    } }
+    // Tracks in an archive only go somewhere else if that's gone.
+    let moved: Vec<Step> = if o.operation == Operation.Copy { [] } else if o.operation == Operation.Extract { [s.clone() for s in done if gone.contains(fycore.archive.on_disk(s.from))] } else { done.clone() }
+    follow_moves(mut store, mut x, moved, [s.to.clone() for s in done], roots, jobs, found)?
+    if !gone.is_empty() { take_in(mut store, mut x, [], gone, jobs, found)? }
     if o.operation == Operation.Move && o.tidy { for s in done { remove_empty(folder_of(s.from), roots) } }
     let word = match o.operation {
         .Rename => "Renamed"
         .Move => "Moved"
         .Copy => "Copied"
+        .Extract => "Extracted"
     }
     let rest = if failed.is_empty() { "" } else { ". ${if failed.len() == 1 { "1 file stayed as it was" } else { "${failed.len()} files stayed as they were" }}" }
     let _ = found.send(.Organised { result: Organised { message: "$word ${count_of(done.len(), "file", "files")}$rest", failed } })
@@ -258,17 +375,18 @@ priv fn trash_file(path: str, data: str) -> str needs { std.sys.Clock, std.sys.F
     "the trash is too full"
 }
 
-/// Puts files in the trash and takes them out of the library. `data` is the folder with the user's data.
-priv fn throw_away(mut store: Store, mut x: Index, paths: Vec<str>, data: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+/// Puts files in the trash, or deletes them if it's `forever`, and takes them out of the library. `data` is the folder with
+/// the user's data.
+priv fn throw_away(mut store: Store, mut x: Index, paths: Vec<str>, data: str, forever: bool, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let failed: Vec<Step> = []
     let gone: Vec<str> = []
     let once: Set<str> = Set.new()
     for path in paths {
         if !once.insert(path.clone()) { continue }
-        let wrong = trash_file(path, data)
+        let wrong = if !forever { trash_file(path, data) } else if (try std.sys.Fs.remove(path)).is_ok() { "" } else { "it can't be deleted" }
         if wrong.is_empty() { gone.push(path.clone()) } else { failed.push(Step { from: path.clone(), to: "", why: wrong }) }
     }
     take_in(mut store, mut x, [], gone, jobs, found)?
-    let rest = if failed.is_empty() { "" } else { ". ${count_of(failed.len(), "file", "files")} couldn't go there" }
-    let _ = found.send(.Organised { result: Organised { message: "Put ${count_of(gone.len(), "file", "files")} in the trash$rest", failed } })
+    let rest = if failed.is_empty() { "" } else { ". ${count_of(failed.len(), "file", "files")} couldn't go" }
+    let _ = found.send(.Organised { result: Organised { message: if forever { "Deleted ${count_of(gone.len(), "file", "files")}$rest" } else { "Put ${count_of(gone.len(), "file", "files")} in the trash$rest" }, failed } })
 }
