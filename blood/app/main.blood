@@ -3,16 +3,13 @@ namespace fooyin
 @derive(Copy, Eq)
 priv enum Win { Main }
 
-priv const WIDTH: f32 = 980.0
-priv const HEIGHT: f32 = 640.0
-
-/// Where the library is kept.
-priv fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+/// The folder where the library and everything else is kept.
+priv fn data_folder() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let home = std.sys.Env.var("HOME") ?? "/tmp"
     let data = std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"
     let dir = "$data/fooyin-blood"
     std.sys.Fs.make_dir_all(dir)?
-    "$dir/library.db"
+    dir
 }
 
 priv fn hear(st: fyaudio.Status) -> Heard needs { std.sys.Clock } {
@@ -136,6 +133,16 @@ priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<
 /// A kind of event that means nothing to the window, so it only wakes it.
 priv const WAKE_EVENT: u64 = 0x4f01
 
+/// Nothing is lost if this doesn't work, apart from how the window was.
+priv fn save_session(path: str, text: str) needs { std.sys.Fs } {
+    let Some(f) = move (try std.sys.AtomicFile.create(path, 0o644)).ok() else { return }
+    if (try f.write_all(std.bytes.of_str(text).view_of())).is_err() {
+        std.sys.AtomicFile.abort(move f)
+        return
+    }
+    let _ = (try std.sys.AtomicFile.commit(move f)).is_ok()
+}
+
 /// Runs the window until it's closed.
 priv fn show(
     commands: std.sync.Channel<fyaudio.Command>,
@@ -155,16 +162,22 @@ priv fn show(
     asks: std.sync.Channel<fydesktop.Ask>,
     window: Atomic<u64>,
     home: str,
-) needs { ui.WindowHost, std.sys.Clock } {
+    session_path: str,
+) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
+    let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
+    let session = read_session(saved)
+    let saved_at: i64 = 0
+    let now_size: (f32, f32) = (session.width, session.height)
+    p.restore(session)
     let kept: Vec<Uploaded> = []
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     while r.next(
         mut p,
         { p, mut sh =>
-            sh.window(.Main, "fooyin", WIDTH, HEIGHT)
+            sh.window(.Main, "fooyin", session.width, session.height)
             sh.every("tick", std.time.millis(p.pace()), .Tick)
         },
         { _, p, mut v => draw(p, mut v) },
@@ -195,6 +208,17 @@ priv fn show(
         },
     ) {
         let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
+        if r.window(.Main) is .Some(info) {
+            // The size it opens with stays as it is, so the one to remember is kept apart.
+            now_size = (info.w, info.h)
+            let second = fycore.date.now_ms() / 1000
+            let text = p.session(info.w, info.h).text()
+            if text != saved && second != saved_at {
+                saved_at = second
+                saved = text
+                save_session(session_path, saved)
+            }
+        }
         p.resize_list(list_space(p, height))
         window.store(r.window_handle(.Main), .Release)
         let wanted: Vec<fydesktop.Ask> = []
@@ -214,6 +238,8 @@ priv fn show(
         show_artwork(mut r, mut p, mut kept, requests, covers)
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
     }
+    let last = p.session(now_size.0, now_size.1).text()
+    if last != saved { save_session(session_path, last) }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
     if move p.take_edits(true) is .Some(job) { let _ = jobs.send(move job) }
 }
@@ -235,7 +261,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         http.DnsLookup,
         http.Client.Live,
     } {
-        let db = database_path()?
+        let folder = data_folder()?
+        let db = "$folder/library.db"
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
         let jobs = std.sync.Channel.new<fylibrary.Job>(0)
         let found = std.sync.Channel.new<fylibrary.Found>(0)
@@ -256,8 +283,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
-            let folder = (try std.sys.Fs.resolve(arg)).ok()
-            if folder is .Some(path) { let _ = jobs.send(.Open { path }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
+            let found_path = (try std.sys.Fs.resolve(arg)).ok()
+            if found_path is .Some(path) { let _ = jobs.send(.Open { path }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
         }
         scope {
             let engine = fork { fyaudio.run(commands, st) }
@@ -268,7 +295,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let online = fork { search_lyrics(searches, lyrics_found, searching) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "")
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session")
             let _ = commands.send(.Quit)
             jobs.close()
             requests.close()

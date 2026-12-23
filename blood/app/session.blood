@@ -1,0 +1,92 @@
+/// What the player remembers from one time to the next. It's in a small file of its own, since the window opens before the
+/// library is loaded.
+namespace fooyin
+
+pub struct Session {
+    pub width: f32 = WIDTH
+    pub height: f32 = HEIGHT
+    pub volume: f32 = 1.0
+    pub mode: fycore.playlist.Mode = fycore.playlist.Mode {}
+    /// `queue`, `lyrics`, `statistics`, or which playlist it is, where 0 is the library.
+    pub tab: str = "0"
+}
+
+priv const WIDTH: f32 = 980.0
+priv const HEIGHT: f32 = 640.0
+
+/// The session as lines of `name=value`, and back. Lines that make no sense are passed over.
+pub fn Session.text(s: Session) -> str {
+    let m = s.mode
+    let modes: Vec<str> = []
+    if m.repeat_playlist { modes.push("repeat-all") }
+    if m.repeat_album { modes.push("repeat-album") }
+    if m.repeat_track { modes.push("repeat-track") }
+    if m.shuffle_tracks { modes.push("shuffle-tracks") }
+    if m.shuffle_albums { modes.push("shuffle-albums") }
+    if m.random { modes.push("random") }
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\n"
+}
+
+pub fn read_session(text: str) -> Session {
+    let s = Session {}
+    for line in text.split("\n") {
+        let .Some(equals) = (try line.find("=")).ok() else { continue }
+        let value = fycore.text.trimmed(line[equals + 1..])
+        match line[0..equals].clone() {
+            "window" => {
+                let sides = value.split("x")
+                if sides.len() != 2 { continue }
+                let w = fycore.leading_number(sides[0])
+                let h = fycore.leading_number(sides[1])
+                // One that's hardly there or larger than any screen can't be meant.
+                if w >= 300 && h >= 200 && w <= 16_000 && h <= 16_000 {
+                    s.width = w.to_f32()
+                    s.height = h.to_f32()
+                }
+            }
+            "volume" => { if !value.is_empty() { s.volume = std.num.min(fycore.leading_number(value), 1000).to_f32() / 1000.0 } }
+            "modes" => {
+                for m in value.split(" ") {
+                    match m.clone() {
+                        "repeat-all" => { s.mode.repeat_playlist = true }
+                        "repeat-album" => { s.mode.repeat_album = true }
+                        "repeat-track" => { s.mode.repeat_track = true }
+                        "shuffle-tracks" => { s.mode.shuffle_tracks = true }
+                        "shuffle-albums" => { s.mode.shuffle_albums = true }
+                        "random" => { s.mode.random = true }
+                        _ => {}
+                    }
+                }
+            }
+            "tab" => { s.tab = value }
+            _ => {}
+        }
+    }
+    s
+}
+
+/// What to remember, with the window at this size.
+pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
+    let tab = match p.tab {
+        .Queue => "queue"
+        .Lyrics => "lyrics"
+        .Statistics => "statistics"
+        // The one from last time is kept until the playlists are here.
+        .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
+    }
+    Session { width, height, volume: p.volume, mode: p.mode, tab }
+}
+
+pub fn Player.restore(mut p: Player, s: Session) {
+    p.volume = s.volume
+    p.mode = s.mode
+    match s.tab {
+        "queue" => open_tab(mut p, .Queue)
+        "lyrics" => open_tab(mut p, .Lyrics)
+        "statistics" => open_tab(mut p, .Statistics)
+        _ => {
+            let n = fycore.leading_number(s.tab)
+            if n > 0 { p.wanted_list = .Some(n) }
+        }
+    }
+}

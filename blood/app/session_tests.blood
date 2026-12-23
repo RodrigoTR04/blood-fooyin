@@ -1,0 +1,38 @@
+namespace fooyin
+
+test "a session is read as it was written" {
+    let s = Session { width: 1200.0, height: 700.0, volume: 0.35, mode: fycore.playlist.Mode { repeat_album: true, shuffle_tracks: true }, tab: "lyrics" }
+    let back = read_session(s.text())
+    assert back.text() == s.text()
+    assert back.mode == s.mode && back.volume == 0.35 && back.width == 1200.0
+    assert read_session(Session { volume: 0.0 }.text()).volume == 0.0
+}
+
+test "a damaged session does no harm" {
+    let s = read_session("window=1x99999\nvolume=abc\nvolume\nmodes=dance\ntab=\n=\nvolume=99999")
+    assert s.width == 980.0 && s.height == 640.0 && s.volume == 1.0 && s.mode == fycore.playlist.Mode {}
+    let p = with_songs()
+    p.restore(read_session("tab=77"))
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Playlists { playlists: [], queue: [] }], mut out) }
+    assert p.tab == Tab.List { id: LIBRARY }
+}
+
+test "the playlist that was open comes back once it's loaded" {
+    let p = with_songs()
+    p.restore(Session { tab: "2" })
+    assert p.session(980.0, 640.0).tab == "2"
+    let out: Vec<fyaudio.Command> = []
+    let lists: Vec<fylibrary.LoadedPlaylist> = [fylibrary.LoadedPlaylist { name: "A", tracks: [] }, fylibrary.LoadedPlaylist { name: "B", tracks: [song("Two", "B", "2")] }]
+    provide { std.sys.Clock.Fixed } { p.library([.Playlists { playlists: lists, queue: [] }], mut out) }
+    assert titles(p) == "Two" && p.session(980.0, 640.0).tab == "2"
+}
+
+test "a tab the user opens meanwhile stays open" {
+    let p = with_songs()
+    p.restore(Session { tab: "1" })
+    let _ = doing(mut p, .Show(.Queue))
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Playlists { playlists: [fylibrary.LoadedPlaylist { name: "A", tracks: [] }], queue: [] }], mut out) }
+    assert p.tab is .Queue
+}

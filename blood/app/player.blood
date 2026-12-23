@@ -227,6 +227,8 @@ pub struct Player {
     priv unsaved: bool = false
     priv random: fycore.playlist.Random
     priv last_list: u64 = LIBRARY
+    /// Which playlist to open once they're loaded.
+    pub wanted_list: Option<u64> = .None
     priv last_serial: u64 = 0
     priv last_ended: u64 = 0
     priv last_failed: u64 = 0
@@ -766,6 +768,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 }
                 p.stale = true
                 p.queue.add(queue)
+                if std.mem.take(mut p.wanted_list) is .Some(n) { if n < p.lists.len() { open_tab(mut p, .List { id: p.lists[n].id }) } }
             }
             .Opened { name, tracks: opened } => {
                 p.unsaved = true
@@ -1087,6 +1090,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             // The last few days are others by now if it's been a while.
             if tab is .Statistics { p.outdated = true }
             close_pages(mut p)
+            p.wanted_list = .None
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)
