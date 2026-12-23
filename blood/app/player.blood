@@ -357,6 +357,8 @@ pub struct Player {
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
     pub habits: Habits = Habits {}
+    /// The keys of tracks that couldn't be played, until they can.
+    pub broken: Set<str> = Set.new()
     /// Scripts for what an album is and its order, as typed and as used, and what they came to.
     pub album_scripts: (str, str) = no_scripts()
     pub albums_used: (str, str) = no_scripts()
@@ -695,7 +697,10 @@ priv fn begin(mut p: Player, move play: Play) {
                 if !p.mode.shuffle_tracks && !p.mode.shuffle_albums && !p.mode.random { let _ = p.queue.prune(p.habits.played) }
                 // Its playlist knows too, for when that's what plays again.
                 if p.list_at(p.active) is .Some(at) { for e in p.lists[at].entries { if e.track.key() == play.track.key() { p.lists[at].current = .Some(e.id); break } } }
-            } else { p.queue.remove([item]) }
+            } else {
+                p.queue.remove([item])
+                if p.habits.from_queue { p.go_on_from(play.track.key()) }
+            }
             p.unsaved = true
             if p.tab is .Queue {
                 refresh(mut p)
@@ -714,6 +719,20 @@ priv fn begin(mut p: Player, move play: Play) {
     p.position_ms = 0
     p.length_ms = 0
     p.seeking = .None
+}
+
+/// Has the playlist go on from a track that came from the queue, if it's in there, or else in another one.
+priv fn Player.go_on_from(mut p: Player, key: str) {
+    let order: Vec<u64> = [p.list_at(p.active) ?? 0]
+    for i in 1..p.lists.len() { if i != order[0] { order.push(i) } }
+    for at in order {
+        for e in p.lists[at].entries {
+            if e.track.key() != key { continue }
+            p.lists[at].current = .Some(e.id)
+            p.active = p.lists[at].id
+            return
+        }
+    }
 }
 
 /// Where a track is once its playlist has been put in the queue, if that's what plays.
@@ -835,6 +854,8 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
     let is_next = if p.upcoming is .Some(next) { next.serial == serial } else { false }
     if !is_current && !is_next { return }
     p.failures += 1
+    if p.playing is .Some(play) { if play.serial == serial { let _ = p.broken.insert(play.track.key()) } }
+    if p.upcoming is .Some(next) { if next.serial == serial { let _ = p.broken.insert(next.track.key()) } }
     let count = if p.list_at(p.active) is .Some(at) { p.lists[at].entries.len() } else { 0 }
     let give_up = p.mode.repeat_track || p.failures > count
     if is_current {
@@ -998,7 +1019,10 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
         p.state = h.state
         p.length_ms = h.duration_ms
         p.position_ms = place_in_song(p, h.position_ms)
-        if h.position_ms > 0 { p.failures = 0 }
+        if h.position_ms > 0 {
+            p.failures = 0
+            if p.broken.len() > 0 { if p.playing is .Some(play) { let _ = p.broken.remove(play.track.key()) } }
+        }
         follow_play(mut p, h, mut jobs)
     }
     p.last_heard = h.at

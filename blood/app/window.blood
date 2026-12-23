@@ -66,6 +66,8 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let heard = v.style(ui.Style { color: .Some(theme.accent), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     // The accent colour can't be read on a selected row, so weight alone marks the track there.
     let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    // One that can't be played.
+    let gone = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
     v.list("tracks", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
         for i in at.first..at.end {
             let row = p.shown[i]
@@ -74,7 +76,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let cx = p.row_context(i)
             let is_playing = p.is_playing(id)
             let is_chosen = p.selected.contains(id)
-            let main = if !is_playing { text } else if is_chosen { heard_chosen } else { heard }
+            let main = if p.broken.contains(t.key()) { gone } else if !is_playing { text } else if is_chosen { heard_chosen } else { heard }
             let row_style = if is_chosen { chosen } else { plain }
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>

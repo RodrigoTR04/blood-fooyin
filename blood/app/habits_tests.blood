@@ -131,3 +131,29 @@ test "what shuffled albums are is remembered" {
     let s = SoundSettings { effects: fyaudio.Effects { ready_ms: 500 } }
     assert read_sound(s.text()).effects.ready_ms == 500 && read_sound(SoundSettings {}.text()).effects.ready_ms == 150
 }
+
+test "the playlist can go on from a queued track" {
+    for goes in [false, true] {
+        let p = with_list(["a", "b", "c", "d"])
+        let _ = doing(mut p, .Setting(.Habits(Habits { from_queue: goes })))
+        let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+        let _ = doing(mut p, .Enqueue)
+        let _ = doing(mut p, .PlayAt(0))
+        let _ = doing(mut p, .Next)
+        assert playing_title(p) == "c"
+        let _ = doing(mut p, .Next)
+        assert playing_title(p) == (if goes { "d" } else { "b" })
+    }
+    assert read_habits(Habits { from_queue: true }.text()).from_queue && read_habits("1 0 0 0 0 0 1 4 30 50 240 1 5 5 0").played == 5
+}
+
+test "tracks that can't be played are marked until they can" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, Heard { failed: 1, ..on(1) })
+    assert p.broken.contains("/One") && playing_title(p) == "Two"
+    let _ = doing(mut p, .PlayAt(0))
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    let _ = hearing(mut p, Heard { failed: 1, ..on(serial) })
+    assert p.broken.len() == 0
+}
