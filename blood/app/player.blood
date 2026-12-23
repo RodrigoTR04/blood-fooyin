@@ -97,6 +97,7 @@ pub enum Msg {
     Spectrum(SpectrumMsg)
     Gram(GramMsg)
     Meters(MeterMsg)
+    Mirror(MirrorMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -346,6 +347,7 @@ pub struct Player {
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
     pub habits: Habits = Habits {}
+    pub mirroring: Mirroring = Mirroring {}
     /// What was selected to come next.
     pub wished: Option<Place> = .None
     /// Whether the computer stays awake while music plays, and whether the desktop shows each track that starts.
@@ -1192,6 +1194,7 @@ priv fn new_name(p: Player) -> str {
 pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
     if !p.unsaved { return .None }
     p.unsaved = false
+    p.mirroring.changed()
     let playlists: Vec<fylibrary.StoredPlaylist> = []
     for list in p.lists {
         if list.id == LIBRARY { continue }
@@ -1412,6 +1415,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Meters(m) => p.update_meters(m)
+        .Mirror(m) => p.update_mirror(m)
         .Gram(m) => p.update_gram(m)
         .Spectrum(m) => p.update_spectrum(m)
         .RatingTag(text) => { p.rating_tag = text.clone() }

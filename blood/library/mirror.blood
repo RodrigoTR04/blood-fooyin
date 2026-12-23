@@ -1,0 +1,110 @@
+/// Keeping the playlists as files in a folder, for other players.
+namespace fylibrary
+
+@derive(Eq)
+pub struct Mirror {
+    /// Where they go. Nothing is done without one.
+    pub folder: str = ""
+    /// Whether they're PLS files and not M3U8, and have the whole path of each file even if it's below them.
+    pub pls: bool = false
+    pub whole_paths: bool = false
+    /// The folder with the user's data, which has the trash.
+    pub data: str = ""
+}
+
+/// The settings on one line, and back. `data` isn't one.
+pub fn Mirror.text(m: Mirror) -> str { "${if m.pls { "pls" } else { "m3u8" }} ${if m.whole_paths { "whole" } else { "short" }} ${m.folder}" }
+
+pub fn read_mirror(text: str) -> Mirror {
+    let a = text.split(" ")
+    if a.len() < 3 { return Mirror {} }
+    let start = a[0].len() + a[1].len() + 2
+    Mirror { pls: a[0] == "pls", whole_paths: a[1] == "whole", folder: text[start..].clone() }
+}
+
+/// What the file of a playlist is called, without what tells its type.
+pub fn mirror_name(name: str) -> str {
+    let clean = ""
+    for c in fycore.text.trimmed(name).chars() {
+        // File names can't be longer than 255 bytes.
+        if clean.len() > 200 { break }
+        if c == '/' || c < ' ' { clean.push("-") } else { clean.push_char(c) }
+    }
+    if clean.is_empty() { "Playlist" } else if clean.starts_with(".") { "_$clean" } else { clean }
+}
+
+/// Brings the files up to date with the playlists that are stored. Ones that aren't from here are left alone, and those of
+/// playlists that are gone or empty go in the trash.
+priv fn mirror_playlists(mut store: Store, x: Index, m: Mirror, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+    if m.folder.is_empty() { return }
+    // What was written the last time: the settings, and then a line for each file, with what it was made of.
+    let kept = store.setting("Mirror")?.split("\n")
+    let same_way = kept[0] == m.text()
+    let before: Map<str, str> = Map.new()
+    if read_mirror(kept[0]).folder == m.folder {
+        for i in 1..kept.len() { if (try kept[i].find(" ")).ok() is .Some(space) { before.insert(kept[i][space + 1..].clone(), if same_way { kept[i][0..space].clone() } else { "" }) } }
+    }
+    if (try std.sys.Fs.make_dir_all(m.folder)).is_err() {
+        let _ = found.send(.Note { message: "Can't make the folder ${m.folder} for playlists" })
+        return
+    }
+    let by_path: Map<str, fycore.Track> = Map.new()
+    let ready = false
+    let now: Vec<(str, str)> = []
+    let names: Set<str> = Set.new()
+    let problem = ""
+    for p in store.playlists()? {
+        if p.paths.is_empty() { continue }
+        let plain = mirror_name(p.name)
+        let name = plain.clone()
+        let n: u64 = 2
+        while !names.insert(std.text.lower(name)) {
+            name = "$plain ($n)"
+            n += 1
+        }
+        name = "$name.${if m.pls { "pls" } else { "m3u8" }}"
+        let made_of = fycore.md5.hex(std.text.join(p.paths, "\n"))
+        let path = std.path.join(m.folder, name)
+        let there = (try std.sys.Fs.exists(path)).ok() ?? false
+        let known = before.lookup(name)
+        if there && known == .Some(made_of.clone()) {
+            now.push((made_of, name))
+            continue
+        }
+        if !ready {
+            for t in store.tracks()? { by_path.insert(t.key(), t.clone()) }
+            for t in store.addresses(false)? { by_path.insert(t.key(), t.clone()) }
+            ready = true
+        }
+        let tracks = tracks_at(x, p.paths, by_path)
+        let from = if m.whole_paths { "\u{0}" } else { m.folder.clone() }
+        let bytes = std.bytes.of_str(if m.pls { fycore.playlist.write_pls(tracks, from) } else { fycore.playlist.write_m3u(tracks, from) })
+        if there && known is .None {
+            if (try std.sys.Fs.read(path)).ok() != .Some(bytes.clone()) {
+                problem = "$path is there already and isn't from here, so it's left as it is"
+                continue
+            }
+        } else if (try save_file(path, bytes)).is_err() {
+            problem = "Can't write $path"
+            continue
+        }
+        now.push((made_of, name))
+    }
+    let still: Set<str> = Set.new()
+    for f in now { let _ = still.insert(f.1.clone()) }
+    for name in before.keys_view() {
+        let path = std.path.join(m.folder, name)
+        if still.contains(name) || !((try std.sys.Fs.exists(path)).ok() ?? false) { continue }
+        let wrong = trash_file(path, m.data)
+        if !wrong.is_empty() {
+            problem = "$path stays: $wrong"
+            // It's still from here.
+            now.push(("-", name.clone()))
+        }
+    }
+    let lines: Vec<str> = [m.text()]
+    for f in now { lines.push("${f.0} ${f.1}") }
+    let text = std.text.join(lines, "\n")
+    if text != std.text.join(kept, "\n") { store.set_setting("Mirror", text)? }
+    if !problem.is_empty() { let _ = found.send(.Note { message: problem }) }
+}

@@ -1,0 +1,84 @@
+/// Keeping playlists as files in a folder.
+namespace fooyin
+
+pub enum MirrorMsg {
+    /// What's typed as the folder, and using it.
+    Folder(str)
+    Start
+    Stop
+    Pls
+    WholePaths
+}
+
+/// How long changes to playlists wait before they're written, in seconds, so that moving many tracks isn't many files.
+priv const MIRROR_WAIT: i64 = 3
+
+pub struct Mirroring {
+    pub mirror: fylibrary.Mirror = fylibrary.Mirror {}
+    pub typed: str = ""
+    /// Whether something has changed, and since which second it waits.
+    priv due: bool = false
+    priv since: i64 = 0
+}
+
+/// Notes that the playlists have changed.
+pub fn Mirroring.changed(mut m: Mirroring) {
+    m.due = !m.mirror.folder.is_empty()
+    m.since = 0
+}
+
+pub fn Player.update_mirror(mut p: Player, msg: MirrorMsg) {
+    match msg {
+        .Folder(text) => { p.mirroring.typed = text.clone() }
+        .Start => {
+            let folder = fycore.text.trimmed(p.mirroring.typed)
+            while folder.len() > 1 && folder.ends_with("/") { folder = folder[..folder.len() - 1].clone() }
+            if !folder.starts_with("/") && !folder.starts_with("~/") {
+                p.message = "Write the whole path of the folder, starting with / or ~/"
+                return
+            }
+            p.mirroring.mirror.folder = folder
+            p.mirroring.typed = ""
+        }
+        .Stop => {
+            p.mirroring.typed = p.mirroring.mirror.folder.clone()
+            p.mirroring.mirror.folder = ""
+        }
+        .Pls => { p.mirroring.mirror.pls = !p.mirroring.mirror.pls }
+        .WholePaths => { p.mirroring.mirror.whole_paths = !p.mirroring.mirror.whole_paths }
+    }
+    p.mirroring.changed()
+}
+
+/// What to write, if there's something new and it has waited long enough or the player `closes`.
+pub fn Player.take_mirror(mut p: Player, second: i64, closes: bool) -> Option<fylibrary.Job> {
+    if !p.mirroring.due { return .None }
+    if p.mirroring.since == 0 { p.mirroring.since = second }
+    if !closes && second - p.mirroring.since < MIRROR_WAIT { return .None }
+    p.mirroring.due = false
+    .Some(.Mirror { mirror: fylibrary.Mirror { data: p.organise.data.clone(), ..p.mirroring.mirror.clone() } })
+}
+
+priv fn draw_mirror(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let m = p.mirroring.mirror
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    v.row("mirror-head", line) { mut v =>
+        v.text("title", "Playlists as files, for other players", plain)
+        v.space()
+        button(mut v, p.look, "pls", if m.pls { "PLS files" } else { "M3U8 files" }, small, .Mirror(.Pls))
+        button(mut v, p.look, "whole", if m.whole_paths { "Whole paths: yes" } else { "Whole paths: no" }, small, .Mirror(.WholePaths))
+    }
+    v.row("mirror-folder", line) { mut v =>
+        if m.folder.is_empty() {
+            v.field("folder", "Folder that they're kept in, such as ~/Music/Playlists", p.mirroring.typed, field) { move text => Msg.Mirror(.Folder(text)) }
+            button(mut v, p.look, "start", "Keep them there", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.mirroring.typed).is_empty() }, .Mirror(.Start))
+        } else {
+            v.text("where", "They're kept in ${m.folder}", muted)
+            v.space()
+            button(mut v, p.look, "stop", "Stop doing that", small, .Mirror(.Stop))
+        }
+    }
+}

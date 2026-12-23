@@ -52,6 +52,7 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
         .Plan { organising } => .Plan { organising: at_home(organising, home) }
         .Organise { organising, steps } => .Organise { organising: at_home(organising, home), steps }
         .LeaveOut { paths } => .LeaveOut { paths: [full_path(path, home) for path in paths] }
+        .Mirror { mirror } => .Mirror { mirror: fylibrary.Mirror { folder: full_path(mirror.folder, home), ..mirror.clone() } }
         .ExportHistory { path } => .ExportHistory { path: full_path(path, home) }
         other => other
     }
@@ -470,6 +471,7 @@ priv fn show(
                 ticks = second
                 if is_new { p.now = fylibrary.moment(fycore.date.now_ms()).text }
                 if is_new { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
+                if is_new { if move p.take_mirror(second, false) is .Some(job) { work.push(move job) } }
                 if is_new { if move p.take_stations() is .Some(job) { work.push(move job) } }
             }
             p.update(msg, mut out, mut work)
@@ -578,6 +580,7 @@ priv fn show(
     let last = p.session(now_size.0, now_size.1).text()
     if last != saved { save_session(session_path, last) }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
+    if move p.take_mirror(0, true) is .Some(job) { let _ = jobs.send(expand_home(move job, home)) }
     if move p.take_stations() is .Some(job) { let _ = jobs.send(move job) }
     if move p.take_edits(true) is .Some(job) { let _ = jobs.send(move job) }
 }

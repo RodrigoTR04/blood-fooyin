@@ -1,0 +1,37 @@
+namespace fylibrary
+
+test "playlists are kept as files" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let folder = std.path.join(dir.path(), "lists")
+        let song = std.sys.Fs.resolve("../tests/data/audio/audiotest.flac")?
+        let m = Mirror { folder: folder.clone(), data: std.path.join(dir.path(), "data") }
+        let one = StoredPlaylist { name: "A/B", paths: [song.clone()] }
+        let two = StoredPlaylist { name: "a-b", paths: [song.clone(), song.clone()] }
+        // Someone's own file has the name that another playlist gets.
+        std.sys.Fs.make_dir_all(folder)?
+        std.sys.write_text("$folder/Mine.m3u8", "own")?
+        let mine = StoredPlaylist { name: "Mine", paths: [song.clone()] }
+        let _ = events(db, [.SavePlaylists { playlists: [one, two, mine, StoredPlaylist { name: "Empty" }], queue: [], remote: [] }, .Mirror { mirror: m.clone() }])
+        assert names_in(folder) == "A-B.m3u8 Mine.m3u8 a-b (2).m3u8"
+        assert std.sys.Fs.read("$folder/Mine.m3u8")?.len() == 3
+        let text = decode_text(std.sys.Fs.read("$folder/A-B.m3u8")?)
+        assert text.starts_with("#EXTM3U\n#EXTINF:") && text.ends_with("FLAC Test\n$song\n")
+
+        // What's gone goes in the trash, and what's someone's own stays, even with another kind of file.
+        let left = StoredPlaylist { name: "a-b", paths: [song.clone()] }
+        let _ = events(db, [.SavePlaylists { playlists: [left], queue: [], remote: [] }, .Mirror { mirror: m.clone() }])
+        assert names_in(folder) == "Mine.m3u8 a-b.m3u8" && names_in("${m.data}/Trash/files") == "A-B.m3u8 a-b (2).m3u8"
+        let _ = events(db, [.Mirror { mirror: Mirror { pls: true, ..m.clone() } }])
+        assert names_in(folder) == "Mine.m3u8 a-b.pls"
+        assert read_mirror(m.text()).folder == folder && read_mirror("") == Mirror {} && mirror_name(" .x\n") == "_.x"
+    }
+}
+
+priv fn names_in(folder: str) -> str needs { std.sys.Fs } {
+    let out: Vec<str> = [e.name.clone() for e in (try std.sys.Fs.list(folder)).ok() ?? []]
+    out.sort()
+    std.text.join(out, " ")
+}

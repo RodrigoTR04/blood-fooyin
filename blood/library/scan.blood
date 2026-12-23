@@ -79,6 +79,8 @@ pub enum Job {
     ExportHistory { path: str }
     /// `remote` has what's known about the addresses in them.
     SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str>, remote: Vec<fycore.Track> }
+    /// Keeps the stored playlists as files.
+    Mirror { mirror: Mirror }
     /// Works out what organising files would do.
     Plan { organising: Organising }
     /// Does it, as it was planned.
@@ -833,6 +835,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 store.save_playlists(playlists, queue)?
                 store.save_listed(remote)?
             }
+            .Mirror { mirror } => mirror_playlists(mut store, x, mirror, found)?
             .Plan { organising } => {
                 let known: Map<str, fycore.Track> = Map.new()
                 if organising.whole { for t in store.tracks()? { if t.cue.is_empty() { known.insert(t.path.clone(), t.clone()) } } }

@@ -16,7 +16,7 @@ The plan is a small working player first, then the remaining features and plugin
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. New ones are made for converted files that have several tracks (`core/cue_write.blood`). Whether the sheet or the files go first, where changes are saved and which fields belong to the album can be chosen (`app/folders.blood`) |
 | Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, headers with covers for albums (`app/albums.blood`), searches, transport, play modes, seek bar and volume. The volume, modes, tab and size are remembered (`app/session.blood`). So is what's playing, if that's turned on. A page for settings (`app/settings.blood`) has what can be on or off, and one for playback (`app/habits.blood`) how playing goes on |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
-| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. They can be locked |
+| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. They can be locked, and kept as files in a folder for other players (`library/mirror.blood`) |
 | Autoplaylists (`core/playlist/auto.blood`, `core/playlist/rules.blood`, `app/auto.blood`) | Playlists that fill themselves from a search and keep up with the library, with the C++ version's presets. Rules can be added by choosing them, joined another way and taken out, and searches saved as presets. A long search is shown below its field with each rule on a line of its own (`core/playlist/layout.blood`), laid out as the C++ version does it |
 | Queue (`core/playlist/queue.blood`) | Comes in between the playlist, or is what plays, if that's chosen in the settings |
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. So are play counts. Both are in the `POPM` frames of MP3 files too. Which tag ratings are read from, how much it can say and what `POPM` frames mean can be chosen. Ratings of WMA files aren't ported |
@@ -64,6 +64,10 @@ interface" below for why.
 
 - Going online through a proxy isn't possible, since Blood's web client has no way to.
 - When the queue is what plays, selecting a track doesn't make it come next.
+- Playlists that are kept as files are written a few seconds after a change. A file with the same name that isn't from the
+  player is left alone, which the C++ version writes over.
+- These settings aren't there yet: "Various Artists" for compilations, the size of buffers, limiting the queue's history,
+  leaving out tracks that a playlist has already, and playlist files with relative paths to elsewhere.
 - An open quote after `<` in a function's arguments, as in `$if(<"x`, is a parse error. The C++ parser never returns.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
