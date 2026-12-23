@@ -21,6 +21,7 @@ pub struct Session {
     pub stay_awake: bool = true
     pub notify: bool = false
     pub discord: bool = false
+    pub tray: bool = false
     pub wave: bool = true
     pub visual: VisualKind = .Off
     /// The keys of each shortcut.
@@ -53,6 +54,7 @@ pub fn Session.text(s: Session) -> str {
     if !s.stay_awake { options.push("may-sleep") }
     if s.notify { options.push("notify") }
     if s.discord { options.push("discord") }
+    if s.tray { options.push("tray") }
     if !s.wave { options.push("no-wave") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
     "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nfilters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
@@ -108,6 +110,7 @@ pub fn read_session(text: str) -> Session {
                 s.notify = on.contains("notify")
                 s.wave = !on.contains("no-wave")
                 s.discord = on.contains("discord")
+                s.tray = on.contains("tray")
             }
             "visual" => { s.visual = read_visual(value) }
             "keys" => { s.keys = read_keys(value) }
@@ -132,7 +135,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, wave: p.wave.on, visual: p.visual.kind, keys: p.keys.chords.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, visual: p.visual.kind, keys: p.keys.chords.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -146,6 +149,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.stay_awake = s.stay_awake
     p.notify = s.notify
     p.discord = s.discord
+    p.tray = s.tray
     p.wave.on = s.wave
     p.visual.kind = s.visual
     p.keys.chords = s.keys.clone()

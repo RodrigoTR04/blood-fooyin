@@ -1,0 +1,276 @@
+/// The icon in the system tray and its menu, which are called StatusNotifierItem and DBusMenu.
+namespace fydesktop
+
+/// The player's icon, as a PNG file in hexadecimal.
+priv const ICON_FILE: str = "89504e470d0a1a0a0000000d4948445200000030000000300804000000fd0b310c0000047f4944415478dab5985b6c54551486b70373d69ee9f4124b0b29189ad61a35412c015fe04542532fad345e28a889bc9892488b468418a3c118d128d2120511e30318d02062d51abc605013050c2d97c60ae522572997d20e6dd10af47365a6393933a14d67a6cd97ecacf5afc9fa33d967cf3a7b0c666449ecc3a3ec72fbbaf18d98817d6a0ac5d82747ce60cf2636627f1f2183f431f67a1be7b0d74339c36660464959604234761e9bcc556512ce235125708b3c687c291818bf7c938f9c8c3691150bf84fa942deea373fa5d506e34fda40d6cda08300c1bc48f6cb8688c106e467340f4c48d3ea74e483240d9c39e3394937427a76e4dbf4b4d2abb422578c8309e5083d9c603cce13491848a10d37f02fed88f6c2f8efc9d72cca44fcd3302624b46bf635362c85091a18bfb37309ff286d084630f2dce39a45998b2cc2182b9c8fe48bb17b8c939081d44e27cc15c535d85aa759945ae4738c09086d913ccc74a4360103291bd777889e7e729042237279afab34215daadc36d6550e31aecfa918c0c0f9480e384bcccdee79cd0f5eaaa7dba504a991f269747b988a94cbb3a51ea59e60bb9de81eca6c67a934cb8711032991be626cb7bc6b0bd092b4bc14d3ec7bd2af4ac79a18ed3da423e3eaf618ed45e48ff46c8c2dd04eddc5489f9d853128b2b68cddcc27e39a6c91a67974d215c311ad76c5b14bd558a5934aa451b6645c9bafd532648dbb072624cd2f7099565e66251d1a254707ef6887568d1623074c9a67936dbe9c5b4d7898588773510ae39ea2c08c8cde9fe824757690d11b987183c7546a0a3946478a1ca708a91ee01cc867955c4a02afc11cec666fcff89112fe914b29b0031b4ecf1ee424db57cb697759c8415d07e74faa3d59397619c64bfc4fdcec4c2eba38e4b29d8b83f0033988274fc7991d3b8062dacb913c2ab9e0e2e0238b06378fa7814c7c884779943ca4d5b5883348b3dd9f70de43163e25c45657f1a06a2852cf8e513762bb4cd06be0c1a908f6aee29c4b35a3fb2dbed22c0655a2ed47b3c8a3be4fa8571e1a6c93ef0d742ea5cde5579ea7001f997c4b9b876daaf8b4b298df3ceddfc05e9652069f07ce5d72462dbc68f36728e1ac9b9f65962adfc57d6a2972da993484812345d2b68cb309f20a72c1b9638813cd3f3518fe98bf13603dc14eff940466b2f3700e8d9c19227bc9c5a948f4b565ed7d9c1e22a5c86a4c8206262007eb38350456222d2690a88162678d613f273d34f29ad2e8514eb19f314869b2efa6f50b3ccdea08619410ab3cead39177a4240dfc93b338c009e538d5dc84214f311ad5a8a23acd64e1bf3b5903c5eeaee338077900a3d4f097b2108d5539a49595383b53b91f64cab137b5e5667ca4a151148dd254d9a2d172e4a8494fdac0a9b893631176d2acab8b66bbfaa3db91f2e4f7a0782cfb383a305acdc53f39953df8b494bd1c19807d946037a676090cd94df96cb861fbf5e4235f9a8c94afb1cebc604f3d8769a285c34a0b4dba7e41b0c7993b4cf7645951c97e0ac8e57e25975b359b83bc8d192e83a2acbe99c8361d465552a5ebb69964f54951ea062eb2406a4da6e77cd4491566289891fe3be77fb1b9480c6e8d8a3e0000000049454e44ae426082"
+
+priv const WATCHER: str = "org.kde.StatusNotifierWatcher"
+priv const ITEM: str = "/StatusNotifierItem"
+priv const ITEM_KIND: str = "org.kde.StatusNotifierItem"
+priv const MENU: str = "/MenuBar"
+priv const MENU_KIND: str = "com.canonical.dbusmenu"
+/// How often to see whether there's still a tray, in milliseconds.
+priv const LOOK_AGAIN: i64 = 5000
+
+/// What the tray shows.
+pub struct TrayState {
+    pub wanted: bool = false
+    pub playing: bool = false
+    pub muted: bool = false
+    /// What's playing, or empty.
+    pub title: str = ""
+}
+
+/// What can be chosen in the menu. The place of each is its number there, and an empty one is a line.
+priv const CHOICES: [str; 11] = ["", "show", "", "stop", "previous", "play", "next", "", "mute", "", "quit"]
+
+priv fn choice_name(at: u64, s: TrayState) -> str {
+    match CHOICES[at] {
+        "show" => "Show or hide the window"
+        "stop" => "Stop"
+        "previous" => "Previous"
+        "play" => if s.playing { "Pause" } else { "Play" }
+        "next" => "Next"
+        "mute" => if s.muted { "Unmute" } else { "Mute" }
+        "quit" => "Quit"
+        _ => ""
+    }
+}
+
+priv fn choice_values(at: u64, s: TrayState) -> Vec<(str, Value)> {
+    if at == 0 { return [("children-display", .Text("submenu"))] }
+    if CHOICES[at].is_empty() { return [("type", .Text("separator"))] }
+    // One _ would mark the letter after it.
+    [("label", .Text(choice_name(at, s).replace("_", "__")))]
+}
+
+/// One line of the menu. The first one has all others in it, if they're asked for.
+priv fn write_choice(mut w: Writer, at: u64, s: TrayState, with_children: bool) {
+    w.pad(8)
+    w.value(.Int(at.to_i32()))
+    w.value(.Dict(choice_values(at, s)))
+    let start = w.begin_array(1)
+    if at == 0 && with_children {
+        for i in 1..CHOICES.len() {
+            w.signature("(ia{sv}av)")
+            write_choice(mut w, i, s, false)
+        }
+    }
+    w.end_array(start, 1)
+}
+
+fn item_properties(s: TrayState, icon: Vec<u8>, size: u64) -> Vec<(str, Value)> {
+    [
+        ("Category", .Text("ApplicationStatus")), ("Id", .Text("fooyin")), ("Title", .Text("fooyin")), ("Status", .Text("Active")), ("WindowId", .Int(0)), ("IconName", .Text("")), ("IconThemePath", .Text(""))
+        ("IconPixmap", .Icon { size: size.to_i32(), argb: icon.clone() }), ("OverlayIconName", .Text("")), ("AttentionIconName", .Text("")), ("ItemIsMenu", .Bool(false)), ("Menu", .Object(MENU))
+        ("ToolTip", .Tip { title: if s.title.is_empty() { "fooyin" } else { s.title.clone() } })
+    ]
+}
+
+priv fn choose(at: u64, mut asks: Vec<Ask>) {
+    if at >= CHOICES.len() { return }
+    match CHOICES[at] {
+        "show" => asks.push(.ToggleWindow)
+        "stop" => asks.push(.Stop)
+        "previous" => asks.push(.Previous)
+        "play" => asks.push(.PlayPause)
+        "next" => asks.push(.Next)
+        "mute" => asks.push(.Mute)
+        "quit" => asks.push(.Quit)
+        _ => {}
+    }
+}
+
+/// Works out the answer to a call, and adds what it asks of the player to `asks`.
+fn tray_answer(h: Header, mut r: Reader, s: TrayState, icon: Vec<u8>, size: u64, revision: u32, mut asks: Vec<Ask>) -> Answer {
+    let w = Writer {}
+    if h.interface == PROPERTIES {
+        let all: Vec<(str, Value)> = if h.path == ITEM { item_properties(s, icon, size) } else if h.path == MENU { [("Version", .Int(3)), ("TextDirection", .Text("ltr")), ("Status", .Text("normal")), ("IconThemePath", .Texts([]))] } else { return unknown("Object") }
+        let _ = r.text()
+        if h.member == "GetAll" {
+            w.value(.Dict(all))
+            return .Ok { signature: "a{sv}", body: w }
+        }
+        if h.member != "Get" { return unknown("Method") }
+        let name = r.text()
+        for p in all {
+            if p.0 != name { continue }
+            w.variant(p.1)
+            return .Ok { signature: "v", body: w }
+        }
+        return unknown("Property")
+    }
+    if h.path == ITEM && (h.interface == ITEM_KIND || h.interface.is_empty()) {
+        match h.member {
+            "Activate" => asks.push(.ToggleWindow)
+            "SecondaryActivate" => asks.push(.PlayPause)
+            "Scroll" => {
+                let by = signed(r.u32().to_u64() << 32)
+                if r.text() != "horizontal" { asks.push(.Louder { by: if by > 0 { 0.05 } else { -0.05 } }) }
+            }
+            // The tray has the menu, so there's nothing to open.
+            "ContextMenu" => {}
+            _ => return unknown("Method")
+        }
+        return nothing()
+    }
+    if h.path == MENU && (h.interface == MENU_KIND || h.interface.is_empty()) {
+        match h.member {
+            "GetLayout" => {
+                let at = r.u32().to_u64()
+                let depth = r.u32()
+                if at >= CHOICES.len() { return wrong_arguments() }
+                w.u32(revision)
+                write_choice(mut w, at, s, depth != 0)
+                return .Ok { signature: "u(ia{sv}av)", body: w }
+            }
+            "GetGroupProperties" => {
+                let count = r.u32().to_u64() / 4
+                let wanted: Vec<u64> = [r.u32().to_u64() for _ in 0..std.num.min(count, 100)]
+                let start = w.begin_array(8)
+                for i in 0..CHOICES.len() {
+                    if !wanted.is_empty() && !wanted.contains(i) { continue }
+                    w.pad(8)
+                    w.value(.Int(i.to_i32()))
+                    w.value(.Dict(choice_values(i, s)))
+                }
+                w.end_array(start, 8)
+                return .Ok { signature: "a(ia{sv})", body: w }
+            }
+            "GetProperty" => {
+                let at = r.u32().to_u64()
+                let name = r.text()
+                if at >= CHOICES.len() { return wrong_arguments() }
+                for p in choice_values(at, s) {
+                    if p.0 != name { continue }
+                    w.variant(p.1)
+                    return .Ok { signature: "v", body: w }
+                }
+                return unknown("Property")
+            }
+            "Event" => {
+                let at = r.u32().to_u64()
+                if r.text() == "clicked" { choose(at, mut asks) }
+                return nothing()
+            }
+            "EventGroup" => {
+                let _ = r.u32()
+                r.pad(8)
+                let at = r.u32().to_u64()
+                if r.text() == "clicked" { choose(at, mut asks) }
+                w.u32(0)
+                return .Ok { signature: "ai", body: w }
+            }
+            "AboutToShow" => {
+                w.value(.Bool(false))
+                return .Ok { signature: "b", body: w }
+            }
+            "AboutToShowGroup" => {
+                w.u32(0)
+                w.u32(0)
+                return .Ok { signature: "aiai", body: w }
+            }
+            _ => return unknown("Method")
+        }
+    }
+    if h.interface == "org.freedesktop.DBus.Introspectable" {
+        w.text("<node/>")
+        return .Ok { signature: "s", body: w }
+    }
+    unknown("Object")
+}
+
+/// The icon as the tray wants it: alpha, red, green and blue for each pixel.
+priv fn icon_pixels() -> (Vec<u8>, u64) needs { fyaudio.Ffmpeg, std.Unsafe } {
+    let file: Vec<u8> = [(hex_digit(ICON_FILE.byte(i * 2)) ?? 0) * 16 + (hex_digit(ICON_FILE.byte(i * 2 + 1)) ?? 0) for i in 0..ICON_FILE.len() / 2]
+    let .Some(image) = fyaudio.decode_image(file, 64) else { return ([], 0) }
+    let out: Vec<u8> = []
+    for i in 0..image.width * image.height { for k in [3u64, 0u64, 1u64, 2u64] { out.push(image.rgba[i * 4 + k]) } }
+    (out, image.width)
+}
+
+priv fn signal(path: str, interface: str, member: str, signature: str) -> Header { Header { kind: SIGNAL, serial: 0, path: path.clone(), interface: interface.clone(), member: member.clone(), signature: signature.clone() } }
+
+/// Shows an icon in the tray while `states` want that, until it closes. `there` says whether a tray has it. It has a
+/// connection of its own, since closing that is how an icon goes away.
+pub fn run_tray(states: std.sync.Channel<TrayState>, there: Atomic<bool>, asks: std.sync.Channel<Ask>) needs { Dbus, std.sys.Clock, fyaudio.Ffmpeg, std.Unsafe } {
+    let now = TrayState {}
+    let link: Option<Link> = .None
+    let icon: (Vec<u8>, u64) = ([], 0)
+    let asked: u32 = 0
+    let looked: i64 = 0
+    let revision: u32 = 1
+    while !states.is_closed() {
+        if link is .None {
+            // Nothing happens until it's wanted.
+            let Some(first) = move (try states.recv()).ok() else { break }
+            now = move first
+        }
+        let news: Vec<TrayState> = []
+        let _ = states.drain(mut news)
+        let before = now.clone()
+        if !news.is_empty() { now = news[news.len() - 1].clone() }
+        if !now.wanted {
+            if link is .Some(l) { hang_up(l) }
+            link = .None
+            there.store(false, .Release)
+            continue
+        }
+        if link is .None {
+            let connection = Dbus.connect(SESSION, 0)
+            if connection == 0 { continue }
+            Dbus.stay_after_loss(connection, 0)
+            link = .Some(Link { connection })
+            asked = 0
+            looked = 0
+            if icon.1 == 0 { icon = icon_pixels() }
+        }
+        let .Some(l) = move std.mem.take(mut link) else { continue }
+        let time = fycore.date.now_ms()
+        if time - looked >= LOOK_AGAIN {
+            // One that never answered isn't there either.
+            if asked != 0 { there.store(false, .Release) }
+            looked = time
+            let body = Writer {}
+            body.text(ITEM)
+            let e = call(WATCHER, "/StatusNotifierWatcher", WATCHER, "RegisterStatusNotifierItem", "s", body)
+            asked = l.send(e.header, e.body)
+        }
+        if now.title != before.title { let _ = l.send(signal(ITEM, ITEM_KIND, "NewToolTip", ""), Writer {}) }
+        if now.playing != before.playing || now.muted != before.muted {
+            revision += 1
+            let body = Writer {}
+            body.u32(revision)
+            body.u32(0)
+            let _ = l.send(signal(MENU, MENU_KIND, "LayoutUpdated", "ui"), body)
+        }
+        let alive = Dbus.exchange(l.connection, WAIT) != 0
+        while true {
+            let m = Dbus.next(l.connection)
+            if m == 0 { break }
+            let r = Reader.new(bytes_of(m))
+            Dbus.drop_message(m)
+            let .Some(h) = read_header(mut r) else { continue }
+            if (h.kind == REPLY || h.kind == ERROR) && h.reply_to == asked {
+                asked = 0
+                there.store(h.kind == REPLY, .Release)
+            }
+            if h.kind != CALL { continue }
+            let wanted: Vec<Ask> = []
+            let reply = tray_answer(h, mut r, now, icon.0, icon.1, revision, mut wanted)
+            for a in move wanted { let _ = asks.send(a) }
+            if !h.is_silent() { l.reply(h, reply) }
+        }
+        if alive { link = .Some(move l) } else {
+            hang_up(l)
+            there.store(false, .Release)
+        }
+    }
+    if link is .Some(l) { hang_up(l) }
+}
+
+priv fn hang_up(l: Link) needs { Dbus } {
+    Dbus.flush(l.connection)
+    Dbus.close(l.connection)
+    Dbus.release(l.connection)
+}

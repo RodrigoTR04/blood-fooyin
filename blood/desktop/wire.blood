@@ -11,6 +11,9 @@ pub enum Value {
     Object(str)
     Texts(Vec<str>)
     Dict(Vec<(str, Value)>)
+    /// A square picture for the tray, and what it says when it's pointed at.
+    Icon { size: i32, argb: Vec<u8> }
+    Tip { title: str }
 }
 
 pub const CALL: u8 = 1
@@ -94,6 +97,8 @@ pub fn Value.signature(v: Value) -> str {
         .Object(_) => "o"
         .Texts(_) => "as"
         .Dict(_) => "a{sv}"
+        .Icon { .. } => "a(iiay)"
+        .Tip { .. } => "(sa(iiay)ss)"
     }
 }
 
@@ -119,6 +124,23 @@ pub fn Writer.value(mut w: Writer, v: Value) {
             }
             w.end_array(at, 8)
         }
+        .Icon { size, argb } => {
+            let at = w.begin_array(8)
+            if size > 0 {
+                w.value(.Int(size))
+                w.value(.Int(size))
+                w.u32(argb.len().to_u32())
+                for b in argb { w.bytes.push(b) }
+            }
+            w.end_array(at, 8)
+        }
+        .Tip { title } => {
+            w.pad(8)
+            w.text("")
+            w.value(.Icon { size: 0, argb: [] })
+            w.text(title)
+            w.text("")
+        }
     }
 }
 
@@ -129,14 +151,14 @@ pub fn Writer.variant(mut w: Writer, v: Value) {
 }
 
 /// Leaves room for the length of an array whose items start at multiples of `item`. Gives where that is.
-priv fn Writer.begin_array(mut w: Writer, item: u64) -> u64 {
+fn Writer.begin_array(mut w: Writer, item: u64) -> u64 {
     w.u32(0)
     let at = w.bytes.len() - 4
     w.pad(item)
     at
 }
 
-priv fn Writer.end_array(mut w: Writer, at: u64, item: u64) {
+fn Writer.end_array(mut w: Writer, at: u64, item: u64) {
     // The gap before the first item doesn't count.
     let start = (at + 4 + item - 1) / item * item
     let size = w.bytes.len() - start

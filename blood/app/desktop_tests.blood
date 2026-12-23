@@ -57,3 +57,18 @@ test "news is only told once" {
     let _ = obeying(mut p, .Volume { level: 0.5 })
     if p.news() is .Some(third) { assert third.volume == 0.5 } else { assert false }
 }
+
+test "closing hides the window only while there's a tray" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Tray))
+    let .Some(s) = p.tray_news() else { assert false; return }
+    assert s.wanted && !s.playing && p.tray_news() is .None
+    p.tray_is(true)
+    let _ = doing(mut p, .CloseWindow)
+    assert p.hidden && !p.quitting
+    // The tray went away, so the window has to come back.
+    p.tray_is(false)
+    assert !p.hidden
+    let _ = doing(mut p, .CloseWindow)
+    assert p.quitting && read_session(p.session(900.0, 600.0).text()).tray
+}

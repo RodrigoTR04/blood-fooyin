@@ -295,6 +295,8 @@ priv fn show(
     lookups: std.sync.Channel<fyonline.LookupRequest>,
     looked_up: std.sync.Channel<fyonline.LookupFound>,
     presences: std.sync.Channel<fydesktop.Presence>,
+    trays: std.sync.Channel<fydesktop.TrayState>,
+    tray_there: Atomic<bool>,
     cover_asks: std.sync.Channel<CoverAsk>,
     cover_answers: std.sync.Channel<CoverAnswer>,
     waves: std.sync.Channel<fylibrary.WaveRequest>,
@@ -324,8 +326,10 @@ priv fn show(
         mut p,
         { p, mut sh =>
             let spec = ui.app.WindowSpec.standard(session.width, session.height)
+            spec.kind = .Standard { initial_size: ui.app.Size { w: session.width, h: session.height }, visible: !p.hidden }
             if p.look.light { spec.theme = .Light }
             sh.window_with(.Main, "fooyin", spec)
+            sh.on_close(.CloseWindow)
             sh.every("tick", std.time.millis(p.pace()), .Tick)
         },
         { _, p, mut v => draw(p, mut v) },
@@ -413,6 +417,8 @@ priv fn show(
         shared.position_ms.store(p.position_ms, .Release)
         shared.jumps.store(p.jumps, .Release)
         if move p.news() is .Some(state) { let _ = states.send(move state) }
+        p.tray_is(tray_there.load(.Acquire))
+        if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
         if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
         show_artwork(mut r, mut p, mut kept, requests, covers)
         for job in move std.mem.take(mut p.scrobble.to_do) { let _ = scrobbles.send(move job) }
@@ -496,6 +502,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let stop_checking = Atomic.new<bool>(false)
         let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
         let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
+        let trays = std.sync.Channel.new<fydesktop.TrayState>(0)
+        let tray_there = Atomic.new<bool>(false)
         let presences = std.sync.Channel.new<fydesktop.Presence>(0)
         let cover_asks = std.sync.Channel.new<CoverAsk>(0)
         let cover_answers = std.sync.Channel.new<CoverAnswer>(0)
@@ -531,8 +539,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let stations = fork { find_radio(radio, radio_found, asking) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
+            let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, presences, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -543,6 +552,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             radio.close()
             states.close()
             presences.close()
+            trays.close()
             converting.close()
             checking.close()
             lookups.close()
@@ -562,6 +572,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             shapes.join_ok()
             desktop.join_ok()
             discord.join_ok()
+            icon.join_ok()
             asks.close()
             messenger.join_ok()
             nearby.join_ok()
@@ -589,6 +600,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move lookups)
         std.sync.Channel.release(move looked_up)
         std.sync.Channel.release(move presences)
+        std.sync.Channel.release(move trays)
         std.sync.Channel.release(move cover_asks)
         std.sync.Channel.release(move cover_answers)
         std.sync.Channel.release(move waves)

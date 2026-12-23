@@ -185,6 +185,13 @@ priv fn message_of(name: str) -> Option<Msg> {
     })
 }
 
+pub fn Player.toggle_mute(mut p: Player) {
+    if p.volume > 0.0 {
+        p.keys.loud = p.volume
+        p.volume = 0.0
+    } else { p.volume = p.keys.loud }
+}
+
 /// Seeks from where it is now.
 priv fn seek_by(mut p: Player, ms: i64) {
     if p.playing is .None || p.duration_ms() == 0 { return }
@@ -238,12 +245,7 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
                 "far-back" => seek_by(mut p, -FAR_STEP)
                 "louder" => { p.volume = std.num.min(p.volume + 0.05, 1.0) }
                 "quieter" => { p.volume = std.num.max(p.volume - 0.05, 0.0) }
-                "mute" => {
-                    if p.volume > 0.0 {
-                        p.keys.loud = p.volume
-                        p.volume = 0.0
-                    } else { p.volume = p.keys.loud }
-                }
+                "mute" => p.toggle_mute()
                 "full-screen" => { p.keys.wants_full_screen = true }
                 "quit" => { p.quitting = true }
                 "search" => {

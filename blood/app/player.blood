@@ -125,6 +125,8 @@ pub enum Msg {
     CoverPath(str)
     /// Shows the artwork in place of the list, or the list again.
     Enlarge
+    /// The window's own button for closing it.
+    CloseWindow
     /// Escape.
     Back
 }
@@ -275,6 +277,11 @@ pub struct Player {
     /// Whether the computer stays awake while music plays, and whether the desktop shows each track that starts.
     pub stay_awake: bool = true
     pub notify: bool = false
+    /// Whether there's an icon in the tray, whether a tray has it, whether the window is hidden, and what it was told last.
+    pub tray: bool = false
+    pub tray_there: bool = false
+    pub hidden: bool = false
+    pub told_tray: str = ""
     /// Whether what's playing is shown on Discord, and what it was told last.
     pub discord: bool = false
     pub told_discord: str = ""
@@ -361,7 +368,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
 pub fn Player.pace(p: Player) -> i64 {
-    if p.visual_moves() { return VISUAL_PACE }
+    if p.visual_moves() && !p.hidden { return VISUAL_PACE }
     if (p.tab is .Lyrics) && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
     if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || p.check_page.total > 0 || p.covers.busy || !(p.seeking is .None) { 100 } else { 400 }
 }
@@ -1244,6 +1251,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Enlarge => { p.enlarged = !p.enlarged }
         .Back => close_pages(mut p)
+        // The music goes on if there's a way to get the window back.
+        .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
         .ShowDays(days) => {
             p.days = days
             p.report = .None

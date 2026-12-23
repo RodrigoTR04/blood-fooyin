@@ -34,14 +34,14 @@ pub struct Shared {
 
 pub fn Shared.new() -> Shared { Shared { position_ms: Atomic.new(0), jumps: Atomic.new(0) } }
 
-priv struct Link {
+struct Link {
     connection: u64
     /// Numbers messages. libdbus counts its own few from 1, so these start far above.
     serial: u32 = 1000
 }
 
 /// Sends a message, and gives the number it went with.
-priv fn Link.send(mut l: Link, h: Header, body: Writer) -> u32 needs { Dbus } {
+fn Link.send(mut l: Link, h: Header, body: Writer) -> u32 needs { Dbus } {
     l.serial += 1
     let bytes = message(Header { serial: l.serial, ..h.clone() }, body)
     let m = Dbus.from_bytes(bytes.view_of(), bytes.len().to_i32(), 0)
@@ -49,6 +49,18 @@ priv fn Link.send(mut l: Link, h: Header, body: Writer) -> u32 needs { Dbus } {
     let _ = Dbus.send(l.connection, m, 0)
     Dbus.drop_message(m)
     l.serial
+}
+
+/// Answers a call.
+fn Link.reply(mut l: Link, h: Header, reply: Answer) needs { Dbus } {
+    match reply {
+        .Ok { signature, body } => { let _ = l.send(Header { kind: REPLY, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), signature: signature.clone() }, body) }
+        .Wrong { name, text } => {
+            let body = Writer {}
+            body.text(text)
+            let _ = l.send(Header { kind: ERROR, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), error: name.clone(), signature: "s" }, body)
+        }
+    }
 }
 
 /// The bytes of a message that came in.
@@ -172,14 +184,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             let reply = answer(h, mut r, now, art, shared.position_ms.load(.Acquire), mut wanted)
             for a in move wanted { let _ = asks.send(a) }
             if h.is_silent() { continue }
-            match reply {
-                .Ok { signature, body } => { let _ = l.send(Header { kind: REPLY, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), signature: signature.clone() }, body) }
-                .Wrong { name, text } => {
-                    let body = Writer {}
-                    body.text(text)
-                    let _ = l.send(Header { kind: ERROR, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), error: name.clone(), signature: "s" }, body)
-                }
-            }
+            l.reply(h, reply)
         }
         if !alive { break }
     }

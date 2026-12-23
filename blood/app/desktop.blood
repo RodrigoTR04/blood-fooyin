@@ -39,6 +39,22 @@ pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
     .Some(s)
 }
 
+/// What to show in the tray, if it's anything new.
+pub fn Player.tray_news(mut p: Player) -> Option<fydesktop.TrayState> {
+    let title = if p.playing is .Some(play) { if play.track.artist().is_empty() { play.track.display_title() } else { "${play.track.artist()} – ${play.track.display_title()}" } } else { "" }
+    let s = fydesktop.TrayState { wanted: p.tray, playing: status_name(p) == "Playing", muted: p.volume == 0.0, title }
+    let key = if p.tray { "on ${s.playing} ${s.muted} ${s.title}" } else { "" }
+    if key == p.told_tray { return .None }
+    p.told_tray = key
+    .Some(s)
+}
+
+/// Takes in whether a tray has the icon. Without one, a window that's hidden would be lost.
+pub fn Player.tray_is(mut p: Player, there: bool) {
+    p.tray_there = there
+    if !there || !p.tray { p.hidden = false }
+}
+
 priv fn jump_to(mut p: Player, ms: u64) {
     if p.playing is .None { return }
     p.seeking = .Some(ms)
@@ -76,5 +92,9 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
         .Volume { level } => { p.volume = std.num.clamp(level.to_f32(), 0.0, 1.0) }
         .Open { path } => jobs.push(.Open { path: path.clone() })
         .Quit => { p.quitting = true }
+        .ToggleWindow => { p.hidden = !p.hidden && p.tray_there }
+        .ShowWindow => { p.hidden = false }
+        .Mute => p.toggle_mute()
+        .Louder { by } => { p.volume = std.num.clamp(p.volume + by.to_f32(), 0.0, 1.0) }
     }
 }

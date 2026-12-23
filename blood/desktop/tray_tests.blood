@@ -1,0 +1,39 @@
+namespace fydesktop
+
+priv fn tray_call(path: str, interface: str, member: str, signature: str, body: Writer) -> str {
+    let asks: Vec<Ask> = []
+    let h = Header { kind: CALL, serial: 1, path: path.clone(), interface: interface.clone(), member: member.clone(), signature: signature.clone() }
+    let a = tray_answer(h, mut Reader.new(body.bytes), TrayState { wanted: true, playing: true, title: "X" }, [1u8, 2u8, 3u8, 4u8], 1, 5, mut asks)
+    let out = match a {
+        .Ok { signature: s, .. } => "ok $s"
+        .Wrong { name, .. } => name.replace("org.freedesktop.DBus.Error.", "")
+    }
+    for x in asks { out.push(match x { .ToggleWindow => " window", .PlayPause => " toggle", .Louder { by } => if by > 0.0 { " louder" } else { " softer" }, .Quit => " quit", .Mute => " mute", _ => " other" }) }
+    out
+}
+
+test "the tray's icon and menu do what they should" {
+    let at = Writer {}
+    at.u32(0)
+    at.u32(0)
+    assert tray_call(ITEM, ITEM_KIND, "Activate", "ii", at) == "ok  window" && tray_call(ITEM, ITEM_KIND, "SecondaryActivate", "ii", at) == "ok  toggle"
+    for up in [120i32, -120i32] {
+        let by = Writer {}
+        by.value(.Int(up))
+        by.text("vertical")
+        assert tray_call(ITEM, ITEM_KIND, "Scroll", "is", by) == (if up > 0 { "ok  louder" } else { "ok  softer" })
+    }
+    let click = Writer {}
+    click.value(.Int(10))
+    click.text("clicked")
+    assert tray_call(MENU, MENU_KIND, "Event", "isvu", click) == "ok  quit"
+    assert tray_call(MENU, MENU_KIND, "GetLayout", "iias", at) == "ok u(ia{sv}av)" && tray_call("/x", "y", "z", "", Writer {}) == "UnknownObject"
+    assert choice_name(5, TrayState { playing: true }) == "Pause" && choice_name(5, TrayState {}) == "Play"
+}
+
+test "icons are laid out as they should be" {
+    let w = Writer {}
+    w.variant(.Icon { size: 1, argb: [1u8, 2u8, 3u8, 4u8] })
+    // Its type, padding to 4, the length without the gap, width, height, and the pixels with their length.
+    assert w.bytes == [7u8, 97u8, 40u8, 105u8, 105u8, 97u8, 121u8, 41u8, 0u8, 0u8, 0u8, 0u8, 16u8, 0u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 1u8, 0u8, 0u8, 0u8, 4u8, 0u8, 0u8, 0u8, 1u8, 2u8, 3u8, 4u8]
+}
