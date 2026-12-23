@@ -1,0 +1,38 @@
+namespace fooyin
+
+priv fn organise_jobs(mut p: Player, move msg: OrganiseMsg) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Organise(move msg), mut out, mut jobs) }
+    std.text.join([match j {
+        .Plan { organising } => "plan ${organising.tracks.len()} ${organising.pattern} ${organising.whole}"
+        .Organise { steps, .. } => "do ${steps.len()}"
+        .ThrowAway { paths, .. } => "trash ${paths.len()}"
+        _ => "?"
+    } for j in jobs], ", ")
+}
+
+test "files are only touched after a preview, and thrown away when that's pressed twice" {
+    let p = with_songs()
+    let _ = organise_jobs(mut p, .Open)
+    assert organise_jobs(mut p, .Preview) == "" && organise_jobs(mut p, .Trash) == ""
+    let _ = p.selected.insert(p.lists[0].entries[0].id)
+    let _ = p.selected.insert(p.lists[0].entries[1].id)
+    let _ = organise_jobs(mut p, .Pattern("%title%"))
+    assert organise_jobs(mut p, .Start) == ""
+    assert organise_jobs(mut p, .Preview) == "plan 2 %title% false"
+    p.planned([fylibrary.Step { from: "/a", to: "/b" }])
+    // Changing anything needs another look.
+    let _ = organise_jobs(mut p, .Pattern("%artist%"))
+    assert organise_jobs(mut p, .Start) == ""
+    let _ = organise_jobs(mut p, .Preview)
+    p.planned([fylibrary.Step { from: "/a", to: "/b" }])
+    assert organise_jobs(mut p, .Start) == "do 1" && organise_jobs(mut p, .Start) == ""
+    let _ = organise_jobs(mut p, .Use(.Move))
+    assert organise_jobs(mut p, .Preview) == "" && p.message == "The folder has to start with / or ~/"
+    assert organise_jobs(mut p, .Trash) == ""
+    assert organise_jobs(mut p, .Trash) == "trash 2"
+    let _ = organise_jobs(mut p, .Trash)
+    let _ = p.selected.remove(p.lists[0].entries[1].id)
+    assert organise_jobs(mut p, .Trash) == ""
+}

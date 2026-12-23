@@ -1,0 +1,95 @@
+namespace fylibrary
+
+priv fn planned(all: Vec<Found>) -> Vec<Step> {
+    for e in all { if e is .Planned { steps } { return steps.clone() } }
+    []
+}
+
+priv fn result_of(all: Vec<Found>) -> str {
+    for e in all { if e is .Organised { result } { return "${result.message} ${std.text.join([f.why.clone() for f in result.failed], ",")}" } }
+    ""
+}
+
+priv fn exists(path: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.exists(path)).ok() ?? false }
+
+test "files are renamed, moved and copied by their tags" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let album = "$music/A/B/Album"
+        std.sys.Fs.make_dir_all("$album/artwork")?
+        std.sys.Fs.write("$album/one.MP3", std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?)?
+        std.sys.Fs.write("$album/two.ogg", std.sys.Fs.read("../tests/data/audio/audiotest.ogg")?)?
+        put("$album/artwork/cover.jpg", "picture")?
+        let first = events(db, [.Open { path: music.clone() }])
+        let tracks = found_tracks(first)
+        assert tracks.len() == 2
+        let one = tracks[0].clone()
+        for t in tracks { if t.file_name() == "one.MP3" { one = t.clone() } }
+
+        // Nothing happens when it's only planned.
+        let rename = Organising { operation: .Rename, tracks: [one.clone()], pattern: "x/%title%" }
+        let steps = planned(events(db, [.Plan { organising: rename.clone() }]))
+        assert steps.len() == 1 && steps[0].to == "$album/x-MP3 Test.mp3" && steps[0].why == "" && exists("$album/one.MP3")
+        let after = events(db, [.Organise { organising: rename, steps }])
+        assert result_of(after) == "Renamed 1 file " && exists("$album/x-MP3 Test.mp3") && !exists("$album/one.MP3")
+        // The library knows it's the same track.
+        let moved: Vec<Move> = []
+        for e in after { if e is .Moved { moves } { moved = moves.clone() } }
+        assert moved.len() == 1 && moved[0].from == one.path && moved[0].track.path == "$album/x-MP3 Test.mp3"
+
+        // The whole folder goes, with what else is in it, and folders that are left empty go away.
+        let now = found_tracks(events(db, []))
+        let all = Organising { operation: .Move, tracks: [now[0].clone()], folder: "$music/New", pattern: "%title%", whole: true, tidy: true }
+        let plan = planned(events(db, [.Plan { organising: all.clone() }]))
+        assert plan.len() == 3
+        assert result_of(events(db, [.Organise { organising: all, steps: plan }])) == "Moved 3 files "
+        assert exists("$music/New/MP3 Test.mp3") && exists("$music/New/OGG Test.ogg") && exists("$music/New/artwork/cover.jpg")
+        assert !exists("$album/x-MP3 Test.mp3") && exists(music)
+
+        // Files aren't written over, and nothing gets out of the folder through a tag.
+        let last = found_tracks(events(db, []))
+        assert last.len() == 2
+        let same = Organising { operation: .Copy, tracks: last.clone(), folder: "$music/Copy", pattern: "same" }
+        let clash = planned(events(db, [.Plan { organising: same.clone() }]))
+        assert clash.len() == 2 && clash[0].why == "" && clash[1].why == ""
+        same.tracks = [last[0].clone(), last[0].clone()]
+        assert planned(events(db, [.Plan { organising: same.clone() }])).len() == 1
+        std.sys.Fs.make_dir_all("$music/Copy")?
+        put(clash[0].to, "mine")?
+        same.tracks = [last[0].clone()]
+        assert planned(events(db, [.Plan { organising: same.clone() }]))[0].why == "there's a file there already"
+        // Even if it wasn't there yet when it was planned.
+        assert result_of(events(db, [.Organise { organising: same, steps: [clash[0].clone()] }])) == "Copied 0 files. 1 file stayed as it was there's a file there already"
+        assert std.sys.Fs.read_text(clash[0].to)? == "mine"
+        let sly = last[0].clone()
+        sly.title = "../../out"
+        assert planned(events(db, [.Plan { organising: Organising { operation: .Copy, tracks: [sly], folder: "$music/Copy", pattern: "../%title%" } }]))[0].to.starts_with("$music/Copy/..-..-out.")
+    }
+}
+
+test "files go to the trash and can come back" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let data = std.path.join(dir.path(), "data")
+        std.sys.Fs.make_dir_all(music)?
+        let path = "$music/ä b%.tta"
+        std.sys.Fs.write(path, std.sys.Fs.read("../tests/data/audio/audiotest.tta")?)?
+        std.sys.Fs.write("$music/keep.tta", std.sys.Fs.read("../tests/data/audio/audiotest.tta")?)?
+        assert found_tracks(events(db, [.Open { path: music.clone() }])).len() == 2
+        let after = events(db, [.ThrowAway { paths: [path.clone()], data: data.clone() }])
+        assert result_of(after) == "Put 1 file in the trash " && !exists(path) && exists("$data/Trash/files/ä b%.tta")
+        let info = std.sys.Fs.read_text("$data/Trash/info/ä b%.tta.trashinfo")?
+        assert info.starts_with("[Trash Info]\nPath=/") && info.contains("/music/%C3%A4%20b%25.tta\nDeletionDate=20") && info.contains("T")
+        assert found_tracks(events(db, [])).len() == 1
+        // Another one with that name doesn't take its place.
+        std.sys.Fs.write(path, [1])?
+        let _ = events(db, [.ThrowAway { paths: [path], data: data.clone() }])
+        assert exists("$data/Trash/files/2.ä b%.tta")
+    }
+}

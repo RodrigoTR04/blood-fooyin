@@ -33,6 +33,10 @@ priv fn expand_paths(r: fylibrary.ConvertRequest, home: str) -> fylibrary.Conver
     fylibrary.ConvertRequest { files, choice: r.choice.clone(), tags: r.tags, ratings: r.ratings, pictures: r.pictures, gain: r.gain, replace: r.replace }
 }
 
+priv fn at_home(o: fylibrary.Organising, home: str) -> fylibrary.Organising {
+    fylibrary.Organising { operation: o.operation, tracks: o.tracks.clone(), folder: full_path(o.folder, home), pattern: o.pattern.clone(), whole: o.whole, tidy: o.tidy }
+}
+
 priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     match move job {
         .Open { path } => .Open { path: full_path(path, home) }
@@ -45,6 +49,8 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
             }
             .WriteTags { edits: out }
         }
+        .Plan { organising } => .Plan { organising: at_home(organising, home) }
+        .Organise { organising, steps } => .Organise { organising: at_home(organising, home), steps }
         .LeaveOut { paths } => .LeaveOut { paths: [full_path(path, home) for path in paths] }
         .ExportHistory { path } => .ExportHistory { path: full_path(path, home) }
         other => other
@@ -265,6 +271,8 @@ priv fn show(
     let saved_rest = ""
     let now_size: (f32, f32) = (session.width, session.height)
     p.restore(session)
+    // The session is in the player's own folder in there.
+    p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
     let _ = commands.send(.SetEffects { effects: p.sound.effects })

@@ -1,0 +1,274 @@
+/// Renaming, moving and copying files by their tags, and putting them in the trash.
+namespace fylibrary
+
+@derive(Copy, Eq)
+pub enum Operation { Rename, Move, Copy }
+
+pub struct Organising {
+    pub operation: Operation
+    pub tracks: Vec<fycore.Track>
+    /// Where files go, and what they're called there. Both can be scripts, and names can have folders in them.
+    pub folder: str = ""
+    pub pattern: str = "%filename%"
+    /// Whether everything else in their folders comes along.
+    pub whole: bool = false
+    /// Whether folders that are empty then are removed, up to the library's.
+    pub tidy: bool = false
+}
+
+/// A file that goes somewhere, or can't.
+@derive(Eq)
+pub struct Step {
+    pub from: str
+    pub to: str
+    /// Why it stays where it is, or empty.
+    pub why: str = ""
+}
+
+/// The path a script gives, without a way out of its folder that a tag could have made.
+priv fn place_for(t: fycore.Track, text: str) -> str needs { std.sys.Clock } {
+    let raw = fycore.script.parse(text, .IgnoreLayout).evaluate(t, fycore.script.Context { for_path: true })
+    let parts: Vec<str> = [fycore.text.trimmed(p) for p in raw.split("/")]
+    "/${std.text.join([p.clone() for p in parts if !p.is_empty() && p != "." && p != ".."], "/")}"
+}
+
+/// Every file in a folder and those in it, or `.None` if there are so many that it can't be meant.
+priv fn all_files(folder: str) -> Option<Vec<str>> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    let dirs: Vec<str> = [folder.clone()]
+    while (try dirs.pop()).ok() is .Some(dir) {
+        for e in (try std.sys.Fs.list(dir)).ok() ?? [] {
+            let path = std.path.join(dir, e.name)
+            if e.kind is .Dir { dirs.push(path) } else { out.push(path) }
+        }
+        if out.len() > 5000 { return .None }
+    }
+    out.sort()
+    .Some(out)
+}
+
+/// What would be done with the files, without doing it. `known` has the library's tracks by their files.
+pub fn plan(o: Organising, known: Map<str, fycore.Track>, roots: Vec<str>) -> Vec<Step> needs { std.sys.Clock, std.sys.Fs } {
+    let out: Vec<Step> = []
+    let done: Set<str> = Set.new()
+    let folders: Set<str> = Set.new()
+    let taken: Set<str> = Set.new()
+    for t in o.tracks {
+        if fycore.playlist.is_remote(t.path) || fycore.archive.is_inside(t.path) {
+            if done.insert(t.path.clone()) { out.push(Step { from: fycore.archive.readable(t.path), to: "", why: "it isn't a file of its own" }) }
+            continue
+        }
+        let own = folder_of(t.path)
+        if done.contains(t.path) || (o.whole && folders.contains(own)) { continue }
+        let name = t.file_name()
+        let ending = if (try name.rfind(".")).ok() is .Some(dot) { name[dot..].clone() } else { "" }
+        if o.operation == Operation.Rename {
+            let _ = done.insert(t.path.clone())
+            // Without folders, since that would be moving it.
+            let flat = fycore.text.trimmed(fycore.script.parse(o.pattern, .IgnoreLayout).evaluate(t, fycore.script.Context { for_path: true })).replace("/", "-")
+            add_step(mut out, mut taken, t, "${if own == "/" { "" } else { own }}/$flat${std.text.lower(ending)}")
+            continue
+        }
+        let target = "${place_for(t, "${o.folder}/${o.pattern}")}${std.text.lower(ending)}"
+        if !o.whole {
+            let _ = done.insert(t.path.clone())
+            add_step(mut out, mut taken, t, target)
+            continue
+        }
+        let _ = folders.insert(own.clone())
+        if roots.contains(own) || own == "/" {
+            out.push(Step { from: own, to: "", why: "it's a whole folder of the library" })
+            continue
+        }
+        let base = folder_of(target)
+        if is_in(base, own) && base != own {
+            out.push(Step { from: own, to: base, why: "it can't go inside itself" })
+            continue
+        }
+        let .Some(files) = all_files(own) else {
+            out.push(Step { from: own, to: "", why: "there are too many files in it" })
+            continue
+        }
+        let has_sheet = false
+        for f in files { if is_sheet(f) { has_sheet = true } }
+        for f in files {
+            let relative = f[own.len()..].clone()
+            // Files that a sheet names have to keep their names.
+            if !has_sheet { if known.lookup(f) is .Some(other) { if done.insert(f.clone()) {
+                let n = other.file_name()
+                let end = if (try n.rfind(".")).ok() is .Some(dot) { std.text.lower(n[dot..].clone()) } else { "" }
+                add_step(mut out, mut taken, other, "${place_for(other, "${o.folder}/${o.pattern}")}$end")
+                continue
+            } } }
+            if done.insert(f.clone()) { add_file(mut out, mut taken, f, "$base$relative") }
+        }
+    }
+    out
+}
+
+priv fn add_step(mut out: Vec<Step>, mut taken: Set<str>, t: fycore.Track, to: str) needs { std.sys.Fs } {
+    if !t.cue.is_empty() && t.cue != fycore.cue.EMBEDDED {
+        out.push(Step { from: t.path.clone(), to: to.clone(), why: "a CUE sheet needs it where it is. Take the whole folder instead" })
+        return
+    }
+    add_file(mut out, mut taken, t.path, to)
+}
+
+priv fn add_file(mut out: Vec<Step>, mut taken: Set<str>, from: str, to: str) needs { std.sys.Fs } {
+    if from == to { return }
+    let name = fycore.archive.last_name(to)
+    let why = if name.starts_with(".") { "its new name would be empty" } else if name.len() > 255 { "its new name is too long" } else if !taken.insert(to.clone()) { "another one of these goes there" } else if (try std.sys.Fs.exists(to)).ok() ?? false {
+        "there's a file there already"
+    } else { "" }
+    out.push(Step { from: from.clone(), to: to.clone(), why })
+}
+
+/// Moves a file, also to another drive. Gives what went wrong, or nothing.
+priv fn move_file(from: str, to: str) -> str needs { std.sys.Fs } {
+    if (try std.sys.Fs.exists(to)).ok() ?? true { return "there's a file there already" }
+    if (try std.sys.Fs.rename(from, to)).is_ok() { return "" }
+    // Another drive needs a copy, and the old one only goes once that's whole.
+    let wrong = copy_file(from, to)
+    if !wrong.is_empty() { return wrong }
+    if (try std.sys.Fs.remove(from)).is_ok() { "" } else { "it was copied, but the old one can't be removed" }
+}
+
+priv fn copy_file(from: str, to: str) -> str needs { std.sys.Fs } {
+    if (try std.sys.Fs.exists(to)).ok() ?? true { return "there's a file there already" }
+    let hidden = "${folder_of(to)}/$HIDDEN${fycore.md5.hex(to)}"
+    let size = if (try stat_file(from)).ok() is .Some(st) { st.len } else { return "it isn't there any more" }
+    let copied = (try std.sys.Fs.copy_file(from, hidden)).ok()
+    if copied == .Some(size) { if (try std.sys.Fs.rename(hidden, to)).is_ok() { return "" } }
+    let _ = (try std.sys.Fs.remove(hidden)).is_ok()
+    "it can't be copied there"
+}
+
+/// Removes a folder if it's empty, and then the ones it's in. The library's own stay.
+priv fn remove_empty(folder: str, roots: Vec<str>) needs { Inotify } {
+    let at = folder.clone()
+    while at.len() > 1 && !roots.contains(at) {
+        let inside = false
+        for r in roots { if is_in(at, r) { inside = true } }
+        if !inside { return }
+        let gone = provide { std.mem.Arena } {
+            try { Inotify.remove_folder(std.ffi.CStr.from_str(at)?) == 0 } catch { std.Malformed { .. } => false }
+        }
+        if !gone { return }
+        at = folder_of(at)
+    }
+}
+
+/// What came of it, for the user.
+pub struct Organised {
+    pub message: str
+    /// The files that didn't go, and why.
+    pub failed: Vec<Step>
+}
+
+/// Does what was planned, and has the library follow.
+priv fn organise(
+    mut store: Store, mut x: Index, o: Organising, steps: Vec<Step>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>,
+) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } fails { bsqlite.Error } {
+    let roots = store.folders()?
+    let failed: Vec<Step> = []
+    let done: Vec<Step> = []
+    for s in steps {
+        if jobs.is_closed() { break }
+        if !s.why.is_empty() {
+            failed.push(s.clone())
+            continue
+        }
+        let wrong = if (try std.sys.Fs.make_dir_all(folder_of(s.to))).is_err() { "the folder can't be made" } else if o.operation == Operation.Copy { copy_file(s.from, s.to) } else { move_file(s.from, s.to) }
+        if wrong.is_empty() { done.push(s.clone()) } else { failed.push(Step { from: s.from.clone(), to: s.to.clone(), why: wrong }) }
+    }
+    follow_moves(mut store, mut x, if o.operation == Operation.Copy { [] } else { done }, [s.to.clone() for s in done], roots, jobs, found)?
+    if o.operation == Operation.Move && o.tidy { for s in done { remove_empty(folder_of(s.from), roots) } }
+    let word = match o.operation {
+        .Rename => "Renamed"
+        .Move => "Moved"
+        .Copy => "Copied"
+    }
+    let rest = if failed.is_empty() { "" } else { ". ${if failed.len() == 1 { "1 file stayed as it was" } else { "${failed.len()} files stayed as they were" }}" }
+    let _ = found.send(.Organised { result: Organised { message: "$word ${count_of(done.len(), "file", "files")}$rest", failed } })
+}
+
+/// Has the library know files that were moved by where they are now, and any new ones.
+priv fn follow_moves(
+    mut store: Store, mut x: Index, moved: Vec<Step>, fresh: Vec<str>, roots: Vec<str>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>,
+) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } fails { bsqlite.Error } {
+    let here: Vec<str> = []
+    for path in fresh {
+        if !is_music(path) && !is_sheet(path) && !fycore.archive.is_archive(path) { continue }
+        for r in roots { if is_in(path, r) && !here.contains(path) { here.push(path.clone()) } }
+    }
+    for s in moved { x.hints.insert(s.to.clone(), s.from.clone()) }
+    // Playlists follow files out of the library's folders too.
+    let out: Vec<Move> = []
+    for s in moved {
+        if here.contains(s.to) { continue }
+        for key in keys_in(x, s.from) {
+            let t = read_file(x, s.to, 0)
+            if fycore.key_cue(key).is_empty() && !fycore.archive.is_inside(key) { out.push(Move { from: key.clone(), track: t }) }
+        }
+    }
+    let left = [m.track.key() for m in out]
+    if !out.is_empty() { let _ = found.send(.Moved { moves: out }) }
+    take_in(mut store, mut x, here, [s.from.clone() for s in moved], jobs, found)?
+    if !left.is_empty() { let _ = found.send(.Removed { paths: left }) }
+    x.hints = Map.new()
+}
+
+/// Where the trash for a file is: the user's own if it's on the same drive, or else the drive's.
+priv fn trash_for(path: str, data: str) -> Option<str> needs { std.sys.Fs, Inotify } {
+    let st = (try std.sys.Fs.lstat(path)).ok()?
+    let home = "$data/Trash"
+    let _ = (try std.sys.Fs.make_dir_all("$home/files")).is_ok() && (try std.sys.Fs.make_dir_all("$home/info")).is_ok()
+    if (try std.sys.Fs.lstat(home)).ok() is .Some(h) { if h.dev == st.dev { return .Some(home) } }
+    // The highest folder that's still on the drive has the drive's trash.
+    let top = folder_of(path)
+    while top.len() > 1 {
+        let above = if (try std.sys.Fs.lstat(folder_of(top))).ok() is .Some(a) { a.dev } else { return .None }
+        if above != st.dev { break }
+        top = folder_of(top)
+    }
+    let own = "${if top == "/" { "" } else { top }}/.Trash-${Inotify.own_user()}"
+    if (try std.sys.Fs.make_dir_all("$own/files")).is_err() || (try std.sys.Fs.make_dir_all("$own/info")).is_err() { return .None }
+    .Some(own)
+}
+
+/// Puts a file in the trash as the desktop does, so that it can be brought back. Gives what went wrong, or nothing.
+priv fn trash_file(path: str, data: str) -> str needs { std.sys.Clock, std.sys.Fs, Inotify } {
+    let .Some(trash) = trash_for(path, data) else { return "there's no trash on its drive" }
+    let name = fycore.archive.last_name(path)
+    let n: u64 = 1
+    while n < 10_000 {
+        let own = if n == 1 { name.clone() } else { "$n.$name" }
+        n += 1
+        if ((try std.sys.Fs.exists("$trash/info/$own.trashinfo")).ok() ?? true) || ((try std.sys.Fs.exists("$trash/files/$own")).ok() ?? true) { continue }
+        let encoded = ""
+        // On another drive it's from there on.
+        let there = if trash.contains("/.Trash-") { path[folder_of(trash).len()..].clone() } else { path.clone() }
+        std.enc.push_percent(mut encoded, if there.starts_with("/") && trash.contains("/.Trash-") { there[1..].clone() } else { there }, .Path)
+        let when = moment(fycore.date.now_ms()).text.replace(" ", "T")
+        if (try save_file("$trash/info/$own.trashinfo", std.bytes.of_str("[Trash Info]\nPath=$encoded\nDeletionDate=$when\n"))).is_err() { return "the trash can't be written to" }
+        if (try std.sys.Fs.rename(path, "$trash/files/$own")).is_ok() { return "" }
+        let _ = (try std.sys.Fs.remove("$trash/info/$own.trashinfo")).is_ok()
+        return "it can't be put in the trash"
+    }
+    "the trash is too full"
+}
+
+/// Puts files in the trash and takes them out of the library. `data` is the folder with the user's data.
+priv fn throw_away(mut store: Store, mut x: Index, paths: Vec<str>, data: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } fails { bsqlite.Error } {
+    let failed: Vec<Step> = []
+    let gone: Vec<str> = []
+    let once: Set<str> = Set.new()
+    for path in paths {
+        if !once.insert(path.clone()) { continue }
+        let wrong = trash_file(path, data)
+        if wrong.is_empty() { gone.push(path.clone()) } else { failed.push(Step { from: path.clone(), to: "", why: wrong }) }
+    }
+    take_in(mut store, mut x, [], gone, jobs, found)?
+    let rest = if failed.is_empty() { "" } else { ". ${count_of(failed.len(), "file", "files")} couldn't go there" }
+    let _ = found.send(.Organised { result: Organised { message: "Put ${count_of(gone.len(), "file", "files")} in the trash$rest", failed } })
+}

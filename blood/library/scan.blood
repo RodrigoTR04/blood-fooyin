@@ -58,6 +58,12 @@ pub enum Job {
     ExportHistory { path: str }
     /// `remote` has what's known about the addresses in them.
     SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str>, remote: Vec<fycore.Track> }
+    /// Works out what organising files would do.
+    Plan { organising: Organising }
+    /// Does it, as it was planned.
+    Organise { organising: Organising, steps: Vec<Step> }
+    /// Puts files in the trash. `data` is the folder with the user's data.
+    ThrowAway { paths: Vec<str>, data: str }
     /// Remembers these radio stations.
     SaveStations { stations: Vec<fycore.Track> }
 }
@@ -104,6 +110,9 @@ pub enum Found {
     Extracted { message: str }
     /// A file with lyrics has been written, and what to tell the user about it.
     SavedLyrics { message: str }
+    /// What organising files would do.
+    Planned { steps: Vec<Step> }
+    Organised { result: Organised }
     /// Something worth telling the user.
     Note { message: str }
     /// Everything has been checked. `folders` is how many are in the library.
@@ -306,6 +315,13 @@ priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tra
             for o in left {
                 let Some(k) = x.files.lookup(o) else { continue }
                 if from is .None && !t.cue.is_empty() && k.number == t.cue_number && fycore.key_path(o) == t.path && !n.moved.contains(o) { from = .Some(o.clone()) }
+            }
+            // The user has just moved it, so there's no guessing.
+            if x.hints.lookup(fycore.archive.on_disk(t.path)) is .Some(old) {
+                let was = t.clone()
+                was.path = old
+                let old_key = was.key()
+                if x.files.contains(old_key) && !n.moved.contains(old_key) { from = .Some(old_key) }
             }
             if from is .None && n.missing.len() > 0 { from = old_place(x, t, n.missing.lookup(t.hash()) ?? [], n.moved) }
             if from is .Some(o) {
@@ -712,6 +728,13 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 store.save_playlists(playlists, queue)?
                 store.save_listed(remote)?
             }
+            .Plan { organising } => {
+                let known: Map<str, fycore.Track> = Map.new()
+                if organising.whole { for t in store.tracks()? { if t.cue.is_empty() && !fycore.archive.is_inside(t.path) { known.insert(t.path.clone(), t.clone()) } } }
+                let _ = found.send(.Planned { steps: plan(organising, known, store.folders()?) })
+            }
+            .Organise { organising, steps } => organise(mut store, mut x, organising, steps, jobs, found)?
+            .ThrowAway { paths, data } => throw_away(mut store, mut x, paths, data, jobs, found)?
             .SaveStations { stations } => store.save_stations(stations)?
         }
     }

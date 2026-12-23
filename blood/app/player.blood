@@ -80,6 +80,8 @@ pub enum Msg {
     Convert(ConvertMsg)
     /// Something on the page for scrobbling.
     Scrobble(ScrobbleMsg)
+    /// Something on the page for renaming and moving files.
+    Organise(OrganiseMsg)
     /// Something in the filter columns.
     Filter(FilterMsg)
     /// How the window looks.
@@ -234,6 +236,7 @@ pub struct Player {
     pub devices: Vec<Device> = []
     /// Whether to look for `devices` again.
     pub wants_devices: bool = false
+    pub organise: OrganisePage = OrganisePage {}
     pub scrobble: ScrobblePage = ScrobblePage {}
     pub filters: FiltersPage = FiltersPage {}
     pub wanted_look: LookSettings = LookSettings {}
@@ -845,6 +848,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
         match move event {
             .Tracks { .. } | .Changed { .. } | .Moved { .. } => {}
             .Pictures => { p.art_version += 1 }
+            .Planned { steps } => p.planned(steps)
+            .Organised { result } => p.organised(result)
             .Stations { stations } => p.stations_loaded(stations)
             .Folders { folders, left_out, types } => {
                 p.folders = folders.clone()
@@ -1121,12 +1126,14 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Convert(m) => p.update_convert(m)
         .Look(m) => p.update_look(m)
         .Scrobble(m) => p.update_scrobble(m)
+        .Organise(m) => p.update_organise(m, mut jobs)
         .Filter(m) => p.update_filters(m, mut out)
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
+            p.organise.open = false
             p.scrobble.open = false
             p.convert_page.open = false
             p.equaliser_open = false
@@ -1136,6 +1143,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.update_folders(m, mut jobs)
         }
         .Gain(m) => {
+            p.organise.open = false
             p.scrobble.open = false
             p.convert_page.open = false
             p.equaliser_open = false

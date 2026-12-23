@@ -35,9 +35,10 @@ The plan is a small working player first, then the remaining features and plugin
 | Waveform seek bar (`audio/waveform.blood`, `library/waveform.blood`, `app/wave.blood`) | Shows a track's peaks and loudness for each channel, measured exactly as in the C++ version and remembered in the cache folder. It fills in once the whole track has been measured. Mixing channels, other scales and bar shapes, and its own colours aren't ported |
 | Scrobbling (`online/scrobble.blood`, `online/scrobbler.blood`, `app/scrobble.blood`) | Last.fm, Libre.fm and ListenBrainz or a server that works like it, with what's playing now. Plays are kept until the service has them. Only tried with a stand-in for the services so far. Loved tracks, play counts from the services, radio, choosing what's left out and the fields that are sent aren't ported |
 | Fading and other effects (`audio/effects.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Fading when pausing, stopping and seeking, changing the speed, resampling, and the order and settings of effects aren't ported |
+| File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, and putting them in the trash. Playlists, play counts and the library follow. Extracting archives, deleting for good and presets aren't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Discord status, file operations, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, other operating systems | Not started |
+| Discord status, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
@@ -84,6 +85,7 @@ interface" below for why.
   are in `~/.local/share/fooyin-blood/scrobbles`, which only the user can read, but they aren't encrypted.
 - Blood's web client puts its own name before the player's when it asks a site for something.
 - Tracks only overlap if they have the same sample rate and number of channels. An overlap can start up to 1024 samples late.
+- A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 
