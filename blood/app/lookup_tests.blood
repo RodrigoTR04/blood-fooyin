@@ -32,3 +32,22 @@ test "an album fills in the tags of the tracks on it" {
     let kept = editor_of(p).edits()
     assert kept[0].track.title == "One" && kept[0].track.album == "Counting"
 }
+
+test "tracks can be matched by hand, and albums opened by number" {
+    let track = fyonline.ReleaseTrack { title: "x" }
+    let l = Lookup { release: .Some(fyonline.Release { tracks: [track.clone(), track.clone(), track] }), matches: [fyonline.Match { at: .Some(0) }, fyonline.Match { at: .Some(1) }, fyonline.Match {}], used: [true, true, false] }
+    l.shift(0, 1)
+    assert l.matches[0].at == .Some(1) && l.matches[1].at == .Some(0)
+    l.shift(2, -1)
+    assert l.matches[2].at == .Some(2) && l.used[2]
+    l.shift(2, 1)
+    assert l.matches[2].at == .Some(2)
+    l.matches[0] = fyonline.Match {}
+    l.shift(0, 1)
+    assert l.matches[0].at == .Some(0) && l.matches[1].at is .None && !l.used[1]
+    let id = "1b0d1c2e-0000-4000-8000-0123456789ab"
+    assert fyonline.release_number(" https://musicbrainz.org/release/$id?x=1 ") == id && fyonline.release_number(id) == id && fyonline.release_number("Album") == ""
+    let a = song("One", "A", "1")
+    a.set_tag("MUSICBRAINZ_ALBUMID", [id.clone()])
+    assert lookup_for([a.clone(), a.clone()]).number == id && lookup_for([a, song("Two", "B", "2")]).number == ""
+}

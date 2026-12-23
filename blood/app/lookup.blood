@@ -10,6 +10,10 @@ pub enum LookupMsg {
     Choose(u64)
     /// Whether a track that was matched is changed.
     Use(u64)
+    /// Takes another track of the album for one of the user's, further on or back if it's negative.
+    Shift { at: u64, by: i64 }
+    /// Opens the album whose number is in the tags.
+    ByNumber
     /// Whether tags that a track has already stay.
     ToggleKeep
 }
@@ -21,6 +25,8 @@ pub struct Lookup {
     pub album: str = ""
     pub keep: bool = false
     pub busy: bool = false
+    /// The number of the album that's in the tags, if they all have the same.
+    pub number: str = ""
     pub searched: bool = false
     pub releases: Vec<fyonline.Release> = []
     /// The album that's been opened, which of its tracks each one is, and which of those count.
@@ -32,6 +38,10 @@ pub struct Lookup {
 /// What the tracks seem to be of.
 pub fn lookup_for(tracks: Vec<fycore.Track>) -> Lookup {
     let l = Lookup {}
+    for i in 0..tracks.len() {
+        let number = fyonline.tidy_id(std.text.join(tracks[i].tag("MUSICBRAINZ_ALBUMID"), ""))
+        l.number = if i == 0 || number == l.number { number } else { "" }
+    }
     for t in tracks {
         if l.album.is_empty() { l.album = t.album.clone() }
         if l.artist.is_empty() { l.artist = if t.album_artist().is_empty() { t.artist() } else { t.album_artist() } }
@@ -61,6 +71,32 @@ pub fn Editor.take_album(mut e: Editor) {
     for name in names { e.set_each(name, found.lookup(name) ?? []) }
 }
 
+/// Asks for an album.
+priv fn open_album(mut p: Player, mut e: Editor, id: str) {
+    p.lookup_turn += 1
+    p.to_look_up.push(.Open { id: id.clone(), turn: p.lookup_turn })
+    e.lookup.busy = true
+    p.message = ""
+}
+
+/// Matches a track with the next one on the album. A track that had that gets the old one.
+pub fn Lookup.shift(mut l: Lookup, at: u64, by: i64) {
+    let count = if l.release is .Some(r) { r.tracks.len() } else { 0 }
+    if at >= l.matches.len() || count == 0 { return }
+    let old = l.matches[at].at
+    let next = if old is .Some(k) { k.to_i64() + by } else if by > 0 { 0 } else { count.to_i64() - 1 }
+    if next < 0 || next >= count.to_i64() { return }
+    let new = next.to_u64()
+    for i in 0..l.matches.len() {
+        if i == at || l.matches[i].at != .Some(new) { continue }
+        l.matches[i] = fyonline.Match { at: old }
+        if old is .None { l.used[i] = false }
+    }
+    // Whoever chose it is sure.
+    l.matches[at] = fyonline.Match { at: .Some(new), score: 100 }
+    l.used[at] = true
+}
+
 pub fn Player.update_lookup(mut p: Player, msg: LookupMsg) {
     let .Some(e) = move std.mem.take(mut p.editor) else { return }
     match msg {
@@ -68,7 +104,8 @@ pub fn Player.update_lookup(mut p: Player, msg: LookupMsg) {
         .Artist(text) => { e.lookup.artist = text.clone() }
         .Album(text) => { e.lookup.album = text.clone() }
         .Search => {
-            if fyonline.release_query(e.lookup.artist, e.lookup.album).is_empty() { p.message = "Type an artist or an album" } else {
+            let number = fyonline.release_number(e.lookup.album)
+            if !number.is_empty() { open_album(mut p, mut e, number) } else if fyonline.release_query(e.lookup.artist, e.lookup.album).is_empty() { p.message = "Type an artist or an album" } else {
                 p.lookup_turn += 1
                 p.to_look_up.push(.Search { artist: e.lookup.artist.clone(), album: e.lookup.album.clone(), turn: p.lookup_turn })
                 e.lookup.busy = true
@@ -79,11 +116,17 @@ pub fn Player.update_lookup(mut p: Player, msg: LookupMsg) {
         }
         .Choose(n) => {
             if n < e.lookup.releases.len() {
-                p.lookup_turn += 1
-                p.to_look_up.push(.Open { id: e.lookup.releases[n].id.clone(), turn: p.lookup_turn })
-                e.lookup.busy = true
-                p.message = ""
+                let id = e.lookup.releases[n].id.clone()
+                open_album(mut p, mut e, id)
             }
+        }
+        .ByNumber => {
+            let id = e.lookup.number.clone()
+            if !id.is_empty() { open_album(mut p, mut e, id) }
+        }
+        .Shift { at, by } => {
+            e.lookup.shift(at, by)
+            e.take_album()
         }
         .Use(i) => {
             if i < e.lookup.used.len() {
@@ -146,8 +189,9 @@ pub fn draw_lookup(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
     let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }
     v.row("lookup-search", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.field("lookup-artist", "Artist", l.artist, field) { move text => Msg.Lookup(.Artist(text)) }
-        v.field("lookup-album", "Album", l.album, field) { move text => Msg.Lookup(.Album(text)) }
+        v.field("lookup-album", "Album, or its number or address at MusicBrainz", l.album, field) { move text => Msg.Lookup(.Album(text)) }
         button(mut v, look, "lookup-go", if l.busy { "Asking…" } else { "Search" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: l.busy }, .Lookup(.Search))
+        if !l.number.is_empty() { button(mut v, look, "lookup-number", "The one in the tags", ui.kit.ButtonStyle { size: .Sm, disabled: l.busy }, .Lookup(.ByNumber)) }
         button(mut v, look, "lookup-keep", "Only empty tags: ${if l.keep { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if l.keep { .Primary } else { .Secondary }, size: .Sm }, .Lookup(.ToggleKeep))
     }
     v.scroll("lookup", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
@@ -158,7 +202,9 @@ pub fn draw_lookup(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
             v.text_box("lookup-hint", "$fits of ${e.tracks.len()} tracks are on it. Nothing is saved yet: look at the tags, then press Save.", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
             for i in 0..e.tracks.len() {
                 v.row("match-$i", line) { mut v =>
-                    v.text_box("ours", e.tracks[i].display_title(), .Fixed { pt: room * 0.38 }, .Fixed { pt: 18.0 }, plain)
+                    button(mut v, look, "earlier", "−", small, .Lookup(.Shift { at: i, by: -1 }))
+                    button(mut v, look, "later", "+", small, .Lookup(.Shift { at: i, by: 1 }))
+                    v.text_box("ours", e.tracks[i].display_title(), .Fixed { pt: room * 0.36 - 40.0 }, .Fixed { pt: 18.0 }, plain)
                     if l.matches[i].at is .Some(at) {
                         let other = r.tracks[at].clone()
                         let length = if other.length_ms is .Some(ms) { "  ${fycore.format_duration(ms)}" } else { "" }

@@ -172,6 +172,15 @@ pub fn release_query(artist: str, album: str) -> str {
     std.text.join(parts, " AND ")
 }
 
+/// The number of an album in `text`, which can be its address at the site too. It's empty if there's none.
+pub fn release_number(text: str) -> str {
+    let all = fycore.text.trimmed(text)
+    if !all.contains("/") { return tidy_id(all) }
+    let Some(at) = (try all.find("/release/")).ok() else { return "" }
+    let rest = all[at + 9..].clone()
+    if rest.len() < 36 { "" } else { tidy_id(rest[0..36].clone()) }
+}
+
 /// Asks the site, again after a while if it's busy. `last_ms` is when it was asked before.
 priv fn ask_musicbrainz(address: str, mut last_ms: i64, why: str) -> (str, str) needs { http.Client, std.sys.Clock } {
     let wait = PAUSE_MS
