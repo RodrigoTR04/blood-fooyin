@@ -38,6 +38,11 @@ pub struct SpectrumStyle {
     pub section_gap: u64 = 1
     pub labels: bool = false
     pub grid: bool = false
+    /// Decibels beside it.
+    pub decibels: bool = false
+    /// Which piano keys are behind the notes.
+    pub white_keys: bool = false
+    pub black_keys: bool = false
 }
 
 /// Which note the A above middle C is.
@@ -46,12 +51,14 @@ priv const A4: i64 = 57
 pub fn SpectrumStyle.text(s: SpectrumStyle) -> str {
     let window = match s.window { .BlackmanHarris => "0", .Hann => "1", .None => "2" }
     let bits = std.text.join([if on { "1" } else { "0" } for on in [s.notes, s.smooth, s.falls, s.peaks, s.curve, s.filled, s.labels, s.grid]], " ")
-    "$bits ${s.bands} ${s.lowest_hz} ${s.highest_hz} ${s.lowest_note} ${s.highest_note} ${s.pitch_hz} ${s.transpose + 24} ${s.min_db + 120} ${s.max_db + 120} $window ${s.ms} ${s.hold_ms} ${s.fall_db} ${s.peak_hold_ms} ${s.peak_fall_db} ${s.sections} ${s.gap} ${s.section_gap}"
+    let more = std.text.join([if on { "1" } else { "0" } for on in [s.decibels, s.white_keys, s.black_keys]], " ")
+    "$bits ${s.bands} ${s.lowest_hz} ${s.highest_hz} ${s.lowest_note} ${s.highest_note} ${s.pitch_hz} ${s.transpose + 24} ${s.min_db + 120} ${s.max_db + 120} $window ${s.ms} ${s.hold_ms} ${s.fall_db} ${s.peak_hold_ms} ${s.peak_fall_db} ${s.sections} ${s.gap} ${s.section_gap} $more"
 }
 
 pub fn read_spectrum_style(text: str) -> SpectrumStyle {
     let n = [fycore.leading_number(x) for x in text.split(" ")]
-    if n.len() != 26 { return SpectrumStyle {} }
+    // The last three came later.
+    if n.len() != 26 && n.len() != 29 { return SpectrumStyle {} }
     let low = std.num.clamp(n[9], 20, 24_999)
     let note = std.num.min(n[11], 113)
     let quiet = std.num.min(n[15], 131)
@@ -64,6 +71,9 @@ pub fn read_spectrum_style(text: str) -> SpectrumStyle {
         filled: n[5] == 1
         labels: n[6] == 1
         grid: n[7] == 1
+        decibels: n.len() > 26 && n[26] == 1
+        white_keys: n.len() > 26 && n[27] == 1
+        black_keys: n.len() > 26 && n[28] == 1
         bands: std.num.clamp(n[8], 1, 2048)
         lowest_hz: low
         highest_hz: std.num.clamp(n[10], low + 1, 25_000)
@@ -108,12 +118,50 @@ pub fn SpectrumStyle.marks(s: SpectrumStyle) -> Vec<(str, f64)> {
     out
 }
 
+/// Whether a note is a black key on a piano.
+pub fn is_black(note: u64) -> bool {
+    let n = note % 12
+    n == 1 || n == 3 || n == 6 || n == 8 || n == 10
+}
+
+/// The lines behind it, each with its decibels and how far down it is, from 0 to 1.
+pub fn SpectrumStyle.levels(s: SpectrumStyle) -> Vec<(i64, f64)> {
+    [(std.f64.round(s.max_db.to_f64() - (s.max_db - s.min_db).to_f64() * i.to_f64() / 6.0).to_i64(), i.to_f64() / 6.0) for i in 0u64..7u64]
+}
+
+/// The piano keys behind the notes, with a line between two if they're wide enough.
+priv fn draw_keys(s: SpectrumStyle, mut c: Canvas, white: u32, black: u32, between: u32, sharp: f32) {
+    let count = s.count()
+    for i in 0..count {
+        let from = i * c.width / count
+        let dark = is_black(s.lowest_note + i)
+        if if dark { s.black_keys } else { s.white_keys } { c.fill(from, 0, (i + 1) * c.width / count - from, c.height, if dark { black } else { white }) }
+        if i > 0 && c.width.to_f32() > 2.0 * sharp * count.to_f32() { c.fill(from, 0, 1, c.height, between) }
+    }
+}
+
+/// Which colours it's drawn with.
+@derive(Copy)
+pub struct SpectrumColours {
+    pub bar: u32 = 0
+    pub peak: u32 = 0
+    pub grid: u32 = 0
+    pub white: u32 = 0
+    pub black: u32 = 0
+    /// Between two keys.
+    pub between: u32 = 0
+}
+
 /// Draws the bars or the curve, with `sharp` pixels for each point.
-pub fn Bars.draw(b: Bars, mut c: Canvas, bar: u32, peak: u32, grid: u32, sharp: f32) {
+pub fn Bars.draw(b: Bars, mut c: Canvas, colours: SpectrumColours, sharp: f32) {
+    let bar = colours.bar
+    let peak = colours.peak
+    let grid = colours.grid
     let s = b.style
     let count = b.levels.len()
     let high = c.height.to_f32()
     if count == 0 { return }
+    if s.notes && (s.white_keys || s.black_keys) { draw_keys(s, mut c, colours.white, colours.black, colours.between, sharp) }
     if s.grid {
         for i in 0..7 { c.fill(0, (c.height - 1) * i / 6, c.width, 1, grid) }
         for m in s.marks() { c.fill((m.1 * (c.width - 1).to_f64()).to_u64(), 0, 1, c.height, grid) }

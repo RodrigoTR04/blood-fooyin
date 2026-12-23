@@ -110,7 +110,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
                     if p.visual.analyser is .Some(a) { p.visual.bars.show(a.magnitudes(some, channels), rate) }
                 }
             }
-            p.visual.bars.draw(mut canvas, c.accent, blend(c.bg, c.text, 75), blend(c.bg, c.text, 14), sharp)
+            p.visual.bars.draw(mut canvas, fyaudio.SpectrumColours { bar: c.accent, peak: blend(c.bg, c.text, 75), grid: blend(c.bg, c.text, 14), white: blend(c.bg, c.text, 16), black: blend(c.bg, c.text, 5), between: c.bg }, sharp)
         }
         .Loudness | .Peaks => {
             if p.state != fyaudio.PAUSED { p.visual.meters.fall(ms, p.visual.meter_style) }
@@ -139,11 +139,11 @@ priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.visual.kind == .Off { return }
     v.stack("visual", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: p.visual.height() } }) { mut v =>
         if p.strip_margin() > 0.0 {
-            let rest = width - GRAM_MARGIN
+            let rest = width - p.strip_margin()
             v.row("with-labels", ui.Box.fill()) { mut v =>
-                draw_gram_labels(p, mut v)
+                if p.visual.kind == .Spectrum { draw_decibels(p, mut v) } else { draw_gram_labels(p, mut v) }
                 v.stack("strip", ui.Box { w: .Fixed { pt: rest }, h: .Fill }) { mut v =>
-                    if p.visual.kind == .Whole && !(p.playing is .None) { draw_whole(p, mut v, rest) } else if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: rest, h: p.visual.height() }, p.visual.picture) }
+                    if p.visual.kind == .Whole && !(p.playing is .None) { draw_whole(p, mut v, rest) } else { draw_moving(p, mut v, rest) }
                 }
             }
             return
@@ -152,11 +152,16 @@ priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
             draw_whole(p, mut v, width)
             return
         }
-        v.decorative()
-        v.col("parts", ui.Box.fill()) { mut v =>
-            if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: p.picture_height() }, p.visual.picture) }
-            if p.has_labels() { draw_labels(p, mut v, width) }
-        }
+        draw_moving(p, mut v, width)
+    }
+}
+
+/// The picture, and what's below it.
+priv fn draw_moving(p: Player, mut v: ui.View<Msg>, width: f32) {
+    v.decorative()
+    v.col("parts", ui.Box.fill()) { mut v =>
+        if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: p.picture_height() }, p.visual.picture) }
+        if p.has_labels() { draw_labels(p, mut v, width) }
     }
 }
 

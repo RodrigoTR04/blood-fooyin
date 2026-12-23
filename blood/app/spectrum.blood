@@ -67,6 +67,25 @@ priv fn draw_labels(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
 }
 
+/// Decibels beside the picture, each at its line. If there's little room, it's every second one.
+priv fn draw_decibels(p: Player, mut v: ui.View<Msg>) {
+    let line: f32 = 11.0
+    let style = v.style(ui.Style { color: .Some(p.look.colours.muted), font: ui.Font.sized(9.0, 0u8), text_align: .Some(.Right), clip_children: true })
+    let high = p.picture_height()
+    let step: u64 = if high / 6.0 < line * 1.5 { 2 } else { 1 }
+    let marks = p.visual.style.levels()
+    v.col("decibels", ui.Box { w: .Fixed { pt: GRAM_MARGIN }, h: .Fixed { pt: p.visual.height() } }) { mut v =>
+        let at: f32 = 0.0
+        for i in 0..marks.len() {
+            if i % step != 0 { continue }
+            let y = std.num.clamp(marks[i].1.to_f32() * high - line / 2.0, 0.0, high - line)
+            if y > at { v.spacer("gap-$i", .Fixed { pt: 1.0 }, .Fixed { pt: y - at }) }
+            v.text_box("db-$i", "${marks[i].0}", .Fixed { pt: GRAM_MARGIN - 5.0 }, .Fixed { pt: line }, style)
+            at = y + line
+        }
+    }
+}
+
 /// The value before or after `value` in a list.
 pub fn next_to(values: [u64], value: u64, up: bool) -> u64 {
     if up {
@@ -119,6 +138,11 @@ pub fn draw_spectrum_page(p: Player, mut v: ui.View<Msg>) {
         draw_choices(mut v, look, "curve", ["Bars", "A curve"], .Some(if s.curve { 1 } else { 0 })) { i => with_style(fyaudio.SpectrumStyle { curve: i == 1, ..s }) }
         draw_switch(mut v, look, "filled", "Filled", s.filled, with_style(fyaudio.SpectrumStyle { filled: !s.filled, ..s }))
         draw_switch(mut v, look, "labels", "Labels below", s.labels, with_style(fyaudio.SpectrumStyle { labels: !s.labels, ..s }))
+        draw_switch(mut v, look, "decibels", "Decibels beside it", s.decibels, with_style(fyaudio.SpectrumStyle { decibels: !s.decibels, ..s }))
+        if s.notes {
+            draw_switch(mut v, look, "white-keys", "White piano keys behind it", s.white_keys, with_style(fyaudio.SpectrumStyle { white_keys: !s.white_keys, ..s }))
+            draw_switch(mut v, look, "black-keys", "Black piano keys behind it", s.black_keys, with_style(fyaudio.SpectrumStyle { black_keys: !s.black_keys, ..s }))
+        }
         draw_switch(mut v, look, "grid", "Lines behind it", s.grid, with_style(fyaudio.SpectrumStyle { grid: !s.grid, ..s }))
         if !s.curve {
             let gap = s.gap.to_i64()

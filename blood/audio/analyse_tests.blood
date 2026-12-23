@@ -66,7 +66,7 @@ test "pictures have their colours where they belong" {
     let c = Canvas.new(8, 4)
     let b = Bars.new(SpectrumStyle { bands: 2, gap: 0 })
     b.levels = [1.0, 0.5]
-    b.draw(mut c, 0x112233, 0xffffff, 0, 1.0)
+    b.draw(mut c, SpectrumColours { bar: 0x112233, peak: 0xffffff }, 1.0)
     assert c.pixels[3] == 255 && c.pixels[0] == 0x11 && c.pixels[7 * 4 + 3] == 0 && c.pixels[(3 * 8 + 5) * 4 + 1] == 0x22
     let d = Canvas.new(16, 16)
     draw_shape([0.0 for _ in 0..64], 2, mut d, 0xff0000, 0x00ff00, ShapeStyle {})
@@ -91,11 +91,27 @@ test "the spectrum's settings are remembered and used" {
     let s = Bars.new(SpectrumStyle { bands: 1, sections: 4, gap: 0, peaks: false })
     s.levels = [0.5]
     let c = Canvas.new(2, 11)
-    s.draw(mut c, 0xffffff, 0, 0, 1.0)
+    s.draw(mut c, SpectrumColours { bar: 0xffffff }, 1.0)
     assert [c.pixels[y * 8 + 3] > 0 for y in 0..11] == [false, false, false, false, false, false, true, true, false, true, true]
     let curve = Bars.new(SpectrumStyle { bands: 2, curve: true, peaks: false })
     curve.levels = [0.0, 1.0]
     let d = Canvas.new(8, 8)
-    curve.draw(mut d, 0xffffff, 0, 0, 1.0)
+    curve.draw(mut d, SpectrumColours { bar: 0xffffff }, 1.0)
     assert d.pixels[7 * 4 + 3] == 255 && d.pixels[3] == 0 && d.pixels[(7 * 8 + 4) * 4 + 3] == 255 && d.pixels[4 * 4 + 3] == 0
 }
+
+test "piano keys are behind the notes" {
+    let own = SpectrumStyle { notes: true, lowest_note: 12, highest_note: 24, black_keys: true, white_keys: true, decibels: true }
+    assert read_spectrum_style(own.text()) == own
+    // What was kept before there were keys still counts.
+    let old = std.text.join([x.clone() for x in SpectrumStyle { gap: 7 }.text().split(" ")][..26].to_vec(), " ")
+    assert read_spectrum_style(old) == SpectrumStyle { gap: 7 }
+    let b = Bars.new(own)
+    let c = Canvas.new(52, 2)
+    b.draw(mut c, SpectrumColours { white: 0xeeeeee, black: 0x222222, between: 0x777777 }, 1.0)
+    let row = [at(c, x) for x in [1u64, 4, 5, 9, 17, 21, 26, 51]]
+    assert row == [0xeeeeeeu32, 0x777777, 0x222222, 0xeeeeee, 0xeeeeee, 0xeeeeee, 0x222222, 0xeeeeee]
+    assert SpectrumStyle { min_db: -90, max_db: 0 }.levels()[2].0 == -30 && SpectrumStyle {}.levels()[6].0 == -60
+}
+
+priv fn at(c: Canvas, x: u64) -> u32 { c.pixels[x * 4].to_u32() * 0x10000 + c.pixels[x * 4 + 1].to_u32() * 0x100 + c.pixels[x * 4 + 2].to_u32() }
