@@ -50,7 +50,8 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
         let spec = ui.kit.SliderSpec { width: seek_width(width), step: 0.05, disabled: p.playing is .None }
         if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", "Position", ratio, spec) { x => Msg.Seek(x) } }
-        v.text_box("duration", fycore.format_duration(duration), .Fixed { pt: 56.0 }, .Hug, time)
+        v.text_box("duration", if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
+        v.on_click(.WaveStyle(.Remaining))
     }
 }
 

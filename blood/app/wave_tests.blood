@@ -23,3 +23,11 @@ test "the shape of what's playing is asked for once" {
     let .Some(gone) = p.draw_wave(100.0, 2.0) else { assert false; return }
     assert gone.width == 0
 }
+
+test "how the shape is drawn is remembered" {
+    let p = with_songs()
+    for m in [WaveMsg.Mixed, WaveMsg.Bars, WaveMsg.Decibels, WaveMsg.Remaining] { let _ = doing(mut p, .WaveStyle(m.clone())) }
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.wave.style == p.wave.style && q.wave.style.bar == 3 && q.wave.remaining && !q.wave.style.filled
+}

@@ -28,7 +28,7 @@ test "waveforms are kept, and drawn" {
         assert back.bytes().len() == w.bytes().len()
         for i in 0..WAVE_PIECES { assert std.f32.abs(back.channels[1].min[i] - w.channels[1].min[i]) < 0.0001 }
         assert read_wave_bytes([1, 2, 3]) is .None && read_wave_bytes([]) is .None
-        let picture = w.draw(10, 8, 0x112233, 0x445566)
+        let picture = w.draw(10, 8, 0x112233, 0x445566, WaveStyle {})
         assert picture.len() == 320
         // Silence is a line, so every column has something.
         for x in 0..10 {
@@ -37,4 +37,19 @@ test "waveforms are kept, and drawn" {
             assert lit
         }
     }
+}
+
+test "the shape can be mixed, filled, in decibels and in bars" {
+    let w = Waveform { channels: [WaveChannel { max: [0.5, 0.1], min: [-0.1, -0.1], rms: [0.3, 0.0] }, WaveChannel { max: [0.2, 0.05], min: [-0.4, 0.0], rms: [0.4, 0.0] }] }
+    let m = w.styled(2, WaveStyle { mixed: true })
+    assert m.channels.len() == 1 && m.channels[0].max == [0.5, 0.1] && m.channels[0].min == [-0.4, -0.1] && std.f32.abs(m.channels[0].rms[0] - 0.35355) < 0.001
+    let f = w.styled(2, WaveStyle { filled: true })
+    assert f.channels.len() == 2 && f.channels[0].max[0] == 1.0 && std.f32.abs(f.channels[1].min[0] + 0.8) < 0.001
+    let d = w.styled(2, WaveStyle { decibels: true })
+    assert std.f32.abs(d.channels[0].max[1] - 2.0 / 3.0) < 0.001 && std.f32.abs(d.channels[0].min[1] + 2.0 / 3.0) < 0.001 && d.channels[1].min[1] == 0.0
+    // Bars of 3 with 1 between them.
+    let picture = w.draw(11, 4, 1, 2, WaveStyle { mixed: true, bar: 3 })
+    let row = ""
+    for x in 0..11 { row.push(if picture[(2 * 11 + x) * 4 + 3] == 255 { "#" } else { "." }) }
+    assert row == "###.###.###"
 }

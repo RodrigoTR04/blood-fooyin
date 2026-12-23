@@ -180,29 +180,90 @@ pub fn read_wave_bytes(b: Vec<u8>) -> Option<Waveform> {
     .Some(out)
 }
 
+/// How the shape is drawn.
+@derive(Copy, Eq)
+pub struct WaveStyle {
+    /// One shape for all channels together.
+    pub mixed: bool = false
+    /// Bars this many pixels wide with a third of that between them, or none if it's 0.
+    pub bar: u64 = 0
+    /// Whether the loudest place reaches the edge, and whether loudness is in decibels.
+    pub filled: bool = false
+    pub decibels: bool = false
+}
+
+/// All channels as one: the furthest of each, and how strong they are together.
+priv fn Waveform.mix(w: Waveform) -> Waveform {
+    if w.channels.len() < 2 { return w.clone() }
+    let out = w.channels[0].clone()
+    for i in 0..out.max.len() {
+        let squares: f32 = 0.0
+        for c in w.channels {
+            out.max[i] = std.num.max(out.max[i], c.max[i])
+            out.min[i] = std.num.min(out.min[i], c.min[i])
+            squares += c.rms[i] * c.rms[i]
+        }
+        out.rms[i] = std.f32.sqrt(squares / w.channels.len().to_f32())
+    }
+    Waveform { channels: [out] }
+}
+
+/// Up to 60 decibels below the loudest there is, from 0 to 1.
+priv fn in_decibels(s: f32) -> f32 {
+    let size = std.f32.abs(s)
+    if size <= 0.0 { return 0.0 }
+    let up = std.num.clamp((20.0 * std.f32.log10(size) + 60.0) / 60.0, 0.0, 1.0)
+    if s < 0.0 { -up } else { up }
+}
+
+/// The shape with `pieces` pieces, made as `s` says.
+pub fn Waveform.styled(w: Waveform, pieces: u64, s: WaveStyle) -> Waveform {
+    let out = if s.mixed { w.mix().fit(pieces) } else { w.fit(pieces) }
+    let by: f32 = 1.0
+    if s.filled {
+        let peak: f32 = 0.0
+        for c in out.channels { for i in 0..c.max.len() { peak = std.num.max(peak, std.num.max(std.f32.abs(c.max[i]), std.f32.abs(c.min[i]))) } }
+        if peak > 0.0 { by = 1.0 / peak }
+    }
+    for c in mut out.channels {
+        for i in 0..c.max.len() {
+            for list in 0..3 {
+                let old = (if list == 0 { c.max[i] } else if list == 1 { c.min[i] } else { c.rms[i] }) * by
+                let new = if s.decibels { in_decibels(old) } else { old }
+                if list == 0 { c.max[i] = new } else if list == 1 { c.min[i] = new } else { c.rms[i] = new }
+            }
+        }
+    }
+    out
+}
+
 /// Draws it as a picture with see-through surroundings. `peak` and `body` are colours as `0xrrggbb`.
-pub fn Waveform.draw(w: Waveform, width: u64, height: u64, peak: u32, body: u32) -> Vec<u8> {
+pub fn Waveform.draw(w: Waveform, width: u64, height: u64, peak: u32, body: u32, s: WaveStyle) -> Vec<u8> {
     let out: Vec<u8> = [0u8 for _ in 0..width * height * 4]
-    let fitted = w.fit(width)
+    let wide = std.num.max(s.bar, 1)
+    let step = if s.bar == 0 { 1 } else { wide + std.num.max(wide / 3, 1) }
+    let fitted = w.styled(std.num.max((width + step - wide) / step, 1), s)
     let tall = height.to_f32() / fitted.channels.len().to_f32()
     for n in 0..fitted.channels.len() {
         let c = fitted.channels[n]
         let middle = tall * (n.to_f32() + 0.5)
         let reach = tall * 0.47
-        for x in 0..std.num.min(width, c.max.len()) {
+        for piece in 0..c.max.len() {
             for pass in 0..2 {
-                let up = if pass == 0 { std.num.clamp(c.max[x], 0.0, 1.0) } else { std.num.min(c.rms[x], 1.0) }
-                let down = if pass == 0 { std.num.clamp(-c.min[x], 0.0, 1.0) } else { std.num.min(c.rms[x], 1.0) }
+                let up = if pass == 0 { std.num.clamp(c.max[piece], 0.0, 1.0) } else { std.num.min(c.rms[piece], 1.0) }
+                let down = if pass == 0 { std.num.clamp(-c.min[piece], 0.0, 1.0) } else { std.num.min(c.rms[piece], 1.0) }
                 let colour = if pass == 0 { peak } else { body }
                 // There's always a line, for silence.
                 let top = std.num.min((middle - std.num.max(up * reach, 0.5)).to_u64(), height - 1)
                 let bottom = std.num.clamp(std.f32.ceil(middle + down * reach).to_u64(), top + 1, height)
                 for y in top..bottom {
-                    let at = (y * width + x) * 4
-                    out[at] = (colour >> 16 & 0xff).to_u8()
-                    out[at + 1] = (colour >> 8 & 0xff).to_u8()
-                    out[at + 2] = (colour & 0xff).to_u8()
-                    out[at + 3] = 255
+                    for x in piece * step..std.num.min(piece * step + wide, width) {
+                        let at = (y * width + x) * 4
+                        out[at] = (colour >> 16 & 0xff).to_u8()
+                        out[at + 1] = (colour >> 8 & 0xff).to_u8()
+                        out[at + 2] = (colour & 0xff).to_u8()
+                        out[at + 3] = 255
+                    }
                 }
             }
         }

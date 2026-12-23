@@ -16,6 +16,9 @@ pub struct WavePictures {
 
 pub struct WavePage {
     pub on: bool = true
+    pub style: fyaudio.WaveStyle = fyaudio.WaveStyle {}
+    /// Whether how much is left is shown in place of how long it is.
+    pub remaining: bool = false
     /// What the shape is of, or is being worked out of.
     priv key: str = ""
     priv wave: Option<fyaudio.Waveform> = .None
@@ -23,6 +26,37 @@ pub struct WavePage {
     /// What the pictures were drawn of.
     priv drawn: str = ""
     pub pictures: Option<WavePictures> = .None
+}
+
+/// The choices for it on one line, and back.
+pub fn WavePage.text(w: WavePage) -> str { "-${if w.style.mixed { "m" } else { "" }}${if w.style.bar > 0 { "b" } else { "" }}${if w.style.filled { "f" } else { "" }}${if w.style.decibels { "d" } else { "" }}${if w.remaining { "r" } else { "" }}" }
+
+pub fn WavePage.read(mut w: WavePage, text: str) {
+    w.style = fyaudio.WaveStyle { mixed: text.contains("m"), bar: if text.contains("b") { 3 } else { 0 }, filled: text.contains("f"), decibels: text.contains("d") }
+    w.remaining = text.contains("r")
+}
+
+pub enum WaveMsg { Mixed, Bars, Filled, Decibels, Remaining }
+
+pub fn Player.update_wave(mut p: Player, msg: WaveMsg) {
+    let s = p.wave.style
+    match msg {
+        .Mixed => { p.wave.style.mixed = !s.mixed }
+        .Bars => { p.wave.style.bar = if s.bar > 0 { 0 } else { 3 } }
+        .Filled => { p.wave.style.filled = !s.filled }
+        .Decibels => { p.wave.style.decibels = !s.decibels }
+        .Remaining => { p.wave.remaining = !p.wave.remaining }
+    }
+}
+
+/// The choices for the shape, below its switch.
+pub fn draw_wave_choices(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let s = p.wave.style
+    v.row("wave-choices", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        for one in [("mixed", "One shape for all channels", s.mixed, WaveMsg.Mixed), ("bars", "Bars", s.bar > 0, WaveMsg.Bars), ("filled", "Full height", s.filled, WaveMsg.Filled), ("decibels", "Decibels", s.decibels, WaveMsg.Decibels)] {
+            button(mut v, p.look, one.0, "${one.1}: ${if one.2 { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .WaveStyle(one.3.clone()))
+        }
+    }
 }
 
 /// How much less room there is for everything else.
@@ -55,11 +89,13 @@ pub fn Player.draw_wave(mut p: Player, bar_width: f32, scale: f32) -> Option<Wav
     let width = std.num.clamp((bar_width * sharp).to_u64(), 1, MOST_WAVE_PIXELS)
     let height = (WAVE_HEIGHT * sharp).to_u64()
     let c = p.look.raw.clone()
-    let wanted = if p.wave.wave is .None { "" } else { "$width $height ${c.bg} ${c.text} ${c.accent} ${p.wave.key}" }
+    let wanted = if p.wave.wave is .None { "" } else { "$width $height ${c.bg} ${c.text} ${c.accent} ${p.wave.text()} ${p.wave.key}" }
     if wanted == p.wave.drawn { return .None }
     p.wave.drawn = wanted
     let .Some(w) = p.wave.wave else { return .Some(WaveDrawing { width: 0, height: 0 }) }
-    .Some(WaveDrawing { width, height, unplayed: w.draw(width, height, blend(c.bg, c.text, 26), blend(c.bg, c.text, 46)), played: w.draw(width, height, blend(c.bg, c.accent, 62), c.accent) })
+    let style = p.wave.style
+    if style.bar > 0 { style.bar = (3.0 * sharp).to_u64() }
+    .Some(WaveDrawing { width, height, unplayed: w.draw(width, height, blend(c.bg, c.text, 26), blend(c.bg, c.text, 46), style), played: w.draw(width, height, blend(c.bg, c.accent, 62), c.accent, style) })
 }
 
 /// The seek bar. It works like a slider, but goes to right where it's pressed.
