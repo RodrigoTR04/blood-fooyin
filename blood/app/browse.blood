@@ -103,7 +103,7 @@ priv fn unfold(mut p: Player) {
 /// Fits the tree to the window, and finds out which nodes the playing track is in.
 pub fn Player.fit_browser(mut p: Player, list_height: f32) {
     // It's as high as the list and its header together.
-    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p.browse), BROWSE_ROW)
+    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p), BROWSE_ROW)
     if p.browse.view.view != ui.engine.height_units(height) { browse_rows(mut p, height) }
     let key = if p.playing is .Some(play) { play.track.key() } else { "" }
     if key == p.browse.playing_key || p.browse.stale { return }
@@ -118,8 +118,11 @@ pub fn Player.fit_browser(mut p: Player, list_height: f32) {
     p.browse.playing_key = key
 }
 
+/// How many groupings the user has given a name.
+priv fn own_groupings(p: Player) -> u64 { [x.name.clone() for x in p.presets if x.kind == "tree"].len() }
+
 /// How high what's above the tree is.
-priv fn browse_head(b: BrowsePage) -> f32 { BROWSE_HEAD * (1.0 + (if b.group >= fycore.tree.groupings().len() { 1.0 } else { 0.0 }) + if b.chosen is .None { 0.0 } else { 1.0 }) }
+priv fn browse_head(p: Player) -> f32 { BROWSE_HEAD * (1.0 + (if p.browse.group >= fycore.tree.groupings().len() { 2.0 + own_groupings(p).to_f32() } else { 0.0 }) + if p.browse.chosen is .None { 0.0 } else { 1.0 }) }
 
 priv fn choose_node(mut p: Player, row: u64) {
     if row > p.browse.rows.len() { return }
@@ -204,6 +207,19 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
             v.row("own", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
                 v.field("own-script", "Such as %genre%||%title%", b.typed, field) { move text => Msg.Browse(.Type(text)) }
                 button(mut v, p.look, "own-use", "Use", ui.kit.ButtonStyle { kind: if b.typed == b.own { .Secondary } else { .Primary }, size: .Sm }, .Browse(.UseOwn))
+            }
+        }
+        if b.group >= fycore.tree.groupings().len() {
+            for i in 0..p.presets.len() {
+                if p.presets[i].kind != "tree" { continue }
+                v.row("named-$i", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
+                    button(mut v, p.look, "use", p.presets[i].name, ui.kit.ButtonStyle { kind: if p.presets[i].text == b.own { .Secondary } else { .Ghost }, size: .Sm }, .Presets(.Use(i)))
+                    button(mut v, p.look, "remove", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Presets(.Remove(i)))
+                }
+            }
+            v.row("name-row", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
+                v.field("grouping-name", "Name, to keep it", p.preset_name, field) { move text => Msg.Presets(.Name(text)) }
+                button(mut v, p.look, "grouping-save", "Save", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(.Tree)))
             }
         }
         if !(b.chosen is .None) {

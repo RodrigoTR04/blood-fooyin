@@ -22,12 +22,23 @@ priv fn powers() -> Vec<Power> {
 }
 
 priv const SUSPEND: u32 = 4
+/// The screen going off, for GNOME and the portal.
+priv const IDLE: u32 = 8
+
+/// Where KDE and others are asked to leave the screen on, which `org.freedesktop.PowerManagement` has no way to say.
+priv fn screens() -> Vec<Power> { [Power { service: "org.freedesktop.ScreenSaver", path: "/org/freedesktop/ScreenSaver", interface: "org.freedesktop.ScreenSaver", release: "UnInhibit" }] }
 /// Doesn't start a service that isn't running.
 priv const NO_START: u8 = 2
 
 /// Keeps the computer awake while that's wanted.
 struct Awake {
     wanted: bool = false
+    /// Whether the screen should stay on too, and whether it does by the last answer.
+    screen: bool = false
+    screen_held: bool = false
+    screen_asked: bool = false
+    /// Whether this is only about the screen, for desktops that keep it apart.
+    only_screen: bool = false
     /// Which of the `powers` is used. Past the last one, there's none that works.
     at: u64 = 0
     /// The number of the question that hasn't been answered yet.
@@ -49,9 +60,11 @@ fn call(service: str, path: str, interface: str, member: str, signature: str, bo
 }
 
 /// The next thing to ask, if there's anything to change.
-fn Awake.step(a: Awake) -> Option<Errand> {
-    let all = powers()
-    if a.asked != 0 || a.at >= all.len() || a.wanted == a.held { return .None }
+fn Awake.step(mut a: Awake) -> Option<Errand> {
+    let all = if a.only_screen { screens() } else { powers() }
+    // Something else is asked for by letting go of what there is first.
+    let other = a.held && a.at != 1 && !a.only_screen && a.screen != a.screen_held
+    if a.asked != 0 || a.at >= all.len() || (a.wanted == a.held && !other) { return .None }
     let p = all[a.at].clone()
     let body = Writer {}
     if a.held {
@@ -59,12 +72,14 @@ fn Awake.step(a: Awake) -> Option<Errand> {
         body.u32(a.cookie)
         return .Some(call(p.service, p.path, p.interface, p.release, "u", body))
     }
-    match a.at {
+    a.screen_asked = a.screen
+    let what = if a.screen { SUSPEND + IDLE } else { SUSPEND }
+    match if a.only_screen { 1 } else { a.at } {
         0 => {
             body.text("org.fooyin.fooyin")
             body.u32(0)
             body.text(REASON)
-            body.u32(SUSPEND)
+            body.u32(what)
         }
         1 => {
             body.text("fooyin")
@@ -72,11 +87,11 @@ fn Awake.step(a: Awake) -> Option<Errand> {
         }
         _ => {
             body.text("")
-            body.u32(SUSPEND)
+            body.u32(what)
             body.value(.Dict([("reason", .Text(REASON))]))
         }
     }
-    let e = call(p.service, p.path, p.interface, "Inhibit", if a.at == 0 { "susu" } else if a.at == 1 { "ss" } else { "sua{sv}" }, body)
+    let e = call(p.service, p.path, p.interface, "Inhibit", if a.only_screen { "ss" } else if a.at == 0 { "susu" } else if a.at == 1 { "ss" } else { "sua{sv}" }, body)
     if a.at < 2 { e.header.flags = NO_START }
     .Some(e)
 }
@@ -95,6 +110,7 @@ fn Awake.answered(mut a: Awake, h: Header, mut r: Reader) {
     }
     if h.signature == "o" { a.handle = r.text() } else { a.cookie = r.u32() }
     a.held = true
+    a.screen_held = a.screen_asked
 }
 
 const NOTES: str = "org.freedesktop.Notifications"

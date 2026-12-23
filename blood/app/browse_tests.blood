@@ -76,3 +76,21 @@ test "the library is grouped the user's own way and made into playlists" {
     let back = read_session(p.session(900.0, 600.0).text())
     assert back.tree == "$$left(%title%,1)||%title%" && back.group == own
 }
+
+test "groupings can be given names" {
+    let p = with_songs()
+    let _ = doing(mut p, .Browse(.Toggle))
+    let own = fycore.tree.groupings().len()
+    for one in [("Letters", "$$left(%title%,1)||%title%"), ("Years", "%year%||%title%")] {
+        let _ = doing(mut p, .Browse(.Type(one.1.clone())))
+        let _ = doing(mut p, .Presets(.Name(one.0.clone())))
+        let _ = doing(mut p, .Presets(.Save(.Tree)))
+    }
+    assert own_groupings(p) == 2 && p.browse.group != own
+    let back = read_session(p.session(900.0, 600.0).text())
+    assert back.presets.len() == 2
+    let _ = doing(mut p, .Presets(.Use(0)))
+    assert p.browse.group == own && p.browse.own == "$$left(%title%,1)||%title%" && !p.browse.rows.is_empty()
+    let _ = doing(mut p, .Presets(.Remove(0)))
+    assert own_groupings(p) == 1
+}

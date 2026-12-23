@@ -126,6 +126,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
     let art = ""
     let jumps = shared.jumps.load(.Acquire)
     let awake = Awake {}
+    let screen = Awake { only_screen: true }
     let notes = Notes {}
     let global = Global {}
     let listening = false
@@ -146,6 +147,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
                 let _ = l.send(Header { flags: 1, ..e.header }, e.body)
             }
             awake.wanted = next.stay_awake && next.status == "Playing"
+            awake.screen = next.screen_on
             if global.want(next.anywhere, next.choose_keys != now.choose_keys) is .Some(e) { let _ = l.send(Header { flags: 1, ..e.header }, e.body) }
             let changed = changes(now, art, next, next_art)
             now = next
@@ -159,6 +161,8 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             }
         }
         if awake.step() is .Some(e) { awake.asked = l.send(e.header, e.body) }
+        screen.wanted = awake.wanted && awake.screen && awake.held && awake.at == 1
+        if screen.step() is .Some(e) { screen.asked = l.send(e.header, e.body) }
         if notes.step(fycore.date.now_ms()) is .Some(e) {
             let serial = l.send(e.header, e.body)
             if e.header.member == "Notify" { notes.asked_show = serial } else { notes.asked_what = serial }
@@ -183,7 +187,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             Dbus.drop_message(m)
             let Some(h) = read_header(mut r) else { continue }
             if h.kind == REPLY || h.kind == ERROR {
-                if h.reply_to == awake.asked { awake.answered(h, mut r) } else if global.asked != 0 && h.reply_to == global.asked {
+                if h.reply_to == awake.asked { awake.answered(h, mut r) } else if screen.asked != 0 && h.reply_to == screen.asked { screen.answered(h, mut r) } else if global.asked != 0 && h.reply_to == global.asked {
                     if global.answered(h, mut r) is .Some(a) { let _ = asks.send(a) }
                 } else { notes.answered(h, mut r) }
                 continue
@@ -206,6 +210,8 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
     }
     // The computer may sleep again, although the desktop would find out by itself that the player is gone.
     awake.wanted = false
+    screen.wanted = false
+    if screen.step() is .Some(e) { let _ = l.send(e.header, e.body) }
     if awake.step() is .Some(e) { let _ = l.send(e.header, e.body) }
     Dbus.flush(l.connection)
     Dbus.close(l.connection)
