@@ -1,0 +1,57 @@
+/// The finer points of how lyrics look and move.
+namespace fooyin
+
+pub struct LyricsLooks {
+    /// The space between two lines, and how long scrolling to the next one takes. 0 is for right away.
+    pub gap: u64 = 8
+    pub glide_ms: u64 = 500
+    /// Whether they follow the music, and whether pressing a line goes there.
+    pub follows: bool = true
+    pub seeks: bool = true
+    /// What's shown for a track without any, as a script. It's the usual words if it's empty.
+    pub none: str = ""
+}
+
+/// The settings on one line, and back.
+pub fn LyricsLooks.text(l: LyricsLooks) -> str { "${l.gap} ${l.glide_ms} -${if l.follows { "f" } else { "" }}${if l.seeks { "s" } else { "" }} ${l.none}" }
+
+pub fn read_lyrics_looks(text: str) -> LyricsLooks {
+    let a = text.split(" ")
+    if a.len() < 3 { return LyricsLooks {} }
+    let start = a[0].len() + a[1].len() + a[2].len() + 3
+    LyricsLooks { gap: std.num.min(fycore.leading_number(a[0]), 60), glide_ms: std.num.min(fycore.leading_number(a[1]), 3000), follows: a[2].contains("f"), seeks: a[2].contains("s"), none: if start < text.len() { text[start..].clone() } else { "" } }
+}
+
+/// What to say for a track without lyrics.
+priv fn no_lyrics_text(p: Player) -> str {
+    if p.playing is .None { return "Play something to see its lyrics." }
+    if p.lyrics.loading || p.lyrics.searching { return "" }
+    if p.lyrics.none_shown.is_empty() { "This has no lyrics." } else { p.lyrics.none_shown.clone() }
+}
+
+priv fn with_looks(l: LyricsLooks) -> Msg { Msg.Lyrics(.Looks(l.clone())) }
+
+/// The choices, on the page for finding lyrics.
+priv fn draw_lyrics_looks(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, width: f32) {
+    let l = p.lyrics.looks.clone()
+    let line = ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let glides: [u64; 6] = [0, 100, 250, 500, 1000, 2000]
+    v.row("looks", line) { mut v =>
+        v.text("gap-label", "Between lines", muted)
+        button(mut v, p.look, "gap-less", "−", small, with_looks(LyricsLooks { gap: l.gap - std.num.min(l.gap, 2), ..l.clone() }))
+        v.text("gap", "${l.gap}", muted)
+        button(mut v, p.look, "gap-more", "+", small, with_looks(LyricsLooks { gap: std.num.min(l.gap + 2, 60), ..l.clone() }))
+        v.text("glide-label", "Scrolling takes", muted)
+        button(mut v, p.look, "glide-less", "−", small, with_looks(LyricsLooks { glide_ms: next_to(glides, l.glide_ms, false), ..l.clone() }))
+        v.text("glide", "${l.glide_ms} ms", muted)
+        button(mut v, p.look, "glide-more", "+", small, with_looks(LyricsLooks { glide_ms: next_to(glides, l.glide_ms, true), ..l.clone() }))
+        button(mut v, p.look, "follows", "Follow the music: ${if l.follows { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if l.follows { .Primary } else { .Secondary }, size: .Sm }, with_looks(LyricsLooks { follows: !l.follows, ..l.clone() }))
+        button(mut v, p.look, "seeks", "Press a line to go there: ${if l.seeks { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if l.seeks { .Primary } else { .Secondary }, size: .Sm }, with_looks(LyricsLooks { seeks: !l.seeks, ..l.clone() }))
+    }
+    v.row("looks-none", line) { mut v =>
+        v.text("none-label", "For tracks without any", muted)
+        v.field("none", "Such as %artist% - %title%", l.none, field) { move text => Msg.Lyrics(.NoneText(text)) }
+    }
+}

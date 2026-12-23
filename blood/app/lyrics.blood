@@ -1,11 +1,7 @@
 /// The page with the lyrics of what's playing, which follows along if they have times.
 namespace fooyin
 
-/// Between one line of the lyrics and the next, which is more than between the rows of a long line.
-priv const LYRICS_GAP: f32 = 8.0
 priv const LYRICS_MARGIN: f32 = 20.0
-/// How long it takes to move on to the next line, in milliseconds.
-priv const LYRICS_GLIDE: i64 = 500
 /// Longer words can be split.
 priv const LONG_WORD: u64 = 24
 
@@ -27,6 +23,8 @@ pub enum LyricsMsg {
     Size(i64)
     /// Goes on to the next way of saving what's found.
     CycleSaving
+    Looks(LyricsLooks)
+    NoneText(str)
     /// Where they are, in files and tags.
     Files(str)
     Tags(str)
@@ -140,6 +138,9 @@ pub struct LyricsPage {
     pub size: u64 = 18
     /// Where lines are: in the middle, on the left or on the right.
     pub align: u64 = 0
+    pub looks: LyricsLooks = LyricsLooks {}
+    /// What's shown for the track that's playing if it has none.
+    pub none_shown: str = ""
     pub sites: Vec<str> = usual_sites()
     pub places: fylibrary.LyricsPlaces = fylibrary.LyricsPlaces {}
     pub find: LyricsFind = LyricsFind {}
@@ -202,7 +203,7 @@ priv fn wrapped(lines: Vec<Vec<LyricsPiece>>, room: f32) -> Vec<LyricsRow> {
 }
 
 priv fn row_height(l: LyricsPage, at: u64) -> f32 {
-    if at + 1 < l.rows.len() && l.rows[at + 1].line == l.rows[at].line { l.line_height() } else { l.line_height() + LYRICS_GAP }
+    if at + 1 < l.rows.len() && l.rows[at + 1].line == l.rows[at].line { l.line_height() } else { l.line_height() + l.looks.gap.to_f32() }
 }
 
 /// Shows the lyrics at `at`, from the top.
@@ -248,7 +249,7 @@ pub fn LyricsPage.fit(mut l: LyricsPage, room: f32, height: f32) -> bool {
     // The last line can be in the middle too.
     if is_synced(l) { heights.push(ui.engine.height_units(std.num.max((height - l.line_height()) / 2.0, 0.0))) }
     l.view = ui.VList.from(heights.len(), 0, heights, [false for _ in heights], height, l.line_height() * 4.0)
-    let _ = l.view.scroll_to(if l.now.1 > 0 { middle(l) } else { offset })
+    let _ = l.view.scroll_to(if l.now.1 > 0 && l.looks.follows { middle(l) } else { offset })
     l.since = .None
     true
 }
@@ -264,7 +265,7 @@ priv fn middle(l: LyricsPage) -> i64 {
         if l.rows[i].line < l.now.1 { end = top + height }
         top += height
     }
-    let wanted = (start + end - ui.engine.height_units(LYRICS_GAP) - l.view.view) / 2
+    let wanted = (start + end - ui.engine.height_units(l.looks.gap.to_f32()) - l.view.view) / 2
     std.num.clamp(wanted, 0, std.num.max(l.view.rows.total() - l.view.view, 0))
 }
 
@@ -276,12 +277,13 @@ pub fn LyricsPage.follow(mut l: LyricsPage, position_ms: u64, at: i64) -> bool {
     if now != l.now {
         l.now = now
         l.from = l.view.offset()
-        l.to = if now.1 == 0 { 0 } else { middle(l) }
+        // Lines light up either way.
+        l.to = if !l.looks.follows { l.from } else if now.1 == 0 { 0 } else { middle(l) }
         l.since = if l.from == l.to { .None } else { .Some(at) }
         changed = true
     }
     if l.since is .Some(since) {
-        let part = std.num.clamp((at - since).to_f64() / LYRICS_GLIDE.to_f64(), 0.0, 1.0)
+        let part = std.num.clamp((at - since).to_f64() / std.num.max(l.looks.glide_ms, 1).to_f64(), 0.0, 1.0)
         let left = 1.0 - part
         let _ = l.view.scroll_to(l.from + ((l.to - l.from).to_f64() * (1.0 - left * left * left)).to_i64())
         if part >= 1.0 { l.since = .None }
@@ -305,7 +307,7 @@ pub fn Player.next_lyrics(mut p: Player) -> Option<fylibrary.LyricsRequest> {
     let t = play.track.clone()
     // On the radio, another song is at the same address.
     let which = if is_remote(t) { "${t.key()} ${t.title}" } else { t.key() }
-    let key = "${p.lyrics.version} ${t.modified.ms} $which"
+    let key = "${p.lyrics.version} ${t.modified.ms} ${p.lyrics.looks.none} $which"
     if key == p.lyrics.key { return .None }
     if which != p.lyrics.path {
         p.lyrics.choices = []
@@ -380,6 +382,7 @@ pub fn Player.lyrics_found(mut p: Player, f: fylibrary.LyricsFound) needs { std.
     }
     if f.key != p.lyrics.key { return }
     p.lyrics.loading = false
+    p.lyrics.none_shown = if fycore.text.trimmed(p.lyrics.looks.none).is_empty() { "" } else { fycore.script.parse(p.lyrics.looks.none, .IgnoreLayout).evaluate(t, p.context()).replace(fycore.script.SEPARATOR, ", ") }
     // What was found online for this track stays, since it's not saved anywhere.
     let all = f.found.clone()
     for old in p.lyrics.choices {
@@ -445,6 +448,12 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.lyrics.missing = Set.new()
         }
         .Align(n) => { p.lyrics.align = n }
+        .Looks(l) => {
+            p.lyrics.looks = l.clone()
+            // The rows are laid out again.
+            p.lyrics.room = 0.0
+        }
+        .NoneText(text) => { p.lyrics.looks.none = text.clone() }
         .Files(text) => {
             p.lyrics.places.files = text.clone()
             p.lyrics.version += 1
@@ -627,6 +636,7 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         button(mut v, p.look, "larger", "+", small, .Lyrics(.Size(2)))
         for i in 0..3 { button(mut v, p.look, "align-$i", ["In the middle", "Left", "Right"][i], ui.kit.ButtonStyle { kind: if l.align == i { .Secondary } else { .Ghost }, size: .Sm }, .Lyrics(.Align(i))) }
     }
+    draw_lyrics_looks(p, mut v, field, room)
     v.row("find-sites", line) { mut v =>
         v.text("sites-label", "Ask", muted)
         for i in 0..fyonline.SITES.len() {
@@ -664,7 +674,7 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
     let bright = v.style(ui.Style { color: .Some(theme.text), font, text_align: .Some(side) })
     let dim = v.style(ui.Style { color: .Some(theme.text.with_alpha(0.5)), hover_color: .Some(theme.text.with_alpha(0.8)), font, text_align: .Some(side) })
     let .Some(shown) = l.shown() else {
-        let hint = if p.playing is .None { "Play something to see its lyrics." } else if l.loading || l.searching { "" } else { "This has no lyrics." }
+        let hint = no_lyrics_text(p)
         v.col("no-lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.text("lyrics-hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
         }
@@ -688,12 +698,12 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
                         let word = line.words[row.pieces[n].word].clone()
                         let sung = current && word.is_current(p.position_ms)
                         v.text_box("piece-$n", row.pieces[n].text, .Fixed { pt: row.pieces[n].width }, .Fixed { pt: l.line_height() }, if sung { bright } else { dim })
-                        v.on_click(.Lyrics(.Seek(word.at_ms)))
+                        if l.looks.seeks { v.on_click(.Lyrics(.Seek(word.at_ms))) }
                     }
                 } else {
                     let text = fycore.text.trimmed(std.text.join([piece.text.clone() for piece in row.pieces], ""))
                     v.text_box("line", text, .Fill, .Fixed { pt: l.line_height() }, if current || !synced { bright } else { dim })
-                    if synced { v.on_click(.Lyrics(.Seek(line.at_ms))) }
+                    if synced && l.looks.seeks { v.on_click(.Lyrics(.Seek(line.at_ms))) }
                 }
             }
         }

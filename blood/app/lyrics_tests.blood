@@ -255,3 +255,16 @@ test "where lyrics are is remembered, and sites keep their order" {
     let _ = doing(mut q, .Lyrics(.UsualPlaces))
     assert !q.lyrics.places.tags_first
 }
+
+test "how lyrics look and move can be changed" {
+    let p = with_songs()
+    let own = LyricsLooks { gap: 20, glide_ms: 0, follows: false, seeks: false, none: "No words: %title%" }
+    let _ = doing(mut p, .Lyrics(.Looks(own.clone())))
+    assert read_lyrics_looks(own.text()).text() == own.text() && read_lyrics_looks("").text() == LyricsLooks {}.text()
+    assert read_session(p.session(900.0, 600.0).text()).lyrics_looks.none == "No words: %title%"
+    let _ = doing(mut p, .PlayAt(0))
+    open_tab(mut p, .Lyrics)
+    let .Some(r) = p.next_lyrics() else { assert false; return }
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone() }) }
+    assert no_lyrics_text(p) == "No words: One"
+}
