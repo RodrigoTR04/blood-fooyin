@@ -98,6 +98,22 @@ priv fn show_artwork(
     }
 }
 
+/// The one thing about a window that any thread may do. In C, it holds on to the window, takes its lock and writes to a
+/// pipe, and it does nothing for a window that's closed.
+pub shareable extern service Waker { fn post(window: u64, kind: u64, mods: u64, a: i64, b: i64) -> u64 = "blood_ui_post_event"; }
+
+/// Passes on what the desktop wants, and wakes the window each time so that it's done at once.
+priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<fydesktop.Ask>, window: Atomic<u64>) needs { Waker } {
+    while (try asks.recv()).ok() is .Some(ask) {
+        let _ = orders.send(ask)
+        let handle = window.load(.Acquire)
+        if handle != 0 { let _ = Waker.post(handle, WAKE_EVENT, 0, 0, 0) }
+    }
+}
+
+/// A kind of event that means nothing to the window, so it only wakes it.
+priv const WAKE_EVENT: u64 = 0x4f01
+
 /// Runs the window until it's closed.
 priv fn show(
     commands: std.sync.Channel<fyaudio.Command>,
@@ -109,6 +125,10 @@ priv fn show(
     measuring: std.sync.Channel<fylibrary.GainRequest>,
     measured: std.sync.Channel<fylibrary.GainFound>,
     stop: Atomic<bool>,
+    states: std.sync.Channel<fydesktop.State>,
+    shared: fydesktop.Shared,
+    asks: std.sync.Channel<fydesktop.Ask>,
+    window: Atomic<u64>,
     home: str,
 ) needs { ui.WindowHost, std.sys.Clock } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
@@ -151,6 +171,21 @@ priv fn show(
     ) {
         let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
         p.resize_list(list_space(p, height))
+        window.store(r.window_handle(.Main), .Release)
+        let wanted: Vec<fydesktop.Ask> = []
+        if asks.drain(mut wanted) > 0 {
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            for ask in wanted { p.obey(ask, mut out, mut work) }
+            for job in move work { let _ = jobs.send(move job) }
+            st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
+            for c in move out { let _ = commands.send(c) }
+            if p.quitting { r.request_quit() }
+            r.invalidate(.Main)
+        }
+        shared.position_ms.store(p.position_ms, .Release)
+        shared.jumps.store(p.jumps, .Release)
+        if move p.news() is .Some(news) { let _ = states.send(move news) }
         show_artwork(mut r, mut p, mut kept, requests, covers)
     }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
@@ -169,6 +204,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         fyaudio.TagLib,
         fylibrary.Inotify,
         fyaudio.Ebur,
+        fydesktop.Dbus,
+        Waker,
     } {
         let db = database_path()?
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
@@ -179,6 +216,12 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let measuring = std.sync.Channel.new<fylibrary.GainRequest>(0)
         let measured = std.sync.Channel.new<fylibrary.GainFound>(0)
         let stop = Atomic.new<bool>(false)
+        let states = std.sync.Channel.new<fydesktop.State>(0)
+        let asks = std.sync.Channel.new<fydesktop.Ask>(0)
+        let shared = fydesktop.Shared.new()
+        let orders = std.sync.Channel.new<fydesktop.Ask>(0)
+        let window = Atomic.new<u64>(0)
+        let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
             let folder = (try std.sys.Fs.resolve(arg)).ok()
@@ -189,16 +232,22 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let library = fork { fylibrary.run(db, jobs, found) }
             let artwork = fork { fylibrary.run_covers(requests, covers) }
             let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, std.sys.Env.var("HOME") ?? "")
+            let desktop = fork { fydesktop.run(states, shared, asks, cache) }
+            let messenger = fork { pass_on(asks, orders, window) }
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, states, shared, orders, window, std.sys.Env.var("HOME") ?? "")
             let _ = commands.send(.Quit)
             jobs.close()
             requests.close()
             measuring.close()
+            states.close()
             stop.store(true, .Relaxed)
             engine.join_ok()
             library.join_ok()
             artwork.join_ok()
             gains.join_ok()
+            desktop.join_ok()
+            asks.close()
+            messenger.join_ok()
         }
         std.sync.Channel.release(move commands)
         std.sync.Channel.release(move jobs)
@@ -207,6 +256,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move covers)
         std.sync.Channel.release(move measuring)
         std.sync.Channel.release(move measured)
+        std.sync.Channel.release(move states)
+        std.sync.Channel.release(move asks)
+        std.sync.Channel.release(move orders)
     }
     0
 }

@@ -20,12 +20,13 @@ The plan is a small working player first, then the remaining features and plugin
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
 | ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. True peaks, the gain in the header of Opus files, FFmpeg's scanner and a script of one's own for telling albums apart aren't ported |
+| Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Raising the window, full screen and the settings for it aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
 
-Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib and libebur128 development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib, libebur128 and D-Bus development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -85,6 +86,8 @@ interface" below for why.
 - Adding a folder that has library folders inside it puts it in their place. The C++ version keeps them side by side.
 - Measuring Opus files saves the gains in their tags. The C++ version puts the album's in the header of the file too,
   unless that's turned off.
+- The desktop is told that the window can't be raised, since Blood's `ui` package has no way to on Linux.
+- A second player, such as the C++ version, gets a name of its own from the desktop. In the C++ version it gets none.
 - What's left out applies to the whole library, not to one folder of it.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing
   changes to the files themselves is a second setting.

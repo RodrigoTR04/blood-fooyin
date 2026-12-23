@@ -1,0 +1,163 @@
+namespace fydesktop
+
+/// Writes a message and reads it again.
+priv fn echoed(h: Header, body: Writer) -> (Header, Reader) {
+    let r = Reader.new(message(h, body))
+    let back = read_header(mut r) ?? Header { kind: 0, serial: 0 }
+    (back, r)
+}
+
+test "messages read back the same" {
+    let body = Writer {}
+    body.text("jóga")
+    body.value(.Long(-5))
+    body.variant(.Int(-7))
+    body.variant(.Double(0.25))
+    let h = echoed(Header { kind: CALL, flags: 1, serial: 77, path: "/a/b", interface: "x.y", member: "Do", destination: "org.z", reply_to: 9, signature: "sxvv" }, body)
+    assert h.0.kind == CALL
+    assert h.0.is_silent()
+    assert h.0.serial == 77
+    assert h.0.path == "/a/b"
+    assert h.0.interface == "x.y"
+    assert h.0.member == "Do"
+    assert h.0.destination == "org.z"
+    assert h.0.reply_to == 9
+    assert h.0.signature == "sxvv"
+    let r = h.1
+    assert r.text() == "jóga"
+    assert signed(r.u64()) == -5
+    let int = r.signature()
+    assert int == "i"
+    if r.value(int) is .Some(v) { if v is .Int(n) { assert n == -7 } else { assert false } } else { assert false }
+    let double = r.signature()
+    if r.value(double) is .Some(v) { if v is .Double(x) { assert x == 0.25 } else { assert false } } else { assert false }
+    assert !r.broken
+    let _ = r.u64()
+    assert r.broken
+}
+
+test "bytes are where D-Bus wants them" {
+    let w = Writer {}
+    w.value(.Dict([("a", .Bool(true))]))
+    // The length, a gap up to 8, then the name, the type and the value.
+    assert w.bytes == [16, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 97, 0, 1, 98, 0, 0, 0, 0, 1, 0, 0, 0]
+    let e = Writer {}
+    e.value(.Dict([]))
+    assert e.bytes == [0, 0, 0, 0, 0, 0, 0, 0]
+    let t = Writer {}
+    t.value(.Texts(["ab"]))
+    assert t.bytes == [7, 0, 0, 0, 2, 0, 0, 0, 97, 98, 0]
+}
+
+test "damaged messages aren't read" {
+    let whole = message(Header { kind: CALL, serial: 5, path: "/a", member: "M" }, Writer {})
+    for n in 0..whole.len() {
+        let r = Reader.new([whole[i] for i in 0..n])
+        let _ = read_header(mut r)
+    }
+    let big = whole.clone()
+    big[12] = 0xff
+    big[15] = 0xff
+    let r = Reader.new(big)
+    assert read_header(mut r) is .None
+}
+
+test "addresses of files" {
+    assert file_address("/m/Björk/a b#1.mp3") == "file:///m/Bj%C3%B6rk/a%20b%231.mp3"
+    assert path_of("file:///m/Bj%C3%B6rk/a%20b%231.mp3") == "/m/Björk/a b#1.mp3"
+    assert path_of("file://localhost/a") == "/a"
+    assert path_of("https://example.org/a.mp3") == ""
+    assert path_of("file:///100%") == "/100%"
+}
+
+priv fn playing() -> State {
+    State { status: "Playing", play: 4, track: .Some(fycore.Track { path: "/a.mp3", title: "One", artists: ["A", "B"], date: "1997-09-22", track_number: "3", duration_ms: 10_000 }), can_play: true }
+}
+
+/// Calls a method and says what's answered and what's asked of the player.
+priv fn called(interface: str, member: str, signature: str, body: Writer) -> str {
+    let e = echoed(Header { kind: CALL, serial: 1, path: OBJECT, interface: interface.clone(), member: member.clone(), signature: signature.clone() }, body)
+    let r = e.1
+    let asks: Vec<Ask> = []
+    let said = match answer(e.0, mut r, playing(), "", 1500, mut asks) {
+        .Ok { signature: s, .. } => "ok $s"
+        .Wrong { name, .. } => name[27..].clone()
+    }
+    for a in asks {
+        said.push(match a {
+            .Next => " next"
+            .PlayPause => " toggle"
+            .SeekBy { ms } => " by $ms"
+            .SeekTo { ms } => " to $ms"
+            .Loop { status } => " loop $status"
+            .Volume { level } => " volume $level"
+            .Open { path } => " open $path"
+            _ => " other"
+        })
+    }
+    said
+}
+
+priv fn setting(name: str, v: Value) -> str {
+    let w = Writer {}
+    w.text(PLAYER)
+    w.text(name)
+    w.variant(v)
+    called(PROPERTIES, "Set", "ssv", w)
+}
+
+test "the desktop's calls are understood" {
+    assert called(PLAYER, "Next", "", Writer {}) == "ok  next"
+    assert called("", "PlayPause", "", Writer {}) == "ok  toggle"
+    let by = Writer {}
+    by.value(.Long(-2_000_000))
+    assert called(PLAYER, "Seek", "x", by) == "ok  by -2000"
+    let to = Writer {}
+    to.value(.Object(track_path(4)))
+    to.value(.Long(3_000_000))
+    assert called(PLAYER, "SetPosition", "ox", to) == "ok  to 3000"
+    // One for a track that's over, and one past the end.
+    let old = Writer {}
+    old.value(.Object(track_path(3)))
+    old.value(.Long(3_000_000))
+    assert called(PLAYER, "SetPosition", "ox", old) == "ok "
+    let past = Writer {}
+    past.value(.Object(track_path(4)))
+    past.value(.Long(30_000_000))
+    assert called(PLAYER, "SetPosition", "ox", past) == "ok "
+    let open = Writer {}
+    open.text("file:///b%20c.mp3")
+    assert called(PLAYER, "OpenUri", "s", open) == "ok  open /b c.mp3"
+    assert called(PLAYER, "Seek", "", Writer {}) == "InvalidArgs"
+    assert called(PLAYER, "Dance", "", Writer {}) == "UnknownMethod"
+    assert called("a.b", "Next", "", Writer {}) == "UnknownInterface"
+}
+
+test "properties are read and set" {
+    let get = Writer {}
+    get.text(PLAYER)
+    get.text("Metadata")
+    assert called(PROPERTIES, "Get", "ss", get) == "ok v"
+    let all = Writer {}
+    all.text(ROOT)
+    assert called(PROPERTIES, "GetAll", "s", all) == "ok a{sv}"
+    assert setting("LoopStatus", .Text("Track")) == "ok  loop Track"
+    assert setting("LoopStatus", .Text("Twice")) == "InvalidArgs"
+    assert setting("Volume", .Double(3.0)) == "ok  volume 1.0"
+    assert setting("Volume", .Text("loud")) == "PropertyReadOnly"
+    assert setting("CanPlay", .Bool(false)) == "PropertyReadOnly"
+    assert setting("Colour", .Bool(false)) == "UnknownProperty"
+}
+
+test "only what changed is told" {
+    let a = playing()
+    let names: Vec<str> = [c.0.clone() for c in changes(a, "", State { status: "Paused", ..a.clone() }, "")]
+    assert names == ["PlaybackStatus"]
+    assert changes(a, "", a, "").is_empty()
+    let art: Vec<str> = [c.0.clone() for c in changes(a, "", a, "file:///x.png")]
+    assert art == ["Metadata"]
+    let m: Vec<str> = [e.0.clone() for e in metadata(a, "")]
+    assert m.contains("xesam:contentCreated")
+    assert m.contains("xesam:trackNumber")
+    assert !m.contains("xesam:album")
+}
