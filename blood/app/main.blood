@@ -478,6 +478,8 @@ priv fn show(
     launch_said: std.sync.Channel<str>,
     curious: std.sync.Channel<fycore.Track>,
     facts: std.sync.Channel<(str, fyaudio.Facts)>,
+    wanted_places: std.sync.Channel<(str, bool)>,
+    places: std.sync.Channel<fylibrary.Listing>,
 ) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
@@ -487,6 +489,7 @@ priv fn show(
     let saved_rest = ""
     let now_size: (f32, f32) = (session.width, session.height)
     p.restore(session)
+    p.places_page.home = home.clone()
     // The session is in the player's own folder in there.
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
@@ -619,6 +622,12 @@ priv fn show(
         let said: Vec<fyonline.ScrobbleFound> = []
         for command in move std.mem.take(mut p.quick.to_run) { let _ = launches.send(command) }
         if move std.mem.take(mut p.details.to_ask) is .Some(t) { let _ = curious.send(move t) }
+        if move std.mem.take(mut p.places_page.to_ask) is .Some(w) { let _ = wanted_places.send(move w) }
+        let seen: Vec<fylibrary.Listing> = []
+        if places.drain(mut seen) > 0 {
+            for l in seen { p.looked_in(l) }
+            r.invalidate(.Main)
+        }
         let told: Vec<(str, fyaudio.Facts)> = []
         if facts.drain(mut told) > 0 {
             for f in told { p.take_facts(f.0, f.1) }
@@ -708,6 +717,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let launch_said = std.sync.Channel.new<str>(0)
         let curious = std.sync.Channel.new<fycore.Track>(0)
         let facts = std.sync.Channel.new<(str, fyaudio.Facts)>(0)
+        let wanted_places = std.sync.Channel.new<(str, bool)>(0)
+        let places = std.sync.Channel.new<fylibrary.Listing>(0)
         let scrobbling = Atomic.new<u64>(0)
         let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
         let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
@@ -762,6 +773,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
             let launcher = fork { run_launches(launches, launch_said, programs) }
+            let guide = fork { fylibrary.run_places(wanted_places, places) }
             let looker = fork { fyaudio.run_facts(curious, facts) }
             let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
             let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
@@ -772,7 +784,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said, launches, launch_said, curious, facts)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
+            wanted_places.close()
             launches.close()
             curious.close()
             st.interrupt()
@@ -814,6 +827,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             spectrograms.join_ok()
             launcher.join_ok()
             looker.join_ok()
+            guide.join_ok()
             desktop.join_ok()
             discord.join_ok()
             icon.join_ok()
@@ -861,6 +875,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move scrobbler_said)
         std.sync.Channel.release(move launches)
         std.sync.Channel.release(move curious)
+        std.sync.Channel.release(move wanted_places)
+        std.sync.Channel.release(move places)
         std.sync.Channel.release(move facts)
         std.sync.Channel.release(move launch_said)
         std.sync.Channel.release(move waves_found)

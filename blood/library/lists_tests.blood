@@ -32,3 +32,23 @@ priv fn shown(all: Vec<Found>) -> str {
     }
     std.text.join(out, ", ")
 }
+
+test "folders outside the library can be looked at and played from" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let at = std.sys.Fs.resolve(dir.path())?
+        std.sys.Fs.make_dir_all("$at/m/10 last")?
+        std.sys.Fs.make_dir_all("$at/m/2 first")?
+        std.sys.Fs.make_dir_all("$at/m/.hidden")?
+        for name in ["b.flac", "a.flac", "2 first/c.flac", "10 last/d.flac"] { std.sys.Fs.write("$at/m/$name", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)? }
+        std.sys.write_text("$at/m/notes.txt", "x")?
+        let seen = look_in("$at/m", false)
+        assert std.text.join([p.name.clone() for p in seen.places], ", ") == "2 first, 10 last, a.flac, b.flac" && seen.places[2].bytes > 1000
+        assert look_in("$at/m", true).places.len() == 5 && !look_in("$at/none", false).problem.is_empty()
+        let all = events("$at/library.db", [.Gather { paths: ["$at/m/b.flac", "$at/m/2 first"], into: .Queue }, .Gather { paths: ["$at/m"], into: .Queue }])
+        let found: Vec<str> = []
+        for e in all { if e is .Gathered { tracks, .. } { found.push(std.text.join([fycore.archive.last_name(t.path) for t in tracks], " ")) } }
+        assert found == ["b.flac c.flac", "c.flac d.flac a.flac b.flac"] && found_tracks(all).is_empty()
+    }
+}

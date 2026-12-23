@@ -105,6 +105,7 @@ pub enum Msg {
     Records(RecordsMsg)
     /// Something about the list that's shown.
     Arrange(ListEdit)
+    Places(PlacesMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -366,6 +367,7 @@ pub struct Player {
     pub details: DetailsPage = DetailsPage {}
     pub records: RecordsPage = RecordsPage {}
     pub arrange: ArrangePage = ArrangePage {}
+    pub places_page: PlacesPage = PlacesPage {}
     /// Goes up each time plays or ratings change.
     pub stats_turn: u64 = 0
     pub mirroring: Mirroring = Mirroring {}
@@ -1170,6 +1172,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if std.mem.take(mut p.wanted_list) is .Some(n) { if n < p.lists.len() { open_tab(mut p, .List { id: p.lists[n].id }) } }
                 if move std.mem.take(mut p.wanted_play) is .Some(r) { p.go_on(r, mut out) }
             }
+            .Gathered { tracks, into } => p.gathered(tracks, into, mut out)
             .Opened { name, tracks: opened, plays, at: first } => {
                 // A list of stations goes with the user's while those are shown.
                 if p.tab is .Radio { if p.radio.take_in(opened) is .Some(message) {
@@ -1488,6 +1491,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
         .Texts(m) => p.update_texts(m)
+        .Places(m) => p.update_places(m, mut jobs)
         .Arrange(m) => p.update_arrange(m, mut out)
         .Records(m) => p.update_records(m, mut jobs)
         .Details(m) => p.update_details(m, mut out, mut jobs)
@@ -1518,6 +1522,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.quick.open = false
             p.details.open = false
             p.arrange.open = false
+            p.places_page.open = false
             p.gain_open = false
             p.songs_open = false
             p.visual.page_open = false
@@ -1541,6 +1546,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.quick.open = false
             p.details.open = false
             p.arrange.open = false
+            p.places_page.open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }

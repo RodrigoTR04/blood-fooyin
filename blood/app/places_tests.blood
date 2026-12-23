@@ -1,0 +1,46 @@
+namespace fooyin
+
+priv fn at_places(mut p: Player, move msg: PlacesMsg) -> str {
+    let jobs: Vec<fylibrary.Job> = []
+    p.update_places(msg, mut jobs)
+    let asked = if std.mem.take(mut p.places_page.to_ask) is .Some(w) { "look ${w.0}${if w.1 { " hidden" } else { "" }}" } else { "" }
+    "$asked${std.text.join([match j { .Gather { paths, .. } => "gather ${std.text.join(paths, " ")}", .Open { path, .. } => "open $path", _ => "other" } for j in jobs], "")}"
+}
+
+test "folders can be looked around in" {
+    let p = with_songs()
+    p.places_page.home = "/home/x"
+    assert at_places(mut p, .Open) == "look /home/x"
+    let places: Vec<fylibrary.Place> = [fylibrary.Place { name: "in", is_folder: true }, fylibrary.Place { name: "a.mp3" }, fylibrary.Place { name: "b.mp3" }]
+    p.looked_in(fylibrary.Listing { folder: "/home/x", places })
+    assert at_places(mut p, .Take(.Queue)) == "gather /home/x"
+    let _ = at_places(mut p, .Choose(1))
+    let _ = at_places(mut p, .Choose(2))
+    let _ = at_places(mut p, .Choose(1))
+    assert at_places(mut p, .Take(.Queue)) == "gather /home/x/b.mp3"
+    assert at_places(mut p, .Choose(0)) == "look /home/x/in"
+    // One that can't be read changes nothing.
+    p.looked_in(fylibrary.Listing { folder: "/home/x/in", problem: "no" })
+    assert p.places_page.folder == "/home/x" && p.message == "no"
+    p.looked_in(fylibrary.Listing { folder: "/home/x/in" })
+    assert at_places(mut p, .Up) == "look /home/x" && at_places(mut p, .Back) == "look /home/x/in" && at_places(mut p, .Hidden) == "look /home/x/in hidden"
+    let _ = at_places(mut p, .Type("~/Music/"))
+    assert at_places(mut p, .GoTyped) == "look /home/x/Music hidden"
+    assert at_places(mut p, .AddFolder) == "open /home/x/in"
+}
+
+test "tracks from elsewhere go where they're wanted" {
+    let p = with_list(["a"])
+    let id = p.lists[1].id
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } {
+        p.library([.Gathered { tracks: [song("n", "", "")], into: .List(id) }], mut out)
+        assert titles(p) == "a n"
+        p.library([.Gathered { tracks: [song("m", "", "")], into: .Queue }], mut out)
+        assert p.queue.items.len() == 1
+        p.library([.Gathered { tracks: [song("k", "", ""), song("l", "", "")], into: .New { name: "Else", plays: true } }], mut out)
+        assert titles(p) == "k l" && playing_title(p) == "k" && p.lists[2].name == "Else"
+        p.library([.Gathered { tracks: [], into: .Queue }], mut out)
+        assert p.message.starts_with("There's nothing")
+    }
+}

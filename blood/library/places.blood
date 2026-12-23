@@ -1,0 +1,62 @@
+/// Looking around in folders that needn't be in the library.
+namespace fylibrary
+
+pub struct Place {
+    pub name: str
+    pub is_folder: bool = false
+    pub bytes: u64 = 0
+}
+
+/// Where tracks from outside the library go.
+pub enum Into {
+    Queue
+    /// A playlist, by its number in the player.
+    List(u64)
+    New { name: str, plays: bool }
+}
+
+pub struct Listing {
+    pub folder: str
+    /// Folders first, then what can be played or opened.
+    pub places: Vec<Place> = []
+    /// What's wrong, or empty.
+    pub problem: str = ""
+}
+
+/// What's in a folder. Hidden ones are left out unless they're wanted.
+pub fn look_in(folder: str, hidden: bool) -> Listing needs { std.sys.Fs } {
+    let .Ok(all) = try std.sys.Fs.list(folder) else { return Listing { folder: folder.clone(), problem: "$folder can't be read" } }
+    let out: Vec<Place> = []
+    for e in all {
+        if e.name.starts_with(".") && !hidden { continue }
+        // Links count as what they lead to.
+        let .Some(st) = (try stat_file(std.path.join(folder, e.name))).ok() else { continue }
+        let is_folder = st.kind is .Dir
+        if is_folder || is_music(e.name) || is_sheet(e.name) || is_playlist(e.name) || fycore.archive.is_archive(e.name) { out.push(Place { name: e.name.clone(), is_folder, bytes: if is_folder { 0 } else { st.len } }) }
+    }
+    let keyed: Vec<(Vec<u8>, Place)> = [(fycore.text.sort_key(p.name), p.clone()) for p in out]
+    keyed.sort_by { a, b => if a.1.is_folder != b.1.is_folder { if a.1.is_folder { .Less } else { .Greater } } else { fycore.text.compare_keys(a.0, b.0) } }
+    Listing { folder: folder.clone(), places: [k.1.clone() for k in keyed] }
+}
+
+/// Answers each folder with what's in it, until `wanted` closes. The second of the pair is whether hidden ones count.
+pub fn run_places(wanted: std.sync.Channel<(str, bool)>, found: std.sync.Channel<Listing>) needs { std.sys.Fs } {
+    while move (try wanted.recv()).ok() is .Some(w) { let _ = found.send(look_in(w.0, w.1)) }
+}
+
+/// Everything that can be played at `paths`, going through folders. A file that a sheet among them is about only comes as
+/// the sheet's tracks.
+priv fn gather(x: Index, paths: Vec<str>) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let files: Vec<str> = []
+    for path in paths {
+        let is_folder = if (try stat_file(path)).ok() is .Some(st) { st.kind is .Dir } else { false }
+        if !is_folder {
+            files.push(path.clone())
+            continue
+        }
+        let some = [f.clone() for f in (try find_music(path, LeftOut {})).ok() ?? []]
+        some.sort_by { a, b => fycore.text.compare_keys(fycore.text.sort_key(a), fycore.text.sort_key(b)) }
+        for f in some { files.push(f.clone()) }
+    }
+    tracks_in(x, files)
+}

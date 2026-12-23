@@ -28,6 +28,8 @@ pub enum Job {
     Open { path: str, outside: bool = false }
     /// Writes a playlist file, as PLS if `path` ends that way and M3U otherwise.
     Export { path: str, tracks: Vec<fycore.Track> }
+    /// Reads everything that can be played at some paths, without adding it to the library.
+    Gather { paths: Vec<str>, into: Into }
     /// Writes a text, with another name if there's a file called that already.
     SaveReport { path: str, text: str }
     /// Remembers how the user wants something.
@@ -137,6 +139,7 @@ pub enum Found {
     /// A playlist file that was opened. `name` is empty for a single music file.
     /// Some listens, and how many there are.
     Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str }
+    Gathered { tracks: Vec<fycore.Track>, into: Into }
     /// If it `plays`, the one at `at` starts.
     Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0 }
     /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`.
@@ -727,6 +730,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
                 let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
             }
+            .Gather { paths, into } => { let _ = found.send(.Gathered { tracks: gather(x, paths), into: into.clone() }) }
             .SaveReport { path, text } => {
                 let to = path.clone()
                 let stem = path[0..path.len() - 4].clone()
