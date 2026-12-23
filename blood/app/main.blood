@@ -111,6 +111,17 @@ priv fn open_page(url: str) needs { std.sys.Process } {
     let _: Option<std.sys.Output> = try std.sys.Process.run(c)
 }
 
+/// Which devices the sound server has.
+priv fn find_devices() -> Vec<Device> needs { std.sys.Process } {
+    let c = std.sys.command("pactl")
+    for a in ["-f", "json", "list", "sinks"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if out is .Some(o) { read_devices(o.stdout) } else { [] }
+}
+
 /// Passes on what the scrobbler finds to the window, and opens the pages it wants the user to see.
 priv fn follow_scrobbler(said: std.sync.Channel<fyonline.ScrobbleFound>, found: std.sync.Channel<fyonline.ScrobbleFound>) needs { std.sys.Process } {
     while move (try said.recv()).ok() is .Some(f) {
@@ -245,7 +256,7 @@ priv fn show(
     wave_turn: Atomic<u64>,
     scrobbles: std.sync.Channel<fyonline.ScrobbleJob>,
     scrobbler_said: std.sync.Channel<fyonline.ScrobbleFound>,
-) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.Unsafe } {
+) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -256,6 +267,8 @@ priv fn show(
     p.restore(session)
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
+    let _ = commands.send(.SetEffects { effects: p.sound.effects })
+    let _ = commands.send(.SetDevice { name: p.sound.device.clone() })
     let kept: Vec<Uploaded> = []
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
@@ -343,6 +356,11 @@ priv fn show(
         let said: Vec<fyonline.ScrobbleFound> = []
         if scrobbler_said.drain(mut said) > 0 {
             p.scrobbler_said(said)
+            r.invalidate(.Main)
+        }
+        if p.wants_devices {
+            p.wants_devices = false
+            p.devices = find_devices()
             r.invalidate(.Main)
         }
         show_wave(mut r, mut p, waves, wave_turn, waves_found)

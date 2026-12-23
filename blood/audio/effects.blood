@@ -1,0 +1,127 @@
+/// What can be done to the sound besides the equaliser: fading, skipping silence, and mixing channels.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub enum FadeCurve { Linear, Sine, Cosine, Logarithmic, Exponential, Smooth }
+
+pub fn fade_curves() -> Vec<(str, FadeCurve)> { [("linear", .Linear), ("sine", .Sine), ("cosine", .Cosine), ("logarithmic", .Logarithmic), ("exponential", .Exponential), ("smooth", .Smooth)] }
+
+/// How loud something that fades in is, at `at` from 0 to 1.
+pub fn FadeCurve.shape(c: FadeCurve, at: f64) -> f64 {
+    let p = std.num.clamp(at, 0.0, 1.0)
+    let x = p * 1.5707963267948966
+    match c {
+        .Linear => p
+        .Sine => std.f64.sin(x)
+        .Cosine => 1.0 - std.f64.cos(x)
+        .Logarithmic => std.f64.log10(1.0 + 9.0 * p)
+        .Exponential => (std.f64.pow(10.0, p) - 1.0) / 9.0
+        .Smooth => p * p * p * (p * (p * 6.0 - 15.0) + 10.0)
+    }
+}
+
+/// How the sound is changed.
+@derive(Copy, Eq)
+pub struct Effects {
+    /// How long a track overlaps the next one, when it ends and when another is chosen. In milliseconds.
+    pub blend_ms: u64 = 0
+    pub change_ms: u64 = 0
+    pub curve: FadeCurve = .Linear
+    /// Whether all channels play the same.
+    pub mono: bool = false
+    /// Whether left and right change places.
+    pub swapped: bool = false
+    /// Whether silence of `silence_ms` or longer is left out, unless a track starts with it.
+    pub skip_silence: bool = false
+    pub silence_ms: u64 = 5000
+    /// Everything below this counts as silence.
+    pub silence_db: f64 = -60.0
+}
+
+/// Mixes the channels of samples as it's set.
+pub fn Effects.mix(e: Effects, mut samples: Vec<f32>, frames: u64, channels: u64) {
+    if channels < 2 { return }
+    for f in 0..frames {
+        let at = f * channels
+        if e.swapped {
+            let left = samples[at]
+            samples[at] = samples[at + 1]
+            samples[at + 1] = left
+        }
+        if e.mono {
+            let sum: f32 = 0.0
+            for c in 0..channels { sum += samples[at + c] }
+            for c in 0..channels { samples[at + c] = sum / channels.to_f32() }
+        }
+    }
+}
+
+priv const SILENCE_BLOCK: u64 = 256
+/// Once it's silent it has to get this much louder to count as sound again, in decibels.
+priv const SILENCE_MARGIN: f64 = 6.0
+
+/// Leaves out long silences. What may turn out to be one is held back until that's clear.
+pub struct SilenceSkipper {
+    priv held: Vec<f32> = []
+    priv silent: u64 = 0
+    priv dropping: bool = false
+    priv heard: bool = false
+}
+
+priv fn as_ratio(db: f64) -> f32 { std.f64.pow(10.0, db / 20.0).to_f32() }
+
+/// Puts `frames` through it and what may be played now in `out`.
+pub fn SilenceSkipper.process(mut s: SilenceSkipper, e: Effects, rate: u64, channels: u64, samples: Vec<f32>, frames: u64, mut out: Vec<f32>) {
+    let least = e.silence_ms * rate / 1000
+    let enter = as_ratio(e.silence_db)
+    let leave = as_ratio(std.num.min(e.silence_db + SILENCE_MARGIN, -20.0))
+    let was_silent = false
+    let at: u64 = 0
+    while at < frames {
+        let n = std.num.min(SILENCE_BLOCK, frames - at)
+        let limit = if was_silent && !(s.silent > 0 && s.dropping) { leave } else { enter }
+        let silent = true
+        for i in at * channels..(at + n) * channels { if std.f32.abs(samples[i]) > limit { silent = false; break } }
+        if silent && s.heard {
+            if !s.dropping { for i in at * channels..(at + n) * channels { s.held.push(samples[i]) } }
+            s.silent += n
+            if !s.dropping && s.silent >= least {
+                s.dropping = true
+                s.held.clear()
+            }
+        } else {
+            if !silent {
+                s.end(mut out)
+                s.heard = true
+            }
+            for i in at * channels..(at + n) * channels { out.push(samples[i]) }
+        }
+        was_silent = silent
+        at += n
+    }
+}
+
+/// Lets go of silence that turned out short.
+priv fn SilenceSkipper.end(mut s: SilenceSkipper, mut out: Vec<f32>) {
+    if s.silent == 0 { return }
+    for x in s.held { out.push(x) }
+    s.held.clear()
+    s.silent = 0
+    s.dropping = false
+}
+
+/// The same at the end of a track. The next one starts anew.
+pub fn SilenceSkipper.finish(mut s: SilenceSkipper, mut out: Vec<f32>) {
+    s.end(mut out)
+    s.heard = false
+}
+
+pub fn SilenceSkipper.reset(mut s: SilenceSkipper) {
+    s.held.clear()
+    s.silent = 0
+    s.dropping = false
+    s.heard = false
+}
+
+/// How many frames it's holding.
+pub fn SilenceSkipper.waiting(s: SilenceSkipper, channels: u64) -> u64 { s.held.len() / std.num.max(channels, 1) }

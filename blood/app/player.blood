@@ -230,6 +230,10 @@ pub struct Player {
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
     pub wave: WavePage = WavePage {}
+    pub sound: SoundSettings = SoundSettings {}
+    pub devices: Vec<Device> = []
+    /// Whether to look for `devices` again.
+    pub wants_devices: bool = false
     pub scrobble: ScrobblePage = ScrobblePage {}
     pub filters: FiltersPage = FiltersPage {}
     pub wanted_look: LookSettings = LookSettings {}
@@ -471,7 +475,7 @@ priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
     if place is .Some(to) {
         if before == .Some(to) { return }
         p.upcoming = new_play(mut p, to)
-        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), part: part_of(next.track), serial: next.serial, gain: next.gain }) }
+        if p.upcoming is .Some(next) { out.push(.Queue { path: next.track.path.clone(), part: part_of(next.track), serial: next.serial, gain: next.gain, blend: if p.playing is .Some(play) { p.may_blend(play.track, next.track) } else { true } }) }
     } else if !(before is .None) {
         p.upcoming = .None
         out.push(.ClearQueue)

@@ -23,6 +23,7 @@ pub struct Session {
     pub wave: bool = true
     pub equaliser: EqualiserSettings = EqualiserSettings {}
     pub convert: ConvertSettings = ConvertSettings {}
+    pub sound: SoundSettings = SoundSettings {}
     pub look: LookSettings = LookSettings {}
     /// What was playing, if that's to be remembered.
     pub playing: Option<Resumption> = .None
@@ -49,7 +50,7 @@ pub fn Session.text(s: Session) -> str {
     if s.notify { options.push("notify") }
     if !s.wave { options.push("no-wave") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nconvert=${s.convert.text()}\nlook=${s.look.text()}\nfilters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nlook=${s.look.text()}\nfilters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -91,6 +92,7 @@ pub fn read_session(text: str) -> Session {
                 s.filtering = value.starts_with("open ")
                 if (try value.find(" ")).ok() is .Some(space) { s.filters = value[space + 1..].clone() }
             }
+            "sound" => { s.sound = read_sound(line[equals + 1..].clone()) }
             "look" => { s.look = read_look(line[equals + 1..].clone()) }
             "options" => {
                 let on = value.split(" ")
@@ -122,7 +124,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, wave: p.wave.on, equaliser: p.equaliser.clone(), convert: p.convert.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, notify: p.notify, wave: p.wave.on, equaliser: p.equaliser.clone(), convert: p.convert.clone(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -138,6 +140,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.wave.on = s.wave
     p.equaliser = s.equaliser.clone()
     p.convert = s.convert.clone()
+    p.sound = s.sound.clone()
     p.wanted_look = s.look.clone()
     p.look = s.look.look()
     p.filters.text = s.filters.clone()

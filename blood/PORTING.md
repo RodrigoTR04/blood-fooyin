@@ -23,7 +23,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
 | ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. True peaks, the gain in the header of Opus files, FFmpeg's scanner and a script of one's own for telling albums apart aren't ported |
-| Equaliser (`audio/equaliser.blood`, `app/equaliser.blood`) | The same 18 bands and presets, with exactly the same sound. Presets of one's own aren't ported, nor are the other effects, such as resampling and changing the speed |
+| Equaliser (`audio/equaliser.blood`, `app/equaliser.blood`) | The same 18 bands and presets, with exactly the same sound. Presets of one's own aren't ported |
 | Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Raising the window, full screen and the settings for it aren't ported |
 | Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays. Choosing what notifications say, notifications through the portal and keeping the screen on aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
@@ -34,9 +34,10 @@ The plan is a small working player first, then the remaining features and plugin
 | Filter columns (`core/filter.blood`, `app/filters.blood`) | Lists of genres, artists, albums or any script above the library, each narrowed by the ones before it. They go with searches and the browse panel. Several columns in one list, separate scripts for grouping and sorting, artwork and showing them elsewhere aren't ported |
 | Waveform seek bar (`audio/waveform.blood`, `library/waveform.blood`, `app/wave.blood`) | Shows a track's peaks and loudness for each channel, measured exactly as in the C++ version and remembered in the cache folder. It fills in once the whole track has been measured. Mixing channels, other scales and bar shapes, and its own colours aren't ported |
 | Scrobbling (`online/scrobble.blood`, `online/scrobbler.blood`, `app/scrobble.blood`) | Last.fm, Libre.fm and ListenBrainz or a server that works like it, with what's playing now. Plays are kept until the service has them. Only tried with a stand-in for the services so far. Loved tracks, play counts from the services, radio, choosing what's left out and the fields that are sent aren't ported |
+| Fading and other effects (`audio/effects.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Fading when pausing, stopping and seeking, changing the speed, resampling, and the order and settings of effects aren't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Discord status, file operations, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, choosing the output device, crossfading, other operating systems | Not started |
+| Discord status, file operations, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
@@ -82,6 +83,7 @@ interface" below for why.
 - Logging in to Last.fm goes on after pressing a button, where the C++ version notices by itself. The keys to the accounts
   are in `~/.local/share/fooyin-blood/scrobbles`, which only the user can read, but they aren't encrypted.
 - Blood's web client puts its own name before the player's when it asks a site for something.
+- Tracks only overlap if they have the same sample rate and number of channels. An overlap can start up to 1024 samples late.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 

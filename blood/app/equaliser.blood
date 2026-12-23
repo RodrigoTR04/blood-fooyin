@@ -9,6 +9,74 @@ pub enum EqualiserMsg {
     Move { at: u64, ratio: f32 }
     UsePreset(u64)
     Reset
+    /// From 0 to 1, for no overlap to 12 seconds.
+    Blend(f32)
+    Change(f32)
+    Curve(u64)
+    ToggleAlbums
+    ToggleMono
+    ToggleSwapped
+    ToggleSilence
+    /// Which of `devices`, or the usual one if it's past them.
+    Device(u64)
+}
+
+/// How the sound is changed besides the equaliser.
+pub struct SoundSettings {
+    pub effects: fyaudio.Effects = fyaudio.Effects {}
+    /// Whether tracks of the same album after each other overlap too.
+    pub blend_albums: bool = false
+    /// The sound server's name for the device, or empty for the usual one.
+    pub device: str = ""
+}
+
+/// A device to play through.
+pub struct Device {
+    pub name: str
+    pub title: str
+}
+
+priv const MOST_BLEND: f32 = 12_000.0
+
+pub fn SoundSettings.text(s: SoundSettings) -> str {
+    let e = s.effects
+    let curve = ""
+    for c in fyaudio.fade_curves() { if c.1 == e.curve { curve = c.0.clone() } }
+    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device}"
+}
+
+pub fn read_sound(text: str) -> SoundSettings {
+    let a = text.split(" ")
+    let s = SoundSettings {}
+    if a.len() < 5 { return s }
+    s.effects.blend_ms = std.num.min(fycore.leading_number(a[0]), 12_000)
+    s.effects.change_ms = std.num.min(fycore.leading_number(a[1]), 12_000)
+    for c in fyaudio.fade_curves() { if c.0 == a[2] { s.effects.curve = c.1 } }
+    s.effects.mono = a[3].contains("m")
+    s.effects.swapped = a[3].contains("s")
+    s.effects.skip_silence = a[3].contains("q")
+    s.blend_albums = a[3].contains("a")
+    s.device = a[4].clone()
+    s
+}
+
+/// Reads what `pactl -f json list sinks` says.
+pub fn read_devices(text: str) -> Vec<Device> {
+    let .Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return [] }
+    let .List { items } = v else { return [] }
+    let out: Vec<Device> = []
+    for i in 0..items.len() {
+        let name = (try items[i].get("name")).ok() ?? std.json.Value.Null
+        let title = (try items[i].get("description")).ok() ?? std.json.Value.Null
+        // The settings have words between spaces.
+        if name is .Str { value } { if !value.contains(" ") { out.push(Device { name: value.clone(), title: if title is .Str { value: t } { t.clone() } else { value.clone() } }) } }
+    }
+    out
+}
+
+/// Whether `next` may overlap `now`.
+pub fn Player.may_blend(p: Player, now: fycore.Track, next: fycore.Track) -> bool {
+    p.sound.blend_albums || now.album.is_empty() || fycore.history.album_key(now.album, now.album_artists) != fycore.history.album_key(next.album, next.album_artists)
 }
 
 pub struct EqualiserSettings {
@@ -40,10 +108,13 @@ pub fn read_equaliser(text: str) -> EqualiserSettings {
 
 pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fyaudio.Command>) {
     let before = p.equaliser.curve()
+    let effects = p.sound.effects
+    let device = p.sound.device.clone()
     match msg {
         .Open => {
             close_pages(mut p)
             p.equaliser_open = true
+            p.wants_devices = true
         }
         .Close => { p.equaliser_open = false }
         .Toggle => { p.equaliser.on = !p.equaliser.on }
@@ -61,10 +132,69 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
             let c = fyaudio.equaliser_presets()[n].curve.clone()
             p.equaliser = EqualiserSettings { on: true, preamp: c.preamp, bands: c.bands }
         }
+        .Blend(x) => { p.sound.effects.blend_ms = blend_time(x) }
+        .Change(x) => { p.sound.effects.change_ms = blend_time(x) }
+        .Curve(n) => { p.sound.effects.curve = fyaudio.fade_curves()[n].1 }
+        .ToggleAlbums => {
+            p.sound.blend_albums = !p.sound.blend_albums
+            prepare_next(mut p, mut out)
+        }
+        .ToggleMono => { p.sound.effects.mono = !p.sound.effects.mono }
+        .ToggleSwapped => { p.sound.effects.swapped = !p.sound.effects.swapped }
+        .ToggleSilence => { p.sound.effects.skip_silence = !p.sound.effects.skip_silence }
+        .Device(n) => { p.sound.device = if n < p.devices.len() { p.devices[n].name.clone() } else { "" } }
         .Reset => { p.equaliser = EqualiserSettings { on: p.equaliser.on } }
     }
     let now = p.equaliser.curve()
     if now != before { out.push(.SetEqualiser { curve: now }) }
+    if p.sound.effects != effects { out.push(.SetEffects { effects: p.sound.effects }) }
+    if p.sound.device != device { out.push(.SetDevice { name: p.sound.device.clone() }) }
+}
+
+/// In steps of a quarter of a second.
+priv fn blend_time(x: f32) -> u64 { (std.f32.round(std.num.clamp(x, 0.0, 1.0) * MOST_BLEND / 250.0) * 250.0).to_u64() }
+
+priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let t = p.look.colours.clone()
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let line = ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }
+    let s = p.sound
+    let e = s.effects
+    let spec = ui.kit.SliderSpec { width: 240.0, step: 0.01 }
+    v.row("blend", line) { mut v =>
+        v.text_box("label", "Overlap at the end of a track", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+        slider(mut v, p.look, "slider", "Overlap", e.blend_ms.to_f32() / MOST_BLEND, spec) { x => Msg.Equaliser(.Blend(x)) }
+        v.text_box("time", shown_seconds(e.blend_ms), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+        if e.blend_ms > 0 { sound_switch(mut v, p.look, "albums", "Within albums too", s.blend_albums, .ToggleAlbums) }
+    }
+    v.row("change", line) { mut v =>
+        v.text_box("label", "Overlap when you skip", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+        slider(mut v, p.look, "slider", "Overlap", e.change_ms.to_f32() / MOST_BLEND, spec) { x => Msg.Equaliser(.Change(x)) }
+        v.text_box("time", shown_seconds(e.change_ms), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+    }
+    if e.blend_ms > 0 || e.change_ms > 0 {
+        v.row("curve", line) { mut v =>
+            v.text_box("label", "Shape of the overlap", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+            let all = fyaudio.fade_curves()
+            for i in 0..all.len() { button(mut v, p.look, "curve-$i", all[i].0, ui.kit.ButtonStyle { kind: if all[i].1 == e.curve { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Curve(i))) }
+        }
+    }
+    v.row("mixing", line) { mut v =>
+        sound_switch(mut v, p.look, "silence", "Skip long silences", e.skip_silence, .ToggleSilence)
+        sound_switch(mut v, p.look, "mono", "Mono", e.mono, .ToggleMono)
+        sound_switch(mut v, p.look, "swapped", "Swap left and right", e.swapped, .ToggleSwapped)
+    }
+    v.row("device", line) { mut v =>
+        v.text_box("label", "Play through", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        button(mut v, p.look, "usual", "The usual device", ui.kit.ButtonStyle { kind: if s.device.is_empty() { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Device(p.devices.len())))
+        for i in 0..std.num.min(p.devices.len(), 6) { button(mut v, p.look, "device-$i", p.devices[i].title, ui.kit.ButtonStyle { kind: if s.device == p.devices[i].name { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Device(i))) }
+    }
+}
+
+priv fn shown_seconds(ms: u64) -> str { if ms == 0 { "off" } else { "${std.text.fmt_f64_fixed(ms.to_f64() / 1000.0, if ms % 1000 == 0 { 0 } else if ms % 500 == 0 { 1 } else { 2 })} s" } }
+
+priv fn sound_switch(mut v: ui.View<Msg>, look: Look, key: str, title: str, on: bool, msg: EqualiserMsg) {
+    button(mut v, look, key, "$title: ${if on { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Equaliser(msg.clone()))
 }
 
 priv fn draw_band(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
@@ -84,15 +214,16 @@ pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32) {
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("equaliser-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("equaliser-title", "Equaliser", strong)
+        v.text("equaliser-title", "Sound", strong)
         let kind: ui.kit.ButtonKind = if p.equaliser.on { .Primary } else { .Secondary }
-        button(mut v, p.look, "equaliser-on", if p.equaliser.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Equaliser(.Toggle))
+        button(mut v, p.look, "equaliser-on", if p.equaliser.on { "Equaliser: on" } else { "Equaliser: off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Equaliser(.Toggle))
         v.space()
         button(mut v, p.look, "equaliser-reset", "Set all to zero", small, .Equaliser(.Reset))
         button(mut v, p.look, "equaliser-close", "Close", small, .Equaliser(.Close))
     }
     draw_choices(mut v, p.look, "equaliser-preset", [x.name.clone() for x in fyaudio.equaliser_presets()], .None) { i => Msg.Equaliser(.UsePreset(i)) }
     v.scroll("equaliser", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        draw_sound(p, mut v, width - 14.0)
         let half = (width - 40.0) / 2.0
         draw_band(p, mut v, 0, half)
         v.row("bands", ui.Box { w: .Fill, h: .Hug, gap: 24.0 }) { mut v =>
