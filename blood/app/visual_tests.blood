@@ -54,3 +54,36 @@ test "how the spectrum looks can be changed" {
     assert next_to(steps, 5, true) == 10 && next_to(steps, 10, true) == 10 && next_to(steps, 7, false) == 5 && next_to(steps, 1, false) == 1
     assert note_name(57) == "A4"
 }
+
+test "the spectrogram moves with what's playing" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Setting(.Visual(6)))
+    let _ = doing(mut p, .Setting(.Tall(1)))
+    p.state = fyaudio.PLAYING
+    assert p.visual.kind == .Scrolling && p.visual_moves() && p.visual_space() > 140.0
+    let style = fyaudio.GramStyle { size: 256, min_db: -40 }
+    let _ = doing(mut p, .Gram(.Set(style)))
+    let saved = read_session(p.session(900.0, 600.0).text())
+    assert saved.gram == style && saved.tall == 1 && saved.visual == .Scrolling
+    p.visual.heard.take(fyaudio.HeardPiece { samples: [if i / 8 % 2 == 0 { 0.8 } else { -0.8 } for i in 0..8000], channels: 2, rate: 8000, at_ms: 5000 })
+    let .Some(c) = p.draw_visual(5400, 200.0, 1.0) else { assert false; return }
+    assert c.width == 200 - 30 && c.height == 140
+    let .Some(d) = p.draw_visual(5450, 200.0, 1.0) else { assert false; return }
+    let some = false
+    for x in 0..d.pixels.len() { if d.pixels[x] != d.pixels[x % 4] { some = true } }
+    assert some
+    // It stays as it is after a pause, and when nothing plays any more.
+    p.state = fyaudio.PAUSED
+    assert !p.visual_moves()
+    p.state = fyaudio.STOPPED
+    assert !p.visual_moves()
+    // The other one is worked out again when what it shows changes.
+    let _ = doing(mut p, .Setting(.Visual(5)))
+    assert !(p.next_spectrogram() is .None) && p.next_spectrogram() is .None
+    let _ = doing(mut p, .Gram(.Set(fyaudio.GramStyle { labels: false, ..style })))
+    assert p.next_spectrogram() is .None
+    let _ = doing(mut p, .Gram(.Set(fyaudio.GramStyle { columns: 2048, ..style })))
+    let .Some(r) = p.next_spectrogram() else { assert false; return }
+    assert r.gram.columns == 2048
+}

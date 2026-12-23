@@ -19,6 +19,8 @@ pub enum SettingMsg {
     Albums
     /// Which of `visual_names` to show.
     Visual(u64)
+    /// Which of `VISUAL_HEIGHTS` the strip has.
+    Tall(u64)
 }
 
 /// One of the choices.
@@ -109,6 +111,7 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
             p.visual.kind = visual_at(n)
             p.visual.heard.clear()
         }
+        .Tall(n) => { p.visual.tall = std.num.min(n, 2) }
         .Albums => {
             p.show_albums = !p.show_albums
             refresh(mut p)
@@ -161,6 +164,7 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
             button(mut v, p.look, "open-gain", "ReplayGain", ui.kit.ButtonStyle { size: .Sm }, .Gain(.Open))
             button(mut v, p.look, "open-songs", "Tracker and game music", ui.kit.ButtonStyle { size: .Sm }, .Songs(.Open))
             button(mut v, p.look, "open-spectrum", "Spectrum", ui.kit.ButtonStyle { size: .Sm }, .Spectrum(.Open))
+            button(mut v, p.look, "open-gram", "Spectrogram", ui.kit.ButtonStyle { size: .Sm }, .Gram(.Open))
         }
         let names = look_names()
         let chosen: Option<u64> = .None
@@ -202,6 +206,7 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         let kind: Option<u64> = .None
         for i in 0..visual_names().len() { if visual_at(i) == p.visual.kind { kind = .Some(i) } }
         draw_choices(mut v, p.look, "visual", visual_names(), kind) { i => Msg.Setting(.Visual(i)) }
+        if p.visual.kind != .Off { draw_choices(mut v, p.look, "tall", ["Low", "Higher", "Highest"], .Some(p.visual.tall)) { i => Msg.Setting(.Tall(i)) } }
         for c in choices(p) {
             v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
                 let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }

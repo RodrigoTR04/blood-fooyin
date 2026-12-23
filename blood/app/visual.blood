@@ -2,11 +2,12 @@
 namespace fooyin
 
 @derive(Copy, Eq)
-pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape, Whole }
+pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape, Whole, Scrolling }
 
-priv const KINDS: [(str, str, VisualKind); 6] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape), ("whole", "Spectrogram of the track", .Whole)]
+priv const KINDS: [(str, str, VisualKind); 7] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape), ("whole", "Spectrogram of the track", .Whole), ("scrolling", "Moving spectrogram", .Scrolling)]
 
-pub const VISUAL_HEIGHT: f32 = 84.0
+/// How high the strip can be.
+pub const VISUAL_HEIGHTS: [f32; 3] = [84.0, 140.0, 220.0]
 /// What's between two parts of the window.
 priv const VISUAL_GAP: f32 = 8.0
 /// How often it moves, in milliseconds.
@@ -22,6 +23,13 @@ pub struct Visual {
     pub bars: fyaudio.Bars = no_bars()
     pub style: fyaudio.SpectrumStyle = fyaudio.SpectrumStyle {}
     pub page_open: bool = false
+    pub gram_open: bool = false
+    /// Which of `VISUAL_HEIGHTS` it has.
+    pub tall: u64 = 0
+    /// The spectrogram that moves, whose style counts for the other one too.
+    pub roll: fyaudio.Roll = no_roll()
+    /// Which play it's of.
+    priv roll_serial: u64 = 0
     pub meters: fyaudio.Meters = fyaudio.Meters.new()
     priv last_ms: i64 = 0
     /// What was drawn last, so that nothing's done while nothing moves.
@@ -34,6 +42,8 @@ pub struct Visual {
 }
 
 priv fn no_bars() -> fyaudio.Bars { fyaudio.Bars.new(fyaudio.SpectrumStyle {}) }
+priv fn no_roll() -> fyaudio.Roll { fyaudio.Roll.new(fyaudio.GramStyle {}) }
+pub fn Visual.height(v: Visual) -> f32 { VISUAL_HEIGHTS[std.num.min(v.tall, 2)] }
 priv fn no_picture() -> ui.ImageId { ui.ImageId.none() }
 
 pub fn visual_names() -> Vec<str> { [k.1.clone() for k in KINDS] }
@@ -48,12 +58,12 @@ pub fn read_visual(name: str) -> VisualKind {
 pub fn visual_at(n: u64) -> VisualKind { KINDS[std.num.min(n, KINDS.len() - 1)].2 }
 
 /// How much less room there is for everything else.
-pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off { 0.0 } else { VISUAL_HEIGHT + VISUAL_GAP } }
+pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off { 0.0 } else { p.visual.height() + VISUAL_GAP } }
 
 /// Whether it's moving, or still has to come to rest.
 pub fn Player.visual_moves(p: Player) -> bool {
     if p.visual.kind == .Off || p.visual.kind == .Whole { return false }
-    p.state == fyaudio.PLAYING || (p.state == fyaudio.STOPPED && !(p.visual.bars.is_empty() && p.visual.meters.is_empty()))
+    p.state == fyaudio.PLAYING || (p.visual.kind != .Scrolling && p.state == fyaudio.STOPPED && !(p.visual.bars.is_empty() && p.visual.meters.is_empty()))
 }
 
 /// Asks for the spectrogram of what's playing, if that's shown and it's something else than before.
@@ -64,7 +74,7 @@ pub fn Player.next_spectrogram(mut p: Player) -> Option<fylibrary.WaveRequest> {
     p.visual.whole_key = key.clone()
     p.visual.whole = .None
     p.visual.whole_turn += 1
-    .Some(fylibrary.WaveRequest { key, track: track?, songs: p.songs, turn: p.visual.whole_turn })
+    .Some(fylibrary.WaveRequest { key, track: track?, songs: p.songs, gram: p.visual.roll.style, turn: p.visual.whole_turn })
 }
 
 pub fn Player.spectrogram_found(mut p: Player, f: fylibrary.SpectrumFound) { if f.key == p.visual.whole_key { p.visual.whole = f.spectrogram.clone() } }
@@ -74,7 +84,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
     if p.visual.kind == .Off { return .None }
     let c = p.look.raw.clone()
     let sharp = std.num.max(scale, 1.0)
-    let look = "${p.visual.kind.name()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
+    let look = "${p.visual.kind.name()} ${p.visual.tall} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
     let passed = now_ms - p.visual.last_ms
     let moves = p.visual_moves() && passed >= VISUAL_PACE - 5
     if !moves && look == p.visual.drawn { return .None }
@@ -82,7 +92,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
     p.visual.last_ms = now_ms
     let ms = std.num.clamp(passed, 0, 1000).to_f32()
     let stopped = p.state == fyaudio.STOPPED
-    let canvas = fyaudio.Canvas.new(std.num.clamp((width * sharp).to_u64(), 1, 4000), (p.picture_height() * sharp).to_u64())
+    let canvas = fyaudio.Canvas.new(std.num.clamp(((width - p.strip_margin()) * sharp).to_u64(), 1, 4000), (p.picture_height() * sharp).to_u64())
     let rate = p.visual.heard.rate
     let channels = p.visual.heard.channels
     let playing = p.state == fyaudio.PLAYING && rate > 0
@@ -106,6 +116,16 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
             p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), blend(c.bg, c.text, 75))
         }
         .Whole => { if p.visual.whole is .Some(s) { s.draw(mut canvas, blend(c.bg, c.text, 3), c.accent, c.text) } }
+        .Scrolling => {
+            p.visual.roll.fit(canvas.width, canvas.height)
+            let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+            if serial != 0 && serial != p.visual.roll_serial {
+                if p.visual.roll.style.fresh { p.visual.roll.clear() }
+                p.visual.roll_serial = serial
+            }
+            if playing { let _ = p.visual.roll.follow(p.visual.heard, now_ms, sharp) }
+            p.visual.roll.draw(mut canvas, blend(c.bg, c.text, 3), c.accent, c.text)
+        }
         .Shape => {
             if p.visual.heard.window(now_ms, SHAPE_MS * rate / 1000, false) is .Some(some) { fyaudio.draw_shape(some, channels, mut canvas, c.accent, blend(c.bg, c.text, 20)) }
         }
@@ -115,7 +135,17 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
 
 priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.visual.kind == .Off { return }
-    v.stack("visual", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: VISUAL_HEIGHT } }) { mut v =>
+    v.stack("visual", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: p.visual.height() } }) { mut v =>
+        if p.strip_margin() > 0.0 {
+            let rest = width - GRAM_MARGIN
+            v.row("with-labels", ui.Box.fill()) { mut v =>
+                draw_gram_labels(p, mut v)
+                v.stack("strip", ui.Box { w: .Fixed { pt: rest }, h: .Fill }) { mut v =>
+                    if p.visual.kind == .Whole && !(p.playing is .None) { draw_whole(p, mut v, rest) } else if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: rest, h: p.visual.height() }, p.visual.picture) }
+                }
+            }
+            return
+        }
         if p.visual.kind == .Whole && !(p.playing is .None) {
             draw_whole(p, mut v, width)
             return
@@ -146,7 +176,7 @@ priv fn draw_whole(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.text("measuring", if p.visual.whole_key.is_empty() { "" } else { "Listening to the whole track…" }, muted)
             return
         }
-        if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: VISUAL_HEIGHT }, p.visual.picture) }
+        if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: p.visual.height() }, p.visual.picture) }
         v.row("cursor-row", ui.Box.fill()) { mut v =>
             v.spacer("before", .Fixed { pt: std.num.max(std.f32.round(width * ratio) - 1.0, 0.0) }, .Fixed { pt: 1.0 })
             v.col("cursor", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: line }) { mut _v => {} }

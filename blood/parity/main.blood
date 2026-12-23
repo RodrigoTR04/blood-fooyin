@@ -541,6 +541,22 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "gram" {
+        // As parity/cpp/gram.cpp: RAW CHANNELS RATE STYLE ROWS.
+        let bytes = std.sys.Fs.read(args[1])?
+        let channels = fycore.leading_number(args[2])
+        let style = fyaudio.read_gram_style(args[4])
+        let one: Vec<f32> = []
+        for i in 0..style.size {
+            let at = i * channels * 4
+            one.push(std.f32.from_bits(bytes[at].to_u32() | bytes[at + 1].to_u32() << 8 | bytes[at + 2].to_u32() << 16 | bytes[at + 3].to_u32() << 24))
+        }
+        let strengths = fyaudio.Analyser.with_window(style.size, style.window).pair(one, []).0
+        let levels: Vec<u8> = []
+        style.levels(strengths, fycore.leading_number(args[3]), fycore.leading_number(args[5]), mut levels)
+        std.sys.Stdio.write_out(std.text.join(["$x\n" for x in levels], ""))?
+        return 0
+    }
     if args[0] == "spectrum" {
         // As parity/cpp/spectrum.cpp.
         let bytes = std.sys.Fs.read(args[1])?

@@ -122,10 +122,19 @@ priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
 
 pub fn draw_enlarged(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) { draw_picture(p, mut v, width, height) }
 
+/// What the panel has below the picture.
+priv const PANEL_REST: f32 = 116.0
+priv const LEAST_PICTURE: f32 = 48.0
+
+/// How high the picture in the panel can be, with `room` for all of it.
+pub fn picture_room(room: f32) -> f32 { std.num.clamp(room - PANEL_REST, LEAST_PICTURE, PANEL_WIDTH) }
+
 pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let theme = p.look.colours.clone()
-    v.col("panel", ui.Box { w: .Fixed { pt: PANEL_WIDTH }, h: .Fill, gap: 6.0 }) { mut v =>
-        draw_picture(p, mut v, PANEL_WIDTH, PANEL_WIDTH)
+    let whole = v.style(ui.Style { clip_children: true })
+    let high = picture_room(list_space(p, v.height()) + ROW_HEIGHT)
+    v.col("panel", ui.Box { w: .Fixed { pt: PANEL_WIDTH }, h: .Fill, gap: 6.0, style: whole }) { mut v =>
+        draw_picture(p, mut v, PANEL_WIDTH, high)
         v.row("kinds", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
             let kinds: Vec<(str, fyaudio.Cover)> = [("Front", .Front), ("Back", .Back), ("Artist", .Artist)]
             for k in kinds {

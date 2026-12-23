@@ -6,6 +6,8 @@ pub struct WaveRequest {
     pub key: str
     pub track: fycore.Track
     pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    /// How a spectrogram is wanted.
+    pub gram: fyaudio.GramStyle = fyaudio.GramStyle {}
     /// The number that `turn` has while this is still wanted.
     pub turn: u64
 }
@@ -59,7 +61,7 @@ pub fn run_spectrograms(requests: std.sync.Channel<WaveRequest>, turn: Atomic<u6
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1]
         let t = r.track
-        let spectrogram = fyaudio.read_spectrogram(t.path, fyaudio.styled_part(t, r.songs), t.duration_ms, turn, r.turn)
+        let spectrogram = fyaudio.read_spectrogram(t.path, fyaudio.styled_part(t, r.songs), t.duration_ms, r.gram, turn, r.turn)
         if turn.load(.Relaxed) == r.turn { let _ = found.send(SpectrumFound { key: r.key.clone(), spectrogram }) }
     }
 }

@@ -1,27 +1,69 @@
 namespace fyaudio
 
 test "a spectrogram shows tones where they are" {
-    let powers: Vec<f64> = [0.0 for _ in 0..4097]
+    let style = GramStyle {}
+    let strengths: Vec<f32> = [0.0 for _ in 0..4097]
     // 1000 Hz at 8192 Hz.
-    powers[1000] = 2.0
+    strengths[1000] = 1.0
     let out: Vec<u8> = []
-    gram_column(powers, 2, 8192, mut out)
+    style.levels(strengths, 8192, GRAM_ROWS, mut out)
     assert out.len() == GRAM_ROWS
     let strongest: u64 = 0
     for i in 0..out.len() { if out[i] > out[strongest] { strongest = i } }
     // From 4096 Hz at the top to 25 Hz at the bottom.
     let place = std.f64.ln(4096.0 / 1000.0) / std.f64.ln(4096.0 / 25.0) * GRAM_ROWS.to_f64()
     assert out[strongest] == 255 && strongest == place.to_u64() && out[0] == 0 && out[GRAM_ROWS - 1] == 0
+    assert std.f64.abs(style.height_of(1000.0, 8192) * GRAM_ROWS.to_f64() - place) < 0.001
+    assert read_gram_style(style.text()) == style && read_gram_style("") == style
+    let own = GramStyle { channels: .Right, octaves: false, size: 1024, columns: 4096, min_db: -100, max_db: -10, window: .Hann, still: true, fresh: true, labels: false }
+    assert read_gram_style(own.text()) == own
+    assert std.text.join([m.0.clone() for m in style.marks(44_100, 84.0, 12.0)], " ") == "50 200 1k 5k"
+    assert std.text.join([m.0.clone() for m in own.marks(44_100, 84.0, 12.0)], " ") == "5k 10k 15k 20k"
 }
 
 test "spectrograms of files" {
     provide { std.sys.Host, Ffmpeg, Libarchive, Songs, std.Unsafe } {
         let turn = Atomic.new<u64>(1)
-        let .Some(s) = read_spectrogram("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 1) else { assert false; return }
-        assert s.columns == GRAM_COLUMNS && s.levels.len() == GRAM_COLUMNS * GRAM_ROWS
-        assert read_spectrogram("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 2) is .None && read_spectrogram("../nothing.flac", Part {}, 0, turn, 1) is .None
+        let file = "../tests/data/audio/audiotest.flac"
+        let .Some(s) = read_spectrogram(file, Part {}, 0, GramStyle {}, turn, 1) else { assert false; return }
+        assert s.columns == 1024 && s.levels.len() == 1024 * s.parts * GRAM_ROWS
+        let .Some(m) = read_spectrogram(file, Part {}, 0, GramStyle { channels: .Mixed, columns: 256, size: 512 }, turn, 1) else { assert false; return }
+        assert m.parts == 1 && m.levels.len() == 256 * GRAM_ROWS
+        assert read_spectrogram(file, Part {}, 0, GramStyle {}, turn, 2) is .None && read_spectrogram("../nothing.flac", Part {}, 0, GramStyle {}, turn, 1) is .None
         let c = Canvas.new(20, 10)
-        Spectrogram { columns: 1, levels: [if i < 80 { 0u8 } else { 255u8 } for i in 0..GRAM_ROWS] }.draw(mut c, 0x102030, 0x405060, 0x708090)
+        Spectrogram { columns: 1, levels: [if i < GRAM_ROWS / 2 { 0u8 } else { 255u8 } for i in 0..GRAM_ROWS] }.draw(mut c, 0x102030, 0x405060, 0x708090)
         assert c.pixels[0] == 0x10 && c.pixels[2] == 0x30 && c.pixels[(9 * 20 + 19) * 4] == 0x70 && c.pixels[(9 * 20 + 19) * 4 + 3] == 255
     }
+}
+
+test "a spectrogram of what's playing moves" {
+    let l = Listener {}
+    // A tone on the left only.
+    let samples: Vec<f32> = []
+    for i in 0..4000 {
+        samples.push(std.f32.sin(i.to_f32() * 6.2831853 * 1000.0 / 8000.0))
+        samples.push(0.0)
+    }
+    l.take(HeardPiece { samples, channels: 2, rate: 8000, at_ms: 1000 })
+    let r = Roll.new(GramStyle { size: 256, octaves: false })
+    r.fit(10, 40)
+    r.last_ms = 1300
+    assert !r.follow(Listener {}, 1350, 1.0) && r.follow(l, 1360, 1.0) && r.head == 2 && r.last_ms == 1350
+    // 1000 of 4000 Hz in the upper half, and nothing in the lower one.
+    assert r.levels[15] > 240 && r.levels[5] == 0
+    for y in 20..40 { assert r.levels[y] == 0 }
+    let c = Canvas.new(10, 40)
+    r.draw(mut c, 0, 0x808080, 0xffffff)
+    assert c.pixels[(15 * 10 + 9) * 4] > 200 && c.pixels[(15 * 10 + 7) * 4] == 0
+    r.style.still = true
+    r.draw(mut c, 0, 0x808080, 0xffffff)
+    assert c.pixels[15 * 10 * 4] > 200 && c.pixels[(15 * 10 + 9) * 4] == 0
+    // The newest stay at the end of another size.
+    r.fit(20, 20)
+    assert r.levels[19 * 20 + 7] > 240 && r.levels[17 * 20 + 7] == 0
+    // After a long time it doesn't go through all of it.
+    let _ = r.follow(l, 90_000, 1.0)
+    assert r.last_ms == 90_000
+    r.clear()
+    for x in r.levels { assert x == 0 }
 }

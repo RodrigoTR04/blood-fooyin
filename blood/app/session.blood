@@ -36,6 +36,9 @@ pub struct Session {
     pub albums: bool = true
     pub visual: VisualKind = .Off
     pub spectrum: fyaudio.SpectrumStyle = fyaudio.SpectrumStyle {}
+    pub gram: fyaudio.GramStyle = fyaudio.GramStyle {}
+    /// How high the strip that moves is.
+    pub tall: u64 = 0
     /// The keys of each shortcut.
     pub keys: Vec<str> = usual_keys()
     /// The names of the actions that work everywhere.
@@ -87,7 +90,7 @@ pub fn Session.text(s: Session) -> str {
     if s.true_peak { options.push("true-peak") }
     if !s.albums { options.push("no-albums") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\ntell=${s.telling.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\ntell=${s.telling.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nspectrogram=${s.gram.text()}\nstrip=${s.tall}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -157,6 +160,8 @@ pub fn read_session(text: str) -> Session {
                 s.tray = on.contains("tray")
             }
             "visual" => { s.visual = read_visual(value) }
+            "spectrogram" => { s.gram = fyaudio.read_gram_style(value) }
+            "strip" => { s.tall = std.num.min(fycore.leading_number(value), 2) }
             "spectrum" => { s.spectrum = fyaudio.read_spectrum_style(value) }
             "albums" => { if !value.is_empty() { s.album_script = value } }
             "tree" => { if !value.is_empty() { s.tree = value } }
@@ -185,7 +190,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
         // The one from last time is kept until the playlists are here.
         .List { id } => if p.wanted_list is .Some(n) { "$n" } else { "${p.list_at(id) ?? 0}" }
     }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, screen_on: p.screen_on, guide: p.radio.guide.open, station_pictures: p.radio.pictures, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style, cover_sites: p.covers.sites.clone(), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, spectrum: p.visual.style, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: p.browse.open, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, stay_awake: p.stay_awake, screen_on: p.screen_on, guide: p.radio.guide.open, station_pictures: p.radio.pictures, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style, cover_sites: p.covers.sites.clone(), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, visual: p.visual.kind, spectrum: p.visual.style, gram: p.visual.roll.style, tall: p.visual.tall, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: p.filters.open, filters: p.filters.text.clone(), playing: p.resumption() }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -214,6 +219,8 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.show_albums = s.albums
     p.visual.kind = s.visual
     p.visual.use_style(s.spectrum)
+    p.visual.use_gram(s.gram)
+    p.visual.tall = s.tall
     p.keys.chords = s.keys.clone()
     p.keys.anywhere = read_anywhere(s.anywhere)
     p.presets = s.presets.clone()

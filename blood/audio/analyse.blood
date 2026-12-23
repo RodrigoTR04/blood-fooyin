@@ -12,6 +12,8 @@ pub struct HeardPiece {
 
 /// How much is kept, in milliseconds.
 priv const KEPT_MS: u64 = 1000
+/// The most that anything looks at, and what can be queued.
+priv const KEPT_FRAMES: u64 = 32_768
 /// Pieces further apart than this don't belong together.
 priv const LOOSE_MS: i64 = 60
 
@@ -39,7 +41,7 @@ pub fn Listener.take(mut l: Listener, p: HeardPiece) {
     l.rate = p.rate
     for x in p.samples { l.samples.push(x) }
     l.end_ms = p.at_ms + (p.samples.len() / p.channels * 1000 / p.rate).to_i64()
-    let most = KEPT_MS * l.rate / 1000 * l.channels
+    let most = std.num.max(KEPT_MS * l.rate / 1000, KEPT_FRAMES) * l.channels
     // Moving everything each time would be a waste.
     if l.samples.len() > most * 2 {
         let from = l.samples.len() - most
@@ -111,28 +113,40 @@ pub fn Analyser.with_window(size: u64, kind: Window) -> Analyser {
     Analyser { size, kind, window, scale: (1.0 / sum).to_f32(), factors, cos, sin }
 }
 
-/// The strongest of any channel for each frequency, from none up to half the sample rate. A full wave is 1.
+/// How strong each frequency is in two sounds, from none up to half the sample rate. A full wave is 1. Both go through it at
+/// once, since each only needs half of what it does.
+pub fn Analyser.pair(t: Analyser, one: Vec<f32>, two: Vec<f32>) -> (Vec<f32>, Vec<f32>) {
+    let n = t.size
+    let first: Vec<f32> = [0.0 for _ in 0..n / 2 + 1]
+    let second: Vec<f32> = [0.0 for _ in 0..n / 2 + 1]
+    if one.len() < n { return (first, second) }
+    let re: Vec<f32> = [one[i] * t.window[i] for i in 0..n]
+    let im: Vec<f32> = if two.len() >= n { [two[i] * t.window[i] for i in 0..n] } else { [0.0 for _ in 0..n] }
+    t.run(mut re, mut im)
+    for k in 0..n / 2 + 1 {
+        let j = (n - k) % n
+        let ar = (re[k] + re[j]) * 0.5
+        let ai = (im[k] - im[j]) * 0.5
+        let br = (im[k] + im[j]) * 0.5
+        let bi = (re[j] - re[k]) * 0.5
+        let whole = (if k == 0 || k == n / 2 { 1.0 } else { 2.0 }) * t.scale
+        first[k] = std.f32.sqrt(ar * ar + ai * ai) * whole
+        second[k] = std.f32.sqrt(br * br + bi * bi) * whole
+    }
+    (first, second)
+}
+
+/// The strongest of any channel for each frequency.
 pub fn Analyser.magnitudes(t: Analyser, samples: Vec<f32>, channels: u64) -> Vec<f32> {
     let n = t.size
     let out: Vec<f32> = [0.0 for _ in 0..n / 2 + 1]
     if channels == 0 || samples.len() < n * channels { return out }
     let c: u64 = 0
-    // Two channels go through it at once, since each only needs half of what it does.
     while c < channels {
-        let two = c + 1 < channels
-        let re: Vec<f32> = [samples[i * channels + c] * t.window[i] for i in 0..n]
-        let im: Vec<f32> = if two { [samples[i * channels + c + 1] * t.window[i] for i in 0..n] } else { [0.0 for _ in 0..n] }
-        t.run(mut re, mut im)
-        for k in 0..n / 2 + 1 {
-            let j = (n - k) % n
-            let ar = (re[k] + re[j]) * 0.5
-            let ai = (im[k] - im[j]) * 0.5
-            let br = (im[k] + im[j]) * 0.5
-            let bi = (re[j] - re[k]) * 0.5
-            let most = std.f32.sqrt(std.num.max(ar * ar + ai * ai, br * br + bi * bi))
-            let whole = if k == 0 || k == n / 2 { 1.0 } else { 2.0 }
-            out[k] = std.num.max(out[k], most * whole * t.scale)
-        }
+        let one: Vec<f32> = [samples[i * channels + c] for i in 0..n]
+        let two: Vec<f32> = if c + 1 < channels { [samples[i * channels + c + 1] for i in 0..n] } else { [] }
+        let both = t.pair(one, two)
+        for k in 0..out.len() { out[k] = std.num.max(out[k], std.num.max(both.0[k], both.1[k])) }
         c += 2
     }
     out
@@ -381,6 +395,15 @@ pub struct Canvas {
 }
 
 pub fn Canvas.new(width: u64, height: u64) -> Canvas { Canvas { width, height, pixels: [0u8 for _ in 0..width * height * 4] } }
+
+/// Colours one pixel.
+fn Canvas.dot(mut c: Canvas, x: u64, y: u64, colour: u32) {
+    let at = (y * c.width + x) * 4
+    c.pixels[at] = (colour >> 16 & 0xff).to_u8()
+    c.pixels[at + 1] = (colour >> 8 & 0xff).to_u8()
+    c.pixels[at + 2] = (colour & 0xff).to_u8()
+    c.pixels[at + 3] = 255
+}
 
 pub fn Canvas.fill(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, colour: u32) {
     for line in y..std.num.min(y + h, c.height) {
