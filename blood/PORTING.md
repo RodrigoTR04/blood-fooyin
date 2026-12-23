@@ -33,9 +33,10 @@ The plan is a small working player first, then the remaining features and plugin
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported |
 | Filter columns (`core/filter.blood`, `app/filters.blood`) | Lists of genres, artists, albums or any script above the library, each narrowed by the ones before it. They go with searches and the browse panel. Several columns in one list, separate scripts for grouping and sorting, artwork and showing them elsewhere aren't ported |
 | Waveform seek bar (`audio/waveform.blood`, `library/waveform.blood`, `app/wave.blood`) | Shows a track's peaks and loudness for each channel, measured exactly as in the C++ version and remembered in the cache folder. It fills in once the whole track has been measured. Mixing channels, other scales and bar shapes, and its own colours aren't ported |
+| Scrobbling (`online/scrobble.blood`, `online/scrobbler.blood`, `app/scrobble.blood`) | Last.fm, Libre.fm and ListenBrainz or a server that works like it, with what's playing now. Plays are kept until the service has them. Only tried with a stand-in for the services so far. Loved tracks, play counts from the services, radio, choosing what's left out and the fields that are sent aren't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Scrobbling, Discord status, file operations, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, choosing the output device, crossfading, other operating systems | Not started |
+| Discord status, file operations, checking files, looking up tags online, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, choosing the output device, crossfading, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
@@ -78,6 +79,9 @@ interface" below for why.
 - `%filename_ext%` of a file that's in no folder of its archive is its name, without the archive's before it.
 - A converted file never replaces the one it's made from, which the C++ version allows. If its volume was made even it has
   no ReplayGain tags, since those would change it once more.
+- Logging in to Last.fm goes on after pressing a button, where the C++ version notices by itself. The keys to the accounts
+  are in `~/.local/share/fooyin-blood/scrobbles`, which only the user can read, but they aren't encrypted.
+- Blood's web client puts its own name before the player's when it asks a site for something.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 

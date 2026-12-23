@@ -78,6 +78,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// Something on the page for scrobbling.
+    Scrobble(ScrobbleMsg)
     /// Something in the filter columns.
     Filter(FilterMsg)
     /// How the window looks.
@@ -228,6 +230,7 @@ pub struct Player {
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
     pub wave: WavePage = WavePage {}
+    pub scrobble: ScrobblePage = ScrobblePage {}
     pub filters: FiltersPage = FiltersPage {}
     pub wanted_look: LookSettings = LookSettings {}
     pub look: Look
@@ -614,6 +617,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     if h.duration_ms > 0 { p.tracker.set_duration(h.duration_ms) }
     // The engine can still tell the old position for a moment after a jump, so what's skipped shows up late.
     if h.position_ms > p.tracker.position_ms + elapsed + 1000 { p.tracker.seek(h.position_ms) }
+    p.tell_playing(h.at)
     if !p.tracker.heard(h.position_ms) { return }
     // There's no telling what was heard on the radio.
     if p.playing is .Some(play) { if is_remote(play.track) { return } }
@@ -625,6 +629,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
         ..fycore.history.Listen.of(t, h.at)
     }
     jobs.push(.Played { listen })
+    p.tell_heard()
     let now = fylibrary.moment(h.at)
     let s = t.stats.clone()
     s.play_count += 1
@@ -1111,12 +1116,14 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Auto(m) => p.update_auto(m, mut out)
         .Convert(m) => p.update_convert(m)
         .Look(m) => p.update_look(m)
+        .Scrobble(m) => p.update_scrobble(m)
         .Filter(m) => p.update_filters(m, mut out)
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
+            p.scrobble.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1125,6 +1132,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.update_folders(m, mut jobs)
         }
         .Gain(m) => {
+            p.scrobble.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false

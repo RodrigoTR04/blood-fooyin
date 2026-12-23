@@ -1,0 +1,301 @@
+/// Telling Last.fm, Libre.fm and ListenBrainz what's been listened to.
+namespace fyonline
+
+/// A service and who the user is there.
+@derive(std.Json, Eq)
+pub struct Account {
+    /// `lastfm`, `librefm` or `listenbrainz`.
+    pub service: str
+    pub on: bool = true
+    /// The user's name, once that's known.
+    pub user: str = ""
+    /// What proves who the user is.
+    pub key: str = ""
+    /// Another server than the usual one, for ListenBrainz.
+    pub url: str = ""
+}
+
+/// A track that was listened to.
+@derive(std.Json, Eq)
+pub struct Scrobble {
+    pub artist: str
+    pub title: str
+    pub album: str = ""
+    pub album_artist: str = ""
+    pub number: str = ""
+    pub seconds: u64 = 0
+    /// When it started, in seconds since 1970.
+    pub at: i64 = 0
+    pub track_id: str = ""
+    pub album_id: str = ""
+    /// Whether it was in something the service refused, so that it's sent by itself.
+    pub doubted: bool = false
+}
+
+/// Whether the services take a track: one of at least half a minute whose artist and title are known.
+pub fn can_scrobble(t: fycore.Track) -> bool {
+    !fycore.playlist.is_remote(t.path) && !t.artists.is_empty() && !fycore.text.trimmed(t.title).is_empty() && t.duration_ms >= 30_000
+}
+
+priv fn first_of(all: Vec<str>) -> str { if all.is_empty() { "" } else { all[0].clone() } }
+
+pub fn Scrobble.of(t: fycore.Track, at: i64) -> Scrobble {
+    Scrobble {
+        artist: std.text.join(t.artists, ", ")
+        title: t.title.clone()
+        album: t.album.clone()
+        album_artist: std.text.join(t.album_artists, ", ")
+        number: t.track_number.clone()
+        seconds: t.duration_ms / 1000
+        at
+        track_id: first_of(t.extra_tag("MUSICBRAINZ_TRACKID"))
+        album_id: first_of(t.extra_tag("MUSICBRAINZ_ALBUMID"))
+    }
+}
+
+/// What came of sending something.
+pub enum Sent {
+    /// The service has them, or never wants them. `kept` are the ones to send again later, by their place.
+    Taken { kept: Vec<u64>, wait_s: u64 }
+    /// Something in it is wrong.
+    Refused { why: str }
+    /// It can't be reached or has had enough for now. It's asked again after `wait_s`, or the usual time if that's 0.
+    Later { why: str, wait_s: u64 }
+    /// The user isn't who they say, or doesn't allow it any more.
+    LoggedOut
+}
+
+// Last.fm and Libre.fm, which work the same way.
+
+/// Where a service is, and who the player is there. These are the C++ version's.
+priv fn fm_of(service: str) -> (str, str, str, str) {
+    if service == "librefm" { ("https://libre.fm/2.0/", "https://libre.fm/api/auth/", "25d4bb0681f7617362191e384a1f9f9a", "288dbe6e10f66c9d72d52da42dfe64a4") } else {
+        ("https://ws.audioscrobbler.com/2.0/", "https://www.last.fm/api/auth/", "b2d57c978a22be279cc3be6d67627fea", "863d0b5b43b66d52ed9584ab9bbe7706")
+    }
+}
+
+/// Writes `s` for an address or a form, where only letters, digits and these can stay: `-._~` and the ones in `also`.
+priv fn form_text(s: str, also: str) -> str {
+    let out = ""
+    for b in std.bytes.of_str(s) {
+        let plain = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '.' || b == '_' || b == '~'
+        if !plain { for k in std.bytes.of_str(also) { if k == b { plain = true } } }
+        if plain { out.push_scalar(b.to_u32()) } else { out.push("%${std.text.fmt_hex_u64_upper(b.to_u64(), 2)}") }
+    }
+    out
+}
+
+/// What's sent for some fields: they're sorted, signed and written as a form.
+pub fn signed_form(service: str, fields: Vec<(str, str)>) -> str {
+    let fm = fm_of(service)
+    let all = [(f.0.clone(), f.1.clone()) for f in fields]
+    all.push(("api_key", fm.2.clone()))
+    all.sort_by { a, b => a.0.cmp(b.0) }
+    let text = ""
+    for f in all { text.push("${f.0}${f.1}") }
+    all.push(("api_sig", fycore.md5.hex("$text${fm.3}")))
+    all.push(("format", "json"))
+    all.sort_by { a, b => a.0.cmp(b.0) }
+    std.text.join(["${form_text(f.0, "[]")}=${form_text(f.1, "")}" for f in all], "&")
+}
+
+/// The fields for telling that some tracks were listened to.
+pub fn fm_fields(key: str, all: Vec<Scrobble>) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [("method", "track.scrobble"), ("sk", key.clone())]
+    for i in 0..all.len() {
+        let s = all[i]
+        out.push(("track[$i]", s.title.clone()))
+        out.push(("artist[$i]", s.artist.clone()))
+        out.push(("timestamp[$i]", "${s.at}"))
+        if !s.track_id.is_empty() { out.push(("mbid[$i]", s.track_id.clone())) }
+        if s.seconds > 0 { out.push(("duration[$i]", "${s.seconds}")) }
+        if !s.album.is_empty() { out.push(("album[$i]", s.album.clone())) }
+        if !s.number.is_empty() { out.push(("trackNumber[$i]", s.number.clone())) }
+    }
+    out
+}
+
+priv fn fm_playing(key: str, s: Scrobble) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [("method", "track.updateNowPlaying"), ("sk", key.clone()), ("artist", s.artist.clone()), ("track", s.title.clone())]
+    if !s.album.is_empty() { out.push(("album", s.album.clone())) }
+    if !s.track_id.is_empty() { out.push(("mbid", s.track_id.clone())) }
+    out
+}
+
+/// A number that can be written as text too.
+priv fn number_at(v: std.json.Value) -> Option<i64> {
+    match v {
+        .Number { value } => fycore.number.to_int(value.text)
+        .Str { value } => fycore.number.to_int(value)
+        _ => .None
+    }
+}
+
+priv fn inside(v: std.json.Value, path: Vec<str>) -> std.json.Value {
+    let at = v.clone()
+    for name in path { at = (try at.get(name)).ok() ?? std.json.Value.Null }
+    at
+}
+
+priv fn as_json(body: str) -> std.json.Value { (try std.json.decode<std.json.Value>(body)).ok() ?? std.json.Value.Null }
+
+/// What an answer of theirs to `all` means. It's only believed if it fits what was sent.
+pub fn fm_result(status: u64, body: str, all: Vec<Scrobble>, retry_after: Option<u64>) -> Sent {
+    let v = as_json(body)
+    if number_at(inside(v, ["error"])) is .Some(code) {
+        let why = if inside(v, ["message"]) is .Str { value } { value.clone() } else { "error $code" }
+        // These are for a session that's over, or that never was.
+        if code == 9 || code == 14 || code == 17 || code == 26 { return .LoggedOut }
+        if code == 13 { return .Refused { why } }
+        return .Later { why, wait_s: if code == 29 { retry_after ?? 360 } else { 0 } }
+    }
+    if status == 401 { return .LoggedOut }
+    if status == 429 { return .Later { why: "it wants to be asked less", wait_s: retry_after ?? 360 } }
+    if status != 200 { return .Later { why: "it answered $status", wait_s: 0 } }
+    let odd = Sent.Later { why: "its answer makes no sense", wait_s: 0 }
+    let results = inside(v, ["scrobbles", "scrobble"])
+    let rows: Vec<std.json.Value> = match results {
+        .List { items } => [items[i].clone() for i in 0..items.len()]
+        .Object { .. } => [results.clone()]
+        _ => []
+    }
+    let accepted = number_at(inside(v, ["scrobbles", "@attr", "accepted"])) ?? -1
+    let ignored = number_at(inside(v, ["scrobbles", "@attr", "ignored"])) ?? -1
+    if accepted < 0 || ignored < 0 || accepted + ignored != all.len().to_i64() || rows.len() != all.len() { return odd }
+    let kept: Vec<u64> = []
+    let good: i64 = 0
+    let wait_s: u64 = 0
+    for i in 0..rows.len() {
+        let code = number_at(inside(rows[i], ["ignoredMessage", "code"])) ?? -1
+        if code < 0 || number_at(inside(rows[i], ["timestamp"])) != .Some(all[i].at) { return odd }
+        if code == 0 { good += 1 } else if code > 4 {
+            kept.push(i)
+            // Too many for one day.
+            if code == 5 { wait_s = 3600 }
+        }
+    }
+    if good != accepted { return odd }
+    .Taken { kept, wait_s }
+}
+
+// ListenBrainz.
+
+/// A MusicBrainz number in small letters without any brackets, or nothing if it isn't one.
+pub fn tidy_id(id: str) -> str {
+    let s = std.text.lower(fycore.text.trimmed(id))
+    if s.starts_with("{") && s.ends_with("}") && s.len() > 2 { s = s[1..s.len() - 1].clone() }
+    if s.len() != 36 { return "" }
+    for i in 0..36 {
+        let b = s.byte(i)
+        let dash = i == 8 || i == 13 || i == 18 || i == 23
+        if dash != (b == '-') || !(dash || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')) { return "" }
+    }
+    s
+}
+
+priv fn quoted(s: str) -> str { std.json.encode(s) }
+
+/// One track in the way ListenBrainz wants it.
+pub fn listen_json(s: Scrobble) -> str {
+    let info: Vec<str> = []
+    if s.seconds > 0 { info.push("\"duration_ms\":${s.seconds * 1000}") }
+    if !s.number.is_empty() { info.push("\"tracknumber\":${quoted(s.number)}") }
+    let track = tidy_id(s.track_id)
+    if !track.is_empty() { info.push("\"recording_mbid\":\"$track\"") }
+    let album = tidy_id(s.album_id)
+    if !album.is_empty() { info.push("\"release_mbid\":\"$album\"") }
+    for name in ["media_player", "submission_client"] {
+        info.push("\"$name\":\"fooyin\"")
+        info.push("\"${name}_version\":\"0.15.1\"")
+    }
+    let release = if s.album.is_empty() { "" } else { "\"release_name\":${quoted(s.album)}," }
+    "{\"artist_name\":${quoted(s.artist)},$release\"track_name\":${quoted(s.title)},\"additional_info\":{${std.text.join(info, ",")}}}"
+}
+
+pub fn listens_json(all: Vec<Scrobble>) -> str { "{\"listen_type\":\"import\",\"payload\":[${std.text.join(["{\"listened_at\":${s.at},\"track_metadata\":${listen_json(s)}}" for s in all], ",")}]}" }
+
+pub fn brainz_result(status: u64, body: str, retry_after: Option<u64>) -> Sent {
+    let v = as_json(body)
+    let why = if inside(v, ["error"]) is .Str { value } { value.clone() } else { "it answered $status" }
+    if status == 401 || status == 403 { return .LoggedOut }
+    if status == 400 { return .Refused { why } }
+    if status == 429 { return .Later { why, wait_s: retry_after ?? 60 } }
+    if status != 200 { return .Later { why, wait_s: 0 } }
+    if inside(v, ["status"]) is .Str { value } { if value == "ok" { return .Taken { kept: [], wait_s: 0 } } }
+    .Later { why: "its answer makes no sense", wait_s: 0 }
+}
+
+priv const BRAINZ: str = "https://api.listenbrainz.org"
+
+priv fn brainz_url(a: Account) -> str {
+    let url = fycore.text.trimmed(a.url)
+    while url.ends_with("/") { url = url[0..url.len() - 1].clone() }
+    if url.is_empty() { BRAINZ } else { url }
+}
+
+// Talking to them.
+
+priv struct Reply {
+    status: u64 = 0
+    body: str = ""
+    retry_after: Option<u64> = .None
+}
+
+priv fn talk(url: str, body: http.ClientBody, token: str) -> Option<Reply> needs { http.Client } {
+    let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 15_000, total_ms: 20_000, idle_ms: 15_000 }
+    let headers: Vec<(str, str)> = [("User-Agent", AGENT)]
+    if !token.is_empty() { headers.push(("Authorization", "Token $token")) }
+    if body is .Text { .. } { headers.push(("Content-Type", "application/x-www-form-urlencoded")) }
+    let options = http.RequestOptions { headers, timeout: .Some(timeout), max_response_bytes: .Some(2_000_000) }
+    let .Some(r) = (if body is .Empty { try http.Client.get(url, options) } else { try http.Client.post(url, move body.clone(), options) }).ok() else { return .None }
+    .Some(Reply { status: r.status.to_u64(), body: (try r.text()).ok() ?? "", retry_after: r.retry_after_secs() })
+}
+
+priv fn fm_talk(service: str, server: str, fields: Vec<(str, str)>) -> Option<Reply> needs { http.Client } { talk(if server.is_empty() { fm_of(service).0 } else { server.clone() }, .Text { data: signed_form(service, fields) }, "") }
+
+/// How many a service takes at once.
+pub fn most_at_once(service: str) -> u64 { if service == "listenbrainz" { 10 } else { 50 } }
+
+/// Tells a service what was listened to.
+pub fn send_scrobbles(a: Account, all: Vec<Scrobble>) -> Sent needs { http.Client } {
+    let brainz = a.service == "listenbrainz"
+    let reply = if brainz { talk("${brainz_url(a)}/1/submit-listens", .Json { data: listens_json(all) }, a.key) } else { fm_talk(a.service, a.url, fm_fields(a.key, all)) }
+    let .Some(r) = reply else { return .Later { why: "it can't be reached", wait_s: 0 } }
+    if brainz { brainz_result(r.status, r.body, r.retry_after) } else { fm_result(r.status, r.body, all, r.retry_after) }
+}
+
+/// Tells a service what's playing. It doesn't matter much if that fails.
+pub fn send_playing(a: Account, s: Scrobble) needs { http.Client } {
+    if a.service == "listenbrainz" {
+        let _ = talk("${brainz_url(a)}/1/submit-listens", .Json { data: "{\"listen_type\":\"playing_now\",\"payload\":[{\"track_metadata\":${listen_json(s)}}]}" }, a.key)
+    } else {
+        let _ = fm_talk(a.service, a.url, fm_playing(a.key, s))
+    }
+}
+
+/// Starts logging in at Last.fm or Libre.fm. Gives a token, and the page where the user has to allow it.
+pub fn start_login(service: str, server: str) -> Option<(str, str)> needs { http.Client } {
+    let fm = fm_of(service)
+    let r = fm_talk(service, server, [("method", "auth.getToken")])?
+    let .Str { value } = inside(as_json(r.body), ["token"]) else { return .None }
+    .Some((value.clone(), "${fm.1}?api_key=${fm.2}&token=${form_text(value, "")}"))
+}
+
+/// Ends logging in once the user has allowed it.
+pub fn finish_login(service: str, server: str, token: str) -> Option<Account> needs { http.Client } {
+    let r = fm_talk(service, server, [("method", "auth.getSession"), ("token", token.clone())])?
+    let session = inside(as_json(r.body), ["session"])
+    let .Str { value: user } = inside(session, ["name"]) else { return .None }
+    let .Str { value: key } = inside(session, ["key"]) else { return .None }
+    .Some(Account { service: service.clone(), user: user.clone(), key: key.clone(), url: server.clone() })
+}
+
+/// Finds out whose a ListenBrainz token is. It's empty if it's nobody's, and `.None` if the server can't be asked.
+pub fn token_owner(a: Account) -> Option<str> needs { http.Client } {
+    let r = talk("${brainz_url(a)}/1/validate-token", .Empty, a.key)?
+    if r.status != 200 && r.status != 401 { return .None }
+    let v = as_json(r.body)
+    let valid = if inside(v, ["valid"]) is .Bool { value } { value } else { false }
+    if !valid { return .Some("") }
+    .Some(if inside(v, ["user_name"]) is .Str { value } { value.clone() } else { "you" })
+}

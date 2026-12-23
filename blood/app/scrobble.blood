@@ -1,0 +1,162 @@
+/// The page for scrobbling, and telling the scrobbler what's played.
+namespace fooyin
+
+pub struct ScrobblePage {
+    pub open: bool = false
+    pub accounts: Vec<fyonline.Account> = []
+    /// How many tracks haven't been sent yet.
+    pub waiting: u64 = 0
+    pub token: str = ""
+    pub server: str = ""
+    /// The service whose page has been opened for logging in, and where that is.
+    pub login: str = ""
+    pub url: str = ""
+    /// The play that was last told, and when it started.
+    priv serial: u64 = 0
+    priv started: i64 = 0
+    /// For whoever has the thread for that.
+    pub to_do: Vec<fyonline.ScrobbleJob> = []
+}
+
+pub enum ScrobbleMsg {
+    Open
+    Close
+    /// Turns a service on or off.
+    Toggle(str)
+    Login(str)
+    Finish(str)
+    Logout(str)
+    Token(str)
+    Server(str)
+    UseToken
+}
+
+priv fn account_of(p: Player, service: str) -> Option<fyonline.Account> {
+    for a in p.scrobble.accounts { if a.service == service { return .Some(a.clone()) } }
+    .None
+}
+
+/// Whether anyone wants to know what's played.
+priv fn is_scrobbling(p: Player) -> bool {
+    for a in p.scrobble.accounts { if a.on && !a.user.is_empty() { return true } }
+    false
+}
+
+/// Notices when another track starts, `at` milliseconds since 1970.
+pub fn Player.tell_playing(mut p: Player, at: i64) {
+    let .Some(play) = p.playing else { return }
+    if play.serial == p.scrobble.serial { return }
+    p.scrobble.serial = play.serial
+    p.scrobble.started = at / 1000
+    if !is_scrobbling(p) || !fyonline.can_scrobble(play.track) { return }
+    p.scrobble.to_do.push(.Playing { scrobble: fyonline.Scrobble.of(play.track, p.scrobble.started) })
+}
+
+/// Tells that enough of the track that's playing was heard.
+pub fn Player.tell_heard(mut p: Player) {
+    let .Some(play) = p.playing else { return }
+    if !is_scrobbling(p) || !fyonline.can_scrobble(play.track) { return }
+    p.scrobble.to_do.push(.Heard { scrobble: fyonline.Scrobble.of(play.track, p.scrobble.started) })
+}
+
+pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.scrobble.open = true
+        }
+        .Close => { p.scrobble.open = false }
+        .Toggle(service) => {
+            for a in mut p.scrobble.accounts { if a.service == service { a.on = !a.on } }
+            p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
+        }
+        .Login(service) => {
+            p.message = "Opening ${fyonline.service_name(service)}…"
+            p.scrobble.to_do.push(.Login { service: service.clone() })
+        }
+        .Finish(service) => p.scrobble.to_do.push(.Finish { service: service.clone() })
+        .Logout(service) => {
+            p.scrobble.accounts = [a.clone() for a in p.scrobble.accounts if a.service != service]
+            p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
+        }
+        .Token(text) => { p.scrobble.token = text.clone() }
+        .Server(text) => { p.scrobble.server = text.clone() }
+        .UseToken => {
+            let key = fycore.text.trimmed(p.scrobble.token)
+            let url = fycore.text.trimmed(p.scrobble.server)
+            if key.is_empty() { p.message = "Paste the token from your ListenBrainz settings first" } else if !url.is_empty() && !url.starts_with("http://") && !url.starts_with("https://") {
+                p.message = "The server's address has to start with https:// or http://"
+            } else {
+                p.message = "Asking the server…"
+                p.scrobble.to_do.push(.Check { account: fyonline.Account { service: "listenbrainz", key, url } })
+            }
+        }
+    }
+}
+
+/// Takes in what the scrobbler says.
+pub fn Player.scrobbler_said(mut p: Player, all: Vec<fyonline.ScrobbleFound>) {
+    for f in all {
+        match f {
+            .Accounts { accounts, waiting } => {
+                p.scrobble.accounts = accounts.clone()
+                p.scrobble.waiting = waiting
+                for a in accounts {
+                    if a.service == p.scrobble.login && !a.key.is_empty() { p.scrobble.login = "" }
+                    if a.service == "listenbrainz" && !a.key.is_empty() { p.scrobble.token = "" }
+                }
+            }
+            .Open { url, service } => {
+                p.scrobble.login = service.clone()
+                p.scrobble.url = url.clone()
+                p.message = "Allow the player in on the page that opens, then come back here"
+            }
+            .Note { message } => { p.message = message.clone() }
+        }
+    }
+}
+
+pub fn draw_scrobble(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.scrobble
+    let t = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(t.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let main = ui.kit.ButtonStyle { kind: .Primary, size: .Sm }
+    let room = width - 14.0
+    let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }
+    v.row("scrobble-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("scrobble-title", "Scrobbling", strong)
+        v.space()
+        button(mut v, p.look, "scrobble-close", "Close", small, .Scrobble(.Close))
+    }
+    v.scroll("scrobble", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        v.text_box("scrobble-about", "Keeps a list of what you listen to at these services. A track counts once you've heard enough of it, if it's at least half a minute long.", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+        for service in ["lastfm", "librefm", "listenbrainz"] {
+            let account = account_of(p, service)
+            v.row("service-$service", line) { mut v =>
+                v.text_box("name", fyonline.service_name(service), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, plain)
+                if account is .Some(a) {
+                    if a.key.is_empty() { v.text("state", "${a.user} is logged out", muted) } else {
+                        button(mut v, p.look, "on", if a.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind: if a.on { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(.Toggle(service.clone())))
+                        v.text("state", "as ${a.user}${if a.url.is_empty() { "" } else { " at ${a.url}" }}", muted)
+                    }
+                    v.space()
+                    button(mut v, p.look, "logout", "Forget", small, .Scrobble(.Logout(service.clone())))
+                }
+                if service == "listenbrainz" && account is .None {
+                    v.field("listenbrainz-token", "Token, from listenbrainz.org/settings", s.token, field) { move text => Msg.Scrobble(.Token(text)) }
+                    v.field("listenbrainz-server", "Another server, if it's not listenbrainz.org", s.server, field) { move text => Msg.Scrobble(.Server(text)) }
+                    button(mut v, p.look, "use-token", "Connect", main, .Scrobble(.UseToken))
+                }
+                if service != "listenbrainz" {
+                    if s.login == service { button(mut v, p.look, "finish", "I've allowed it", main, .Scrobble(.Finish(service.clone()))) }
+                    if account is .None || s.login == service { button(mut v, p.look, "login", if s.login == service { "Open the page again" } else { "Log in" }, small, .Scrobble(.Login(service.clone()))) }
+                }
+            }
+            if s.login == service { v.text_box("login-url-$service", "If no page opens, go to ${s.url}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
+        }
+        if s.waiting > 0 { v.text("waiting", "${if s.waiting == 1 { "1 track is" } else { "${s.waiting} tracks are" }} waiting to be sent.", muted) }
+    }
+}

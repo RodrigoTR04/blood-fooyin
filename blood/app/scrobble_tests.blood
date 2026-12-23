@@ -1,0 +1,52 @@
+namespace fooyin
+
+priv fn done(mut p: Player) -> str {
+    std.text.join([match j {
+        .Use { accounts } => "use ${accounts.len()}"
+        .Playing { scrobble } => "playing ${scrobble.title}"
+        .Heard { scrobble } => "heard ${scrobble.title} ${scrobble.at}"
+        .Login { service } => "login $service"
+        .Finish { service } => "finish $service"
+        .Check { account } => "check ${account.key} ${account.url}"
+    } for j in std.mem.take(mut p.scrobble.to_do)], ", ")
+}
+
+test "what's played is told once someone wants to know" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { e.track.duration_ms = 100_000 }
+    let _ = doing(mut p, .PlayAt(0))
+    p.tell_playing(5_000)
+    p.tell_heard()
+    assert done(mut p) == ""
+    p.scrobbler_said([.Accounts { accounts: [fyonline.Account { service: "listenbrainz", user: "me", key: "k" }], waiting: 0 }])
+    let title = playing_title(p)
+    let _ = doing(mut p, .Next)
+    p.tell_playing(9_000)
+    p.tell_playing(9_500)
+    p.tell_heard()
+    let next = playing_title(p)
+    assert title != next && done(mut p) == "playing $next, heard $next 9"
+    let _ = doing(mut p, .Scrobble(.Toggle("listenbrainz")))
+    p.tell_heard()
+    assert done(mut p) == "use 1"
+}
+
+test "logging in and tokens" {
+    let p = with_songs()
+    let _ = doing(mut p, .Scrobble(.Login("lastfm")))
+    p.scrobbler_said([.Open { url: "https://x", service: "lastfm" }])
+    assert p.scrobble.login == "lastfm" && done(mut p) == "login lastfm"
+    p.scrobbler_said([.Accounts { accounts: [fyonline.Account { service: "lastfm", user: "me", key: "k" }], waiting: 2 }])
+    assert p.scrobble.login == "" && p.scrobble.waiting == 2
+    let _ = doing(mut p, .Scrobble(.UseToken))
+    assert done(mut p) == "" && !p.message.is_empty()
+    let _ = doing(mut p, .Scrobble(.Token(" abc ")))
+    let _ = doing(mut p, .Scrobble(.Server("nonsense")))
+    let _ = doing(mut p, .Scrobble(.UseToken))
+    assert done(mut p) == ""
+    let _ = doing(mut p, .Scrobble(.Server("https://x.example")))
+    let _ = doing(mut p, .Scrobble(.UseToken))
+    assert done(mut p) == "check abc https://x.example"
+    let _ = doing(mut p, .Scrobble(.Logout("lastfm")))
+    assert done(mut p) == "use 0" && p.scrobble.accounts.is_empty()
+}
