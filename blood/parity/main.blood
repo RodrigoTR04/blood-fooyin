@@ -1,5 +1,6 @@
 /// `parity WHAT FILE`: runs each record of FILE (separated by 0x1e) through the port and prints the result.
-/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script` or `query`.
+/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script`, `query`, `lyrics` or `similar`, for which each record
+/// is two names with 0x1f between them.
 ///
 /// `parity eval SCRIPTS TRACKS` evaluates each script for each track, `parity search SEARCHES TRACKS` prints the tracks
 /// each search finds and `parity sort TRACKS SCRIPT` the order a script puts them in. TRACKS has a `name=value` line for
@@ -37,6 +38,27 @@ priv fn put_script(mut out: std.bytes.Bytes, s: fycore.script.Script) {
         out.push_str("\u{1c}")
     }
     for e in s.errors { out.push_str("E${e.position} ${e.value} ${e.message}\u{1c}") }
+}
+
+priv fn lyrics_text(text: str) -> str {
+    let l = fycore.lyrics.parse(text)
+    let kind: u64 = match l.kind {
+        .Plain => 0
+        .Lines => 1
+        .Words => 2
+    }
+    let out = "$kind ${l.offset_ms}|${std.text.join([l.title.clone(), l.artist.clone(), l.album.clone(), l.author.clone(), l.length.clone(), l.by.clone(), l.tool.clone(), l.version.clone()], "|")}\n"
+    for line in l.lines {
+        out.push("${line.at_ms}+${line.length_ms}")
+        for w in line.words { out.push("\u{1f}${w.at_ms}+${w.length_ms} ${w.text}") }
+        out.push("\n")
+    }
+    let moments: Vec<u64> = [0, 1000, 5000, 61000, 90000]
+    for at in moments {
+        let r = l.lines_at(at)
+        out.push("${r.0}-${r.1} ")
+    }
+    out
 }
 
 priv fn read_track(block: str) -> fycore.Track {
@@ -379,6 +401,11 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
             "scan-preserve" => put_tokens(mut out, record, .Preserve)
             "scan-layout" => put_tokens(mut out, record, .IgnoreLayout)
             "scan-all" => put_tokens(mut out, record, .IgnoreAll)
+            "lyrics" => out.push_str(lyrics_text(record))
+            "similar" => {
+                let names = record.split("\u{1f}")
+                if names.len() == 2 { out.push_str("${fycore.lyrics.similarity(names[0], names[1])}") }
+            }
             "script" => put_script(mut out, fycore.script.parse(record, .IgnoreLayout))
             _ => put_script(mut out, fycore.script.parse_query(record))
         }

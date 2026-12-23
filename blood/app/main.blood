@@ -98,6 +98,28 @@ priv fn show_artwork(
     }
 }
 
+/// Keeps the lyrics up to date with what's playing and the size of the window.
+priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.LyricsRequest>, found: std.sync.Channel<fylibrary.LyricsFound>, searches: std.sync.Channel<fylibrary.LyricsRequest>) needs { ui.WindowHost, std.sys.Clock } {
+    if p.next_lyrics() is .Some(request) { let _ = requests.send(request) }
+    let ready: Vec<fylibrary.LyricsFound> = []
+    let _ = found.drain(mut ready)
+    for f in ready {
+        p.lyrics_found(f)
+        r.invalidate(.Main)
+    }
+    if move std.mem.take(mut p.lyrics.to_search) is .Some(request) { let _ = searches.send(move request) }
+    if !(p.tab is .Lyrics) { return }
+    let Some(info) = r.window(.Main) else { return }
+    let texts = p.lyrics.unmeasured()
+    let widths: Vec<f32> = []
+    let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, LYRICS_SIZE, ui.FACE_SEMIBOLD, "")) } }
+    if widths.len() == texts.len() && !texts.is_empty() { p.lyrics.measure(widths) }
+    if p.lyrics.fit(p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) {
+        let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms())
+        r.invalidate(.Main)
+    }
+}
+
 /// The one thing about a window that any thread may do. In C, it holds on to the window, takes its lock and writes to a
 /// pipe, and it does nothing for a window that's closed.
 pub shareable extern service Waker { fn post(window: u64, kind: u64, mods: u64, a: i64, b: i64) -> u64 = "blood_ui_post_event"; }
@@ -125,6 +147,9 @@ priv fn show(
     measuring: std.sync.Channel<fylibrary.GainRequest>,
     measured: std.sync.Channel<fylibrary.GainFound>,
     stop: Atomic<bool>,
+    lyrics: std.sync.Channel<fylibrary.LyricsRequest>,
+    lyrics_found: std.sync.Channel<fylibrary.LyricsFound>,
+    searches: std.sync.Channel<fylibrary.LyricsRequest>,
     states: std.sync.Channel<fydesktop.State>,
     shared: fydesktop.Shared,
     asks: std.sync.Channel<fydesktop.Ask>,
@@ -187,6 +212,7 @@ priv fn show(
         shared.jumps.store(p.jumps, .Release)
         if move p.news() is .Some(news) { let _ = states.send(move news) }
         show_artwork(mut r, mut p, mut kept, requests, covers)
+        show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
     }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
     if move p.take_edits(true) is .Some(job) { let _ = jobs.send(move job) }
@@ -206,6 +232,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         fyaudio.Ebur,
         fydesktop.Dbus,
         Waker,
+        http.DnsLookup,
+        http.Client.Live,
     } {
         let db = database_path()?
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
@@ -216,6 +244,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let measuring = std.sync.Channel.new<fylibrary.GainRequest>(0)
         let measured = std.sync.Channel.new<fylibrary.GainFound>(0)
         let stop = Atomic.new<bool>(false)
+        let lyrics = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
+        let lyrics_found = std.sync.Channel.new<fylibrary.LyricsFound>(0)
+        let searches = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
+        let searching = Atomic.new<bool>(false)
         let states = std.sync.Channel.new<fydesktop.State>(0)
         let asks = std.sync.Channel.new<fydesktop.Ask>(0)
         let shared = fydesktop.Shared.new()
@@ -232,13 +264,17 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let library = fork { fylibrary.run(db, jobs, found) }
             let artwork = fork { fylibrary.run_covers(requests, covers) }
             let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
+            let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
+            let online = fork { search_lyrics(searches, lyrics_found, searching) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, states, shared, orders, window, std.sys.Env.var("HOME") ?? "")
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "")
             let _ = commands.send(.Quit)
             jobs.close()
             requests.close()
             measuring.close()
+            lyrics.close()
+            searches.close()
             states.close()
             stop.store(true, .Relaxed)
             engine.join_ok()
@@ -248,6 +284,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             desktop.join_ok()
             asks.close()
             messenger.join_ok()
+            nearby.join_ok()
+            // Everything's been saved, so there's no reason to wait for a site that doesn't answer.
+            if searching.load(.Acquire) { std.sys.Process.exit(0) }
+            online.join_ok()
         }
         std.sync.Channel.release(move commands)
         std.sync.Channel.release(move jobs)
@@ -256,6 +296,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move covers)
         std.sync.Channel.release(move measuring)
         std.sync.Channel.release(move measured)
+        std.sync.Channel.release(move lyrics)
+        std.sync.Channel.release(move lyrics_found)
+        std.sync.Channel.release(move searches)
         std.sync.Channel.release(move states)
         std.sync.Channel.release(move asks)
         std.sync.Channel.release(move orders)

@@ -10,6 +10,7 @@ pub const LIBRARY: u64 = 0
 pub enum Tab {
     List { id: u64 }
     Queue
+    Lyrics
     Statistics
 }
 
@@ -72,6 +73,8 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    /// Something on the page for lyrics.
+    Lyrics(LyricsMsg)
     /// Shows or hides the artwork panel.
     ToggleArtwork
     ShowCover(fyaudio.Cover)
@@ -201,6 +204,8 @@ pub struct Player {
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
+    /// The lyrics of what's playing.
+    pub lyrics: LyricsPage
     /// Whether a picture has been asked for and isn't here yet.
     pub loading_art: bool = false
     /// What the desktop was last told, in short, and how often the position has jumped.
@@ -234,6 +239,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
     Player {
         lists: [library]
         view: rows_view(0, 0.0)
+        lyrics: LyricsPage { view: rows_view(0, 0.0) }
         random: fycore.playlist.Random { state: seed }
         columns: parse_columns(DEFAULT_COLUMNS).unwrap_or([])
         sort: fycore.script.parse(DEFAULT_SORT, .IgnoreLayout)
@@ -242,7 +248,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
 
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
-    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else { "Queue" }
+    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else { "Queue" }
     fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
 }
 
@@ -265,7 +271,10 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 }
 
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
-pub fn Player.pace(p: Player) -> i64 { if p.state == fyaudio.PLAYING || p.scanning || p.loading_art || p.gain_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 } }
+pub fn Player.pace(p: Player) -> i64 {
+    if (p.tab is .Lyrics) && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
+    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.scanning || p.loading_art || p.gain_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
+}
 
 /// Fits the list to `height` points, keeping its place.
 pub fn Player.resize_list(mut p: Player, height: f32) {
@@ -285,7 +294,7 @@ priv fn tab_list(p: Player) -> Option<u64> { if p.tab is .List { id } { p.list_a
 
 /// The tracks and ids in the current tab.
 priv fn row_count(p: Player) -> u64 {
-    if p.tab is .Statistics { return 0 }
+    if p.tab is .Statistics || p.tab is .Lyrics { return 0 }
     if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() }
 }
 
@@ -332,7 +341,7 @@ priv fn place_at(p: Player, at: u64) -> Option<Place> {
     match p.tab {
         .List { id: list } => .Some(.Entry { list, entry: id })
         .Queue => .Some(.Queued { item: id })
-        .Statistics => .None
+        .Lyrics | .Statistics => .None
     }
 }
 
@@ -717,8 +726,9 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if p.page.types == p.left_types { p.page.types = types.clone() }
                 p.left_types = types.clone()
             }
-            .Settings { columns, sort, artwork, ratings, watching, gain } => {
+            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics } => {
                 p.gain = fycore.read_gain_settings(gain)
+                p.lyrics.auto = lyrics == "online"
                 p.watching = watching != "off"
                 p.ratings_in_files = ratings == "on"
                 p.artwork = artwork != "hidden"
@@ -756,6 +766,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.message = message.clone()
                 // There may be a file for the picture now.
                 p.art_version += 1
+            }
+            .SavedLyrics { message } => {
+                p.message = message.clone()
+                p.lyrics.version += 1
             }
             .Note { message } => { p.message = message.clone() }
             .Finished { .. } => { p.scanning = false }
@@ -832,7 +846,7 @@ priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
 }
 
 /// Whether the current tab's tracks can be taken out and moved. The library orders itself.
-pub fn Player.can_edit(p: Player) -> bool { p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) }
+pub fn Player.can_edit(p: Player) -> bool { p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics) }
 
 /// What's shown on the button for repeating.
 pub fn repeat_name(m: fycore.playlist.Mode) -> str {
@@ -903,6 +917,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     match msg {
         .Tick => {
             p.update_gains(mut out)
+            if p.tab is .Lyrics { let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
             if p.outdated && (p.tab is .Statistics) {
                 p.outdated = false
                 jobs.push(.Report { days: p.days })
@@ -964,6 +979,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Gain(m) => {
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }
+        .Lyrics(m) => p.update_lyrics(m, mut jobs)
         .ToggleArtwork => {
             p.artwork = !p.artwork
             p.enlarged = false
@@ -1143,7 +1159,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if !path.is_empty() && (p.tab is .Statistics) {
                 p.entry = ""
                 jobs.push(.ExportHistory { path })
-            } else if !path.is_empty() {
+            } else if !path.is_empty() && !(p.tab is .Lyrics) {
                 let tracks = [p.row_track(row) for row in 0..row_count(p)]
                 p.entry = ""
                 jobs.push(.Export { path, tracks })

@@ -132,8 +132,8 @@ pub fn Player.status(p: Player) -> str {
     for row in p.shown { total += p.row_track(row).duration_ms }
     let count = p.shown.len()
     let tracks = "${if count == 1 { "1 track" } else { "$count tracks" }}, ${fycore.format_duration(total)}"
-    if p.scanning { return if p.tab is .Statistics { "Looking for more music…" } else { "$tracks, looking for more…" } }
-    let here = if p.tab is .Statistics { "" } else { "   ·   $tracks" }
+    if p.scanning { return if p.tab is .Statistics || p.tab is .Lyrics { "Looking for more music…" } else { "$tracks, looking for more…" } }
+    let here = if p.tab is .Statistics || p.tab is .Lyrics { "" } else { "   ·   $tracks" }
     let .Some(play) = p.playing else { return if here.is_empty() { "" } else { tracks } }
     let t = play.track
     let who = if t.artists.is_empty() { t.display_title() } else { "${t.artist()} – ${t.display_title()}" }
@@ -151,6 +151,8 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
         v.space()
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         ui.kit.button(mut v, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Dark, .Show(.Queue))
+        let lyrics: ui.kit.ButtonKind = if p.tab is .Lyrics { .Primary } else { .Secondary }
+        ui.kit.button(mut v, "lyrics-tab", "Lyrics", ui.kit.ButtonStyle { kind: lyrics, size: .Sm }, .Dark, .Show(.Lyrics))
         let statistics: ui.kit.ButtonKind = if p.tab is .Statistics { .Primary } else { .Secondary }
         ui.kit.button(mut v, "statistics", "Statistics", ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Dark, .Show(.Statistics))
         let artwork: ui.kit.ButtonKind = if p.artwork { .Primary } else { .Secondary }
@@ -202,7 +204,7 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         let label = if history { "Path of a listening history or Namida backup" } else if list { "Path, new name or columns" } else { "Path, columns or order" }
         v.field("entry", label, p.entry, field) { move text => Msg.Entry(text) }
         ui.kit.button(mut v, "open", "Open", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .OpenEntry)
-        ui.kit.button(mut v, "export", "Save as", style, .Dark, .ExportEntry)
+        if !(p.tab is .Lyrics) { ui.kit.button(mut v, "export", "Save as", style, .Dark, .ExportEntry) }
         if history { return }
         ui.kit.button(mut v, "columns", "Columns", style, .Dark, .SetColumns)
         if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
@@ -283,6 +285,20 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         }
         if p.editor is .Some(e) {
             draw_editor(e, mut v, width, field)
+            draw_bottom(p, mut v, width)
+            return
+        }
+        if p.tab is .Lyrics {
+            draw_lyrics_head(p, mut v, width)
+            if p.enlarged {
+                let height = v.height()
+                draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
+            } else {
+                v.row("lyrics-content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
+                    draw_lyrics(p, mut v, p.list_width(width))
+                    if p.has_panel(width) { draw_panel(p, mut v, field) }
+                }
+            }
             draw_bottom(p, mut v, width)
             return
         }

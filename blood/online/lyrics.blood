@@ -1,0 +1,116 @@
+/// Looks for lyrics on the sites that have them.
+namespace fyonline
+
+/// What a site is asked for.
+pub struct Song {
+    pub title: str
+    pub artist: str
+    pub album: str
+    pub seconds: u64
+}
+
+/// Lyrics that were found, and what the site says they belong to.
+pub struct Found {
+    /// The name of the site, or empty if there are none.
+    pub source: str = ""
+    pub text: str = ""
+    priv title: str = ""
+    priv artist: str = ""
+    priv album: str = ""
+    /// The sites that couldn't be asked.
+    pub failed: Vec<str> = []
+}
+
+/// How alike names must be, out of 100, for lyrics to be taken as those of the same song.
+priv const ALIKE: u64 = 75
+
+/// Says who's asking, as the C++ version does.
+priv const AGENT: str = "fooyin/0.15.1 (https://www.fooyin.org)"
+
+@derive(std.Json)
+priv struct LrcLibReply {
+    trackName: Option<str> = .None
+    artistName: Option<str> = .None
+    albumName: Option<str> = .None
+    syncedLyrics: Option<str> = .None
+    plainLyrics: Option<str> = .None
+}
+
+@derive(std.Json)
+priv struct OvhReply {
+    lyrics: Option<str> = .None
+}
+
+priv enum Answer {
+    Text { body: str }
+    /// It has nothing like that.
+    Nothing
+    /// It can't be reached, or something's wrong with it.
+    Failed
+}
+
+priv fn encoded(s: str) -> str {
+    let out = ""
+    std.enc.push_percent(mut out, s, .Component)
+    out
+}
+
+priv fn ask(url: str) -> Answer needs { http.Client } {
+    let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 15_000, total_ms: 20_000, idle_ms: 15_000 }
+    let options = http.RequestOptions { headers: [("User-Agent", AGENT)], timeout: .Some(timeout), max_response_bytes: .Some(2_000_000) }
+    let Some(reply) = (try http.Client.get(url, options)).ok() else { return .Failed }
+    // Being asked to slow down isn't a no.
+    if reply.status == 429 || reply.status >= 500 { return .Failed }
+    if reply.status != 200 { return .Nothing }
+    let Some(body) = (try reply.text()).ok() else { return .Failed }
+    .Text { body }
+}
+
+priv fn read_lrclib(body: str) -> Found {
+    let Some(r) = (try std.json.decode<LrcLibReply>(body)).ok() else { return Found {} }
+    let text = r.syncedLyrics.clone() ?? ""
+    if text.is_empty() { text = r.plainLyrics.clone() ?? "" }
+    Found { source: "LRCLIB", text, title: r.trackName.clone() ?? "", artist: r.artistName.clone() ?? "", album: r.albumName.clone() ?? "" }
+}
+
+/// Some of its lyrics start with a line in French that says which song they're of.
+priv fn read_ovh(body: str) -> Found {
+    let Some(r) = (try std.json.decode<OvhReply>(body)).ok() else { return Found {} }
+    let text = (r.lyrics.clone() ?? "").replace("\r\n", "\n")
+    if text.starts_with("Paroles de la chanson ") {
+        let end = (try text.find("\n")).ok() ?? text.len()
+        if end < text.len() && text[0..end].contains(" par ") { text = text[end + 1..].clone() }
+    }
+    Found { source: "lyrics.ovh", text: fycore.text.trimmed(text) }
+}
+
+/// Whether lyrics seem to be those of `song`. A name that isn't known fits anything.
+priv fn is_of(f: Found, song: Song) -> bool { are_alike(song.title, f.title) && are_alike(song.artist, f.artist) && are_alike(song.album, f.album) }
+
+priv fn are_alike(a: str, b: str) -> bool { a.is_empty() || b.is_empty() || fycore.lyrics.similarity(a, b) >= ALIKE }
+
+/// Asks each site for the lyrics of `song` until one has them.
+pub fn find_lyrics(song: Song) -> Found needs { http.Client } {
+    let failed: Vec<str> = []
+    if song.title.is_empty() { return Found {} }
+    let query = "track_name=${encoded(song.title)}&artist_name=${encoded(song.artist)}&album_name=${encoded(song.album)}&duration=${song.seconds}"
+    match ask("https://lrclib.net/api/get?$query") {
+        .Text { body } => {
+            let f = read_lrclib(body)
+            if !f.text.is_empty() && is_of(f, song) { return f }
+        }
+        .Nothing => {}
+        .Failed => failed.push("LRCLIB")
+    }
+    if !song.artist.is_empty() {
+        match ask("https://api.lyrics.ovh/v1/${encoded(song.artist)}/${encoded(song.title)}") {
+            .Text { body } => {
+                let f = read_ovh(body)
+                if !f.text.is_empty() { return f }
+            }
+            .Nothing => {}
+            .Failed => failed.push("lyrics.ovh")
+        }
+    }
+    Found { failed }
+}

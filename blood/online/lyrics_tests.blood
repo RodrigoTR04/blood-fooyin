@@ -1,0 +1,43 @@
+namespace fyonline
+
+priv fn song() -> Song { Song { title: "Back & Forth", artist: "AC/DC", album: "Été", seconds: 215 } }
+
+/// What's found when LRCLIB and then lyrics.ovh answer like this, and what they were asked.
+priv fn asking(lrclib: (u16, str), ovh: (u16, str)) -> (Found, Vec<str>) {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/api/get" }, lrclib.0, lrclib.1)
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/v1/" }, ovh.0, ovh.1)
+        let f = find_lyrics(song())
+        (f, [r.url.clone() for r in http.ClientStubCtrl.requests()])
+    }
+}
+
+test "times are better than none" {
+    let r = asking((200, "{\"id\": 1, \"trackName\": \"back & forth\", \"artistName\": \"AC/DC\", \"albumName\": null, \"duration\": 215.5, \"plainLyrics\": \"Hey\", \"syncedLyrics\": \"[00:01.00] Hey\"}"), (404, ""))
+    assert r.0.source == "LRCLIB"
+    assert r.0.text == "[00:01.00] Hey"
+    assert r.1 == ["https://lrclib.net/api/get?track_name=Back%20%26%20Forth&artist_name=AC%2FDC&album_name=%C3%89t%C3%A9&duration=215"]
+}
+
+test "plain lyrics do too" {
+    assert asking((200, "{\"plainLyrics\": \"Hey\", \"syncedLyrics\": null}"), (404, "")).0.text == "Hey"
+}
+
+test "another song's lyrics aren't taken" {
+    let r = asking((200, "{\"trackName\": \"Something Else\", \"plainLyrics\": \"Hey\"}"), (404, "{\"error\": \"No lyrics found\"}"))
+    assert r.0.source.is_empty() && r.0.failed.is_empty()
+}
+
+test "the second site is asked if the first has nothing" {
+    let r = asking((404, "{\"code\": 404}"), (200, "{\"lyrics\": \"Paroles de la chanson Back par AC/DC\\r\\nHey\\r\\nyou\\n\\n\"}"))
+    assert r.0.source == "lyrics.ovh"
+    assert r.0.text == "Hey\nyou"
+    assert r.1[1] == "https://api.lyrics.ovh/v1/AC%2FDC/Back%20%26%20Forth"
+}
+
+test "a site that's down is told apart from one with nothing" {
+    let r = asking((503, ""), (404, ""))
+    assert r.0.source.is_empty()
+    assert r.0.failed == ["LRCLIB"]
+    assert asking((200, "<html>"), (429, "")).0.failed == ["lyrics.ovh"]
+}

@@ -22,6 +22,7 @@ The plan is a small working player first, then the remaining features and plugin
 | ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. True peaks, the gain in the header of Opus files, FFmpeg's scanner and a script of one's own for telling albums apart aren't ported |
 | Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Raising the window, full screen and the settings for it aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
+| Lyrics (`core/lyrics.blood`, `library/lyrics.blood`, `online/`, `app/lyrics.blood`) | A tab that follows the playing track by line or word, with clicking to seek, from LRC files, tags, LRCLIB and lyrics.ovh. They can be saved in a file or in tags. Editing lyrics, the search dialog, saving by itself, NetEase, QQ, Kugou, DarkLyrics, `%lyrics_line%` in scripts and the settings for looks, places and sources aren't ported |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
@@ -96,6 +97,15 @@ interface" below for why.
   player looks again every ten seconds, so they're brought up to date when the drive is back.
 - With nothing playing, the artwork of the selected track is shown. The C++ version keeps the last one that played.
 
+- Lyrics are only looked for online when the button is pressed, or for every track without any if "By itself" is on. It's
+  off at first, as in the C++ version. What isn't found is remembered until the player closes, not for good.
+- The button always looks online. The C++ version doesn't if there are lyrics in a file or in tags already.
+- Saving lyrics asks before it replaces others. The C++ version replaces them.
+- Lyrics files are read as UTF-8, UTF-16 with a byte order mark, or else Windows-1252. The C++ version guesses other
+  encodings too, such as those of older Chinese files.
+- Times in lyrics can only have the digits 0 to 9. Names with a `İ` are compared whole when checking lyrics from online,
+  where the C++ version cuts them short.
+
 ## Moving a listening history over
 
 The port can't read the C++ version's database. Export the listening history there, then open the file here: type its
@@ -107,7 +117,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
-imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, and
+imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.

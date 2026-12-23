@@ -1,0 +1,95 @@
+/// Finds the lyrics that go with a track: in files next to it, and in its tags.
+namespace fylibrary
+
+/// Where lyrics are looked for, as a script. A `*` stands for anything in a name.
+priv const LYRICS_PLACE: str = "%path%/%filename%.lrc"
+priv const LYRICS_TAGS: [str; 4] = ["LYRICS", "SYNCEDLYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS"]
+/// Longer files than this aren't lyrics.
+priv const MAX_LYRICS_BYTES: u64 = 4_000_000
+
+pub enum LyricsPlace {
+    File { path: str }
+    Tag { name: str }
+    /// The name of a site.
+    Online { site: str }
+}
+
+/// Lyrics that go with a track.
+pub struct TrackLyrics {
+    pub place: LyricsPlace
+    /// As they were written.
+    pub text: str
+    pub lyrics: fycore.lyrics.Lyrics
+}
+
+/// Reads `text` from `place`, and adds it unless there's the same already.
+priv fn add_lyrics(mut out: Vec<TrackLyrics>, place: LyricsPlace, text: str) {
+    if fycore.text.trimmed(text).is_empty() { return }
+    let lyrics = fycore.lyrics.parse(text)
+    for o in out { if o.lyrics.same(lyrics) { return } }
+    out.push(TrackLyrics { place: place.clone(), text: text.clone(), lyrics })
+}
+
+priv fn add_from_tags(mut out: Vec<TrackLyrics>, t: fycore.Track) {
+    for name in LYRICS_TAGS {
+        let values = t.extra_tag(name)
+        if !values.is_empty() { add_lyrics(mut out, .Tag { name: name.clone() }, values[0]) }
+    }
+}
+
+/// The lyrics in files next to a track and then those in its tags.
+pub fn lyrics_nearby(t: fycore.Track) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let out: Vec<TrackLyrics> = []
+    for path in files_like(fycore.script.parse(LYRICS_PLACE, .IgnoreLayout).evaluate(t, fycore.script.Context {})) {
+        let Some(st) = (try stat_file(path)).ok() else { continue }
+        if st.len > MAX_LYRICS_BYTES { continue }
+        let text = decode_text((try std.sys.Fs.read(path)).ok() ?? [])
+        add_lyrics(mut out, .File { path: path.clone() }, text.replace("\r\n", "\n").replace("\r", "\n"))
+    }
+    let before = out.len()
+    add_from_tags(mut out, t)
+    if out.len() > before { return out }
+    // The file can have been given lyrics since the library read it.
+    if (try stat_file(t.path)).ok() is .Some(st) {
+        if st.modified.ns / 1_000_000 != t.modified.ms { add_from_tags(mut out, fyaudio.read_tags(t.path)) }
+    }
+    out
+}
+
+pub struct LyricsRequest {
+    /// What `LyricsFound` is told apart by.
+    pub key: str
+    pub track: fycore.Track
+}
+
+pub struct LyricsFound {
+    pub key: str
+    pub found: Vec<TrackLyrics> = []
+    /// Whether they were looked for online, and the sites that couldn't be asked.
+    pub online: bool = false
+    pub failed: Vec<str> = []
+}
+
+/// Finds the lyrics for each of `requests` until that closes. When there are several, only the last one matters.
+pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<LyricsRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1]
+        let _ = found.send(LyricsFound { key: r.key.clone(), found: lyrics_nearby(r.track) })
+    }
+}
+
+/// The file that a track's lyrics are saved in.
+pub fn lyrics_path(t: fycore.Track) -> str { std.path.join(folder_of(t.path), "${t.base_name()}.lrc") }
+
+priv fn save_lyrics(t: fycore.Track, text: str, replace: bool, found: std.sync.Channel<Found>) needs { std.sys.Fs } {
+    let path = lyrics_path(t)
+    if !replace && (try std.sys.Fs.exists(path)).ok() == .Some(true) {
+        let _ = found.send(.Note { message: "There's a $path already, so it stays as it is" })
+        return
+    }
+    let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
+    let _ = found.send(if saved { Found.SavedLyrics { message: "Saved $path" } } else { Found.Note { message: "Can't write $path" } })
+}
