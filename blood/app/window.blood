@@ -4,7 +4,7 @@ namespace fooyin
 /// The space around the window's contents.
 priv const MARGIN: f32 = 10.0
 /// Everything above and below the list.
-priv const CHROME_HEIGHT: f32 = 224.0
+priv const CHROME_HEIGHT: f32 = 232.0
 /// The row for files and playlists, when it's open.
 priv const TOOLS_HEIGHT: f32 = 36.0
 
@@ -132,12 +132,13 @@ pub fn Player.status(p: Player) -> str {
     for row in p.shown { total += p.row_track(row).duration_ms }
     let count = p.shown.len()
     let tracks = "${if count == 1 { "1 track" } else { "$count tracks" }}, ${fycore.format_duration(total)}"
-    if p.scanning { return "$tracks, looking for more…" }
-    let .Some(play) = p.playing else { return tracks }
+    if p.scanning { return if p.tab is .Statistics { "Looking for more music…" } else { "$tracks, looking for more…" } }
+    let here = if p.tab is .Statistics { "" } else { "   ·   $tracks" }
+    let .Some(play) = p.playing else { return if here.is_empty() { "" } else { tracks } }
     let t = play.track
     let who = if t.artists.is_empty() { t.display_title() } else { "${t.artist()} – ${t.display_title()}" }
     let format = if t.sample_rate == 0 { "" } else { "   ·   ${t.sample_rate} Hz, ${t.bitrate} kbps" }
-    "$who$format   ·   $tracks"
+    "$who$format$here"
 }
 
 priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
@@ -150,8 +151,25 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
         v.space()
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         ui.kit.button(mut v, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Dark, .Show(.Queue))
+        let statistics: ui.kit.ButtonKind = if p.tab is .Statistics { .Primary } else { .Secondary }
+        ui.kit.button(mut v, "statistics", "Statistics", ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Dark, .Show(.Statistics))
         let tools: ui.kit.ButtonKind = if p.tools { .Primary } else { .Secondary }
         ui.kit.button(mut v, "tools", "Files", ui.kit.ButtonStyle { kind: tools, size: .Sm }, .Dark, .ToggleTools)
+    }
+}
+
+/// The rating of the selected tracks, or else of the one that's playing.
+priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
+    let tracks = p.rated_tracks()
+    let half_stars = if tracks.is_empty() { 0 } else { tracks[0].stats.half_stars() }
+    let loved = if tracks.is_empty() { false } else { tracks[0].stats.loved }
+    let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: tracks.is_empty() }
+    v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
+        for n in 1..6 {
+            let star = if half_stars >= n * 2 { "★" } else if half_stars == n * 2 - 1 { "½" } else { "☆" }
+            ui.kit.button(mut v, "star-$n", star, style, .Dark, .Star(n))
+        }
+        ui.kit.button(mut v, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .Dark, .ToggleLove)
     }
 }
 
@@ -176,10 +194,12 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let style = ui.kit.ButtonStyle { size: .Sm }
     let list = p.can_edit() && !(p.tab is .Queue)
     v.row("tools-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        let label = if list { "Path, new name or columns" } else { "Path, columns or order" }
+        let history = p.tab is .Statistics
+        let label = if history { "Path of a listening history or Namida backup" } else if list { "Path, new name or columns" } else { "Path, columns or order" }
         v.field("entry", label, p.entry, field) { move text => Msg.Entry(text) }
         ui.kit.button(mut v, "open", "Open", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .OpenEntry)
         ui.kit.button(mut v, "export", "Save as", style, .Dark, .ExportEntry)
+        if history { return }
         ui.kit.button(mut v, "columns", "Columns", style, .Dark, .SetColumns)
         if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
         if list {
@@ -201,6 +221,15 @@ priv fn field_spec(mut v: ui.View<Msg>) -> ui.FieldSpec {
     ui.FieldSpec { h: .Fixed { pt: 28.0 }, style }
 }
 
+priv fn draw_bottom(p: Player, mut v: ui.View<Msg>, width: f32) {
+    v.row("bottom", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let style = v.style(ui.Style { color: .Some(ui.Theme.dark().muted), clip_children: true })
+        v.text_box("status", p.status(), .Fixed { pt: std.num.max(width - 270.0, 80.0) }, .Hug, style)
+        v.space()
+        draw_rating(p, mut v)
+    }
+}
+
 pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let width = v.width() - MARGIN * 2.0
     let theme = ui.Theme.dark()
@@ -214,6 +243,8 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     v.key(.Down, ui.Mods { cmd: true }, .ShiftSelected { down: true })
     v.key(.Char { ch: 'e' }, ui.Mods { cmd: true }, .Enqueue)
     v.key(.Delete, ui.Mods { cmd: true }, .RemoveSelected)
+    v.key(.Char { ch: 'l' }, ui.Mods { cmd: true }, .ToggleLove)
+    for n in 0..6 { v.key(.Char { ch: '0' + n.to_u32() }, ui.Mods { cmd: true }, .Rate(n * 2)) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
         draw_controls(p, mut v, width)
@@ -222,6 +253,11 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         // An empty library needs a folder, so the row for that is always there.
         let empty = p.lists[0].entries.is_empty() && !p.scanning
         if p.tools || empty { draw_tools(p, mut v, field) }
+        if p.tab is .Statistics {
+            draw_statistics(p, mut v, width)
+            draw_bottom(p, mut v, width)
+            return
+        }
         v.row("search-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
             v.field("search", "Search", p.search, field) { move text => Msg.Search(text) }
             draw_actions(p, mut v)
@@ -240,6 +276,6 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             draw_header(p, mut v, width)
             draw_rows(p, mut v, width)
         }
-        v.text("status", p.status(), v.style(ui.Style { color: .Some(theme.muted) }))
+        draw_bottom(p, mut v, width)
     }
 }

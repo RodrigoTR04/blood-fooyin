@@ -109,6 +109,98 @@ priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.
     out
 }
 
+priv fn track_text(t: fycore.history.RankedTrack, at: i64) -> str { "${t.hash}|${t.title}|${t.artist}|${t.album}|${t.count}|$at|${t.days}" }
+priv fn numbers(name: str, list: Vec<u64>) -> str { "$name ${std.text.join(["$n" for n in list], " ")}\n" }
+priv fn rank_text(name: str, list: Vec<fycore.history.Rank>) -> str { "$name ${std.text.join(["${r.name}:${r.count}" for r in list], ";")}\n" }
+priv fn category_text(name: str, c: fycore.history.Category) -> str { "${rank_text(name, c.top)}$name ${c.other} ${c.unique}\n" }
+
+priv fn report_text(r: fycore.history.Report) -> str {
+    let out = "days ${r.first_day} ${r.last_day} total ${r.total} active ${r.active_days} tracks ${r.tracks} library ${r.library_tracks} seconds ${r.seconds}\n"
+    out.push(numbers("perday", r.per_day))
+    out.push(numbers("hours", r.hours))
+    out.push(numbers("weekdays", r.weekdays))
+    out.push(numbers("months", r.months))
+    out.push(numbers("weekhours", r.week_hours))
+    out.push(numbers("bitrates", r.bitrates))
+    out.push(category_text("genres", r.genres))
+    out.push(category_text("artists", r.artists))
+    out.push(category_text("albumartists", r.album_artists))
+    out.push(category_text("composers", r.composers))
+    out.push(category_text("albums", r.albums))
+    for t in r.top_tracks { out.push("top ${track_text(t, 0)}\n") }
+    for t in r.new_tracks_top { out.push("new ${track_text(t, t.at)}\n") }
+    for t in r.obsessions { out.push("obsession ${track_text(t, t.at)}\n") }
+    for t in r.rediscoveries { out.push("again ${track_text(t, 0)}\n") }
+    if r.oldest_favourite is .Some(t) { out.push("favourite ${track_text(t, t.at)}\n") }
+    if r.longest_track_streak is .Some(t) { out.push("streak ${track_text(t, t.at)}\n") }
+    out.push("newtracks ${r.new_tracks} newartists ${r.new_artists}\n")
+    out.push(rank_text("newartists", r.new_artists_top))
+    out.push(rank_text("decades", r.decades))
+    if r.longest_session is .Some(s) { out.push("session ${s.start} ${s.end} ${s.listens}\n") }
+    out.push("streaks ${r.longest_streak} ${r.longest_streak_end} ${r.current_streak} peak ${r.peak_day} ${r.peak_listens}\n")
+    out.push("repeats ${r.repeats} once ${r.played_once} heavy ${r.heavy_rotation} lossless ${r.lossless} lossy ${r.lossy} minutes ${r.first_minute} ${r.last_minute}\n")
+    for a in r.completed { out.push("completed ${a.name}|${a.tracks}|${a.listens}\n") }
+    out
+}
+
+priv fn merge_text(what: str, d: fycore.history.Imported) -> str {
+    "$what added ${d.added.len()} duplicates ${d.duplicates} unmatched ${d.unmatched} invalid ${d.invalid} devices ${std.text.join(d.devices, ";")} missing ${std.text.join(d.missing, ";")}\n"
+}
+
+/// Imports each of `files` in turn, then writes everything.
+priv fn merge(tracks: Vec<fycore.Track>, files: Vec<str>) -> str needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let l = fycore.history.Ledger { device: "dev-1", name: "Here" }
+    let now = fycore.date.now_ms()
+    let out: str = ""
+    for n in 0..files.len() {
+        let data = std.sys.Fs.read(files[n])?
+        try {
+            let done = if fycore.history.is_phone_file(data) {
+                l.import_phone(fycore.history.read_phone(data, now)?, tracks, "Phone", "phone-$n", now)
+            } else {
+                l.import_export(fycore.history.read_export(std.text.from_utf8_lossy(data), now)?, now)
+            }
+            out.push(merge_text("$n", done))
+            for item in done.added { l.listens.push(item.clone()) }
+            l.listens.sort_by { a, b => a.at.cmp(b.at) }
+        } catch { _ => out.push("$n refused\n") }
+    }
+    try { out.push(fycore.history.write_export(l.export(0)?)) } catch { e => out.push(e.why) }
+    "$out\n"
+}
+
+/// `parity hash|match|rewrite|stats|merge …` does what `cpp/history.cpp` says.
+priv fn history(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if args[0] == "hash" { return std.text.join(["${t.hash()}\n" for t in read_tracks(args[1])?], "") }
+    if args[0] == "match" {
+        let m = fycore.history.Matcher.new(read_tracks(args[1])?)
+        let out: str = ""
+        for path in std.sys.Fs.read_text(args[2])?.split("\n") {
+            if path.is_empty() { continue }
+            out.push(if m.find(path) is .Some(at) { "$at\n" } else { "-1\n" })
+        }
+        return out
+    }
+    if args[0] == "merge" { return merge(read_tracks(args[2])?, [args[i].clone() for i in 3..args.len()])? }
+    let text = std.sys.Fs.read_text(args[1])?
+    let read = (try fycore.history.read_export(text, fycore.date.now_ms())).ok()
+    let Some(e) = read else { return "bad file\n" }
+    if args[0] == "rewrite" { return "${e.invalid} ${fycore.history.write_export(e)}\n" }
+    let shelf = fycore.history.Shelf {}
+    for l in e.listens {
+        if l.hash.byte(l.hash.len() - 1) % 2 == 0 { continue }
+        let _ = shelf.tracks.insert(l.hash.clone())
+        let key = fycore.history.album_key(l.album, l.album_artists)
+        if key.is_empty() { continue }
+        let tracks = shelf.albums.remove(key) ?? Set.new()
+        let _ = tracks.insert(l.hash.clone())
+        shelf.albums.insert(key, tracks)
+    }
+    let first = fycore.number.to_long(args[2]) ?? 0
+    let last = fycore.number.to_long(args[3]) ?? 0
+    report_text(fycore.history.report(fycore.history.History.of(e.listens, first, last), first, last, shelf))
+}
+
 priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, std.Unsafe, std.sys.Stdio } fails { std.sys.IoError } {
     let .Some(d) = move fyaudio.Decoder.open(path) else { return 1 }
     defer fyaudio.Decoder.close(move d)
@@ -133,6 +225,10 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         return 2
     }
     if args[0] == "decode" { return provide { fyaudio.Ffmpeg, std.Unsafe } { decode(args[1], if args.len() > 2 { fycore.leading_number(args[2]) } else { 0 })? } }
+    if args[0] == "hash" || args[0] == "match" || args[0] == "rewrite" || args[0] == "stats" || args[0] == "merge" {
+        std.sys.Stdio.write_out(history(args)?)?
+        return 0
+    }
     if args.len() > 2 {
         std.sys.Stdio.write_out(evaluate(args)?)?
         return 0

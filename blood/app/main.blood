@@ -15,8 +15,9 @@ priv fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys
     "$dir/library.db"
 }
 
-priv fn hear(st: fyaudio.Status) -> Heard {
+priv fn hear(st: fyaudio.Status) -> Heard needs { std.sys.Clock } {
     Heard {
+        at: fycore.date.now_ms()
         state: st.state.load(.Acquire)
         serial: st.serial.load(.Acquire)
         position_ms: st.position_ms.load(.Acquire)
@@ -33,6 +34,7 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     match move job {
         .Open { path } => .Open { path: full_path(path, home) }
         .Export { path, tracks } => .Export { path: full_path(path, home), tracks }
+        .ExportHistory { path } => .ExportHistory { path: full_path(path, home) }
         other => other
     }
 }
@@ -63,7 +65,7 @@ priv fn show(
                 let events: Vec<fylibrary.Found> = []
                 let _ = found.drain(mut events)
                 p.library(move events, mut out)
-                p.heard(hear(st), mut out)
+                p.heard(hear(st), mut out, mut work)
                 // Saves about once a second at most, so moving many tracks doesn't write each step.
                 ticks += 1
                 if ticks % 10 == 1 { p.now = fylibrary.moment(fycore.date.now_ms()).text }

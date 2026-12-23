@@ -12,11 +12,14 @@ The plan is a small working player first, then the remaining features and plugin
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
 | Tags (`audio/tags.blood`) | Reads the common ones. Writing isn't ported |
 | Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
-| Window (`app/`) | Tabs for the library, playlists and queue, columns and sorting by script, searches, transport, play modes, seek bar and volume |
+| Window (`app/`) | Tabs for the library, playlists, queue and statistics, columns and sorting by script, searches, transport, play modes, seek bar and volume |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U and PLS files. CUE sheets, autoplaylists and locking aren't ported |
 | Queue (`core/playlist/queue.blood`) | Works as "playlist with overrides". Using the queue as the playback source isn't ported |
-| Ratings, play history, statistics, artwork | Not started |
+| Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags. Reading the ones in ID3 `POPM` and ASF tags, reading play counts from tags, and writing either to files aren't ported |
+| Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
+| Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
+| Artwork | Not started |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
@@ -54,11 +57,23 @@ interface" below for why.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 
+- Whether a track is lossless goes by the file's extension, and by the bitrate for MP4 and Matroska files, as the port
+  doesn't keep the codec's name.
+- When two tracks tie for the most days in a row, the one with the lowest hash is shown. The C++ version picks either.
+- A phone in a Namida backup is always called "Namida" when it's new, since there's nowhere to give it a name yet.
+
+## Moving a listening history over
+
+The port can't read the C++ version's database. Export the listening history there, then open the file here: type its
+path in the Files row and press Open. This brings the listens and statistics, but not ratings or play counts, which
+aren't in that file. "Save as" on the Statistics tab writes one that the C++ version can import.
+
 ## Comparing with the C++ version
 
 `parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
-`compare_eval.py` compares evaluation, searches and sorting. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
+`compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
+imports, exports and finding a phone's files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
 
 ## Building the interface
 
@@ -66,5 +81,8 @@ Blood's `ui` package can't be used as an external dependency on Linux here: Bloo
 and headers from outside the package. It works as a workspace member with `allow_ffi: true` and `wgpu-native` 29 in its
 own `linux/` folder.
 
-`pkg/ui/linux/` has one change of ours: clicks carry the modifiers that are held, for Ctrl and Shift selection. Keep it
-when updating the package.
+`pkg/ui/linux/` has two changes of ours. Keep them when updating the package:
+
+- Clicks carry the modifiers that are held, for Ctrl and Shift selection.
+- The backup font is one with stars, hearts, Chinese, Japanese and Korean, if there is one. The package only uses one
+  backup font, so characters that neither it nor the main font has, such as many emoji, still show as boxes.

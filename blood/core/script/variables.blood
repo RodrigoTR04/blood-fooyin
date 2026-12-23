@@ -26,13 +26,6 @@ pub fn size_text(bytes: u64) -> str {
 
 priv fn joined(values: Vec<str>) -> str { std.text.join(values, SEPARATOR) }
 
-/// The part of a file's name before its last dot.
-priv fn base_name(t: fycore.Track) -> str {
-    let name = t.file_name()
-    let end = (try name.rfind(".")).ok() ?? name.len()
-    name[0..end].clone()
-}
-
 priv fn extension(t: fycore.Track) -> str {
     let name = t.file_name()
     let .Some(dot) = (try name.rfind(".")).ok() else { return "" }
@@ -126,7 +119,9 @@ pub fn date_value(t: fycore.Track, name: str) -> Option<i64> {
         }
         "LASTMODIFIED" => .Some(t.modified.ms)
         "ADDEDTIME" => .Some(t.added.ms)
-        "FIRSTPLAYED" | "LASTPLAYED" | "CREATEDTIME" => .Some(0)
+        "FIRSTPLAYED" => .Some(t.stats.first_played.ms)
+        "LASTPLAYED" => .Some(t.stats.last_played.ms)
+        "CREATEDTIME" => .Some(0)
         _ => .None
     }
 }
@@ -150,13 +145,25 @@ pub fn raw_tag(t: fycore.Track, name: str) -> str {
         "YEAR" => {
             if tag_date(t.date) is .Some(d) { "${d.year}" } else { "" }
         }
-        "LOVED" | "LOVE_EDITOR" => "0"
-        "RATING" | "RATING_NORMALIZED" | "STARS" | "RATING_EDITOR" => ""
+        "LOVED" | "LOVE_EDITOR" => if t.stats.loved { "1" } else { "0" }
+        "RATING" | "STARS" => rating_text(t.stats.rating * 5.0)
+        "RATING_NORMALIZED" | "RATING_EDITOR" => rating_text(t.stats.rating)
         _ => joined(t.extra_tag(name))
     }
 }
 
 priv fn number_or_none(n: u64) -> str { if n > 0 { "$n" } else { "" } }
+
+priv fn rating_text(x: f64) -> str { if x > 0.0 { fycore.number.general(x.to_f32().to_f64()) } else { "" } }
+
+/// The rating as stars, with empty ones up to five if `padded` is set.
+priv fn stars(t: fycore.Track, padded: bool) -> str {
+    let half = t.stats.half_stars()
+    let out = std.text.repeat("★", half / 2)
+    if half % 2 == 1 { out.push("⯪") }
+    if padded { out.push(std.text.repeat("☆", 5 - half / 2 - half % 2)) }
+    out
+}
 
 /// Technical details, for `$info`.
 pub fn tech_info(t: fycore.Track, name: str) -> str {
@@ -239,7 +246,7 @@ priv fn row_value(name: str, cx: Context) -> Value {
 /// The value of the variable `name`, which is in upper case. A tag with several values has them separated by `SEPARATOR`.
 pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
     match name {
-        "TITLE" => Value.of(if t.title.is_empty() { base_name(t) } else { t.title.clone() })
+        "TITLE" => Value.of(if t.title.is_empty() { t.base_name() } else { t.title.clone() })
         "ARTIST" => Value.of(primary_artist(t))
         "TRACKARTIST" | "UNIQUEARTIST" | "TRACK ARTIST" => Value.of(unique_artists(t))
         "ALBUMARTIST" | "ALBUM ARTIST" => Value.of(effective_album_artist(t))
@@ -263,12 +270,20 @@ pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
             _ => "${t.channels}ch"
         })
         "CODEC" => Value.of(fycore.text.upper(extension(t)))
-        "PLAYCOUNT" | "PLAY_COUNT" | "SUBSONG" => Value.of("0")
+        "PLAYCOUNT" | "PLAY_COUNT" => Value.of("${t.stats.play_count}")
+        "SUBSONG" => Value.of("0")
+        "FIRSTPLAYED" => Value.of(t.stats.first_played.text.clone())
+        "LASTPLAYED" => Value.of(t.stats.last_played.text.clone())
+        "RATING" | "STARS" | "RATING_NORMALIZED" => Value.of(raw_tag(t, name))
+        "RATING_STARS" => Value.of(stars(t, false))
+        "RATING_STARS_PADDED" => Value.of(stars(t, true))
+        "RATING_EDITOR" => Value.of(number_or_none(t.stats.half_stars()))
+        "LOVED" | "LOVE_EDITOR" => Value.of(if t.stats.loved { "1" } else { "" })
         "LASTMODIFIED" => Value.of(t.modified.text.clone())
         "ADDEDTIME" => Value.of(t.added.text.clone())
 
         "FILEPATH" => Value.of(t.path.clone())
-        "FILENAME" => Value.of(base_name(t))
+        "FILENAME" => Value.of(t.base_name())
         "FILENAME_EXT" => Value.of(t.file_name())
         "EXTENSION" => Value.of(extension(t))
         "PATH" => Value.of(folder_path(t))
@@ -299,10 +314,8 @@ pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "DATETIME" => Value.of(cx.now.clone())
         "_FOOYIN_VERSION" => Value.of("0.15.1")
 
-        "RATING_STARS_PADDED" => Value.of("☆☆☆☆☆")
         // Known, but nothing in the port sets them yet.
-        "RATING" | "RATING_NORMALIZED" | "STARS" | "RATING_STARS" | "RATING_EDITOR" | "LOVED" | "LOVE_EDITOR" => Value {}
-        "FIRSTPLAYED" | "LASTPLAYED" | "CREATEDTIME" | "BITDEPTH" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "ENCODING" => Value {}
+        "CREATEDTIME" | "BITDEPTH" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "ENCODING" => Value {}
         "ISREMOTE" | "ISVIRTUAL" | "ISINARCHIVE" | "ISLIVESTREAM" | "PLAYINGICON" | "INPUT_DECODER" => Value {}
         "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" | "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}
         _ => if name.starts_with("OUTPUT_") { Value {} } else { Value.of(joined(t.extra_tag(name))) }

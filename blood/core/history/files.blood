@@ -1,0 +1,425 @@
+/// Listening history in files: fooyin's own exports, and backups of the Namida player for Android.
+namespace fycore.history
+
+priv const FORMAT: str = "fooyin-listening-history"
+pub const FOOYIN: str = "fooyin"
+pub const NAMIDA: str = "namida"
+/// A longer track than this is a mistake.
+priv const MAX_DURATION: i64 = 604_800_000
+
+/// A fooyin installation that was merged into another device.
+pub struct Alias {
+    pub device: str
+    pub name: str
+}
+
+/// A device that listens in a file are from.
+pub struct Source {
+    /// Identifies it within the file. The device that made the file is 0.
+    pub id: i64
+    /// `FOOYIN` or `NAMIDA`.
+    pub kind: str
+    pub device: str
+    pub name: str
+    pub aliases: Vec<Alias> = []
+}
+
+pub struct Export {
+    pub device: str = ""
+    pub name: str = ""
+    pub exported: i64 = 0
+    pub sources: Vec<Source> = []
+    pub listens: Vec<Listen> = []
+    /// How many listens were left out for having an impossible time or length.
+    pub invalid: u64 = 0
+}
+
+/// Why a file can't be imported, for the user.
+pub struct BadFile { pub why: str }
+
+/// What listens recorded by a fooyin installation have as their origin.
+pub fn origin_of(device: str) -> str { "$FOOYIN:$device" }
+
+priv fn str_in(v: std.json.Value, key: str) -> str {
+    if v.get_view(key) is .Some(found) { found.as_str() ?? "" } else { "" }
+}
+
+/// A whole number, however it's written.
+priv fn whole(v: std.json.Value) -> Option<i64> {
+    let x = v.as_f64()?
+    if x != std.f64.trunc(x) || x < -9_007_199_254_740_992.0 || x > 9_007_199_254_740_992.0 { return .None }
+    .Some(x.to_i64())
+}
+
+priv fn int_in(v: std.json.Value, key: str, otherwise: i64) -> i64 {
+    if v.get_view(key) is .Some(found) { whole(found) ?? otherwise } else { otherwise }
+}
+
+priv fn strings_in(v: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if v.get_view(key) is .Some(list) { for i in 0..list.len() { if list.at_view(i) is .Some(item) { out.push(item.as_str() ?? "") } } }
+    out
+}
+
+/// How far into a track something was, or -1 if that's impossible.
+priv fn timing_in(v: std.json.Value, key: str) -> i64 {
+    let ms = int_in(v, key, -1)
+    if ms < 0 || ms > MAX_DURATION { -1 } else { ms }
+}
+
+priv fn damaged() -> BadFile { BadFile { why: "The file is damaged: the devices its listens are from aren't described properly." } }
+
+priv fn read_sources(root: std.json.Value, device: str, name: str) -> Vec<Source> fails { BadFile } {
+    let out: Vec<Source> = [Source { id: 0, kind: FOOYIN, device: device.clone(), name: name.clone() }]
+    let listed = false
+    let Some(list) = root.get_view("sources") else { return out }
+    for i in 0..list.len() {
+        let Some(item) = list.at_view(i) else { continue }
+        let s = Source { id: int_in(item, "id", -1), kind: str_in(item, "kind"), device: str_in(item, "device"), name: str_in(item, "name") }
+        if s.id < 0 || s.id > 2_147_483_647 || (s.kind != FOOYIN && s.kind != NAMIDA) || s.device.is_empty() { fail damaged() }
+        if item.get_view("aliases") is .Some(aliases) {
+            // Only fooyin installations are merged, and the one that made the file can't be.
+            if !aliases.is_array() || s.kind != FOOYIN || s.id == 0 { fail damaged() }
+            for n in 0..aliases.len() {
+                let Some(alias) = aliases.at_view(n) else { continue }
+                let a = Alias { device: str_in(alias, "device"), name: str_in(alias, "name") }
+                if a.device.is_empty() { fail damaged() }
+                s.aliases.push(a)
+            }
+        }
+        if s.id == 0 {
+            if s.kind != FOOYIN || s.device != device || listed { fail damaged() }
+            listed = true
+            out[0].name = s.name.clone()
+            continue
+        }
+        for other in out { if other.id == s.id { fail damaged() } }
+        out.push(s)
+    }
+    out.sort_by { a, b => a.id.cmp(b.id) }
+    out
+}
+
+/// Which source each fooyin installation's listens are from. Each has to be in just one.
+priv fn owners(sources: Vec<Source>) -> Map<str, i64> fails { BadFile } {
+    let out: Map<str, i64> = Map.new()
+    for s in sources {
+        if s.kind != FOOYIN { continue }
+        if out.contains(origin_of(s.device)) { fail damaged() }
+        out.insert(origin_of(s.device), s.id)
+    }
+    for s in sources {
+        for a in s.aliases {
+            if out.contains(origin_of(a.device)) { fail damaged() }
+            out.insert(origin_of(a.device), s.id)
+        }
+    }
+    out
+}
+
+/// Reads a history that fooyin exported. `now` is used to tell impossible times.
+pub fn read_export(text: str, now: i64) -> Export fails { BadFile } {
+    let parsed = (try std.json.Value.parse(text)).ok()
+    let Some(root) = parsed else { fail BadFile { why: "The file isn't a listening history exported by fooyin." } }
+    if str_in(root, "format") != FORMAT { fail BadFile { why: "The file isn't a listening history exported by fooyin." } }
+    if int_in(root, "version", 0) > 2 { fail BadFile { why: "The file was exported by a newer version of fooyin." } }
+
+    let out = Export { exported: int_in(root, "exported", 0) }
+    if root.get_view("device") is .Some(device) {
+        out.device = str_in(device, "id")
+        out.name = str_in(device, "name")
+    }
+    if out.device.is_empty() { fail BadFile { why: "The file doesn't say which device it was exported from." } }
+    out.sources = read_sources(root, out.device, out.name)?
+    let by_origin = owners(out.sources)?
+    let kinds: Map<i64, str> = Map.new()
+    let devices: Map<i64, str> = Map.new()
+    for s in out.sources {
+        kinds.insert(s.id, s.kind.clone())
+        devices.insert(s.id, s.device.clone())
+    }
+
+    let Some(list) = root.get_view("listens") else { return out }
+    for i in 0..list.len() {
+        let Some(item) = list.at_view(i) else { continue }
+        if item.get_view("origin") is .Some(origin) { if !origin.is_str() { fail damaged() } }
+        let source = if item.get_view("source") is .Some(id) { whole(id) ?? -1 } else { 0 }
+        let Some(kind) = kinds.lookup(source) else { fail damaged() }
+        let origin = str_in(item, "origin")
+        // Where a listen was recorded has to agree with the device it's from.
+        if kind == NAMIDA {
+            if !origin.is_empty() && origin != NAMIDA { fail damaged() }
+            origin = NAMIDA
+        } else if origin.is_empty() {
+            origin = origin_of(devices.lookup(source) ?? "")
+        } else if by_origin.lookup(origin) != .Some(source) {
+            fail damaged()
+        }
+        let l = Listen {
+            at: int_in(item, "timestamp", 0)
+            hash: str_in(item, "hash")
+            title: str_in(item, "title")
+            artists: strings_in(item, "artists")
+            album: str_in(item, "album")
+            album_artists: strings_in(item, "albumArtists")
+            genres: strings_in(item, "genres")
+            composers: strings_in(item, "composers")
+            year: int_in(item, "year", 0)
+            duration_ms: int_in(item, "duration", -1)
+            bitrate: int_in(item, "bitrate", 0)
+            lossless: int_in(item, "lossless", -1)
+            counted_after: timing_in(item, "countedAfter")
+            counted_at: timing_in(item, "countedAt")
+            source
+            origin
+        }
+        if !is_plausible(l.at, now) || l.duration_ms < 0 || l.duration_ms > MAX_DURATION || l.hash.is_empty() {
+            out.invalid += 1
+            continue
+        }
+        out.listens.push(l)
+    }
+    out
+}
+
+priv fn quoted(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    std.json.push_str(mut out, s)
+    out.to_str() ?? "\"\""
+}
+
+priv fn quoted_list(items: Vec<str>) -> str { "[${std.text.join([quoted(s) for s in items], ",")}]" }
+
+/// Writes an export that every version of fooyin with a play history can read. Names are in alphabetical order.
+pub fn write_export(e: Export) -> str {
+    let merged = false
+    let sources: Vec<str> = []
+    for s in e.sources {
+        let aliases = ""
+        if !s.aliases.is_empty() {
+            merged = true
+            aliases = "\"aliases\":[${std.text.join(["{\"device\":${quoted(a.device)},\"name\":${quoted(a.name)}}" for a in s.aliases], ",")}],"
+        }
+        sources.push("{${aliases}\"device\":${quoted(s.device)},\"id\":${s.id},\"kind\":${quoted(s.kind)},\"name\":${quoted(s.name)}}")
+    }
+    let out = "{\"device\":{\"id\":${quoted(e.device)},\"name\":${quoted(e.name)}},\"exported\":${e.exported},\"format\":\"$FORMAT\",\"listens\":["
+    for i in 0..e.listens.len() {
+        let l = e.listens[i]
+        if i > 0 { out.push(",") }
+        out.push("{\"album\":${quoted(l.album)},\"albumArtists\":${quoted_list(l.album_artists)},\"artists\":${quoted_list(l.artists)}")
+        out.push(",\"bitrate\":${l.bitrate},\"composers\":${quoted_list(l.composers)},\"countedAfter\":${l.counted_after}")
+        out.push(",\"countedAt\":${l.counted_at},\"duration\":${l.duration_ms},\"genres\":${quoted_list(l.genres)}")
+        out.push(",\"hash\":${quoted(l.hash)},\"lossless\":${l.lossless},\"origin\":${quoted(l.origin)},\"source\":${l.source}")
+        out.push(",\"timestamp\":${l.at},\"title\":${quoted(l.title)},\"year\":${l.year}}")
+    }
+    out.push("],\"sources\":[${std.text.join(sources, ",")}],\"version\":${if merged { "2" } else { "1" }}}")
+    out
+}
+
+/// A listen as Namida keeps it: when, and the file's path on the phone.
+pub struct PhoneListen {
+    pub at: i64
+    pub path: str
+}
+
+pub struct PhoneHistory {
+    pub listens: Vec<PhoneListen> = []
+    pub invalid: u64 = 0
+}
+
+/// Adds a day of Namida's history to `h`. Returns false if `text` isn't one.
+pub fn PhoneHistory.add_day(mut h: PhoneHistory, text: str, now: i64) -> bool {
+    let parsed = (try std.json.Value.parse(text)).ok()
+    let Some(days) = parsed else { return false }
+    if !days.is_array() { return false }
+    for i in 0..days.len() {
+        let Some(item) = days.at_view(i) else { continue }
+        let at = int_in(item, "dateAdded", -1)
+        let is_listen = if item.get_view("track") is .Some(track) { track.is_str() } else { false }
+        if !is_listen || !is_plausible(at, now) {
+            h.invalid += 1
+            continue
+        }
+        h.listens.push(PhoneListen { at, path: str_in(item, "track") })
+    }
+    true
+}
+
+priv fn last_part(path: str) -> str {
+    let start = if (try path.rfind("/")).ok() is .Some(slash) { slash + 1 } else { 0 }
+    path[start..].clone()
+}
+
+/// Whether `name` is one of the files Namida keeps for each day, named after the days since the epoch.
+pub fn is_day_file(name: str) -> bool {
+    let file = last_part(name)
+    if !file.ends_with(".json") || file.len() == 5 { return false }
+    for i in 0..file.len() - 5 { if !std.text.is_ascii_digit(file.byte(i)) { return false } }
+    true
+}
+
+/// Whether `name` is the archive of the music history in a Namida backup, and not of videos, playlists or others.
+pub fn is_history_archive(name: str) -> bool {
+    let file = std.text.lower(last_part(name))
+    file.ends_with(".zip") && file.contains("history") && !file.starts_with("youtube")
+}
+
+/// Adds every day in `archive` to `h`. A part that can't be read fails, as leaving it out would quietly lose listens.
+priv fn PhoneHistory.add_archive(mut h: PhoneHistory, archive: zip.Archive, depth: u64, now: i64) fails { BadFile } {
+    let entries = archive.entries()
+    for i in 0..entries.len() {
+        let name = entries[i].path.clone()
+        let is_day = is_day_file(name)
+        if !is_day && (depth > 1 || !is_history_archive(name)) { continue }
+        let damaged = BadFile { why: "The backup is damaged: $name can't be read." }
+        let Some(data) = (try archive.bytes_at(i, zip.Options.default())).ok() else { fail damaged }
+        if is_day {
+            if !h.add_day(std.text.from_utf8_lossy(data), now) { fail damaged }
+            continue
+        }
+        let Some(nested) = (try zip.Archive.from_bytes(data)).ok() else { fail damaged }
+        h.add_archive(nested, depth + 1, now)?
+    }
+}
+
+priv fn starts_as_zip(data: Vec<u8>) -> bool { data.len() > 3 && data[0] == 'P' && data[1] == 'K' }
+
+/// Whether `data` is from a phone and not from fooyin. Exports are an object, and each day of a phone's is a list.
+pub fn is_phone_file(data: Vec<u8>) -> bool {
+    if starts_as_zip(data) { return true }
+    for c in data {
+        if c == ' ' || c == '\n' || c == '\r' || c == '\t' { continue }
+        return c == '['
+    }
+    false
+}
+
+/// Reads a backup made by Namida, or one of the files in it.
+pub fn read_phone(data: Vec<u8>, now: i64) -> PhoneHistory fails { BadFile } {
+    let h = PhoneHistory {}
+    if starts_as_zip(data) {
+        let Some(archive) = (try zip.Archive.from_bytes(data)).ok() else { fail BadFile { why: "The archive can't be read." } }
+        h.add_archive(archive, 1, now)?
+    } else if !h.add_day(std.text.from_utf8_lossy(data), now) {
+        fail BadFile { why: "The file isn't a Namida history file." }
+    }
+    if h.listens.is_empty() { fail BadFile { why: "There's no Namida listening history in the file." } }
+    h
+}
+
+/// A name the way it's compared between devices. Phones don't allow some characters, and drop spaces and dots at the
+/// end, so those count as the same.
+priv fn comparable(name: str) -> str {
+    let out: str = ""
+    for c in fycore.text.composed(name).chars() {
+        let forbidden = c == '<' || c == '>' || c == ':' || c == '"' || c == '|' || c == '?' || c == '*'
+        if forbidden { out.push("_") } else { out.push_scalar(std.text.fold_char(c)) }
+    }
+    let chars = [fycore.text.scalar(c) for c in out.chars()]
+    let end = chars.len()
+    while end > 0 && (fycore.text.is_space(chars[end - 1]) || chars[end - 1] == '.') { end -= 1 }
+    let kept: str = ""
+    for i in 0..end { kept.push_scalar(chars[i]) }
+    kept
+}
+
+priv fn path_parts(path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in path.replace("\\", "/").split("/") {
+        let name = comparable(part)
+        if !name.is_empty() { out.push(name) }
+    }
+    out
+}
+
+/// Whether a folder has a name that many albums use, such as `CD1`.
+priv fn is_generic(folder: str) -> bool {
+    match folder {
+        "bonus" | "bonus track" | "bonus tracks" | "extra" | "extras" | "single" | "singles" | "unknown album" | "music" | "tracks" | "songs" => return true
+        _ => {}
+    }
+    for word in ["cd", "disc", "disk", "volume", "vol", "part", "side"] {
+        if !folder.starts_with(word) { continue }
+        let at = word.len()
+        while at < folder.len() && (folder.byte(at) == ' ' || folder.byte(at) == '.' || folder.byte(at) == '_' || folder.byte(at) == '-') { at += 1 }
+        let left = folder.len() - at
+        if left < 1 || left > 2 { continue }
+        let plain = true
+        for i in at..folder.len() {
+            let c = folder.byte(i)
+            if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z')) { plain = false }
+        }
+        if plain { return true }
+    }
+    false
+}
+
+priv fn without_extension(name: str) -> str {
+    let dot = (try name.rfind(".")).ok() ?? 0
+    if dot == 0 { name.clone() } else { name[0..dot].clone() }
+}
+
+priv struct Candidate {
+    hash: str
+    parts: Vec<str>
+    track: u64
+}
+
+/// Finds the track in the library that a file on another device is a copy of, by its name and the folders above it.
+pub struct Matcher {
+    priv tracks: Vec<Candidate> = []
+    priv by_name: Map<str, Vec<u64>> = Map.new()
+}
+
+pub fn Matcher.new(tracks: Vec<fycore.Track>) -> Matcher {
+    let m = Matcher {}
+    for i in 0..tracks.len() {
+        let parts = path_parts(tracks[i].path)
+        if parts.is_empty() { continue }
+        let name = without_extension(parts[parts.len() - 1])
+        let same = m.by_name.remove(name) ?? []
+        same.push(m.tracks.len())
+        m.by_name.insert(name, same)
+        m.tracks.push(Candidate { hash: tracks[i].hash(), parts, track: i })
+    }
+    m
+}
+
+/// The index of the track that `path` is a copy of. It's `.None` if there isn't one, or if it isn't clear which.
+pub fn Matcher.find(m: Matcher, path: str) -> Option<u64> {
+    let parts = path_parts(path)
+    if parts.is_empty() { return .None }
+    let file = parts[parts.len() - 1].clone()
+    let same = m.by_name.lookup(without_extension(file))?
+    let extension = file[without_extension(file).len()..].clone()
+
+    let best: Option<u64> = .None
+    let best_score: i64 = -1
+    let unclear = false
+    for at in same {
+        let c = m.tracks[at].clone()
+        let folders: u64 = 0
+        let telling = false
+        while folders + 1 < parts.len() && folders + 1 < c.parts.len() {
+            let folder = parts[parts.len() - folders - 2].clone()
+            if folder != c.parts[c.parts.len() - folders - 2] { break }
+            if !is_generic(folder) { telling = true }
+            folders += 1
+        }
+        let name = c.parts[c.parts.len() - 1].clone()
+        let same_kind = name[without_extension(name).len()..] == extension
+        // Folders count for more than the format. Ones like `CD1` only count along with one that says more.
+        let score = (if telling { folders.to_i64() * 2 } else { 0 }) + (if same_kind { 1 } else { 0 })
+        if score > best_score {
+            best = .Some(at)
+            best_score = score
+            unclear = false
+        } else if score == best_score {
+            if best is .Some(b) { if m.tracks[b].hash != c.hash { unclear = true } }
+        }
+    }
+    // A file name alone, such as `01 - Intro`, could be a different track.
+    if unclear || best_score < 2 { return .None }
+    let at = best?
+    .Some(m.tracks[at].track)
+}

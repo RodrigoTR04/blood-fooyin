@@ -1,0 +1,455 @@
+/// Bringing listens from other devices into the history without counting any of them twice.
+namespace fycore.history
+
+/// A device that listens were imported from.
+pub struct Device {
+    /// What its listens have as their `source`.
+    pub id: i64
+    /// `FOOYIN` or `NAMIDA`.
+    pub kind: str
+    pub device: str
+    pub name: str = ""
+    pub last_imported: i64 = 0
+    /// The device it's part of, or 0 if it's one of its own.
+    pub merged_into: i64 = 0
+}
+
+/// Every listen there is, and where they came from. This device isn't in `devices`, and its listens have no origin.
+pub struct Ledger {
+    pub device: str
+    pub name: str = ""
+    pub devices: Vec<Device> = []
+    /// In the order they happened.
+    pub listens: Vec<Listen> = []
+}
+
+/// What an import did.
+pub struct Imported {
+    /// Listens to add to the ledger.
+    pub added: Vec<Listen> = []
+    pub duplicates: u64 = 0
+    pub invalid: u64 = 0
+    /// How many listens are of files that aren't in the library, and which files.
+    pub unmatched: u64 = 0
+    pub missing: Vec<str> = []
+    /// The names here of the devices that were imported.
+    pub devices: Vec<str> = []
+}
+
+/// The device a kind and id stand for, or 0 if it isn't known. One that was merged gives the one it's now part of.
+priv fn Ledger.find(l: Ledger, kind: str, device: str) -> i64 {
+    for d in l.devices {
+        if d.kind == kind && d.device == device { return if d.merged_into != 0 { d.merged_into } else { d.id } }
+    }
+    0
+}
+
+/// The phone the user calls `name`. One that has the name now goes before one that was merged.
+priv fn Ledger.find_phone(l: Ledger, name: str) -> i64 {
+    let merged: i64 = 0
+    for d in l.devices {
+        if d.kind != NAMIDA || d.name != name { continue }
+        if d.merged_into == 0 { return d.id }
+        if merged == 0 { merged = d.merged_into }
+    }
+    merged
+}
+
+priv fn Ledger.add_device(mut l: Ledger, kind: str, device: str, name: str, merged_into: i64) -> i64 {
+    let id: i64 = 1
+    for d in l.devices { id = std.num.max(id, d.id + 1) }
+    l.devices.push(Device { id, kind: kind.clone(), device: device.clone(), name: name.clone(), merged_into })
+    id
+}
+
+/// Phones are told apart by name, so each has to have its own.
+priv fn Ledger.phone_name(l: Ledger, name: str) -> str {
+    let unique = name.clone()
+    let n: u64 = 2
+    while l.find_phone(unique) != 0 {
+        unique = "$name ($n)"
+        n += 1
+    }
+    unique
+}
+
+priv fn Ledger.finish(mut l: Ledger, mut done: Imported, used: Set<i64>, now: i64) {
+    for d in mut l.devices {
+        if !used.contains(d.id) || d.merged_into != 0 { continue }
+        d.last_imported = now
+        done.devices.push(d.name.clone())
+    }
+    done.devices.sort()
+}
+
+/// Which listens there already are, by where and when they were recorded.
+priv struct Seen {
+    hashes: Map<str, Vec<str>> = Map.new()
+    sources: Map<str, i64> = Map.new()
+}
+
+priv fn moment_key(origin: str, at: i64) -> str { "$at $origin" }
+
+priv fn Seen.of(l: Ledger) -> Seen {
+    let seen = Seen {}
+    for e in l.listens {
+        let key = moment_key(e.origin, e.at)
+        let same = seen.hashes.remove(key) ?? []
+        same.push(e.hash.clone())
+        if same.len() == 1 { seen.sources.insert(key.clone(), e.source) }
+        seen.hashes.insert(key, same)
+    }
+    seen
+}
+
+/// Takes one `hash` out of `list`. Returns false if there isn't one.
+priv fn take_one(mut list: Vec<str>, hash: str) -> bool {
+    for i in 0..list.len() {
+        if list[i] == hash {
+            let _ = list.remove(i) ?? ""
+            return true
+        }
+    }
+    false
+}
+
+/// A device here that listens in a file go to.
+priv struct Destination {
+    /// 0 until it's here.
+    id: i64
+    kind: str = ""
+    device: str = ""
+    name: str = ""
+    /// Installations to remember as part of it, once it's here.
+    aliases: Vec<Alias> = []
+    /// Whether any listens in the file go to it.
+    used: bool = false
+}
+
+priv struct Routes {
+    to: Vec<Destination> = []
+    by_origin: Map<str, u64> = Map.new()
+    by_phone: Map<i64, u64> = Map.new()
+    /// The origins in the file.
+    origins: Set<str> = Set.new()
+}
+
+priv fn Routes.existing(mut r: Routes, id: i64) -> u64 {
+    for i in 0..r.to.len() { if r.to[i].id == id && r.to[i].kind.is_empty() { return i } }
+    r.to.push(Destination { id })
+    r.to.len() - 1
+}
+
+priv fn Routes.route(mut r: Routes, device: str, at: u64) {
+    let origin = origin_of(device)
+    if r.origins.contains(origin) { r.to[at].used = true }
+    r.by_origin.insert(origin, at)
+}
+
+/// The device here with the listens of an installation, or 0. One that has them without knowing the installation is
+/// told it's part of it, so that its listens go to it whenever they're imported.
+priv fn Ledger.owner_of(mut l: Ledger, by_origin: Map<str, i64>, a: Alias) -> i64 {
+    let id = l.find(FOOYIN, a.device)
+    if id != 0 { return id }
+    let owner = by_origin.lookup(origin_of(a.device)) ?? 0
+    if owner == 0 { return 0 }
+    let _ = l.add_device(FOOYIN, a.device, a.name, owner)
+    owner
+}
+
+/// The first fooyin device with any listens of each origin.
+priv fn Ledger.origin_devices(l: Ledger) -> Map<str, i64> {
+    let fooyin: Set<i64> = Set.new()
+    for d in l.devices { if d.kind == FOOYIN && d.merged_into == 0 { let _ = fooyin.insert(d.id) } }
+    let out: Map<str, i64> = Map.new()
+    for e in l.listens {
+        if !fooyin.contains(e.source) { continue }
+        let before = out.lookup(e.origin) ?? e.source
+        if !out.contains(e.origin) || e.source < before { out.insert(e.origin.clone(), e.source) }
+    }
+    out
+}
+
+priv fn Ledger.remember_aliases(mut l: Ledger, mut d: Destination) {
+    for a in d.aliases {
+        if l.find(FOOYIN, a.device) == 0 { let _ = l.add_device(FOOYIN, a.device, a.name, d.id) }
+    }
+    d.aliases = []
+}
+
+/// Decides where the listens of each device in a file go.
+///
+/// Those of a fooyin installation go to the device here that already has them, which is the one it was imported as or
+/// merged into before, or whichever has any of its listens. That holds even if the file groups installations
+/// differently, so an installation's listens are never split between two devices here. Failing that, they go with the
+/// installations the file has as the same device. A phone is recognised by the listens it has in common with one here.
+priv fn plan(mut l: Ledger, e: Export, seen: Seen) -> Routes {
+    let r = Routes {}
+    let phones: Map<i64, Vec<i64>> = Map.new()
+    let kinds: Map<i64, str> = Map.new()
+    for s in e.sources { kinds.insert(s.id, s.kind.clone()) }
+    for item in e.listens {
+        if kinds.lookup(item.source) == .Some(NAMIDA) {
+            let times = phones.remove(item.source) ?? []
+            times.push(item.at)
+            phones.insert(item.source, times)
+        } else {
+            let _ = r.origins.insert(item.origin.clone())
+        }
+    }
+    let by_origin = l.origin_devices()
+
+    for s in e.sources {
+        if s.kind != FOOYIN {
+            let Some(times) = phones.lookup(s.id) else { continue }
+            let id = l.find(s.kind, s.device)
+            if id == 0 {
+                for at in times {
+                    let known = seen.sources.lookup(moment_key(NAMIDA, at)) ?? 0
+                    if known > 0 {
+                        id = known
+                        break
+                    }
+                }
+            }
+            r.to.push(Destination { id, kind: s.kind.clone(), device: s.device.clone(), name: s.name.clone(), used: true })
+            r.by_phone.insert(s.id, r.to.len() - 1)
+            continue
+        }
+
+        // Every installation that's part of the device, other than this one, whose listens are ours again.
+        let parts: Vec<Alias> = []
+        if s.device != l.device { parts.push(Alias { device: s.device.clone(), name: s.name.clone() }) }
+        for a in s.aliases { if a.device != l.device { parts.push(a.clone()) } }
+        let owners: Vec<i64> = [l.owner_of(by_origin, a) for a in parts]
+
+        // One that was merged into this device elsewhere is a device of its own here.
+        if s.device == l.device {
+            for i in 0..parts.len() {
+                if owners[i] != 0 {
+                    let at = r.existing(owners[i])
+                    r.route(parts[i].device, at)
+                    continue
+                }
+                r.to.push(Destination { id: 0, kind: FOOYIN, device: parts[i].device.clone(), name: parts[i].name.clone() })
+                r.route(parts[i].device, r.to.len() - 1)
+            }
+            continue
+        }
+
+        let known: i64 = 0
+        for owner in owners { if known == 0 { known = owner } }
+        r.to.push(Destination { id: known, kind: s.kind.clone(), device: s.device.clone(), name: s.name.clone() })
+        let group = r.to.len() - 1
+        for i in 0..parts.len() {
+            if owners[i] != 0 {
+                let at = if owners[i] == known { group } else { r.existing(owners[i]) }
+                r.route(parts[i].device, at)
+                continue
+            }
+            r.route(parts[i].device, group)
+            // The device is added as itself if it's new, but the rest are remembered as part of it.
+            if parts[i].device != s.device || known != 0 { r.to[group].aliases.push(parts[i].clone()) }
+        }
+    }
+    r
+}
+
+/// Works out what a history exported by fooyin adds. New devices are added to `l`, but the listens are left to the
+/// caller.
+pub fn Ledger.import_export(mut l: Ledger, e: Export, now: i64) -> Imported {
+    let done = Imported { invalid: e.invalid }
+    let local = origin_of(l.device)
+    let seen = Seen.of(l)
+    let r = plan(mut l, e, seen)
+    let used: Set<i64> = Set.new()
+    for d in mut r.to {
+        if d.id == 0 { continue }
+        l.remember_aliases(mut d)
+        if d.used { let _ = used.insert(d.id) }
+    }
+
+    // Listens that were recorded here and have come back by way of another device are ours again.
+    let entries: Vec<Listen> = e.listens.clone()
+    for item in mut entries { if item.origin == local { item.origin = "" } }
+    entries.sort_by { a, b => if a.at != b.at { a.at.cmp(b.at) } else { a.origin.cmp(b.origin) } }
+
+    let first: u64 = 0
+    while first < entries.len() {
+        let at = entries[first].at
+        let origin = entries[first].origin.clone()
+        let end = first
+        while end < entries.len() && entries[end].at == at && entries[end].origin == origin { end += 1 }
+        let before = first
+        first = end
+
+        // A listen is recognised by its time and origin alone, as the track's tags may have changed since. Only when
+        // there's more than one do the tracks tell them apart.
+        let existing = seen.hashes.lookup(moment_key(origin, at)) ?? []
+        if origin.is_empty() { for hash in seen.hashes.lookup(moment_key(local, at)) ?? [] { existing.push(hash.clone()) } }
+        if end - before <= existing.len() {
+            done.duplicates += end - before
+            continue
+        }
+        let handled: Set<str> = Set.new()
+        for i in before..end {
+            let item = entries[i].clone()
+            // The same track twice at the same time is the same listen.
+            if handled.contains(item.hash) || take_one(mut existing, item.hash) {
+                let _ = handled.insert(item.hash.clone())
+                done.duplicates += 1
+                continue
+            }
+            let _ = handled.insert(item.hash.clone())
+            if item.origin.is_empty() {
+                item.source = 0
+            } else {
+                let way = if item.origin == NAMIDA { r.by_phone.lookup(item.source) } else { r.by_origin.lookup(item.origin) }
+                // Reading the file already checked that it describes every device.
+                let Some(to) = way else { continue }
+                if r.to[to].id == 0 {
+                    let d = r.to[to].clone()
+                    let id = l.find(d.kind, d.device)
+                    if id == 0 { id = l.add_device(d.kind, d.device, if d.kind == NAMIDA { l.phone_name(d.name) } else { d.name.clone() }, 0) }
+                    d.id = id
+                    l.remember_aliases(mut d)
+                    r.to[to] = d
+                    let _ = used.insert(id)
+                }
+                item.source = r.to[to].id
+            }
+            done.added.push(item)
+        }
+    }
+    l.finish(mut done, used, now)
+    done
+}
+
+/// Works out what a backup of the phone the user calls `name` adds. `id` identifies the phone if it's new. Listens of
+/// files that no track in `tracks` is a copy of are left out.
+pub fn Ledger.import_phone(mut l: Ledger, h: PhoneHistory, tracks: Vec<fycore.Track>, name: str, id: str, now: i64) -> Imported {
+    let done = Imported { invalid: h.invalid }
+    let seen = Seen.of(l)
+    let matcher = Matcher.new(tracks)
+    let listens: Vec<PhoneListen> = h.listens.clone()
+    listens.sort_by { a, b => a.at.cmp(b.at) }
+
+    // Backups don't say which phone they're from, so it's recognised by the listens it has in common with one here,
+    // and otherwise by the name given.
+    let source: i64 = 0
+    for item in listens {
+        let known = seen.sources.lookup(moment_key(NAMIDA, item.at)) ?? 0
+        if known > 0 {
+            source = known
+            break
+        }
+    }
+    if source == 0 { source = l.find_phone(name) }
+
+    let missing: Set<str> = Set.new()
+    let first: u64 = 0
+    while first < listens.len() {
+        let at = listens[first].at
+        let end = first
+        while end < listens.len() && listens[end].at == at { end += 1 }
+        let before = first
+        first = end
+        // Each backup has everything since Namida was installed, so most of a newer one is here already.
+        let existing = seen.hashes.lookup(moment_key(NAMIDA, at)) ?? []
+        if end - before <= existing.len() {
+            done.duplicates += end - before
+            continue
+        }
+        let handled: Set<str> = Set.new()
+        for i in before..end {
+            let Some(track) = matcher.find(listens[i].path) else {
+                done.unmatched += 1
+                let _ = missing.insert(listens[i].path.clone())
+                continue
+            }
+            let item = Listen.of(tracks[track], at)
+            if handled.contains(item.hash) || take_one(mut existing, item.hash) {
+                let _ = handled.insert(item.hash.clone())
+                done.duplicates += 1
+                continue
+            }
+            let _ = handled.insert(item.hash.clone())
+            // Only added once it has listens to show for it, so a mistyped name doesn't linger.
+            if source == 0 { source = l.add_device(NAMIDA, id, l.phone_name(name), 0) }
+            item.source = source
+            item.origin = NAMIDA
+            done.added.push(item)
+        }
+    }
+    done.missing = [path.clone() for path in missing.items_view()]
+    done.missing.sort()
+    let used: Set<i64> = Set.new()
+    if source != 0 { let _ = used.insert(source) }
+    l.finish(mut done, used, now)
+    done
+}
+
+/// The whole history, ready to be written to a file.
+///
+/// Installations merged into a device keep their own origin, so the device says which they are. Each can only be part
+/// of one device in the file: the one that is that installation, or else the one it was merged into, or else the first
+/// with any of its listens. Those that no device here has get one of their own in the file.
+pub fn Ledger.export(l: Ledger, now: i64) -> Export fails { BadFile } {
+    let out = Export { device: l.device.clone(), name: l.name.clone(), exported: now }
+    out.sources.push(Source { id: 0, kind: FOOYIN, device: l.device.clone(), name: l.name.clone() })
+    for d in l.devices {
+        if d.merged_into == 0 { out.sources.push(Source { id: d.id, kind: d.kind.clone(), device: d.device.clone(), name: d.name.clone() }) }
+    }
+    let owners: Map<str, i64> = Map.new()
+    let places: Map<i64, u64> = Map.new()
+    let phones: Set<i64> = Set.new()
+    let next: i64 = 1
+    for i in 0..out.sources.len() {
+        let s = out.sources[i]
+        next = std.num.max(next, s.id + 1)
+        if s.kind == FOOYIN {
+            places.insert(s.id, i)
+            owners.insert(origin_of(s.device), s.id)
+        } else {
+            let _ = phones.insert(s.id)
+        }
+    }
+    for d in l.devices {
+        if d.merged_into == 0 || owners.contains(origin_of(d.device)) { continue }
+        let Some(at) = places.lookup(d.merged_into) else { continue }
+        owners.insert(origin_of(d.device), d.merged_into)
+        out.sources[at].aliases.push(Alias { device: d.device.clone(), name: d.name.clone() })
+    }
+    // A device of its own mustn't take the id of one that's gone but still has listens, or they'd be taken as its.
+    for e in l.listens { next = std.num.max(next, e.source + 1) }
+
+    let local = origin_of(l.device)
+    let prefix = origin_of("")
+    for e in l.listens {
+        let item = e.clone()
+        if item.origin.is_empty() { item.origin = local.clone() }
+        if !item.origin.starts_with(prefix) {
+            if item.origin != NAMIDA || !phones.contains(item.source) {
+                fail BadFile { why: "The listening history has listens that don't say where they were recorded." }
+            }
+            out.listens.push(item)
+            continue
+        }
+        if !owners.contains(item.origin) {
+            let device = item.origin[prefix.len()..].clone()
+            let place = if item.source == 0 { Option<u64>.None } else { places.lookup(item.source) }
+            if place is .Some(at) {
+                out.sources[at].aliases.push(Alias { device, name: "" })
+                owners.insert(item.origin.clone(), item.source)
+            } else {
+                out.sources.push(Source { id: next, kind: FOOYIN, device, name: "Unknown device" })
+                places.insert(next, out.sources.len() - 1)
+                owners.insert(item.origin.clone(), next)
+                next += 1
+            }
+        }
+        item.source = owners.lookup(item.origin) ?? 0
+        out.listens.push(item)
+    }
+    out
+}

@@ -1662,11 +1662,19 @@ static bool ui_measure_name_matches(FcPattern *m, const char *object, const char
     return false;
 }
 
-static bool ui_measure_fc_find(const char *object, const char *name, int weight, bool exact, MeasureFaceFile *out) {
+static bool ui_measure_fc_find(const char *object, const char *name, int weight, bool exact, const FcChar32 *covering, MeasureFaceFile *out) {
     FcPattern *pat = FcPatternCreate();
     if (!pat) return false;
     FcPatternAddString(pat, object, (const FcChar8 *)name);
     FcPatternAddInteger(pat, FC_WEIGHT, weight);
+    if (covering) {
+        FcCharSet *set = FcCharSetCreate();
+        for (; set && *covering; covering++) FcCharSetAddChar(set, *covering);
+        if (set) {
+            FcPatternAddCharSet(pat, FC_CHARSET, set);
+            FcCharSetDestroy(set);
+        }
+    }
     FcConfigSubstitute(NULL, pat, FcMatchPattern);
     FcDefaultSubstitute(pat);
     FcResult res = FcResultNoMatch;
@@ -1710,9 +1718,9 @@ static bool ui_measure_resolve_spec(FT_Library ft, const char *name, size_t len,
         return false;
     }
     int fw = ui_measure_fc_weight(weight == UI_FACE_LIGHT ? UI_FACE_LIGHT : (weight > 3u ? 3u : weight));
-    if (ui_measure_fc_find(FC_FAMILY, name, fw, true, out)) return true;
-    if (ui_measure_fc_find(FC_POSTSCRIPT_NAME, name, fw, true, out)) return true;
-    if (allow_alias) return ui_measure_fc_find(FC_FAMILY, name, fw, false, out);
+    if (ui_measure_fc_find(FC_FAMILY, name, fw, true, NULL, out)) return true;
+    if (ui_measure_fc_find(FC_POSTSCRIPT_NAME, name, fw, true, NULL, out)) return true;
+    if (allow_alias) return ui_measure_fc_find(FC_FAMILY, name, fw, false, NULL, out);
     return false;
 }
 
@@ -1727,13 +1735,17 @@ static bool ui_measure_ensure_init_locked(void) {
         return false;
     }
     for (uint32_t w = 0; w < 4u; w++) {
-        ui_measure_fc_find(FC_FAMILY, "sans-serif", ui_measure_fc_weight(w), false, &g_measure.sys_faces[w]);
+        ui_measure_fc_find(FC_FAMILY, "sans-serif", ui_measure_fc_weight(w), false, NULL, &g_measure.sys_faces[w]);
     }
-    ui_measure_fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, &g_measure.sys_faces[UI_FACE_MONO]);
-    ui_measure_fc_find(FC_FAMILY, "sans-serif", FC_WEIGHT_LIGHT, false, &g_measure.sys_faces[UI_FACE_LIGHT]);
-    ui_measure_fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, &g_measure.sys_faces[UI_FACE_TABULAR_MONO]);
-    if (!ui_measure_fc_find(FC_FAMILY, "DejaVu Sans", FC_WEIGHT_REGULAR, true, &g_measure.fallback) &&
-        !ui_measure_fc_find(FC_FAMILY, "Noto Sans", FC_WEIGHT_REGULAR, true, &g_measure.fallback)) {
+    ui_measure_fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, NULL, &g_measure.sys_faces[UI_FACE_MONO]);
+    ui_measure_fc_find(FC_FAMILY, "sans-serif", FC_WEIGHT_LIGHT, false, NULL, &g_measure.sys_faces[UI_FACE_LIGHT]);
+    ui_measure_fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, NULL, &g_measure.sys_faces[UI_FACE_TABULAR_MONO]);
+    // fooyin: the only fallback there is, so it has to have the stars and hearts of ratings, and Chinese, Japanese and
+    // Korean, which many titles are in.
+    static const FcChar32 wanted[] = { 0x2605, 0x2606, 0x2665, 0x2661, 0x5742, 0x3042, 0xac00, 0 };
+    if (!ui_measure_fc_find(FC_FAMILY, "sans-serif", FC_WEIGHT_REGULAR, false, wanted, &g_measure.fallback) &&
+        !ui_measure_fc_find(FC_FAMILY, "DejaVu Sans", FC_WEIGHT_REGULAR, true, NULL, &g_measure.fallback) &&
+        !ui_measure_fc_find(FC_FAMILY, "Noto Sans", FC_WEIGHT_REGULAR, true, NULL, &g_measure.fallback)) {
         g_measure.fallback = g_measure.sys_faces[0];
     }
     if (!g_measure.sys_faces[0].set) {

@@ -10,6 +10,7 @@ pub const LIBRARY: u64 = 0
 pub enum Tab {
     List { id: u64 }
     Queue
+    Statistics
 }
 
 pub enum Msg {
@@ -48,11 +49,20 @@ pub enum Msg {
     ExportEntry
     RenamePlaylist
     DeletePlaylist
+    /// A click on a star, from 1 to 5. Clicking it again takes half of it away, and then the whole rating.
+    Star(u64)
+    /// Rates in half stars, from 0 to 10.
+    Rate(u64)
+    ToggleLove
+    /// Shows the statistics of the last few days, or of all time if it's 0.
+    ShowDays(u64)
 }
 
 /// What's known about the engine at one moment.
 @derive(Copy)
 pub struct Heard {
+    /// When this was, in milliseconds since the epoch.
+    pub at: i64
     pub state: u32
     pub serial: u64
     pub position_ms: u64
@@ -111,6 +121,15 @@ pub struct Player {
     /// Where the user has dragged the seek bar, until the engine is told.
     priv seeking: Option<u64> = .None
     pub volume: f32 = 1.0
+    /// Tells when enough of the playing track has been heard to count.
+    priv tracker: fycore.history.Tracker = fycore.history.Tracker.idle()
+    /// When the engine was last heard from.
+    priv last_heard: i64 = 0
+    /// How many days the statistics cover, or 0 for all time.
+    pub days: u64 = 30
+    pub report: Option<fycore.history.Report> = .None
+    /// Whether the statistics have to be worked out again.
+    priv outdated: bool = true
     /// Whether the row for files and playlists is open, and what's typed in it.
     pub tools: bool = false
     pub entry: str = ""
@@ -148,7 +167,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
 
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
-    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else { "Queue" }
+    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else { "Queue" }
     fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state }
 }
 
@@ -187,7 +206,10 @@ pub fn Player.list_at(p: Player, id: u64) -> Option<u64> {
 priv fn tab_list(p: Player) -> Option<u64> { if p.tab is .List { id } { p.list_at(id) } else { .None } }
 
 /// The tracks and ids in the current tab.
-priv fn row_count(p: Player) -> u64 { if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() } }
+priv fn row_count(p: Player) -> u64 {
+    if p.tab is .Statistics { return 0 }
+    if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() }
+}
 
 pub fn Player.row_id(p: Player, row: u64) -> u64 {
     if tab_list(p) is .Some(at) { p.lists[at].entries[row].id } else { p.queue.items[row].id }
@@ -232,6 +254,7 @@ priv fn place_at(p: Player, at: u64) -> Option<Place> {
     match p.tab {
         .List { id: list } => .Some(.Entry { list, entry: id })
         .Queue => .Some(.Queued { item: id })
+        .Statistics => .None
     }
 }
 
@@ -306,6 +329,7 @@ priv fn begin(mut p: Player, move play: Play) {
             if p.tab is .Queue { refresh(mut p) }
         }
     }
+    p.tracker = fycore.history.Tracker.start(play.track.duration_ms)
     p.playing = .Some(move play)
     p.state = fyaudio.PLAYING
     p.position_ms = 0
@@ -325,6 +349,7 @@ priv fn start(mut p: Player, place: Place, mut out: Vec<fyaudio.Command>) {
 priv fn stopped(mut p: Player) {
     p.playing = .None
     p.upcoming = .None
+    p.tracker = fycore.history.Tracker.idle()
     p.state = fyaudio.STOPPED
     p.position_ms = 0
     p.length_ms = 0
@@ -378,8 +403,77 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
     if !give_up { prepare_next(mut p, mut out) }
 }
 
+/// Gives every copy of some tracks new statistics. `changed` has them by the tracks' `identity`.
+priv fn show_stats(mut p: Player, changed: Map<str, fycore.Stats>) {
+    for list in mut p.lists {
+        for e in mut list.entries { if changed.lookup(e.track.identity()) is .Some(s) { e.track.stats = s } }
+    }
+    for q in mut p.queue.items { if changed.lookup(q.track.identity()) is .Some(s) { q.track.stats = s } }
+    if move std.mem.take(mut p.playing) is .Some(play) {
+        if changed.lookup(play.track.identity()) is .Some(s) { play.track.stats = s }
+        p.playing = .Some(move play)
+    }
+    if move std.mem.take(mut p.upcoming) is .Some(next) {
+        if changed.lookup(next.track.identity()) is .Some(s) { next.track.stats = s }
+        p.upcoming = .Some(move next)
+    }
+    refresh(mut p)
+}
+
+/// Follows how much of the playing track has been heard, and records it as played once that's enough.
+priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let elapsed = std.num.clamp(h.at - p.last_heard, 0, 3_600_000).to_u64()
+    if h.duration_ms > 0 { p.tracker.set_duration(h.duration_ms) }
+    // The engine can still tell the old position for a moment after a jump, so what's skipped shows up late.
+    if h.position_ms > p.tracker.position_ms + elapsed + 1000 { p.tracker.seek(h.position_ms) }
+    if !p.tracker.heard(h.position_ms) { return }
+    let .Some(play) = p.playing else { return }
+    let t = play.track.clone()
+    let listen = fycore.history.Listen {
+        counted_after: p.tracker.listened_ms.to_i64()
+        counted_at: h.position_ms.to_i64()
+        ..fycore.history.Listen.of(t, h.at)
+    }
+    jobs.push(.Played { listen })
+    let now = fylibrary.moment(h.at)
+    let s = t.stats.clone()
+    s.play_count += 1
+    if s.first_played.ms == 0 { s.first_played = now.clone() }
+    s.last_played = now
+    let changed: Map<str, fycore.Stats> = Map.new()
+    changed.insert(t.identity(), s)
+    show_stats(mut p, changed)
+    p.outdated = true
+}
+
+/// The tracks that rating applies to: the selected ones, or else the one that's playing.
+pub fn Player.rated_tracks(p: Player) -> Vec<fycore.Track> {
+    let chosen = selected_tracks(p)
+    if chosen.is_empty() { if p.playing is .Some(play) { chosen.push(play.track.clone()) } }
+    chosen
+}
+
+/// Changes the rating, in half stars, or whether the tracks are loved.
+priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) {
+    let changed: Map<str, fycore.Stats> = Map.new()
+    let hashes: Vec<str> = []
+    for t in p.rated_tracks() {
+        let name = t.identity()
+        if changed.contains(name) { continue }
+        let s = t.stats.clone()
+        if half_stars is .Some(n) { s.rating = n.to_f64() / 10.0 }
+        if loved is .Some(l) { s.loved = l }
+        changed.insert(name, s)
+        hashes.push(t.hash())
+    }
+    if hashes.is_empty() { return }
+    if half_stars is .Some(n) { jobs.push(.Rate { hashes: hashes.clone(), rating: n.to_f64() / 10.0 }) }
+    if loved is .Some(l) { jobs.push(.Love { hashes, loved: l }) }
+    show_stats(mut p, changed)
+}
+
 /// Catches up with the engine.
-pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
+pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     if h.failed != p.last_failed {
         p.last_failed = h.failed
         failed(mut p, h.failed, mut out)
@@ -399,10 +493,13 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>) {
         p.position_ms = h.position_ms
         p.length_ms = h.duration_ms
         if h.position_ms > 0 { p.failures = 0 }
+        follow_play(mut p, h, mut jobs)
     }
+    p.last_heard = h.at
     if p.seeking is .Some(ms) {
         p.seeking = .None
         p.position_ms = ms
+        p.tracker.seek(ms)
         out.push(.Seek { ms })
     }
 }
@@ -505,6 +602,11 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     open_tab(mut p, .List { id })
                 }
             }
+            .Report { days, report } => { if days == p.days { p.report = .Some(report.clone()) } }
+            .Imported { message } => {
+                p.message = message.clone()
+                p.outdated = true
+            }
             .Note { message } => { p.message = message.clone() }
             .Finished { .. } => { p.scanning = false }
             .Failed { message } => {
@@ -579,7 +681,7 @@ priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
 }
 
 /// Whether the current tab's tracks can be taken out and moved. The library orders itself.
-pub fn Player.can_edit(p: Player) -> bool { p.tab != Tab.List { id: LIBRARY } }
+pub fn Player.can_edit(p: Player) -> bool { p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) }
 
 /// What's shown on the button for repeating.
 pub fn repeat_name(m: fycore.playlist.Mode) -> str {
@@ -648,7 +750,28 @@ priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
 /// Handles what the user did. Commands for the engine go in `out` and work for the library in `jobs`.
 pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
-        .Tick => {}
+        .Tick => {
+            if p.outdated && (p.tab is .Statistics) {
+                p.outdated = false
+                jobs.push(.Report { days: p.days })
+            }
+        }
+        .Star(n) => {
+            let tracks = p.rated_tracks()
+            if tracks.is_empty() { return }
+            let now = tracks[0].stats.half_stars()
+            mark(mut p, .Some(if now == n * 2 { n * 2 - 1 } else if now == n * 2 - 1 { 0 } else { n * 2 }), .None, mut jobs)
+        }
+        .Rate(half_stars) => mark(mut p, .Some(std.num.min(half_stars, 10)), .None, mut jobs)
+        .ToggleLove => {
+            let tracks = p.rated_tracks()
+            if !tracks.is_empty() { mark(mut p, .None, .Some(!tracks[0].stats.loved), mut jobs) }
+        }
+        .ShowDays(days) => {
+            p.days = days
+            p.report = .None
+            p.outdated = true
+        }
         .TogglePlay => toggle_play(mut p, mut out)
         .Stop => {
             stopped(mut p)
@@ -683,7 +806,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.query = fycore.script.Query.parse(text)
             refresh(mut p)
         }
-        .Show(tab) => open_tab(mut p, tab)
+        .Show(tab) => {
+            // The last few days are others by now if it's been a while.
+            if tab is .Statistics { p.outdated = true }
+            open_tab(mut p, tab)
+        }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)
         .PlayAt(at) => {
             select(mut p, at, false, false)
@@ -773,7 +900,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .ExportEntry => {
             let path = fycore.text.trimmed(p.entry)
-            if !path.is_empty() {
+            if !path.is_empty() && (p.tab is .Statistics) {
+                p.entry = ""
+                jobs.push(.ExportHistory { path })
+            } else if !path.is_empty() {
                 let tracks = [p.row_track(row) for row in 0..row_count(p)]
                 p.entry = ""
                 jobs.push(.Export { path, tracks })

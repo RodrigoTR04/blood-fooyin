@@ -8,7 +8,7 @@ test "only playable files are music" {
 }
 
 /// Runs the library over `folder` and returns the titles found, then what a second start finds.
-priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
+priv fn titles(db: str, folder: Option<str>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
     let jobs = std.sync.Channel.new<Job>(0)
     let found = std.sync.Channel.new<Found>(0)
     if folder is .Some(path) { let _ = jobs.send(.Open { path: path.clone() }) }
@@ -49,17 +49,32 @@ test "library finds music and remembers it" {
 }
 
 /// Starts the library on `jobs`, stops it once they're done and returns what it sent.
-priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock, std.sys.Fs, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
+priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, fyaudio.TagLib, std.Unsafe } {
     let todo = std.sync.Channel.new<Job>(0)
     let found = std.sync.Channel.new<Found>(0)
-    for job in move jobs { let _ = todo.send(move job) }
-    todo.close()
+    // Closing the channel stops a scan, so this waits for the answer to a last job.
+    let reports: u64 = 1
+    for job in move jobs {
+        if job is .Report { .. } { reports += 1 }
+        let _ = todo.send(move job)
+    }
+    let _ = todo.send(.Report { days: 1 })
+    let out: Vec<Found> = []
     scope {
         let worker = fork { run(db, todo, found) }
+        while reports > 0 {
+            let Some(event) = (try found.recv()).ok() else { break }
+            if event is .Report { .. } { reports -= 1 }
+            let failed = event is .Failed { .. }
+            if reports > 0 { out.push(move event) }
+            if failed { break }
+        }
+        todo.close()
         worker.join_ok()
     }
     std.sync.Channel.release(move todo)
-    std.sync.Channel.into_vec(move found)
+    std.sync.Channel.release(move found)
+    out
 }
 
 priv fn opened(events: Vec<Found>) -> str {

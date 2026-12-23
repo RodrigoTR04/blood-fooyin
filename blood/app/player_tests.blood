@@ -40,12 +40,13 @@ priv fn doing(mut p: Player, msg: Msg) -> str {
 
 priv fn hearing(mut p: Player, h: Heard) -> str {
     let out: Vec<fyaudio.Command> = []
-    p.heard(h, mut out)
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.heard(h, mut out, mut jobs) }
     show_commands(out)
 }
 
 /// The engine playing the track with `serial`.
-priv fn on(serial: u64) -> Heard { Heard { state: fyaudio.PLAYING, serial, position_ms: 40, ended: 0, failed: 0 } }
+priv fn on(serial: u64) -> Heard { Heard { at: 0, state: fyaudio.PLAYING, serial, position_ms: 40, ended: 0, failed: 0 } }
 
 priv fn playing_title(p: Player) -> str { if p.playing is .Some(play) { play.track.title.clone() } else { "" } }
 
@@ -139,7 +140,7 @@ test "previous goes back, and restarts the first track" {
 test "a track that can't be played is skipped" {
     let p = with_songs()
     let _ = doing(mut p, .TogglePlay)
-    let h = Heard { state: fyaudio.STOPPED, serial: 0, position_ms: 0, ended: 0, failed: 1 }
+    let h = Heard { at: 0, state: fyaudio.STOPPED, serial: 0, position_ms: 0, ended: 0, failed: 1 }
     assert hearing(mut p, h) == "load /Two, queue /Ten"
     assert !p.message.is_empty()
 }
@@ -147,7 +148,7 @@ test "a track that can't be played is skipped" {
 test "a next track that can't be played is passed over" {
     let p = with_songs()
     let _ = doing(mut p, .TogglePlay)
-    let h = Heard { state: fyaudio.PLAYING, serial: 1, position_ms: 40, ended: 0, failed: 2 }
+    let h = Heard { at: 0, state: fyaudio.PLAYING, serial: 1, position_ms: 40, ended: 0, failed: 2 }
     assert hearing(mut p, h) == "queue /Ten"
     assert playing_title(p) == "One"
 }
@@ -159,7 +160,7 @@ test "a playlist where nothing can be played stops" {
     let tries: u64 = 0
     while tries < 20 {
         let .Some(play) = p.playing else { break }
-        let _ = hearing(mut p, Heard { state: fyaudio.STOPPED, serial: 0, position_ms: 0, ended: 0, failed: play.serial })
+        let _ = hearing(mut p, Heard { at: 0, state: fyaudio.STOPPED, serial: 0, position_ms: 0, ended: 0, failed: play.serial })
         tries += 1
     }
     assert p.playing is .None
@@ -169,7 +170,7 @@ test "playback stops after the last track" {
     let p = with_songs()
     assert doing(mut p, .PlayAt(2)) == "load /Ten"
     let _ = hearing(mut p, on(1))
-    let h = Heard { state: fyaudio.STOPPED, serial: 1, position_ms: 0, ended: 1, failed: 0 }
+    let h = Heard { at: 0, state: fyaudio.STOPPED, serial: 1, position_ms: 0, ended: 1, failed: 0 }
     assert hearing(mut p, h) == ""
     assert p.playing is .None
     assert p.state == fyaudio.STOPPED

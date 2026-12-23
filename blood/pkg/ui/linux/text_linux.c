@@ -107,11 +107,19 @@ static bool name_matches(FcPattern *m, const char *object, const char *want) {
 // The file Fontconfig answers for 'name' (a family, or a PostScript name when 'object' is
 // FC_POSTSCRIPT_NAME) at 'weight'. With 'exact', only a face whose own name is 'name' counts:
 // Fontconfig always answers something, so a substitute would otherwise pass for the family asked.
-static bool fc_find(const char *object, const char *name, int weight, bool exact, FaceFile *out) {
+static bool fc_find(const char *object, const char *name, int weight, bool exact, const FcChar32 *covering, FaceFile *out) {
     FcPattern *pat = FcPatternCreate();
     if (!pat) return false;
     FcPatternAddString(pat, object, (const FcChar8 *)name);
     FcPatternAddInteger(pat, FC_WEIGHT, weight);
+    if (covering) {
+        FcCharSet *set = FcCharSetCreate();
+        for (; set && *covering; covering++) FcCharSetAddChar(set, *covering);
+        if (set) {
+            FcPatternAddCharSet(pat, FC_CHARSET, set);
+            FcCharSetDestroy(set);
+        }
+    }
     FcConfigSubstitute(NULL, pat, FcMatchPattern);
     FcDefaultSubstitute(pat);
     FcResult res = FcResultNoMatch;
@@ -158,12 +166,16 @@ UiText *ui_text_create(float scale) {
         return NULL;
     }
     t->scale = (isfinite(scale) && scale >= 0.25f) ? scale : 1.0f;
-    for (uint32_t w = 0; w < 4; w++) fc_find(FC_FAMILY, "sans-serif", fc_weight(w), false, &t->faces[w]);
-    fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, &t->faces[UI_FACE_MONO]);
-    fc_find(FC_FAMILY, "sans-serif", FC_WEIGHT_LIGHT, false, &t->faces[UI_FACE_LIGHT]);
-    fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, &t->faces[UI_FACE_TABULAR_MONO]);
-    if (!fc_find(FC_FAMILY, "DejaVu Sans", FC_WEIGHT_REGULAR, true, &t->fallback) &&
-        !fc_find(FC_FAMILY, "Noto Sans", FC_WEIGHT_REGULAR, true, &t->fallback)) {
+    for (uint32_t w = 0; w < 4; w++) fc_find(FC_FAMILY, "sans-serif", fc_weight(w), false, NULL, &t->faces[w]);
+    fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, NULL, &t->faces[UI_FACE_MONO]);
+    fc_find(FC_FAMILY, "sans-serif", FC_WEIGHT_LIGHT, false, NULL, &t->faces[UI_FACE_LIGHT]);
+    fc_find(FC_FAMILY, "monospace", FC_WEIGHT_REGULAR, false, NULL, &t->faces[UI_FACE_TABULAR_MONO]);
+    // fooyin: the only fallback there is, so it has to have the stars and hearts of ratings, and Chinese, Japanese and
+    // Korean, which many titles are in.
+    static const FcChar32 wanted[] = { 0x2605, 0x2606, 0x2665, 0x2661, 0x5742, 0x3042, 0xac00, 0 };
+    if (!fc_find(FC_FAMILY, "sans-serif", FC_WEIGHT_REGULAR, false, wanted, &t->fallback) &&
+        !fc_find(FC_FAMILY, "DejaVu Sans", FC_WEIGHT_REGULAR, true, NULL, &t->fallback) &&
+        !fc_find(FC_FAMILY, "Noto Sans", FC_WEIGHT_REGULAR, true, NULL, &t->fallback)) {
         t->fallback = t->faces[0];
     }
     if (!t->faces[0].set) {
@@ -217,7 +229,7 @@ bool ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64
         }
     } else {
         int w = fc_weight(weight > 3 ? 3 : weight);
-        if (!fc_find(FC_FAMILY, name, w, true, &found)) fc_find(FC_POSTSCRIPT_NAME, name, w, true, &found);
+        if (!fc_find(FC_FAMILY, name, w, true, NULL, &found)) fc_find(FC_POSTSCRIPT_NAME, name, w, true, NULL, &found);
     }
     // Whatever the slot held before, no glyph or sized face made from it is used again.
     for (uint32_t i = 0; i < FONT_CACHE; i++) {

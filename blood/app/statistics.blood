@@ -1,0 +1,259 @@
+/// The tab with what's been listened to.
+namespace fooyin
+
+/// The ranges that can be chosen, in days. 0 is everything.
+priv const RANGES: [u64; 4] = [7, 30, 365, 0]
+priv const CHART_HEIGHT: f32 = 90.0
+
+priv fn range_name(days: u64) -> str {
+    match days {
+        7 => "Last 7 days"
+        30 => "Last 30 days"
+        365 => "Last year"
+        _ => "All time"
+    }
+}
+
+/// One bar of a chart.
+pub struct Bar {
+    pub label: str
+    pub count: u64 = 0
+}
+
+priv const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+priv const WEEKDAYS: [str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+pub fn day_name(day: i64) -> str {
+    let d = std.time.civil_from_days(day)
+    "${d.day.to_i64()} ${MONTHS[d.month.to_u64() - 1]} ${d.year}"
+}
+
+/// Listens over time: by day for up to a month, by week for up to a year, and by month or year beyond that. The last
+/// week ends on the last day, so it isn't cut short.
+pub fn over_time(r: fycore.history.Report) -> Vec<Bar> {
+    let count = r.per_day.len()
+    let out: Vec<Bar> = []
+    if count <= 31 {
+        for i in 0..count { out.push(Bar { label: day_name(r.first_day + i.to_i64()), count: r.per_day[i] }) }
+        return out
+    }
+    if count <= 366 {
+        let start: u64 = 0
+        let end = if count % 7 == 0 { 7 } else { count % 7 }
+        while start < count {
+            let sum: u64 = 0
+            for i in start..end { sum += r.per_day[i] }
+            let first = r.first_day + start.to_i64()
+            out.push(Bar { label: if end - start == 1 { day_name(first) } else { "${day_name(first)} – ${day_name(r.first_day + end.to_i64() - 1)}" }, count: sum })
+            start = end
+            end = std.num.min(end + 7, count)
+        }
+        return out
+    }
+    let by_year = count > 366 * 6
+    let last = ""
+    for i in 0..count {
+        let d = std.time.civil_from_days(r.first_day + i.to_i64())
+        let label = if by_year { "${d.year}" } else { "${MONTHS[d.month.to_u64() - 1]} ${d.year}" }
+        if label != last { out.push(Bar { label: label.clone() }) }
+        last = label
+        let at = out.len() - 1
+        out[at].count += r.per_day[i]
+    }
+    out
+}
+
+/// `3 h 20 min`.
+pub fn long_time(seconds: i64) -> str {
+    let minutes = std.num.max(seconds, 0) / 60
+    if minutes < 60 { "$minutes min" } else if minutes < 6000 { "${minutes / 60} h ${minutes % 60} min" } else { "${grouped((minutes / 60).to_u64())} h" }
+}
+
+/// `12,345`.
+pub fn grouped(n: u64) -> str {
+    let digits = "$n"
+    let out: str = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    out
+}
+
+priv fn times(n: u64) -> str { if n == 1 { "1 listen" } else { "${grouped(n)} listens" } }
+
+priv fn clock(minute: i64) -> str { "${minute / 60}:${if minute % 60 < 10 { "0" } else { "" }}${minute % 60}" }
+
+/// The things worth pointing out, in a sentence each.
+pub fn highlights(r: fycore.history.Report) -> Vec<str> {
+    let out: Vec<str> = []
+    if r.peak_listens > 0 { out.push("Busiest day: ${day_name(r.peak_day)}, with ${times(r.peak_listens)}") }
+    if r.longest_streak > 1 { out.push("Longest run: ${r.longest_streak} days in a row, until ${day_name(r.longest_streak_end)}") }
+    if r.current_streak > 1 { out.push("Listening every day for the last ${r.current_streak} days") }
+    if r.longest_session is .Some(s) { out.push("Longest sitting: ${long_time((s.end - s.start) / 1000)}, with ${times(s.listens)}") }
+    if r.first_minute >= 0 && r.last_minute >= 0 { out.push("Usually from ${clock(r.first_minute)} to ${clock(r.last_minute)}") }
+    if r.new_tracks > 0 { out.push("Heard for the first time: ${r.new_tracks} tracks and ${r.new_artists} artists") }
+    if !r.obsessions.is_empty() {
+        let t = r.obsessions[0]
+        if t.count > 2 { out.push("Most in a day: ${t.title}, ${times(t.count)} on ${day_name(t.at)}") }
+    }
+    if !r.rediscoveries.is_empty() { out.push("Heard again after a long time: ${r.rediscoveries[0].title}") }
+    if !r.completed.is_empty() { out.push("Albums heard in full: ${std.text.join([a.name.clone() for a in r.completed], ", ")}") }
+    if r.lossless + r.lossy > 0 { out.push("Lossless: ${r.lossless * 100 / (r.lossless + r.lossy)}% of listens") }
+    out
+}
+
+priv fn heading() -> ui.Style { ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } } }
+
+/// A row of bars that grow from the bottom. The one under the pointer is described below them, where it otherwise
+/// says how high the highest is.
+priv fn draw_bars(mut v: ui.View<Msg>, key: str, title: str, bars: Vec<Bar>, width: f32, start: str, end: str) {
+    let theme = ui.Theme.dark()
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let most: u64 = 0
+    let at: u64 = 0
+    for i in 0..bars.len() {
+        if bars[i].count > most {
+            most = bars[i].count
+            at = i
+        }
+    }
+    let slot = width / std.num.max(bars.len(), 1).to_f32()
+    let thick = std.num.clamp(slot - 2.0, 1.0, 24.0)
+    let fill = v.style(ui.Style { bg: .Some(theme.accent), radii: .Some(ui.CornerRadii { tl: std.num.min(thick / 2.0, 4.0), tr: std.num.min(thick / 2.0, 4.0), br: 0.0, bl: 0.0 }) })
+    let column = v.style(ui.Style { hover_bg: .Some(theme.border) })
+    let line = v.style(ui.Style { bg: .Some(theme.border) })
+    let bold = v.style(heading())
+    v.col(key, ui.Box { w: .Fixed { pt: width }, gap: 4.0 }) { mut v =>
+        v.text("title", title, bold)
+        let pointed: Option<u64> = .None
+        v.row("$key-bars", ui.Box { w: .Fill, h: .Fixed { pt: CHART_HEIGHT }, align: .End }) { mut v =>
+            for i in 0..bars.len() {
+                if v.hover_within(v.id_at("$key-bar", i)) { pointed = .Some(i) }
+                let height = if most == 0 || bars[i].count == 0 { 0.0 } else { std.num.max(CHART_HEIGHT * bars[i].count.to_f32() / most.to_f32(), 2.0) }
+                v.col_at("$key-bar", i, ui.Box { w: .Fixed { pt: slot }, h: .Fixed { pt: CHART_HEIGHT }, align: .Center, justify: .End, style: column }) { mut v =>
+                    if height > 0.0 { v.rect("fill", ui.Box { w: .Fixed { pt: thick }, h: .Fixed { pt: height }, style: fill }) }
+                }
+                // Only what takes input is told apart by the pointer.
+                v.on_input { move _ => ui.Reply.Pass }
+            }
+        }
+        v.rect("base", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: line })
+        v.row("ends", ui.Box { w: .Fill }) { mut v =>
+            let note = if pointed is .Some(i) {
+                "${bars[i].label}: ${times(bars[i].count)}"
+            } else if most == 0 {
+                "Nothing yet"
+            } else {
+                "Most: ${times(most)}, ${bars[at].label}"
+            }
+            v.text("start", start, muted)
+            v.space()
+            v.text("note", note, muted)
+            v.space()
+            v.text("end", end, muted)
+        }
+    }
+}
+
+/// A list with a bar behind each name for how much of the first one's listens it has.
+priv fn draw_ranks(mut v: ui.View<Msg>, key: str, title: str, ranks: Vec<Bar>, width: f32) {
+    let theme = ui.Theme.dark()
+    let bold = v.style(heading())
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let name = v.style(ui.Style { clip_children: true })
+    let number = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right) })
+    let fill = v.style(ui.Style { bg: .Some(theme.accent), radii: .Some(ui.CornerRadii { tl: 0.0, tr: 2.0, br: 2.0, bl: 0.0 }) })
+    v.col(key, ui.Box { w: .Fixed { pt: width }, gap: 6.0 }) { mut v =>
+        v.text("title", title, bold)
+        if ranks.is_empty() { v.text("none", "Nothing yet", muted) }
+        for i in 0..std.num.min(ranks.len(), 10) {
+            v.col_ix(i, ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                v.row("words", ui.Box { w: .Fill }) { mut v =>
+                    v.text_box("name", ranks[i].label, .Fixed { pt: width - 48.0 }, .Fixed { pt: 20.0 }, name)
+                    v.text_box("count", grouped(ranks[i].count), .Fixed { pt: 48.0 }, .Fixed { pt: 20.0 }, number)
+                }
+                let part = ranks[i].count.to_f32() / std.num.max(ranks[0].count, 1).to_f32()
+                v.rect("part", ui.Box { w: .Fixed { pt: std.num.max(width * part, 2.0) }, h: .Fixed { pt: 4.0 }, style: fill })
+            }
+        }
+    }
+}
+
+priv fn as_bars(ranks: Vec<fycore.history.Rank>) -> Vec<Bar> { [Bar { label: r.name.clone(), count: r.count } for r in ranks] }
+
+priv fn draw_numbers(mut v: ui.View<Msg>, r: fycore.history.Report, width: f32) {
+    let theme = ui.Theme.dark()
+    let tile = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0, pad: ui.Insets.all(10.0) })
+    let big = v.style(ui.Style { font: ui.Font { size_pt: 22.0, face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let numbers: Vec<(str, str)> = [
+        ("Listens", grouped(r.total))
+        ("Listening time", long_time(r.seconds))
+        ("Different tracks", grouped(r.tracks))
+        ("Artists", grouped(r.artists.unique))
+        ("Days with music", "${grouped(r.active_days)} of ${grouped(r.per_day.len())}")
+    ]
+    let gap: f32 = 8.0
+    let each = (width - gap * (numbers.len() - 1).to_f32()) / numbers.len().to_f32()
+    v.row("numbers", ui.Box { w: .Fill, gap }) { mut v =>
+        for i in 0..numbers.len() {
+            v.col_ix(i, ui.Box { w: .Fixed { pt: each }, gap: 2.0, style: tile }) { mut v =>
+                v.text("label", numbers[i].0, muted)
+                v.text("value", numbers[i].1, big)
+            }
+        }
+    }
+}
+
+priv fn draw_ranges(p: Player, mut v: ui.View<Msg>) {
+    v.row("ranges", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
+        for days in RANGES {
+            let kind: ui.kit.ButtonKind = if p.days == days { .Primary } else { .Secondary }
+            ui.kit.button(mut v, "range-$days", range_name(days), ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .ShowDays(days))
+        }
+    }
+}
+
+pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let muted = v.style(ui.Style { color: .Some(ui.Theme.dark().muted) })
+    draw_ranges(p, mut v)
+    let .Some(r) = p.report else {
+        v.text("wait", "Working it out…", muted)
+        v.spacer("rest", .Fill, .Fill)
+        return
+    }
+    if r.total == 0 {
+        v.text("nothing", "Nothing was played in this time. A track counts once half of it, or four minutes, has been heard.", muted)
+        v.spacer("rest", .Fill, .Fill)
+        return
+    }
+    // Leaves room for the scroll bar.
+    let room = width - 14.0
+    let gap: f32 = 24.0
+    let half = (room - gap) / 2.0
+    let third = (room - gap * 2.0) / 3.0
+    v.scroll("statistics", ui.Box { w: .Fill, h: .Fill, gap }) { mut v =>
+        draw_numbers(mut v, r, room)
+        draw_bars(mut v, "time", "Listens over time", over_time(r), room, day_name(r.first_day), day_name(r.last_day))
+        v.row("habits", ui.Box { w: .Fill, gap }) { mut v =>
+            draw_bars(mut v, "hours", "Time of day", [Bar { label: "from ${clock(i.to_i64() * 60)}", count: r.hours[i] } for i in 0..r.hours.len()], half, "0:00", "23:00")
+            // Weeks start on Monday here, and on Sunday in the report.
+            draw_bars(mut v, "weekdays", "Day of the week", [Bar { label: WEEKDAYS[(i + 1) % 7].clone(), count: r.weekdays[(i + 1) % 7] } for i in 0..r.weekdays.len()], half, "Monday", "Sunday")
+        }
+        v.row("top", ui.Box { w: .Fill, gap }) { mut v =>
+            let tracks = [Bar { label: if t.artist.is_empty() { t.title.clone() } else { "${t.title} – ${t.artist}" }, count: t.count } for t in r.top_tracks]
+            draw_ranks(mut v, "tracks", "Top tracks", tracks, third)
+            draw_ranks(mut v, "artists", "Top artists", as_bars(r.artists.top), third)
+            draw_ranks(mut v, "albums", "Top albums", as_bars(r.albums.top), third)
+        }
+        v.row("more", ui.Box { w: .Fill, gap }) { mut v =>
+            draw_ranks(mut v, "genres", "Top genres", as_bars(r.genres.top), third)
+            v.col("highlights", ui.Box { w: .Fixed { pt: third * 2.0 + gap }, gap: 6.0 }) { mut v =>
+                v.text("title", "Highlights", v.style(heading()))
+                let lines = highlights(r)
+                for i in 0..lines.len() { v.item(i, lines[i], ui.Font.body()) }
+            }
+        }
+    }
+}

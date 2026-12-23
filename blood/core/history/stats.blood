@@ -1,0 +1,495 @@
+/// Statistics about the listens in a range of days. Days and times of day are the user's own.
+namespace fycore.history
+
+priv const SESSION_GAP_MS: i64 = 900_000
+priv const REDISCOVERY_DAYS: i64 = 180
+priv const HEAVY_ROTATION: u64 = 10
+priv const MAX_TOP: u64 = 100
+priv const DAY_MS: i64 = 86_400_000
+
+/// A track in a ranking.
+pub struct RankedTrack {
+    pub hash: str
+    pub title: str
+    pub artist: str
+    pub album: str
+    pub count: u64
+    /// When it was first heard, the day it was played most or the end of a streak, depending on the ranking.
+    pub at: i64 = 0
+    /// Days since it was last heard, or in a streak.
+    pub days: i64 = 0
+}
+
+pub struct Rank {
+    pub name: str
+    pub count: u64
+}
+
+pub struct Category {
+    pub top: Vec<Rank> = []
+    /// Listens that aren't in `top`, and how many different names there are in all.
+    pub other: u64 = 0
+    pub unique: u64 = 0
+}
+
+@derive(Copy, Eq)
+pub struct Session {
+    pub start: i64
+    pub end: i64
+    pub listens: u64
+}
+
+pub struct CompletedAlbum {
+    pub name: str
+    pub tracks: u64
+    pub listens: u64
+}
+
+/// The listens in a range, oldest first, and what's needed from outside it.
+pub struct History {
+    pub listens: Vec<Listen> = []
+    pub oldest: i64 = 0
+    /// When each track and artist was first heard, ever.
+    pub first_by_hash: Map<str, i64> = Map.new()
+    pub first_by_artist: Map<str, i64> = Map.new()
+    /// When each track was last heard before the range.
+    pub last_before: Map<str, i64> = Map.new()
+}
+
+/// What's in the library now.
+pub struct Shelf {
+    /// The hashes of each album's tracks, by `album_key`.
+    pub albums: Map<str, Set<str>> = Map.new()
+    pub tracks: Set<str> = Set.new()
+}
+
+pub struct Report {
+    /// Days since the epoch.
+    pub first_day: i64 = 0
+    pub last_day: i64 = 0
+    pub per_day: Vec<u64> = []
+    pub total: u64 = 0
+    pub active_days: u64 = 0
+    pub tracks: u64 = 0
+    pub library_tracks: u64 = 0
+    pub seconds: i64 = 0
+    /// From midnight, and from Sunday, January and Sunday at midnight.
+    pub hours: Vec<u64> = []
+    pub weekdays: Vec<u64> = []
+    pub months: Vec<u64> = []
+    pub week_hours: Vec<u64> = []
+    pub top_tracks: Vec<RankedTrack> = []
+    pub genres: Category = Category {}
+    pub artists: Category = Category {}
+    pub album_artists: Category = Category {}
+    pub composers: Category = Category {}
+    pub albums: Category = Category {}
+    pub new_tracks: u64 = 0
+    pub new_tracks_top: Vec<RankedTrack> = []
+    pub new_artists: u64 = 0
+    pub new_artists_top: Vec<Rank> = []
+    /// The track heard longest ago for the first time that's still being played.
+    pub oldest_favourite: Option<RankedTrack> = .None
+    /// Tracks by how often they were played in one day.
+    pub obsessions: Vec<RankedTrack> = []
+    pub longest_session: Option<Session> = .None
+    /// The most days in a row with listens, and the last of them.
+    pub longest_streak: u64 = 0
+    pub longest_streak_end: i64 = 0
+    pub current_streak: u64 = 0
+    pub peak_day: i64 = 0
+    pub peak_listens: u64 = 0
+    /// Listens to the same track as the one before.
+    pub repeats: u64 = 0
+    pub played_once: u64 = 0
+    pub heavy_rotation: u64 = 0
+    pub decades: Vec<Rank> = []
+    /// Tracks heard again after half a year or more.
+    pub rediscoveries: Vec<RankedTrack> = []
+    pub longest_track_streak: Option<RankedTrack> = .None
+    /// Listens below 128, 256 and 320 kbps, and from there up.
+    pub bitrates: Vec<u64> = []
+    pub lossless: u64 = 0
+    pub lossy: u64 = 0
+    pub completed: Vec<CompletedAlbum> = []
+    /// The usual minute of the day of the first and last listen, or -1.
+    pub first_minute: i64 = -1
+    pub last_minute: i64 = -1
+}
+
+/// What's known about a track while going through its listens.
+priv struct Tally {
+    /// Its latest listen.
+    listen: u64
+    count: u64 = 0
+    first: i64
+    day: i64 = -1
+    day_count: u64 = 0
+    best_day: i64 = -1
+    best_day_count: u64 = 0
+    streak: i64 = 0
+    best_streak: i64 = 0
+    best_streak_end: i64 = -1
+}
+
+/// A moment on the user's clock: the day since the epoch, and the minute in it.
+@derive(Copy)
+priv struct Local { day: i64, minute: i64 }
+
+/// Finds local times. The offset from UTC only changes on the quarter hour, so each one is looked up once.
+priv struct Zone { offsets: Map<i64, i64> = Map.new() }
+
+priv fn Zone.local(mut z: Zone, ms: i64) -> Local needs { std.sys.Clock } {
+    let quarter = ms / 900_000
+    let offset: i64 = 0
+    if z.offsets.lookup(quarter) is .Some(known) {
+        offset = known
+    } else {
+        offset = (try std.sys.Clock.zone_offset(std.time.Timestamp { ns: ms * 1_000_000 })).ok() ?? 0
+        z.offsets.insert(quarter, offset)
+    }
+    let here = ms + offset * 1000
+    let day = here / DAY_MS
+    Local { day, minute: (here - day * DAY_MS) / 60_000 }
+}
+
+/// The day since the epoch that `ms` is in.
+pub fn day_of(ms: i64) -> i64 needs { std.sys.Clock } {
+    let z = Zone {}
+    z.local(ms).day
+}
+
+/// When a day starts.
+pub fn day_start(day: i64) -> i64 needs { std.sys.Clock } {
+    fycore.date.local_ms(std.time.civil_from_days(day), 0) ?? day * DAY_MS
+}
+
+/// How long a listen took to count. If it isn't known, the usual settings are assumed.
+priv fn counted_after(l: Listen) -> i64 {
+    if l.counted_after >= 0 { l.counted_after } else { std.num.min(l.duration_ms / 2, 240_000) }
+}
+
+/// How much of the track was left when it was counted.
+priv fn remaining(l: Listen) -> i64 {
+    let position = if l.counted_at >= 0 { l.counted_at } else { counted_after(l) }
+    std.num.max(l.duration_ms - position, 0)
+}
+
+priv fn ranked(l: Listen, count: u64) -> RankedTrack {
+    RankedTrack { hash: l.hash.clone(), title: l.title.clone(), artist: std.text.join(l.artists, ", "), album: l.album.clone(), count }
+}
+
+priv fn by_count(a: RankedTrack, b: RankedTrack) -> Ordering {
+    let order = b.count.cmp(a.count)
+    if order is .Equal { std.text.cmp(a.hash, b.hash) } else { order }
+}
+
+priv fn keep_top(mut tracks: Vec<RankedTrack>, limit: u64) {
+    tracks.sort_by { a, b => by_count(a, b) }
+    if tracks.len() > limit { tracks.truncate(limit) }
+}
+
+priv fn count_in(mut counts: Map<str, u64>, name: str) {
+    if !name.is_empty() { counts.insert(name.clone(), (counts.lookup(name) ?? 0) + 1) }
+}
+
+priv fn sorted_ranks(counts: Map<str, u64>) -> Vec<Rank> {
+    let ranks: Vec<Rank> = []
+    counts.for_each { name, count => ranks.push(Rank { name: name.clone(), count }) }
+    ranks.sort_by { a, b => rank_order(a, b) }
+    ranks
+}
+
+/// Most listens first, then by name so that the order stays the same.
+priv fn rank_order(a: Rank, b: Rank) -> Ordering {
+    let order = b.count.cmp(a.count)
+    if order is .Equal { compare_utf16(a.name, b.name) } else { order }
+}
+
+/// Orders text by UTF-16 units as Qt does, which puts characters above U+FFFF before some below it.
+priv fn compare_utf16(a: str, b: str) -> Ordering {
+    let x = [fycore.text.scalar(c) for c in a.chars()]
+    let y = [fycore.text.scalar(c) for c in b.chars()]
+    for i in 0..std.num.min(x.len(), y.len()) {
+        if x[i] == y[i] { continue }
+        let p = if x[i] > 0xffff { 0xd800 + (x[i] - 0x10000) / 0x400 } else { x[i] }
+        let q = if y[i] > 0xffff { 0xd800 + (y[i] - 0x10000) / 0x400 } else { y[i] }
+        return if p == q { x[i].cmp(y[i]) } else { p.cmp(q) }
+    }
+    x.len().cmp(y.len())
+}
+
+priv fn category(counts: Map<str, u64>) -> Category {
+    let top = sorted_ranks(counts)
+    let unique = top.len()
+    let other: u64 = 0
+    for i in 0..unique { if i >= MAX_TOP { other += top[i].count } }
+    if unique > MAX_TOP { top.truncate(MAX_TOP) }
+    Category { top, other, unique }
+}
+
+/// Names albums by their titles, with who they're by only where two titles are the same.
+priv fn name_albums(mut albums: Category, names: Map<str, (str, str)>) {
+    let uses: Map<str, u64> = Map.new()
+    names.for_each { _, name => count_in(mut uses, name.0) }
+    for rank in mut albums.top {
+        if names.lookup(rank.name) is .Some(name) {
+            let shared = (uses.lookup(name.0) ?? 0) > 1 && !name.1.is_empty()
+            rank.name = if shared { "${name.0} — ${name.1}" } else { name.0.clone() }
+        }
+    }
+}
+
+priv fn zeros(count: u64) -> Vec<u64> { [0 for _ in 0..count] }
+
+/// Works out the statistics from `first_day` to `last_day`, both days since the epoch.
+pub fn report(h: History, first_day: i64, last_day: i64, shelf: Shelf) -> Report needs { std.sys.Clock } {
+    let zone = Zone {}
+    let r = Report { hours: zeros(24), weekdays: zeros(7), months: zeros(12), week_hours: zeros(168), bitrates: zeros(4) }
+    // Days from before there was any history aren't part of it.
+    r.first_day = if h.oldest > 0 { std.num.max(first_day, zone.local(h.oldest).day) } else { first_day }
+    r.last_day = std.num.max(last_day, r.first_day)
+    r.per_day = zeros((r.last_day - r.first_day + 1).to_u64())
+    r.peak_day = r.first_day
+    let start = day_start(r.first_day)
+    let end = day_start(r.last_day + 1)
+
+    let tallies: Map<str, Tally> = Map.new()
+    let genres: Map<str, u64> = Map.new()
+    let artists: Map<str, u64> = Map.new()
+    let album_artists: Map<str, u64> = Map.new()
+    let composers: Map<str, u64> = Map.new()
+    let albums: Map<str, u64> = Map.new()
+    let album_names: Map<str, (str, str)> = Map.new()
+    let album_heard: Map<str, Set<str>> = Map.new()
+    let decades: Map<i64, u64> = Map.new()
+
+    let session = Session { start: 0, end: 0, listens: 0 }
+    let session_rest: i64 = 0
+    let day: i64 = std.i64.MIN
+    let day_last: i64 = 0
+    let first_sum: i64 = 0
+    let last_sum: i64 = 0
+    let previous = ""
+
+    for i in 0..h.listens.len() {
+        let l = h.listens[i].clone()
+        if l.at < start || l.at >= end { continue }
+        let here = zone.local(l.at)
+        if here.day != day {
+            if day != std.i64.MIN { last_sum += day_last }
+            first_sum += here.minute
+            day = here.day
+        }
+        day_last = here.minute
+
+        r.total += 1
+        let at = (here.day - r.first_day).to_u64()
+        r.per_day[at] += 1
+        if r.per_day[at] > r.peak_listens {
+            r.peak_listens = r.per_day[at]
+            r.peak_day = here.day
+        }
+        let hour = (here.minute / 60).to_u64()
+        // The epoch was a Thursday.
+        let weekday = (((here.day + 4) % 7 + 7) % 7).to_u64()
+        r.hours[hour] += 1
+        r.weekdays[weekday] += 1
+        r.week_hours[weekday * 24 + hour] += 1
+        r.months[std.time.civil_from_days(here.day).month.to_u64() - 1] += 1
+        if r.total > 1 && l.hash == previous { r.repeats += 1 }
+        previous = l.hash.clone()
+
+        // Tracks played in a row are as far apart as the rest of the first plus what it takes to count the next.
+        if session.listens == 0 || l.at - session.end > SESSION_GAP_MS + session_rest + counted_after(l) {
+            end_session(mut r, session)
+            session = Session { start: l.at, end: l.at, listens: 0 }
+        }
+        session.end = l.at
+        session.listens += 1
+        session_rest = remaining(l)
+
+        let t = tallies.lookup(l.hash) ?? Tally { listen: i, first: l.at }
+        t.listen = i
+        t.count += 1
+        if t.day != here.day {
+            t.streak = if t.day >= 0 && t.day + 1 == here.day { t.streak + 1 } else { 1 }
+            t.day = here.day
+            t.day_count = 0
+            if t.streak > t.best_streak {
+                t.best_streak = t.streak
+                t.best_streak_end = here.day
+            }
+        }
+        t.day_count += 1
+        if t.day_count > t.best_day_count {
+            t.best_day_count = t.day_count
+            t.best_day = here.day
+        }
+        tallies.insert(l.hash.clone(), t)
+
+        for name in l.genres { count_in(mut genres, name) }
+        for name in l.artists { count_in(mut artists, name) }
+        for name in l.album_artists { count_in(mut album_artists, name) }
+        for name in l.composers { count_in(mut composers, name) }
+        let key = album_key(l.album, l.album_artists)
+        if !key.is_empty() {
+            count_in(mut albums, key)
+            album_names.insert(key.clone(), (l.album.clone(), std.text.join(l.album_artists, ", ")))
+            let heard = album_heard.remove(key) ?? Set.new()
+            let _ = heard.insert(l.hash.clone())
+            album_heard.insert(key, heard)
+        }
+        if l.year > 0 {
+            let decade = l.year / 10 * 10
+            decades.insert(decade, (decades.lookup(decade) ?? 0) + 1)
+        }
+        if l.lossless == 1 { r.lossless += 1 } else if l.lossless == 0 { r.lossy += 1 }
+        if l.bitrate > 0 { r.bitrates[if l.bitrate < 128 { 0 } else if l.bitrate < 256 { 1 } else if l.bitrate < 320 { 2 } else { 3 }] += 1 }
+        r.seconds += l.duration_ms / 1000
+    }
+    end_session(mut r, session)
+    if day != std.i64.MIN { last_sum += day_last }
+
+    r.tracks = tallies.len()
+    r.genres = category(genres)
+    r.artists = category(artists)
+    r.album_artists = category(album_artists)
+    r.composers = category(composers)
+    r.albums = category(albums)
+    name_albums(mut r.albums, album_names)
+    count_days(mut r)
+    if r.active_days > 0 {
+        r.first_minute = first_sum / r.active_days.to_i64()
+        r.last_minute = last_sum / r.active_days.to_i64()
+    }
+    rank_tracks(mut r, h, tallies, start, shelf)
+    rank_new_artists(mut r, h, tallies, artists, start)
+
+    let years: Vec<i64> = [d for d in decades.keys_view()]
+    years.sort()
+    for d in years { r.decades.push(Rank { name: "$d", count: decades.lookup(d) ?? 0 }) }
+
+    album_heard.for_each { key, heard =>
+        if shelf.albums.lookup(key) is .Some(tracks) {
+            let all = tracks.len() >= 2
+            for hash in tracks.items_view() { if !heard.contains(hash) { all = false } }
+            if all {
+                let name = key.split(SEPARATOR)[0].clone()
+                r.completed.push(CompletedAlbum { name, tracks: tracks.len(), listens: albums.lookup(key) ?? 0 })
+            }
+        }
+    }
+    r.completed.sort_by { a, b =>
+        let order = b.listens.cmp(a.listens)
+        if order is .Equal { compare_utf16(a.name, b.name) } else { order }
+    }
+    r
+}
+
+/// Keeps a session if it's the longest so far. One listen isn't a session.
+priv fn end_session(mut r: Report, s: Session) {
+    if s.listens < 2 { return }
+    let longest = if r.longest_session is .Some(best) { best.end - best.start } else { -1 }
+    if s.end - s.start > longest { r.longest_session = .Some(s) }
+}
+
+/// Counts days with listens, and how many there were in a row.
+priv fn count_days(mut r: Report) {
+    let run: u64 = 0
+    for i in 0..r.per_day.len() {
+        if r.per_day[i] == 0 {
+            run = 0
+            continue
+        }
+        r.active_days += 1
+        run += 1
+        if run > r.longest_streak {
+            r.longest_streak = run
+            r.longest_streak_end = r.first_day + i.to_i64()
+        }
+    }
+    // A streak goes on if nothing has been played yet today.
+    let left = r.per_day.len()
+    if left > 0 && r.per_day[left - 1] == 0 { left -= 1 }
+    while left > 0 && r.per_day[left - 1] > 0 {
+        r.current_streak += 1
+        left -= 1
+    }
+}
+
+priv fn rank_tracks(mut r: Report, h: History, tallies: Map<str, Tally>, start: i64, shelf: Shelf) {
+    let favourite_first: i64 = 0
+    for hash in tallies.keys_view() {
+        let Some(t) = tallies.lookup(hash) else { continue }
+        let track = ranked(h.listens[t.listen], t.count)
+        if shelf.tracks.contains(hash) { r.library_tracks += 1 }
+        if t.count == 1 { r.played_once += 1 }
+        if t.count >= HEAVY_ROTATION { r.heavy_rotation += 1 }
+        if t.best_day_count >= 2 {
+            r.obsessions.push(RankedTrack { count: t.best_day_count, at: t.best_day, ..track.clone() })
+        }
+        if t.best_streak >= 2 {
+            let better = if r.longest_track_streak is .Some(best) {
+                t.best_streak > best.days || (t.best_streak == best.days && (t.count > best.count || (t.count == best.count && hash < best.hash)))
+            } else {
+                true
+            }
+            if better { r.longest_track_streak = .Some(RankedTrack { days: t.best_streak, at: t.best_streak_end, ..track.clone() }) }
+        }
+
+        let first = h.first_by_hash.lookup(hash) ?? 0
+        if first >= start {
+            r.new_tracks += 1
+            r.new_tracks_top.push(RankedTrack { at: first, ..track.clone() })
+        } else if first > 0 && t.count >= 2 {
+            let better = if r.oldest_favourite is .Some(best) {
+                first < favourite_first || (first == favourite_first && (t.count > best.count || (t.count == best.count && hash < best.hash)))
+            } else {
+                true
+            }
+            if better {
+                favourite_first = first
+                r.oldest_favourite = .Some(RankedTrack { at: first, ..track.clone() })
+            }
+        }
+        if h.last_before.lookup(hash) is .Some(before) {
+            let days = (t.first - before) / DAY_MS
+            if days >= REDISCOVERY_DAYS { r.rediscoveries.push(RankedTrack { days, ..track.clone() }) }
+        }
+        r.top_tracks.push(track)
+    }
+    keep_top(mut r.top_tracks, MAX_TOP)
+    keep_top(mut r.new_tracks_top, MAX_TOP)
+    keep_top(mut r.obsessions, 50)
+    keep_top(mut r.rediscoveries, 5)
+}
+
+/// Finds artists who were first heard in the range.
+priv fn rank_new_artists(mut r: Report, h: History, tallies: Map<str, Tally>, counts: Map<str, u64>, start: i64) {
+    let seen: Set<str> = Set.new()
+    for t in tallies.values_view() {
+        for artist in h.listens[t.listen].artists {
+            if !seen.insert(artist.clone()) { continue }
+            if (h.first_by_artist.lookup(artist) ?? 0) < start { continue }
+            r.new_artists += 1
+            r.new_artists_top.push(Rank { name: artist.clone(), count: counts.lookup(artist) ?? 0 })
+        }
+    }
+    r.new_artists_top.sort_by { a, b => rank_order(a, b) }
+    if r.new_artists_top.len() > 10 { r.new_artists_top.truncate(10) }
+}
+
+/// Puts listens in a `History` for the days from `first_day` to `last_day`. `all` is every listen, oldest first.
+pub fn History.of(all: Vec<Listen>, first_day: i64, last_day: i64) -> History needs { std.sys.Clock } {
+    let from = day_start(first_day)
+    let to = day_start(last_day + 1)
+    let h = History {}
+    for l in all {
+        if h.oldest == 0 { h.oldest = l.at }
+        if !h.first_by_hash.contains(l.hash) { h.first_by_hash.insert(l.hash.clone(), l.at) }
+        for artist in l.artists { if !h.first_by_artist.contains(artist) { h.first_by_artist.insert(artist.clone(), l.at) } }
+        if l.at < from { h.last_before.insert(l.hash.clone(), l.at) } else if l.at < to { h.listens.push(l.clone()) }
+    }
+    h
+}

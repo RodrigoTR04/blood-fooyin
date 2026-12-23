@@ -27,6 +27,61 @@ pub struct Track {
     /// When the file changed and when it was added to the library.
     pub modified: Moment = Moment {}
     pub added: Moment = Moment {}
+    pub stats: Stats = Stats {}
+}
+
+/// What fooyin keeps about a track that isn't in its file. Copies of a track share it.
+pub struct Stats {
+    pub play_count: u64 = 0
+    pub first_played: Moment = Moment {}
+    pub last_played: Moment = Moment {}
+    /// From 0 to 1, or 0 if it isn't rated.
+    pub rating: f64 = 0.0
+    pub loved: bool = false
+}
+
+/// The rating in half stars, from 0 to 10.
+pub fn Stats.half_stars(s: Stats) -> u64 {
+    // Rounded to single precision first, as ratings are in the C++ version, so 0.7 is 7 and not 6.
+    (s.rating * 10.0).to_f32().to_u64()
+}
+
+/// The rating a file's tags give it, from 0 to 1, or 0 if there isn't one. `RATING` is out of 1, 5, 10 or 100, whichever
+/// is the least it fits in.
+pub fn rating_in_tags(t: Track) -> f64 {
+    let exact = t.extra_tag("FMPS_RATING")
+    if !exact.is_empty() {
+        let r = fycore.number.to_double(exact[0]) ?? 0.0
+        if r > 0.0 && r <= 1.0 { return r }
+    }
+    let other = t.extra_tag("RATING")
+    if other.is_empty() { return 0.0 }
+    let r = fycore.number.to_double(other[0]) ?? 0.0
+    if r <= 0.0 || r > 100.0 { return 0.0 }
+    if r <= 1.0 { r } else if r <= 5.0 { r / 5.0 } else if r <= 10.0 { r / 10.0 } else { r / 100.0 }
+}
+
+/// Identifies a track by what it is, so it's still known when its file moves.
+pub fn Track.hash(t: Track) -> str { fycore.md5.hex(t.identity()) }
+
+/// What `hash` is made from. It's quicker for comparing tracks.
+pub fn Track.identity(t: Track) -> str {
+    let title = if t.title.is_empty() { "${t.folder_name()}${t.base_name()}" } else { t.title.clone() }
+    // The last part is which track it is in a file with several.
+    "${std.text.join(t.artists, ",")}${t.album}${t.disc_number}${t.track_number}${title}0"
+}
+
+/// The part of the file's name before its last dot.
+pub fn Track.base_name(t: Track) -> str {
+    let name = t.file_name()
+    let end = (try name.rfind(".")).ok() ?? name.len()
+    name[0..end].clone()
+}
+
+/// The name of the folder the file is in.
+pub fn Track.folder_name(t: Track) -> str {
+    let parts = t.path.split("/")
+    if parts.len() < 2 { "" } else { parts[parts.len() - 2].clone() }
 }
 
 pub struct Tag {
