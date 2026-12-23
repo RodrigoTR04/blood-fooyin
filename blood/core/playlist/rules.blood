@@ -1,0 +1,159 @@
+/// Writes a part of a search from choices, for people who don't know how searches are written.
+namespace fycore.playlist
+
+@derive(Copy, Eq)
+pub enum FieldKind { Text, Number, Rating, Duration, Date, YesNo }
+
+pub struct RuleField {
+    pub name: str
+    pub label: str
+    pub kind: FieldKind
+}
+
+pub fn rule_fields() -> Vec<RuleField> {
+    let all: Vec<(str, str, FieldKind)> = [
+        ("artist", "Artist", .Text), ("albumartist", "Album artist", .Text), ("album", "Album", .Text), ("title", "Title", .Text)
+        ("genre", "Genre", .Text), ("composer", "Composer", .Text), ("performer", "Performer", .Text), ("comment", "Comment", .Text)
+        ("lyrics", "Lyrics", .Text), ("date", "Date", .Date), ("year", "Year", .Number), ("duration_s", "Duration", .Duration)
+        ("rating", "Rating", .Rating), ("loved", "Loved", .YesNo), ("playcount", "Playcount", .Number), ("addedtime", "Date added", .Date)
+        ("firstplayed", "First played", .Date), ("lastplayed", "Last played", .Date), ("codec", "Codec", .Text), ("bitrate", "Bitrate", .Number)
+        ("samplerate", "Sample rate", .Number), ("$$info(channels)", "Channels", .Number), ("lastmodified", "Last modified", .Date)
+        ("extension", "File extension", .Text), ("path", "Folder", .Text), ("filepath", "File path", .Text)
+    ]
+    [RuleField { name: a.0.clone(), label: a.1.clone(), kind: a.2 } for a in all]
+}
+
+/// What a value that goes with a comparison looks like.
+@derive(Copy, Eq)
+pub enum ValueKind { None, One, Several, Day, Span }
+
+pub struct Comparison {
+    pub label: str
+    pub text: str
+    pub value: ValueKind
+}
+
+pub fn comparisons(kind: FieldKind) -> Vec<Comparison> {
+    let all: Vec<(str, str, ValueKind)> = match kind {
+        .Text => [
+            ("is", "IS", .One), ("isn't", "NOT IS", .One), ("is one of", "IN", .Several), ("contains", "HAS", .One), ("doesn't contain", "NOT HAS", .One)
+            ("contains any of", "HAS ANY", .Several), ("has the word", "HAS WORD", .One), ("starts with", "STARTS WITH", .One), ("ends with", "ENDS WITH", .One)
+            ("is there", "PRESENT", .None), ("is missing", "MISSING", .None)
+        ]
+        .Date => [
+            ("before", "BEFORE", .Day), ("after", "AFTER", .Day), ("since", "SINCE", .Day), ("on", "DURING", .Day), ("in the last", "DURING", .Span)
+            ("not in the last", "NOT DURING", .Span), ("is there", "PRESENT", .None), ("is missing", "MISSING", .None)
+        ]
+        .YesNo => [("yes", "IS", .None), ("no", "NOT IS", .None)]
+        _ => [
+            ("is", "IS", .One), ("isn't", "NOT IS", .One), ("is one of", "IN", .Several), ("more than", ">", .One), ("at least", ">=", .One), ("less than", "<", .One)
+            ("at most", "<=", .One)
+        ]
+    }
+    [Comparison { label: a.0.clone(), text: a.1.clone(), value: a.2 } for a in all]
+}
+
+/// What to type for a rule.
+pub fn value_hint(kind: FieldKind, value: ValueKind) -> str {
+    match value {
+        .None => ""
+        .Day => "A date, such as 2024-01-31"
+        .Span => "How long, such as 2 weeks"
+        _ => {
+            let one = match kind {
+                .Duration => "Minutes and seconds, such as 3:30"
+                .Rating => "Stars, from 0 to 5"
+                .Number => "A number"
+                _ => "Text"
+            }
+            if value == .Several { "$one; separate several with semicolons" } else { one }
+        }
+    }
+}
+
+priv const UNITS: [str; 7] = ["SECOND", "MINUTE", "HOUR", "DAY", "WEEK", "MONTH", "YEAR"]
+
+priv fn quoted(s: str) -> str { "\"${s.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
+
+/// `3:30` or `210` as seconds.
+priv fn read_seconds(s: str) -> Option<i64> {
+    let total: i64 = 0
+    for part in s.split(":") {
+        let n = fycore.number.to_int(fycore.text.trimmed(part))?
+        if n < 0 || total > 100_000 { return .None }
+        total = total * 60 + n
+    }
+    .Some(total)
+}
+
+/// One value as it's written in a search, or nothing if it isn't one.
+priv fn read_value(kind: FieldKind, text: str) -> Option<str> {
+    let s = fycore.text.trimmed(text)
+    if s.is_empty() || s.contains("\n") { return .None }
+    match kind {
+        .Text => .Some(quoted(s))
+        .Rating => {
+            let x = fycore.number.to_double(s)?
+            if x < 0.0 || x > 5.0 || std.f64.floor(x * 2.0) != x * 2.0 { return .None }
+            .Some(quoted(fycore.number.general(x)))
+        }
+        .Duration => .Some(quoted("${read_seconds(s)?}"))
+        _ => {
+            let n = fycore.number.to_int(s)?
+            if n < 0 { .None } else { .Some(quoted("$n")) }
+        }
+    }
+}
+
+priv fn read_day(text: str) -> Option<str> {
+    let s = fycore.text.trimmed(text)
+    if s.len() != 10 || s.byte(4) != '-' || s.byte(7) != '-' { return .None }
+    let year = fycore.number.to_int(s[0..4].clone())?
+    let month = fycore.number.to_int(s[5..7].clone())?
+    let day = fycore.number.to_int(s[8..10].clone())?
+    let _ = fycore.date.civil(year, month, day)?
+    .Some(quoted(s))
+}
+
+priv fn read_span(text: str) -> Option<str> {
+    let words = [w.clone() for w in fycore.text.upper(fycore.text.trimmed(text)).split(" ") if !w.is_empty()]
+    if words.len() != 2 { return .None }
+    let n = fycore.number.to_int(words[0])?
+    if n < 1 || n > 100_000 { return .None }
+    for u in UNITS { if words[1] == u || words[1] == "${u}S" { return .Some("LAST $n ${u}S") } }
+    .None
+}
+
+/// A rule in the way searches are written, or nothing if the value doesn't fit.
+pub fn rule_text(field: RuleField, c: Comparison, value: str) -> Option<str> {
+    let start = "${field.name} ${c.text}"
+    if field.kind == .YesNo { return .Some("$start \"1\"") }
+    match c.value {
+        .None => .Some(start)
+        .Day => .Some("$start ${read_day(value)?}")
+        .Span => .Some("$start ${read_span(value)?}")
+        .One => .Some("$start ${read_value(field.kind, value)?}")
+        .Several => {
+            let all: Vec<str> = []
+            for part in value.split(";") { if !fycore.text.trimmed(part).is_empty() { all.push(read_value(field.kind, part)?) } }
+            if all.is_empty() { .None } else { .Some("$start (${std.text.join(all, ", ")})") }
+        }
+    }
+}
+
+/// Adds a rule to a search. `either` is for finding what fits any of them and not only all of them.
+pub fn with_rule(query: str, rule: str, either: bool) -> str {
+    let old = fycore.text.trimmed(query)
+    let limit = ""
+    // A limit goes at the end.
+    if (try fycore.text.upper(old).rfind("LIMIT ")).ok() is .Some(at) {
+        let ok = at + 6 < old.len() && fycore.text.upper(old).len() == old.len()
+        for i in at + 6..old.len() { if !std.text.is_ascii_digit(old.byte(i)) { ok = false } }
+        if ok {
+            limit = " ${old[at..]}"
+            old = fycore.text.trimmed(old[0..at])
+        }
+    }
+    if old.is_empty() || std.text.ascii_upper_str(old.clone()) == "ALL" { return "($rule)$limit" }
+    "($old) ${if either { "OR" } else { "AND" }} ($rule)$limit"
+}

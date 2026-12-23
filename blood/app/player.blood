@@ -73,6 +73,8 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    /// Something on the page for autoplaylists.
+    Auto(AutoMsg)
     /// Something on the page for lyrics.
     Lyrics(LyricsMsg)
     /// Shows or hides the artwork panel.
@@ -204,6 +206,12 @@ pub struct Player {
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
+    pub auto_page: AutoPage = AutoPage {}
+    /// Whether autoplaylists may have other tracks by now, and when they were last filled.
+    priv stale: bool = false
+    priv refilled: i64 = 0
+    /// Decides what's random in autoplaylists.
+    priv auto_seed: u64
     /// The lyrics of what's playing.
     pub lyrics: LyricsPage
     /// Whether a picture has been asked for and isn't here yet.
@@ -241,6 +249,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
         view: rows_view(0, 0.0)
         lyrics: LyricsPage { view: rows_view(0, 0.0) }
         random: fycore.playlist.Random { state: seed }
+        auto_seed: seed
         columns: parse_columns(DEFAULT_COLUMNS).unwrap_or([])
         sort: fycore.script.parse(DEFAULT_SORT, .IgnoreLayout)
     }
@@ -273,7 +282,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
 pub fn Player.pace(p: Player) -> i64 {
     if (p.tab is .Lyrics) && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
-    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.scanning || p.loading_art || p.gain_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
+    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
 }
 
 /// Fits the list to `height` points, keeping its place.
@@ -507,6 +516,7 @@ priv fn show_stats(mut p: Player, changed: Map<str, fycore.Stats>) {
         if changed.lookup(next.track.identity()) is .Some(s) { next.track.stats = s }
         p.upcoming = .Some(move next)
     }
+    p.stale = true
     refresh(mut p)
 }
 
@@ -624,6 +634,7 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
 priv fn order_library(mut p: Player) {
     let cx = p.context()
     p.lists[0].sort(p.sort, false, cx)
+    p.stale = true
     if (p.tab == Tab.List { id: LIBRARY }) { p.sorted_by = .None }
 }
 
@@ -657,6 +668,10 @@ priv fn use_columns(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
 
 priv fn sort_by(mut p: Player, column: u64) {
     if column >= p.columns.len() { return }
+    if p.has_playlist() && !p.can_move() {
+        p.message = "This playlist is kept in the order that's set for it"
+        return
+    }
     let same = p.sorted_by == .Some(column)
     p.descending = same && !p.descending
     p.sorted_by = .Some(column)
@@ -742,16 +757,21 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 let ids: Vec<u64> = []
                 for e in p.lists[0].entries { if paths.contains(e.track.key()) { ids.push(e.id) } }
                 p.lists[0].remove(ids)
+                p.stale = true
             }
             .Playlists { playlists, queue } => {
-                for saved in playlists { let _ = add_list(mut p, saved.name, saved.tracks) }
+                for saved in playlists {
+                    let id = add_list(mut p, saved.name, saved.tracks)
+                    if p.list_at(id) is .Some(at) { p.lists[at].auto = saved.auto.clone() }
+                }
+                p.stale = true
                 p.queue.add(queue)
             }
             .Opened { name, tracks: opened } => {
                 p.unsaved = true
                 if name.is_empty() {
                     // A single file goes in the playlist that's open, or in a new one from the library.
-                    let open = if p.tab is .List { id } { id } else { LIBRARY }
+                    let open = if p.tab is .List { id } { if p.is_auto(id) { LIBRARY } else { id } } else { LIBRARY }
                     let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
                     if p.list_at(id) is .Some(at) { p.lists[at].append(opened) }
                     open_tab(mut p, .List { id })
@@ -805,7 +825,7 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
     let playlists: Vec<fylibrary.StoredPlaylist> = []
     for list in p.lists {
         if list.id == LIBRARY { continue }
-        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), paths: [e.track.key() for e in list.entries] })
+        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), paths: [e.track.key() for e in list.entries] })
     }
     .Some(.SavePlaylists { playlists, queue: [q.track.key() for q in p.queue.items] })
 }
@@ -849,7 +869,10 @@ priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
 }
 
 /// Whether the current tab's tracks can be taken out and moved. The library orders itself.
-pub fn Player.can_edit(p: Player) -> bool { p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics) }
+pub fn Player.can_edit(p: Player) -> bool {
+    if p.tab is .List { id } { if p.is_auto(id) { return false } }
+    p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics)
+}
 
 /// What's shown on the button for repeating.
 pub fn repeat_name(m: fycore.playlist.Mode) -> str {
@@ -920,6 +943,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     match msg {
         .Tick => {
             p.update_gains(mut out)
+            p.follow_autos(fycore.date.now_ms(), mut out)
             if p.tab is .Lyrics { let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
             if p.outdated && (p.tab is .Statistics) {
                 p.outdated = false
@@ -975,11 +999,14 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.message = if p.watching { "Changes in your folders show up by themselves" } else { "Changes in your folders show up after a restart" }
             jobs.push(.Watch { on: p.watching })
         }
+        .Auto(m) => p.update_auto(m, mut out)
         .Folders(m) => {
             p.gain_open = false
+            p.auto_page.open = false
             p.update_folders(m, mut jobs)
         }
         .Gain(m) => {
+            p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }
         .Lyrics(m) => p.update_lyrics(m, mut jobs)
@@ -1016,12 +1043,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if !tracks.is_empty() { jobs.push(.ExtractCovers { tracks, cover: p.cover }) }
         }
         .Enlarge => { p.enlarged = !p.enlarged }
-        .Back => {
-            p.enlarged = false
-            p.editor = .None
-            p.folders_open = false
-            p.gain_open = false
-        }
+        .Back => close_pages(mut p)
         .ShowDays(days) => {
             p.days = days
             p.report = .None
@@ -1064,10 +1086,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Show(tab) => {
             // The last few days are others by now if it's been a while.
             if tab is .Statistics { p.outdated = true }
-            p.enlarged = false
-            p.editor = .None
-            p.folders_open = false
-            p.gain_open = false
+            close_pages(mut p)
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)
@@ -1093,7 +1112,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .AddTo(id) => {
             let tracks = selected_tracks(p)
-            if p.list_at(id) is .Some(at) {
+            if p.list_at(id) is .Some(at) && !p.is_auto(id) {
                 p.lists[at].append(tracks)
                 p.message = "Added ${tracks.len()} to ${p.lists[at].name}"
                 edited(mut p, mut out)
@@ -1115,7 +1134,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .ShiftSelected { down } => {
             let ids: Vec<u64> = [id for id in p.selected.items_view()]
             if tab_list(p) is .Some(at) {
-                if p.can_edit() { p.lists[at].shift(ids, down) }
+                if p.can_move() { p.lists[at].shift(ids, down) }
             } else {
                 p.queue.shift(ids, down)
             }
@@ -1171,7 +1190,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .RenamePlaylist => {
             let name = fycore.text.trimmed(p.entry)
             if tab_list(p) is .Some(at) {
-                if p.can_edit() && !name.is_empty() {
+                if p.has_playlist() && !name.is_empty() {
                     p.lists[at].name = name
                     p.entry = ""
                     p.unsaved = true
@@ -1180,7 +1199,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .DeletePlaylist => {
             if tab_list(p) is .Some(at) {
-                if p.can_edit() {
+                if p.has_playlist() {
                     let _ = p.lists.remove(at) ?? fycore.playlist.Playlist.new(LIBRARY, "")
                     if p.list_at(p.active) is .None { p.active = LIBRARY }
                     p.unsaved = true

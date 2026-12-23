@@ -15,7 +15,8 @@ The plan is a small working player first, then the remaining features and plugin
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. Making new sheets, choosing whether the sheet or the files go first, and choosing which fields belong to the album aren't ported |
 | Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
-| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. Autoplaylists and locking aren't ported |
+| Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. Locking isn't ported |
+| Autoplaylists (`core/playlist/auto.blood`, `core/playlist/rules.blood`, `app/auto.blood`) | Playlists that fill themselves from a search and keep up with the library, with the C++ version's presets. Rules can be added by choosing them. Changing rules that are already there, saving presets of one's own and formatting the query aren't ported |
 | Queue (`core/playlist/queue.blood`) | Works as "playlist with overrides". Using the queue as the playback source isn't ported |
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. Ratings of WMA files, and play counts in files, aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
@@ -102,6 +103,12 @@ interface" below for why.
 - A track that starts somewhere else after its sheet is edited keeps its place in playlists, like one whose file moves.
 - Files that a CUE sheet names but that aren't there are left out. The C++ version has a setting for that.
 - Tracks of a sheet in a file's tags don't have the sheet itself as a tag, so it isn't offered for editing.
+- Autoplaylists follow plays, ratings and loves within a second. In the C++ version those only show after something else
+  changes in the library.
+- A random order in an autoplaylist stays the same until the player closes. In the C++ version it's another one each time
+  anything changes.
+- Searches with a number and then another condition without `AND`, such as `year < 5 album PRESENT`, work. They end the
+  C++ version with an exception.
 - Lyrics are only looked for online when the button is pressed, or for every track without any if "By itself" is on. It's
   off at first, as in the C++ version. What isn't found is remembered until the player closes, not for good.
 - The button always looks online. The C++ version doesn't if there are lyrics in a file or in tags already.
@@ -123,7 +130,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, and
+sheets, `compare_auto.py` autoplaylists, and
 `compare_tags.py` has each version change the same
 files, and compares what both then read. `compare_cover.py` compares pictures and where they're
 found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.

@@ -1,0 +1,98 @@
+/// Playlists that fill themselves with whatever a search finds in the library.
+namespace fycore.playlist
+
+pub struct Auto {
+    pub query: str
+    /// How to order what's found, such as `SORT BY %artist%`. It can be empty.
+    pub sort: str = ""
+    /// Whether it's always in that order. Otherwise tracks keep their places, and new ones go at the end.
+    pub sorted: bool = false
+}
+
+priv fn Auto.search(a: Auto) -> str {
+    if a.sort.is_empty() { return a.query.clone() }
+    if a.query.is_empty() { a.sort.clone() } else { "${a.query} ${a.sort}" }
+}
+
+/// Whether an expression has everything it needs.
+priv fn is_complete(e: fycore.script.Expr) -> bool needs { std.sys.Clock } {
+    let n = e.args.len()
+    let ok = match e.kind {
+        .Not | .Missing | .Present => n == 1
+        .And | .Or | .XOr | .Equals | .Contains | .ContainsWord | .StartsWith | .EndsWith => n == 2
+        .Greater | .GreaterEqual | .Less | .LessEqual | .Before | .After | .Since => n == 2
+        .In | .ContainsAny => n >= 2
+        .During | .Between => n == 3
+        .Group => n > 0
+        .SortAscending | .SortDescending => return fycore.script.parse(e.text, .IgnoreLayout).is_valid()
+        .Limit => return (fycore.number.to_int(e.text) ?? -1) >= 0
+        _ => true
+    }
+    if !ok { return false }
+    for a in e.args { if !is_complete(a) { return false } }
+    true
+}
+
+/// What's wrong with the search, or nothing.
+pub fn Auto.problem(a: Auto) -> str needs { std.sys.Clock } {
+    if fycore.text.trimmed(a.query).is_empty() { return "Enter a query." }
+    let s = fycore.script.parse_query(a.search())
+    if !s.errors.is_empty() { return s.errors[0].message.clone() }
+    let ok = !s.exprs.is_empty()
+    for e in s.exprs {
+        let fits = e.kind is .Literal || e.kind is .QuotedLiteral || e.kind.is_query()
+        if !fits || !is_complete(e) { ok = false }
+    }
+    if ok { "" } else { "The query contains an incomplete or invalid expression." }
+}
+
+/// What it should have now, out of `library`. `before` is what it had, for keeping the order.
+pub fn Auto.fill(a: Auto, library: Vec<Entry>, before: Vec<Entry>, cx: fycore.script.Context) -> Vec<fycore.Track> needs { std.sys.Clock } {
+    let q = fycore.script.Query.parse(a.search())
+    let found: Vec<fycore.Track> = [e.track.clone() for e in library if q.matches(e.track, cx)]
+    if q.arranges() { found = [found[i].clone() for i in q.arrange(found, cx)] }
+    if a.sorted { return found }
+    let places: Map<str, u64> = Map.new()
+    for i in 0..found.len() { places.insert(found[i].key(), i) }
+    let out: Vec<fycore.Track> = []
+    for e in before { if places.remove(e.track.key()) is .Some(i) { out.push(found[i].clone()) } }
+    for t in found { if places.contains(t.key()) { out.push(t.clone()) } }
+    out
+}
+
+/// Gives an autoplaylist its tracks. Says whether they're others than before, or in another order.
+pub fn Playlist.refill(mut p: Playlist, library: Vec<Entry>, cx: fycore.script.Context) -> bool needs { std.sys.Clock } {
+    let .Some(a) = p.auto else { return false }
+    let tracks = a.fill(library, p.entries, cx)
+    let same = tracks.len() == p.entries.len()
+    for i in 0..tracks.len() { if same && tracks[i].key() != p.entries[i].track.key() { same = false } }
+    if same {
+        // What's known about them can still have changed.
+        for i in 0..tracks.len() { p.entries[i].track = tracks[i].clone() }
+        return false
+    }
+    p.replace(tracks)
+    true
+}
+
+/// A search to start from.
+pub struct Preset {
+    pub name: str
+    pub query: str
+    pub sort: str
+}
+
+/// The same ones as in the C++ version.
+pub fn presets() -> Vec<Preset> {
+    let all: Vec<(str, str, str)> = [
+        ("Most Played", "playcount > 0 LIMIT 50", "SORT- playcount")
+        ("Recently Added", "addedtime DURING LAST 2 WEEKS", "SORT- addedtime")
+        ("Recently Played", "lastplayed DURING LAST 2 WEEKS", "SORT- lastplayed")
+        ("Loved", "(loved IS 1)", "SORT+ artist")
+        ("Highly Rated", "rating >= 4", "SORT- rating")
+        ("Unplayed", "(playcount IS 0)", "")
+        ("Forgotten Favourites", "((rating >= 4 OR loved IS \"1\") AND playcount > 0 AND lastplayed NOT DURING LAST 6 MONTHS LIMIT 50)", "SORT+ $$rand()")
+        ("Has Lyrics", "lyrics PRESENT", "")
+    ]
+    [Preset { name: a.0.clone(), query: a.1.clone(), sort: a.2.clone() } for a in all]
+}

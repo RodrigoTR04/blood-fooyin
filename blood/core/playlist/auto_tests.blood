@@ -1,0 +1,96 @@
+namespace fycore.playlist
+
+priv fn track(name: str, plays: u64) -> fycore.Track { fycore.Track { path: "/$name", title: name.clone(), stats: fycore.Stats { play_count: plays } } }
+
+priv fn library(names: Vec<str>) -> Playlist {
+    let p = Playlist.new(0, "")
+    p.append([track(names[i], i) for i in 0..names.len()])
+    p
+}
+
+priv fn titles(p: Playlist) -> str { std.text.join([e.track.title.clone() for e in p.entries], " ") }
+
+priv fn auto(query: str, sort: str, sorted: bool) -> Playlist {
+    let p = Playlist.new(1, "")
+    p.auto = .Some(Auto { query: query.clone(), sort: sort.clone(), sorted })
+    p
+}
+
+priv fn refilled(mut p: Playlist, from: Playlist, seed: u64) -> bool { provide { std.sys.Clock.Fixed } { p.refill(from.entries, fycore.script.Context { seed }) } }
+
+test "an autoplaylist keeps its order and puts new tracks last" {
+    let p = auto("playcount >= 1", "SORT- playcount", false)
+    assert refilled(mut p, library(["a", "b", "c"]), 1)
+    assert titles(p) == "c b"
+    p.shift([p.entries[1].id], false)
+    let ids = [e.id for e in p.entries]
+    assert !refilled(mut p, library(["a", "b", "c"]), 1)
+    assert refilled(mut p, library(["a", "b", "c", "d", "e"]), 1)
+    assert titles(p) == "b c e d"
+    assert p.entries[0].id == ids[0] && p.entries[1].id == ids[1]
+}
+
+test "one that's kept sorted is always in order" {
+    let p = auto("playcount >= 1", "SORT- playcount", true)
+    let _ = refilled(mut p, library(["a", "b", "c"]), 1)
+    assert refilled(mut p, library(["a", "b", "c", "d"]), 1)
+    assert titles(p) == "d c b"
+}
+
+test "playback goes on from where a track was taken out" {
+    let p = auto("ALL", "", false)
+    let _ = refilled(mut p, library(["a", "b", "c", "d"]), 1)
+    p.current = .Some(p.entries[2].id)
+    p.auto = .Some(Auto { query: "title NOT IS c" })
+    assert refilled(mut p, library(["a", "b", "c", "d"]), 1)
+    assert titles(p) == "a b d" && p.current == .Some(p.entries[1].id)
+}
+
+test "random orders are different for each seed and the same for one" {
+    let names: Vec<str> = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]
+    let orders: Set<str> = Set.new()
+    for seed in 1..5 {
+        let p = auto("ALL", "SORT+ $$rand()", true)
+        let _ = refilled(mut p, library(names), seed)
+        let first = titles(p)
+        assert first.len() == 19
+        let _ = orders.insert(first.clone())
+        let _ = refilled(mut p, library(names), seed)
+        assert titles(p) == first
+    }
+    assert orders.len() == 4
+}
+
+test "every preset is a proper search" {
+    provide { std.sys.Clock.Fixed } {
+        assert presets().len() == 8
+        for p in presets() { assert Auto { query: p.query.clone(), sort: p.sort.clone() }.problem() == "" }
+        assert Auto { query: " " }.problem() == "Enter a query."
+        assert Auto { query: "genre IN ()" }.problem() != ""
+    }
+}
+
+priv fn rule(field: str, how: str, value: str) -> str {
+    for f in rule_fields() {
+        if f.label != field { continue }
+        for c in comparisons(f.kind) { if c.label == how { return rule_text(f, c, value) ?? "-" } }
+    }
+    "?"
+}
+
+test "rules are written the way searches are" {
+    assert rule("Artist", "isn't", "say \"hi\"") == "artist NOT IS \"say \\\"hi\\\"\""
+    assert rule("Genre", "is one of", "Rock; Jazz;") == "genre IN (\"Rock\", \"Jazz\")"
+    assert rule("Duration", "less than", "3:30") == "duration_s < \"210\""
+    assert rule("Rating", "at least", "3.5") == "rating >= \"3.5\"" && rule("Rating", "at least", "6") == "-"
+    assert rule("Last played", "not in the last", "6 months") == "lastplayed NOT DURING LAST 6 MONTHS"
+    assert rule("Date added", "since", "2024-02-30") == "-" && rule("Date added", "since", "2024-02-29") == "addedtime SINCE \"2024-02-29\""
+    assert rule("Loved", "no", "") == "loved NOT IS \"1\""
+}
+
+test "rules are added before a limit" {
+    assert with_rule("", "a IS b", false) == "(a IS b)"
+    assert with_rule("ALL", "a IS b", true) == "(a IS b)"
+    assert with_rule("a IS b LIMIT 50", "c IS d", false) == "(a IS b) AND (c IS d) LIMIT 50"
+    assert with_rule("a IS b OR e IS f", "c IS d", true) == "(a IS b OR e IS f) OR (c IS d)"
+}

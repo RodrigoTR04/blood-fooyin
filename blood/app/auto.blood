@@ -1,0 +1,267 @@
+/// The page for making and changing autoplaylists, and keeping them up to date.
+namespace fooyin
+
+/// How long to wait after typing before looking for tracks, in milliseconds.
+priv const TYPING: i64 = 300
+/// How many of the tracks that are found are shown.
+priv const EXAMPLES: u64 = 8
+/// How many buttons there are in a row of choices.
+priv const IN_A_ROW: u64 = 9
+
+pub enum AutoMsg {
+    New
+    /// Changes the autoplaylist that's open.
+    Edit
+    Close
+    Name(str)
+    Query(str)
+    Sort(str)
+    ToggleSorted
+    UsePreset(u64)
+    PickField(u64)
+    PickComparison(u64)
+    Value(str)
+    AddRule { either: bool }
+    Save
+}
+
+pub struct AutoPage {
+    pub open: bool = false
+    /// The playlist that's being changed, unless it's a new one.
+    pub editing: Option<u64> = .None
+    pub name: str = ""
+    pub query: str = ""
+    pub sort: str = ""
+    pub sorted: bool = false
+    /// The preset the name is from, which another preset may change.
+    priv preset_name: str = ""
+    pub field: u64 = 0
+    pub comparison: u64 = 0
+    pub value: str = ""
+    /// What's wrong with the search, or else how many tracks it finds and the first few.
+    pub problem: str = ""
+    pub count: u64 = 0
+    pub examples: Vec<str> = []
+    /// When something was last typed, until it's been looked at.
+    priv typed: Option<i64> = .None
+}
+
+pub fn AutoPage.is_waiting(a: AutoPage) -> bool { !(a.typed is .None) }
+
+priv fn AutoPage.search(a: AutoPage) -> fycore.playlist.Auto { fycore.playlist.Auto { query: fycore.text.trimmed(a.query), sort: fycore.text.trimmed(a.sort), sorted: a.sorted } }
+
+/// What scripts and searches of autoplaylists can use. Random numbers stay the same until the player closes, so that
+/// a random pick isn't another one each time anything changes.
+priv fn auto_context(p: Player) -> fycore.script.Context {
+    let cx = p.context()
+    cx.seed = p.auto_seed
+    cx
+}
+
+/// Looks for the tracks of the search that's typed.
+pub fn Player.check_auto(mut p: Player) needs { std.sys.Clock } {
+    p.auto_page.typed = .None
+    p.auto_page.count = 0
+    p.auto_page.examples = []
+    let a = p.auto_page.search()
+    p.auto_page.problem = a.problem()
+    if !p.auto_page.problem.is_empty() { return }
+    let found = a.fill(p.lists[0].entries, [], auto_context(p))
+    p.auto_page.count = found.len()
+    let examples: Vec<str> = []
+    for i in 0..std.num.min(found.len(), EXAMPLES) { examples.push(if found[i].artists.is_empty() { found[i].display_title() } else { "${found[i].artist()} – ${found[i].display_title()}" }) }
+    p.auto_page.examples = examples
+}
+
+/// Follows the page and keeps every autoplaylist up to date, once a second at most.
+pub fn Player.follow_autos(mut p: Player, now: i64, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    if p.auto_page.typed is .Some(at) { if now - at >= TYPING { p.check_auto() } }
+    if !p.stale || (now - p.refilled < 1000 && now >= p.refilled) { return }
+    p.refilled = now
+    p.refill(mut out)
+    // The page says how many tracks there are now.
+    if p.auto_page.open && p.auto_page.typed is .None { p.check_auto() }
+}
+
+/// Fills every autoplaylist again.
+pub fn Player.refill(mut p: Player, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    p.stale = false
+    let any = false
+    for list in p.lists { if !(list.auto is .None) { any = true } }
+    if !any { return }
+    let cx = auto_context(p)
+    let library = p.lists[0].entries.clone()
+    let changed = false
+    for list in mut p.lists { if list.refill(library, cx) { changed = true } }
+    if changed { p.unsaved = true }
+    refresh(mut p)
+    if changed { prepare_next(mut p, mut out) }
+}
+
+/// Whether the playlist `id` fills itself.
+pub fn Player.is_auto(p: Player, id: u64) -> bool { if p.list_at(id) is .Some(at) { !(p.lists[at].auto is .None) } else { false } }
+
+/// Whether tracks can be put in another order in the current tab.
+pub fn Player.can_move(p: Player) -> bool {
+    if p.can_edit() { return true }
+    if tab_list(p) is .Some(at) { if p.lists[at].auto is .Some(a) { return !a.sorted } }
+    false
+}
+
+/// Whether the current tab is a playlist that can be renamed and deleted.
+pub fn Player.has_playlist(p: Player) -> bool { if p.tab is .List { id } { id != LIBRARY } else { false } }
+
+priv fn close_pages(mut p: Player) {
+    p.enlarged = false
+    p.editor = .None
+    p.folders_open = false
+    p.gain_open = false
+    p.auto_page.open = false
+}
+
+/// Notes that the search has changed.
+priv fn typed(mut p: Player) needs { std.sys.Clock } { p.auto_page.typed = .Some(fycore.date.now_ms()) }
+
+pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    match msg {
+        .New => {
+            close_pages(mut p)
+            p.auto_page = AutoPage { open: true }
+            p.check_auto()
+        }
+        .Edit => {
+            let .Some(at) = tab_list(p) else { return }
+            let .Some(a) = p.lists[at].auto else { return }
+            close_pages(mut p)
+            p.auto_page = AutoPage { open: true, editing: .Some(p.lists[at].id), name: p.lists[at].name.clone(), query: a.query.clone(), sort: a.sort.clone(), sorted: a.sorted }
+            p.check_auto()
+        }
+        .Close => { p.auto_page.open = false }
+        .Name(text) => { p.auto_page.name = text.clone() }
+        .Query(text) => {
+            p.auto_page.query = text.clone()
+            typed(mut p)
+        }
+        .Sort(text) => {
+            p.auto_page.sort = text.clone()
+            typed(mut p)
+        }
+        .ToggleSorted => { p.auto_page.sorted = !p.auto_page.sorted }
+        .UsePreset(n) => {
+            let preset = fycore.playlist.presets()[n].clone()
+            let name = fycore.text.trimmed(p.auto_page.name)
+            if name.is_empty() || name == p.auto_page.preset_name {
+                p.auto_page.name = preset.name.clone()
+                p.auto_page.preset_name = preset.name
+            }
+            p.auto_page.query = preset.query
+            p.auto_page.sort = preset.sort
+            p.check_auto()
+        }
+        .PickField(n) => {
+            let fields = fycore.playlist.rule_fields()
+            if fields[n].kind != fields[p.auto_page.field].kind { p.auto_page.comparison = 0 }
+            p.auto_page.field = n
+        }
+        .PickComparison(n) => { p.auto_page.comparison = n }
+        .Value(text) => { p.auto_page.value = text.clone() }
+        .AddRule { either } => {
+            let field = fycore.playlist.rule_fields()[p.auto_page.field].clone()
+            let c = fycore.playlist.comparisons(field.kind)[p.auto_page.comparison].clone()
+            let .Some(rule) = fycore.playlist.rule_text(field, c, p.auto_page.value) else {
+                p.message = "That needs something else: ${fycore.playlist.value_hint(field.kind, c.value)}"
+                return
+            }
+            p.message = ""
+            p.auto_page.query = fycore.playlist.with_rule(p.auto_page.query, rule, either)
+            p.auto_page.value = ""
+            p.check_auto()
+        }
+        .Save => {
+            p.check_auto()
+            if !p.auto_page.problem.is_empty() { return }
+            let auto: Option<fycore.playlist.Auto> = .Some(p.auto_page.search())
+            let name = fycore.text.trimmed(p.auto_page.name)
+            let id: u64 = 0
+            if p.auto_page.editing is .Some(old) {
+                let .Some(at) = p.list_at(old) else { return }
+                if !name.is_empty() { p.lists[at].name = name }
+                id = old
+            } else {
+                id = add_list(mut p, if name.is_empty() { "Autoplaylist" } else { name }, [])
+            }
+            if p.list_at(id) is .Some(at) { p.lists[at].auto = auto }
+            p.auto_page.open = false
+            p.unsaved = true
+            p.refill(mut out)
+            open_tab(mut p, .List { id })
+        }
+    }
+}
+
+/// Buttons to choose one of `labels` with, in rows.
+priv fn draw_choices(mut v: ui.View<Msg>, key: str, labels: Vec<str>, chosen: Option<u64>, pick: |u64| -> Msg) {
+    for row in 0..(labels.len() + IN_A_ROW - 1) / IN_A_ROW {
+        v.row("$key-$row", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, gap: 2.0, align: .Center }) { mut v =>
+            for i in row * IN_A_ROW..std.num.min((row + 1) * IN_A_ROW, labels.len()) {
+                let kind: ui.kit.ButtonKind = if chosen == .Some(i) { .Secondary } else { .Ghost }
+                ui.kit.button(mut v, "$key-choice-$i", labels[i], ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, pick(i))
+            }
+        }
+    }
+}
+
+pub fn draw_auto(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let a = p.auto_page
+    let theme = ui.Theme.dark()
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let label = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
+    let line = v.style(ui.Style { clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let fields = fycore.playlist.rule_fields()
+    let all = fycore.playlist.comparisons(fields[a.field].kind)
+    let c = all[a.comparison].clone()
+    v.row("auto-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("auto-title", if a.editing is .None { "New autoplaylist" } else { "Edit autoplaylist" }, strong)
+        v.space()
+        ui.kit.button(mut v, "auto-save", if a.editing is .None { "Create" } else { "Save" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !a.problem.is_empty() && !a.is_waiting() }, .Dark, .Auto(.Save))
+        ui.kit.button(mut v, "auto-cancel", "Cancel", small, .Dark, .Auto(.Close))
+    }
+    v.scroll("auto", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        v.row("auto-name-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("auto-name-label", "Name", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
+            v.field("auto-name", "Autoplaylist", a.name, field) { move text => Msg.Auto(.Name(text)) }
+            ui.kit.button(mut v, "auto-sorted", "Keep sorted: ${if a.sorted { "on" } else { "off" }}", small, .Dark, .Auto(.ToggleSorted))
+        }
+        v.row("auto-query-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("auto-query-label", "Find", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
+            v.field("auto-query", "A search, such as genre IS Jazz AND rating >= 4", a.query, field) { move text => Msg.Auto(.Query(text)) }
+        }
+        v.row("auto-sort-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("auto-sort-label", "Order", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
+            v.field("auto-sort", "SORT BY %artist%", a.sort, field) { move text => Msg.Auto(.Sort(text)) }
+        }
+        let found = if a.is_waiting() { "Updating…" } else if !a.problem.is_empty() { a.problem.clone() } else if a.count == 0 { "No matching tracks" } else if a.count == 1 { "1 matching track" } else { "${a.count} matching tracks" }
+        v.text("auto-found", found, muted)
+        v.text("auto-presets", "Start from", strong)
+        draw_choices(mut v, "preset", [x.name.clone() for x in fycore.playlist.presets()], .None) { i => Msg.Auto(.UsePreset(i)) }
+        v.text("auto-rules", "Add a rule", strong)
+        draw_choices(mut v, "field", [f.label.clone() for f in fields], .Some(a.field)) { i => Msg.Auto(.PickField(i)) }
+        draw_choices(mut v, "comparison", [x.label.clone() for x in all], .Some(a.comparison)) { i => Msg.Auto(.PickComparison(i)) }
+        v.row("auto-value-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("auto-rule", "${fields[a.field].label} ${c.label}", .Fixed { pt: 200.0 }, .Fixed { pt: 20.0 }, line)
+            if c.value != fycore.playlist.ValueKind.None {
+                v.field("auto-value", fycore.playlist.value_hint(fields[a.field].kind, c.value), a.value, field) { move text => Msg.Auto(.Value(text)) }
+            }
+            if fycore.text.trimmed(a.query).is_empty() {
+                ui.kit.button(mut v, "auto-add", "Add", small, .Dark, .Auto(.AddRule { either: false }))
+            } else {
+                ui.kit.button(mut v, "auto-and", "And also", small, .Dark, .Auto(.AddRule { either: false }))
+                ui.kit.button(mut v, "auto-or", "Or else", small, .Dark, .Auto(.AddRule { either: true }))
+            }
+        }
+        if !a.examples.is_empty() { v.text("auto-examples", "Such as", strong) }
+        for i in 0..a.examples.len() { v.text_box("example-$i", a.examples[i], .Fill, .Fixed { pt: 18.0 }, label) }
+    }
+}

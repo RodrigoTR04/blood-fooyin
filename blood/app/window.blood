@@ -148,6 +148,7 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
             ui.kit.button(mut v, "list-${list.id}", list.name, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Show(.List { id: list.id }))
         }
         ui.kit.button(mut v, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, .NewPlaylist)
+        ui.kit.button(mut v, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, .Auto(.New))
         v.space()
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         ui.kit.button(mut v, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Dark, .Show(.Queue))
@@ -185,20 +186,21 @@ priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
     ui.kit.button(mut v, "edit", "Edit tags", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Dark, .EditTags)
     ui.kit.button(mut v, "enqueue", "Add to queue", style, .Dark, .Enqueue)
     for list in p.lists {
-        if list.id == LIBRARY || (p.tab == Tab.List { id: list.id }) { continue }
+        if list.id == LIBRARY || !(list.auto is .None) || (p.tab == Tab.List { id: list.id }) { continue }
         ui.kit.button(mut v, "add-${list.id}", "Add to ${list.name}", style, .Dark, .AddTo(list.id))
     }
-    if p.can_edit() {
+    if p.tab is .List { id } { if p.is_auto(id) { ui.kit.button(mut v, "edit-auto", "Edit autoplaylist", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Auto(.Edit)) } }
+    if p.can_move() {
         ui.kit.button(mut v, "up", "Up", style, .Dark, .ShiftSelected { down: false })
         ui.kit.button(mut v, "down", "Down", style, .Dark, .ShiftSelected { down: true })
-        ui.kit.button(mut v, "remove", "Remove", style, .Dark, .RemoveSelected)
     }
+    if p.can_edit() { ui.kit.button(mut v, "remove", "Remove", style, .Dark, .RemoveSelected) }
 }
 
 /// Opening and saving files, and renaming and deleting the playlist.
 priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let style = ui.kit.ButtonStyle { size: .Sm }
-    let list = p.can_edit() && !(p.tab is .Queue)
+    let list = p.has_playlist()
     v.row("tools-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
         let history = p.tab is .Statistics
         let label = if history { "Path of a listening history or Namida backup" } else if list { "Path, new name or columns" } else { "Path, columns or order" }
@@ -259,7 +261,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let theme = ui.Theme.dark()
     v.key(.Escape, ui.Mods {}, .Back)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
-    if p.editor is .None && !p.folders_open && !p.gain_open { draw_keys(mut v) }
+    if p.editor is .None && !p.folders_open && !p.gain_open && !p.auto_page.open { draw_keys(mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
         draw_controls(p, mut v, width)
@@ -268,6 +270,11 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         // An empty library needs a folder, so the row for that is always there.
         let empty = p.lists[0].entries.is_empty() && !p.scanning
         if p.tools || empty { draw_tools(p, mut v, field) }
+        if p.auto_page.open {
+            draw_auto(p, mut v, field)
+            draw_bottom(p, mut v, width)
+            return
+        }
         if p.gain_open {
             draw_gain(p, mut v, width)
             draw_bottom(p, mut v, width)
@@ -314,6 +321,8 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
                 "Type the folder your music is in above and press Open."
             } else if !p.search.is_empty() {
                 "Nothing here matches the search."
+            } else if p.has_playlist() && !p.can_edit() {
+                "Nothing in the library fits this playlist's search now. Tracks show up here as soon as they do."
             } else {
                 "There's nothing here yet. Select tracks in the library to add them."
             }

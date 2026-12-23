@@ -113,3 +113,24 @@ test "playlist files open, export and are remembered" {
         assert remembered
     }
 }
+
+test "autoplaylists come back, in databases from before them too" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "library.db")
+        std.sys.Fs.write(path, [])?
+        let db = bsqlite.Database.open_rw(path)?
+        errdefer bsqlite.Database.close(move db)
+        let _ = db.exec("CREATE TABLE Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
+        let _ = db.exec("INSERT INTO Playlists VALUES (0, 'Old')")?
+        bsqlite.Database.close(move db)
+        let seen: Vec<str> = []
+        for _ in 0..2 {
+            for e in events(path, [.SavePlaylists { playlists: [StoredPlaylist { name: "Plain" }, StoredPlaylist { name: "Auto", auto: .Some(fycore.playlist.Auto { query: "ALL", sort: "SORT BY %title%", sorted: true }) }], queue: [] }]) {
+                if e is .Playlists { playlists, .. } { for p in playlists { seen.push(if p.auto is .Some(a) { "${p.name} ${a.query} ${a.sort} ${a.sorted}" } else { p.name.clone() }) } }
+            }
+        }
+        assert seen == ["Old", "Plain", "Auto ALL SORT BY %title% true"]
+    }
+}

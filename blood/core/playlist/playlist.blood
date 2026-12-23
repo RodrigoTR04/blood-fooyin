@@ -12,6 +12,8 @@ pub struct Playlist {
     pub entries: Vec<Entry> = []
     /// The entry that's playing or played last, where playback continues from.
     pub current: Option<u64> = .None
+    /// The search it fills itself with, for an autoplaylist.
+    pub auto: Option<Auto> = .None
     priv order: Order = Order {}
     priv last_id: u64 = 0
 }
@@ -38,8 +40,10 @@ pub fn Playlist.append(mut p: Playlist, tracks: Vec<fycore.Track>) {
     p.order.reset()
 }
 
-/// Replaces every track. An entry whose track is still there keeps its `id`, so playback can go on from it.
+/// Replaces every track. An entry whose track is still there keeps its `id`, so playback can go on from it. If the current
+/// one isn't there any more, it goes on from what came before it.
 pub fn Playlist.replace(mut p: Playlist, tracks: Vec<fycore.Track>) {
+    let order: Vec<u64> = [e.id for e in p.entries]
     let ids: Map<str, u64> = Map.new()
     for e in p.entries { if !ids.contains(e.track.key()) { ids.insert(e.track.key(), e.id) } }
     let entries: Vec<Entry> = []
@@ -52,6 +56,16 @@ pub fn Playlist.replace(mut p: Playlist, tracks: Vec<fycore.Track>) {
     }
     p.entries = entries
     p.order.reset()
+    if p.current is .Some(current) {
+        let there: Set<u64> = Set.new()
+        for e in p.entries { let _ = there.insert(e.id) }
+        let kept: Option<u64> = .None
+        for id in order {
+            if there.contains(id) { kept = .Some(id) }
+            if id == current { break }
+        }
+        p.current = kept
+    }
 }
 
 /// Updates the tracks whose files have changed.

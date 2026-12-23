@@ -1,5 +1,5 @@
 /// `parity WHAT FILE`: runs each record of FILE (separated by 0x1e) through the port and prints the result.
-/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script`, `query`, `cue`, `lyrics` or `similar`, for which each record
+/// WHAT is `scan-preserve`, `scan-layout`, `scan-all`, `script`, `query`, `cue`, `rule`, `problem`, `lyrics` or `similar`, for which each record
 /// is two names with 0x1f between them.
 ///
 /// `parity eval SCRIPTS TRACKS` evaluates each script for each track, `parity search SEARCHES TRACKS` prints the tracks
@@ -164,6 +164,22 @@ priv fn read_tracks(path: str) -> Vec<fycore.Track> needs { std.sys.Fs } fails {
 priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let cx = fycore.script.Context { folder: std.sys.Env.var("PWD") ?? "/" }
     let out: str = ""
+    if args[0] == "auto" {
+        // Each search in turn, as an autoplaylist that already has some of the tracks.
+        let tracks = read_tracks(args[2])?
+        let library = fycore.playlist.Playlist.new(0, "")
+        library.append(tracks)
+        for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
+            let parts = record.split("\u{1f}")
+            if parts.len() == 4 {
+                let a = fycore.playlist.Auto { query: parts[0].clone(), sort: parts[1].clone(), sorted: parts[2] == "1" }
+                let before = [library.entries[fycore.leading_number(n)].clone() for n in parts[3].split(" ") if !n.is_empty()]
+                for t in a.fill(library.entries, before, cx) { for i in 0..tracks.len() { if tracks[i].path == t.path { out.push("$i ") } } }
+            }
+            out.push("\u{1e}")
+        }
+        return out
+    }
     if args[0] == "sort" {
         let script = fycore.script.parse(args[2], .IgnoreLayout)
         for at in fycore.script.sorted(script, read_tracks(args[1])?, false, cx) { out.push("$at ") }
@@ -455,6 +471,18 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
             "scan-preserve" => put_tokens(mut out, record, .Preserve)
             "scan-layout" => put_tokens(mut out, record, .IgnoreLayout)
             "scan-all" => put_tokens(mut out, record, .IgnoreAll)
+            "rule" => {
+                let parts = record.split("\u{1f}")
+                if parts.len() == 4 {
+                    let field = fycore.playlist.rule_fields()[fycore.leading_number(parts[0])].clone()
+                    let c = fycore.playlist.comparisons(field.kind)
+                    out.push_str(fycore.playlist.rule_text(field, c[fycore.leading_number(parts[1]) % c.len()], parts[2]) ?? "-")
+                }
+            }
+            "problem" => {
+                let parts = record.split("\u{1f}")
+                if parts.len() == 2 { out.push_str(fycore.playlist.Auto { query: parts[0].clone(), sort: parts[1].clone() }.problem()) }
+            }
             "cue" => out.push_str(cue_text(record))
             "lyrics" => out.push_str(lyrics_text(record))
             "similar" => {

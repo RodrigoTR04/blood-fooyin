@@ -23,6 +23,9 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
     if (try db.query("SELECT Cue FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN Cue TEXT")? }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Settings (Name TEXT PRIMARY KEY, Value TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
+    if (try db.query("SELECT Query FROM Playlists LIMIT 1")).is_err() {
+        for column in ["IsAutoPlaylist INTEGER DEFAULT 0", "Query TEXT", "SortQuery TEXT", "ForceSorted INTEGER DEFAULT 0"] { let _ = db.exec("ALTER TABLE Playlists ADD COLUMN $column")? }
+    }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaylistTracks (PlaylistIndex INTEGER, TrackIndex INTEGER, FilePath TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaybackQueue (TrackIndex INTEGER PRIMARY KEY, FilePath TEXT)")?
     create_history(mut db)?
@@ -166,16 +169,20 @@ pub fn Store.commit(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } {
 /// A playlist's name and the keys of its tracks.
 pub struct StoredPlaylist {
     pub name: str
+    pub auto: Option<fycore.playlist.Auto> = .None
     pub paths: Vec<str> = []
 }
 
 pub fn Store.playlists(mut s: Store) -> Vec<StoredPlaylist> needs { std.sys.Fs } fails { bsqlite.Error } {
     let out: Vec<StoredPlaylist> = []
     let places: Map<i64, u64> = Map.new()
-    let names = s.db.query("SELECT PlaylistIndex, Name FROM Playlists ORDER BY PlaylistIndex")?
+    let names = s.db.query("SELECT PlaylistIndex, Name, IsAutoPlaylist, Query, SortQuery, ForceSorted FROM Playlists ORDER BY PlaylistIndex")?
     for i in 0..names.len() {
         places.insert(int_at(names, i, 0), i)
-        out.push(StoredPlaylist { name: text_at(names, i, 1) })
+        let auto: Option<fycore.playlist.Auto> = if int_at(names, i, 2) == 0 { .None } else {
+            .Some(fycore.playlist.Auto { query: text_at(names, i, 3), sort: text_at(names, i, 4), sorted: int_at(names, i, 5) != 0 })
+        }
+        out.push(StoredPlaylist { name: text_at(names, i, 1), auto })
     }
     let rows = s.db.query("SELECT PlaylistIndex, FilePath FROM PlaylistTracks ORDER BY PlaylistIndex, TrackIndex")?
     for i in 0..rows.len() {
@@ -197,7 +204,12 @@ pub fn Store.save_playlists(mut s: Store, playlists: Vec<StoredPlaylist>, queue:
     let _ = s.db.exec("DELETE FROM PlaybackQueue")?
     for i in 0..playlists.len() {
         let list = bsqlite.OwnedVal.Int(i.to_i64())
-        let _ = s.db.exec_params("INSERT INTO Playlists (PlaylistIndex, Name) VALUES (?, ?)", [list.clone(), bsqlite.OwnedVal.text(playlists[i].name)])?
+        let a = playlists[i].auto.clone() ?? fycore.playlist.Auto { query: "" }
+        let row: Vec<bsqlite.OwnedVal> = [
+            list.clone(), bsqlite.OwnedVal.text(playlists[i].name), bsqlite.OwnedVal.Int(if playlists[i].auto is .None { 0 } else { 1 })
+            bsqlite.OwnedVal.text(a.query), bsqlite.OwnedVal.text(a.sort), bsqlite.OwnedVal.Int(if a.sorted { 1 } else { 0 })
+        ]
+        let _ = s.db.exec_params("INSERT INTO Playlists (PlaylistIndex, Name, IsAutoPlaylist, Query, SortQuery, ForceSorted) VALUES (?, ?, ?, ?, ?, ?)", row)?
         for n in 0..playlists[i].paths.len() {
             let values: Vec<bsqlite.OwnedVal> = [list.clone(), bsqlite.OwnedVal.Int(n.to_i64()), bsqlite.OwnedVal.text(playlists[i].paths[n])]
             let _ = s.db.exec_params("INSERT INTO PlaylistTracks (PlaylistIndex, TrackIndex, FilePath) VALUES (?, ?, ?)", values)?

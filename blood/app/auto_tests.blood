@@ -1,0 +1,109 @@
+namespace fooyin
+
+priv fn filling(mut p: Player) -> str {
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.refill(mut out) }
+    show_commands(out)
+}
+
+/// Makes an autoplaylist of what `query` finds and opens it.
+priv fn with_auto(query: str, sort: str) -> Player {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.Name("Mine")))
+    let _ = doing(mut p, .Auto(.Query(query.clone())))
+    let _ = doing(mut p, .Auto(.Sort(sort.clone())))
+    let _ = doing(mut p, .Auto(.Save))
+    p
+}
+
+test "an autoplaylist is made, followed and changed" {
+    let p = with_auto("artist IS B", "SORT- track")
+    assert !p.auto_page.open && titles(p) == "Ten Two" && p.lists[1].name == "Mine"
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Tracks { tracks: [song("Nine", "B", "9")] }], mut out) }
+    assert filling(mut p) == "" && titles(p) == "Ten Two Nine"
+    let _ = doing(mut p, .Auto(.Edit))
+    assert p.auto_page.query == "artist IS B" && p.auto_page.count == 3 && p.auto_page.examples[0] == "B – Ten"
+    let _ = doing(mut p, .Auto(.ToggleSorted))
+    let _ = doing(mut p, .Auto(.Save))
+    assert titles(p) == "Ten Nine Two" && p.lists.len() == 2
+}
+
+test "tracks can't be put in or taken out by hand" {
+    let p = with_auto("ALL", "")
+    let id = p.lists[1].id
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .RemoveSelected)
+    assert titles(p) == "One Two Ten"
+    let _ = doing(mut p, .ShiftSelected { down: true })
+    assert titles(p) == "Two One Ten"
+    let _ = doing(mut p, .AddTo(id))
+    assert titles(p) == "Two One Ten"
+    // A file that's opened goes in a playlist of its own.
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "", tracks: [song("Else", "C", "1")] }], mut out) }
+    assert p.lists.len() == 3 && titles(p) == "Else"
+    let _ = doing(mut p, .Show(.List { id }))
+    let _ = doing(mut p, .DeletePlaylist)
+    assert p.lists.len() == 2
+}
+
+test "one that's kept sorted isn't ordered by hand" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.Query("ALL")))
+    let _ = doing(mut p, .Auto(.ToggleSorted))
+    let _ = doing(mut p, .Auto(.Save))
+    let _ = doing(mut p, .SortBy(1))
+    assert p.message.contains("kept in the order") && !p.can_move()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .ShiftSelected { down: true })
+    assert titles(p) == "One Two Ten"
+}
+
+test "a track that no longer fits leaves while it plays, and the rest goes on" {
+    let p = with_auto("loved MISSING OR loved NOT IS 1", "")
+    let _ = doing(mut p, .PlayAt(1))
+    assert playing_title(p) == "Two"
+    let _ = doing(mut p, .ToggleLove)
+    let _ = filling(mut p)
+    assert titles(p) == "One Ten" && playing_title(p) == "Two"
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Ten"
+}
+
+test "a wrong search can't be saved" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    assert p.auto_page.problem == "Enter a query."
+    let _ = doing(mut p, .Auto(.Query("genre IN ()")))
+    let _ = doing(mut p, .Auto(.Save))
+    assert p.auto_page.open && p.lists.len() == 1
+}
+
+test "presets and rules fill in the page" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.UsePreset(3)))
+    assert p.auto_page.name == "Loved" && p.auto_page.sort == "SORT+ artist"
+    let _ = doing(mut p, .Auto(.UsePreset(5)))
+    assert p.auto_page.name == "Unplayed" && p.auto_page.count == 3
+    let _ = doing(mut p, .Auto(.PickField(0)))
+    let _ = doing(mut p, .Auto(.AddRule { either: false }))
+    assert p.message.contains("Text")
+    let _ = doing(mut p, .Auto(.Value("B")))
+    let _ = doing(mut p, .Auto(.AddRule { either: false }))
+    assert p.auto_page.query == "((playcount IS 0)) AND (artist IS \"B\")" && p.auto_page.count == 2
+    let _ = doing(mut p, .Auto(.PickField(9)))
+    assert p.auto_page.comparison == 0
+    let _ = doing(mut p, .Back)
+    assert !p.auto_page.open
+}
+
+test "autoplaylists are saved with their search" {
+    let p = with_auto("artist IS B", "SORT- track")
+    let saved = ""
+    if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { playlists, .. } { if playlists[0].auto is .Some(a) { saved = "${playlists[0].name}: ${a.query} ${a.sort} ${playlists[0].paths.len()}" } } }
+    assert saved == "Mine: artist IS B SORT- track 2"
+}
