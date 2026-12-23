@@ -335,6 +335,19 @@ priv fn follow_moves(
     x.hints = Map.new()
 }
 
+/// When a file was last changed, in nanoseconds, or 0.
+priv fn changed_ns(path: str) -> i64 needs { std.sys.Fs } { if (try stat_file(path)).ok() is .Some(st) { st.modified.ns } else { 0 } }
+
+/// Has a file seem to have been changed at another time.
+priv fn set_changed(path: str, ns: i64) needs { Inotify } {
+    if ns <= 0 { return }
+    // The first two leave alone when it was read.
+    let times: [i64; 4] = [0, 0x3fff_fffe, ns / 1_000_000_000, ns % 1_000_000_000]
+    provide { std.mem.Arena } {
+        let _ = try { Inotify.set_times(-100, std.ffi.CStr.from_str(path)?, times[..], 0) } catch { std.Malformed { .. } => 0 }
+    }
+}
+
 /// Where the trash for a file is: the user's own if it's on the same drive, or else the drive's.
 priv fn trash_for(path: str, data: str) -> Option<str> needs { std.sys.Fs, Inotify } {
     let st = (try std.sys.Fs.lstat(path)).ok()?

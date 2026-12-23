@@ -85,3 +85,43 @@ test "ratings in tags are read again when that's changed" {
         assert (sum * 10.0 + 0.5).to_u64() == 16
     }
 }
+
+test "a changed file's rating can go first, and files can stay as old as they were" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let song = "$music/a.flac"
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let t = found_tracks(events(db, [.Open { path: music.clone() }]))[0]
+        let _ = events(db, [.Rate { hashes: [t.hash()], rating: 0.4 }])
+
+        // Another program rates it, and changes its title too.
+        let other = t.clone()
+        other.stats.rating = 0.8
+        other.stats.play_count = 5
+        other.title = "Changed"
+        assert fyaudio.write_tags(other, ["RATING", fyaudio.PLAYS, "TITLE"], fyaudio.TagStyle {}) == ""
+        set_changed(song, 1_000_000_000_000_000_000)
+        assert changed_ns(song) == 1_000_000_000_000_000_000
+        let usual = found_tracks(events(db, []))
+        assert usual[usual.len() - 1].title == "Changed" && usual[usual.len() - 1].stats.half_stars() == 4
+
+        set_changed(song, 1_100_000_000_000_000_000)
+        let first = found_tracks(events(db, [.ReadRatings { how: fycore.RatingRead { over_rating: true, over_plays: true } }, .LookAgain]))
+        assert first[0].stats.half_stars() == 4
+        set_changed(song, 1_200_000_000_000_000_000)
+        let now = found_tracks(events(db, []))
+        assert now[now.len() - 1].stats.half_stars() == 8 && now[now.len() - 1].stats.play_count == 5
+
+        // Its own changes leave the time alone, if that's wanted.
+        let next = now[now.len() - 1].clone()
+        next.title = "Again"
+        let _ = events(db, [.WriteTags { edits: [TagEdit { track: next.clone(), names: ["TITLE"] }], style: fyaudio.TagStyle { keep_times: true } }])
+        assert fyaudio.read_tags(song).title == "Again" && changed_ns(song) == 1_200_000_000_000_000_000
+        let _ = events(db, [.WriteTags { edits: [TagEdit { track: next, names: ["TITLE"] }] }])
+        assert changed_ns(song) > 1_200_000_000_000_000_000
+    }
+}

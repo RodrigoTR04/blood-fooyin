@@ -252,6 +252,23 @@ priv fn describe(x: Index, mut t: fycore.Track) needs { std.sys.Clock } {
     }
 }
 
+/// Takes a rating and the number of plays from the tags of a file that has changed, if the user wants those to go first.
+priv fn take_stats(mut store: Store, mut x: Index, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if !x.ratings.over_rating && !x.ratings.over_plays { return }
+    let hash = t.hash()
+    let k = x.stats.lookup(hash) ?? Kept {}
+    let rating = if x.ratings.over_rating { fycore.rating_in_tags(t, x.ratings) } else { 0.0 }
+    let plays = if x.ratings.over_plays { fycore.plays_in_tags(t) } else { 0 }
+    if rating <= 0.0 && plays == 0 { return }
+    if rating > 0.0 {
+        k.rating = rating
+        k.rated = true
+    }
+    if plays > 0 { k.play_count = plays.to_i64() }
+    store.save_stats(hash, k)?
+    x.stats.insert(hash, k)
+}
+
 /// A file whose tags have changed, and which track it was before.
 priv struct Change {
     from: str

@@ -88,10 +88,13 @@ pub struct RatingRead {
     pub scale: u64 = 0
     pub popm: bool = true
     pub steps: PopmSteps = .Usual
+    /// Whether a file that has changed takes its rating or its number of plays along, over what's known here.
+    pub over_rating: bool = false
+    pub over_plays: bool = false
 }
 
 /// The settings on one line, and back.
-pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
+pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }}${if r.over_rating { "+rating" } else { "" }}${if r.over_plays { "+plays" } else { "" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
 
 pub fn read_rating_read(text: str) -> RatingRead {
     let parts = text.split(" ")
@@ -99,7 +102,9 @@ pub fn read_rating_read(text: str) -> RatingRead {
     let scale = leading_number(parts[0])
     RatingRead {
         scale: if scale == 1 || scale == 5 || scale == 10 || scale == 100 { scale } else { 0 }
-        popm: parts[1] == "popm"
+        popm: parts[1].starts_with("popm")
+        over_rating: parts[1].contains("+rating")
+        over_plays: parts[1].contains("+plays")
         steps: if parts[2] == "stars" { .WholeStars } else if parts[2] == "even" { .Even } else { .Usual }
         tag: text[parts[0].len() + parts[1].len() + parts[2].len() + 3..].clone()
     }

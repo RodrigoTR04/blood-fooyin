@@ -351,6 +351,7 @@ priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tra
         let before = x.files.lookup(key)
         if before is .Some(k) {
             t.added = moment(k.added)
+            take_stats(mut store, mut x, t)?
         } else {
             let from: Option<str> = .None
             for o in left {
@@ -856,7 +857,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
 }
 
 /// Changes the tags of some files and reads them again, so that what's shown is what's in them.
-priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let batch: Vec<fycore.Track> = []
     let changes: Vec<Change> = []
     let outside: Vec<fycore.Track> = []
@@ -868,9 +869,13 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
     let parts: Vec<fycore.Track> = []
     for e in edits {
         let path = e.track.path.clone()
+        let sheet = if e.track.cue.is_empty() || e.track.cue == fycore.cue.EMBEDDED { "" } else { e.track.cue.clone() }
+        let times: (i64, i64) = if style.keep_times { (changed_ns(path), if sheet.is_empty() { 0 } else { changed_ns(sheet) }) } else { (0, 0) }
         if !e.track.cue.is_empty() {
             let wrong = write_with_sheet(e.track, e.names, style, x.cue_rules)
             for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
+            set_changed(path, times.0)
+            set_changed(sheet, times.1)
             if wrong.is_empty() {
                 done += 1
             } else {
@@ -884,6 +889,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         let from = read_file(x, path, 0).hash()
         let wrong = if e.names.is_empty() { "" } else { fyaudio.write_tags(e.track, e.names, style) }
         for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
+        set_changed(path, times.0)
         if wrong.is_empty() {
             done += 1
         } else {
