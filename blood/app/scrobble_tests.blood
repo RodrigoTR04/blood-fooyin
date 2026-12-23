@@ -6,6 +6,8 @@ priv fn done(mut p: Player) -> str {
         .Playing { scrobble } => "playing ${scrobble.title}"
         .Heard { scrobble } => "heard ${scrobble.title} ${scrobble.at}"
         .Love { love } => "love ${love.title} ${love.loved}"
+        .Ask { love, .. } => "ask ${love.title}"
+        .Wait { seconds } => "wait $seconds"
         .Login { service } => "login $service"
         .Finish { service } => "finish $service"
         .Check { account } => "check ${account.key} ${account.url}"
@@ -118,4 +120,25 @@ test "the example for leaving tracks out works" {
         let cx = fycore.script.Context {}
         assert q.matches(fycore.Track { path: "/a", genres: ["Audiobook"] }, cx) && q.matches(fycore.Track { path: "/podcasts/a" }, cx) && !q.matches(fycore.Track { path: "/a", genres: ["Rock"] }, cx)
     }
+}
+
+test "what the services know of a track only adds to it" {
+    let p = with_songs()
+    p.scrobbler_said([.Accounts { accounts: [fyonline.Account { service: "lastfm", user: "me", key: "k" }], waiting: 0 }])
+    let _ = doing(mut p, .Scrobble(.ToggleAsk))
+    let _ = doing(mut p, .Scrobble(.Wait(300)))
+    let _ = doing(mut p, .Scrobble(.ToggleNow))
+    let _ = doing(mut p, .PlayAt(0))
+    provide { std.sys.Clock.Fixed } { p.tell_playing(5_000) }
+    assert done(mut p) == "wait 300, ask ${playing_title(p)}"
+    let back = read_scrobble(p.scrobble.settings.text())
+    assert back.ask && back.wait == 300 && !back.now
+    let key = if p.playing is .Some(play) { play.track.key() } else { "" }
+    p.scrobbler_said([.Knows { key: key.clone(), known: fyonline.Known { plays: 41, loved: true } }])
+    if p.playing is .Some(play) { assert play.track.stats.play_count == 41 && play.track.stats.loved }
+    assert p.learned.len() == 2
+    p.learned = []
+    p.scrobbler_said([.Knows { key, known: fyonline.Known { plays: 3 } }, .Knows { key: "gone", known: fyonline.Known { plays: 3 } }])
+    if p.playing is .Some(play) { assert play.track.stats.play_count == 41 && play.track.stats.loved }
+    assert p.learned.is_empty()
 }

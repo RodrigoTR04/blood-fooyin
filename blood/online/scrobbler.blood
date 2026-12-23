@@ -23,6 +23,10 @@ pub enum ScrobbleJob {
     Heard { scrobble: Scrobble }
     /// A track is loved or not any more.
     Love { love: Love }
+    /// Asks what the services know of a track, whose key is `key`.
+    Ask { key: str, love: Love }
+    /// How long a track that was heard waits before it's sent, in seconds.
+    Wait { seconds: u64 }
     /// Opens the page of a service where the user can allow the player in, and later sees whether they did.
     Login { service: str }
     Finish { service: str }
@@ -36,6 +40,8 @@ pub enum ScrobbleFound {
     /// The user has to go here.
     Open { url: str, service: str }
     Note { message: str }
+    /// What the services know of a track, all of them together.
+    Knows { key: str, known: Known }
 }
 
 /// How a service is doing.
@@ -164,6 +170,9 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
     let health: Map<str, Health> = Map.new()
     tell(k, found)
     let open = true
+    let delay: i64 = 0
+    // When the tracks that were heard can be sent.
+    let ready: i64 = 0
     while open {
         // Waits for something to do, or until a service can be asked again.
         let now = fycore.date.now_ms()
@@ -173,6 +182,7 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
             for w in k.waiting {
                 if w.service != a.service || w.user != a.user || (w.items.is_empty() && w.loves.is_empty()) { continue }
                 let after = if health.lookup(a.service) is .Some(h) { h.after } else { 0 }
+                if w.loves.is_empty() { after = std.num.max(after, ready) }
                 next = .Some(if next is .Some(n) { std.num.min(n, after) } else { after })
             }
         }
@@ -199,7 +209,29 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                     changed = true
                 }
                 .Playing { scrobble } => { if !quitting { for a in k.accounts { if a.on && !a.key.is_empty() { send_playing(a, scrobble) } } } }
+                .Wait { seconds } => {
+                    delay = std.num.min(seconds, 600).to_i64() * 1000
+                    ready = std.num.min(ready, now + delay)
+                }
+                .Ask { key, love } => {
+                    let all = Known {}
+                    let any = false
+                    if !quitting {
+                        for a in k.accounts {
+                            if !a.on || a.key.is_empty() { continue }
+                            if known_of(a, love) is .Some(one) {
+                                any = true
+                                all.plays = std.num.max(all.plays, one.plays)
+                                all.loved = all.loved || one.loved
+                            }
+                        }
+                        // A love that's waiting to be sent is newer than what they know.
+                        for w in k.waiting { for l in w.loves { if fycore.text.folded(l.artist) == fycore.text.folded(love.artist) && fycore.text.folded(l.title) == fycore.text.folded(love.title) { all.loved = false } } }
+                    }
+                    if any { let _ = found.send(.Knows { key: key.clone(), known: all }) }
+                }
                 .Heard { scrobble } => {
+                    ready = fycore.date.now_ms() + delay
                     for a in k.accounts.clone() {
                         // It's kept for someone who's logged out, but not for one who has turned it off.
                         if !a.on || a.user.is_empty() { continue }
@@ -258,7 +290,7 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
             for at in 0..k.accounts.len() {
                 let service = k.accounts[at].service.clone()
                 let h = health.lookup(service) ?? Health {}
-                if send_some(mut k, mut h, at, fycore.date.now_ms(), found) { changed = true }
+                if fycore.date.now_ms() >= ready && send_some(mut k, mut h, at, fycore.date.now_ms(), found) { changed = true }
                 if send_one_love(mut k, mut h, at, fycore.date.now_ms()) { changed = true }
                 health.insert(service, h)
             }

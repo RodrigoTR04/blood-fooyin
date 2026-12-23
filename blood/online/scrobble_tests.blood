@@ -84,3 +84,15 @@ test "loves wait for services, and only the last word counts" {
     assert said(love_result("librefm", 200, "{\"error\":29}", .Some(7))) == "later error 29 7" && said(love_result("listenbrainz", 400, "{}", .None)).starts_with("refused")
     assert takes_loves("librefm") && takes_loves("listenbrainz") && !takes_loves("lastfm")
 }
+
+test "services say what they know of a track" {
+    let love = Love { artist: "A & B", title: "T", track_id: "1b0d1c2e-0000-4000-8000-0123456789ab", loved: true }
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/2.0/" }, 200, "{\"track\":{\"name\":\"T\",\"userplaycount\":\"12\",\"userloved\":\"1\"}}")
+        http.ClientStubCtrl.on(.Post, .Prefix { prefix: "/1/feedback" }, 200, "{\"feedback\":[{\"recording_mbid\":\"1b0d1c2e-0000-4000-8000-0123456789ab\",\"score\":0}]}")
+        assert known_of(Account { service: "lastfm", user: "me", key: "k" }, love) == .Some(Known { plays: 12, loved: true })
+        assert known_of(Account { service: "listenbrainz", user: "me", key: "k" }, love) == .Some(Known {})
+        let url = http.ClientStubCtrl.requests()[0].url
+        assert url.contains("artist=A%20%26%20B") && url.contains("username=me") && !url.contains("sk=")
+    }
+}

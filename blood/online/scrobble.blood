@@ -319,6 +319,31 @@ priv fn recording_of(a: Account, l: Love) -> Option<str> needs { http.Client } {
     .Some(if inside(as_json(r.body), ["recording_mbid"]) is .Str { value } { tidy_id(value) } else { "" })
 }
 
+/// What a service knows of a track.
+@derive(Copy, Eq)
+pub struct Known {
+    pub plays: u64 = 0
+    pub loved: bool = false
+}
+
+/// Asks a service how often the user has played a track there and whether they love it. ListenBrainz only says the second.
+pub fn known_of(a: Account, l: Love) -> Option<Known> needs { http.Client } {
+    if a.service == "listenbrainz" {
+        let id = recording_of(a, l)?
+        if id.is_empty() { return .None }
+        let r = talk("${brainz_url(a)}/1/feedback/user/${form_text(a.user, "")}/get-feedback-for-recordings", .Json { data: "{\"recording_mbids\":[\"$id\"]}" }, a.key)?
+        if r.status != 200 { return .None }
+        for f in list_in(as_json(r.body), ["feedback"]) { if tidy_id(field_in(f, ["recording_mbid"])) == id { return .Some(Known { loved: field_in(f, ["score"]) == "1" }) } }
+        return .None
+    }
+    let fm = fm_of(a.service)
+    let r = talk("${if a.url.is_empty() { fm.0 } else { a.url.clone() }}?api_key=${fm.2}&method=track.getInfo&username=${form_text(a.user, "")}&artist=${form_text(l.artist, "")}&track=${form_text(l.title, "")}&autocorrect=0&format=json", .Empty, "")?
+    if r.status != 200 { return .None }
+    let t = inside(as_json(r.body), ["track"])
+    if t is .Null { return .None }
+    .Some(Known { plays: std.num.min(fycore.leading_number(field_in(t, ["userplaycount"])), 1_000_000), loved: field_in(t, ["userloved"]) == "1" })
+}
+
 /// Tells a service whether a track is loved.
 pub fn send_love(a: Account, l: Love) -> Sent needs { http.Client } {
     let reply: Option<Reply> = .None

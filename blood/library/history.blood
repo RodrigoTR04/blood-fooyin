@@ -309,7 +309,7 @@ priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen, before: u
 }
 
 /// Changes what's stored about some tracks.
-priv fn mark(mut store: Store, mut x: Index, hashes: Vec<str>, rating: Option<f64>, loved: Option<bool>) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn mark(mut store: Store, mut x: Index, hashes: Vec<str>, rating: Option<f64>, loved: Option<bool>, plays: u64 = 0) needs { std.sys.Fs } fails { bsqlite.Error } {
     store.begin()?
     for hash in hashes {
         let k = x.stats.lookup(hash) ?? Kept {}
@@ -318,6 +318,7 @@ priv fn mark(mut store: Store, mut x: Index, hashes: Vec<str>, rating: Option<f6
             k.rated = true
         }
         if loved is .Some(l) { k.loved = l }
+        k.play_count = std.num.max(k.play_count, plays.to_i64())
         store.save_stats(hash, k)?
         x.stats.insert(hash.clone(), k)
     }
