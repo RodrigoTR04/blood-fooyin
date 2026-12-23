@@ -33,6 +33,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported, nor are the separate filter columns |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
+| Scrobbling, Discord status, file operations, filter columns, checking files, looking up tags online, waveform seek bar, spectrum and other visualisations, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, choosing the output device, crossfading, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
