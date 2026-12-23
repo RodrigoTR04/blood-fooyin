@@ -1,0 +1,130 @@
+/// Finds radio stations, through the directory at radio-browser.info.
+namespace fyonline
+
+/// The directory's servers. Any of them will do.
+priv const SERVERS: [str; 4] = ["de1.api.radio-browser.info", "de2.api.radio-browser.info", "nl1.api.radio-browser.info", "at1.api.radio-browser.info"]
+/// How many stations are asked for at once.
+pub const AT_ONCE: u64 = 100
+
+/// The tag that a station's number in the directory is kept in.
+pub const STATION_ID: str = "RADIOBROWSER_ID"
+
+pub enum StationQuery {
+    /// Stations with a name, or with words after `tag:`, `country:` or `language:`.
+    Named { text: str }
+    Popular
+    TopVoted
+}
+
+@derive(std.Json)
+priv struct StationReply {
+    stationuuid: Option<str> = .None
+    name: Option<str> = .None
+    url: Option<str> = .None
+    url_resolved: Option<str> = .None
+    tags: Option<str> = .None
+    country: Option<str> = .None
+    codec: Option<str> = .None
+    bitrate: Option<f64> = .None
+}
+
+/// What a search asks for: its name and value for each `word:` in it, and the rest as the station's name.
+pub fn station_fields(text: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let name: Vec<str> = []
+    let field: Option<str> = .None
+    let words: Vec<str> = []
+    for word in text.split(" ") {
+        if word.is_empty() { continue }
+        let colon = (try word.find(":")).ok() ?? 0
+        let known: Option<str> = match std.text.lower(word[0..colon].clone()) {
+            "tag" => .Some("tag")
+            "country" => .Some("country")
+            "language" => .Some("language")
+            "codec" => .Some("codec")
+            _ => .None
+        }
+        if known is .None {
+            if field is .None { name.push(word.clone()) } else { words.push(word.clone()) }
+            continue
+        }
+        if field is .Some(f) { out.push((f, std.text.join(words, " "))) }
+        words = []
+        field = known
+        if colon + 1 < word.len() { words.push(word[colon + 1..].clone()) }
+    }
+    if field is .Some(f) { out.push((f, std.text.join(words, " "))) }
+    if !name.is_empty() { out.push(("name", std.text.join(name, " "))) }
+    [f.clone() for f in out if !f.1.is_empty()]
+}
+
+/// The part of the address after the server.
+pub fn station_address(q: StationQuery, start: u64) -> str {
+    match q {
+        .Popular => "/json/stations/topclick/$AT_ONCE?offset=$start&hidebroken=true"
+        .TopVoted => "/json/stations/topvote/$AT_ONCE?offset=$start&hidebroken=true"
+        .Named { text } => {
+            let out = "/json/stations/search?"
+            for f in station_fields(text) { out.push("${f.0}=${encoded(f.1)}&") }
+            "${out}hidebroken=true&limit=$AT_ONCE&offset=$start&reverse=true&order=clickcount"
+        }
+    }
+}
+
+/// Stations as tracks: the name is the title, the country the artist and what it plays the album.
+pub fn read_stations(body: str) -> Option<Vec<fycore.Track>> {
+    let all = (try std.json.decode<Vec<StationReply>>(body)).ok()?
+    let out: Vec<fycore.Track> = []
+    for s in all {
+        let address = fycore.text.trimmed(s.url_resolved.clone() ?? "")
+        if address.is_empty() { address = fycore.text.trimmed(s.url.clone() ?? "") }
+        // Only what's on the internet, so that the directory can't have the player open anything else.
+        if !address.starts_with("http://") && !address.starts_with("https://") { continue }
+        let name = fycore.text.trimmed(s.name.clone() ?? "")
+        let country = fycore.text.trimmed(s.country.clone() ?? "")
+        let tags = [fycore.text.trimmed(t) for t in (s.tags.clone() ?? "").split(",") if !fycore.text.trimmed(t).is_empty()]
+        tags.truncate(4)
+        let id = fycore.text.trimmed(s.stationuuid.clone() ?? "")
+        out.push(fycore.Track {
+            path: address.clone()
+            title: if name.is_empty() { address } else { name }
+            artists: if country.is_empty() { [] } else { [country] }
+            album: std.text.join(tags, ", ")
+            comment: fycore.text.trimmed(s.codec.clone() ?? "")
+            bitrate: std.num.clamp(s.bitrate ?? 0.0, 0.0, 100_000.0).to_u64()
+            extra: if id.is_empty() { [] } else { [fycore.Tag { name: STATION_ID, values: [id] }] }
+        })
+    }
+    .Some(out)
+}
+
+/// Asks the directory, starting with the server that `turn` says. It's `.None` if none of them answers.
+pub fn find_stations(q: StationQuery, start: u64, turn: u64) -> Option<Vec<fycore.Track>> needs { http.Client } {
+    let path = station_address(q, start)
+    for i in 0..SERVERS.len() {
+        if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}$path") is .Text { body } { if read_stations(body) is .Some(all) { return .Some(all) } }
+    }
+    .None
+}
+
+/// Tells the directory that someone listens to a station, which is how it knows which are popular.
+pub fn count_listener(id: str, turn: u64) needs { http.Client } {
+    for i in 0..id.len() { if !(std.text.is_ascii_digit(id.byte(i)) || (id.byte(i) >= 'a' && id.byte(i) <= 'f') || id.byte(i) == '-') { return } }
+    if !id.is_empty() { let _ = ask("https://${SERVERS[turn % SERVERS.len()]}/json/url/$id") }
+}
+
+/// What an address leads to: the stations in it if it's a playlist, or else itself.
+pub fn open_address(address: str) -> Vec<fycore.Track> needs { http.Client } {
+    let itself = fycore.Track { path: address.clone(), title: address.clone() }
+    let path = std.text.lower(address.split("?")[0].clone())
+    let is_pls = path.ends_with(".pls")
+    if !is_pls && !path.ends_with(".m3u") { return [itself] }
+    let .Text { body } = ask(address) else { return [itself] }
+    let entries = if is_pls { fycore.playlist.read_pls(body, "") } else { fycore.playlist.read_m3u(body, "") }
+    let out: Vec<fycore.Track> = []
+    for e in entries {
+        if !fycore.playlist.is_remote(e.path) { continue }
+        out.push(fycore.Track { path: e.path.clone(), title: if e.title.is_empty() { e.path.clone() } else { e.title.clone() }, artists: if e.artist.is_empty() { [] } else { [e.artist.clone()] } })
+    }
+    if out.is_empty() { [itself] } else { out }
+}

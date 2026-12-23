@@ -1,0 +1,144 @@
+/// Playing from the internet. FFmpeg does the talking, and this asks it for what a station says about its music.
+namespace fyaudio
+
+/// What FFmpeg calls every now and then while it waits, and with what. It gives up once that returns something else than 0.
+@repr(C) @derive(Copy)
+priv struct Interrupter {
+    callback: u64 = 0
+    flag: u64 = 0
+}
+
+/// What's written to a flag to stop waiting: the text "1".
+priv const HURRY: i32 = 0x31
+
+/// Waits until HURRY is written to `flag`. Blood can't give the address of a function to C, but `atoi` does what's needed:
+/// it reads the text at an address as a number.
+priv fn stop_at(flag: u64) -> Interrupter needs { Ffmpeg } {
+    if flag == 0 { return Interrupter {} }
+    let callback = provide { std.mem.Arena } {
+        try { Ffmpeg.symbol(0, std.ffi.CStr.from_str("atoi")?) } catch { std.Malformed { .. } => 0 }
+    }
+    if callback == 0 { Interrupter {} } else { Interrupter { callback, flag } }
+}
+
+/// What a station says about itself and what it's playing.
+@derive(Eq)
+pub struct StreamInfo {
+    pub station: str = ""
+    pub genre: str = ""
+    pub bitrate: u64 = 0
+    pub title: str = ""
+}
+
+/// News from the engine about the play `serial`.
+pub struct StreamNews {
+    pub serial: u64
+    pub info: StreamInfo
+}
+
+/// Identifies the player to stations, as the C++ version does.
+priv const AGENT: str = "fooyin/0.15.1 (https://www.fooyin.org)"
+
+/// The part of `text` between quotes after `key=`, as in `StreamTitle='Artist - Song';`. Quotes can be in it too, so it
+/// only ends at one that has a semicolon or nothing after it.
+pub fn icy_value(text: str, key: str) -> str {
+    let prefix = "${std.text.lower(key)}='"
+    let lower = std.text.lower(text)
+    let from: u64 = 0
+    while from < lower.len() {
+        let .Some(found) = (try lower[from..].clone().find(prefix)).ok() else { return "" }
+        let at = from + found
+        // It has to be the start of a field and not the end of another's name.
+        let before = fycore.text.trimmed(text[0..at])
+        from = at + prefix.len()
+        if !before.is_empty() && !before.ends_with(";") { continue }
+        let end = from
+        while end < text.len() {
+            if text.byte(end) == '\'' {
+                let slashes: u64 = 0
+                while end - slashes > from && text.byte(end - slashes - 1) == '\\' { slashes += 1 }
+                let rest = fycore.text.trimmed(text[end + 1..])
+                if slashes % 2 == 0 && (rest.is_empty() || rest.starts_with(";")) { return fycore.text.trimmed(text[from..end].clone().replace("\\'", "'")) }
+            }
+            end += 1
+        }
+        return ""
+    }
+    ""
+}
+
+/// What follows `name:` in the headers a station answered with.
+priv fn header_value(headers: str, name: str) -> str {
+    for line in headers.split("\n") {
+        if (try line.find(":")).ok() is .Some(colon) { if std.text.lower(line[0..colon].clone()) == name { return fycore.text.trimmed(line[colon + 1..]) } }
+    }
+    ""
+}
+
+@derive(std.Json)
+priv struct JsonTitle {
+    title: Option<str> = .None
+    name: Option<str> = .None
+    artist: Option<str> = .None
+}
+
+/// Splits what's playing into an artist and a title. Without ` - ` it's all the title. Some stations send it as JSON.
+pub fn split_title(text: str) -> (str, str) {
+    if text.starts_with("{") {
+        if (try std.json.decode<JsonTitle>(text)).ok() is .Some(j) {
+            let title = fycore.text.trimmed(j.title ?? "")
+            if title.is_empty() { title = fycore.text.trimmed(j.name ?? "") }
+            if !title.is_empty() { return (fycore.text.trimmed(j.artist ?? ""), title) }
+        }
+    }
+    if (try text.find(" - ")).ok() is .Some(at) { return (fycore.text.trimmed(text[0..at]), fycore.text.trimmed(text[at + 3..])) }
+    ("", text.clone())
+}
+
+priv fn set_entry(mut options: u64, name: str, value: str) needs { Ffmpeg } {
+    provide { std.mem.Arena } {
+        let _ = try { Ffmpeg.set_entry(mut options, std.ffi.CStr.from_str(name)?, std.ffi.CStr.from_str(value)?, 0) } catch { std.Malformed { .. } => -1 }
+    }
+}
+
+/// Opens an address for reading. It gives up once HURRY is written to `flag`, unless that's 0. It's 0 if it can't be reached.
+priv fn open_address(address: str, flag: u64) -> u64 needs { Ffmpeg } {
+    let options: u64 = 0
+    set_entry(mut options, "user_agent", AGENT)
+    set_entry(mut options, "rw_timeout", "10000000")
+    set_entry(mut options, "reconnect", "1")
+    set_entry(mut options, "reconnect_streamed", "1")
+    set_entry(mut options, "reconnect_delay_max", "5")
+    set_entry(mut options, "icy", "1")
+    let source: u64 = 0
+    let how = stop_at(flag)
+    let result = open_with(mut source, address, mut how, mut options)
+    Ffmpeg.free_entries(mut options)
+    if result < 0 { 0 } else { source }
+}
+
+priv fn open_with(mut source: u64, address: str, mut how: Interrupter, mut options: u64) -> i32 needs { Ffmpeg } {
+    provide { std.mem.Arena } {
+        try { Ffmpeg.open_source(mut source, std.ffi.CStr.from_str(address)?, 1, mut how, mut options) } catch { std.Malformed { .. } => -1 }
+    }
+}
+
+/// Something FFmpeg knows about the connection, as text.
+priv fn connection_text(source: u64, name: std.ffi.CStr) -> str needs { Ffmpeg, std.Unsafe } {
+    let text: u64 = 0
+    if source == 0 || Ffmpeg.text_option(source, name, 1, mut text) < 0 || text == 0 { return "" }
+    let out = string_at(text)
+    Ffmpeg.free_block(text)
+    out
+}
+
+/// What the station has said so far.
+pub fn Decoder.stream_info(d: Decoder) -> StreamInfo needs { Ffmpeg, std.Unsafe } {
+    let headers = connection_text(d.source_of_bytes, c"icy_metadata_headers")
+    StreamInfo {
+        station: header_value(headers, "icy-name")
+        genre: header_value(headers, "icy-genre")
+        bitrate: fycore.leading_number(header_value(headers, "icy-br"))
+        title: icy_value(connection_text(d.source_of_bytes, c"icy_metadata_packet"), "StreamTitle")
+    }
+}

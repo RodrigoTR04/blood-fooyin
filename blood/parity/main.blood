@@ -457,6 +457,37 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         std.sys.Stdio.write_out(provide { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe } { gain(args)? })?
         return 0
     }
+    if args[0] == "listen" {
+        // The first seconds of an address as samples, and what it says about itself: ADDRESS SECONDS FILE.
+        provide { fyaudio.Ffmpeg, std.Unsafe } {
+            let Some(d) = move fyaudio.Decoder.open(args[1]) else {
+                std.sys.Stdio.eprintln("can't open it")
+                return 1
+            }
+            let left = fycore.leading_number(args[2]) * d.rate
+            let samples: Vec<f32> = [0.0 for _ in 0..1024 * d.channels]
+            let bytes: Vec<u8> = []
+            let last = ""
+            while left > 0 {
+                let size = samples.len()
+                let n = std.num.min(d.read(mut samples.items.slice_mut(0, size)), left)
+                if n == 0 { break }
+                left -= n
+                for i in 0..n * d.channels {
+                    let bits = samples[i].to_bits()
+                    for k in 0..4u32 { bytes.push((bits >> (k * 8) & 0xff).to_u8()) }
+                }
+                let info = d.stream_info()
+                let text = "${info.station} | ${info.genre} | ${info.bitrate} | ${info.title}"
+                if text != last { std.sys.Stdio.eprintln("${bytes.len() / 4 / d.channels / d.rate} s: $text") }
+                last = text
+            }
+            std.sys.Stdio.eprintln("rate ${d.rate} channels ${d.channels} duration ${d.duration_ms}")
+            d.close()
+            std.sys.Fs.write(args[3], bytes)?
+        }
+        return 0
+    }
     if args[0] == "equalise" {
         // Samples from a file through the equaliser, 1024 frames at a time: FILE RATE CHANNELS PREAMP BAND...
         let bytes = std.sys.Fs.read(args[1])?

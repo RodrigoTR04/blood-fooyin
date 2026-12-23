@@ -230,15 +230,17 @@ pub fn Player.next_lyrics(mut p: Player) -> Option<fylibrary.LyricsRequest> {
         return .None
     }
     let t = play.track.clone()
-    let key = "${p.lyrics.version} ${t.modified.ms} ${t.key()}"
+    // On the radio, another song is at the same address.
+    let which = if is_remote(t) { "${t.key()} ${t.title}" } else { t.key() }
+    let key = "${p.lyrics.version} ${t.modified.ms} $which"
     if key == p.lyrics.key { return .None }
-    if t.key() != p.lyrics.path {
+    if which != p.lyrics.path {
         p.lyrics.choices = []
         p.lyrics.searching = false
         show_lyrics(mut p.lyrics, 0)
     }
     p.lyrics.key = key.clone()
-    p.lyrics.path = t.key()
+    p.lyrics.path = which
     p.lyrics.loading = true
     .Some(fylibrary.LyricsRequest { key, track: t })
 }

@@ -123,7 +123,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             let next = news[news.len() - 1].clone()
             let other = next.play != now.play || !same_file(next, now)
             let next_art = if !other { art.clone() } else if next.track is .Some(t) { find_art(t, cache) } else { "" }
-            if next.notify && next.play != now.play { notes.waiting = note_for(next, next_art) }
+            if next.notify && (next.play != now.play || !same_song(next, now)) { notes.waiting = note_for(next, next_art) }
             if next.notify && !listening {
                 // Signals only come to those who ask for them.
                 listening = true
@@ -192,8 +192,15 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
     clear_art(cache)
 }
 
+/// Whether they're the same song, which on the radio can change while the address stays.
+priv fn same_song(a: State, b: State) -> bool {
+    let .Some(one) = a.track else { return true }
+    let .Some(two) = b.track else { return true }
+    one.path != two.path || !fycore.playlist.is_remote(one.path) || one.title == two.title
+}
+
 priv fn same_file(a: State, b: State) -> bool {
-    let one = if a.track is .Some(t) { "${t.key()} ${t.modified.ms}" } else { "" }
-    let two = if b.track is .Some(t) { "${t.key()} ${t.modified.ms}" } else { "" }
+    let one = if a.track is .Some(t) { "${t.key()} ${t.title} ${t.modified.ms}" } else { "" }
+    let two = if b.track is .Some(t) { "${t.key()} ${t.title} ${t.modified.ms}" } else { "" }
     one == two
 }

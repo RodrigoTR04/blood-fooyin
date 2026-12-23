@@ -1,0 +1,257 @@
+/// The tab for internet radio: finding stations, saving them, and showing what they play.
+namespace fooyin
+
+/// The list of stations, which can be played from like a playlist but isn't one.
+priv const RADIO: u64 = 0xffff_ffff
+
+/// The columns that stations have.
+priv const STATION_COLUMNS: str = "Station 8 = %title% | Country 4 = %artist% | Plays 7 = %album% | Sound 3 = %comment%[ %bitrate%]"
+
+pub enum RadioMsg {
+    Type(str)
+    /// Looks for what's typed, or opens it if it's an address.
+    Search
+    Popular
+    TopVoted
+    ShowSaved
+    More
+    /// Saves the selected stations, or takes them out of the saved ones.
+    Save
+    /// Enter searches when something else is typed than before, and otherwise plays what's selected.
+    Enter
+}
+
+pub struct RadioRequest {
+    /// Tells answers apart.
+    pub turn: u64
+    pub query: Option<fyonline.StationQuery>
+    pub start: u64 = 0
+    /// An address to look into instead.
+    pub address: str = ""
+    /// A station that's being listened to.
+    pub listening: str = ""
+}
+
+pub struct RadioFound {
+    pub turn: u64
+    pub start: u64
+    pub is_address: bool
+    /// It's `.None` if the directory can't be reached.
+    pub stations: Option<Vec<fycore.Track>>
+}
+
+pub struct RadioPage {
+    pub text: str = ""
+    priv searched: str = ""
+    pub list: fycore.playlist.Playlist = fycore.playlist.Playlist.new(RADIO, "Radio")
+    pub columns: Vec<Column> = []
+    pub saved: Vec<fycore.Track> = []
+    pub showing_saved: bool = true
+    pub loading: bool = false
+    /// What to ask for more of, if there may be more.
+    priv query: Option<fyonline.StationQuery> = .None
+    pub more: bool = false
+    /// Where the last part that was asked for starts.
+    priv asked: u64 = 0
+    priv turn: u64 = 0
+    /// What to ask, for whoever has the thread for that.
+    pub to_ask: Vec<RadioRequest> = []
+    priv unsaved_stations: bool = false
+}
+
+priv fn show_stations(mut p: Player, stations: Vec<fycore.Track>) {
+    p.radio.list.replace(stations)
+    if p.tab is .Radio {
+        p.selected = Set.new()
+        p.cursor = .None
+        refresh(mut p)
+        let _ = p.view.scroll_to(0)
+    }
+}
+
+/// The saved stations, from the library.
+pub fn Player.stations_loaded(mut p: Player, stations: Vec<fycore.Track>) {
+    p.radio.saved = stations.clone()
+    if p.radio.showing_saved { show_stations(mut p, stations) }
+}
+
+priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
+    p.radio.turn += 1
+    p.radio.loading = true
+    p.radio.showing_saved = false
+    p.radio.query = .Some(q.clone())
+    p.radio.more = false
+    p.radio.asked = 0
+    p.message = ""
+    p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: .Some(q.clone()) })
+}
+
+/// Takes in what the directory answered, unless something else has been asked since.
+pub fn Player.radio_found(mut p: Player, f: RadioFound) {
+    if f.turn != p.radio.turn { return }
+    p.radio.loading = false
+    let .Some(all) = f.stations else {
+        p.message = "The station directory can't be reached"
+        return
+    }
+    if f.is_address {
+        // What the user typed is meant to be kept.
+        for t in all { if !is_saved(p, t.path) { p.radio.saved.push(t.clone()) } }
+        p.radio.unsaved_stations = true
+        p.radio.showing_saved = true
+        p.radio.text = ""
+        let saved = p.radio.saved.clone()
+        show_stations(mut p, saved)
+        p.message = if all.len() == 1 { "Saved ${all[0].title}" } else { "Saved ${all.len()} stations" }
+        return
+    }
+    p.radio.more = all.len() >= fyonline.AT_ONCE
+    if f.start == 0 {
+        show_stations(mut p, all)
+        if all.is_empty() { p.message = "No stations were found" }
+        return
+    }
+    let known: Set<str> = Set.new()
+    for e in p.radio.list.entries { let _ = known.insert(e.track.path.clone()) }
+    p.radio.list.append([t.clone() for t in all if !known.contains(t.path)])
+    refresh(mut p)
+}
+
+priv fn is_saved(p: Player, address: str) -> bool {
+    for t in p.radio.saved { if t.path == address { return true } }
+    false
+}
+
+/// Whether every selected station is saved already.
+priv fn all_saved(p: Player) -> bool {
+    let chosen = selected_tracks(p)
+    for t in chosen { if !is_saved(p, t.path) { return false } }
+    !chosen.is_empty()
+}
+
+pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Command>) {
+    match msg {
+        .Type(text) => { p.radio.text = text.clone() }
+        .Search => {
+            let text = fycore.text.trimmed(p.radio.text)
+            p.radio.searched = text.clone()
+            if text.starts_with("http://") || text.starts_with("https://") {
+                p.radio.turn += 1
+                p.radio.loading = true
+                p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: .None, address: text })
+            } else {
+                ask_for(mut p, if text.is_empty() { .Popular } else { .Named { text } })
+            }
+        }
+        .Popular => ask_for(mut p, .Popular)
+        .TopVoted => ask_for(mut p, .TopVoted)
+        .ShowSaved => {
+            p.radio.turn += 1
+            p.radio.loading = false
+            p.radio.showing_saved = true
+            p.radio.more = false
+            let saved = p.radio.saved.clone()
+            show_stations(mut p, saved)
+        }
+        .More => {
+            if !p.radio.more || p.radio.loading { return }
+            p.radio.loading = true
+            p.radio.asked += fyonline.AT_ONCE
+            p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: p.radio.query.clone(), start: p.radio.asked })
+        }
+        .Save => {
+            let chosen = selected_tracks(p)
+            if chosen.is_empty() { return }
+            if all_saved(p) {
+                let gone: Set<str> = Set.new()
+                for t in chosen { let _ = gone.insert(t.path.clone()) }
+                p.radio.saved = [t.clone() for t in p.radio.saved if !gone.contains(t.path)]
+                p.message = "Took ${if chosen.len() == 1 { chosen[0].title.clone() } else { "${chosen.len()} stations" }} out of your stations"
+                if p.radio.showing_saved {
+                    let saved = p.radio.saved.clone()
+                    show_stations(mut p, saved)
+                }
+            } else {
+                for t in chosen { if !is_saved(p, t.path) { p.radio.saved.push(t.clone()) } }
+                p.message = "Saved ${if chosen.len() == 1 { chosen[0].title.clone() } else { "${chosen.len()} stations" }}"
+            }
+            p.radio.unsaved_stations = true
+        }
+        .Enter => {
+            if fycore.text.trimmed(p.radio.text) != p.radio.searched { p.update_radio(.Search, mut out) } else { let _ = play_selected(mut p, mut out) }
+        }
+    }
+}
+
+/// Saves the stations if they've changed since the last call.
+pub fn Player.take_stations(mut p: Player) -> Option<fylibrary.Job> {
+    if !p.radio.unsaved_stations { return .None }
+    p.radio.unsaved_stations = false
+    .Some(.SaveStations { stations: p.radio.saved.clone() })
+}
+
+/// Whether `t` is on the internet.
+pub fn is_remote(t: fycore.Track) -> bool { fycore.playlist.is_remote(t.path) }
+
+/// Shows what a station says it's playing, as the track.
+pub fn Player.station_says(mut p: Player, news: fyaudio.StreamNews) {
+    if move std.mem.take(mut p.playing) is .Some(play) {
+        if play.serial == news.serial {
+            let i = news.info
+            let station = if play.station.is_empty() { if i.station.is_empty() { play.track.display_title() } else { i.station.clone() } } else { play.station.clone() }
+            play.station = station.clone()
+            if !i.title.is_empty() {
+                let parts = fyaudio.split_title(i.title)
+                play.track.title = parts.1.clone()
+                play.track.artists = if parts.0.is_empty() { [] } else { [parts.0.clone()] }
+                play.track.album = station
+            }
+            if i.bitrate > 0 { play.track.bitrate = i.bitrate }
+        }
+        p.playing = .Some(move play)
+    }
+}
+
+/// Asks the directory or looks into addresses, for each of `requests` until that closes. `busy` is set meanwhile.
+pub fn find_radio(requests: std.sync.Channel<RadioRequest>, found: std.sync.Channel<RadioFound>, busy: Atomic<u64>) needs { http.Client } {
+    let server: u64 = 0
+    while (try requests.recv()).ok() is .Some(r) {
+        if requests.is_closed() { return }
+        let _ = busy.fetch_add(1, .Release)
+        server += 1
+        if !r.listening.is_empty() {
+            fyonline.count_listener(r.listening, server)
+        } else if r.query is .Some(q) {
+            let _ = found.send(RadioFound { turn: r.turn, start: r.start, is_address: false, stations: fyonline.find_stations(q, r.start, server) })
+        } else {
+            let _ = found.send(RadioFound { turn: r.turn, start: 0, is_address: true, stations: .Some(fyonline.open_address(r.address)) })
+        }
+        let _ = busy.fetch_sub(1, .Release)
+    }
+}
+
+/// What can be done with stations.
+pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let r = p.radio
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let none = ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }
+    v.row("radio-head", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        v.field("radio-search", "Name, tag:jazz, country:France or an address", r.text, field) { move text => Msg.Radio(.Type(text)) }
+        ui.kit.button(mut v, "radio-go", if fycore.text.trimmed(r.text).starts_with("http") { "Add" } else { "Search" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .Radio(.Search))
+        ui.kit.button(mut v, "radio-popular", "Popular", small, .Dark, .Radio(.Popular))
+        ui.kit.button(mut v, "radio-voted", "Top voted", small, .Dark, .Radio(.TopVoted))
+        let kind: ui.kit.ButtonKind = if r.showing_saved { .Primary } else { .Secondary }
+        ui.kit.button(mut v, "radio-saved", "Saved (${r.saved.len()})", ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Radio(.ShowSaved))
+        ui.kit.button(mut v, "radio-save", if all_saved(p) { "Remove" } else { "Save" }, none, .Dark, .Radio(.Save))
+        for list in p.lists {
+            if list.id == LIBRARY || !(list.auto is .None) { continue }
+            ui.kit.button(mut v, "radio-add-${list.id}", "Add to ${list.name}", none, .Dark, .AddTo(list.id))
+        }
+        if r.more { ui.kit.button(mut v, "radio-more", "More", ui.kit.ButtonStyle { size: .Sm, disabled: r.loading }, .Dark, .Radio(.More)) }
+    }
+}
+
+/// What to say when there are no stations.
+pub fn Player.radio_hint(p: Player) -> str {
+    if p.radio.loading { "Asking the directory…" } else if p.radio.showing_saved { "You have no saved stations yet. Search for some, or see which are popular." } else { "No stations were found." }
+}

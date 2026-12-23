@@ -8,7 +8,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Module | Status |
 | --- | --- |
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
-| FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does. Network streams aren't ported |
+| FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does, and addresses |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. ReplayGain by track, album or play order |
 | Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. Filling tags from file names, numbering tracks, changing capitals and the settings for how tags are written aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out. Archives aren't ported |
@@ -27,6 +27,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays. Choosing what notifications say, notifications through the portal and keeping the screen on aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Lyrics (`core/lyrics.blood`, `library/lyrics.blood`, `online/`, `app/lyrics.blood`) | A tab that follows the playing track by line or word, with clicking to seek, from LRC files, tags, LRCLIB and lyrics.ovh. They can be saved in a file or in tags. Editing lyrics, the search dialog, saving by itself, NetEase, QQ, Kugou, DarkLyrics, `%lyrics_line%` in scripts and the settings for looks, places and sources aren't ported |
+| Internet radio (`audio/stream.blood`, `online/radio.blood`, `app/radio.blood`) | A tab for finding stations at radio-browser.info by name, tag, country, language or format, saving them and playing them, with what they say they're playing. Addresses can be added, also those of playlist files, and be in playlists and the queue. The station guide, station pictures, saved searches and moving stations between computers aren't ported |
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported, nor are the separate filter columns |
 | Layouts, themes, settings, plugins | Not started |
 
@@ -61,7 +62,10 @@ interface" below for why.
 - Without a date, `%<year>%` is empty and not `-1`. A negative width in `$num` and `$hex` doesn't add zeros at the end,
   and `$applink` encodes text that's already encoded once more, so it comes back as it was.
 - Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
-- Opening a playlist file leaves out addresses, since streams can't be played yet.
+- A station that's paused is connected to again when it goes on, so it plays what's on then. There's no buffer apart from
+  the sound server's and the network's, so a short interruption can be heard.
+- What comes after a file on the internet, or a file on the internet that comes next, starts with a gap, since it's only
+  opened then. Nothing that's played from there counts in the history.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 

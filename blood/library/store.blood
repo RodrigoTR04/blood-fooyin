@@ -27,6 +27,8 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
         for column in ["IsAutoPlaylist INTEGER DEFAULT 0", "Query TEXT", "SortQuery TEXT", "ForceSorted INTEGER DEFAULT 0"] { let _ = db.exec("ALTER TABLE Playlists ADD COLUMN $column")? }
     }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaylistTracks (PlaylistIndex INTEGER, TrackIndex INTEGER, FilePath TEXT)")?
+    // Addresses in playlists and saved stations, which have their place among those from 1 on.
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS Addresses (Url TEXT PRIMARY KEY, Title TEXT, Artists TEXT, Album TEXT, Comment TEXT, BitRate INTEGER, ExtraTags TEXT, Station INTEGER, Listed INTEGER)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlaybackQueue (TrackIndex INTEGER PRIMARY KEY, FilePath TEXT)")?
     create_history(mut db)?
     create_folders(mut db)?
@@ -194,6 +196,44 @@ pub fn Store.playlists(mut s: Store) -> Vec<StoredPlaylist> needs { std.sys.Fs }
 pub fn Store.queue(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlite.Error } {
     let rows = s.db.query("SELECT FilePath FROM PlaybackQueue ORDER BY TrackIndex")?
     [text_at(rows, i, 0) for i in 0..rows.len()]
+}
+
+priv fn save_address(mut s: Store, t: fycore.Track, station: u64, listed: bool) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let values: Vec<bsqlite.OwnedVal> = [
+        bsqlite.OwnedVal.text(t.path), bsqlite.OwnedVal.text(t.title), bsqlite.OwnedVal.text(std.text.join(t.artists, SEPARATOR)), bsqlite.OwnedVal.text(t.album)
+        bsqlite.OwnedVal.text(t.comment), bsqlite.OwnedVal.Int(t.bitrate.to_i64()), bsqlite.OwnedVal.text(tags_text(t.extra)), bsqlite.OwnedVal.Int(station.to_i64())
+        bsqlite.OwnedVal.Int(if listed { 1 } else { 0 })
+    ]
+    let _ = s.db.exec_params("INSERT OR IGNORE INTO Addresses VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+    let what = if listed { "Listed = 1" } else { "Station = $station" }
+    let _ = s.db.exec_params("UPDATE Addresses SET $what WHERE Url = ?", [bsqlite.OwnedVal.text(t.path)])?
+}
+
+/// What's known about addresses, only those of saved stations if `saved` is set. Those are in their order.
+pub fn Store.addresses(mut s: Store, saved: bool) -> Vec<fycore.Track> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rows = s.db.query("SELECT Url, Title, Artists, Album, Comment, BitRate, ExtraTags FROM Addresses ${if saved { "WHERE Station > 0" } else { "" }} ORDER BY Station")?
+    [fycore.Track {
+        path: text_at(rows, i, 0), title: text_at(rows, i, 1), artists: split_values(text_at(rows, i, 2)), album: text_at(rows, i, 3), comment: text_at(rows, i, 4)
+        bitrate: int_at(rows, i, 5).to_u64(), extra: read_tags_text(text_at(rows, i, 6))
+    } for i in 0..rows.len()]
+}
+
+/// Replaces the saved stations.
+pub fn Store.save_stations(mut s: Store, stations: Vec<fycore.Track>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    let _ = s.db.exec("UPDATE Addresses SET Station = 0")?
+    for i in 0..stations.len() { save_address(mut s, stations[i], i + 1, false)? }
+    let _ = s.db.exec("DELETE FROM Addresses WHERE Station = 0 AND Listed = 0")?
+    s.commit()?
+}
+
+/// Replaces the addresses that are in playlists or the queue.
+pub fn Store.save_listed(mut s: Store, tracks: Vec<fycore.Track>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    s.begin()?
+    let _ = s.db.exec("UPDATE Addresses SET Listed = 0")?
+    for t in tracks { save_address(mut s, t, 0, true)? }
+    let _ = s.db.exec("DELETE FROM Addresses WHERE Station = 0 AND Listed = 0")?
+    s.commit()?
 }
 
 /// Replaces the saved playlists and queue.

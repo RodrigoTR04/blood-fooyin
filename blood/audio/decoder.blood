@@ -21,6 +21,8 @@ pub struct Decoder {
     priv start: i64 = 0
     /// Whether the file has no index, so FFmpeg would only guess where to seek to from its size.
     priv unindexed: bool = false
+    /// Where the bytes come from, for something on the internet.
+    priv source_of_bytes: u64 = 0
     pub rate: u64 = 0
     pub channels: u64 = 0
     /// Roughly how long the file is, or 0 if it doesn't say.
@@ -31,10 +33,23 @@ pub struct Decoder {
 priv fn scale(a: i64, b: i64, c: i64) -> i64 { a / c * b + a % c * b / c }
 
 /// `.None` if the file can't be opened or has no audio FFmpeg can decode.
-pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } {
+pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } { Decoder.open_from(path, 0) }
+
+/// Opens a file or an address. For an address, writing HURRY to `flag` ends any waiting.
+pub fn Decoder.open_from(path: str, flag: u64) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } {
     if !is_supported() { return .None }
     Ffmpeg.set_log_level(LOG_FATAL)
     let d = Decoder {}
+    if fycore.playlist.is_remote(path) {
+        d.source_of_bytes = open_address(path, flag)
+        if d.source_of_bytes == 0 { return .None }
+        d.format = Ffmpeg.alloc_format()
+        if d.format == 0 {
+            d.close()
+            return .None
+        }
+        std.ffi.MutPtr.from_raw<u64>(d.format + FORMAT_SOURCE).write(d.source_of_bytes)
+    }
     if open_stream(mut d, path) && next_frame(d) && open_converter(mut d) && feed_frame(d) {
         let first = field<i64>(d.frame, FRAME_PTS)
         d.start = if first == NO_PTS { d.file_start } else { first }
@@ -47,7 +62,7 @@ pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } {
 priv fn open_stream(mut d: Decoder, path: str) -> bool needs { Ffmpeg, std.Unsafe } {
     let opened = provide { std.mem.Arena } {
         // `file:` keeps a name such as `a:b.mp3` from being read as a protocol.
-        try { Ffmpeg.open_input(mut d.format, std.ffi.CStr.from_str("file:$path")?, 0, 0) } catch { std.Malformed { .. } => -1 }
+        try { Ffmpeg.open_input(mut d.format, std.ffi.CStr.from_str(if d.source_of_bytes == 0 { "file:$path" } else { path.clone() })?, 0, 0) } catch { std.Malformed { .. } => -1 }
     }
     if opened < 0 || Ffmpeg.find_stream_info(d.format, 0) < 0 { return false }
 
@@ -221,4 +236,5 @@ pub fn Decoder.close(move d: Decoder) needs { Ffmpeg } {
     Ffmpeg.free_frame(mut h.frame)
     Ffmpeg.free_packet(mut h.packet)
     Ffmpeg.close_input(mut h.format)
+    if h.source_of_bytes != 0 { let _ = Ffmpeg.close_source(mut h.source_of_bytes) }
 }

@@ -117,6 +117,25 @@ priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: 
     }
 }
 
+/// Sends commands to the engine. One that ends what's playing doesn't wait for a station that's gone quiet.
+priv fn send_commands(move out: Vec<fyaudio.Command>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { std.Unsafe } {
+    for c in move out {
+        if c is .Load { .. } || c is .Stop || c is .Pause || c is .Quit { st.interrupt() }
+        let _ = commands.send(c)
+    }
+}
+
+/// Keeps the radio up to date with the directory and what's playing.
+priv fn follow_radio(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<RadioRequest>, found: std.sync.Channel<RadioFound>, news: std.sync.Channel<fyaudio.StreamNews>) needs { ui.WindowHost } {
+    for request in move std.mem.take(mut p.radio.to_ask) { let _ = requests.send(request) }
+    let answers: Vec<RadioFound> = []
+    if found.drain(mut answers) > 0 { r.invalidate(.Main) }
+    for f in answers { p.radio_found(f) }
+    let said: Vec<fyaudio.StreamNews> = []
+    if news.drain(mut said) > 0 { r.invalidate(.Main) }
+    for n in said { p.station_says(n) }
+}
+
 /// The one thing about a window that any thread may do. In C, it holds on to the window, takes its lock and writes to a
 /// pipe, and it does nothing for a window that's closed.
 pub shareable extern service Waker { fn post(window: u64, kind: u64, mods: u64, a: i64, b: i64) -> u64 = "blood_ui_post_event"; }
@@ -163,7 +182,10 @@ priv fn show(
     window: Atomic<u64>,
     home: str,
     session_path: str,
-) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs } {
+    radio: std.sync.Channel<RadioRequest>,
+    radio_found: std.sync.Channel<RadioFound>,
+    news: std.sync.Channel<fyaudio.StreamNews>,
+) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -200,13 +222,14 @@ priv fn show(
                 ticks = second
                 if is_new { p.now = fylibrary.moment(fycore.date.now_ms()).text }
                 if is_new { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
+                if is_new { if move p.take_stations() is .Some(job) { work.push(move job) } }
             }
             p.update(msg, mut out, mut work)
             if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
             if p.gain_page.stopping { stop.store(true, .Relaxed) }
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
-            for c in move out { let _ = commands.send(c) }
+            send_commands(move out, commands, st)
         },
     ) {
         let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
@@ -239,19 +262,21 @@ priv fn show(
             for ask in wanted { p.obey(ask, mut out, mut work) }
             for job in move work { let _ = jobs.send(move job) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
-            for c in move out { let _ = commands.send(c) }
+            send_commands(move out, commands, st)
             if p.quitting { r.request_quit() }
             r.invalidate(.Main)
         }
         shared.position_ms.store(p.position_ms, .Release)
         shared.jumps.store(p.jumps, .Release)
-        if move p.news() is .Some(news) { let _ = states.send(move news) }
+        if move p.news() is .Some(state) { let _ = states.send(move state) }
         show_artwork(mut r, mut p, mut kept, requests, covers)
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
+        follow_radio(mut r, mut p, radio, radio_found, news)
     }
     let last = p.session(now_size.0, now_size.1).text()
     if last != saved { save_session(session_path, last) }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
+    if move p.take_stations() is .Some(job) { let _ = jobs.send(move job) }
     if move p.take_edits(true) is .Some(job) { let _ = jobs.send(move job) }
 }
 
@@ -286,6 +311,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let lyrics_found = std.sync.Channel.new<fylibrary.LyricsFound>(0)
         let searches = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
         let searching = Atomic.new<bool>(false)
+        let radio = std.sync.Channel.new<RadioRequest>(0)
+        let radio_found = std.sync.Channel.new<RadioFound>(0)
+        let news = std.sync.Channel.new<fyaudio.StreamNews>(0)
+        let asking = Atomic.new<u64>(0)
         let states = std.sync.Channel.new<fydesktop.State>(0)
         let asks = std.sync.Channel.new<fydesktop.Ask>(0)
         let shared = fydesktop.Shared.new()
@@ -294,25 +323,28 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
-            let found_path = (try std.sys.Fs.resolve(arg)).ok()
+            let found_path: Option<str> = if fycore.playlist.is_remote(arg) { .Some(arg.clone()) } else { (try std.sys.Fs.resolve(arg)).ok() }
             if found_path is .Some(path) { let _ = jobs.send(.Open { path }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
         }
         scope {
-            let engine = fork { fyaudio.run(commands, st) }
+            let engine = fork { fyaudio.run(commands, st, news) }
             let library = fork { fylibrary.run(db, jobs, found) }
             let artwork = fork { fylibrary.run_covers(requests, covers) }
             let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
             let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
             let online = fork { search_lyrics(searches, lyrics_found, searching) }
+            let stations = fork { find_radio(radio, radio_found, asking) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session")
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news)
+            st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
             requests.close()
             measuring.close()
             lyrics.close()
             searches.close()
+            radio.close()
             states.close()
             stop.store(true, .Relaxed)
             engine.join_ok()
@@ -324,8 +356,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             messenger.join_ok()
             nearby.join_ok()
             // Everything's been saved, so there's no reason to wait for a site that doesn't answer.
-            if searching.load(.Acquire) { std.sys.Process.exit(0) }
+            if searching.load(.Acquire) || asking.load(.Acquire) > 0 { std.sys.Process.exit(0) }
             online.join_ok()
+            stations.join_ok()
         }
         std.sync.Channel.release(move commands)
         std.sync.Channel.release(move jobs)
@@ -337,6 +370,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move lyrics)
         std.sync.Channel.release(move lyrics_found)
         std.sync.Channel.release(move searches)
+        std.sync.Channel.release(move radio)
+        std.sync.Channel.release(move radio_found)
+        std.sync.Channel.release(move news)
         std.sync.Channel.release(move states)
         std.sync.Channel.release(move asks)
         std.sync.Channel.release(move orders)

@@ -56,7 +56,10 @@ pub enum Job {
     /// Works out the statistics of the last `days` days, or of all time if it's 0.
     Report { days: u64 }
     ExportHistory { path: str }
-    SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str> }
+    /// `remote` has what's known about the addresses in them.
+    SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str>, remote: Vec<fycore.Track> }
+    /// Remembers these radio stations.
+    SaveStations { stations: Vec<fycore.Track> }
 }
 
 pub struct LoadedPlaylist {
@@ -80,6 +83,8 @@ pub enum Found {
     Changed { tracks: Vec<fycore.Track> }
     /// Files that have been moved or renamed.
     Moved { moves: Vec<Move> }
+    /// The radio stations from last time.
+    Stations { stations: Vec<fycore.Track> }
     /// Picture files have changed.
     Pictures
     /// The keys of tracks that are gone.
@@ -545,6 +550,8 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     for hash in heard_tracks(mut store)? { let _ = x.heard.insert(hash.clone()) }
     let by_path: Map<str, fycore.Track> = Map.new()
     for t in tracks { by_path.insert(t.key(), t.clone()) }
+    for t in store.addresses(false)? { by_path.insert(t.key(), t.clone()) }
+    let _ = found.send(.Stations { stations: store.addresses(true)? })
     if !tracks.is_empty() { let _ = found.send(.Tracks { tracks }) }
     let playlists: Vec<LoadedPlaylist> = []
     for stored in store.playlists()? { playlists.push(LoadedPlaylist { name: stored.name.clone(), auto: stored.auto.clone(), tracks: tracks_at(x, stored.paths, by_path) }) }
@@ -646,7 +653,11 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 let _ = found.send(.Note { message: export_history(mut store, path)? })
             }
             .Set { name, value } => store.set_setting(name, value)?
-            .SavePlaylists { playlists, queue } => store.save_playlists(playlists, queue)?
+            .SavePlaylists { playlists, queue, remote } => {
+                store.save_playlists(playlists, queue)?
+                store.save_listed(remote)?
+            }
+            .SaveStations { stations } => store.save_stations(stations)?
         }
     }
 }
@@ -788,8 +799,12 @@ priv fn read_playlist(x: Index, path: str, found: std.sync.Channel<Found>) needs
     let skipped: u64 = 0
     for e in entries {
         // Playlists made on Windows separate folders with backslashes.
-        let place = if std.sys.Fs.exists(e.path)? { e.path.clone() } else { e.path.replace("\\", "/") }
-        if fycore.playlist.is_remote(place) || !std.sys.Fs.exists(place)? {
+        let place = if fycore.playlist.is_remote(e.path) || std.sys.Fs.exists(e.path)? { e.path.clone() } else { e.path.replace("\\", "/") }
+        if fycore.playlist.is_remote(place) {
+            tracks.push(fycore.Track { path: place.clone(), title: if e.title.is_empty() { place } else { e.title.clone() }, artists: if e.artist.is_empty() { [] } else { [e.artist.clone()] } })
+            continue
+        }
+        if !std.sys.Fs.exists(place)? {
             skipped += 1
             continue
         }
@@ -809,7 +824,7 @@ priv fn read_playlist(x: Index, path: str, found: std.sync.Channel<Found>) needs
         tracks.push(t)
     }
     let _ = found.send(.Opened { name: stem_of(path), tracks })
-    if skipped > 0 { let _ = found.send(.Note { message: "Left out $skipped entries that can't be found or are online" }) }
+    if skipped > 0 { let _ = found.send(.Note { message: "Left out $skipped entries that can't be found" }) }
 }
 
 pub fn is_playlist(name: str) -> bool {
@@ -831,6 +846,10 @@ priv fn open(
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+    if fycore.playlist.is_remote(path) {
+        let _ = found.send(.Opened { name: "", tracks: [fycore.Track { path: path.clone(), title: path.clone() }] })
+        return
+    }
     let is_dir = std.sys.Fs.stat(path)?.kind is .Dir
     if !is_dir && is_playlist(path) { return read_playlist(x, path, found)? }
     if !is_dir && is_sheet(path) {

@@ -49,6 +49,15 @@ pub shareable extern service Ffmpeg {
     fn free_scaler(scaler: u64) = "sws_freeContext";
     fn copy_in(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
     fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
+    fn alloc_format() -> u64 = "avformat_alloc_context";
+    fn set_entry(mut entries: u64, name: std.ffi.CStr, value: std.ffi.CStr, flags: i32) -> i32 = "av_dict_set";
+    fn free_entries(mut entries: u64) = "av_dict_free";
+    fn open_source(mut source: u64, url: std.ffi.CStr, flags: i32, mut how: Interrupter, mut options: u64) -> i32 = "avio_open2";
+    fn close_source(mut source: u64) -> i32 = "avio_closep";
+    fn text_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: u64) -> i32 = "av_opt_get";
+    fn free_block(block: u64) = "av_free";
+    fn zeroed(size: u64) -> u64 = "av_mallocz";
+    fn symbol(library: u64, name: std.ffi.CStr) -> u64 = "dlsym";
 }
 
 priv const AUDIO: i32 = 1
@@ -60,6 +69,7 @@ priv const NO_PTS: i64 = std.i64.MIN
 /// Where the fields this port reads are. They've been in these places from FFmpeg 6 to 8.
 priv const FORMAT_INPUT: u64 = 8
 priv const INPUT_NAME: u64 = 0
+priv const FORMAT_SOURCE: u64 = 32
 priv const FORMAT_STREAMS: u64 = 48
 priv const STREAM_PARAMETERS: u64 = 16
 priv const STREAM_TIME_BASE: u64 = 32

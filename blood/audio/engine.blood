@@ -43,6 +43,8 @@ pub struct Status {
     pub failed: Atomic<u64>
     /// Thousandths of full volume.
     pub volume: Atomic<u32>
+    /// The address of a number that's HURRY while the engine should stop waiting for the internet, or 0 before it runs.
+    priv hurry: Atomic<u64>
 }
 
 pub fn Status.new() -> Status {
@@ -54,7 +56,25 @@ pub fn Status.new() -> Status {
         ended: Atomic.new(0)
         failed: Atomic.new(0)
         volume: Atomic.new(1000)
+        hurry: Atomic.new(0)
     }
+}
+
+/// Has the engine look at its commands even if it's waiting for the internet. Call it before sending one that ends what's
+/// playing now.
+pub fn Status.interrupt(st: Status) needs { std.Unsafe } {
+    let flag = st.hurry.load(.Acquire)
+    if flag != 0 { std.ffi.MutPtr.from_raw<i32>(flag).write(HURRY) }
+}
+
+priv fn is_interrupted(st: Status) -> bool needs { std.Unsafe } {
+    let flag = st.hurry.load(.Relaxed)
+    flag != 0 && std.ffi.Ptr.from_raw<i32>(flag).read() != 0
+}
+
+priv fn calm_down(st: Status) needs { std.Unsafe } {
+    let flag = st.hurry.load(.Relaxed)
+    if flag != 0 { std.ffi.MutPtr.from_raw<i32>(flag).write(0) }
 }
 
 priv struct Playing {
@@ -64,6 +84,8 @@ priv struct Playing {
     /// The first frame, and the one after the last if it isn't the file's.
     first: u64
     end: Option<u64>
+    /// The address, for something that goes on and on and can't be gone back in.
+    live: str
 }
 
 priv struct Engine {
@@ -79,6 +101,9 @@ priv struct Engine {
     equaliser: Option<Equaliser> = .None
     /// What came out of it.
     ready: Vec<f32> = []
+    /// What the station that's playing last said, and how many chunks until it's asked again.
+    info: StreamInfo = StreamInfo {}
+    ask_in: u64 = 0
 }
 
 /// How many frames are in the equaliser.
@@ -115,11 +140,12 @@ priv const CHUNK_FRAMES: u64 = 1024
 pub fn frame_of(sector: u64, rate: u64) -> u64 { sector * rate / 75 }
 
 priv fn open(path: str, part: Part, serial: u64, gain: f32, st: Status) -> Option<Playing> needs { Ffmpeg, std.Unsafe } {
-    if move Decoder.open(path) is .Some(decoder) {
+    if move Decoder.open_from(path, st.hurry.load(.Relaxed)) is .Some(decoder) {
+        let live = if fycore.playlist.is_remote(path) && decoder.duration_ms == 0 { path.clone() } else { "" }
         let first = frame_of(part.start, decoder.rate)
         if first > 0 { let _ = decoder.seek(first) }
         let end: Option<u64> = if part.end > part.start { .Some(frame_of(part.end, decoder.rate)) } else { .None }
-        return .Some(Playing { decoder, serial, gain, first, end })
+        return .Some(Playing { decoder, serial, gain, first, end, live })
     }
     st.failed.store(serial, .Release)
     .None
@@ -157,6 +183,8 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Pulse,
         st.state.store(STOPPED, .Release)
         return
     }
+    e.info = StreamInfo {}
+    e.ask_in = 0
     e.samples.clear()
     for _ in 0..CHUNK_FRAMES * channels { e.samples.push(0.0) }
     e.frame = p.first
@@ -187,6 +215,11 @@ priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
 priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
     let current = std.mem.take(mut e.current)
     if move current is .Some(p) {
+        if !p.live.is_empty() {
+            // It can only go on from now.
+            e.current = .Some(move p)
+            return
+        }
         if e.output is .Some(o) { o.flush() }
         clear_equaliser(mut e)
         // Past the end of a part it's done.
@@ -198,6 +231,13 @@ priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Pulse, st
 
 priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
     if e.current is .None || e.paused { return }
+    if is_live(e) {
+        if e.output is .Some(o) { o.flush() }
+        clear_equaliser(mut e)
+        e.paused = true
+        st.state.store(PAUSED, .Release)
+        return
+    }
     // What's queued is dropped so the sound stops at once, then decoded again when playback resumes.
     let queued = if e.output is .Some(o) { o.queued() } else { 0 }
     let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
@@ -205,6 +245,19 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
     move_to(mut e, heard, st)
     e.paused = true
     st.state.store(PAUSED, .Release)
+}
+
+priv fn is_live(e: Engine) -> bool { if e.current is .Some(p) { !p.live.is_empty() } else { false } }
+
+/// Connects to a station again after a pause, since what it sent meanwhile is long gone.
+priv fn reconnect(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
+    if move std.mem.take(mut e.current) is .Some(p) {
+        let address = p.live.clone()
+        let serial = p.serial
+        let gain = p.gain
+        p.decoder.close()
+        if move open(address, Part {}, serial, gain, st) is .Some(again) { start(mut e, move again, st) } else { stop(mut e, st) }
+    }
 }
 
 /// Returns whether to keep running.
@@ -249,8 +302,10 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         .Pause => pause(mut e, st)
         .Resume => {
             if e.current is .Some(_) {
+                let again = e.paused && is_live(e)
                 e.paused = false
                 st.state.store(PLAYING, .Release)
+                if again { reconnect(mut e, st) }
             }
         }
         .Seek { ms } => {
@@ -296,7 +351,8 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe 
         if p.end is .Some(end) { frames = std.num.min(frames, end - std.num.min(e.frame, end)) }
     }
     if frames == 0 {
-        finish(mut e, st)
+        // Whoever interrupted it is about to say why.
+        if !is_interrupted(st) { finish(mut e, st) }
         return
     }
     let count = frames * o.channels
@@ -322,21 +378,46 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Pulse, std.Unsafe 
     if queued + first <= e.frame { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }
 
-/// Runs until it's told to quit or `commands` closes.
-pub fn run(commands: std.sync.Channel<Command>, st: Status) needs { Ffmpeg, Pulse, std.Unsafe } {
+/// Passes on what a station says about its music, when that's something new.
+priv fn ask_station(mut e: Engine, news: std.sync.Channel<StreamNews>) needs { Ffmpeg, std.Unsafe } {
+    if !is_live(e) { return }
+    if e.ask_in > 0 {
+        e.ask_in -= 1
+        return
+    }
+    // About once a second.
+    e.ask_in = 40
+    if e.current is .Some(p) {
+        let info = p.decoder.stream_info()
+        if info == e.info { return }
+        e.info = info.clone()
+        let _ = news.send(StreamNews { serial: p.serial, info })
+    }
+}
+
+/// Runs until it's told to quit or `commands` closes. What stations say goes to `news`.
+pub fn run(commands: std.sync.Channel<Command>, st: Status, news: std.sync.Channel<StreamNews>) needs { Ffmpeg, Pulse, std.Unsafe } {
+    st.hurry.store(Ffmpeg.zeroed(8), .Release)
     let e = Engine {}
     let running = true
     while running {
-        let busy = !(e.current is .None) && !e.paused
+        let busy = !(e.current is .None) && !e.paused && !is_interrupted(st)
         if busy {
             match commands.try_recv() {
-                .Ok(command) => { running = apply(mut e, command, st) }
+                .Ok(command) => {
+                    calm_down(st)
+                    running = apply(mut e, command, st)
+                }
                 .Err(.Closed) => { running = false }
-                .Err(.Empty) => play_chunk(mut e, st)
+                .Err(.Empty) => {
+                    play_chunk(mut e, st)
+                    ask_station(mut e, news)
+                }
             }
         } else {
             let received = (try commands.recv()).ok()
             if received is .Some(command) {
+                calm_down(st)
                 running = apply(mut e, command, st)
             } else {
                 running = false
@@ -344,4 +425,7 @@ pub fn run(commands: std.sync.Channel<Command>, st: Status) needs { Ffmpeg, Puls
         }
     }
     stop(mut e, st)
+    let flag = st.hurry.load(.Relaxed)
+    st.hurry.store(0, .Release)
+    Ffmpeg.free_block(flag)
 }

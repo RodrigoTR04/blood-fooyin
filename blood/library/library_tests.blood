@@ -99,10 +99,10 @@ test "playlist files open, export and are remembered" {
         let copy = std.path.join(dir.path(), "copy.pls")
         let saved = StoredPlaylist { name: "Kept", paths: [tracks[1].path.clone()] }
         let queue: Vec<str> = [tracks[0].path.clone()]
-        let _ = events(db, [.Export { path: copy.clone(), tracks }, .SavePlaylists { playlists: [saved], queue }])
+        let _ = events(db, [.Export { path: copy.clone(), tracks }, .SavePlaylists { playlists: [saved], queue, remote: [] }])
         let later = events(db, [.Open { path: copy.clone() }])
 
-        assert first == "mix: MP3 Test, Named"
+        assert first == "mix: MP3 Test, Named, http://example.org/live"
         assert opened(later) == "copy: OGG Test, FLAC Test"
         let remembered = false
         for e in later {
@@ -127,10 +127,37 @@ test "autoplaylists come back, in databases from before them too" {
         bsqlite.Database.close(move db)
         let seen: Vec<str> = []
         for _ in 0..2 {
-            for e in events(path, [.SavePlaylists { playlists: [StoredPlaylist { name: "Plain" }, StoredPlaylist { name: "Auto", auto: .Some(fycore.playlist.Auto { query: "ALL", sort: "SORT BY %title%", sorted: true }) }], queue: [] }]) {
+            for e in events(path, [.SavePlaylists { playlists: [StoredPlaylist { name: "Plain" }, StoredPlaylist { name: "Auto", auto: .Some(fycore.playlist.Auto { query: "ALL", sort: "SORT BY %title%", sorted: true }) }], queue: [], remote: [] }]) {
                 if e is .Playlists { playlists, .. } { for p in playlists { seen.push(if p.auto is .Some(a) { "${p.name} ${a.query} ${a.sort} ${a.sorted}" } else { p.name.clone() }) } }
             }
         }
         assert seen == ["Old", "Plain", "Auto ALL SORT BY %title% true"]
+    }
+}
+
+test "stations and addresses in playlists come back" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let station = fycore.Track { path: "http://one.example/live", title: "One", artists: ["France"], album: "jazz", comment: "MP3", bitrate: 128 }
+        let other = fycore.Track { path: "http://two.example/live", title: "Two" }
+        let listed: Vec<fycore.Track> = [other.clone(), station.clone()]
+        let paths: Vec<str> = [other.path.clone()]
+        let _ = events(db, [.SaveStations { stations: [station.clone()] }, .SavePlaylists { playlists: [StoredPlaylist { name: "Net", paths }], queue: [station.path.clone()], remote: listed }])
+        let seen: Vec<str> = []
+        for e in events(db, [.SaveStations { stations: [] }]) {
+            match e {
+                .Stations { stations } => { for t in stations { seen.push("${t.title} ${t.artists[0]} ${t.album} ${t.comment} ${t.bitrate}") } }
+                .Playlists { playlists, queue } => seen.push("${playlists[0].tracks[0].title} ${queue[0].title}")
+                _ => {}
+            }
+        }
+        assert seen == ["One France jazz MP3 128", "Two One"]
+        // It's still in the queue, but no longer saved.
+        for e in events(db, []) {
+            if e is .Stations { stations } { assert stations.is_empty() }
+            if e is .Playlists { queue, .. } { assert queue[0].title == "One" }
+        }
     }
 }

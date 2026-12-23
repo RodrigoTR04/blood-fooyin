@@ -10,6 +10,7 @@ pub const LIBRARY: u64 = 0
 pub enum Tab {
     List { id: u64 }
     Queue
+    Radio
     Lyrics
     Statistics
 }
@@ -73,6 +74,8 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    /// Something on the tab for radio.
+    Radio(RadioMsg)
     /// Something on the page for the equaliser.
     Equaliser(EqualiserMsg)
     /// Something on the page for settings.
@@ -119,6 +122,8 @@ pub struct Heard {
 pub enum Place {
     Entry { list: u64, entry: u64 }
     Queued { item: u64 }
+    /// One of the stations on the tab for radio.
+    Station { entry: u64 }
 }
 
 /// One time a track is played. The engine reports back with its `serial`.
@@ -128,6 +133,8 @@ pub struct Play {
     pub place: Place
     /// What the engine was told to multiply it by.
     pub gain: f32 = 1.0
+    /// The name of the station, once its track says what's playing.
+    pub station: str = ""
 }
 
 pub struct Player {
@@ -212,6 +219,7 @@ pub struct Player {
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
     pub page: FolderPage = FolderPage {}
+    pub radio: RadioPage = RadioPage {}
     pub settings_open: bool = false
     pub equaliser: EqualiserSettings = EqualiserSettings {}
     pub equaliser_open: bool = false
@@ -274,13 +282,14 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
         random: fycore.playlist.Random { state: seed }
         auto_seed: seed
         columns: parse_columns(DEFAULT_COLUMNS).unwrap_or([])
+        radio: RadioPage { columns: parse_columns(STATION_COLUMNS).unwrap_or([]) }
         sort: fycore.script.parse(DEFAULT_SORT, .IgnoreLayout)
     }
 }
 
 /// What scripts can use that's the same for every row.
 pub fn Player.context(p: Player) -> fycore.script.Context {
-    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else { "Queue" }
+    let name = if tab_list(p) is .Some(at) { p.lists[at].name.clone() } else if p.tab is .Statistics { "Statistics" } else if p.tab is .Lyrics { "Lyrics" } else if p.tab is .Radio { "Radio" } else { "Queue" }
     fycore.script.Context { now: p.now.clone(), playlist: name, seed: p.random.state, libraries: [f.path.clone() for f in p.folders], library_names: [f.name.clone() for f in p.folders] }
 }
 
@@ -327,14 +336,20 @@ priv fn tab_list(p: Player) -> Option<u64> { if p.tab is .List { id } { p.list_a
 /// The tracks and ids in the current tab.
 priv fn row_count(p: Player) -> u64 {
     if p.tab is .Statistics || p.tab is .Lyrics { return 0 }
+    if p.tab is .Radio { return p.radio.list.entries.len() }
     if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() }
 }
 
+/// The columns of the current tab.
+pub fn Player.shown_columns(p: Player) -> Vec<Column> { if p.tab is .Radio { p.radio.columns.clone() } else { p.columns.clone() } }
+
 pub fn Player.row_id(p: Player, row: u64) -> u64 {
+    if p.tab is .Radio { return p.radio.list.entries[row].id }
     if tab_list(p) is .Some(at) { p.lists[at].entries[row].id } else { p.queue.items[row].id }
 }
 
 pub fn Player.row_track(p: Player, row: u64) -> fycore.Track {
+    if p.tab is .Radio { return p.radio.list.entries[row].track.clone() }
     if tab_list(p) is .Some(at) { p.lists[at].entries[row].track.clone() } else { p.queue.items[row].track.clone() }
 }
 
@@ -374,6 +389,7 @@ priv fn place_at(p: Player, at: u64) -> Option<Place> {
     match p.tab {
         .List { id: list } => .Some(.Entry { list, entry: id })
         .Queue => .Some(.Queued { item: id })
+        .Radio => .Some(.Station { entry: id })
         .Lyrics | .Statistics => .None
     }
 }
@@ -384,6 +400,10 @@ priv fn track_at(p: Player, place: Place) -> Option<fycore.Track> {
             let at = p.list_at(list)?
             let row = p.lists[at].index_of(entry)?
             .Some(p.lists[at].entries[row].track.clone())
+        }
+        .Station { entry } => {
+            let row = p.radio.list.index_of(entry)?
+            .Some(p.radio.list.entries[row].track.clone())
         }
         .Queued { item } => {
             for q in p.queue.items { if q.id == item { return .Some(q.track.clone()) } }
@@ -421,13 +441,15 @@ priv fn still_fits(p: Player) -> bool {
     let .Some(next) = p.upcoming else { return false }
     match next.place {
         .Entry { list, .. } => list == p.active && p.queue.items.is_empty() && !(track_at(p, next.place) is .None)
-        .Queued { .. } => false
+        .Queued { .. } | .Station { .. } => false
     }
 }
 
 /// Tells the engine what follows the current track, so it can start it without a gap.
 priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
     let place: Option<Place> = if p.playing is .None || p.stop_after { .None } else if still_fits(p) { return } else { decide(mut p, true) }
+    // Connecting to a station takes a while, and most never end, so it isn't done ahead.
+    if place is .Some(to) { if track_at(p, to) is .Some(t) { if is_remote(t) { place = .None } } }
     let before: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
     if place is .Some(to) {
         if before == .Some(to) { return }
@@ -451,6 +473,11 @@ priv fn begin(mut p: Player, move play: Play) {
             p.unsaved = true
             if p.tab is .Queue { refresh(mut p) }
         }
+        .Station { .. } => {}
+    }
+    if is_remote(play.track) {
+        let id = play.track.extra_tag(fyonline.STATION_ID)
+        if !id.is_empty() { p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, listening: id[0].clone() }) }
     }
     p.tracker = fycore.history.Tracker.start(play.track.duration_ms)
     p.playing = .Some(move play)
@@ -543,6 +570,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
                 p.queue.remove([item])
                 refresh(mut p)
             }
+            .Station { .. } => {}
         }
     }
     if !give_up { prepare_next(mut p, mut out) }
@@ -573,6 +601,8 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     // The engine can still tell the old position for a moment after a jump, so what's skipped shows up late.
     if h.position_ms > p.tracker.position_ms + elapsed + 1000 { p.tracker.seek(h.position_ms) }
     if !p.tracker.heard(h.position_ms) { return }
+    // There's no telling what was heard on the radio.
+    if p.playing is .Some(play) { if is_remote(play.track) { return } }
     let .Some(play) = p.playing else { return }
     let t = play.track.clone()
     let listen = fycore.history.Listen {
@@ -657,7 +687,11 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
     let serial = if p.playing is .Some(play) { play.serial } else { 0 }
     if h.ended != p.last_ended {
         p.last_ended = h.ended
-        if h.ended == serial { stopped(mut p) }
+        if h.ended == serial {
+            // What comes next wasn't ready if it's on the internet.
+            if p.stop_after || !go_next(mut p, mut out) { stopped(mut p) }
+            return
+        }
     }
     if serial != 0 && h.serial == serial && !(p.playing is .None) {
         p.state = h.state
@@ -714,7 +748,8 @@ priv fn use_columns(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
 }
 
 priv fn sort_by(mut p: Player, column: u64) {
-    if column >= p.columns.len() { return }
+    let columns = p.shown_columns()
+    if column >= columns.len() { return }
     if p.has_playlist() && !p.can_move() {
         p.message = "This playlist is kept in the order that's set for it"
         return
@@ -724,8 +759,10 @@ priv fn sort_by(mut p: Player, column: u64) {
     p.sorted_by = .Some(column)
     let cx = p.context()
     if tab_list(p) is .Some(at) {
-        p.lists[at].sort(p.columns[column].script, p.descending, cx)
+        p.lists[at].sort(columns[column].script, p.descending, cx)
         if p.lists[at].id != LIBRARY { p.unsaved = true }
+    } else if p.tab is .Radio {
+        p.radio.list.sort(columns[column].script, p.descending, cx)
     }
 }
 
@@ -784,6 +821,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
         match move event {
             .Tracks { .. } | .Changed { .. } | .Moved { .. } => {}
             .Pictures => { p.art_version += 1 }
+            .Stations { stations } => p.stations_loaded(stations)
             .Folders { folders, left_out, types } => {
                 p.folders = folders.clone()
                 p.left_out = left_out.clone()
@@ -877,7 +915,11 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
         if list.id == LIBRARY { continue }
         playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), paths: [e.track.key() for e in list.entries] })
     }
-    .Some(.SavePlaylists { playlists, queue: [q.track.key() for q in p.queue.items] })
+    // What's known about addresses can't be read from them again.
+    let remote: Map<str, fycore.Track> = Map.new()
+    for list in p.lists { for e in list.entries { if is_remote(e.track) { remote.insert(e.track.path.clone(), e.track.clone()) } } }
+    for q in p.queue.items { if is_remote(q.track) { remote.insert(q.track.path.clone(), q.track.clone()) } }
+    .Some(.SavePlaylists { remote: [t.clone() for t in remote.values_view()], playlists, queue: [q.track.key() for q in p.queue.items] })
 }
 
 /// Scrolls just far enough to show the row at `at`.
@@ -921,7 +963,7 @@ priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
 /// Whether the current tab's tracks can be taken out and moved. The library orders itself.
 pub fn Player.can_edit(p: Player) -> bool {
     if p.tab is .List { id } { if p.is_auto(id) { return false } }
-    p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics)
+    p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics) && !(p.tab is .Radio)
 }
 
 /// What's shown on the button for repeating.
@@ -1050,6 +1092,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.Watch { on: p.watching })
         }
         .Auto(m) => p.update_auto(m, mut out)
+        .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Browse(m) => p.update_browser(m, mut out)
@@ -1121,6 +1164,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             }
         }
         .Seek(ratio) => {
+            if p.duration_ms() == 0 { return }
             let ms = (std.num.clamp(ratio, 0.0, 1.0).to_f64() * p.duration_ms().to_f64()).to_u64()
             p.seeking = .Some(ms)
             p.position_ms = ms
@@ -1183,7 +1227,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let ids: Vec<u64> = [id for id in p.selected.items_view()]
             if tab_list(p) is .Some(at) {
                 if p.can_edit() { p.lists[at].remove(ids) }
-            } else {
+            } else if p.tab is .Queue {
                 p.queue.remove(ids)
             }
             edited(mut p, mut out)
@@ -1192,7 +1236,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let ids: Vec<u64> = [id for id in p.selected.items_view()]
             if tab_list(p) is .Some(at) {
                 if p.can_move() { p.lists[at].shift(ids, down) }
-            } else {
+            } else if p.tab is .Queue {
                 p.queue.shift(ids, down)
             }
             edited(mut p, mut out)
@@ -1238,7 +1282,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if !path.is_empty() && (p.tab is .Statistics) {
                 p.entry = ""
                 jobs.push(.ExportHistory { path })
-            } else if !path.is_empty() && !(p.tab is .Lyrics) {
+            } else if !path.is_empty() && !(p.tab is .Lyrics) && !(p.tab is .Radio && p.radio.list.entries.is_empty()) {
                 let tracks = [p.row_track(row) for row in 0..row_count(p)]
                 p.entry = ""
                 jobs.push(.Export { path, tracks })

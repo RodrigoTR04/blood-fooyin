@@ -59,8 +59,9 @@ test "engine plays into the queued track and reports the end" {
         let st = Status.new()
         st.volume.store(0, .Release)
         let commands = std.sync.Channel.new<Command>(0)
+        let news = std.sync.Channel.new<StreamNews>(0)
         let finished = scope {
-            let engine = fork { run(commands, st) }
+            let engine = fork { run(commands, st, news) }
             let _ = commands.send(.Load { path: "$DATA/audiotest.flac", serial: 1, gain: 1.0 })
             let _ = commands.send(.Seek { ms: 1700 })
             let _ = commands.send(.Queue { path: "$DATA/audiotest.mp3", serial: 2, gain: 0.5 })
@@ -71,6 +72,7 @@ test "engine plays into the queued track and reports the end" {
             ok
         }
         std.sync.Channel.release(move commands)
+        std.sync.Channel.release(move news)
         assert finished
         assert st.failed.load(.Acquire) == 3
     }
