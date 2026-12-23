@@ -106,6 +106,7 @@ pub enum Msg {
     /// Something about the list that's shown.
     Arrange(ListEdit)
     Places(PlacesMsg)
+    Switcher(SwitcherMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -368,6 +369,7 @@ pub struct Player {
     pub records: RecordsPage = RecordsPage {}
     pub arrange: ArrangePage = ArrangePage {}
     pub places_page: PlacesPage = PlacesPage {}
+    pub switcher: Switcher = Switcher {}
     /// Goes up each time plays or ratings change.
     pub stats_turn: u64 = 0
     pub mirroring: Mirroring = Mirroring {}
@@ -1491,6 +1493,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
         .Texts(m) => p.update_texts(m)
+        .Switcher(m) => p.update_switcher(m)
         .Places(m) => p.update_places(m, mut jobs)
         .Arrange(m) => p.update_arrange(m, mut out)
         .Records(m) => p.update_records(m, mut jobs)
@@ -1523,6 +1526,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.details.open = false
             p.arrange.open = false
             p.places_page.open = false
+            p.switcher.open = false
             p.gain_open = false
             p.songs_open = false
             p.visual.page_open = false
@@ -1547,6 +1551,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.details.open = false
             p.arrange.open = false
             p.places_page.open = false
+            p.switcher.open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }
@@ -1683,6 +1688,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.remember_list(at)
                 p.lists[at].append(tracks)
                 p.message = "Added ${tracks.len()} to ${p.lists[at].name}"
+                p.switcher.open = false
                 edited(mut p, mut out)
             }
         }
@@ -1789,7 +1795,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if tab_list(p) is .Some(at) {
                 if p.has_playlist() && p.may_delete(at) {
                     let was_playing = p.lists[at].id == p.active && !(p.playing is .None)
-                    let _ = p.lists.remove(at) ?? fycore.playlist.Playlist.new(LIBRARY, "")
+                    if move (try p.lists.remove(at)).ok() is .Some(old) { p.keep_gone(move old) }
                     if p.list_at(p.active) is .None { p.active = LIBRARY }
                     p.unsaved = true
                     open_tab(mut p, .List { id: LIBRARY })

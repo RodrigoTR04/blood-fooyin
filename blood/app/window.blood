@@ -161,12 +161,18 @@ pub fn Player.status(p: Player) -> str {
     "$who$format$here"
 }
 
-priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
+/// How much room everything but the playlists needs in the row of tabs.
+priv const OTHER_TABS: f32 = 640.0
+
+priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("tabs", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
-        for list in p.lists {
+        let some = p.fitting_tabs(width - OTHER_TABS)
+        for i in some {
+            let list = p.lists[i]
             let kind: ui.kit.ButtonKind = if (p.tab == Tab.List { id: list.id }) { .Primary } else { .Ghost }
             button(mut v, p.look, "list-${list.id}", list.name, ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
         }
+        if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", "All (${p.lists.len() - 1})", ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
         button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
         button(mut v, p.look, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
         v.space()
@@ -215,10 +221,11 @@ priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
     button(mut v, p.look, "details", "Details", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Details(.Open))
     button(mut v, p.look, "quick", "Quick", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Quick(.Open))
     button(mut v, p.look, "enqueue", "Add to queue", style, .Enqueue)
-    for list in p.lists {
-        if list.id == LIBRARY || p.is_fixed(list.id) || (p.tab == Tab.List { id: list.id }) { continue }
+    let others = [i for i in 0..p.lists.len() if p.lists[i].id != LIBRARY && !p.is_fixed(p.lists[i].id) && p.tab != (Tab.List { id: p.lists[i].id })]
+    if others.len() == 1 {
+        let list = p.lists[others[0]]
         button(mut v, p.look, "add-${list.id}", "Add to ${list.name}", style, .AddTo(list.id))
-    }
+    } else if others.len() > 1 { button(mut v, p.look, "add-to", "Add to…", style, .Switcher(.OpenToAdd)) }
     if p.tab is .List { id } { if p.is_auto(id) { button(mut v, p.look, "edit-auto", "Edit autoplaylist", ui.kit.ButtonStyle { size: .Sm }, .Auto(.Edit)) } }
     if p.can_move() {
         button(mut v, p.look, "up", "Up", style, .ShiftSelected { down: false })
@@ -306,12 +313,17 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
 priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     let theme = p.look.colours.clone()
     let field = field_spec(mut v, p.look)
-    draw_tabs(p, mut v)
+    draw_tabs(p, mut v, width)
     // An empty library needs a folder, so the row for that is always there.
     let empty = p.lists[0].entries.is_empty() && !p.scanning
     if p.tools || empty { draw_tools(p, mut v, field) }
     if p.equaliser_open {
         draw_equaliser(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.switcher.open {
+        draw_switcher(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }
