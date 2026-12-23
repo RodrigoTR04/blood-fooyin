@@ -110,6 +110,7 @@ pub struct LoadedPlaylist {
     /// The search it fills itself with, for an autoplaylist.
     pub auto: Option<fycore.playlist.Auto> = .None
     pub locked: bool = false
+    pub group: str = ""
     pub tracks: Vec<fycore.Track>
 }
 
@@ -680,7 +681,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     let _ = found.send(.Stations { stations: store.addresses(true)? })
     if !tracks.is_empty() { let _ = found.send(.Tracks { tracks }) }
     let playlists: Vec<LoadedPlaylist> = []
-    for stored in store.playlists()? { playlists.push(LoadedPlaylist { name: stored.name.clone(), locked: stored.locked, auto: stored.auto.clone(), tracks: tracks_at(x, stored.paths, by_path) }) }
+    for stored in store.playlists()? { playlists.push(LoadedPlaylist { name: stored.name.clone(), locked: stored.locked, group: stored.group.clone(), auto: stored.auto.clone(), tracks: tracks_at(x, stored.paths, by_path) }) }
     let _ = found.send(.Playlists { playlists, queue: tracks_at(x, store.queue()?, by_path) })
 
     send_folders(mut store, x, found)?

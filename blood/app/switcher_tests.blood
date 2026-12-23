@@ -38,3 +38,21 @@ test "a playlist can be chosen for adding to" {
     let _ = doing(mut p, .AddTo(id))
     assert p.lists[1].entries.len() == 3 && !p.switcher.open && p.on_list()
 }
+
+test "playlists can be in groups" {
+    let p = with_songs()
+    for name in ["a", "b", "c", "d"] { let _ = add_list(mut p, name, []) }
+    for n in [2u64, 4] {
+        let _ = doing(mut p, .Switcher(.GroupOf(p.lists[n].id)))
+        let _ = doing(mut p, .Switcher(.TypeGroup(" Trips ")))
+        let _ = doing(mut p, .Switcher(.SetGroup))
+    }
+    let all = p.lists_by_group()
+    assert all.len() == 2 && all[0].1 == [0, 1, 3] && all[1].0 == "Trips" && all[1].1 == [2, 4] && p.switcher.typing is .None
+    // They pass over the ones between them that are in no group or another.
+    let _ = doing(mut p, .Switcher(.Move { id: p.lists[4].id, up: true }))
+    assert list_names(p) == "Library a d c b"
+    let _ = doing(mut p, .Switcher(.Move { id: p.lists[2].id, up: true }))
+    assert list_names(p) == "Library a d c b"
+    assert (if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { playlists, .. } { playlists[1].group == "Trips" && playlists[0].group == "" } else { false } } else { false })
+}
