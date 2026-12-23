@@ -50,3 +50,16 @@ test "commands are split as a shell would" {
     assert split_command("say \"\"\"hi\"\"\" \"\"") == ["say", "\"hi\""] && split_command("  ").is_empty()
     assert has_scheme("https://x") && has_scheme("spotify:track:1") && !has_scheme("-x:y") && !has_scheme("a b:c") && !has_scheme("c:\\x")
 }
+
+test "quick buttons can be pressed by their place" {
+    let p = with_songs()
+    p.quick.tags.push(QuickTag { name: "Mood", field: "MOOD", values: "Calm; Wild" })
+    p.quick.services = [Service { name: "Off", script: "x", on: false }, Service { name: "On", script: "go %title%" }]
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    assert quickly(mut p, .Press(3)) == "rate 6"
+    let _ = quickly(mut p, .Press(7))
+    let _ = doing(mut p, .Keys(.Run(action("quick-8"))))
+    assert p.waiting[0].track.tag("MOOD") == ["Wild"] && p.quick.to_run == ["go One"]
+    let _ = quickly(mut p, .Press(9))
+    assert p.message == "There's no quick button 9"
+}

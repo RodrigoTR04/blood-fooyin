@@ -9,6 +9,8 @@ pub enum QuickMsg {
     /// Takes the tag away.
     Untag(u64)
     Run(u64)
+    /// Presses a button by its place on the page, from 1 on: those of the tags, and then the pages and programs.
+    Press(u64)
     /// One of the three texts of a tag, or the two of a service.
     TagText { at: u64, part: u64, text: str }
     ServiceText { at: u64, part: u64, text: str }
@@ -87,6 +89,25 @@ pub fn Quick.read_line(mut q: Quick, name: str, value: str) -> bool {
 
 pub fn QuickTag.choices(t: QuickTag) -> Vec<str> { [fycore.text.trimmed(x) for x in t.values.split(";") if !fycore.text.trimmed(x).is_empty()] }
 
+/// What the button at a place on the page does, counting from 1.
+pub fn Quick.button_at(q: Quick, n: u64) -> Option<QuickMsg> {
+    if n == 0 { return .None }
+    let left = n
+    for i in 0..q.tags.len() {
+        if fycore.text.trimmed(q.tags[i].field).is_empty() { continue }
+        for value in q.tags[i].choices() {
+            left -= 1
+            if left == 0 { return .Some(.Tag { at: i, value: value.clone() }) }
+        }
+    }
+    for i in 0..q.services.len() {
+        if !q.services[i].on || q.services[i].name.is_empty() || q.services[i].script.is_empty() { continue }
+        left -= 1
+        if left == 0 { return .Some(.Run(i)) }
+    }
+    .None
+}
+
 /// How many half stars a value stands for, if the field is one for ratings.
 priv fn stars_of(field: str, value: str) -> Option<u64> {
     let name = fycore.text.upper(fycore.text.trimmed(field))
@@ -137,6 +158,17 @@ pub fn Player.update_quick(mut p: Player, msg: QuickMsg, mut jobs: Vec<fylibrary
         .Tag { at, value } => p.quick_tag(at, value, sure, mut jobs)
         .Untag(at) => p.quick_tag(at, "", sure, mut jobs)
         .Run(at) => p.run_service(at)
+        .Press(n) => {
+            let .Some(button) = p.quick.button_at(n) else {
+                p.message = "There's no quick button $n"
+                return
+            }
+            match button {
+                .Tag { at, value } => p.quick_tag(at, value, sure, mut jobs)
+                .Run(at) => p.run_service(at)
+                _ => {}
+            }
+        }
         .TagText { at, part, text } => {
             if at >= p.quick.tags.len() { return }
             if part == 0 { p.quick.tags[at].name = text.clone() } else if part == 1 { p.quick.tags[at].field = text.clone() } else { p.quick.tags[at].values = text.clone() }
@@ -280,6 +312,7 @@ pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
         }
         v.row("add-service", line) { mut v => button(mut v, p.look, "add", "Add one", small, .Quick(.AddService)) }
         v.text("hint", "These are scripts, so they can have things like %artist%. A program gets what comes after its name. With \\\"%filepath%\\\", spaces stay.", muted)
+        v.text("keys-hint", "The first nine buttons can have keyboard shortcuts.", muted)
     }
 }
 
