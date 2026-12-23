@@ -20,7 +20,7 @@ priv fn tracks_in(text: str, embedded: bool, extra: Vec<fycore.Tag>) -> Vec<fyco
         paths.push(path.clone())
         files.insert(path.clone(), fycore.Track { path, duration_ms: 600_000, extra: extra.clone() })
     }
-    s.split(if embedded { EMBEDDED } else { "/m/a.cue" }, paths, files, fycore.Moment { ms: 7 })
+    s.split(if embedded { EMBEDDED } else { "/m/a.cue" }, paths, files, fycore.Moment { ms: 7 }, .Fitting)
 }
 
 test "remarks keep their spaces and quotes" {
@@ -54,32 +54,32 @@ test "a track is in the file that it starts in" {
 
 test "editing leaves everything else as it was" {
     let text = "REM CUSTOM \"preserve me\"\r\nFILE \"album.flac\" WAVE\r\n  TRACK 01 AUDIO\r\n    TITLE \"Old\"\r\n    FLAGS PRE\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:00:10\r\n  TRACK 02 AUDIO\r\n    TITLE \"Unchanged\"\r\n    INDEX 01 01:00:00"
-    assert parse(text).edited(0, [tag("TITLE", ["Pietà"])]) == .Some(text.replace("Old", "Pietà"))
-    let new = parse(parse(TWO).edited(0, [tag("TITLE", []), tag("GENRE", ["Classical", "Opera"])]) ?? "")
+    assert parse(text).edited(0, [tag("TITLE", ["Pietà"])], Rules {}) == .Some(text.replace("Old", "Pietà"))
+    let new = parse(parse(TWO).edited(0, [tag("TITLE", []), tag("GENRE", ["Classical", "Opera"])], Rules {}) ?? "")
     assert value_of(new.tracks[0].fields, "TITLE") == "" && value_of(new.tracks[0].fields, "GENRE") == "Classical|Opera"
 }
 
 test "changes to the album take the place of what tracks say" {
     let text = "TITLE \"Old album\"\nPERFORMER \"Someone\"\n${TWO.replace("    TITLE \"First\"\n", "    TITLE \"First\"\n    REM ALBUM \"Other\"\n")}"
-    let new = parse(text).edited(1, [tag("ALBUM", ["New album"]), tag("ALBUMARTIST", ["New artist"])]) ?? ""
+    let new = parse(text).edited(1, [tag("ALBUM", ["New album"]), tag("ALBUMARTIST", ["New artist"])], Rules {}) ?? ""
     assert new.starts_with("TITLE \"New album\"\nPERFORMER \"New artist\"\n")
     assert !new.contains("REM ALBUM") && new.contains("TITLE \"First\"")
 }
 
 test "a date stays with the album or the track, whichever has it" {
     let text = "REM DATE \"1999\"\n${TWO.replace("    TITLE \"Second\"\n", "    REM DATE \"1980\"\n")}"
-    let one = parse(parse(text).edited(0, [tag("DATE", ["2000"])]) ?? "")
+    let one = parse(parse(text).edited(0, [tag("DATE", ["2000"])], Rules {}) ?? "")
     assert value_of(one.fields, "DATE") == "2000" && value_of(one.tracks[0].fields, "DATE") == "-" && value_of(one.tracks[1].fields, "DATE") == "1980"
-    let two = parse(parse(text).edited(1, [tag("DATE", ["1981"])]) ?? "")
+    let two = parse(parse(text).edited(1, [tag("DATE", ["1981"])], Rules {}) ?? "")
     assert value_of(two.fields, "DATE") == "1999" && value_of(two.tracks[1].fields, "DATE") == "1981"
 }
 
 test "numbers and commands can't be slipped in" {
     let s = parse(TWO)
-    assert s.edited(0, [tag("TRACKNUMBER", ["02"])]) is .None
-    assert s.edited(0, [tag("TITLE\nFILE", ["other.flac"])]) is .None
-    assert s.edited(2, [tag("TITLE", ["Other"])]) is .None
-    let new = parse(s.edited(0, [tag("TITLE", ["x\"\nFILE \"other.flac\" WAVE"])]) ?? "")
+    assert s.edited(0, [tag("TRACKNUMBER", ["02"])], Rules {}) is .None
+    assert s.edited(0, [tag("TITLE\nFILE", ["other.flac"])], Rules {}) is .None
+    assert s.edited(2, [tag("TITLE", ["Other"])], Rules {}) is .None
+    let new = parse(s.edited(0, [tag("TITLE", ["x\"\nFILE \"other.flac\" WAVE"])], Rules {}) ?? "")
     assert new.tracks[0].file == "album.flac"
 }
 
@@ -127,4 +127,19 @@ test "playlists have each sheet once" {
     for t in tracks_in(TWO, true, []) { all.push(t.clone()) }
     assert fycore.playlist.write_m3u(all, "/m") == "#EXTM3U\na.cue\n#EXTINF:5, - X\nx.flac\nimage.flac\n"
     assert fycore.playlist.write_pls(all, "/m").ends_with("File3=image.flac\nNumberOfEntries=3\nVersion=2\n")
+}
+
+test "which fields belong to the album can be chosen" {
+    let text = "REM GENRE Jazz\n$TWO"
+    let rules = Rules { album: ["GENRE", "TITLE"], shared: ["MOOD"] }
+    // One that's about the album goes to the top, wherever it was, and a title never does.
+    let new = parse(parse(text).edited(1, [tag("GENRE", ["Rock"]), tag("ALBUM", ["Own"]), tag("TITLE", ["T"])], rules) ?? "")
+    assert has_field(new.fields, "GENRE") && !has_field(new.tracks[1].fields, "GENRE") && has_field(new.tracks[1].fields, "ALBUM") && has_field(new.tracks[1].fields, "TITLE")
+    assert !has_field(new.tracks[0].fields, "ALBUM")
+    assert problem_with(read_fields("genre; Genre ;mood")) == "" && read_fields("genre; Genre ;mood") == ["GENRE", "MOOD"]
+    assert problem_with(["TITLE"]).contains("one track") && problem_with(["A B"]).contains("letters")
+    let back = read_rules(Rules { first: .File, save: .Sheet, album: [], shared: ["MOOD"] }.text())
+    assert back.first == .File && back.save == .Sheet && back.album.is_empty() && back.shared == ["MOOD"]
+    let usual = Rules {}
+    assert read_rules("") == usual && read_rules(usual.text()) == usual
 }

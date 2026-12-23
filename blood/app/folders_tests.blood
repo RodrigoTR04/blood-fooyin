@@ -11,6 +11,7 @@ priv fn asks(mut p: Player, move msg: FolderMsg) -> str {
             .RemoveFolder { path } => "remove $path"
             .RenameFolder { path, name } => "name $path $name"
             .LeaveOut { paths } => "leave ${std.text.join(paths, " ")}"
+            .UseSheets { rules } => "sheets ${rules.text()}"
             .LeaveOutTypes { types } => "types $types"
             .TakeBack { path } => "back $path"
             _ => "other"
@@ -74,4 +75,28 @@ test "the player rests when nothing moves" {
     assert p.pace() == 400
     let _ = doing(mut p, .PlayAt(0))
     assert p.pace() == 100
+}
+
+test "how CUE sheets are used is chosen" {
+    let p = with_folder()
+    assert asks(mut p, .Open) == ""
+    assert p.page.shared_fields == "DATE; GENRE; COMPOSER; PERFORMER; COMMENT"
+    assert asks(mut p, .SheetFirst(.Fitting)) == ""
+    assert asks(mut p, .SheetFirst(.Sheet)).starts_with("sheets sheet|fitting|ALBUM;")
+    assert asks(mut p, .SheetSave(.Sheet)).starts_with("sheets sheet|sheet|")
+    let _ = asks(mut p, .TypeAlbumFields("album; Title"))
+    assert asks(mut p, .SaveFields) == "" && p.message.contains("TITLE is always")
+    let _ = asks(mut p, .TypeAlbumFields("album; label"))
+    let _ = asks(mut p, .TypeSharedFields(""))
+    assert asks(mut p, .SaveFields) == "sheets sheet|sheet|ALBUM;LABEL|" && p.page.album_fields == "ALBUM; LABEL"
+    let _ = asks(mut p, .UsualFields)
+    let usual = fycore.cue.Rules {}
+    assert p.cue_rules.album == usual.album && p.cue_rules.shared == usual.shared
+}
+
+test "changes that wouldn't show are pointed out" {
+    assert sheet_hint(fycore.cue.Rules {}).starts_with("What fits")
+    assert sheet_hint(fycore.cue.Rules { save: .Sheet }).contains("its file goes first")
+    assert sheet_hint(fycore.cue.Rules { first: .Sheet }).contains("the sheet goes first")
+    assert sheet_hint(fycore.cue.Rules { first: .File }).contains("may not show") && sheet_hint(fycore.cue.Rules { save: .File }).contains("can't be changed")
 }

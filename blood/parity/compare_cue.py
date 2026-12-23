@@ -41,7 +41,8 @@ def change():
     names=rnd.sample(['TITLE','ARTIST','ALBUM','ALBUMARTIST','GENRE','DATE','COMPOSER','PERFORMER','COMMENT','DISCNUMBER','MOOD','ISRC','REPLAYGAIN_TRACK_GAIN','REPLAYGAIN_ALBUM_GAIN','TRACKTOTAL'],rnd.randint(1,4))
     if rnd.random()<.05: names.append(rnd.choice(['TRACKNUMBER','A B','X\nY','']))
     return '\x1c'.join(n+'='+'\x1d'.join(rnd.choice(plain) for _ in range(rnd.choice([0,1,1,1,2]))) for n in names)
-recs=[k+s for s in sheets for k in 'PF']+['E%d\x1f%s\x1f%s'%(rnd.randint(0,4),change(),s) for s in sheets]
+def scope(usual): return usual if rnd.random()<.4 else ';'.join(rnd.choice(['%s',' %s ']).replace('%s',rnd.choice([str.upper,str.lower])(n)) for n in rnd.sample(['TITLE','ARTIST','ALBUM','ALBUMARTIST','GENRE','DATE','COMPOSER','PERFORMER','COMMENT','DISCNUMBER','MOOD','ISRC','REPLAYGAIN_TRACK_GAIN','TRACKTOTAL'],rnd.randint(0,7)))
+recs=[k+rnd.choice('00012')+s for s in sheets for k in 'PF']+['\x1f'.join(['E%d'%rnd.randint(0,4),change(),s,scope('ALBUM;ALBUMARTIST;DISCNUMBER;DISCTOTAL;REPLAYGAIN_ALBUM_GAIN;REPLAYGAIN_ALBUM_PEAK'),scope('DATE;GENRE;COMPOSER;PERFORMER;COMMENT')]) for s in sheets]
 def joined():
     several=lambda: '\x1d'.join(rnd.choice(plain) or 'x' for _ in range(rnd.choice([0,1,1,2])))
     same=several(); at=0; out=[]; rate=rnd.choice([44100,48000,96000,37000,8000])

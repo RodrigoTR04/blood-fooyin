@@ -41,6 +41,8 @@ pub enum Job {
     TakeBack { path: str }
     /// Leaves out every file of some types, such as `wma; ogg`, and no others.
     LeaveOutTypes { types: str }
+    /// How CUE sheets are used from now on.
+    UseSheets { rules: fycore.cue.Rules }
     /// Looks through every folder for changes.
     LookAgain
     /// Whether to look out for changes in the library's folders.
@@ -111,7 +113,7 @@ pub enum Found {
     /// The keys of tracks that are gone.
     Removed { paths: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
-    Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str }
+    Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules }
     /// The library's folders, and what's left out of them.
     Folders { folders: Vec<Folder>, left_out: Vec<str>, types: str }
     /// The playlists and queue from last time.
@@ -631,8 +633,8 @@ priv fn save_batch(
 priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let store = Store.open(db_path)?
     defer Store.close(move store)
-    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)? }
-    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")? })
+    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?) }
+    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone() })
     let tracks = store.tracks()?
     for t in mut tracks {
         remember(mut x, t)
@@ -740,6 +742,19 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 doubt_archives(mut x, "")
                 scan_all(mut store, mut x, mut w, jobs, found)?
             }
+            .UseSheets { rules } => {
+                let again = rules.first != x.cue_rules.first
+                store.set_setting("CueRules", rules.text())?
+                x.cue_rules = rules.clone()
+                if again {
+                    // What goes first shows in every track that has a sheet. Marking them in the database too has those on
+                    // a drive that isn't there now, or that there's no time for, read later.
+                    let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1 WHERE Cue <> ''")?
+                    x.files.for_each_mut { key, mut k => if !fycore.key_cue(key).is_empty() { k.modified = -1 } }
+                    scan_all(mut store, mut x, mut w, jobs, found)?
+                }
+                let _ = found.send(.Note { message: "Saved how CUE sheets are used" })
+            }
             .LookAgain => {
                 scan_all(mut store, mut x, mut w, jobs, found)?
                 let _ = found.send(.Note { message: "Everything is up to date" })
@@ -813,7 +828,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
     for e in edits {
         let path = e.track.path.clone()
         if !e.track.cue.is_empty() {
-            let wrong = if e.names.is_empty() { "" } else if e.track.cue_own_file { fyaudio.write_tags(e.track, e.names, style) } else { write_part(e.track, e.names, style) }
+            let wrong = write_with_sheet(e.track, e.names, style, x.cue_rules)
             for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
             if wrong.is_empty() {
                 done += 1

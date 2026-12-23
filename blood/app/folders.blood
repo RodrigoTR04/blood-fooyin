@@ -7,6 +7,9 @@ pub struct FolderPage {
     pub new_name: str = ""
     pub leave_out: str = ""
     pub types: str = ""
+    /// The fields of CUE sheets that belong to the album, and those that may.
+    pub album_fields: str = ""
+    pub shared_fields: str = ""
     /// The folder being given a name.
     pub naming: str = ""
     /// The folder that removing was pressed once for.
@@ -36,6 +39,18 @@ pub enum FolderMsg {
     TakeBack(str)
     SaveTypes
     LookAgain
+    /// What goes first, and where changes go.
+    SheetFirst(fycore.cue.Side)
+    SheetSave(fycore.cue.Side)
+    TypeAlbumFields(str)
+    TypeSharedFields(str)
+    SaveFields
+    UsualFields
+}
+
+priv fn show_fields(mut p: Player) {
+    p.page.album_fields = std.text.join(p.cue_rules.album, "; ")
+    p.page.shared_fields = std.text.join(p.cue_rules.shared, "; ")
 }
 
 pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibrary.Job>) {
@@ -47,6 +62,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             p.editor = .None
             p.enlarged = false
             p.page = FolderPage { types: p.left_types.clone() }
+            show_fields(mut p)
         }
         .Close => { p.folders_open = false }
         .TypeFolder(text) => { p.page.new_folder = text.clone() }
@@ -90,9 +106,63 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
         }
         .TakeBack(path) => jobs.push(.TakeBack { path: path.clone() })
         .SaveTypes => jobs.push(.LeaveOutTypes { types: p.page.types.clone() })
+        .SheetFirst(side) => {
+            if side == p.cue_rules.first { return }
+            p.cue_rules.first = side
+            p.message = "Reading what has CUE sheets again…"
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .SheetSave(side) => {
+            p.cue_rules.save = side
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .TypeAlbumFields(text) => { p.page.album_fields = text.clone() }
+        .TypeSharedFields(text) => { p.page.shared_fields = text.clone() }
+        .SaveFields => {
+            let album = fycore.cue.read_fields(p.page.album_fields)
+            let shared = fycore.cue.read_fields(p.page.shared_fields)
+            let problem = fycore.cue.problem_with(album)
+            if problem.is_empty() { problem = fycore.cue.problem_with(shared) }
+            if !problem.is_empty() {
+                p.message = problem
+                return
+            }
+            p.cue_rules.album = album
+            p.cue_rules.shared = shared
+            show_fields(mut p)
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .UsualFields => {
+            let usual = fycore.cue.Rules {}
+            p.cue_rules.album = usual.album.clone()
+            p.cue_rules.shared = usual.shared.clone()
+            show_fields(mut p)
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
         .LookAgain => {
             p.message = "Looking for changes…"
             jobs.push(.LookAgain)
+        }
+    }
+}
+
+/// What the choices mean, above all if a change would be saved where it doesn't show.
+pub fn sheet_hint(r: fycore.cue.Rules) -> str {
+    // A track that has a file of its own.
+    if (r.save == .Sheet) != (r.first == .Sheet) { return "Changes to a track with a file of its own go in the ${if r.save == .Sheet { "sheet, but its file goes" } else { "file, but the sheet goes" }} first, so they may not show." }
+    if r.save == .File { return "Tracks that share a file can't be changed then." }
+    if r.first == .File { return "Changes to tracks that share a file go in the sheet, but the file goes first, so they may not show." }
+    "What fits is the file for a track that has one of its own, and the sheet for tracks that share one."
+}
+
+priv fn side_row(p: Player, mut v: ui.View<Msg>, key: str, label: str, now: fycore.cue.Side, line: ui.Box, saving: bool) {
+    let quiet = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let choices: Vec<(str, fycore.cue.Side)> = [("What fits", .Fitting), ("The files", .File), ("The sheet", .Sheet)]
+    v.row(key, line) { mut v =>
+        v.text_box("label", label, .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+        for i in 0..choices.len() {
+            let side = choices[i].1
+            button(mut v, p.look, "side-$i", choices[i].0, ui.kit.ButtonStyle { kind: if side == now { .Secondary } else { .Ghost }, size: .Sm }, .Folders(if saving { .SheetSave(side) } else { .SheetFirst(side) }))
         }
     }
 }
@@ -158,6 +228,26 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         v.row("types", line) { mut v =>
             v.field("types-field", "File types to leave out, such as wma; ogg", p.page.types, field) { move text => Msg.Folders(.TypeTypes(text)) }
             button(mut v, p.look, "save-types", "Leave out these types", ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types }, .Folders(.SaveTypes))
+        }
+        let r = p.cue_rules
+        v.text("sheets-title", "CUE sheets", strong)
+        side_row(p, mut v, "sheets-first", "What goes first", r.first, line, false)
+        side_row(p, mut v, "sheets-save", "Changes are saved in", r.save, line, true)
+        v.text("sheets-hint", sheet_hint(r), muted)
+        v.row("sheets-album", line) { mut v =>
+            v.text_box("label", "Always the album's", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+            v.field("album-fields", "Fields, such as ALBUM; DISCNUMBER", p.page.album_fields, field) { move text => Msg.Folders(.TypeAlbumFields(text)) }
+        }
+        v.row("sheets-shared", line) { mut v =>
+            v.text_box("label", "The album's if it has them", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+            v.field("shared-fields", "Fields, such as DATE; GENRE", p.page.shared_fields, field) { move text => Msg.Folders(.TypeSharedFields(text)) }
+        }
+        v.row("sheets-buttons", line) { mut v =>
+            v.text_box("rest", "Changes to other fields are for the one track.", .Fixed { pt: std.num.max(room - 260.0, 100.0) }, .Fixed { pt: 20.0 }, quiet)
+            v.space()
+            let same = fycore.cue.read_fields(p.page.album_fields) == r.album && fycore.cue.read_fields(p.page.shared_fields) == r.shared
+            button(mut v, p.look, "usual-fields", "Use the usual ones", small, .Folders(.UsualFields))
+            button(mut v, p.look, "save-fields", "Save fields", ui.kit.ButtonStyle { size: .Sm, disabled: same }, .Folders(.SaveFields))
         }
     }
 }

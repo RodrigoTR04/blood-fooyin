@@ -161,3 +161,41 @@ test "only the first of two sheets for a file counts" {
         assert titles_after(events(db, [])) == "Dos Uno"
     }
 }
+
+test "what goes first and where changes go can be chosen" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let sheet = "$music/one.cue"
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/one.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let file = fyaudio.read_tags("$music/one.flac")
+        file.title = "File"
+        assert fyaudio.write_tags(file, ["TITLE"], fyaudio.TagStyle {}) == ""
+        put(sheet, "FILE \"one.flac\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Sheet\"\n    INDEX 01 00:00:00\n")?
+        assert titles_after(events(db, [.Open { path: music.clone() }])) == "File"
+        let first = events(db, [.UseSheets { rules: fycore.cue.Rules { first: .Sheet, save: .Sheet } }])
+        assert titles_after(first) == "Sheet"
+        // It's still so the next time.
+        let next = events(db, [])
+        assert titles_after(next) == "Sheet"
+        let t = found_tracks(next)[0].clone()
+        t.title = "New"
+        t.stats.rating = 0.6
+        let changed = events(db, [.WriteTags { edits: [TagEdit { track: t, names: ["TITLE", "RATING"] }] }])
+        assert titles_after(changed) == "New" && std.sys.Fs.read_text(sheet)?.contains("TITLE \"New\"")
+        let after = fyaudio.read_tags("$music/one.flac")
+        assert after.title == "File" && fycore.rating_in_tags(after) == 0.6
+        // Tracks that share a file can't be changed in it.
+        std.sys.Fs.remove(sheet)?
+        put(sheet, SHEET.replace("album.wav", "one.wav"))?
+        let shared = events(db, [.UseSheets { rules: fycore.cue.Rules { save: .File } }])
+        assert titles_after(shared) == "One Two"
+        let two = fycore.Track { path: "" }
+        for t in found_tracks(shared) { if t.title == "Two" { two = t.clone() } }
+        two.title = "X"
+        assert messages(events(db, [.WriteTags { edits: [TagEdit { track: two, names: ["TITLE"] }] }])).contains("by your settings")
+    }
+}

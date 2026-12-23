@@ -73,14 +73,17 @@ priv fn cue_text(record: str) -> str {
     let between = "\u{1d}"
     if record.starts_with("E") {
         let parts = text.split("\u{1f}")
+        let rules = fycore.cue.Rules { album: fycore.cue.read_fields(parts[3]), shared: fycore.cue.read_fields(parts[4]) }
         let changes: Vec<fycore.Tag> = []
         for c in parts[1].split("\u{1c}") {
             let equals = (try c.find("=")).ok() ?? 0
             changes.push(fycore.Tag { name: c[0..equals].clone(), values: if equals + 1 < c.len() { c[equals + 1..].clone().split(between) } else { [] } })
         }
-        return fycore.cue.parse(parts[2]).edited(fycore.leading_number(parts[0]), changes) ?? "refused"
+        return fycore.cue.parse(parts[2]).edited(fycore.leading_number(parts[0]), changes, rules) ?? "refused"
     }
     let embedded = record.starts_with("F")
+    let first: fycore.cue.Side = if text.starts_with("1") { .File } else if text.starts_with("2") { .Sheet } else { .Fitting }
+    text = text[1..].clone()
     let sheet = fycore.cue.parse(text)
     let paths: Vec<str> = []
     let files: Map<str, fycore.Track> = Map.new()
@@ -90,7 +93,7 @@ priv fn cue_text(record: str) -> str {
         files.insert(path.clone(), cue_file(path))
     }
     let out = ""
-    for t in sheet.split(if embedded { fycore.cue.EMBEDDED } else { "/none/a.cue" }, paths, files, fycore.Moment {}) {
+    for t in sheet.split(if embedded { fycore.cue.EMBEDDED } else { "/none/a.cue" }, paths, files, fycore.Moment {}, first) {
         let g = t.gains()
         let extra: Vec<str> = []
         for e in t.extra { if !e.name.starts_with("REPLAYGAIN_") { extra.push("${e.name}=${std.text.join(e.values, between)}") } }

@@ -47,7 +47,7 @@ priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
         if !t.extra_tag("CUESHEET").is_empty() { return [] }
         files.insert(file.clone(), t)
     }
-    let out = sheet.split(path, paths, files, moment(st.modified.ns / 1_000_000))
+    let out = sheet.split(path, paths, files, moment(st.modified.ns / 1_000_000), x.cue_rules.first)
     for t in mut out { describe(x, mut t) }
     out
 }
@@ -70,7 +70,7 @@ priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
     let sheet = fycore.cue.parse(normal_lines(text[0]))
     let files: Map<str, fycore.Track> = Map.new()
     files.insert(path.clone(), t.clone())
-    let out = sheet.split(fycore.cue.EMBEDDED, [path.clone() for _ in sheet.tracks], files, fycore.Moment {})
+    let out = sheet.split(fycore.cue.EMBEDDED, [path.clone() for _ in sheet.tracks], files, fycore.Moment {}, x.cue_rules.first)
     for item in mut out { describe(x, mut item) }
     if out.is_empty() { [t] } else { out }
 }
@@ -98,9 +98,23 @@ priv fn numbered(sheet: fycore.cue.Sheet, number: str) -> Option<u64> {
     out
 }
 
+/// Changes the tags in `names` of a track that has a sheet, in its file or in the sheet. Gives what went wrong, or nothing.
+priv fn write_with_sheet(t: fycore.Track, names: Vec<str>, style: fyaudio.TagStyle, rules: fycore.cue.Rules) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    if names.is_empty() { return "" }
+    if !t.cue_own_file {
+        if rules.save == .File { return "its file has other tracks too, and changes don't go in CUE sheets by your settings" }
+        return write_part(t, names, style, rules)
+    }
+    if rules.save != .Sheet { return fyaudio.write_tags(t, names, style) }
+    // Ratings and plays have no place in a sheet, but do in the file.
+    let counts = [name.clone() for name in names if name == "RATING" || name == fyaudio.PLAYS]
+    let wrong = if counts.is_empty() { "" } else { fyaudio.write_tags(t, counts, style) }
+    if wrong.is_empty() { write_part(t, names, style, rules) } else { wrong }
+}
+
 /// Changes the tags in `names` of a track in its sheet, since its file has other tracks too. Gives what went wrong, or
 /// nothing. Ratings have no place there.
-priv fn write_part(t: fycore.Track, names: Vec<str>, style: fyaudio.TagStyle) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn write_part(t: fycore.Track, names: Vec<str>, style: fyaudio.TagStyle, rules: fycore.cue.Rules) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let changes = [fycore.Tag { name: name.clone(), values: t.tag(name) } for name in names if name != "RATING" && name != fyaudio.PLAYS]
     if changes.is_empty() { return "" }
     for c in changes {
@@ -115,7 +129,7 @@ priv fn write_part(t: fycore.Track, names: Vec<str>, style: fyaudio.TagStyle) ->
     }
     let sheet = fycore.cue.parse(text)
     let Some(at) = numbered(sheet, t.cue_number) else { return "its CUE sheet has changed" }
-    let Some(new) = sheet.edited(at, changes) else { return "a CUE sheet can't hold ${std.text.join(names, " and ")}" }
+    let Some(new) = sheet.edited(at, changes, rules) else { return "a CUE sheet can't hold ${std.text.join(names, " and ")}" }
     if !embedded { return if (try save_file(t.cue, std.bytes.of_str(new))).is_ok() { "" } else { "${t.cue} can't be written" } }
     file.set_tag("CUESHEET", [new])
     let changed: Vec<str> = ["CUESHEET"]
@@ -125,7 +139,7 @@ priv fn write_part(t: fycore.Track, names: Vec<str>, style: fyaudio.TagStyle) ->
             if !tag.name.starts_with("CUE_TRACK") || !tag.name.ends_with("_${c.name}") { continue }
             let number = tag.name[9..tag.name.len() - c.name.len() - 1].clone()
             if fycore.number.to_long(number) is .None { continue }
-            if !fycore.cue.is_album_field(c.name) && fycore.leading_number(number) != fycore.leading_number(t.cue_number) { continue }
+            if !rules.is_album(c.name) && fycore.leading_number(number) != fycore.leading_number(t.cue_number) { continue }
             file.set_tag(tag.name, [])
             changed.push(tag.name.clone())
         }

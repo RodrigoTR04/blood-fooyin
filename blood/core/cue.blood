@@ -33,20 +33,62 @@ pub struct Sheet {
     pub tracks: Vec<SheetTrack> = []
 }
 
-/// Whether a field belongs to the album even when it's changed for one track.
-pub fn is_album_field(name: str) -> bool {
+/// What goes first, or where changes go, when both a file and a sheet could say it. For `Fitting` that's the file if it's
+/// a track's own, and the sheet if the file has several.
+@derive(Copy, Eq)
+pub enum Side { Fitting, File, Sheet }
+
+/// How sheets are used.
+@derive(Eq)
+pub struct Rules {
+    pub first: Side = .Fitting
+    pub save: Side = .Fitting
+    /// Fields that belong to the album even when they're changed for one track.
+    pub album: Vec<str> = ["ALBUM", "ALBUMARTIST", "DISCNUMBER", "DISCTOTAL", "REPLAYGAIN_ALBUM_GAIN", "REPLAYGAIN_ALBUM_PEAK"]
+    /// Those that stay with the album as long as the track has none of its own. The first list goes before this one.
+    pub shared: Vec<str> = ["DATE", "GENRE", "COMPOSER", "PERFORMER", "COMMENT"]
+}
+
+/// Whether a field is always about one track.
+pub fn is_fixed_field(name: str) -> bool {
     match name {
-        "ALBUM" | "ALBUMARTIST" | "DISCNUMBER" | "DISCTOTAL" | "REPLAYGAIN_ALBUM_GAIN" | "REPLAYGAIN_ALBUM_PEAK" => true
+        "TRACK" | "TRACKNUMBER" | "INDEX" | "INDEX00" | "INDEX01" | "FILE" | "PREGAP" | "POSTGAP" | "FLAGS" | "TITLE" | "ARTIST" | "ISRC" | "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_TRACK_PEAK" => true
         _ => false
     }
 }
 
-/// Whether a field stays with the album as long as the track has none of its own.
-priv fn is_shared_field(name: str) -> bool {
-    match name {
-        "DATE" | "GENRE" | "COMPOSER" | "PERFORMER" | "COMMENT" => true
-        _ => false
+pub fn Rules.is_album(r: Rules, name: str) -> bool { !is_fixed_field(name) && r.album.contains(name) }
+pub fn Rules.is_shared(r: Rules, name: str) -> bool { !is_fixed_field(name) && r.shared.contains(name) }
+
+/// Reads names of fields with a `;` between them.
+pub fn read_fields(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in text.split(";") {
+        let name = fycore.text.upper(fycore.text.trimmed(part))
+        if !name.is_empty() && !out.contains(name) { out.push(name) }
     }
+    out
+}
+
+/// Why some fields can't be in either list, or nothing.
+pub fn problem_with(fields: Vec<str>) -> str {
+    for f in fields {
+        if is_fixed_field(f) { return "$f is always about one track" }
+        if !is_name(f) { return "$f can't be the name of a field, which only has letters, digits and _" }
+    }
+    ""
+}
+
+priv fn side_name(s: Side) -> str { if s == .File { "file" } else if s == .Sheet { "sheet" } else { "fitting" } }
+priv fn read_side(s: str) -> Side { if s == "file" { .File } else if s == "sheet" { .Sheet } else { .Fitting } }
+
+/// The rules on one line, and back.
+pub fn Rules.text(r: Rules) -> str { "${side_name(r.first)}|${side_name(r.save)}|${std.text.join(r.album, ";")}|${std.text.join(r.shared, ";")}" }
+
+pub fn read_rules(text: str) -> Rules {
+    let parts = text.split("|")
+    if parts.len() != 4 { return Rules {} }
+    Rules { first: read_side(parts[0]), save: read_side(parts[1]), album: read_fields(parts[2]), shared: read_fields(parts[3]) }
 }
 
 priv fn starts_with_space(line: str) -> bool {
@@ -221,7 +263,7 @@ priv fn is_name(name: str) -> bool {
 
 /// The text of a sheet after changing some fields of the track at `at`. Everything else stays as it's written. It's
 /// `.None` if they can't be changed there, as the number can't.
-pub fn Sheet.edited(s: Sheet, at: u64, changes: Vec<fycore.Tag>) -> Option<str> {
+pub fn Sheet.edited(s: Sheet, at: u64, changes: Vec<fycore.Tag>, rules: Rules) -> Option<str> {
     if at >= s.tracks.len() || s.tracks[at].start is .None { return .None }
     let sorted: Vec<fycore.Tag> = [c.clone() for c in changes]
     sorted.sort_by { a, b => a.name.cmp(b.name) }
@@ -231,14 +273,14 @@ pub fn Sheet.edited(s: Sheet, at: u64, changes: Vec<fycore.Tag>) -> Option<str> 
     let for_track: Vec<fycore.Tag> = []
     for c in sorted {
         if !is_name(c.name) || c.name == "TRACKNUMBER" || c.name == "TRACK" { return .None }
-        let shared = is_shared_field(c.name) && has_field(s.fields, c.name) && !has_field(s.tracks[at].fields, c.name)
-        if is_album_field(c.name) || shared { for_album.push(c.clone()) } else { for_track.push(c.clone()) }
+        let shared = rules.is_shared(c.name) && has_field(s.fields, c.name) && !has_field(s.tracks[at].fields, c.name)
+        if rules.is_album(c.name) || shared { for_album.push(c.clone()) } else { for_track.push(c.clone()) }
     }
     let out = written_fields(for_album, true, newline)
     for i in 0..s.lines.len() {
         let line = s.lines[i].clone()
         // An album field that changes takes the place of what single tracks say about it.
-        if has_field(for_album, line.field) && (line.track is .None || is_album_field(line.field)) { continue }
+        if has_field(for_album, line.field) && (line.track is .None || rules.is_album(line.field)) { continue }
         if line.track == .Some(at) && has_field(for_track, line.field) { continue }
         out.push(line.text)
         if i == s.tracks[at].line && !for_track.is_empty() {
@@ -314,8 +356,9 @@ pub fn overrides_of(t: fycore.Track, number: u64) -> Vec<fycore.Tag> {
 }
 
 /// The tracks of a sheet. `cue` is the path of the sheet, or `EMBEDDED`. `paths` has the file of each of its tracks and
-/// `files` has the ones that could be read, as whole tracks. `modified` is when the sheet changed.
-pub fn Sheet.split(s: Sheet, cue: str, paths: Vec<str>, files: Map<str, fycore.Track>, modified: fycore.Moment) -> Vec<fycore.Track> {
+/// `files` has the ones that could be read, as whole tracks. `modified` is when the sheet changed. `first`
+/// is what goes first where both say something.
+pub fn Sheet.split(s: Sheet, cue: str, paths: Vec<str>, files: Map<str, fycore.Track>, modified: fycore.Moment, first: Side) -> Vec<fycore.Track> {
     let embedded = cue == EMBEDDED
     let album: Vec<fycore.Tag> = []
     let has_artists = false
@@ -339,9 +382,11 @@ pub fn Sheet.split(s: Sheet, cue: str, paths: Vec<str>, files: Map<str, fycore.T
         let fields = [f.clone() for f in album if !has_field(entry.fields, f.name)]
         for f in entry.fields { fields.push(f.clone()) }
         let unnumbered = t.track_number.is_empty()
-        give(mut t, fields, own)
+        // What goes second only fills in what's missing.
+        let only_missing = first == .File || (first == .Fitting && own)
+        give(mut t, fields, only_missing)
         if embedded { give(mut t, special, false) }
-        if !own || unnumbered { t.track_number = entry.number.clone() }
+        if !own || unnumbered || !only_missing { t.track_number = entry.number.clone() }
         t.cue = cue.clone()
         t.cue_number = entry.number.clone()
         t.cue_start = start

@@ -1,6 +1,7 @@
 // Prints what's made of the CUE sheet in each record (ending with 0x1e) of the given file. Records are the letter P, F
-// or E, for a sheet, one in a file, or one to change first, and the sheet. For E, what to change is before it: the track,
-// 0x1f, fields as NAME=value with 0x1d between values and 0x1c between fields, and 0x1f. W makes a sheet from a file's
+// or E, for a sheet, one in a file, or one to change first. For P and F, what goes first as a digit and the sheet follow.
+// For E it's the track, 0x1f, fields as NAME=value with 0x1d between values and 0x1c between fields, 0x1f, the sheet, and
+// after 0x1f each the fields that belong to the album and those that may, with `;` between them. W makes a sheet from a file's
 // name, 0x1f, its rate, 0x1f, whether to write fields, and tracks after 0x1f: start, title, artists, album, album artists,
 // genres, date, disc and composers with 0x1c between them.
 #include <core/playlist/cuedocument.h>
@@ -57,15 +58,17 @@ int main(int, char** argv)
                     changes[QString::fromUtf8(c.left(eq))] = values;
                 }
                 auto d = CueDocument::parse(QString::fromUtf8(parts[2]));
-                const bool ok = d.updateTrack(parts[0].toInt(), changes);
+                const bool ok = d.updateTrack(parts[0].toInt(), changes, CueMetadataScope{.globalFields = CueMetadataScope::normaliseFields(QString::fromUtf8(parts[3]).split(u';')), .inheritedFields = CueMetadataScope::normaliseFields(QString::fromUtf8(parts[4]).split(u';'))});
                 out += ok ? d.text().toUtf8() : QByteArray{"refused"};
             }
             else {
+                const auto priority = static_cast<CueMetadataPriority>(text[0] - '0');
+                text = text.mid(1);
                 QBuffer b{&text}; b.open(QIODevice::ReadOnly);
                 PlaylistParser::ReadPlaylistEntry read; read.readTrack = file;
                 CueParser p;
-                const auto tracks = kind == 'F' ? p.readPlaylist(&b, u"/none/image.flac"_s, QDir{}, read, false, CueMetadataPriority::Automatic)
-                                                : p.readPlaylist(&b, u"/none/a.cue"_s, QDir{u"/none"_s}, read, false, CueMetadataPriority::Automatic);
+                const auto tracks = kind == 'F' ? p.readPlaylist(&b, u"/none/image.flac"_s, QDir{}, read, false, priority)
+                                                : p.readPlaylist(&b, u"/none/a.cue"_s, QDir{u"/none"_s}, read, false, priority);
                 for(const auto& t : tracks) {
                     const auto s = [](const QStringList& l) { return l.join(u'\x1d'); };
                     const auto props = t.extraProperties();
