@@ -133,3 +133,14 @@ test "lengths of time are easy to read" {
     assert grouped(999) == "999"
     assert grouped(1_234_567) == "1,234,567"
 }
+
+test "the busiest hours are the strongest" {
+    assert [heat(n, 8) for n in [0u64, 1, 2, 3, 5, 8]] == [0, 1, 1, 2, 3, 4] && heat(0, 0) == 0 && heat(1, 1) == 4
+}
+
+test "the highlights have dates" {
+    let t = fycore.history.RankedTrack { hash: "h", title: "T", artist: "A", album: "", count: 9, days: 4, at: 20_000 }
+    let r = fycore.history.Report { oldest_favourite: .Some(fycore.history.RankedTrack { at: 1_700_000_000_000, ..t.clone() }), oldest_favourite_day: 19_675, longest_track_streak: .Some(t.clone()), repeats: 2, played_once: 5 }
+    let all = std.text.join(highlights(r), "\n")
+    assert all.contains("T – A, since 14 Nov 2023") && all.contains("4 days until 4 Oct 2024") && all.contains("only once: 5")
+}

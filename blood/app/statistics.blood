@@ -84,6 +84,13 @@ priv fn times(n: u64) -> str { if n == 1 { "1 listen" } else { "${grouped(n)} li
 
 priv fn clock(minute: i64) -> str { "${minute / 60}:${if minute % 60 < 10 { "0" } else { "" }}${minute % 60}" }
 
+pub fn song_name(t: fycore.history.RankedTrack) -> str { if t.artist.is_empty() { t.title.clone() } else { "${t.title} – ${t.artist}" } }
+
+priv fn song_bars(all: Vec<fycore.history.RankedTrack>) -> Vec<Bar> { [Bar { label: song_name(t), count: t.count } for t in all] }
+
+/// How full a square for an hour of the week is, from 0 for nothing to 4 for the busiest.
+pub fn heat(count: u64, most: u64) -> u64 { if count == 0 || most == 0 { 0 } else { std.num.min((count * 4 + most - 1) / most, 4) } }
+
 /// The things worth pointing out, in a sentence each.
 pub fn highlights(r: fycore.history.Report) -> Vec<str> {
     let out: Vec<str> = []
@@ -99,6 +106,10 @@ pub fn highlights(r: fycore.history.Report) -> Vec<str> {
     }
     if !r.rediscoveries.is_empty() { out.push("Heard again after a long time: ${r.rediscoveries[0].title}") }
     if !r.completed.is_empty() { out.push("Albums heard in full: ${std.text.join([a.name.clone() for a in r.completed], ", ")}") }
+    if r.oldest_favourite is .Some(t) { out.push("With you the longest: ${song_name(t)}, since ${day_name(r.oldest_favourite_day)}") }
+    if r.longest_track_streak is .Some(t) { if t.days > 2 { out.push("Most days in a row: ${song_name(t)}, ${t.days} days until ${day_name(t.at)}") } }
+    if r.repeats > 0 { out.push("Played again right away: ${times(r.repeats)}") }
+    if r.heavy_rotation > 0 || r.played_once > 0 { out.push("Tracks heard only once: ${grouped(r.played_once)}, and often: ${grouped(r.heavy_rotation)}") }
     if r.lossless + r.lossy > 0 { out.push("Lossless: ${r.lossless * 100 / (r.lossless + r.lossy)}% of listens") }
     out
 }
@@ -167,16 +178,48 @@ priv fn draw_ranks(mut v: ui.View<Msg>, look: Look, key: str, title: str, ranks:
     v.col(key, ui.Box { w: .Fixed { pt: width }, gap: 6.0 }) { mut v =>
         v.text("title", title, bold)
         if ranks.is_empty() { v.text("none", "Nothing yet", muted) }
+        let most: u64 = 1
+        for r in ranks { most = std.num.max(most, r.count) }
         for i in 0..std.num.min(ranks.len(), 10) {
             v.col_ix(i, ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
                 v.row("words", ui.Box { w: .Fill }) { mut v =>
                     v.text_box("name", ranks[i].label, .Fixed { pt: width - 48.0 }, .Fixed { pt: 20.0 }, name)
                     v.text_box("count", grouped(ranks[i].count), .Fixed { pt: 48.0 }, .Fixed { pt: 20.0 }, number)
                 }
-                let part = ranks[i].count.to_f32() / std.num.max(ranks[0].count, 1).to_f32()
+                let part = ranks[i].count.to_f32() / most.to_f32()
                 v.rect("part", ui.Box { w: .Fixed { pt: std.num.max(width * part, 2.0) }, h: .Fixed { pt: 4.0 }, style: fill })
             }
         }
+    }
+}
+
+/// Squares for each hour of the week, stronger where more was played.
+priv fn draw_week(mut v: ui.View<Msg>, look: Look, counts: Vec<u64>, width: f32) {
+    if counts.len() != 168 { return }
+    let theme = look.colours.clone()
+    let muted = v.style(ui.Style { color: .Some(theme.muted) })
+    let shades = [v.style(ui.Style { bg: .Some(if i == 0 { theme.surface } else { ui.Color.over_srgb(theme.surface, theme.accent, i.to_f32() / 4.0) }), radius: 2.0 }) for i in 0..5]
+    let most: u64 = 0
+    for n in counts { most = std.num.max(most, n) }
+    let label: f32 = 90.0
+    let slot = (width - label) / 24.0
+    let pointed: Option<u64> = .None
+    v.col("week", ui.Box { w: .Fixed { pt: width }, gap: 2.0 }) { mut v =>
+        v.text("title", "Hours of the week", v.style(heading(look)))
+        // Weeks start on Monday here, and on Sunday in the report.
+        for i in 0..7 {
+            let day = (i + 1) % 7
+            v.row_at("week-day", i, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 }, align: .Center }) { mut v =>
+                v.text_box("day", WEEKDAYS[day], .Fixed { pt: label }, .Fixed { pt: 18.0 }, muted)
+                for hour in 0..24 {
+                    let at = day * 24 + hour
+                    if v.hover_within(v.id_at("cell", hour)) { pointed = .Some(at) }
+                    v.col_at("cell", hour, ui.Box { w: .Fixed { pt: slot }, h: .Fixed { pt: 18.0 } }) { mut v => v.rect("square", ui.Box { w: .Fixed { pt: slot - 2.0 }, h: .Fixed { pt: 16.0 }, style: shades[heat(counts[at], most)] }) }
+                    v.on_input { move _ => ui.Reply.Pass }
+                }
+            }
+        }
+        v.text("week-note", if pointed is .Some(at) { "${WEEKDAYS[at / 24]} from ${at % 24}:00: ${times(counts[at])}" } else { "The strongest are for ${times(most)}" }, muted)
     }
 }
 
@@ -258,6 +301,22 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
             draw_ranks(mut v, p.look, "tracks", "Top tracks", tracks, third)
             draw_ranks(mut v, p.look, "artists", "Top artists", as_bars(r.artists.top), third)
             draw_ranks(mut v, p.look, "albums", "Top albums", as_bars(r.albums.top), third)
+        }
+        v.row("other-people", ui.Box { w: .Fill, gap }) { mut v =>
+            draw_ranks(mut v, p.look, "album-artists", "Top album artists", as_bars(r.album_artists.top), third)
+            draw_ranks(mut v, p.look, "composers", "Top composers", as_bars(r.composers.top), third)
+            let last = r.decades.len()
+            draw_bars(mut v, p.look, "decades", "Decades", [Bar { label: "the ${d.name}s", count: d.count } for d in r.decades], third, if last == 0 { "" } else { "${r.decades[0].name}s" }, if last < 2 { "" } else { "${r.decades[last - 1].name}s" })
+        }
+        v.row("songs", ui.Box { w: .Fill, gap }) { mut v =>
+            draw_ranks(mut v, p.look, "new-songs", "Heard for the first time", song_bars(r.new_tracks_top), third)
+            draw_ranks(mut v, p.look, "again", "Heard again after a long time", song_bars(r.rediscoveries), third)
+            draw_ranks(mut v, p.look, "obsessions", "Most in a day", song_bars(r.obsessions), third)
+        }
+        draw_week(mut v, p.look, r.week_hours, room)
+        v.row("months-row", ui.Box { w: .Fill, gap }) { mut v =>
+            draw_bars(mut v, p.look, "months", "Months of the year", [Bar { label: MONTHS[i].clone(), count: r.months[i] } for i in 0..r.months.len()], half, "January", "December")
+            draw_bars(mut v, p.look, "bitrates", "Bitrate", [Bar { label: ["below 128 kbps", "128 to 255 kbps", "256 to 319 kbps", "320 kbps and up"][i].clone(), count: r.bitrates[i] } for i in 0..r.bitrates.len()], half, "Low", "High")
         }
         v.row("more", ui.Box { w: .Fill, gap }) { mut v =>
             draw_ranks(mut v, p.look, "genres", "Top genres", as_bars(r.genres.top), third)
