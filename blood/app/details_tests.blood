@@ -16,3 +16,19 @@ test "details follow what's selected" {
     for s in p.details.sections { for l in s.lines { if l.0 == "Rating" { found = l.1 == "4" } } }
     assert found
 }
+
+test "how tracks are played can be set" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Details(.Open))
+    let _ = doing(mut p, .Details(.Skip(.Always)))
+    let _ = doing(mut p, .Details(.Alone))
+    assert doing(mut p, .PlayAt(0)) == "load /One, queue /Ten"
+    assert !p.may_blend(song("x", "", ""), p.lists[0].entries[1].track) && p.may_blend(song("x", "", ""), song("y", "", ""))
+    p.lists[0].entries[1].track.stats.play_count = 5
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Details(.ForgetPlays))
+    assert stats_of(p, "Two").play_count == 5
+    let _ = doing(mut p, .Details(.ForgetPlays))
+    assert stats_of(p, "Two").play_count == 0 && stats_of(p, "Two").skip == .Always
+}

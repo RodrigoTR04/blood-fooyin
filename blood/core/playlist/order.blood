@@ -174,8 +174,41 @@ priv fn first(o: Order, count: u64, forward: bool, mode: Mode, mut random: Rando
     if forward { 0 } else { count - 1 }
 }
 
-/// The index of what plays after `current`, or before it if `forward` is false. `.None` means playback stops.
+/// The index of what plays after `current`, or before it if `forward` is false. `.None` means playback stops. Tracks that
+/// aren't to be played by themselves are passed over, except for the entries in `chosen`.
 pub fn Order.next(
+    mut o: Order,
+    tracks: Vec<Entry>,
+    current: Option<u64>,
+    forward: bool,
+    mode: Mode,
+    mut random: Random,
+    chosen: Set<u64> = Set.new(),
+) -> Option<u64> {
+    let shuffled = mode.shuffle_tracks || mode.shuffle_albums || mode.random
+    let at = o.step_on(tracks, current, forward, mode, mut random)?
+    if !tracks[at].track.stats.is_skipped(shuffled) || chosen.contains(tracks[at].id) || mode.repeat_track { return .Some(at) }
+    let left = [i for i in 0..tracks.len() if !tracks[i].track.stats.is_skipped(shuffled) || chosen.contains(tracks[i].id)]
+    if left.is_empty() { return .None }
+    // Any of them comes after a random one.
+    if mode.random || (mode.repeat_album && mode.shuffle_tracks) {
+        let there: Set<u64> = Set.new()
+        for i in left { let _ = there.insert(i) }
+        for _ in 0..200 {
+            at = o.step_on(tracks, current, forward, mode, mut random)?
+            if there.contains(at) { return .Some(at) }
+        }
+        return if mode.random { .Some(left[random.below(left.len())]) } else { .None }
+    }
+    for _ in 0..tracks.len() {
+        at = o.step_on(tracks, .Some(at), forward, mode, mut random)?
+        if !tracks[at].track.stats.is_skipped(shuffled) || chosen.contains(tracks[at].id) { return .Some(at) }
+    }
+    .None
+}
+
+/// The same without passing over any.
+priv fn Order.step_on(
     mut o: Order,
     tracks: Vec<Entry>,
     current: Option<u64>,

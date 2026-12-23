@@ -20,7 +20,7 @@ pub fn styled_part(t: fycore.Track, style: fycore.songs.SongStyle) -> Part { if 
 
 pub enum Command {
     /// Plays `path` now. `serial` identifies this play in `Status`. Its samples are multiplied by `gain`.
-    Load { path: str, part: Part = Part {}, serial: u64, gain: f32 }
+    Load { path: str, part: Part = Part {}, serial: u64, gain: f32, blend: bool = true }
     /// Plays `path` straight after the current track, replacing anything queued before.
     /// `blend` is whether it may overlap that, if the effects say so.
     Queue { path: str, part: Part = Part {}, serial: u64, gain: f32, blend: bool = true }
@@ -635,12 +635,12 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
 /// Returns whether to keep running.
 priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     match command {
-        .Load { path, part, serial, gain } => {
+        .Load { path, part, serial, gain, blend } => {
             drop_next(mut e)
             let from_nothing = e.current is .None
             e.ease = 0
             drop_tail(mut e)
-            if e.effects.change_ms > 0 && !(e.current is .None) && !e.paused {
+            if blend && e.effects.change_ms > 0 && !(e.current is .None) && !e.paused {
                 if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
                     if move blend_into(mut e, move p, e.effects.change_ms, st) is .Some(back) {
                         if e.output is .Some(o) { o.flush() }

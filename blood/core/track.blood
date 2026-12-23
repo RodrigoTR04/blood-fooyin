@@ -68,9 +68,19 @@ pub struct Stats {
     /// From 0 to 1, or 0 if it isn't rated.
     pub rating: f64 = 0.0
     pub loved: bool = false
+    /// When it isn't played by itself, and whether it doesn't overlap others.
+    pub skip: Skip = .Never
+    pub alone: bool = false
 }
 
+/// When a track is passed over unless the user chooses it.
+@derive(Copy, Eq)
+pub enum Skip { Never, Shuffled, Always }
+
 /// The rating in half stars, from 0 to 10.
+/// Whether it's passed over.
+pub fn Stats.is_skipped(s: Stats, shuffled: bool) -> bool { s.skip == .Always || (shuffled && s.skip == .Shuffled) }
+
 pub fn Stats.half_stars(s: Stats) -> u64 {
     // Rounded to single precision first, as ratings are in the C++ version, so 0.7 is 7 and not 6.
     (s.rating * 10.0).to_f32().to_u64()

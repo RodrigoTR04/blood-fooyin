@@ -765,7 +765,8 @@ pub fn Player.use_queue(mut p: Player, on: bool, mut out: Vec<fyaudio.Command>) 
 priv fn start(mut p: Player, chosen: Place, mut out: Vec<fyaudio.Command>) {
     let place = through_queue(mut p, chosen)
     if move new_play(mut p, place) is .Some(play) {
-        out.push(.Load { path: play.track.path.clone(), part: part_of(play.track), serial: play.serial, gain: play.gain })
+        let blend = !play.track.stats.alone && (if p.playing is .Some(before) { !before.track.stats.alone } else { true })
+        out.push(.Load { path: play.track.path.clone(), part: part_of(play.track), serial: play.serial, gain: play.gain, blend })
         p.upcoming = .None
         begin(mut p, move play)
         prepare_next(mut p, mut out)
@@ -1489,7 +1490,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Texts(m) => p.update_texts(m)
         .Arrange(m) => p.update_arrange(m, mut out)
         .Records(m) => p.update_records(m, mut jobs)
-        .Details(m) => p.update_details(m)
+        .Details(m) => p.update_details(m, mut out, mut jobs)
         .Quick(m) => p.update_quick(m, mut jobs)
         .Gram(m) => p.update_gram(m)
         .Spectrum(m) => p.update_spectrum(m)

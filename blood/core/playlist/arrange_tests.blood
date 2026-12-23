@@ -50,3 +50,29 @@ test "jumps go to the start of albums" {
         assert p.jump(.AnyTrack, mode, mut random) != .Some(p.entries[5].id)
     }
 }
+
+test "tracks that don't come up by themselves are passed over" {
+    let p = letters("a b c d")
+    p.entries[1].track.stats.skip = .Always
+    p.entries[2].track.stats.skip = .Shuffled
+    let random = Random { state: 3 }
+    let mode = Mode {}
+    p.current = .Some(p.entries[0].id)
+    assert p.next(true, mode, mut random) == .Some(p.entries[2].id)
+    p.current = .Some(p.entries[2].id)
+    assert p.next(false, mode, mut random) == .Some(p.entries[0].id)
+    // Going round it stops where only those are left.
+    p.entries[3].track.stats.skip = .Always
+    assert p.next(true, mode, mut random) is .None
+    assert p.next(true, Mode { repeat_playlist: true }, mut random) == .Some(p.entries[0].id)
+    for _ in 0..30 { assert p.next(true, Mode { random: true }, mut random) == .Some(p.entries[0].id) }
+    p.current = .Some(p.entries[1].id)
+    assert p.next(true, Mode { repeat_track: true }, mut random) == .Some(p.entries[1].id)
+    let q = Queue.new()
+    q.set_keeps(true)
+    q.current = .Some(q.fill([e.track.clone() for e in p.entries], 0))
+    assert q.next(true, Mode { shuffle_tracks: true }, mut random) is .None
+    // What the user put there plays.
+    let own = q.put_next([p.entries[1].track.clone()])
+    assert q.next(true, mode, mut random) == .Some(own)
+}

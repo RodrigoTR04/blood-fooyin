@@ -1,11 +1,19 @@
 /// The page with everything that's known about the selected tracks.
 namespace fooyin
 
-pub enum DetailsMsg { Open, Close }
+pub enum DetailsMsg {
+    Open
+    Close
+    Skip(fycore.Skip)
+    Alone
+    /// Takes two presses.
+    ForgetPlays
+}
 
 pub struct DetailsPage {
     pub open: bool = false
     pub sections: Vec<fycore.Section> = []
+    priv forgetting: bool = false
     /// What they were last worked out for.
     priv seen: str = ""
     /// The key of the track that its file was looked at for.
@@ -19,7 +27,8 @@ priv fn Player.details_key(p: Player) -> str {
     "${p.selected.len()} $one ${p.stats_turn}"
 }
 
-pub fn Player.update_details(mut p: Player, msg: DetailsMsg) {
+pub fn Player.update_details(mut p: Player, msg: DetailsMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) {
+    let forgetting = std.mem.take(mut p.details.forgetting)
     match msg {
         .Open => {
             close_pages(mut p)
@@ -29,7 +38,61 @@ pub fn Player.update_details(mut p: Player, msg: DetailsMsg) {
             p.show_details()
         }
         .Close => { p.details.open = false }
+        .Skip(skip) => {
+            let tracks = p.rated_tracks()
+            jobs.push(.Handle { hashes: hashes_of(tracks), skip: .Some(skip), alone: .None })
+            p.change_stats(tracks, { mut s => s.skip = skip })
+            prepare_next(mut p, mut out)
+        }
+        .Alone => {
+            let tracks = p.rated_tracks()
+            let on = !all_alone(tracks)
+            jobs.push(.Handle { hashes: hashes_of(tracks), skip: .None, alone: .Some(on) })
+            p.change_stats(tracks, { mut s => s.alone = on })
+        }
+        .ForgetPlays => {
+            if !forgetting {
+                p.details.forgetting = true
+                return
+            }
+            let tracks = p.rated_tracks()
+            jobs.push(.ForgetPlays { hashes: hashes_of(tracks) })
+            p.change_stats(tracks, { mut s =>
+                s.play_count = 0
+                s.first_played = fycore.Moment {}
+                s.last_played = fycore.Moment {}
+            })
+            for t in tracks { if fycore.plays_in_tags(t) > 0 { p.message = "The tags of some files still say how often they were played" } }
+        }
     }
+}
+
+priv fn hashes_of(tracks: Vec<fycore.Track>) -> Vec<str> {
+    let once: Set<str> = Set.new()
+    [h.clone() for h in [t.hash() for t in tracks] if once.insert(h.clone())]
+}
+
+priv fn all_alone(tracks: Vec<fycore.Track>) -> bool {
+    for t in tracks { if !t.stats.alone { return false } }
+    !tracks.is_empty()
+}
+
+/// How all of the tracks are passed over, if they're the same in that.
+priv fn common_skip(tracks: Vec<fycore.Track>) -> Option<fycore.Skip> {
+    if tracks.is_empty() { return .None }
+    for t in tracks { if t.stats.skip != tracks[0].stats.skip { return .None } }
+    .Some(tracks[0].stats.skip)
+}
+
+/// Changes what's known about some tracks, wherever they're shown.
+priv fn Player.change_stats(mut p: Player, tracks: Vec<fycore.Track>, change: |mut fycore.Stats| -> ()) {
+    let changed: Map<str, fycore.Stats> = Map.new()
+    for t in tracks {
+        let s = t.stats.clone()
+        change(mut s)
+        changed.insert(t.identity(), s)
+    }
+    show_stats(mut p, changed)
 }
 
 /// Works the page out again if the tracks have changed.
@@ -57,6 +120,8 @@ pub fn Player.take_facts(mut p: Player, key: str, f: fyaudio.Facts) {
     }
 }
 
+priv const SKIPS: [fycore.Skip; 3] = [.Never, .Shuffled, .Always]
+
 pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
@@ -67,6 +132,16 @@ pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
         button(mut v, p.look, "close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Details(.Close))
     }
     if p.details.sections.is_empty() { v.text("nothing", "Select some tracks first.", muted) }
+    let tracks = p.rated_tracks()
+    if !tracks.is_empty() { v.row("playing", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let now = common_skip(tracks)
+        v.text("skip-label", "Comes up by itself", muted)
+        for i in 0..3 { button(mut v, p.look, "skip-$i", ["Yes", "Not when shuffling", "No"][i], ui.kit.ButtonStyle { kind: if now == .Some(SKIPS[i]) { .Secondary } else { .Ghost }, size: .Sm }, .Details(.Skip(SKIPS[i]))) }
+        let alone = all_alone(tracks)
+        button(mut v, p.look, "alone", if alone { "Overlaps others: no" } else { "Overlaps others: yes" }, ui.kit.ButtonStyle { kind: if alone { .Primary } else { .Secondary }, size: .Sm }, .Details(.Alone))
+        v.space()
+        button(mut v, p.look, "forget", if p.details.forgetting { "Really forget them?" } else { "Forget the plays" }, ui.kit.ButtonStyle { kind: if p.details.forgetting { .Danger } else { .Secondary }, size: .Sm }, .Details(.ForgetPlays))
+    } }
     v.scroll("details", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         for i in 0..p.details.sections.len() {
             let s = p.details.sections[i]

@@ -67,8 +67,19 @@ test "plays, ratings and love stay with a track when its tags change" {
         let more = events(db, [.Played { listen: fycore.history.Listen.of(last, now), uncounted: true }, .Report { days: 7 }])
         assert reported(more).total == 2 && found_tracks(events(db, []))[0].stats.play_count == 3
 
+        // How it's played stays when its tags change, and plays can be forgotten.
+        let _ = events(db, [.Handle { hashes: [last.hash()], skip: .Some(.Shuffled), alone: .None }, .Handle { hashes: [last.hash()], skip: .None, alone: .Some(true) }])
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let handled = found_tracks(events(db, []))
+        let one = handled[handled.len() - 1]
+        assert one.title == "FLAC Test" && one.stats.skip == .Shuffled && one.stats.alone && one.stats.play_count == 3 && one.stats.loved
+        let _ = events(db, [.ForgetPlays { hashes: [one.hash()] }, .Handle { hashes: [one.hash()], skip: .Some(.Never), alone: .Some(false) }])
+        let forgotten = found_tracks(events(db, []))[0].stats.clone()
+        assert forgotten.play_count == 0 && forgotten.last_played.ms == 0 && forgotten.skip == .Never && forgotten.loved
+        let _ = events(db, [.Played { listen: fycore.history.Listen.of(one, now), uncounted: true, before: 2 }])
+
         // They can be looked at, and forgotten without forgetting how many there were.
-        let shown = listens_in(events(db, [.Listens { find: "ogg", most: 1 }, .Listens { find: "nothing", most: 9 }, .ClearHistory, .Listens { find: "", most: 9 }]))
+        let shown = listens_in(events(db, [.Listens { find: "flac", most: 1 }, .Listens { find: "nothing", most: 9 }, .ClearHistory, .Listens { find: "", most: 9 }]))
         assert shown == "1 of 2, 0 of 0, 0 of 0"
         assert found_tracks(events(db, []))[0].stats.play_count == 3
     }

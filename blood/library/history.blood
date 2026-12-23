@@ -11,6 +11,8 @@ priv struct Kept {
     /// Whether the user has rated it here, even if it was to take the rating away. Otherwise the file's tags decide.
     rated: bool = false
     loved: bool = false
+    skip: fycore.Skip = .Never
+    alone: bool = false
 }
 
 priv const LISTEN_COLUMNS: str = "Timestamp, Hash, Title, Artists, Album, AlbumArtists, Genres, Composers, Year, Duration, Bitrate, Lossless, CountedAfter, CountedAt, SourceID, Origin"
@@ -18,6 +20,8 @@ priv const LISTEN_COLUMNS: str = "Timestamp, Hash, Title, Artists, Album, AlbumA
 /// The tables are the C++ version's, apart from `Rating`, which is null until there is one.
 priv fn create_history(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
     let _ = db.exec("CREATE TABLE IF NOT EXISTS TrackStats (TrackHash TEXT PRIMARY KEY, FirstPlayed INTEGER, LastPlayed INTEGER, PlayCount INTEGER, Rating REAL, Loved INTEGER)")?
+    // The C++ version doesn't have this one.
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS TrackHandling (TrackHash TEXT PRIMARY KEY, Skip INTEGER, Alone INTEGER)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlayHistory (EntryID INTEGER PRIMARY KEY AUTOINCREMENT, Timestamp INTEGER NOT NULL, Hash TEXT NOT NULL, Title TEXT, Artists TEXT, Album TEXT, AlbumArtists TEXT, Genres TEXT, Composers TEXT, Year INTEGER, Duration INTEGER, Bitrate INTEGER, Lossless INTEGER, CountedAfter INTEGER, CountedAt INTEGER, SourceID INTEGER, Origin TEXT)")?
     let _ = db.exec("CREATE INDEX IF NOT EXISTS PlayHistoryHashIndex ON PlayHistory(Hash)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlayHistorySources (SourceID INTEGER PRIMARY KEY, Kind TEXT NOT NULL, DeviceID TEXT NOT NULL, Name TEXT, LastImported INTEGER, MergedInto INTEGER)")?
@@ -39,6 +43,15 @@ priv fn stored_stats(mut s: Store) -> Map<str, Kept> needs { std.sys.Fs } fails 
             loved: int_at(rows, i, 5) != 0
         })
     }
+    let handling = s.db.query("SELECT TrackHash, Skip, Alone FROM TrackHandling")?
+    for i in 0..handling.len() {
+        let hash = text_at(handling, i, 0)
+        let k = out.lookup(hash) ?? Kept {}
+        let skip = int_at(handling, i, 1)
+        k.skip = if skip == 1 { .Shuffled } else if skip == 2 { .Always } else { .Never }
+        k.alone = int_at(handling, i, 2) != 0
+        out.insert(hash, k)
+    }
     out
 }
 
@@ -52,6 +65,12 @@ priv fn Store.save_stats(mut s: Store, hash: str, k: Kept) needs { std.sys.Fs } 
         bsqlite.OwnedVal.Int(if k.loved { 1 } else { 0 })
     ]
     let _ = s.db.exec_params("INSERT OR REPLACE INTO TrackStats (TrackHash, FirstPlayed, LastPlayed, PlayCount, Rating, Loved) VALUES (?, ?, ?, ?, ?, ?)", values)?
+    if k.skip == .Never && !k.alone {
+        let _ = s.db.exec_params("DELETE FROM TrackHandling WHERE TrackHash = ?", [bsqlite.OwnedVal.text(hash)])?
+        return
+    }
+    let skip: i64 = match k.skip { .Never => 0, .Shuffled => 1, .Always => 2 }
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO TrackHandling (TrackHash, Skip, Alone) VALUES (?, ?, ?)", [bsqlite.OwnedVal.text(hash), bsqlite.OwnedVal.Int(skip), bsqlite.OwnedVal.Int(if k.alone { 1 } else { 0 })])?
 }
 
 priv fn Store.listens(mut s: Store) -> Vec<fycore.history.Listen> needs { std.sys.Fs } fails { bsqlite.Error } {
@@ -249,6 +268,8 @@ priv fn describe(x: Index, mut t: fycore.Track) needs { std.sys.Clock } {
         last_played: moment(k.last_played)
         rating: if k.rated { k.rating } else { fycore.rating_in_tags(t, x.ratings) }
         loved: k.loved
+        skip: k.skip
+        alone: k.alone
     }
 }
 
@@ -290,6 +311,8 @@ priv fn follow(mut store: Store, mut x: Index, c: Change) needs { std.sys.Fs } f
                 rating: if new.rated { new.rating } else { old.rating }
                 rated: old.rated || new.rated
                 loved: old.loved || new.loved
+                skip: if new.skip == .Never { old.skip } else { new.skip }
+                alone: old.alone || new.alone
             }
             store.save_stats(to, k)?
             x.stats.insert(to.clone(), k)
@@ -328,6 +351,33 @@ priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen, before: u
         all.push(l.clone())
         x.listens = .Some(all)
     }
+}
+
+/// Forgets that some tracks were played, apart from the listens in the history.
+priv fn forget_plays(mut store: Store, mut x: Index, hashes: Vec<str>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    store.begin()?
+    for hash in hashes {
+        let k = x.stats.lookup(hash) ?? Kept {}
+        k.play_count = 0
+        k.first_played = 0
+        k.last_played = 0
+        store.save_stats(hash, k)?
+        x.stats.insert(hash.clone(), k)
+    }
+    store.commit()?
+}
+
+/// Remembers how some tracks are played.
+priv fn handle_tracks(mut store: Store, mut x: Index, hashes: Vec<str>, skip: Option<fycore.Skip>, alone: Option<bool>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    store.begin()?
+    for hash in hashes {
+        let k = x.stats.lookup(hash) ?? Kept {}
+        k.skip = skip ?? k.skip
+        k.alone = alone ?? k.alone
+        store.save_stats(hash, k)?
+        x.stats.insert(hash.clone(), k)
+    }
+    store.commit()?
 }
 
 /// Changes what's stored about some tracks.

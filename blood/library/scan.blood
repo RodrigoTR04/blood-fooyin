@@ -68,6 +68,10 @@ pub enum Job {
     /// Rates tracks, given by their hash, from 0 to 1. A 0 takes the rating away.
     Rate { hashes: Vec<str>, rating: f64 }
     Love { hashes: Vec<str>, loved: bool }
+    /// Has tracks passed over or not overlap others, as far as something's given.
+    Handle { hashes: Vec<str>, skip: Option<fycore.Skip>, alone: Option<bool> }
+    /// Has them seem never to have been played.
+    ForgetPlays { hashes: Vec<str> }
     /// Another place knows of this many plays of a track. More that are known here stay.
     CountPlays { hash: str, plays: u64 }
     /// Works out the statistics of the last `days` days, or of all time if it's 0.
@@ -821,6 +825,8 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             .Played { listen, before, uncounted } => play(mut store, mut x, listen, before, uncounted)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
+            .Handle { hashes, skip, alone } => handle_tracks(mut store, mut x, hashes, skip, alone)?
+            .ForgetPlays { hashes } => forget_plays(mut store, mut x, hashes)?
             .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
             .Report { days, year } => {
                 let now = report(mut store, mut x, days, year)?
