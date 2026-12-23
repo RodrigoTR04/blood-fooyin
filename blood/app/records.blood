@@ -9,6 +9,8 @@ pub enum RecordsMsg {
     Script(str)
     UseScript
     Find(str)
+    /// Shows songs that stations played, or listens again.
+    Stations
     More
     /// Takes two presses.
     Clear
@@ -22,6 +24,7 @@ pub struct RecordsPage {
     pub all: fycore.Share = fycore.Share {}
     pub parts: Vec<fycore.Share> = []
     pub find: str = ""
+    pub stations: bool = false
     pub most: u64 = FIRST_LISTENS
     pub found: Vec<fycore.history.Listen> = []
     /// When each was.
@@ -29,6 +32,8 @@ pub struct RecordsPage {
     pub total: u64 = 0
     pub waiting: bool = false
     priv clearing: bool = false
+    /// The song of a station that was noted last.
+    priv noted: str = ""
 }
 
 priv const FIRST_LISTENS: u64 = 100
@@ -64,6 +69,12 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
             p.records.most = FIRST_LISTENS
             p.ask_listens(mut jobs)
         }
+        .Stations => {
+            p.records.stations = !p.records.stations
+            p.records.found = []
+            p.records.most = FIRST_LISTENS
+            p.ask_listens(mut jobs)
+        }
         .More => {
             p.records.most += MORE_LISTENS
             p.ask_listens(mut jobs)
@@ -83,7 +94,17 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
 priv fn Player.ask_listens(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
     if !p.records.listens { return }
     p.records.waiting = true
-    jobs.push(.Listens { find: p.records.find.clone(), most: p.records.most })
+    jobs.push(.Listens { find: p.records.find.clone(), most: p.records.most, stations: p.records.stations })
+}
+
+/// Remembers what a station plays, once a song has been heard for a moment.
+pub fn Player.note_station_song(mut p: Player, at: i64, mut jobs: Vec<fylibrary.Job>) {
+    let .Some(play) = p.playing else { return }
+    // Until the station says something, the track is only the station itself.
+    if !p.habits.history || !is_remote(play.track) || play.station.is_empty() || play.track.album != play.station || play.track.title.is_empty() { return }
+    if p.scrobble.song == p.records.noted || p.tracker.listened_ms < p.scrobble.song_from + 5000 { return }
+    p.records.noted = p.scrobble.song.clone()
+    jobs.push(.StationSong { at, station: play.station.clone(), artist: play.track.artist(), title: play.track.title.clone() })
 }
 
 /// Works out the numbers again.
@@ -150,6 +171,7 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("listens-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.field("find", "Find in titles, artists and albums", r.find, field) { move text => Msg.Records(.Find(text)) }
+        button(mut v, p.look, "stations", if r.stations { "From stations" } else { "Tracks" }, small, .Records(.Stations))
         button(mut v, p.look, "clear", if r.clearing { "Really forget every listen?" } else { "Clear the history" }, ui.kit.ButtonStyle { kind: if r.clearing { .Danger } else { .Secondary }, size: .Sm }, .Records(.Clear))
     }
     v.text("listens-count", if r.waiting && r.found.is_empty() { "Looking…" } else if r.total == 0 { "There are none." } else if r.clearing { "How often each track has played stays, and so do ratings. This can't be undone." } else { "${grouped(r.found.len())} of ${grouped(r.total)}, the latest first" }, muted)

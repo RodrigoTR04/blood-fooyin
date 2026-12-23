@@ -80,8 +80,11 @@ pub enum Job {
     /// Those of a whole year instead if `year` isn't 0.
     Report { days: u64, year: i64 = 0 }
     /// Asks for the latest `most` listens that have `find` in them, and forgets all of them.
-    Listens { find: str, most: u64 }
+    /// The same for songs that `stations` played.
+    Listens { find: str, most: u64, stations: bool = false }
     ClearHistory
+    /// Remembers a song that a station played.
+    StationSong { at: i64, station: str, artist: str, title: str }
     /// Asks for the devices in the history, or changes them.
     Devices
     RenameDevice { id: i64, name: str }
@@ -138,7 +141,7 @@ pub enum Found {
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
     /// Some listens, and how many there are.
-    Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str }
+    Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str, stations: bool = false }
     Gathered { tracks: Vec<fycore.Track>, into: Into }
     /// If it `plays`, the one at `at` starts.
     Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0 }
@@ -837,13 +840,15 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else { .None }
                 let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
             }
-            .Listens { find, most } => {
-                let all = find_listens(mut store, mut x, find)?
+            .StationSong { at, station, artist, title } => store.add_station_song(at, station, artist, title)?
+            .Listens { find, most, stations } => {
+                let all = if stations { store.station_songs(find)? } else { find_listens(mut store, mut x, find)? }
                 let total = all.len()
-                let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone() })
+                let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone(), stations })
             }
             .ClearHistory => {
                 let _ = store.db.exec("DELETE FROM PlayHistory")?
+                let _ = store.db.exec("DELETE FROM StationSongs")?
                 x.listens = .None
                 x.heard = Set.new()
             }

@@ -29,5 +29,25 @@ test "listens are asked for, and clearing them takes two presses" {
 priv fn recorded(mut p: Player, move msg: RecordsMsg) -> str {
     let jobs: Vec<fylibrary.Job> = []
     p.update_records(msg, mut jobs)
-    std.text.join([match j { .Listens { find, most } => "listens $find $most", .ClearHistory => "clear", _ => "other" } for j in jobs], ", ")
+    std.text.join([match j { .Listens { find, most, .. } => "listens $find $most", .ClearHistory => "clear", _ => "other" } for j in jobs], ", ")
+}
+
+test "songs of stations are remembered once they've played for a moment" {
+    let p = with_songs()
+    let id = add_list(mut p, "Net", [fycore.Track { path: "http://x.org/live", title: "Some Radio" }])
+    open_tab(mut p, .List { id })
+    let _ = doing(mut p, .PlayAt(0))
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    assert noted_at(mut p, serial, 1000) == "" && noted_at(mut p, serial, 9000) == ""
+    p.station_says(fyaudio.StreamNews { serial, info: fyaudio.StreamInfo { title: "Ada Venn - Glass Hour" } })
+    assert noted_at(mut p, serial, 10_000) == "" && noted_at(mut p, serial, 11_000) == ""
+    for at in [12_000u64, 13_000, 14_000] { let _ = noted_at(mut p, serial, at) }
+    assert noted_at(mut p, serial, 15_100) == "Some Radio: Ada Venn, Glass Hour" && noted_at(mut p, serial, 16_000) == ""
+}
+
+priv fn noted_at(mut p: Player, serial: u64, position_ms: u64) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.heard(Heard { position_ms, at: position_ms.to_i64(), ..on(serial) }, mut out, mut jobs) }
+    std.text.join([match j { .StationSong { station, artist, title, .. } => "$station: $artist, $title", _ => "" } for j in jobs], "")
 }

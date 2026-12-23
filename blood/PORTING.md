@@ -60,7 +60,6 @@ Found by going through the C++ version's settings, widgets, menus and plugins. S
 - Playlists in groups, playlists that show their tracks in several lines, and columns of their own for each playlist.
 - Saved searches as tabs, and filters elsewhere than above the library.
 - Grouping what counts as the same track by a script, with a preview of what that does to its statistics.
-- What stations played while one was listened to, as part of the history.
 - Fades between tracks that don't overlap, and lengths and curves of their own for each kind of fade.
 - Choosing 16, 24 or 32 bits for the sound server, and settings of their own for each device.
 - Variables about the device, its volume and the effects (`%output_…%`), pictures as variables, and `%tool%`, `%tagtype%` and `%codec_profile%`.
@@ -118,7 +117,8 @@ interface" below for why.
 - A station that's paused is connected to again when it goes on, so it plays what's on then. There's no buffer apart from
   the sound server's and the network's, so a short interruption can be heard.
 - What comes after a file on the internet, or a file on the internet that comes next, starts with a gap, since it's only
-  opened then. Nothing that's played from there counts in the history.
+  opened then. Nothing that's played from there counts in the history, but
+  what stations said they played is in a list of its own on the Statistics tab.
 - Music in an archive is unpacked to a file in `$TMPDIR` or `/tmp` that's removed as soon as it's open. The next track is
   unpacked bit by bit while the current one plays. Archives that need a password can't be read, as in the C++ version.
 - `%filename_ext%` of a file that's in no folder of its archive is its name, without the archive's before it.

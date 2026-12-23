@@ -926,6 +926,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     if h.position_ms > p.tracker.position_ms + elapsed + 1000 { p.tracker.seek(h.position_ms) }
     p.tell_playing(h.at)
     p.follow_station(h.at)
+    p.note_station_song(h.at, mut jobs)
     if !p.tracker.heard(h.position_ms) { return }
     // There's no telling what was heard on the radio.
     if p.playing is .Some(play) { if is_remote(play.track) { return } }
@@ -1264,8 +1265,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     p.year_before = before.clone()
                 }
             }
-            .Listens { listens, total, find } => {
-                if find == p.records.find {
+            .Listens { listens, total, find, stations } => {
+                if find == p.records.find && stations == p.records.stations {
                     p.records.found = listens.clone()
                     p.records.times = [fylibrary.moment(l.at).text.clone() for l in listens]
                     p.records.total = total

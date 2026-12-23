@@ -22,6 +22,7 @@ priv fn create_history(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bs
     let _ = db.exec("CREATE TABLE IF NOT EXISTS TrackStats (TrackHash TEXT PRIMARY KEY, FirstPlayed INTEGER, LastPlayed INTEGER, PlayCount INTEGER, Rating REAL, Loved INTEGER)")?
     // The C++ version doesn't have this one.
     let _ = db.exec("CREATE TABLE IF NOT EXISTS TrackHandling (TrackHash TEXT PRIMARY KEY, Skip INTEGER, Alone INTEGER)")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS StationSongs (EntryID INTEGER PRIMARY KEY AUTOINCREMENT, At INTEGER, Station TEXT, Artist TEXT, Title TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlayHistory (EntryID INTEGER PRIMARY KEY AUTOINCREMENT, Timestamp INTEGER NOT NULL, Hash TEXT NOT NULL, Title TEXT, Artists TEXT, Album TEXT, AlbumArtists TEXT, Genres TEXT, Composers TEXT, Year INTEGER, Duration INTEGER, Bitrate INTEGER, Lossless INTEGER, CountedAfter INTEGER, CountedAt INTEGER, SourceID INTEGER, Origin TEXT)")?
     let _ = db.exec("CREATE INDEX IF NOT EXISTS PlayHistoryHashIndex ON PlayHistory(Hash)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS PlayHistorySources (SourceID INTEGER PRIMARY KEY, Kind TEXT NOT NULL, DeviceID TEXT NOT NULL, Name TEXT, LastImported INTEGER, MergedInto INTEGER)")?
@@ -395,6 +396,26 @@ priv fn mark(mut store: Store, mut x: Index, hashes: Vec<str>, rating: Option<f6
         x.stats.insert(hash.clone(), k)
     }
     store.commit()?
+}
+
+priv const MOST_STATION_SONGS: u64 = 20_000
+
+/// Adds a song that a station played, and forgets the oldest if there are very many.
+fn Store.add_station_song(mut s: Store, at: i64, station: str, artist: str, title: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT INTO StationSongs (At, Station, Artist, Title) VALUES (?, ?, ?, ?)", [bsqlite.OwnedVal.Int(at), bsqlite.OwnedVal.text(station), bsqlite.OwnedVal.text(artist), bsqlite.OwnedVal.text(title)])?
+    let _ = s.db.exec("DELETE FROM StationSongs WHERE EntryID <= (SELECT MAX(EntryID) FROM StationSongs) - $MOST_STATION_SONGS")?
+}
+
+/// The songs of stations with a text in them, the first one first. The station is in place of an album.
+fn Store.station_songs(mut s: Store, find: str) -> Vec<fycore.history.Listen> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let wanted = fycore.text.upper(fycore.text.trimmed(find))
+    let rows = s.db.query("SELECT At, Station, Artist, Title FROM StationSongs ORDER BY EntryID")?
+    let out: Vec<fycore.history.Listen> = []
+    for i in 0..rows.len() {
+        let l = fycore.history.Listen { at: int_at(rows, i, 0), hash: "", title: text_at(rows, i, 3), artists: if text_at(rows, i, 2).is_empty() { [] } else { [text_at(rows, i, 2)] }, album: text_at(rows, i, 1) }
+        if wanted.is_empty() || fycore.text.upper("${l.title}\n${text_at(rows, i, 2)}\n${l.album}").contains(wanted) { out.push(l) }
+    }
+    out
 }
 
 /// The listens with a text in their title, artist or album, the first one first.
