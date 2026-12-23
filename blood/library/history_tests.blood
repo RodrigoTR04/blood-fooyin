@@ -62,6 +62,10 @@ test "plays, ratings and love stay with a track when its tags change" {
         assert r.total == 2
         assert r.library_tracks == 1
         assert r.top_tracks[0].title == "OGG Test"
+
+        // A play can count without being in the history.
+        let more = events(db, [.Played { listen: fycore.history.Listen.of(last, now), uncounted: true }, .Report { days: 7 }])
+        assert reported(more).total == 2 && found_tracks(events(db, []))[0].stats.play_count == 3
     }
 }
 

@@ -1,0 +1,75 @@
+namespace fooyin
+
+priv fn with_habit(h: Habits) -> Player {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Habits(h)))
+    p
+}
+
+test "habits are remembered" {
+    let own = Habits { follows_cursor: true, history: false, step: 10, far_step: 60 }
+    let p = with_habit(own)
+    let _ = doing(mut p, .Setting(.Open))
+    let _ = doing(mut p, .Setting(.OpenPlayback))
+    assert p.playback_open && !p.settings_open && !p.on_list()
+    let _ = doing(mut p, .Setting(.ClosePlayback))
+    assert p.on_list()
+    let next = with_songs()
+    next.restore(read_session(p.session(900.0, 600.0).text()))
+    assert next.habits == own && read_habits("") == Habits {} && read_habits("1 0") == Habits {}
+}
+
+test "stopping after a track can count once" {
+    let p = with_habit(Habits { stop_once: true })
+    let _ = doing(mut p, .Setting(.StopAfter))
+    let _ = doing(mut p, .PlayAt(0))
+    let end = Heard { ended: 1, ..on(1) }
+    let _ = hearing(mut p, on(1))
+    let _ = hearing(mut p, end)
+    assert p.playing is .None && !p.stop_after
+    // Going to another track turns it off too.
+    let _ = doing(mut p, .Setting(.StopAfter))
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Two" && !p.stop_after
+}
+
+test "the selection and what plays can follow each other" {
+    let p = with_habit(Habits { cursor_follows: true, follows_cursor: true })
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Two" && (if p.first_selected() is .Some(t) { t.title == "Two" } else { false })
+    // One is picked, and comes next before what's in the queue.
+    assert doing(mut p, .Select { at: 0, toggle: false, extend: false }) == "queue /One"
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "One"
+    // It only does so once.
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Two"
+    // Picking what's playing changes nothing.
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Ten"
+}
+
+test "playback can end with the queue" {
+    let p = with_habit(Habits { ends_with_queue: true })
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    let _ = doing(mut p, .Enqueue)
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "Ten" && p.upcoming is .None
+}
+
+test "playback can stop with its playlist" {
+    for stops in [false, true] {
+        let p = with_habit(Habits { stop_if_deleted: stops })
+        let id = add_list(mut p, "Mine", [song("New", "C", "1")])
+        open_tab(mut p, .List { id })
+        let _ = doing(mut p, .PlayAt(0))
+        assert playing_title(p) == "New"
+        let done = doing(mut p, .DeletePlaylist)
+        assert (p.playing is .None) == stops && done.contains("stop") == stops
+    }
+}

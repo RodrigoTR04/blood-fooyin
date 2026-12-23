@@ -14,7 +14,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out |
 | Archives (`core/archive.blood`, `audio/archive.blood`) | Music in zip, rar, tar, gz and 7z files is in the library, opens and plays without gaps, with the pictures next to it in there. As in the C++ version, nothing in an archive can be changed |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. New ones are made for converted files that have several tracks (`core/cue_write.blood`). Whether the sheet or the files go first, where changes are saved and which fields belong to the album can be chosen (`app/folders.blood`) |
-| Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, headers with covers for albums (`app/albums.blood`), searches, transport, play modes, seek bar and volume. The volume, modes, tab and size are remembered (`app/session.blood`). So is what's playing, if that's turned on. A page for settings (`app/settings.blood`) has what can be on or off |
+| Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, headers with covers for albums (`app/albums.blood`), searches, transport, play modes, seek bar and volume. The volume, modes, tab and size are remembered (`app/session.blood`). So is what's playing, if that's turned on. A page for settings (`app/settings.blood`) has what can be on or off, and one for playback (`app/habits.blood`) how playing goes on |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. They can be locked |
 | Autoplaylists (`core/playlist/auto.blood`, `core/playlist/rules.blood`, `app/auto.blood`) | Playlists that fill themselves from a search and keep up with the library, with the C++ version's presets. Rules can be added by choosing them, joined another way and taken out, and searches saved as presets. A long search is shown below its field with each rule on a line of its own (`core/playlist/layout.blood`), laid out as the C++ version does it |
@@ -62,6 +62,8 @@ interface" below for why.
 
 ## Differences from the C++ version
 
+- Going online through a proxy isn't possible, since Blood's web client has no way to.
+- When the queue is what plays, selecting a track doesn't make it come next.
 - An open quote after `<` in a function's arguments, as in `$if(<"x`, is a parse error. The C++ parser never returns.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.

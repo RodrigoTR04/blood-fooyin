@@ -1,0 +1,73 @@
+/// The finer points of how playing goes on, and how far seeking goes.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub struct Habits {
+    /// Whether stopping after a track only counts once.
+    pub stop_once: bool = false
+    /// Whether the track that starts playing is selected, and whether the one that's selected plays next.
+    pub cursor_follows: bool = false
+    pub follows_cursor: bool = false
+    /// Whether playback stops when its playlist is deleted, or when the queue has run out.
+    pub stop_if_deleted: bool = false
+    pub ends_with_queue: bool = false
+    /// Whether the queue starts out empty.
+    pub empty_queue: bool = false
+    /// Whether each listen is kept, and not only how many there were.
+    pub history: bool = true
+    /// How far seeking with the keys goes, in seconds.
+    pub step: u64 = 4
+    pub far_step: u64 = 30
+}
+
+priv const NEAR_STEPS: [u64; 10] = [1, 2, 3, 4, 5, 8, 10, 15, 20, 30]
+priv const FAR_STEPS: [u64; 9] = [10, 15, 20, 30, 45, 60, 120, 300, 600]
+
+/// The settings on one line, and back.
+pub fn Habits.text(h: Habits) -> str {
+    let bits = std.text.join([if on { "1" } else { "0" } for on in [h.stop_once, h.cursor_follows, h.follows_cursor, h.stop_if_deleted, h.ends_with_queue, h.empty_queue, h.history]], " ")
+    "$bits ${h.step} ${h.far_step}"
+}
+
+pub fn read_habits(text: str) -> Habits {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() != 9 { return Habits {} }
+    Habits { stop_once: n[0] == 1, cursor_follows: n[1] == 1, follows_cursor: n[2] == 1, stop_if_deleted: n[3] == 1, ends_with_queue: n[4] == 1, empty_queue: n[5] == 1, history: n[6] == 1, step: std.num.clamp(n[7], 1, 600), far_step: std.num.clamp(n[8], 1, 3600) }
+}
+
+priv fn with_habits(h: Habits) -> Msg { Msg.Setting(.Habits(h)) }
+
+/// The ones that are on or off.
+priv fn habit_choices(p: Player) -> Vec<Choice> {
+    let h = p.habits
+    [
+        Choice { key: "stop-after", title: "Stop after each track", about: "Playback waits at the end of a track. Play goes on with the next one.", on: p.stop_after, msg: .Setting(.StopAfter) }
+        Choice { key: "queue", title: "Play from the queue", about: "Playing something puts its whole list in the queue, where tracks stay after they've played. Otherwise the queue only comes in between.", on: p.queue.keeps, msg: .Setting(.UseQueue) }
+        Choice { key: "rewind", title: "Previous starts a track again", about: "Once more than five seconds of it have played.", on: p.rewind, msg: .Setting(.Rewind) }
+        Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
+        Choice { key: "resume-paused", title: "But wait until I press play", about: if p.resume { "The track is there, and paused, even if it was playing." } else { "Only if it goes on from where you left off." }, on: p.resume_paused, msg: .Setting(.ResumePaused) }
+        Choice { key: "stop-once", title: "Stop after a track only once", about: "Stopping after a track turns itself off when it has, or when you go to another track.", on: h.stop_once, msg: with_habits(Habits { stop_once: !h.stop_once, ..h }) }
+        Choice { key: "cursor-follows", title: "Select each track that starts", about: "If its playlist is the one you see, which also scrolls there.", on: h.cursor_follows, msg: with_habits(Habits { cursor_follows: !h.cursor_follows, ..h }) }
+        Choice { key: "follows-cursor", title: "Play what's selected next", about: "Selecting a track while another plays has it come next, before the queue. Not while the queue is what plays.", on: h.follows_cursor, msg: with_habits(Habits { follows_cursor: !h.follows_cursor, ..h }) }
+        Choice { key: "stop-deleted", title: "Stop when the playlist that plays is deleted", about: "Otherwise the track plays on, and the library comes after it.", on: h.stop_if_deleted, msg: with_habits(Habits { stop_if_deleted: !h.stop_if_deleted, ..h }) }
+        Choice { key: "ends-with-queue", title: "Stop when the queue has run out", about: "Otherwise the playlist goes on where it was.", on: h.ends_with_queue, msg: with_habits(Habits { ends_with_queue: !h.ends_with_queue, ..h }) }
+        Choice { key: "empty-queue", title: "Start with an empty queue", about: "What's in the queue when the player closes isn't there the next time.", on: h.empty_queue, msg: with_habits(Habits { empty_queue: !h.empty_queue, ..h }) }
+        Choice { key: "history", title: "Keep a history of what you play", about: "For the statistics. Without it, only how many times each track has played is counted. What's there already stays.", on: h.history, msg: with_habits(Habits { history: !h.history, ..h }) }
+    ]
+}
+
+/// The page about playing.
+pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    v.row("playback-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", "Playback", strong)
+        v.space()
+        button(mut v, p.look, "close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Setting(.ClosePlayback))
+    }
+    v.scroll("playback", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        let h = p.habits
+        draw_steps(mut v, p.look, "step", "Seeking a little with the keys goes", "${h.step} s", with_habits(Habits { step: next_to(NEAR_STEPS, h.step, false), ..h }), with_habits(Habits { step: next_to(NEAR_STEPS, h.step, true), ..h }))
+        draw_steps(mut v, p.look, "far-step", "Seeking far with them goes", "${h.far_step} s", with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, false), ..h }), with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, true), ..h }))
+        for c in habit_choices(p) { draw_choice(p, mut v, c, width) }
+    }
+}

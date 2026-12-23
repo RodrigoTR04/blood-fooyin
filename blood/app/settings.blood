@@ -4,11 +4,14 @@ namespace fooyin
 pub enum SettingMsg {
     Open
     Close
+    OpenPlayback
+    ClosePlayback
     StopAfter
     UseQueue
     Rewind
     Resume
     ResumePaused
+    Habits(Habits)
     StayAwake
     AlwaysAwake
     ScreenOn
@@ -98,6 +101,11 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
             p.settings_open = true
         }
         .Close => { p.settings_open = false }
+        .OpenPlayback => {
+            close_pages(mut p)
+            p.playback_open = true
+        }
+        .ClosePlayback => { p.playback_open = false }
         .StopAfter => {
             p.stop_after = !p.stop_after
             prepare_next(mut p, mut out)
@@ -106,6 +114,11 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
         .Rewind => { p.rewind = !p.rewind }
         .Resume => { p.resume = !p.resume }
         .ResumePaused => { p.resume_paused = !p.resume_paused }
+        .Habits(h) => {
+            if !h.follows_cursor { p.wished = .None }
+            p.habits = h
+            prepare_next(mut p, mut out)
+        }
         .StayAwake => { p.stay_awake = !p.stay_awake }
         .AlwaysAwake => { p.always_awake = !p.always_awake }
         .ScreenOn => { p.screen_on = !p.screen_on }
@@ -130,11 +143,6 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
 
 priv fn choices(p: Player) -> Vec<Choice> {
     [
-        Choice { key: "stop-after", title: "Stop after each track", about: "Playback waits at the end of a track. Play goes on with the next one.", on: p.stop_after, msg: .Setting(.StopAfter) }
-        Choice { key: "queue", title: "Play from the queue", about: "Playing something puts its whole list in the queue, where tracks stay after they've played. Otherwise the queue only comes in between.", on: p.queue.keeps, msg: .Setting(.UseQueue) }
-        Choice { key: "rewind", title: "Previous starts a track again", about: "Once more than five seconds of it have played.", on: p.rewind, msg: .Setting(.Rewind) }
-        Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
-        Choice { key: "resume-paused", title: "But wait until I press play", about: if p.resume { "The track is there, and paused, even if it was playing." } else { "Only if it goes on from where you left off." }, on: p.resume_paused, msg: .Setting(.ResumePaused) }
         Choice { key: "awake", title: "Keep the computer awake", about: "It doesn't go to sleep by itself while music plays.", on: p.stay_awake, msg: .Setting(.StayAwake) }
         Choice { key: "always-awake", title: "Keep it awake without music too", about: if p.stay_awake { "For as long as the player is open." } else { "Only if the computer is kept awake." }, on: p.always_awake, msg: .Setting(.AlwaysAwake) }
         Choice { key: "screen", title: "Keep the screen on too", about: if p.stay_awake { "Such as for reading along with lyrics." } else { "Only if the computer is kept awake." }, on: p.screen_on, msg: .Setting(.ScreenOn) }
@@ -155,6 +163,20 @@ priv fn choices(p: Player) -> Vec<Choice> {
     ]
 }
 
+/// One of the choices, with a switch in front.
+priv fn draw_choice(p: Player, mut v: ui.View<Msg>, c: Choice, width: f32) {
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
+        let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }
+        button(mut v, p.look, "switch", if c.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, c.msg.clone())
+        v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
+            v.text_box("title", c.title, .Fill, .Fixed { pt: 18.0 }, plain)
+            v.text_box("more", c.about, .Fill, .Fixed { pt: 18.0 }, muted)
+        }
+    }
+}
+
 pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let theme = p.look.colours.clone()
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
@@ -167,6 +189,7 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     }
     v.scroll("settings", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         v.row("more-pages", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
+            button(mut v, p.look, "open-playback", "Playback", ui.kit.ButtonStyle { size: .Sm }, .Setting(.OpenPlayback))
             button(mut v, p.look, "open-scrobble", "Scrobbling", ui.kit.ButtonStyle { size: .Sm }, .Scrobble(.Open))
             button(mut v, p.look, "open-keys", "Keyboard shortcuts", ui.kit.ButtonStyle { size: .Sm }, .Keys(.Open))
             button(mut v, p.look, "open-folders", "Library folders", ui.kit.ButtonStyle { size: .Sm }, .Folders(.Open))
@@ -252,14 +275,7 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         draw_choices(mut v, p.look, "visual", visual_names(), kind) { i => Msg.Setting(.Visual(i)) }
         if p.visual.kind != .Off { draw_choices(mut v, p.look, "tall", ["Low", "Higher", "Highest"], .Some(p.visual.tall)) { i => Msg.Setting(.Tall(i)) } }
         for c in choices(p) {
-            v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
-                let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }
-                button(mut v, p.look, "switch", if c.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, c.msg.clone())
-                v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
-                    v.text_box("title", c.title, .Fill, .Fixed { pt: 18.0 }, plain)
-                    v.text_box("more", c.about, .Fill, .Fixed { pt: 18.0 }, muted)
-                }
-            }
+            draw_choice(p, mut v, c, width)
             if c.key == "plays" {
                 draw_tag_style(p, mut v)
                 draw_rating_read(p, mut v, width, field)

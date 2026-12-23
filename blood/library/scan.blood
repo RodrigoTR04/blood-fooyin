@@ -61,7 +61,8 @@ pub enum Job {
     SaveLyrics { track: fycore.Track, text: str, replace: bool }
     /// Remembers that a track was played.
     /// It had been played `before` times, as far as was known.
-    Played { listen: fycore.history.Listen, before: u64 = 0 }
+    /// If it's `uncounted`, it isn't in the history, only in the number of plays.
+    Played { listen: fycore.history.Listen, before: u64 = 0, uncounted: bool = false }
     /// Rates tracks, given by their hash, from 0 to 1. A 0 takes the rating away.
     Rate { hashes: Vec<str>, rating: f64 }
     Love { hashes: Vec<str>, loved: bool }
@@ -802,7 +803,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
             .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
             .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
-            .Played { listen, before } => play(mut store, mut x, listen, before)?
+            .Played { listen, before, uncounted } => play(mut store, mut x, listen, before, uncounted)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
             .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?

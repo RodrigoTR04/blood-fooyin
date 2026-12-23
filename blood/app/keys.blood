@@ -53,10 +53,10 @@ priv const ACTIONS: [(str, str, str, bool); 40] = [
     ("stop", "Stop", "", false)
     ("next", "Next track", "", false)
     ("previous", "Previous track", "", false)
-    ("forward", "Go 4 seconds forward", "Alt+Right", false)
-    ("back", "Go 4 seconds back", "Alt+Left", false)
-    ("far-forward", "Go 30 seconds forward", "Alt+Shift+Right", false)
-    ("far-back", "Go 30 seconds back", "Alt+Shift+Left", false)
+    ("forward", "Go a little forward", "Alt+Right", false)
+    ("back", "Go a little back", "Alt+Left", false)
+    ("far-forward", "Go far forward", "Alt+Shift+Right", false)
+    ("far-back", "Go far back", "Alt+Shift+Left", false)
     ("louder", "Louder", "", false)
     ("quieter", "Quieter", "", false)
     ("mute", "Mute", "", false)
@@ -92,9 +92,6 @@ priv const ACTIONS: [(str, str, str, bool); 40] = [
     ("rate-5", "Five stars", "Ctrl+5", true)
 ]
 
-/// How far the seeking ones go, in milliseconds.
-priv const STEP: i64 = 4000
-priv const FAR_STEP: i64 = 30_000
 
 priv fn usual_keys() -> Vec<str> { [a.2.clone() for a in ACTIONS] }
 
@@ -201,7 +198,7 @@ pub fn Player.do_named(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, 
 
 /// Whether the keys for a list make sense now.
 pub fn Player.on_list(p: Player) -> bool {
-    p.editor is .None && !p.folders_open && !p.gain_open && !p.songs_open && !p.visual.page_open && !p.visual.gram_open && !p.visual.meters_open && !p.auto_page.open && !p.settings_open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
+    p.editor is .None && !p.folders_open && !p.gain_open && !p.songs_open && !p.visual.page_open && !p.visual.gram_open && !p.visual.meters_open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
 }
 
 /// What an action does.
@@ -308,10 +305,10 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
         .Run(n) => {
             let name = ACTIONS[n].0
             match name {
-                "forward" => seek_by(mut p, STEP)
-                "back" => seek_by(mut p, -STEP)
-                "far-forward" => seek_by(mut p, FAR_STEP)
-                "far-back" => seek_by(mut p, -FAR_STEP)
+                "forward" => seek_by(mut p, p.habits.step.to_i64() * 1000)
+                "back" => seek_by(mut p, -p.habits.step.to_i64() * 1000)
+                "far-forward" => seek_by(mut p, p.habits.far_step.to_i64() * 1000)
+                "far-back" => seek_by(mut p, -p.habits.far_step.to_i64() * 1000)
                 "louder" => { p.volume = std.num.min(p.volume + 0.05, 1.0) }
                 "quieter" => { p.volume = std.num.max(p.volume - 0.05, 0.0) }
                 "mute" => p.toggle_mute()

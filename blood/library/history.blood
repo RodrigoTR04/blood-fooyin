@@ -293,17 +293,18 @@ priv fn follow(mut store: Store, mut x: Index, c: Change) needs { std.sys.Fs } f
 }
 
 /// Records a play that's just been counted.
-priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen, before: u64) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn play(mut store: Store, mut x: Index, l: fycore.history.Listen, before: u64, uncounted: bool) needs { std.sys.Fs } fails { bsqlite.Error } {
     let k = x.stats.lookup(l.hash) ?? Kept {}
     // Its file can know of more plays than the library does.
     k.play_count = std.num.max(k.play_count, before.to_i64()) + 1
     if k.first_played == 0 { k.first_played = l.at }
     k.last_played = std.num.max(k.last_played, l.at)
     store.begin()?
-    store.add_listen(l)?
+    if !uncounted { store.add_listen(l)? }
     store.save_stats(l.hash, k)?
     store.commit()?
     x.stats.insert(l.hash.clone(), k)
+    if uncounted { return }
     let _ = x.heard.insert(l.hash.clone())
     if move std.mem.take(mut x.listens) is .Some(all) {
         all.push(l.clone())
