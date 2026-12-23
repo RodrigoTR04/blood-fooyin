@@ -14,6 +14,10 @@ pub struct DetailsPage {
     pub open: bool = false
     pub sections: Vec<fycore.Section> = []
     priv forgetting: bool = false
+    /// How many tracks it's about, and what they have in common.
+    pub count: u64 = 0
+    priv skip: Option<fycore.Skip> = .None
+    priv alone: bool = false
     /// What they were last worked out for.
     priv seen: str = ""
     /// The key of the track that its file was looked at for.
@@ -102,6 +106,9 @@ pub fn Player.show_details(mut p: Player) {
     if key == p.details.seen { return }
     p.details.seen = key
     let tracks = p.rated_tracks()
+    p.details.count = tracks.len()
+    p.details.skip = common_skip(tracks)
+    p.details.alone = all_alone(tracks)
     p.details.sections = fycore.details(tracks, [(f.path.clone(), f.name.clone()) for f in p.folders])
     if tracks.len() == 1 {
         p.details.asked = tracks[0].key()
@@ -135,12 +142,11 @@ pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
         button(mut v, p.look, "close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Details(.Close))
     }
     if p.details.sections.is_empty() { v.text("nothing", "Select some tracks first.", muted) }
-    let tracks = p.rated_tracks()
-    if !tracks.is_empty() { v.row("playing", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-        let now = common_skip(tracks)
+    if p.details.count > 0 { v.row("playing", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let now = p.details.skip
         v.text("skip-label", "Comes up by itself", muted)
         for i in 0..3 { button(mut v, p.look, "skip-$i", ["Yes", "Not when shuffling", "No"][i], ui.kit.ButtonStyle { kind: if now == .Some(SKIPS[i]) { .Secondary } else { .Ghost }, size: .Sm }, .Details(.Skip(SKIPS[i]))) }
-        let alone = all_alone(tracks)
+        let alone = p.details.alone
         button(mut v, p.look, "alone", if alone { "Overlaps others: no" } else { "Overlaps others: yes" }, ui.kit.ButtonStyle { kind: if alone { .Primary } else { .Secondary }, size: .Sm }, .Details(.Alone))
         v.space()
         button(mut v, p.look, "forget", if p.details.forgetting { "Really forget them?" } else { "Forget the plays" }, ui.kit.ButtonStyle { kind: if p.details.forgetting { .Danger } else { .Secondary }, size: .Sm }, .Details(.ForgetPlays))

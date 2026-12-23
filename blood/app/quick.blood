@@ -241,10 +241,10 @@ priv fn Player.run_service(mut p: Player, at: u64) needs { std.sys.Clock } {
 
 /// What the tracks are, for the top of the page.
 priv fn quick_about(p: Player) -> str {
-    let tracks = p.rated_tracks()
-    if tracks.is_empty() { return "Select some tracks first" }
-    if tracks.len() == 1 { return tracks[0].display_title() }
-    "${tracks.len()} tracks, such as ${tracks[0].display_title()}"
+    let first = p.first_rated()
+    let .Some(t) = first else { return "Select some tracks first" }
+    if p.selected.len() < 2 { return t.display_title() }
+    "${p.selected.len()} tracks, such as ${t.display_title()}"
 }
 
 pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
@@ -252,7 +252,7 @@ pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
-    let none = p.rated_tracks().is_empty()
+    let none = p.first_rated() is .None
     let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     v.row("quick-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("title", "Quick", strong)
