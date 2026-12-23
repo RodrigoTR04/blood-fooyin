@@ -1,0 +1,64 @@
+namespace fooyin
+
+priv fn with_list(names: Vec<str>) -> Player {
+    let p = with_songs()
+    let id = add_list(mut p, "Mine", [song(n, "A", "1") for n in names])
+    open_tab(mut p, .List { id })
+    p
+}
+
+test "changes to a playlist can be taken back" {
+    let p = with_list(["a", "b", "c", "a"])
+    let _ = doing(mut p, .Arrange(.DropRepeats))
+    assert titles(p) == "a b c"
+    let _ = doing(mut p, .Arrange(.Reverse))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .RemoveSelected)
+    assert titles(p) == "b a"
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert titles(p) == "c b a"
+    let _ = doing(mut p, .Arrange(.Undo))
+    let _ = doing(mut p, .Arrange(.Undo))
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert titles(p) == "a b c a"
+    let _ = doing(mut p, .Arrange(.Redo))
+    let _ = doing(mut p, .Arrange(.Redo))
+    assert titles(p) == "c b a"
+    // It comes back to the list it was in, also from elsewhere.
+    let _ = doing(mut p, .Show(.Queue))
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert titles(p) == "a b c" && p.has_playlist()
+    // The library stays as it is.
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Arrange(.Clear))
+    assert titles(p) == "One Two Ten"
+}
+
+test "tracks are copied, cut and pasted between lists" {
+    let p = with_list(["a", "b", "c"])
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Arrange(.Cut))
+    assert titles(p) == "a c"
+    let _ = doing(mut p, .Arrange(.Paste))
+    let _ = doing(mut p, .Arrange(.Script("%title%")))
+    let _ = doing(mut p, .Arrange(.Sort))
+    assert titles(p) == "a b c"
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    let _ = doing(mut p, .Arrange(.ToNew))
+    assert titles(p) == "Ten" && p.lists.len() == 3
+}
+
+test "tracks and albums can be jumped to" {
+    let p = with_list(["a", "b", "c"])
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    assert doing(mut p, .Arrange(.PlayNext)) == "queue /c"
+    let _ = doing(mut p, .Next)
+    assert playing_title(p) == "c"
+    let _ = doing(mut p, .Show(.Queue))
+    let _ = doing(mut p, .Arrange(.Jump(.AnyTrack)))
+    assert playing_title(p) == "b" || playing_title(p) == "c" || playing_title(p) == "a"
+    let _ = doing(mut p, .Arrange(.ShowPlaying))
+    assert titles(p) == "a b c" && (if p.first_selected() is .Some(t) { t.title == playing_title(p) } else { false })
+}

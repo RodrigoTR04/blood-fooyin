@@ -1,0 +1,89 @@
+/// Changing the order of a playlist, all of it or only some places.
+namespace fycore.playlist
+
+/// The places of the entries `ids`, or all of them if there are fewer than two.
+priv fn Playlist.places(p: Playlist, ids: Set<u64>) -> Vec<u64> {
+    let some = [i for i in 0..p.entries.len() if ids.contains(p.entries[i].id)]
+    if some.len() > 1 { some } else { [i for i in 0..p.entries.len()] }
+}
+
+/// Puts what's at the places `from` at the places `to`, one after the other.
+priv fn Playlist.put(mut p: Playlist, to: Vec<u64>, from: Vec<u64>) {
+    let moved = [p.entries[i].clone() for i in from]
+    for n in 0..to.len() { p.entries[to[n]] = moved[n].clone() }
+    p.order.reset()
+}
+
+pub fn Playlist.mix(mut p: Playlist, ids: Set<u64>, mut random: Random) {
+    let to = p.places(ids)
+    let from = to.clone()
+    shuffle(mut from, mut random)
+    p.put(to, from)
+}
+
+pub fn Playlist.reverse(mut p: Playlist, ids: Set<u64>) {
+    let to = p.places(ids)
+    p.put(to, [to[to.len() - 1 - i] for i in 0..to.len()])
+}
+
+/// Orders them by a script, keeping equal ones as they are.
+pub fn Playlist.sort_some(mut p: Playlist, ids: Set<u64>, script: fycore.script.Script, cx: fycore.script.Context) {
+    let to = p.places(ids)
+    let tracks = [p.entries[i].track.clone() for i in to]
+    p.put(to, [to[n] for n in fycore.script.sorted(script, tracks, false, cx)])
+}
+
+/// The entries that have a track again that came before.
+pub fn Playlist.repeats(p: Playlist) -> Vec<u64> {
+    let seen: Set<str> = Set.new()
+    [e.id for e in p.entries if !seen.insert(e.track.key())]
+}
+
+/// Goes back to what the playlist had before.
+pub fn Playlist.restore(mut p: Playlist, entries: Vec<Entry>, current: Option<u64>) {
+    p.entries = entries.clone()
+    p.current = current
+    p.order.reset()
+}
+
+/// The first track of the album after the current one's, or before it.
+fn Order.album_next(mut o: Order, tracks: Vec<Entry>, current: Option<u64>, forward: bool, mode: Mode, mut random: Random) -> Option<u64> {
+    if tracks.is_empty() { return .None }
+    let shuffled = Mode { shuffle_albums: mode.shuffle_albums, repeat_playlist: mode.repeat_playlist }
+    prepare(mut o, tracks, current, shuffled, mut random)
+    let albums = if mode.shuffle_albums { o.shuffled_albums.clone() } else { albums_of(tracks, o.grouping) }
+    let .Some(now) = current else { return .Some(albums[0][0]) }
+    let at = album_of(albums, now) ?? 0
+    .Some(albums[step(at, albums.len(), forward, mode.repeat_playlist)?][0])
+}
+
+/// The first track of another album, or another track.
+fn Order.any(o: Order, tracks: Vec<Entry>, current: Option<u64>, album: bool, mut random: Random) -> Option<u64> {
+    if !album {
+        let others = [i for i in 0..tracks.len() if current != .Some(i)]
+        return if others.is_empty() { .None } else { .Some(others[random.below(others.len())]) }
+    }
+    let albums = albums_of(tracks, o.grouping)
+    let now = if current is .Some(track) { album_of(albums, track) } else { Option<u64>.None }
+    let others = [i for i in 0..albums.len() if now != .Some(i)]
+    if others.is_empty() { .None } else { .Some(albums[others[random.below(others.len())]][0]) }
+}
+
+/// Where a jump goes.
+@derive(Copy, Eq)
+pub enum Jump { NextAlbum, PreviousAlbum, AnyAlbum, AnyTrack }
+
+priv fn jump_from(mut o: Order, entries: Vec<Entry>, current: Option<u64>, j: Jump, mode: Mode, mut random: Random) -> Option<u64> {
+    let at: Option<u64> = .None
+    for i in 0..entries.len() { if current == .Some(entries[i].id) { at = .Some(i) } }
+    let to = match j {
+        .NextAlbum => o.album_next(entries, at, true, mode, mut random)?
+        .PreviousAlbum => o.album_next(entries, at, false, mode, mut random)?
+        .AnyAlbum => o.any(entries, at, true, mut random)?
+        .AnyTrack => o.any(entries, at, false, mut random)?
+    }
+    .Some(entries[to].id)
+}
+
+pub fn Playlist.jump(mut p: Playlist, j: Jump, mode: Mode, mut random: Random) -> Option<u64> { jump_from(mut p.order, p.entries, p.current, j, mode, mut random) }
+pub fn Queue.jump(mut q: Queue, j: Jump, mode: Mode, mut random: Random) -> Option<u64> { jump_from(mut q.order, q.items, q.current, j, mode, mut random) }

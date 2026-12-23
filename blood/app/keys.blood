@@ -48,7 +48,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-priv const ACTIONS: [(str, str, str, bool); 42] = [
+priv const ACTIONS: [(str, str, str, bool); 57] = [
     ("play", "Play or pause", "Ctrl+P", false)
     ("stop", "Stop", "", false)
     ("next", "Next track", "", false)
@@ -80,6 +80,22 @@ priv const ACTIONS: [(str, str, str, bool); 42] = [
     // Ctrl+A alone would be taken away from the search field.
     ("select-all", "Select everything", "Ctrl+Shift+A", true)
     ("enqueue", "Add to the queue", "Ctrl+E", true)
+    // Ctrl with Z, C, X or V is for text.
+    ("undo", "Take back a change to a playlist", "Ctrl+Alt+Z", true)
+    ("redo", "Make it again", "Ctrl+Alt+Y", true)
+    ("mix", "Mix the list", "", true)
+    ("reverse", "Reverse the list", "", true)
+    ("repeats", "Take out what's in the list twice", "", true)
+    ("copy", "Copy the selected tracks", "Ctrl+Alt+C", true)
+    ("cut", "Cut them", "Ctrl+Alt+X", true)
+    ("paste", "Paste them in the list", "Ctrl+Alt+V", true)
+    ("to-new", "Put them in a new playlist", "Ctrl+Alt+N", true)
+    ("play-next", "Play them next", "Ctrl+Shift+E", true)
+    ("showing", "Show what's playing", "Ctrl+J", false)
+    ("album-before", "Play the album before", "", false)
+    ("album-after", "Play the next album", "", false)
+    ("any-album", "Play any album", "", false)
+    ("any-track", "Play any track", "", false)
     ("details", "Details of the selected tracks", "Ctrl+I", true)
     ("quick", "Quick tags and pages", "", true)
     ("remove", "Remove from the playlist", "Ctrl+Delete", true)
@@ -200,7 +216,7 @@ pub fn Player.do_named(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, 
 
 /// Whether the keys for a list make sense now.
 pub fn Player.on_list(p: Player) -> bool {
-    p.editor is .None && !p.folders_open && !p.gain_open && !p.songs_open && !p.visual.page_open && !p.visual.gram_open && !p.visual.meters_open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
+    p.editor is .None && !p.folders_open && !p.gain_open && !p.songs_open && !p.visual.page_open && !p.visual.gram_open && !p.visual.meters_open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
 }
 
 /// What an action does.
@@ -226,6 +242,21 @@ priv fn message_of(name: str) -> Option<Msg> {
         "settings" => .Setting(.Open)
         "new-playlist" => .NewPlaylist
         "enqueue" => .Enqueue
+        "undo" => .Arrange(.Undo)
+        "redo" => .Arrange(.Redo)
+        "mix" => .Arrange(.Mix)
+        "reverse" => .Arrange(.Reverse)
+        "repeats" => .Arrange(.DropRepeats)
+        "copy" => .Arrange(.Copy)
+        "cut" => .Arrange(.Cut)
+        "paste" => .Arrange(.Paste)
+        "to-new" => .Arrange(.ToNew)
+        "play-next" => .Arrange(.PlayNext)
+        "showing" => .Arrange(.ShowPlaying)
+        "album-before" => .Arrange(.Jump(.PreviousAlbum))
+        "album-after" => .Arrange(.Jump(.NextAlbum))
+        "any-album" => .Arrange(.Jump(.AnyAlbum))
+        "any-track" => .Arrange(.Jump(.AnyTrack))
         "details" => .Details(.Open)
         "quick" => .Quick(.Open)
         "remove" => .RemoveSelected

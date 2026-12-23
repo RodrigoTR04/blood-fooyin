@@ -103,6 +103,8 @@ pub enum Msg {
     Quick(QuickMsg)
     Details(DetailsMsg)
     Records(RecordsMsg)
+    /// Something about the list that's shown.
+    Arrange(ListEdit)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -363,6 +365,7 @@ pub struct Player {
     pub quick: Quick = Quick {}
     pub details: DetailsPage = DetailsPage {}
     pub records: RecordsPage = RecordsPage {}
+    pub arrange: ArrangePage = ArrangePage {}
     /// Goes up each time plays or ratings change.
     pub stats_turn: u64 = 0
     pub mirroring: Mirroring = Mirroring {}
@@ -1057,6 +1060,7 @@ priv fn sort_by(mut p: Player, column: u64) {
     p.sorted_by = .Some(column)
     let cx = p.context()
     if tab_list(p) is .Some(at) {
+        p.remember_list(at)
         p.lists[at].sort(columns[column].script, p.descending, cx)
         if p.lists[at].id != LIBRARY { p.unsaved = true }
     } else if p.tab is .Radio {
@@ -1180,6 +1184,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
                     if p.list_at(id) is .Some(at) {
                         let new = p.new_ones(at, opened)
+                        p.remember_list(at)
                         p.lists[at].append(new)
                     }
                     open_tab(mut p, .List { id })
@@ -1482,6 +1487,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
         .Texts(m) => p.update_texts(m)
+        .Arrange(m) => p.update_arrange(m, mut out)
         .Records(m) => p.update_records(m, mut jobs)
         .Details(m) => p.update_details(m)
         .Quick(m) => p.update_quick(m, mut jobs)
@@ -1510,6 +1516,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.texts.open = false
             p.quick.open = false
             p.details.open = false
+            p.arrange.open = false
             p.gain_open = false
             p.songs_open = false
             p.visual.page_open = false
@@ -1532,6 +1539,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.texts.open = false
             p.quick.open = false
             p.details.open = false
+            p.arrange.open = false
             p.auto_page.open = false
             if move p.update_gain(m, mut jobs) is .Some(r) { p.to_measure = .Some(move r) }
         }
@@ -1665,6 +1673,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .AddTo(id) => {
             let tracks = selected_tracks(p)
             if p.list_at(id) is .Some(at) && !p.is_fixed(id) {
+                p.remember_list(at)
                 p.lists[at].append(tracks)
                 p.message = "Added ${tracks.len()} to ${p.lists[at].name}"
                 edited(mut p, mut out)
@@ -1677,7 +1686,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .RemoveSelected => {
             let ids: Vec<u64> = [id for id in p.selected.items_view()]
             if tab_list(p) is .Some(at) {
-                if p.can_edit() { p.lists[at].remove(ids) }
+                if p.can_edit() {
+                    p.remember_list(at)
+                    p.lists[at].remove(ids)
+                }
             } else if p.tab is .Queue {
                 p.queue.remove(ids)
             }
@@ -1686,7 +1698,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .ShiftSelected { down } => {
             let ids: Vec<u64> = [id for id in p.selected.items_view()]
             if tab_list(p) is .Some(at) {
-                if p.can_move() { p.lists[at].shift(ids, down) }
+                if p.can_move() {
+                    p.remember_list(at)
+                    p.lists[at].shift(ids, down)
+                }
             } else if p.tab is .Queue {
                 p.queue.shift(ids, down)
             }
