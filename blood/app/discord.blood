@@ -1,0 +1,28 @@
+/// What's shown on Discord.
+namespace fooyin
+
+/// What to tell Discord, if it's anything new.
+pub fn Player.presence(mut p: Player, now_ms: i64) -> Option<fydesktop.Presence> {
+    let about = ""
+    if p.playing is .Some(play) { about = "${play.serial} ${p.state} ${p.jumps} ${p.duration_ms()} ${play.track.display_title()} ${play.track.artist()} ${play.track.album}" }
+    let key = if p.discord { "on $about" } else { "off" }
+    if key == p.told_discord { return .None }
+    p.told_discord = key
+    let out = fydesktop.Presence { on: p.discord }
+    if !p.discord { return .Some(out) }
+    if p.playing is .Some(play) {
+        if p.state != fyaudio.STOPPED {
+            out.shown = true
+            out.title = play.track.display_title()
+            out.artist = play.track.artist()
+            out.album = play.track.album.clone()
+            out.paused = p.state == fyaudio.PAUSED
+            if !out.paused {
+                let start = now_ms - p.position_ms.to_i64()
+                out.start = start / 1000
+                if p.duration_ms() > 0 { out.end = (start + p.duration_ms().to_i64()) / 1000 }
+            }
+        }
+    }
+    .Some(out)
+}

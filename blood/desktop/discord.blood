@@ -1,0 +1,189 @@
+/// Showing what's playing on one's Discord profile, through the Discord program on the same computer.
+namespace fydesktop
+
+pub shareable extern service Socket {
+    fn open(family: i32, kind: i32, protocol: i32) -> i32 = "socket";
+    fn connect(socket: i32, @ptr address: [u8], size: u32) -> i32 = "connect";
+    fn send(socket: i32, @ptr data: [u8], count: u64, flags: i32) -> i64 = "send";
+    fn receive(socket: i32, @ptr mut data: [u8], count: u64, flags: i32) -> i64 = "recv";
+    fn wait(mut what: Waiting, count: u64, wait_ms: i32) -> i32 = "poll";
+    fn shut(socket: i32) -> i32 = "close";
+}
+
+@repr(C) @derive(Copy)
+pub struct Waiting { pub socket: i32, pub wanted: i16, pub happened: i16 }
+
+priv const LOCAL: i32 = 1
+/// A stream that other programs don't inherit.
+priv const STREAM: i32 = 1 | 0x80000
+/// Doesn't end the program if the other side is gone.
+priv const NO_SIGNAL: i32 = 0x4000
+priv const CAN_READ: i16 = 1
+
+/// The number that Discord knows the player by.
+priv const CLIENT: str = "1252972125623685140"
+priv const HELLO: u32 = 0
+priv const FRAME: u32 = 1
+priv const MOST_PIPES: u64 = 10
+/// How long an answer can take, how long to wait before looking for Discord again, and how often to look up meanwhile. In milliseconds.
+priv const ANSWER_MS: i64 = 5000
+priv const AGAIN_MS: i64 = 15_000
+priv const SLICE_MS: i32 = 200
+
+pub struct Presence {
+    /// Without it, Discord isn't told anything, and isn't connected to.
+    pub on: bool = false
+    /// Whether there's anything to show.
+    pub shown: bool = false
+    pub title: str = ""
+    pub artist: str = ""
+    pub album: str = ""
+    pub paused: bool = false
+    /// Seconds since the epoch, or 0.
+    pub start: i64 = 0
+    pub end: i64 = 0
+}
+
+/// Discord refuses names of a single character.
+priv fn long_enough(text: str) -> str { if text.len() < 2 { "$text  " } else { text.clone() } }
+
+/// What Discord is sent. `number` is this program's, and `turn` tells answers apart.
+pub fn presence_text(p: Presence, number: i32, turn: u64) -> str {
+    let activity = "null"
+    if p.shown {
+        let q = [std.json.encode(x) for x in [long_enough(p.artist), long_enough(p.title), long_enough(p.album)]]
+        let times: Vec<str> = []
+        if p.start > 0 { times.push("\"start\":${p.start}") }
+        if p.end > 0 { times.push("\"end\":${p.end}") }
+        activity = "{\"type\":2,\"instance\":false,\"state\":${q[0]},\"details\":${q[1]},\"timestamps\":{${std.text.join(times, ",")}},\"assets\":{\"large_text\":${q[2]},\"small_image\":\"${if p.paused { "pause" } else { "play" }}\",\"small_text\":\"${if p.paused { "Paused" } else { "Playing" }}\"}}"
+    }
+    "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":$number,\"activity\":$activity},\"nonce\":\"$number-$turn\"}"
+}
+
+/// A message with its kind and length before it.
+fn framed(kind: u32, text: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for n in [kind, text.len().to_u32()] { for i in 0u32..4u32 { out.push((n >> (i * 8) & 0xff).to_u8()) } }
+    for b in std.bytes.of_str(text) { out.push(b) }
+    out
+}
+
+/// Where Discord may be listening, whether it's installed as usual, by Flatpak or by Snap. `places` are the folders for
+/// temporary things, and the first is the user's own.
+fn discord_places(places: Vec<str>) -> Vec<str> needs { std.sys.Fs } {
+    let dirs: Vec<str> = []
+    for dir in places { if !dir.is_empty() && !dirs.contains(dir) { dirs.push(dir.clone()) } }
+    if !dirs.contains("/tmp") { dirs.push("/tmp") }
+    let more: Vec<str> = []
+    for dir in dirs { for inner in ["app/com.discordapp.Discord", "snap.discord"] { more.push("$dir/$inner") } }
+    if !places.is_empty() && !places[0].is_empty() {
+        if (try std.sys.Fs.list("${places[0]}/.flatpak")).ok() is .Some(apps) { for a in apps { more.push("${places[0]}/.flatpak/${a.name}/xdg-run") } }
+    }
+    for dir in more { dirs.push(dir.clone()) }
+    let out: Vec<str> = []
+    for dir in dirs {
+        let Some(entries) = (try std.sys.Fs.list(dir)).ok() else { continue }
+        for n in 0..MOST_PIPES { for e in entries { if e.name == "discord-ipc-$n" { out.push("$dir/${e.name}") } } }
+    }
+    out
+}
+
+/// A connection, or none if it's -1.
+priv struct Line {
+    socket: i32 = -1
+    /// What came in that isn't a whole message yet.
+    left: Vec<u8> = []
+}
+
+priv fn Line.hang_up(mut l: Line) needs { Socket } {
+    if l.socket >= 0 { let _ = Socket.shut(l.socket) }
+    l.socket = -1
+    l.left = []
+}
+
+priv fn Line.say(l: Line, kind: u32, text: str) -> bool needs { Socket } {
+    let bytes = framed(kind, text)
+    let done: u64 = 0
+    while done < bytes.len() {
+        let n = Socket.send(l.socket, bytes.view_of()[done..bytes.len()], bytes.len() - done, NO_SIGNAL)
+        if n <= 0 { return false }
+        done += n.to_u64()
+    }
+    true
+}
+
+/// Waits for a message, unless `states` closes.
+priv fn Line.hear(mut l: Line, states: std.sync.Channel<Presence>) -> Option<str> needs { Socket, std.sys.Clock } {
+    let until = fycore.date.now_ms() + ANSWER_MS
+    while fycore.date.now_ms() < until && !states.is_closed() {
+        if l.left.len() >= 8 {
+            let size = l.left[4].to_u64() | l.left[5].to_u64() << 8 | l.left[6].to_u64() << 16 | l.left[7].to_u64() << 24
+            if size > 1_000_000 { return .None }
+            if l.left.len() >= 8 + size {
+                let text = std.text.from_utf8_lossy(l.left.view_of()[8..8 + size])
+                l.left = [l.left[i] for i in 8 + size..l.left.len()]
+                return .Some(text)
+            }
+        }
+        let w = Waiting { socket: l.socket, wanted: CAN_READ, happened: 0 }
+        if Socket.wait(mut w, 1, SLICE_MS) <= 0 { continue }
+        let some: Vec<u8> = [0u8 for _ in 0..4096]
+        let n = Socket.receive(l.socket, mut some.items.slice_mut(0, 4096), 4096, 0)
+        if n <= 0 { return .None }
+        for i in 0..n.to_u64() { l.left.push(some[i]) }
+    }
+    .None
+}
+
+priv fn Line.call(mut l: Line, places: Vec<str>, states: std.sync.Channel<Presence>) needs { Socket, std.sys.Clock, std.sys.Fs } {
+    for path in discord_places(places) {
+        let name = std.bytes.of_str(path)
+        // That's all that fits in an address.
+        if name.len() > 107 { continue }
+        l.socket = Socket.open(LOCAL, STREAM, 0)
+        if l.socket < 0 { return }
+        let address: Vec<u8> = [1u8, 0u8]
+        for b in name { address.push(b) }
+        address.push(0)
+        if Socket.connect(l.socket, address.view_of(), address.len().to_u32()) == 0 && l.say(HELLO, "{\"v\":1,\"client_id\":\"$CLIENT\"}") {
+            if l.hear(states) is .Some(answer) { if answer.contains("\"READY\"") { return } }
+        }
+        l.hang_up()
+    }
+}
+
+/// Tells Discord about each of `states` until that closes. It takes its time, so it's on a thread of its own.
+pub fn run_discord(states: std.sync.Channel<Presence>, number: i32, places: Vec<str>) needs { Socket, std.sys.Clock, std.sys.Fs } {
+    let l = Line {}
+    let now = Presence {}
+    let told = true
+    let tried: i64 = 0
+    let turn: u64 = 0
+    while !states.is_closed() {
+        match move states.recv_timeout(500_000_000) {
+            .Ok(p) => {
+                now = move p
+                let more: Vec<Presence> = []
+                if states.drain(mut more) > 0 { now = more[more.len() - 1].clone() }
+                told = false
+            }
+            .Err(_) => {}
+        }
+        if !now.on {
+            // It forgets what it was told by itself then.
+            l.hang_up()
+            continue
+        }
+        if told && l.socket >= 0 { continue }
+        if l.socket < 0 {
+            if !now.shown || fycore.date.now_ms() - tried < AGAIN_MS { continue }
+            tried = fycore.date.now_ms()
+            l.call(places, states)
+            if l.socket < 0 { continue }
+        }
+        turn += 1
+        told = l.say(FRAME, presence_text(now, number, turn)) && !(l.hear(states) is .None)
+        if !told { l.hang_up() }
+    }
+    l.hang_up()
+}

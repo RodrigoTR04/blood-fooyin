@@ -294,6 +294,7 @@ priv fn show(
     stop_checking: Atomic<bool>,
     lookups: std.sync.Channel<fyonline.LookupRequest>,
     looked_up: std.sync.Channel<fyonline.LookupFound>,
+    presences: std.sync.Channel<fydesktop.Presence>,
     cover_asks: std.sync.Channel<CoverAsk>,
     cover_answers: std.sync.Channel<CoverAnswer>,
     waves: std.sync.Channel<fylibrary.WaveRequest>,
@@ -412,6 +413,7 @@ priv fn show(
         shared.position_ms.store(p.position_ms, .Release)
         shared.jumps.store(p.jumps, .Release)
         if move p.news() is .Some(state) { let _ = states.send(move state) }
+        if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
         show_artwork(mut r, mut p, mut kept, requests, covers)
         for job in move std.mem.take(mut p.scrobble.to_do) { let _ = scrobbles.send(move job) }
         let said: Vec<fyonline.ScrobbleFound> = []
@@ -456,6 +458,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         fylibrary.Inotify,
         fyaudio.Ebur,
         fydesktop.Dbus,
+        fydesktop.Socket,
         Waker,
         http.DnsLookup,
         // Radio stations and one's own servers often have no https. The services are only ever asked with it.
@@ -493,6 +496,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let stop_checking = Atomic.new<bool>(false)
         let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
         let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
+        let presences = std.sync.Channel.new<fydesktop.Presence>(0)
         let cover_asks = std.sync.Channel.new<CoverAsk>(0)
         let cover_answers = std.sync.Channel.new<CoverAnswer>(0)
         let looking = Atomic.new<u64>(0)
@@ -504,6 +508,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let orders = std.sync.Channel.new<fydesktop.Ask>(0)
         let window = Atomic.new<u64>(0)
         let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
+        let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
             let found_path: Option<str> = if fycore.playlist.is_remote(arg) { .Some(arg.clone()) } else { (try std.sys.Fs.resolve(arg)).ok() }
@@ -525,8 +530,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
             let stations = fork { find_radio(radio, radio_found, asking) }
             let desktop = fork { fydesktop.run(states, shared, asks, cache) }
+            let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, presences, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -536,6 +542,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             searches.close()
             radio.close()
             states.close()
+            presences.close()
             converting.close()
             checking.close()
             lookups.close()
@@ -554,6 +561,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             checks.join_ok()
             shapes.join_ok()
             desktop.join_ok()
+            discord.join_ok()
             asks.close()
             messenger.join_ok()
             nearby.join_ok()
@@ -580,6 +588,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move checked)
         std.sync.Channel.release(move lookups)
         std.sync.Channel.release(move looked_up)
+        std.sync.Channel.release(move presences)
         std.sync.Channel.release(move cover_asks)
         std.sync.Channel.release(move cover_answers)
         std.sync.Channel.release(move waves)

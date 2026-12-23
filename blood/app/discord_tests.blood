@@ -1,0 +1,20 @@
+namespace fooyin
+
+test "Discord hears about changes only, and only if that's wanted" {
+    let p = with_songs()
+    // It's told once that it's off.
+    assert !(p.presence(1000) is .None) && p.presence(1000) is .None
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    assert p.presence(1000) is .None
+    let _ = doing(mut p, .Setting(.Discord))
+    p.position_ms = 4000
+    let .Some(a) = p.presence(100_000) else { assert false; return }
+    assert a.on && a.shown && a.title == "One" && a.artist == "A" && a.start == 96 && a.end == 106 && !a.paused
+    p.position_ms = 5000
+    assert p.presence(101_000) is .None
+    p.state = fyaudio.PAUSED
+    let .Some(b) = p.presence(102_000) else { assert false; return }
+    assert b.paused && b.start == 0
+    assert read_session(p.session(900.0, 600.0).text()).discord
+}
