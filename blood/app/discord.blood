@@ -5,7 +5,14 @@ namespace fooyin
 pub fn Player.presence(mut p: Player, now_ms: i64) -> Option<fydesktop.Presence> needs { std.sys.Clock } {
     let about = ""
     if p.playing is .Some(play) { about = "${play.serial} ${p.state} ${p.jumps} ${p.sound.effects.speed} ${p.duration_ms()} ${play.track.display_title()} ${play.track.artist()} ${play.track.album}" }
-    let key = if p.discord { "on ${p.telling.text()} $about" } else { "off" }
+    // A picture that comes later is told then.
+    let places: Vec<str> = if p.playing is .Some(play) { if p.discord && p.telling.pictures { fyonline.archive_addresses(play.track) } else { [] } } else { [] }
+    let picture = if places.is_empty() { "" } else { p.discord_pictures.lookup(places[0]) ?? "" }
+    if !places.is_empty() && !p.discord_pictures.contains(places[0]) {
+        p.discord_pictures.insert(places[0].clone(), "")
+        p.scrobble.to_do.push(.Picture { addresses: places })
+    }
+    let key = if p.discord { "on ${p.telling.text()} $picture $about" } else { "off" }
     if key == p.told_discord { return .None }
     p.told_discord = key
     let out = fydesktop.Presence { on: p.discord }
@@ -17,6 +24,7 @@ pub fn Player.presence(mut p: Player, now_ms: i64) -> Option<fydesktop.Presence>
             out.artist = if p.telling.artist == "%artist%" { play.track.artist() } else { script_text(p.telling.artist, play.track) }
             out.album = script_text(p.telling.album, play.track)
             out.icon = p.telling.icon
+            out.picture = picture
             out.paused = p.state == fyaudio.PAUSED
             if !out.paused {
                 let speed = p.sound.effects.speed

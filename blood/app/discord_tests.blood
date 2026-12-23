@@ -39,3 +39,20 @@ test "what Discord and notifications show can be chosen" {
     let s = read_session(p.session(900.0, 600.0).text()).telling
     assert s.text() == p.telling.text() && s.note.stays == 3000 && !s.note.buttons && s.note.art && s.hide_paused && read_telling("junk").icon
 }
+
+test "Discord shows the album's cover once it's found" {
+    let p = with_songs()
+    p.discord = true
+    p.telling.pictures = true
+    for e in mut p.lists[0].entries { e.track.set_tag("MUSICBRAINZ_ALBUMID", ["1B0D1C2E-0000-4000-8000-0123456789AB"]) }
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, on(1))
+    let .Some(a) = told_to_discord(mut p, 1000) else { assert false; return }
+    let front = "https://coverartarchive.org/release/1b0d1c2e-0000-4000-8000-0123456789ab/front-1200"
+    assert a.picture == "" && done(mut p) == "picture $front"
+    // It's only asked for once.
+    assert told_to_discord(mut p, 1000) is .None && done(mut p) == ""
+    p.scrobbler_said([.Picture { addresses: [front.clone()], address: front.clone() }])
+    let .Some(b) = told_to_discord(mut p, 1000) else { assert false; return }
+    assert b.picture == front && read_telling(p.telling.text()).pictures
+}

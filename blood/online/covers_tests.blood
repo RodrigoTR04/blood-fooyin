@@ -40,3 +40,17 @@ test "Discogs is asked for each album" {
         assert find_covers("Queen", "Opera", .Back, ["audiodb"], mut last).1 == ["TheAudioDB"]
     }
 }
+
+test "the archive is asked for the first picture it has" {
+    let t = fycore.Track { path: "/a.flac" }
+    t.set_tag("MUSICBRAINZ_ALBUMID", ["junk"])
+    assert archive_addresses(t).is_empty()
+    t.set_tag("MUSICBRAINZ_RELEASEGROUPID", ["1b0d1c2e-0000-4000-8000-0123456789ab"])
+    let all = archive_addresses(t)
+    assert all.len() == 2 && all[1] == "https://coverartarchive.org/release-group/1b0d1c2e-0000-4000-8000-0123456789ab/front-500"
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Exact { path: "/release-group/1b0d1c2e-0000-4000-8000-0123456789ab/front-1200" }, 404, "")
+        http.ClientStubCtrl.on(.Get, .Exact { path: "/release-group/1b0d1c2e-0000-4000-8000-0123456789ab/front-500" }, 307, "")
+        assert first_picture(all) == .Some(all[1].clone()) && first_picture([all[0].clone()]) == .Some("")
+    }
+}

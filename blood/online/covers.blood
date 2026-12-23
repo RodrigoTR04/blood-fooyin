@@ -177,6 +177,34 @@ pub fn find_covers(artist: str, album: str, kind: CoverKind, sites: Vec<str>, mu
     ([p.clone() for p in out if fits_cover(p, artist, album)], failed)
 }
 
+/// Where the Cover Art Archive would have the front of a track's album, going by the numbers in its tags. Any of them can
+/// be missing there.
+pub fn archive_addresses(t: fycore.Track) -> Vec<str> {
+    let out: Vec<str> = []
+    for kind in [("MUSICBRAINZ_ALBUMID", "release"), ("MUSICBRAINZ_RELEASEGROUPID", "release-group")] {
+        for id in t.extra_tag(kind.0) {
+            let clean = tidy_id(id)
+            if clean.is_empty() || clean == "00000000-0000-0000-0000-000000000000" { continue }
+            for size in ["1200", "500"] { out.push("https://coverartarchive.org/${kind.1}/$clean/front-$size") }
+            break
+        }
+    }
+    out
+}
+
+/// The first of `addresses` where there's a picture. It's empty if there's none, and `.None` if that can't be found out.
+pub fn first_picture(addresses: Vec<str>) -> Option<str> needs { http.Client } {
+    for a in addresses {
+        let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 10_000, total_ms: 12_000, idle_ms: 10_000 }
+        let options = http.RequestOptions { headers: [("User-Agent", AGENT)], timeout: .Some(timeout), max_response_bytes: .Some(MOST_COVER_BYTES) }
+        let Some(reply) = (try http.Client.get(a, options)).ok() else { return .None }
+        // It says where the picture is, if there is one, and that's all there's to know here.
+        if reply.status >= 200 && reply.status < 400 { return .Some(a.clone()) }
+        if reply.status == 429 || reply.status >= 500 { return .None }
+    }
+    .Some("")
+}
+
 /// Where to go on from `from`, if that's somewhere safe.
 priv fn next_hop(from: str, to: str) -> Option<str> {
     if to.starts_with("https://") { return .Some(to.clone()) }

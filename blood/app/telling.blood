@@ -10,6 +10,8 @@ pub struct TellSettings {
     /// Whether Discord shows if it's playing or paused, and nothing at all while it's paused.
     pub icon: bool = true
     pub hide_paused: bool = false
+    /// Whether Discord shows the album's cover from the Cover Art Archive.
+    pub pictures: bool = false
 }
 
 pub enum TellMsg {
@@ -25,6 +27,7 @@ pub enum TellMsg {
     Album(str)
     Icon
     HidePaused
+    Pictures
 }
 
 priv const STAYS: [(str, i64); 5] = [("As usual", -1), ("3 seconds", 3000), ("10 seconds", 10_000), ("30 seconds", 30_000), ("Until it's closed", 0)]
@@ -32,7 +35,7 @@ priv const STAYS: [(str, i64); 5] = [("As usual", -1), ("3 seconds", 3000), ("10
 /// The settings on one line, and back.
 pub fn TellSettings.text(s: TellSettings) -> str {
     let n = s.note
-    let no = "-${if n.art { "" } else { "a" }}${if n.buttons { "" } else { "b" }}${if n.again { "" } else { "g" }}${if s.icon { "" } else { "i" }}${if s.hide_paused { "h" } else { "" }}"
+    let no = "-${if n.art { "" } else { "a" }}${if n.buttons { "" } else { "b" }}${if n.again { "" } else { "g" }}${if s.icon { "" } else { "i" }}${if s.hide_paused { "h" } else { "" }}${if s.pictures { "c" } else { "" }}"
     std.text.join([no, "${n.stays + 1}", n.title.replace("\t", " "), n.body.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
 }
 
@@ -40,7 +43,7 @@ pub fn read_telling(text: str) -> TellSettings {
     let a = text.split("\t")
     if a.len() != 7 { return TellSettings {} }
     let note = fydesktop.NoteStyle { title: a[2].clone(), body: a[3].clone(), art: !a[0].contains("a"), buttons: !a[0].contains("b"), again: !a[0].contains("g"), stays: std.num.min(fycore.leading_number(a[1]), 600_000).to_i64() - 1 }
-    TellSettings { note, title: a[4].clone(), artist: a[5].clone(), album: a[6].clone(), icon: !a[0].contains("i"), hide_paused: a[0].contains("h") }
+    TellSettings { note, title: a[4].clone(), artist: a[5].clone(), album: a[6].clone(), icon: !a[0].contains("i"), hide_paused: a[0].contains("h"), pictures: a[0].contains("c") }
 }
 
 pub fn Player.update_telling(mut p: Player, msg: TellMsg) {
@@ -55,6 +58,7 @@ pub fn Player.update_telling(mut p: Player, msg: TellMsg) {
         .Artist(text) => { p.telling.artist = text.clone() }
         .Album(text) => { p.telling.album = text.clone() }
         .Icon => { p.telling.icon = !p.telling.icon }
+        .Pictures => { p.telling.pictures = !p.telling.pictures }
         .HidePaused => { p.telling.hide_paused = !p.telling.hide_paused }
     }
 }
@@ -76,6 +80,8 @@ pub fn draw_telling(p: Player, mut v: ui.View<Msg>, discord: bool, width: f32, f
         v.row("discord-options", line) { mut v =>
             tell_switch(p, mut v, "discord-icon", "Playing or paused", s.icon, .Icon)
             tell_switch(p, mut v, "discord-hide", "Nothing while paused", s.hide_paused, .HidePaused)
+            tell_switch(p, mut v, "discord-pictures", "Covers", s.pictures, .Pictures)
+            if s.pictures { v.text("discord-pictures-hint", "From the Cover Art Archive, for albums with MusicBrainz numbers.", v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
         }
         return
     }
