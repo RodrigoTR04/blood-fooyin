@@ -425,7 +425,7 @@ pub fn join_files(pieces: Vec<Piece>, out: str, c: fycore.convert.Choice, sound:
     let r = Joined {}
     if pieces.is_empty() { return Joined { problem: "there's nothing to convert" } }
     let shaped = !(sound is .None)
-    let .Some(d) = move Decoder.open_exact(pieces[0].path, pieces[0].part.song, shaped || !(pieces[0].gain is .None)) else { return Joined { problem: "it can't be decoded" } }
+    let .Some(d) = move Decoder.open_exact(pieces[0].path, pieces[0].part, shaped || !(pieces[0].gain is .None)) else { return Joined { problem: "it can't be decoded" } }
     let source = Kind { format: d.kind_out, is_24: d.kind_out == S_32 && d.bits == 24 }
     r.rate = d.rate
     let e = Encoder { at: places(), format_in: d.kind_out, rate_in: d.rate, channels: d.channels }
@@ -447,7 +447,7 @@ pub fn join_files(pieces: Vec<Piece>, out: str, c: fycore.convert.Choice, sound:
         r.starts.push(total)
         if i > 0 {
             d.close()
-            let .Some(next) = move Decoder.open_exact(pieces[i].path, pieces[i].part.song, shaped || !(pieces[i].gain is .None)) else {
+            let .Some(next) = move Decoder.open_exact(pieces[i].path, pieces[i].part, shaped || !(pieces[i].gain is .None)) else {
                 if move shaper is .Some(s) { s.close() }
                 if md5 != 0 { Ffmpeg.free_block(md5) }
                 e.close()

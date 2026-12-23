@@ -489,9 +489,9 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         return 0
     }
     if args[0] == "listen" {
-        // The first seconds of an address as samples, and what it says about itself: ADDRESS SECONDS FILE [SONG [FRAME]].
+        // The first seconds of an address as samples, and what it says about itself: ADDRESS SECONDS FILE [SONG [FRAME [STYLE]]].
         provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
-            let Some(d) = move fyaudio.Decoder.open_from(args[1], if args.len() > 4 { fycore.leading_number(args[4]) } else { 0 }, 0) else {
+            let Some(d) = move fyaudio.Decoder.open_from(args[1], fyaudio.Part { song: if args.len() > 4 { fycore.leading_number(args[4]) } else { 0 }, style: if args.len() > 6 { fycore.songs.read_song_style(args[6]) } else { fycore.songs.SongStyle {} } }, 0) else {
                 std.sys.Stdio.eprintln("can't open it")
                 return 1
             }
@@ -522,8 +522,8 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
     }
     if args[0] == "songs" {
         // What's known about each song in a file.
-        provide { fyaudio.Songs, std.Unsafe } {
-            for t in fyaudio.read_songs(args[1]) {
+        provide { fyaudio.Songs, fyaudio.Libarchive, std.Unsafe } {
+            for t in fyaudio.read_songs(args[1], fycore.songs.read_song_style(if args.len() > 2 { args[2].clone() } else { "" })) {
                 std.sys.Stdio.write_out("${t.key().replace("\u{1f}", "|")}\t${t.title}\t${std.text.join(t.artists, ";")}\t${t.album}\t${t.duration_ms}\t${std.text.join(["${e.name}=${std.text.join(e.values, ";")}" for e in t.extra], ",").replace("\n", "/")}\n")?
             }
         }

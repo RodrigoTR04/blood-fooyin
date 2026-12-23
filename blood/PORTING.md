@@ -41,7 +41,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Fading, speed and other effects (`audio/effects.blood`, `audio/speed.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Pausing, stopping and seeking can fade as well, with one length for in and out. The speed can be changed with or without the pitch, and everything played at one sample rate. So can the pitch. Choosing how it's resampled, and the order and presets of effects aren't ported |
 | File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, putting them in the trash and deleting them for good, and taking files out of archives. Playlists, play counts and the library follow. Settings can be saved as presets |
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. AccurateRip isn't ported |
-| Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's usual settings and exactly the same sound. Files with several songs show each one, except in archives, where only the first is. Changing those settings and playing a song on and on aren't ported |
+| Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Fonts and sizes for each part, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
 | Audio CDs, other operating systems | Not started |
@@ -79,7 +79,7 @@ interface" below for why.
   and `$applink` encodes text that's already encoded once more, so it comes back as it was.
 - Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
 - Pictures of stations are never fetched from the computer's own network, as anyone can enter an address in the station
-  directory. SVG pictures aren't shown. They can be turned off.
+  directory. SVG pictures aren't shown. The pictures can be turned off.
 - A station that's paused is connected to again when it goes on, so it plays what's on then. There's no buffer apart from
   the sound server's and the network's, so a short interruption can be heard.
 - What comes after a file on the internet, or a file on the internet that comes next, starts with a gap, since it's only
@@ -117,6 +117,8 @@ interface" below for why.
   Discogs are looked at.
 - Pictures from the Cover Art Archive are at most 1200 pixels wide or high. The C++ version gets the originals.
 - Seeking in tracker modules is exact. The C++ version goes to the next row.
+- Changed settings for tracker modules are heard at once, and a module that starts over is shown as long as it plays. When
+  lengths change, games' files are read again. In the C++ version that waits until a song is played.
 - Playing faster or slower at the same pitch is worked out here instead of by SoundTouch, which can't be called from Blood,
   so it sounds a little different.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.

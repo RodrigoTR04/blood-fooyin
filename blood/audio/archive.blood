@@ -257,3 +257,17 @@ pub fn picture_of(path: str, cover: Cover) -> Vec<u8> needs { Libarchive, Songs,
     r.close()
     data
 }
+
+/// What's in a small file in an archive, or nothing if it isn't there.
+priv fn read_inside(path: str) -> Vec<u8> needs { Libarchive, Songs, std.Unsafe } {
+    let parts = fycore.archive.split(path)
+    let .Some(r) = move ArchiveReader.open(parts.0) else { return [] }
+    let data: Vec<u8> = []
+    while r.next() is .Some(e) {
+        if e.name != parts.1 { continue }
+        data = r.read_picture()
+        break
+    }
+    r.close()
+    data
+}

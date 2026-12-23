@@ -91,6 +91,7 @@ pub enum Msg {
     Gain(GainMsg)
     /// Something on the page for the library's folders.
     Folders(FolderMsg)
+    Songs(SongMsg)
     /// Something on the tab for radio.
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
@@ -280,6 +281,10 @@ pub struct Player {
     /// How ReplayGain is used, and the page for it.
     pub gain: fycore.GainSettings = fycore.GainSettings {}
     pub gain_open: bool = false
+    pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    pub songs_open: bool = false
+    /// The play of a song that goes on and on, or 0.
+    pub endless: u64 = 0
     pub gain_page: GainPage = GainPage {}
     /// Tracks to measure, for whoever has the threads for that.
     pub to_measure: Option<fylibrary.GainRequest> = .None
@@ -576,6 +581,11 @@ priv fn still_fits(p: Player) -> bool {
 
 /// Tells the engine what follows the current track, so it can start it without a gap.
 priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
+    choose_next(mut p, mut out)
+    play_on(mut p, mut out)
+}
+
+priv fn choose_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
     let place: Option<Place> = if p.playing is .None || p.stop_after { .None } else if still_fits(p) { return } else { decide(mut p, true) }
     // Connecting to a station takes a while, and most never end, so it isn't done ahead.
     if place is .Some(to) { if track_at(p, to) is .Some(t) { if is_remote(t) { place = .None } } }
@@ -884,8 +894,8 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
     }
     if serial != 0 && h.serial == serial && !(p.playing is .None) {
         p.state = h.state
-        p.position_ms = h.position_ms
         p.length_ms = h.duration_ms
+        p.position_ms = place_in_song(p, h.position_ms)
         if h.position_ms > 0 { p.failures = 0 }
         follow_play(mut p, h, mut jobs)
     }
@@ -1021,8 +1031,12 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if p.page.types == p.left_types { p.page.types = types.clone() }
                 p.left_types = types.clone()
             }
-            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules } => {
+            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs } => {
                 p.cue_rules = cue_rules.clone()
+                if songs != p.songs {
+                    p.songs = songs
+                    out.push(.SetSongs { style: songs })
+                }
                 p.gain = fycore.read_gain_settings(gain)
                 p.lyrics.auto = lyrics == "online"
                 p.watching = watching != "off"
@@ -1336,6 +1350,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
+        .Songs(m) => p.update_songs(m, mut out, mut jobs)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
             p.organise.open = false
@@ -1347,6 +1362,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.equaliser_open = false
             p.settings_open = false
             p.gain_open = false
+            p.songs_open = false
             p.auto_page.open = false
             p.update_folders(m, mut jobs)
         }

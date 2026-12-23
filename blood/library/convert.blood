@@ -22,6 +22,8 @@ pub struct ConvertRequest {
     pub gain: Option<fycore.GainSettings> = .None
     /// The equaliser and effects, if they're wanted in the files.
     pub sound: Option<fyaudio.Sound> = .None
+    /// How songs of modules and games are played.
+    pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
     /// How much of each track to take, in hundredths, for trying the settings out.
     pub part: u64 = 100
     /// Whether files that are there already are replaced instead of left alone.
@@ -126,7 +128,7 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     }
     if (try std.sys.Fs.make_dir_all(folder_of(path))).is_err() { return .Failed("the folder can't be made") }
     let hidden = hidden_beside(path, at)
-    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.part_of(one), gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None }, lossy: fycore.history.is_lossy(one), most_ms: if r.part < 100 { .Some(preview_length(one.duration_ms, r.part)) } else { .None } } for one in tracks]
+    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.styled_part(one, r.songs), gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None }, lossy: fycore.history.is_lossy(one), most_ms: if r.part < 100 { .Some(preview_length(one.duration_ms, r.part)) } else { .None } } for one in tracks]
     let made = fyaudio.join_files(pieces, hidden, r.choice, r.sound, r.verify, heard, stop)
     let wrong = made.problem.clone()
     let notes = if wrong.is_empty() { carry_over(r, t, hidden) } else { "" }

@@ -56,7 +56,7 @@ priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
 priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let t = read_file(x, path, added)
     if fycore.songs.is_song_file(path) && !fycore.archive.is_inside(path) {
-        let songs = fyaudio.read_songs(path)
+        let songs = fyaudio.read_songs(path, x.songs)
         for s in mut songs {
             s.modified = t.modified.clone()
             s.added = t.added.clone()
@@ -78,7 +78,21 @@ priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
 /// The track with a key, such as one in a playlist that isn't in the library. If its sheet has changed too much, it's the
 /// whole file.
 priv fn read_key(x: Index, key: str) -> fycore.Track needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
-    if fycore.archive.is_inside(key) { return read_file(x, key, 0) }
+    if fycore.archive.is_inside(key) {
+        let place = fycore.key_file(key)
+        if place == key { return read_file(x, key, 0) }
+        if move fyaudio.take_out(place) is .Some(file) {
+            let all = tags_of(x, file, place)
+            file.remove()
+            for t in mut all {
+                if t.key() != key { continue }
+                t.modified = moment(modified_of(fycore.archive.on_disk(place)))
+                describe(x, mut t)
+                return t.clone()
+            }
+        }
+        return read_file(x, place, 0)
+    }
     let path = fycore.key_path(key)
     let cue = fycore.key_cue(key)
     if !cue.is_empty() {

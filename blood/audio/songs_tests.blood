@@ -49,12 +49,12 @@ test "songs are read and played" {
         defer std.r#test.TempDir.close_quiet(move dir)
         let game = std.path.join(dir.path(), "beeps.nsf")
         std.sys.Fs.write(game, three_beeps())?
-        let songs = read_songs(game)
+        let songs = read_songs(game, fycore.songs.SongStyle {})
         assert songs.len() == 3 && songs[0].album == "Three Beeps" && songs[0].artists == ["Nobody"] && songs[0].duration_ms == 180_000 && songs[0].key() == game && songs[2].cue_start == 2
         assert songs[0].hash() != songs[1].hash() && part_of(songs[2]).song == 2 && part_of(songs[2]).start == 0
         let module = std.path.join(dir.path(), "a.MOD")
         std.sys.Fs.write(module, module_file())?
-        let one = read_songs(module)
+        let one = read_songs(module, fycore.songs.SongStyle {})
         // 64 rows of 0.12 seconds.
         assert one.len() == 1 && one[0].title == "A Module" && one[0].duration_ms == 7680 && one[0].extra_tag("SMPL00") == ["lead"]
         for path in [game.clone(), module.clone()] {
@@ -68,9 +68,31 @@ test "songs are read and played" {
             for i in 0..200 { assert std.f32.abs(some[i] - all[40_000 + i]) < 0.02 }
             e.close()
         }
+        // Both go on and on, and the game's song fades out when it isn't meant to any more.
+        let long = songs[0].duration_ms * 441 / 10
+        let style = fycore.songs.SongStyle { again: 1, usual_ms: 60_000, gain: -600 }
+        assert read_songs(game, style)[0].duration_ms == 60_000
+        let .Some(g) = move Decoder.open_from(game, Part { style }, 0) else { fail std.NotFound {} }
+        assert g.duration_ms == 60_000 && g.seek(60 * 44_100) == 60 * 44_100 && read_samples(g, 10).is_empty()
+        g.set_endless(true)
+        assert g.seek(long) == long && read_samples(g, 1000).len() == 1000 && g.is_endless()
+        g.set_endless(false)
+        let rest: u64 = 0
+        while rest < 1000 && read_samples(g, 2048).len() > 0 { rest += 1 }
+        assert rest > 150 && rest < 180
+        g.close()
+        let .Some(m) = move Decoder.open_from(module, Part { style }, 0) else { fail std.NotFound {} }
+        let once = one[0].duration_ms * 441 / 10
+        assert m.duration_ms == one[0].duration_ms * 2 && m.seek(once + 1000) == once + 1000
+        assert m.seek(once - 100) == once - 100 && read_samples(m, 1000).len() == 1000
+        let _ = m.seek(once * 2 - 100)
+        assert read_samples(m, 20_000).len() < 20_000
+        m.set_endless(true)
+        assert m.seek(once * 3) == once * 3 && read_samples(m, 1000).len() == 1000
+        m.close()
         let heard = Atomic.new<u64>(0)
         let stop = Atomic.new<bool>(false)
         assert check_file(module, Part {}, heard, stop).problem.is_empty()
-        assert read_songs("$DATA/audiotest.mp3").is_empty() && Decoder.open(std.path.join(dir.path(), "none.xm")) is .None
+        assert read_songs("$DATA/audiotest.mp3", fycore.songs.SongStyle {}).is_empty() && Decoder.open(std.path.join(dir.path(), "none.xm")) is .None
     }
 }

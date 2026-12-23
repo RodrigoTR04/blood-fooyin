@@ -31,6 +31,8 @@ priv fn show_commands(out: Vec<fyaudio.Command>) -> str {
             .SetEffects { effects } => "effects ${effects.blend_ms} ${effects.mono}"
             .SetDevice { name } => "device $name"
             .Quit => "quit"
+            .SetSongs { style } => "songs ${style.text()}"
+            .PlayOn { serial, on } => "on and on $serial $on"
         })
     }
     std.text.join(words, ", ")
@@ -325,4 +327,23 @@ test "the queue can be what plays" {
     assert queue_text(q) == ""
     let _ = doing(mut q, .Next)
     assert playing_title(q) == "Ten"
+}
+
+test "a song that repeats plays on and on" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { if e.track.title == "Two" { e.track.path = "/two.xm" } }
+    let _ = doing(mut p, .PlayAt(1))
+    let _ = hearing(mut p, on(1))
+    for _ in 0..2 { let _ = doing(mut p, .CycleRepeat) }
+    assert doing(mut p, .CycleRepeat) == "queue /two.xm, on and on 1 true"
+    // Its place starts over each time.
+    let _ = hearing(mut p, Heard { duration_ms: 1000, ..on(1) })
+    let _ = hearing(mut p, Heard { duration_ms: 1000, position_ms: 2300, ..on(1) })
+    assert p.position_ms == 300
+    assert doing(mut p, .CycleRepeat) == "queue /Ten, on and on 1 false"
+    for _ in 0..3 { let _ = doing(mut p, .CycleRepeat) }
+    // Something else in the queue comes after it, which it has to end for.
+    assert doing(mut p, .PlayAt(0)) == "load /One, queue /One"
+    let style = fycore.songs.SongStyle { gain: 300, fade_ms: 0 }
+    assert doing(mut p, .Songs(.Set(style))) == "songs ${style.text()}" && doing(mut p, .Songs(.Set(style))).is_empty() && p.songs == style
 }

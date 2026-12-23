@@ -146,3 +146,56 @@ test "a picture in the same folder of an archive is the front cover" {
         assert !fyaudio.can_write(inside)
     }
 }
+
+/// A file for the NES with this many songs.
+priv fn quiet_songs(count: u8) -> Vec<u8> {
+    let out: Vec<u8> = [0x4eu8, 0x45, 0x53, 0x4d, 0x1a, 1, count, 1, 0, 0x80, 0, 0x80, 0x01, 0x80]
+    for name in ["Beeps", "Nobody", ""] {
+        let bytes = std.bytes.of_str(name)
+        for i in 0..32 { out.push(if i < bytes.len() { bytes[i] } else { 0u8 }) }
+    }
+    for b in [0x1au8, 0x41, 0, 0, 0, 0, 0, 0, 0, 0, 0x20, 0x4e, 0, 0, 0, 0, 0, 0, 0x60, 0x60] { out.push(b) }
+    out
+}
+
+test "every song of a game's file is there, in archives too" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        let a = zip.Archive.new()
+        a.put("in/b.nsf", quiet_songs(3), .Deflated)?
+        a.put("in/b.m3u", std.bytes.of_str("b.nsf::NSF,2,The Second,1:30\n"), .Deflated)?
+        std.sys.Fs.write("$music/a.zip", a.to_bytes())?
+        std.sys.Fs.write("$music/c.nsf", quiet_songs(2))?
+        let all = found_tracks(events(db, [.Open { path: music.clone() }]))
+        let inside: Vec<fycore.Track> = [t.clone() for t in all if fycore.archive.is_inside(t.path)]
+        // The list in the archive has just one of them, with a name and a length of its own.
+        assert all.len() == 3 && inside.len() == 1 && inside[0].title == "The Second" && inside[0].duration_ms == 90_000
+        assert found_tracks(events(db, [])).len() == 3
+
+        std.sys.Fs.remove("$music/a.zip")?
+        let b = zip.Archive.new()
+        b.put("in/b.nsf", quiet_songs(3), .Deflated)?
+        std.sys.Fs.write("$music/a.zip", b.to_bytes())?
+        let place = fycore.archive.address("$music/a.zip", "in/b.nsf")
+        let _ = events(db, [])
+        let some: Vec<fycore.Track> = [t.clone() for t in found_tracks(events(db, [])) if fycore.archive.is_inside(t.path)]
+        assert some.len() == 3
+        for t in some { assert t.path == place && t.duration_ms == 180_000 && fycore.key_file(t.key()) == place && fyaudio.part_of(t).song == t.cue_start }
+
+        // Other lengths are read again.
+        let shorter = fycore.songs.SongStyle { usual_ms: 60_000, fade_all: true, fade_ms: 500 }
+        let after = events(db, [.UseSongs { style: shorter }])
+        assert found_tracks(after).len() >= 5
+        for t in found_tracks(events(db, [])) { assert t.duration_ms == 60_500 }
+
+        // A playlist keeps one of them, and finds it again.
+        let saved = StoredPlaylist { name: "Kept", paths: [some[2].key()] }
+        let gone = std.path.join(dir.path(), "other.db")
+        let _ = events(gone, [.SavePlaylists { playlists: [saved], queue: [], remote: [] }])
+        for e in events(gone, []) { if e is .Playlists { playlists, .. } { assert playlists[0].tracks.len() == 1 && playlists[0].tracks[0].key() == some[2].key() && playlists[0].tracks[0].duration_ms == 180_000 } }
+    }
+}

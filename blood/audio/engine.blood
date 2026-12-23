@@ -8,10 +8,15 @@ pub struct Part {
     pub end: u64 = 0
     /// Which song of a file that has several it is. Those have no sectors.
     pub song: u64 = 0
+    /// How songs are played.
+    pub style: fycore.songs.SongStyle = fycore.songs.SongStyle {}
 }
 
 /// The part of its file that a track is.
-pub fn part_of(t: fycore.Track) -> Part { if fycore.songs.is_song_file(t.path) { Part { song: fycore.songs.number_of(t) } } else { Part { start: t.cue_start, end: t.cue_end } } }
+pub fn part_of(t: fycore.Track) -> Part { styled_part(t, fycore.songs.SongStyle {}) }
+
+/// The same, with how songs are played.
+pub fn styled_part(t: fycore.Track, style: fycore.songs.SongStyle) -> Part { if fycore.songs.is_song_file(t.path) { Part { song: fycore.songs.number_of(t), style } } else { Part { start: t.cue_start, end: t.cue_end } } }
 
 pub enum Command {
     /// Plays `path` now. `serial` identifies this play in `Status`. Its samples are multiplied by `gain`.
@@ -25,6 +30,10 @@ pub enum Command {
     /// Changes the equaliser. A flat curve leaves it out.
     SetEqualiser { curve: Curve }
     SetEffects { effects: Effects }
+    /// Changes how songs from modules and games are played. The lengths of those that are open already stay.
+    SetSongs { style: fycore.songs.SongStyle }
+    /// Has a song of those play on and on instead of ending, while the play is `serial`.
+    PlayOn { serial: u64, on: bool }
     /// Plays through another device. The usual one is empty.
     SetDevice { name: str }
     /// Plays from one place to another over and over, while the play is `serial`.
@@ -129,6 +138,7 @@ priv struct Engine {
     curve: Curve = Curve {}
     effects: Effects = Effects {}
     silence: SilenceSkipper = SilenceSkipper {}
+    songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
     device: str = ""
     /// Whether the track that's coming may overlap this one.
     may_blend: bool = true
@@ -328,8 +338,8 @@ priv const CHUNK_FRAMES: u64 = 1024
 /// The frame that a sector starts at. A part ends exactly where the next one starts, so nothing is heard twice or lost.
 pub fn frame_of(sector: u64, rate: u64) -> u64 { sector * rate / 75 }
 
-priv fn open(path: str, part: Part, serial: u64, gain: f32, st: Status) -> Option<Playing> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    if move Decoder.open_from(path, part.song, st.hurry.load(.Relaxed)) is .Some(decoder) {
+priv fn open(path: str, part: Part, serial: u64, gain: f32, style: fycore.songs.SongStyle, st: Status) -> Option<Playing> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    if move Decoder.open_from(path, Part { style, ..part }, st.hurry.load(.Relaxed)) is .Some(decoder) {
         let live = if fycore.playlist.is_remote(path) && decoder.duration_ms == 0 { path.clone() } else { "" }
         let first = frame_of(part.start, decoder.rate)
         if first > 0 { let _ = decoder.seek(first) }
@@ -359,7 +369,7 @@ priv fn unpack_next(mut e: Engine, whole: bool, st: Status) needs { Ffmpeg, Liba
         let opened = false
         if move h.unpacking.end() is .Some(t) {
             if progress is .Ready {
-                e.next = open(t.path, h.part, serial, h.gain, st)
+                e.next = open(t.path, h.part, serial, h.gain, e.songs, st)
                 set_blend(mut e)
                 opened = true
             }
@@ -493,6 +503,7 @@ priv fn glide_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchi
 /// How many frames of a track are left, if that's known.
 priv fn frames_left(p: Playing, at: u64) -> Option<u64> {
     if !p.live.is_empty() { return .None }
+    if p.decoder.is_endless() { return .Some(p.decoder.rate * 1_000_000) }
     let end = if p.end is .Some(x) { x } else { p.decoder.duration_ms * p.decoder.rate / 1000 }
     if end > at { .Some(end - at) } else { .None }
 }
@@ -605,7 +616,7 @@ priv fn reconnect(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, 
         let serial = p.serial
         let gain = p.gain
         p.decoder.close()
-        if move open(address, Part {}, serial, gain, st) is .Some(again) { start(mut e, move again, st) } else { stop(mut e, st) }
+        if move open(address, Part {}, serial, gain, e.songs, st) is .Some(again) { start(mut e, move again, st) } else { stop(mut e, st) }
     }
 }
 
@@ -630,7 +641,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             e.ease = 0
             drop_tail(mut e)
             if e.effects.change_ms > 0 && !(e.current is .None) && !e.paused {
-                if move open(path, part, serial, gain, st) is .Some(p) {
+                if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
                     if move blend_into(mut e, move p, e.effects.change_ms, st) is .Some(back) {
                         if e.output is .Some(o) { o.flush() }
                         clear_equaliser(mut e)
@@ -644,7 +655,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             drop_leaving(mut e)
             if e.output is .Some(o) { o.flush() }
             clear_equaliser(mut e)
-            if move open(path, part, serial, gain, st) is .Some(p) {
+            if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
                 e.paused = false
                 st.state.store(PLAYING, .Release)
                 start(mut e, move p, st)
@@ -656,10 +667,11 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         .Queue { path, part, serial, gain, blend } => {
             drop_next(mut e)
             e.may_blend = blend
-            if fycore.archive.is_inside(path) {
+            // Songs are small, and can have a list of their names next to them in there.
+            if fycore.archive.is_inside(path) && !fycore.songs.is_song_file(path) {
                 if move Unpacking.start(path) is .Some(unpacking) { e.coming = .Some(Coming { unpacking, part, serial, gain }) } else { st.failed.store(serial, .Release) }
             } else {
-                e.next = open(path, part, serial, gain, st)
+                e.next = open(path, part, serial, gain, e.songs, st)
                 set_blend(mut e)
             }
         }
@@ -692,6 +704,24 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             let other = e.effects.fixed_rate != effects.fixed_rate
             e.effects = effects
             if other { reopen(mut e, st) }
+        }
+        .SetSongs { style } => {
+            e.songs = style
+            if move std.mem.take(mut e.current) is .Some(p) {
+                p.decoder.restyle(style)
+                st.duration_ms.store(p.length_ms(), .Release)
+                e.current = .Some(move p)
+            }
+            if move std.mem.take(mut e.next) is .Some(p) {
+                p.decoder.restyle(style)
+                e.next = .Some(move p)
+            }
+        }
+        .PlayOn { serial, on } => {
+            if move std.mem.take(mut e.current) is .Some(p) {
+                if p.serial == serial { p.decoder.set_endless(on) }
+                e.current = .Some(move p)
+            }
         }
         .SetDevice { name } => {
             if name == e.device { return true }

@@ -65,12 +65,13 @@ pub fn Player.wave_space(p: Player) -> f32 { if p.wave.on { WAVE_MORE } else { 0
 /// Asks for the shape of what's playing, if that's something else than before.
 pub fn Player.next_wave(mut p: Player) -> Option<fylibrary.WaveRequest> {
     let track: Option<fycore.Track> = if !p.wave.on { .None } else if p.playing is .Some(play) { if is_remote(play.track) { .None } else { .Some(play.track.clone()) } } else { .None }
-    let key = if track is .Some(t) { "${t.key()} ${t.modified.ms}" } else { "" }
+    let usual = fycore.songs.SongStyle {}
+    let key = if track is .Some(t) { "${t.key()} ${t.modified.ms}${if fycore.songs.is_song_file(t.path) && p.songs != usual { " ${p.songs.text()}" } else { "" }}" } else { "" }
     if key == p.wave.key { return .None }
     p.wave.key = key.clone()
     p.wave.wave = .None
     p.wave.turn += 1
-    .Some(fylibrary.WaveRequest { key, track: track?, turn: p.wave.turn })
+    .Some(fylibrary.WaveRequest { key, track: track?, songs: p.songs, turn: p.wave.turn })
 }
 
 pub fn Player.wave_found(mut p: Player, f: fylibrary.WaveFound) { if f.key == p.wave.key { p.wave.wave = f.wave.clone() } }
