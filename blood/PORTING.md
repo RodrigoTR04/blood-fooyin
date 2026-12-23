@@ -159,9 +159,8 @@ interface" below for why.
 - MP4 files don't take WebP pictures, which the C++ version turns into JPEG first. WavPack, APE and Musepack files don't
   take artist pictures, since TagLib's C interface has none there.
 - Adding a folder that has library folders inside it puts it in their place. The C++ version keeps them side by side.
-- Measuring Opus files saves the gains in their tags. The C++ version puts the album's in the header of the file too,
-  unless that's turned off.
-- The desktop is told that the window can't be raised, since Blood's `ui` package has no way to on Linux.
+- The desktop is told that the window can't be raised or put in full screen, since Blood's `ui` package can't raise it on Linux and
+  doesn't say whether it's in full screen. F11 works.
 - A second player, such as the C++ version, gets a name of its own from the desktop. In the C++ version it gets none.
 - What's left out applies to the whole library, not to one folder of it.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing
@@ -180,7 +179,7 @@ interface" below for why.
 - Tracks of a sheet in a file's tags don't have the sheet itself as a tag, so it isn't offered for editing.
 - Turning the equaliser off plays what was still in it. The C++ version drops up to a tenth of a second.
 - While music plays, only sleeping is prevented. The C++ version prevents logging out too, which GNOME then asks about.
-- Going on from where you left off is one setting. The C++ version has one for the playlist and one for whether it plays.
+- Going on from where you left off can wait for play to be pressed. The C++ version then starts the track again, and here it goes on in the middle.
 - Autoplaylists follow plays, ratings and loves within a second. In the C++ version those only show after something else
   changes in the library.
 - A random order in an autoplaylist stays the same until the player closes. In the C++ version it's another one each time

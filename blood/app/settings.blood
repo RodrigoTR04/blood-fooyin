@@ -8,6 +8,7 @@ pub enum SettingMsg {
     UseQueue
     Rewind
     Resume
+    ResumePaused
     StayAwake
     AlwaysAwake
     ScreenOn
@@ -84,7 +85,7 @@ pub fn Player.go_on(mut p: Player, r: Resumption, mut out: Vec<fyaudio.Command>)
         p.tracker.seek(r.position_ms)
         p.jumps += 1
     }
-    if r.paused {
+    if r.paused || p.resume_paused {
         out.push(.Pause)
         p.state = fyaudio.PAUSED
     }
@@ -104,6 +105,7 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
         .UseQueue => p.use_queue(!p.queue.keeps, mut out)
         .Rewind => { p.rewind = !p.rewind }
         .Resume => { p.resume = !p.resume }
+        .ResumePaused => { p.resume_paused = !p.resume_paused }
         .StayAwake => { p.stay_awake = !p.stay_awake }
         .AlwaysAwake => { p.always_awake = !p.always_awake }
         .ScreenOn => { p.screen_on = !p.screen_on }
@@ -132,6 +134,7 @@ priv fn choices(p: Player) -> Vec<Choice> {
         Choice { key: "queue", title: "Play from the queue", about: "Playing something puts its whole list in the queue, where tracks stay after they've played. Otherwise the queue only comes in between.", on: p.queue.keeps, msg: .Setting(.UseQueue) }
         Choice { key: "rewind", title: "Previous starts a track again", about: "Once more than five seconds of it have played.", on: p.rewind, msg: .Setting(.Rewind) }
         Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
+        Choice { key: "resume-paused", title: "But wait until I press play", about: if p.resume { "The track is there, and paused, even if it was playing." } else { "Only if it goes on from where you left off." }, on: p.resume_paused, msg: .Setting(.ResumePaused) }
         Choice { key: "awake", title: "Keep the computer awake", about: "It doesn't go to sleep by itself while music plays.", on: p.stay_awake, msg: .Setting(.StayAwake) }
         Choice { key: "always-awake", title: "Keep it awake without music too", about: if p.stay_awake { "For as long as the player is open." } else { "Only if the computer is kept awake." }, on: p.always_awake, msg: .Setting(.AlwaysAwake) }
         Choice { key: "screen", title: "Keep the screen on too", about: if p.stay_awake { "Such as for reading along with lyrics." } else { "Only if the computer is kept awake." }, on: p.screen_on, msg: .Setting(.ScreenOn) }

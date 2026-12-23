@@ -55,6 +55,14 @@ test "playback goes on where it was" {
     provide { std.sys.Clock.Fixed } { next.library([.Playlists { playlists: [], queue: [] }], mut out) }
     assert show_commands(out) == "load /Two, queue /Ten, seek 4321, pause"
     assert next.state == fyaudio.PAUSED && next.position_ms == 4321
+    // It can wait although it was playing.
+    p.state = fyaudio.PLAYING
+    let _ = doing(mut p, .Setting(.ResumePaused))
+    let third = with_songs()
+    third.restore(read_session(p.session(980.0, 640.0).text()))
+    let more: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { third.library([.Playlists { playlists: [], queue: [] }], mut more) }
+    assert third.resume_paused && show_commands(more) == "load /Two, queue /Ten, seek 4321, pause"
 }
 
 test "a track that's gone isn't gone on with" {
