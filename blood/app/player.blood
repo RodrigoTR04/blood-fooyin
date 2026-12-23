@@ -93,6 +93,8 @@ pub enum Msg {
     Look(LookMsg)
     /// Something on the page for the equaliser.
     Equaliser(EqualiserMsg)
+    /// A shortcut, or something on their page.
+    Keys(KeysMsg)
     /// Something on the page for settings.
     Setting(SettingMsg)
     /// Something in the panel for browsing the library.
@@ -238,6 +240,7 @@ pub struct Player {
     pub convert_page: ConvertPage = ConvertPage {}
     pub wave: WavePage = WavePage {}
     pub visual: Visual = Visual {}
+    pub keys: KeysPage = KeysPage {}
     pub sound: SoundSettings = SoundSettings {}
     pub devices: Vec<Device> = []
     /// Whether to look for `devices` again.
@@ -1168,6 +1171,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Folders(m) => {
             p.organise.open = false
             p.scrobble.open = false
+            p.keys.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1178,6 +1182,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Gain(m) => {
             p.organise.open = false
             p.scrobble.open = false
+            p.keys.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1342,6 +1347,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
             }
         }
+        .Keys(m) => p.update_keys(m, mut out, mut jobs)
         .ToggleTools => { p.tools = !p.tools }
         .Entry(text) => { p.entry = text.clone() }
         .OpenEntry => {

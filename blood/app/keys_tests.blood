@@ -1,0 +1,53 @@
+namespace fooyin
+
+priv fn action(name: str) -> u64 {
+    for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name { return i } }
+    1000
+}
+
+priv fn chord(text: str) -> Chord { read_chord(text) ?? Chord { key: .Escape } }
+
+test "every usual shortcut makes sense" {
+    let seen: Set<str> = Set.new()
+    for a in ACTIONS {
+        if a.2.is_empty() { continue }
+        assert chord(a.2).text() == a.2 && problem_of(chord(a.2)).is_empty() && seen.insert(a.2.clone())
+    }
+    let others: Vec<str> = ["forward", "back", "far-forward", "far-back", "louder", "quieter", "mute", "full-screen", "quit", "search"]
+    for a in ACTIONS { assert !(message_of(a.0) is .None) || others.contains(a.0) }
+}
+
+test "shortcuts are changed and remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Keys(.Open))
+    let _ = doing(mut p, .Keys(.Change(action("next"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Space"))))
+    // It would be in the way of typing, so it still waits.
+    assert p.message.contains("needs Ctrl") && p.keys.changing == .Some(action("next"))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Ctrl+V"))))
+    assert p.keys.chords[action("next")] == ""
+    let _ = doing(mut p, .Keys(.Pressed(chord("Ctrl+P"))))
+    assert p.keys.chords[action("next")] == "Ctrl+P" && p.keys.chords[action("play")] == "" && p.keys.changing is .None && p.message.contains("Play or pause")
+    let _ = doing(mut p, .Keys(.Change(action("mute"))))
+    let _ = doing(mut p, .Keys(.Pressed(chord("Alt+Shift+F9"))))
+    assert p.keys.text() == "play: next:Ctrl+P mute:Alt+Shift+F9"
+    assert read_session(p.session(900.0, 600.0).text()).keys == p.keys.chords
+    assert read_keys("next:Space stop:Ctrl+Nope love:F12 what:F1")[action("love")] == "F12" && read_keys("next:Space")[action("next")] == ""
+    let _ = doing(mut p, .Keys(.Reset))
+    assert p.keys.text() == ""
+}
+
+test "shortcuts do what they say" {
+    let p = with_songs()
+    p.volume = 0.5
+    let _ = doing(mut p, .Keys(.Run(action("mute"))))
+    assert p.volume == 0.0
+    let _ = doing(mut p, .Keys(.Run(action("mute"))))
+    assert p.volume == 0.5
+    let _ = doing(mut p, .Keys(.Run(action("lyrics"))))
+    assert p.tab is .Lyrics
+    let _ = doing(mut p, .Keys(.Run(action("search"))))
+    assert (p.tab == Tab.List { id: LIBRARY }) && p.keys.wants_search
+    let _ = doing(mut p, .Keys(.Run(action("quit"))))
+    assert p.quitting
+}

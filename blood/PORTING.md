@@ -34,12 +34,13 @@ The plan is a small working player first, then the remaining features and plugin
 | Filter columns (`core/filter.blood`, `app/filters.blood`) | Lists of genres, artists, albums or any script above the library, each narrowed by the ones before it. They go with searches and the browse panel. Several columns in one list, separate scripts for grouping and sorting, artwork and showing them elsewhere aren't ported |
 | Waveform seek bar (`audio/waveform.blood`, `library/waveform.blood`, `app/wave.blood`) | Shows a track's peaks and loudness for each channel, measured exactly as in the C++ version and remembered in the cache folder. It fills in once the whole track has been measured. Mixing channels, other scales and bar shapes, and its own colours aren't ported |
 | Spectrum, meters and oscilloscope (`audio/analyse.blood`, `app/visual.blood`) | A strip at the bottom that moves with the music, chosen in the settings. The spectrum has exactly the C++ version's bars. Labels, their other settings and colours, the spectrogram of a whole track and projectM aren't ported |
+| Keyboard shortcuts (`app/keys.blood`) | A page for changing them, by pressing the new keys. Shortcuts that work while another program has the keyboard, and more than one for an action, aren't ported |
 | Scrobbling (`online/scrobble.blood`, `online/scrobbler.blood`, `app/scrobble.blood`) | Last.fm, Libre.fm and ListenBrainz or a server that works like it, with what's playing now. Plays are kept until the service has them. Only tried with a stand-in for the services so far. Loved tracks, play counts from the services, radio, choosing what's left out and the fields that are sent aren't ported |
 | Fading and other effects (`audio/effects.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Pausing, stopping and seeking can fade as well, with one length for in and out. Changing the speed, resampling, and the order and settings of effects aren't ported |
 | File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, and putting them in the trash. Playlists, play counts and the library follow. Extracting archives, deleting for good and presets aren't ported |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
-| Discord status, checking files, looking up tags online, system tray, keyboard shortcuts of one's own, audio CDs, game music and tracker modules, other operating systems | Not started |
+| Discord status, checking files, looking up tags online, system tray, audio CDs, game music and tracker modules, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
@@ -88,6 +89,8 @@ interface" below for why.
 - Tracks only overlap if they have the same sample rate and number of channels. An overlap can start up to 1024 samples late.
 - Fades for pausing, stopping and seeking start after what the sound server already has, up to 150 ms later.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
+- A shortcut needs Ctrl or Alt or one of F1 to F12, since it comes before typing. So play and pause is Ctrl+P and not the
+  space bar, and going half a minute back or forward is with Alt+Shift and an arrow, not with Ctrl.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 

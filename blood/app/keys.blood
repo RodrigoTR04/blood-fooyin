@@ -1,0 +1,309 @@
+/// Keyboard shortcuts, which can be changed.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub struct Chord {
+    pub key: ui.KeyIn
+    pub mods: ui.Mods = ui.Mods {}
+}
+
+pub enum KeysMsg {
+    Open
+    Close
+    /// Waits for the new keys of an action.
+    Change(u64)
+    /// They were pressed.
+    Pressed(Chord)
+    Clear(u64)
+    /// Goes back to the usual ones.
+    Reset
+    /// Does an action.
+    Run(u64)
+}
+
+pub struct KeysPage {
+    pub open: bool = false
+    /// The action that's waiting for its keys.
+    pub changing: Option<u64> = .None
+    /// The keys of each action, or empty.
+    pub chords: Vec<str> = usual_keys()
+    /// The volume to go back to after muting.
+    priv loud: f32 = 1.0
+    pub wants_search: bool = false
+    pub wants_full_screen: bool = false
+}
+
+/// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
+priv const ACTIONS: [(str, str, str, bool); 38] = [
+    ("play", "Play or pause", "Ctrl+P", false)
+    ("stop", "Stop", "", false)
+    ("next", "Next track", "", false)
+    ("previous", "Previous track", "", false)
+    ("forward", "Go 4 seconds forward", "Alt+Right", false)
+    ("back", "Go 4 seconds back", "Alt+Left", false)
+    ("far-forward", "Go 30 seconds forward", "Alt+Shift+Right", false)
+    ("far-back", "Go 30 seconds back", "Alt+Shift+Left", false)
+    ("louder", "Louder", "", false)
+    ("quieter", "Quieter", "", false)
+    ("mute", "Mute", "", false)
+    ("repeat", "Change repeating", "", false)
+    ("shuffle", "Change shuffling", "", false)
+    ("stop-after", "Stop after each track, or not", "", false)
+    ("search", "Search", "Ctrl+F", false)
+    ("library", "Show the library", "", false)
+    ("queue", "Show the queue", "", false)
+    ("radio", "Show the radio", "", false)
+    ("lyrics", "Show the lyrics", "", false)
+    ("statistics", "Show the statistics", "", false)
+    ("browse", "Show or hide browsing", "Ctrl+B", false)
+    ("filters", "Show or hide the filters", "", false)
+    ("artwork", "Show or hide the artwork", "", false)
+    ("settings", "Settings", "", false)
+    ("full-screen", "Full screen", "F11", false)
+    ("quit", "Quit", "Ctrl+Q", false)
+    ("new-playlist", "New playlist", "Ctrl+N", false)
+    ("enqueue", "Add to the queue", "Ctrl+E", true)
+    ("remove", "Remove from the playlist", "Ctrl+Delete", true)
+    ("up", "Move up", "Ctrl+Up", true)
+    ("down", "Move down", "Ctrl+Down", true)
+    ("love", "Love", "Ctrl+L", true)
+    ("rate-0", "No stars", "Ctrl+0", true)
+    ("rate-1", "One star", "Ctrl+1", true)
+    ("rate-2", "Two stars", "Ctrl+2", true)
+    ("rate-3", "Three stars", "Ctrl+3", true)
+    ("rate-4", "Four stars", "Ctrl+4", true)
+    ("rate-5", "Five stars", "Ctrl+5", true)
+]
+
+/// How far the seeking ones go, in milliseconds.
+priv const STEP: i64 = 4000
+priv const FAR_STEP: i64 = 30_000
+
+priv fn usual_keys() -> Vec<str> { [a.2.clone() for a in ACTIONS] }
+
+priv const NAMED_KEYS: [(str, ui.KeyIn); 13] = [
+    ("Space", .Space), ("Enter", .Enter), ("Backspace", .Backspace), ("Tab", .Tab), ("Delete", .Delete), ("Home", .Home), ("End", .End), ("PageUp", .PageUp)
+    ("PageDown", .PageDown), ("Left", .Left), ("Right", .Right), ("Up", .Up), ("Down", .Down)
+]
+/// The characters that can be part of a shortcut.
+priv const CHARACTERS: str = "abcdefghijklmnopqrstuvwxyz0123456789,.-=/;'[]\\`+*"
+
+/// Such as `Ctrl+Shift+Right`, and back.
+pub fn Chord.text(c: Chord) -> str {
+    let name = ""
+    match c.key {
+        .Char { ch } => { name = fycore.text.upper(std.text.from_scalar(ch)) }
+        .F { n } => { name = "F$n" }
+        _ => { for k in NAMED_KEYS { if k.1 == c.key { name = k.0.clone() } } }
+    }
+    if name.is_empty() { return "" }
+    "${if c.mods.cmd { "Ctrl+" } else { "" }}${if c.mods.ctrl { "Super+" } else { "" }}${if c.mods.opt { "Alt+" } else { "" }}${if c.mods.shift { "Shift+" } else { "" }}$name"
+}
+
+pub fn read_chord(text: str) -> Option<Chord> {
+    let left = text.clone()
+    let mods = ui.Mods {}
+    if left.starts_with("Ctrl+") { mods.cmd = true; left = left[5..].clone() }
+    if left.starts_with("Super+") { mods.ctrl = true; left = left[6..].clone() }
+    if left.starts_with("Alt+") { mods.opt = true; left = left[4..].clone() }
+    if left.starts_with("Shift+") { mods.shift = true; left = left[6..].clone() }
+    for k in NAMED_KEYS { if k.0 == left { return .Some(Chord { key: k.1, mods }) } }
+    let small = fycore.text.lower(left)
+    if small.len() == 1 && CHARACTERS.contains(small) { return .Some(Chord { key: .Char { ch: small.byte(0).to_u32() }, mods }) }
+    if small.starts_with("f") {
+        let n = fycore.leading_number(small[1..])
+        if n >= 1 && n <= 12 { return .Some(Chord { key: .F { n: n.to_u8() }, mods }) }
+    }
+    .None
+}
+
+/// Why these keys can't be a shortcut, or empty. Shortcuts come before typing, so they mustn't get in the way of that.
+priv fn problem_of(c: Chord) -> str {
+    if c.key is .F { .. } { return "" }
+    if !c.mods.cmd && !c.mods.opt && !c.mods.ctrl { return "A shortcut needs Ctrl or Alt, or one of F1 to F12, so that typing still works" }
+    if c.mods.cmd && !c.mods.opt && !c.mods.ctrl {
+        let typing = match c.key {
+            .Char { ch } => ch == 'a' || ch == 'c' || ch == 'v' || ch == 'x' || ch == 'z'
+            .Left | .Right | .Home | .End | .Backspace => true
+            _ => false
+        }
+        if typing { return "${c.text()} is for typing" }
+    }
+    ""
+}
+
+/// The changed ones as `name:keys` with spaces in between, and back.
+pub fn KeysPage.text(k: KeysPage) -> str { std.text.join(["${ACTIONS[i].0}:${k.chords[i]}" for i in 0..ACTIONS.len() if k.chords[i] != ACTIONS[i].2], " ") }
+
+pub fn read_keys(text: str) -> Vec<str> {
+    let out = usual_keys()
+    for one in text.split(" ") {
+        for i in 0..ACTIONS.len() {
+            let start = "${ACTIONS[i].0}:"
+            if !one.starts_with(start) { continue }
+            let keys = one[start.len()..].clone()
+            if keys.is_empty() { out[i] = "" } else if read_chord(keys) is .Some(c) { if problem_of(c).is_empty() { out[i] = c.text() } }
+        }
+    }
+    out
+}
+
+/// Whether the keys for a list make sense now.
+pub fn Player.on_list(p: Player) -> bool {
+    p.editor is .None && !p.folders_open && !p.gain_open && !p.auto_page.open && !p.settings_open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open
+}
+
+/// What an action does.
+priv fn message_of(name: str) -> Option<Msg> {
+    .Some(match name {
+        "play" => .TogglePlay
+        "stop" => .Stop
+        "next" => .Next
+        "previous" => .Previous
+        "repeat" => .CycleRepeat
+        "shuffle" => .CycleShuffle
+        "stop-after" => .Setting(.StopAfter)
+        "library" => .Show(.List { id: LIBRARY })
+        "queue" => .Show(.Queue)
+        "radio" => .Show(.Radio)
+        "lyrics" => .Show(.Lyrics)
+        "statistics" => .Show(.Statistics)
+        "browse" => .Browse(.Toggle)
+        "filters" => .Filter(.Toggle)
+        "artwork" => .ToggleArtwork
+        "settings" => .Setting(.Open)
+        "new-playlist" => .NewPlaylist
+        "enqueue" => .Enqueue
+        "remove" => .RemoveSelected
+        "up" => .ShiftSelected { down: false }
+        "down" => .ShiftSelected { down: true }
+        "love" => .ToggleLove
+        _ => {
+            if !name.starts_with("rate-") { return .None }
+            .Rate(fycore.leading_number(name[5..]) * 2)
+        }
+    })
+}
+
+/// Seeks from where it is now.
+priv fn seek_by(mut p: Player, ms: i64) {
+    if p.playing is .None || p.duration_ms() == 0 { return }
+    let to = std.num.clamp(p.position_ms.to_i64() + ms, 0, p.duration_ms().to_i64()).to_u64()
+    p.seeking = .Some(to)
+    p.position_ms = to
+}
+
+pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Command>, mut work: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.keys.open = true
+        }
+        .Close => {
+            p.keys.open = false
+            p.keys.changing = .None
+        }
+        .Change(n) => { p.keys.changing = if p.keys.changing == .Some(n) { .None } else { .Some(n) } }
+        .Clear(n) => {
+            p.keys.chords[n] = ""
+            p.keys.changing = .None
+        }
+        .Reset => {
+            p.keys.chords = usual_keys()
+            p.keys.changing = .None
+        }
+        .Pressed(chord) => {
+            let .Some(n) = p.keys.changing else { return }
+            let problem = problem_of(chord)
+            if !problem.is_empty() {
+                p.message = problem
+                return
+            }
+            let text = chord.text()
+            for i in 0..ACTIONS.len() {
+                if i != n && p.keys.chords[i] == text {
+                    p.keys.chords[i] = ""
+                    p.message = "\"${ACTIONS[i].1}\" has no shortcut any more"
+                }
+            }
+            p.keys.chords[n] = text
+            p.keys.changing = .None
+        }
+        .Run(n) => {
+            let name = ACTIONS[n].0
+            match name {
+                "forward" => seek_by(mut p, STEP)
+                "back" => seek_by(mut p, -STEP)
+                "far-forward" => seek_by(mut p, FAR_STEP)
+                "far-back" => seek_by(mut p, -FAR_STEP)
+                "louder" => { p.volume = std.num.min(p.volume + 0.05, 1.0) }
+                "quieter" => { p.volume = std.num.max(p.volume - 0.05, 0.0) }
+                "mute" => {
+                    if p.volume > 0.0 {
+                        p.keys.loud = p.volume
+                        p.volume = 0.0
+                    } else { p.volume = p.keys.loud }
+                }
+                "full-screen" => { p.keys.wants_full_screen = true }
+                "quit" => { p.quitting = true }
+                "search" => {
+                    if !p.on_list() || (p.tab is .Lyrics) || (p.tab is .Statistics) { open_tab(mut p, .List { id: LIBRARY }) }
+                    close_pages(mut p)
+                    p.keys.wants_search = true
+                }
+                _ => { if message_of(name) is .Some(m) { p.update(m, mut out, mut work) } }
+            }
+        }
+    }
+}
+
+/// Listens for the shortcuts, or for any keys while one is being changed.
+priv fn draw_shortcuts(p: Player, mut v: ui.View<Msg>) {
+    if p.keys.changing is .None {
+        v.key(.Escape, ui.Mods {}, .Back)
+        let on_list = p.on_list()
+        for i in 0..ACTIONS.len() { if on_list || !ACTIONS[i].3 { if read_chord(p.keys.chords[i]) is .Some(c) { v.key(c.key, c.mods, .Keys(.Run(i))) } } }
+        return
+    }
+    v.key(.Escape, ui.Mods {}, .Keys(.Change(p.keys.changing ?? 0)))
+    let keys: Vec<ui.KeyIn> = [k.1 for k in NAMED_KEYS]
+    for i in 0..CHARACTERS.len() { keys.push(.Char { ch: CHARACTERS.byte(i).to_u32() }) }
+    for n in 1u8..13u8 { keys.push(.F { n }) }
+    for bits in 0..16 {
+        let mods = ui.Mods { cmd: bits & 1 != 0, shift: bits & 2 != 0, opt: bits & 4 != 0, ctrl: bits & 8 != 0 }
+        for key in keys { v.key(key, mods, .Keys(.Pressed(Chord { key, mods }))) }
+    }
+}
+
+pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let t = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(t.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    v.row("keys-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("keys-title", "Keyboard shortcuts", strong)
+        v.space()
+        button(mut v, p.look, "keys-reset", "Use the usual ones", small, .Keys(.Reset))
+        button(mut v, p.look, "keys-close", "Close", small, .Keys(.Close))
+    }
+    let half = (width - 14.0 - 24.0) / 2.0
+    v.scroll("keys", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        for row in 0..(ACTIONS.len() + 1) / 2 {
+            v.row("keys-$row", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 24.0, align: .Center }) { mut v =>
+                for side in 0..2 {
+                    let i = row + side * ((ACTIONS.len() + 1) / 2)
+                    if i >= ACTIONS.len() { continue }
+                    let waiting = p.keys.changing == .Some(i)
+                    let keys = p.keys.chords[i].clone()
+                    v.row("action-$i", ui.Box { w: .Fixed { pt: half }, h: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                        v.text_box("what", ACTIONS[i].1, .Fixed { pt: std.num.max(half - 260.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
+                        v.text_box("keys", if waiting { "Press the keys…" } else { keys }, .Fixed { pt: 120.0 }, .Fixed { pt: 20.0 }, if waiting { strong } else { muted })
+                        button(mut v, p.look, "change", if waiting { "Cancel" } else { "Change" }, ui.kit.ButtonStyle { kind: if waiting { .Primary } else { .Secondary }, size: .Sm }, .Keys(.Change(i)))
+                        if !keys.is_empty() { button(mut v, p.look, "clear", "None", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Keys(.Clear(i))) }
+                    }
+                }
+            }
+        }
+    }
+}

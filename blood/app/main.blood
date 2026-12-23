@@ -304,7 +304,7 @@ priv fn show(
             sh.every("tick", std.time.millis(p.pace()), .Tick)
         },
         { _, p, mut v => draw(p, mut v) },
-        { mut p, move msg, mut _cmds =>
+        { mut p, move msg, mut cmds =>
             let out: Vec<fyaudio.Command> = []
             let work: Vec<fylibrary.Job> = []
             if msg is .Tick {
@@ -327,6 +327,15 @@ priv fn show(
                 if is_new { if move p.take_stations() is .Some(job) { work.push(move job) } }
             }
             p.update(msg, mut out, mut work)
+            if p.keys.wants_search {
+                p.keys.wants_search = false
+                cmds.focus(ui.Id.root().child("page").child("body").child("search-row").child("search"))
+            }
+            if p.keys.wants_full_screen {
+                p.keys.wants_full_screen = false
+                cmds.fullscreen()
+            }
+            if p.quitting { cmds.quit() }
             if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
             if p.gain_page.stopping { stop.store(true, .Relaxed) }
             if move std.mem.take(mut p.convert_page.to_convert) is .Some(request) { let _ = converting.send(expand_paths(request, home)) }

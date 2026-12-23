@@ -264,21 +264,14 @@ priv fn draw_keys(p: Player, mut v: ui.View<Msg>) {
     v.key(.Up, ui.Mods {}, .MoveCursor(-1))
     v.key(.PageDown, ui.Mods {}, .MoveCursor(15))
     v.key(.PageUp, ui.Mods {}, .MoveCursor(-15))
-    v.key(.Char { ch: 'p' }, ui.Mods { cmd: true }, .TogglePlay)
-    v.key(.Up, ui.Mods { cmd: true }, .ShiftSelected { down: false })
-    v.key(.Down, ui.Mods { cmd: true }, .ShiftSelected { down: true })
-    v.key(.Char { ch: 'e' }, ui.Mods { cmd: true }, .Enqueue)
-    v.key(.Delete, ui.Mods { cmd: true }, .RemoveSelected)
-    v.key(.Char { ch: 'l' }, ui.Mods { cmd: true }, .ToggleLove)
-    for n in 0..6 { v.key(.Char { ch: '0' + n.to_u32() }, ui.Mods { cmd: true }, .Rate(n * 2)) }
 }
 
 pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let width = v.width() - MARGIN * 2.0
     let theme = p.look.colours.clone()
-    v.key(.Escape, ui.Mods {}, .Back)
+    draw_shortcuts(p, mut v)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
-    if p.editor is .None && !p.folders_open && !p.gain_open && !p.auto_page.open && !p.settings_open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open { draw_keys(p, mut v) }
+    if p.on_list() { draw_keys(p, mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
         if !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
@@ -313,6 +306,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     if p.organise.open {
         draw_organise(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.keys.open {
+        draw_key_page(p, mut v, width)
         draw_bottom(p, mut v, width)
         return
     }
