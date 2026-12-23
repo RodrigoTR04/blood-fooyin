@@ -541,6 +541,18 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "whole-gram" {
+        // How long the spectrogram of a whole file takes, and a sum of it: FILE STYLE.
+        provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let turn = Atomic.new<u64>(1)
+            let before = fycore.date.now_ms()
+            let Some(s) = fyaudio.read_spectrogram(args[1], fyaudio.Part {}, 0, fyaudio.read_gram_style(if args.len() > 2 { args[2].clone() } else { "" }), turn, 1) else { return 1 }
+            let sum: u64 = 0
+            for x in s.levels { sum += x.to_u64() }
+            std.sys.Stdio.write_out("${fycore.date.now_ms() - before} ms, ${s.columns} columns, ${s.parts} parts, sum $sum\n")?
+        }
+        return 0
+    }
     if args[0] == "gram" {
         // As parity/cpp/gram.cpp: RAW CHANNELS RATE STYLE ROWS.
         let bytes = std.sys.Fs.read(args[1])?

@@ -107,7 +107,7 @@ pub fn Analyser.with_window(size: u64, kind: Window) -> Analyser {
     }
     let factors: Vec<u64> = []
     let left = size
-    for by in [5u64, 3u64, 2u64] { while left % by == 0 { factors.push(by); left /= by } }
+    for by in [5u64, 3u64, 4u64, 2u64] { while left % by == 0 { factors.push(by); left /= by } }
     let cos: Vec<f32> = [std.f64.cos(turn * i.to_f64() / size.to_f64()).to_f32() for i in 0..size]
     let sin: Vec<f32> = [(-std.f64.sin(turn * i.to_f64() / size.to_f64())).to_f32() for i in 0..size]
     Analyser { size, kind, window, scale: (1.0 / sum).to_f32(), factors, cos, sin }
@@ -161,7 +161,26 @@ priv fn Analyser.run(t: Analyser, mut re: Vec<f32>, mut im: Vec<f32>) {
     for f in t.factors {
         let part = n / f
         let step = n / (done * f)
-        for block in 0..part / done {
+        if f == 4 {
+            t.by_four(re, im, mut to_re, mut to_im, done)
+        } else if f == 2 {
+            for block in 0..part / done {
+                for k in 0..done {
+                    let from = block * done + k
+                    let wr = t.cos[k * step]
+                    let wi = t.sin[k * step]
+                    let xr = re[from + part]
+                    let xi = im[from + part]
+                    let br = xr * wr - xi * wi
+                    let bi = xr * wi + xi * wr
+                    let to = from + block * done
+                    to_re[to] = re[from] + br
+                    to_im[to] = im[from] + bi
+                    to_re[to + done] = re[from] - br
+                    to_im[to + done] = im[from] - bi
+                }
+            }
+        } else { for block in 0..part / done {
             for k in 0..done {
                 let from = block * done + k
                 for q in 0..f {
@@ -179,10 +198,45 @@ priv fn Analyser.run(t: Analyser, mut re: Vec<f32>, mut im: Vec<f32>) {
                     to_im[to] = si
                 }
             }
-        }
+        } }
         std.mem.swap(mut re, mut to_re)
         std.mem.swap(mut im, mut to_im)
         done *= f
+    }
+}
+
+/// Four at once, which saves most of the work.
+priv fn Analyser.by_four(t: Analyser, re: Vec<f32>, im: Vec<f32>, mut to_re: Vec<f32>, mut to_im: Vec<f32>, done: u64) {
+    let part = t.size / 4
+    let step = part / done
+    for block in 0..step {
+        for k in 0..done {
+            let from = block * done + k
+            let w = k * step
+            let ar = re[from]
+            let ai = im[from]
+            let xr = re[from + part]
+            let xi = im[from + part]
+            let br = xr * t.cos[w] - xi * t.sin[w]
+            let bi = xr * t.sin[w] + xi * t.cos[w]
+            let yr = re[from + part * 2]
+            let yi = im[from + part * 2]
+            let cr = yr * t.cos[w * 2] - yi * t.sin[w * 2]
+            let ci = yr * t.sin[w * 2] + yi * t.cos[w * 2]
+            let zr = re[from + part * 3]
+            let zi = im[from + part * 3]
+            let dr = zr * t.cos[w * 3] - zi * t.sin[w * 3]
+            let di = zr * t.sin[w * 3] + zi * t.cos[w * 3]
+            let to = block * done * 4 + k
+            to_re[to] = ar + cr + (br + dr)
+            to_im[to] = ai + ci + (bi + di)
+            to_re[to + done] = ar - cr + (bi - di)
+            to_im[to + done] = ai - ci - (br - dr)
+            to_re[to + done * 2] = ar + cr - (br + dr)
+            to_im[to + done * 2] = ai + ci - (bi + di)
+            to_re[to + done * 3] = ar - cr - (bi - di)
+            to_im[to + done * 3] = ai - ci + (br - dr)
+        }
     }
 }
 
