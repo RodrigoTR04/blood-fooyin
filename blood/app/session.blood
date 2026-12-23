@@ -90,7 +90,7 @@ pub fn Session.text(s: Session) -> str {
     if s.true_peak { options.push("true-peak") }
     if !s.albums { options.push("no-albums") }
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\ntell=${s.telling.text()}\nlook=${s.look.text()}\nvisual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nspectrogram=${s.gram.text()}\nstrip=${s.tall}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\nconvert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\ntell=${s.telling.text()}\nlook=${s.look.text()}\n${std.text.join(["theme=${c.line()}\n" for c in s.look.kept], "")}visual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nspectrogram=${s.gram.text()}\nstrip=${s.tall}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -140,7 +140,12 @@ pub fn read_session(text: str) -> Session {
                 if (try value.find(" ")).ok() is .Some(space) { s.filters = value[space + 1..].clone() }
             }
             "sound" => { s.sound = read_sound(line[equals + 1..].clone()) }
-            "look" => { s.look = read_look(line[equals + 1..].clone()) }
+            "look" => {
+                let kept = std.mem.take(mut s.look.kept)
+                s.look = read_look(line[equals + 1..].clone())
+                s.look.kept = kept
+            }
+            "theme" => { if read_colours_line(value) is .Some(c) { s.look.kept.push(c) } }
             "options" => {
                 let on = value.split(" ")
                 s.stop_after = on.contains("stop-after")
@@ -177,6 +182,7 @@ pub fn read_session(text: str) -> Session {
             _ => {}
         }
     }
+    s.look.fall_back()
     s
 }
 

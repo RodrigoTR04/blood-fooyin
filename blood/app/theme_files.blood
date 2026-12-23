@@ -1,0 +1,194 @@
+/// Themes in files of the C++ version, which end in `.fyt`.
+namespace fooyin
+
+/// What a file has that can be used here.
+pub struct ThemeFile {
+    pub name: str
+    pub colours: Option<Colours>
+    pub font: str
+    pub lyrics_font: str
+}
+
+/// What's asked of a theme file, until the main loop gets to it.
+pub enum ThemeWish { Open(str), Save(str) }
+
+pub const MOST_THEME_BYTES: u64 = 1_048_576
+
+/// Qt's names for what colours are used for.
+priv const ROLES: [str; 22] = [
+    "WindowText", "Button", "Light", "Midlight", "Dark", "Mid", "Text", "BrightText", "ButtonText", "Base", "Window", "Shadow", "Highlight", "HighlightedText", "Link", "LinkVisited", "AlternateBase", "NoRole", "ToolTipBase", "ToolTipText", "PlaceholderText", "Accent"
+]
+priv const LYRICS_CLASS: str = "Fooyin::Lyrics::LyricsArea"
+
+priv fn text_at(v: std.json.Value, name: str) -> str {
+    if (try v.get(name)).ok() is .Some(x) { if x is .Str { value } { return value.clone() } }
+    ""
+}
+priv fn number_of(v: std.json.Value, name: str) -> Option<f64> {
+    if (try v.get(name)).ok() is .Some(x) { if x is .Number { value } { return fycore.number.to_double(value.text) } }
+    .None
+}
+/// A whole number, or `.None` for anything else.
+priv fn whole_of(v: std.json.Value, name: str) -> Option<f64> {
+    if number_of(v, name) is .Some(x) { if x == std.f64.floor(x) { return .Some(x) } }
+    .None
+}
+priv fn is_switch(v: std.json.Value, name: str) -> bool { if (try v.get(name)).ok() is .Some(x) { x is .Bool { .. } } else { false } }
+priv fn is_between(x: Option<f64>, low: f64, high: f64) -> bool { if x is .Some(n) { n >= low && n <= high } else { false } }
+
+priv fn is_one_of(x: str, all: Vec<str>) -> bool { all.contains(x) }
+
+/// Reads `#AARRGGBB`.
+priv fn read_argb(text: str) -> Option<(u32, u32)> {
+    if text.len() != 9 || !text.starts_with("#") { return .None }
+    let .Some(alpha) = read_colour("0000${text[1..3]}") else { return .None }
+    let .Some(colour) = read_colour(text[3..]) else { return .None }
+    .Some((alpha, colour))
+}
+
+/// The family of a font, or what's wrong with it. All of a font has to be right for the C++ version, so it is here too.
+priv fn read_font(v: std.json.Value) -> Result<str, str> {
+    let families: Vec<str> = []
+    let list = (try v.get("families")).ok() ?? std.json.Value.Null
+    if list is .List { items } {
+        for k in 0..items.len() {
+            let x = items[k].clone()
+            let family = if x is .Str { value } { value.clone() } else { "" }
+            if family.is_empty() { return .Err("a family has no name") }
+            families.push(family)
+        }
+    }
+    if families.is_empty() { return .Err("it has no family") }
+    let points = number_of(v, "pointSize")
+    let pixels = whole_of(v, "pixelSize")
+    let has_points = (try v.get("pointSize")).is_ok()
+    if has_points == (try v.get("pixelSize")).is_ok() { return .Err("it needs one size") }
+    if !is_between(if has_points { points } else { pixels }, 0.001, 1e9) { return .Err("its size is wrong") }
+    if !is_between(whole_of(v, "weight"), 1.0, 1000.0) { return .Err("its weight is wrong") }
+    if !is_one_of(text_at(v, "style"), ["normal", "italic", "oblique"]) { return .Err("its style is wrong") }
+    if !is_one_of(text_at(v, "capitalisation"), ["mixedCase", "smallCaps", "allUppercase", "allLowercase", "capitalize"]) { return .Err("its capitals are wrong") }
+    for name in ["underline", "strikeOut", "fixedPitch", "kerning"] { if !is_switch(v, name) { return .Err("$name is wrong") } }
+    if !is_between(whole_of(v, "stretch"), 0.0, 4000.0) { return .Err("its stretch is wrong") }
+    let spacing = (try v.get("letterSpacing")).ok() ?? std.json.Value.Null
+    if number_of(v, "wordSpacing") is .None || number_of(spacing, "value") is .None || !is_one_of(text_at(spacing, "type"), ["absolute", "percentage"]) { return .Err("its spacing is wrong") }
+    .Ok(families[0].clone())
+}
+
+/// Reads a theme file, or says what's wrong with it. Colours it doesn't have are mixed from the others.
+pub fn read_theme_file(text: str) -> Result<ThemeFile, str> {
+    if text.len() > MOST_THEME_BYTES { return .Err("it's too large") }
+    let Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return .Err("it isn't JSON") }
+    if text_at(v, "format") != "fooyin-theme" { return .Err("it isn't a theme of fooyin") }
+    let version = number_of(v, "version")
+    if version != .Some(1.0) && version != .Some(2.0) { return .Err("it's of another version") }
+    let name = fycore.text.trimmed(text_at(v, "name"))
+    if name.is_empty() { return .Err("it has no name") }
+    let shapes = (try v.get("appearance")).ok()
+    if shapes is .Some(x) { if version == .Some(1.0) || !(x is .Object { .. }) { return .Err("its appearance is wrong") } }
+    let all: Map<str, u32> = Map.new()
+    let least: Map<str, u32> = Map.new()
+    let count: u64 = 0
+    let Some(colours) = (try v.get("colours")).ok() else { return .Err("it has no colours") }
+    let .Object { keys, values } = colours else { return .Err("its colours are wrong") }
+    for i in 0..keys.len() {
+        let parts = keys[i].split(".")
+        let known = parts.len() == 2 && is_one_of(parts[0], ["active", "disabled", "inactive", "all"])
+        if known {
+            known = false
+            for r in ROLES { if r == parts[1] { known = true } }
+        }
+        if !known { return .Err("nothing is called ${keys[i]}") }
+        let written = if values[i] is .Str { value } { value.clone() } else { "" }
+        let .Some(c) = read_argb(written) else { return .Err("the colour of ${keys[i]} is wrong") }
+        count += 1
+        // What's see-through is over the background, which is only known later.
+        if parts[0] == "all" { all.insert(parts[1].clone(), c.1); least.insert(parts[1].clone(), c.0) }
+        if parts[0] == "active" { all.insert("!${parts[1]}", c.1); least.insert("!${parts[1]}", c.0) }
+        if parts[0] == "disabled" { all.insert("-${parts[1]}", c.1); least.insert("-${parts[1]}", c.0) }
+    }
+    let Some(fonts) = (try v.get("fonts")).ok() else { return .Err("it has no fonts") }
+    let .Object { keys: font_keys, values: font_values } = fonts else { return .Err("its fonts are wrong") }
+    let out = ThemeFile { name, colours: .None, font: "", lyrics_font: "" }
+    for i in 0..font_keys.len() {
+        match read_font(font_values[i]) {
+            .Ok(family) => { if font_keys[i] == "default" || font_keys[i].is_empty() { out.font = family } else if font_keys[i] == LYRICS_CLASS { out.lyrics_font = family } }
+            .Err(why) => return .Err("with the font ${font_keys[i]}, $why")
+        }
+    }
+    let empty = if shapes is .Some(x) { if x is .Object { keys: names, .. } { names.len() == 0 } else { true } } else { true }
+    if count == 0 && font_keys.len() == 0 && empty { return .Err("it's empty") }
+    out.colours = made_of(out.name, all, least)
+    .Ok(out)
+}
+
+/// The colour for the first of `roles` that there's one for, over `under` as far as it's see-through.
+priv fn found(all: Map<str, u32>, alpha: Map<str, u32>, roles: Vec<str>, under: u32) -> Option<u32> {
+    for r in roles {
+        for key in ["!$r", r.clone()] { if all.lookup(key) is .Some(c) { return .Some(blend(under, c, (alpha.lookup(key) ?? 255) * 100 / 255)) } }
+    }
+    .None
+}
+
+/// The colours here for those of a Qt palette. It's `.None` without both a background and a text.
+priv fn made_of(name: str, all: Map<str, u32>, alpha: Map<str, u32>) -> Option<Colours> {
+    let bg = found(all, alpha, ["Base", "Window"], 0)?
+    let text = found(all, alpha, ["Text", "WindowText"], bg)?
+    let accent = found(all, alpha, ["Highlight", "Accent", "Link"], bg) ?? (if brightness(bg) > 127 { 0x2f6f9f } else { 0x276c9e })
+    let surface = found(all, alpha, ["Window", "Button", "AlternateBase"], bg) ?? blend(bg, text, 5)
+    let border = found(all, alpha, ["Midlight", "Mid"], bg) ?? blend(bg, text, 11)
+    let muted = found(all, alpha, ["PlaceholderText", "-Text", "-WindowText"], bg) ?? blend(bg, text, 65)
+    let on_accent = found(all, alpha, ["HighlightedText"], accent) ?? (if brightness(accent) > 150 { 0x111111 } else { 0xffffff })
+    .Some(Colours { name: name.clone(), bg, surface, border, text, muted, subtle: blend(bg, text, 50), accent, on_accent })
+}
+
+priv fn font_json(family: str) -> str {
+    "{\"families\":[${std.json.encode(family)}],\"pointSize\":10,\"weight\":400,\"style\":\"normal\",\"underline\":false,\"strikeOut\":false,\"fixedPitch\":false,\"kerning\":true,\"stretch\":0,\"capitalisation\":\"mixedCase\",\"wordSpacing\":0,\"letterSpacing\":{\"type\":\"absolute\",\"value\":0}}"
+}
+
+/// A theme as a file that the C++ version can open too.
+pub fn theme_file_text(c: Colours, font: str, lyrics_font: str) -> str {
+    let faint = blend(c.bg, c.text, 45)
+    let colours: Vec<(str, u32)> = [
+        ("all.WindowText", c.text), ("disabled.WindowText", faint), ("all.Button", blend(c.surface, c.text, 3)), ("all.Light", blend(c.border, c.text, 10)), ("all.Midlight", c.border), ("all.Dark", blend(c.bg, 0, 20)), ("all.Mid", blend(c.bg, c.surface, 50))
+        ("all.Text", c.text), ("disabled.Text", faint), ("all.BrightText", 0xff0000), ("all.ButtonText", c.text), ("disabled.ButtonText", faint), ("all.Base", c.bg), ("all.Window", c.surface), ("all.Shadow", blend(c.bg, 0, 60))
+        ("all.Highlight", c.accent), ("disabled.Highlight", blend(c.bg, c.text, 20)), ("all.HighlightedText", c.on_accent), ("disabled.HighlightedText", faint), ("all.Link", standing_out(c.accent, c.bg, 4.5)), ("all.LinkVisited", standing_out(blend(c.accent, c.muted, 40), c.bg, 4.5))
+        ("all.AlternateBase", blend(c.bg, c.text, 5)), ("all.ToolTipBase", c.surface), ("all.ToolTipText", c.text), ("all.PlaceholderText", c.muted)
+    ]
+    let fonts: Vec<str> = []
+    if !fycore.text.trimmed(font).is_empty() { fonts.push("        \"default\": ${font_json(fycore.text.trimmed(font))}") }
+    if !fycore.text.trimmed(lyrics_font).is_empty() { fonts.push("        \"$LYRICS_CLASS\": ${font_json(fycore.text.trimmed(lyrics_font))}") }
+    let written = std.text.join(["        \"${x.0}\": \"#ff${std.text.fmt_hex_u64(x.1.to_u64(), 6)}\"" for x in colours], ",\n")
+    let listed = if fonts.is_empty() { "{}" } else { "{\n${std.text.join(fonts, ",\n")}\n    }" }
+    "{\n    \"format\": \"fooyin-theme\",\n    \"version\": 2,\n    \"name\": ${std.json.encode(c.name)},\n    \"colours\": {\n$written\n    },\n    \"fonts\": $listed\n}\n"
+}
+
+/// The colours of a theme on one line, and back.
+pub fn Colours.line(c: Colours) -> str { std.text.join([c.name.replace("\t", " ").replace("\n", " "), std.text.join([std.text.fmt_hex_u64(x.to_u64(), 6) for x in [c.bg, c.surface, c.border, c.text, c.muted, c.subtle, c.accent, c.on_accent]], " ")], "\t") }
+
+pub fn read_colours_line(text: str) -> Option<Colours> {
+    let parts = text.split("\t")
+    if parts.len() != 2 || parts[0].is_empty() { return .None }
+    let n: Vec<u32> = []
+    for x in parts[1].split(" ") { n.push(read_colour(x)?) }
+    if n.len() != 8 { return .None }
+    .Some(Colours { name: parts[0].clone(), bg: n[0], surface: n[1], border: n[2], text: n[3], muted: n[4], subtle: n[5], accent: n[6], on_accent: n[7] })
+}
+
+/// Uses a theme from a file, which stays in the list from then on. Gives what there is to say about it.
+pub fn Player.take_theme(mut p: Player, text: str) -> str {
+    let t = match read_theme_file(text) {
+        .Ok(t) => t
+        .Err(why) => return "That theme can't be used, since $why"
+    }
+    if !t.font.is_empty() { p.wanted_look.font = t.font.clone() }
+    if !t.lyrics_font.is_empty() { p.wanted_look.lyrics_font = t.lyrics_font.clone() }
+    if move t.colours is .Some(c) {
+        // The built-in ones and the user's own keep their names.
+        while p.wanted_look.is_built_in(c.name) { c.name = "${c.name} (file)" }
+        p.wanted_look.kept = [k.clone() for k in p.wanted_look.kept if k.name != c.name]
+        p.wanted_look.name = c.name.clone()
+        p.wanted_look.kept.push(c)
+    } else if t.font.is_empty() && t.lyrics_font.is_empty() { return "${t.name} has nothing that can be used here" }
+    p.dress()
+    "Using ${t.name}"
+}

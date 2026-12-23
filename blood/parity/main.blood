@@ -541,6 +541,23 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "theme" {
+        // As parity/cpp/theme.cpp, with the colours that are used here. `theme-out` writes each of them again.
+        for i in 1..args.len() {
+            match fooyin.read_theme_file(std.sys.Fs.read_text(args[i])?) {
+                .Ok(t) => {
+                    let line = if t.colours is .Some(c) { c.line().split("\t")[1].clone() } else { "none" }
+                    std.sys.Stdio.write_out("${t.name}\t$line\t${t.font}\t${t.lyrics_font}\n")?
+                }
+                .Err(why) => std.sys.Stdio.write_out("refused\t$why\n")?
+            }
+        }
+        return 0
+    }
+    if args[0] == "theme-out" {
+        std.sys.Fs.write(args[2], std.bytes.of_str(fooyin.theme_file_text(fooyin.read_colours_line(args[1].replace("|", "\t")) ?? fooyin.first_look().raw, args[3], args[4])))?
+        return 0
+    }
     if args[0] == "whole-gram" {
         // How long the spectrogram of a whole file takes, and a sum of it: FILE STYLE.
         provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {

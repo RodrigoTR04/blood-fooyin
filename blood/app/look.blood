@@ -100,9 +100,17 @@ pub struct LookSettings {
     /// The family of the font for everything, and for lyrics. The desktop chooses if they're empty.
     pub font: str = ""
     pub lyrics_font: str = ""
+    /// Themes from files.
+    pub kept: Vec<Colours> = []
 }
 
 pub enum LookMsg {
+    /// Uses the theme in the file at `file`, or saves the one that's shown there.
+    OpenFile
+    SaveFile
+    File(str)
+    /// Takes the chosen theme out of the list, if it's from a file.
+    Forget
     Use(u64)
     /// One of the user's own colours: which, and what it is.
     Own { at: u64, text: str }
@@ -127,10 +135,23 @@ pub fn look_names() -> Vec<str> {
     out
 }
 
+/// Those and the ones from files.
+pub fn LookSettings.names(s: LookSettings) -> Vec<str> {
+    let out = look_names()
+    for c in s.kept { out.push(c.name.clone()) }
+    out
+}
+
+pub fn LookSettings.is_built_in(_s: LookSettings, name: str) -> bool { look_names().contains(name) }
+
+/// Goes back to the usual theme if there's none by its name.
+pub fn LookSettings.fall_back(mut s: LookSettings) { if !s.names().contains(s.name) { s.name = "Blood" } }
+
 /// The colours of a theme. Everything between the user's own three is mixed from them.
 pub fn LookSettings.look(s: LookSettings) -> Look {
     let all = colours()
     for c in all { if c.name == s.name { return look_of(c) } }
+    for c in s.kept { if c.name == s.name { return look_of(c) } }
     let usual = all[0].clone()
     if s.name != OWN || s.own.len() != 3 { return look_of(usual) }
     let bg = read_colour(s.own[0]) ?? usual.bg
@@ -158,7 +179,8 @@ pub fn read_look(text: str) -> LookSettings {
     let parts = text.split("\t")
     let s = LookSettings {}
     if parts.len() < 3 { return s }
-    if look_names().contains(parts[0]) { s.name = parts[0].clone() }
+    // It can be one from a file, which comes later.
+    s.name = parts[0].clone()
     let own = parts[1].split(" ")
     if own.len() == 3 { for i in 0..3 { if !(read_colour(own[i]) is .None) { s.own[i] = "#${own[i]}" } } }
     s.controls_below = parts[2].contains("c")
@@ -173,7 +195,22 @@ pub fn read_look(text: str) -> LookSettings {
 
 pub fn Player.update_look(mut p: Player, msg: LookMsg) {
     match msg {
-        .Use(n) => { p.wanted_look.name = look_names()[n].clone() }
+        .Use(n) => {
+            let names = p.wanted_look.names()
+            if n < names.len() { p.wanted_look.name = names[n].clone() }
+        }
+        .File(text) => { p.theme_path = text.clone() }
+        .OpenFile | .SaveFile => {
+            let path = fycore.text.trimmed(p.theme_path)
+            if path.is_empty() { return }
+            let asked = if msg is .OpenFile { ThemeWish.Open(path) } else { ThemeWish.Save(if std.text.lower(path).ends_with(".fyt") { path } else { "$path.fyt" }) }
+            p.theme_wish = .Some(asked)
+        }
+        .Forget => {
+            let name = p.wanted_look.name.clone()
+            p.wanted_look.kept = [c.clone() for c in p.wanted_look.kept if c.name != name]
+            p.wanted_look.fall_back()
+        }
         .Own { at, text } => {
             p.wanted_look.own[at] = text.clone()
             p.wanted_look.name = OWN

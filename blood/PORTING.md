@@ -42,7 +42,7 @@ The plan is a small working player first, then the remaining features and plugin
 | File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, putting them in the trash and deleting them for good, and taking files out of archives. Playlists, play counts and the library follow. Settings can be saved as presets |
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. AccurateRip isn't ported |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
-| Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Fonts and sizes for each part, the finer points of how things look, and theme files aren't ported |
+| Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Fonts and sizes for each part, and the finer points of how things look, aren't ported |
 | Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
 | Audio CDs, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
@@ -80,6 +80,8 @@ interface" below for why.
 - Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
 - The spectrogram that moves is drawn again up to 30 times a second and in whole pixels, so it moves less smoothly than the
   C++ version's.
+- Of a theme file, the colours for the background, text, buttons and accent are used, and the families of the fonts for
+  everything and for lyrics. The shapes and sizes in it aren't, and aren't in a file that's saved here.
 - Pictures of stations are never fetched from the computer's own network, as anyone can enter an address in the station
   directory. SVG pictures aren't shown. The pictures can be turned off.
 - A station that's paused is connected to again when it goes on, so it plays what's on then. There's no buffer apart from
