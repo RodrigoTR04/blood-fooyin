@@ -1,0 +1,17 @@
+namespace fyonline
+
+priv const FOUND: str = "{\"data\":[{\"title\":\"Mezzanine\",\"cover_xl\":\"https://x/1.jpg\",\"artist\":{\"name\":\"Massive Attack\",\"picture_xl\":\"https://x/a.jpg\"}},{\"title\":\"Blue Lines\",\"cover_xl\":\"https://x/2.jpg\",\"artist\":{\"name\":\"Massive Attack\",\"picture_xl\":\"https://x/a.jpg\"}},{\"title\":\"Odd\",\"cover_xl\":\"file:///etc/passwd\",\"artist\":{\"name\":\"X\"}}]}"
+
+test "pictures are found and compared" {
+    let all = read_deezer(FOUND, .Front, false)
+    assert all.len() == 2 && all[0].address == "https://x/1.jpg" && all[1].album == "Blue Lines"
+    assert fits_cover(all[0], "massive attack", "Mezzanine (Deluxe)") && !fits_cover(all[1], "Massive Attack", "Mezzanine") && !fits_cover(all[0], "Portishead", "")
+    // The same picture of an artist only counts once.
+    assert read_deezer(FOUND, .Artist, false).len() == 1
+    assert read_deezer("{\"data\":[{\"name\":\"X\",\"picture_xl\":\"https://x/x.jpg\"}]}", .Artist, true)[0].artist == "X" && read_deezer("{}", .Front, false).is_empty()
+}
+
+test "going on somewhere else stays safe" {
+    assert next_hop("https://a.b/c", "https://d.e/f") == .Some("https://d.e/f") && next_hop("https://a.b/c", "http://d.e/f") == .Some("https://d.e/f")
+    assert next_hop("https://a.b/c/d", "/x") == .Some("https://a.b/x") && next_hop("https://a.b", "file:///x") is .None && next_hop("https://a.b", "//x") is .None
+}

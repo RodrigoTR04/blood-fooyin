@@ -85,6 +85,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// Something on the page for finding pictures.
+    Covers(CoversMsg)
     /// Something about filling in tags from an album.
     Lookup(LookupMsg)
     /// Something on the page for checking files.
@@ -245,6 +247,7 @@ pub struct Player {
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
     pub check_page: CheckPage = CheckPage {}
+    pub covers: CoversPage = CoversPage {}
     /// What to ask about albums, and how often that's been done.
     pub to_look_up: Vec<fyonline.LookupRequest> = []
     pub lookup_turn: u64 = 0
@@ -357,7 +360,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 pub fn Player.pace(p: Player) -> i64 {
     if p.visual_moves() { return VISUAL_PACE }
     if (p.tab is .Lyrics) && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
-    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || p.check_page.total > 0 || !(p.seeking is .None) { 100 } else { 400 }
+    if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || p.check_page.total > 0 || p.covers.busy || !(p.seeking is .None) { 100 } else { 400 }
 }
 
 /// Fits the list to `height` points, keeping its place.
@@ -1183,6 +1186,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.scrobble.open = false
             p.keys.open = false
             p.check_page.open = false
+            p.covers.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1195,6 +1199,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.scrobble.open = false
             p.keys.open = false
             p.check_page.open = false
+            p.covers.open = false
             p.convert_page.open = false
             p.equaliser_open = false
             p.settings_open = false
@@ -1359,6 +1364,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
             }
         }
+        .Covers(m) => p.update_covers(m, mut jobs)
         .Lookup(m) => p.update_lookup(m)
         .Check(m) => p.update_check(m, mut jobs)
         .Keys(m) => p.update_keys(m, mut out, mut jobs)

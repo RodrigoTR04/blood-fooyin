@@ -7,6 +7,7 @@ pub enum NewPicture {
     File { path: str }
     /// The picture file next to the track.
     Nearby
+    Data { bytes: Vec<u8> }
 }
 
 pub struct CoverEdit {
@@ -48,6 +49,8 @@ pub enum Job {
     WriteTags { edits: Vec<TagEdit> }
     /// Writes the pictures inside some tracks to files next to them.
     ExtractCovers { tracks: Vec<fycore.Track>, cover: fyaudio.Cover }
+    /// Writes a picture to the folder of each of `tracks`, unless there's such a file.
+    SaveCover { tracks: Vec<fycore.Track>, cover: fyaudio.Cover, data: Vec<u8> }
     /// Writes lyrics to a file next to a track. One that's there already stays unless `replace` is set.
     SaveLyrics { track: fycore.Track, text: str, replace: bool }
     /// Remembers that a track was played.
@@ -730,6 +733,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             }
             .WriteTags { edits } => write_files(mut store, mut x, edits, jobs, found)?
             .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
+            .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
             .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
             .Played { listen } => play(mut store, mut x, listen)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?

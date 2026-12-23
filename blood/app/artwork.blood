@@ -86,8 +86,9 @@ priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         button(mut v, p.look, "embed", "Put in $files", small, .EmbedCover)
         button(mut v, p.look, "extract", "Extract", small, .ExtractCover)
     }
-    v.row("cover-remove", ui.Box { w: .Fill, justify: .Center }) { mut v =>
+    v.row("cover-remove", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
         let sure = p.is_removing()
+        if !sure { button(mut v, p.look, "find-covers", "Find online", small, .Covers(.Open)) }
         let label = if sure { "Really remove from $files?" } else { "Remove from $files" }
         let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
         button(mut v, p.look, "remove-cover", label, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .RemoveCover)
@@ -129,7 +130,11 @@ pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
             let kind: ui.kit.ButtonKind = if p.cover_tools { .Secondary } else { .Ghost }
             button(mut v, p.look, "cover-tools", "Change", ui.kit.ButtonStyle { kind, size: .Sm }, .ToggleCoverTools)
         }
-        if p.cover_tools { draw_cover_tools(p, mut v, field) }
+        if p.cover_tools {
+            // There's no room for both in a low window.
+            draw_cover_tools(p, mut v, field)
+            return
+        }
         if p.pictured() is .Some(t) {
             let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
             let plain = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })

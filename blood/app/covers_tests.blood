@@ -1,0 +1,22 @@
+namespace fooyin
+
+test "a picture that was found is put in files or next to them" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Covers(.Open))
+    assert p.covers.open && p.covers.artist == "A" && !p.on_list()
+    let _ = doing(mut p, .Covers(.Search))
+    assert p.covers.to_ask.len() == 1 && p.covers.to_ask[0].kind == fyonline.CoverKind.Front && p.covers.busy
+    let place = fyonline.CoverPlace { source: "Deezer", artist: "A", album: "", address: "" }
+    let a = CoverAnswer { turn: p.covers.turn, place: place.clone(), data: [1u8], image: .None, width: 5, height: 5 }
+    assert p.covers.wants(a)
+    p.covers.found.push(FoundCover { place, data: [1u8], shown: Artwork { image: ui.ImageId.none(), width: 1, height: 1 }, width: 5, height: 5 })
+    let _ = doing(mut p, .Covers(.Embed))
+    assert p.waiting.is_empty()
+    let _ = doing(mut p, .Covers(.Choose(0)))
+    let _ = doing(mut p, .Covers(.Embed))
+    assert p.waiting.len() == 1 && (if p.waiting[0].covers[0].picture is .Data { bytes } { bytes.len() == 1 } else { false })
+    let _ = doing(mut p, .Covers(.Close))
+    // What comes in after that isn't wanted, and what was shown is let go.
+    assert !p.covers.wants(a) && p.covers.to_release.len() == 1 && p.covers.found.is_empty()
+}

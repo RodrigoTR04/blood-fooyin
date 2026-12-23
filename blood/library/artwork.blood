@@ -134,6 +134,10 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
 priv fn put_cover(t: fycore.Track, c: CoverEdit) -> str needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let data = match c.picture {
         .Nothing => []
+        .Data { bytes } => {
+            if bytes.is_empty() { return "there's no picture" }
+            bytes.clone()
+        }
         .Nearby => {
             let found = picture_nearby(t, c.cover)
             if found.path.is_empty() { return "there's no picture next to it" }
@@ -151,7 +155,16 @@ priv fn put_cover(t: fycore.Track, c: CoverEdit) -> str needs { std.sys.Clock, s
 
 /// Writes the picture inside each of `tracks` to its folder, and says what came of it. Each folder gets one, from the
 /// last track that has any, as in the C++ version. A different picture that's already there is left alone.
-priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } { write_covers(tracks, cover, []) }
+
+/// Writes `data` to the folder of each of `tracks` in the same way.
+priv fn save_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover, data: Vec<u8>) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    if fyaudio.image_ending(data).is_empty() { return "That isn't a picture" }
+    write_covers(tracks, cover, data)
+}
+
+/// Writes `given`, or else what's inside the files.
+priv fn write_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover, given: Vec<u8>) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let name = match cover {
         .Front => "cover"
         .Back => "back"
@@ -167,7 +180,7 @@ priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str n
         if fycore.archive.is_inside(path) { continue }
         let folder = folder_of(path)
         if done.contains(folder) { continue }
-        let data = fyaudio.read_cover(path, cover)
+        let data = if given.is_empty() { fyaudio.read_cover(path, cover) } else { given.clone() }
         let ending = fyaudio.image_ending(data)
         if ending.is_empty() { continue }
         let _ = done.insert(folder.clone())
