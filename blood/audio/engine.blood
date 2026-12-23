@@ -102,6 +102,10 @@ priv struct Coming {
     gain: f32
 }
 
+/// What happens once the sound has faded away.
+@derive(Copy, Eq)
+priv enum Settle { Pause, Stop }
+
 priv struct Engine {
     current: Option<Playing> = .None
     next: Option<Playing> = .None
@@ -123,6 +127,15 @@ priv struct Engine {
     fade_left: u64 = 0
     fade: u64 = 0
     other: Vec<f32> = []
+    /// While the sound gets louder after a pause or softer before one: how many frames that takes, how far up it is, and
+    /// which way it goes. It's at full volume while that takes none.
+    ease: u64 = 0
+    ease_at: u64 = 0
+    falling: bool = false
+    settle: Settle = .Pause
+    /// What would have come if nobody had moved to another place, which that overlaps with, and how much of it is used up.
+    tail: Vec<f32> = []
+    tail_at: u64 = 0
     equaliser: Option<Equaliser> = .None
     /// What came out of it.
     ready: Vec<f32> = []
@@ -191,6 +204,62 @@ priv fn set_blend(mut e: Engine) {
         p.blend = e.may_blend
         e.next = .Some(move p)
     }
+}
+
+/// Starts getting louder, from where it is if it was getting softer.
+priv fn rise(mut e: Engine, rate: u64) {
+    if e.ease == 0 || !e.falling {
+        e.ease = e.effects.ease_ms * rate / 1000
+        e.ease_at = 0
+    }
+    e.falling = false
+}
+
+/// Starts getting softer, and does what `settle` says after that.
+priv fn fall(mut e: Engine, rate: u64, settle: Settle) {
+    if e.ease == 0 {
+        e.ease = std.num.max(e.effects.ease_ms * rate / 1000, 1)
+        e.ease_at = e.ease
+    }
+    e.falling = true
+    e.settle = settle
+}
+
+/// Makes decoded samples as loud as they should be on the way up or down. Gives how many frames are still to be heard.
+priv fn apply_ease(mut e: Engine, frames: u64, channels: u64) -> u64 {
+    if e.ease == 0 { return frames }
+    let n = if e.falling { std.num.min(frames, e.ease_at) } else { frames }
+    for f in 0..n {
+        let at = if e.falling { e.ease_at - f } else { std.num.min(e.ease_at + f, e.ease) }
+        let level = e.effects.curve.shape(at.to_f64() / e.ease.to_f64()).to_f32()
+        for c in 0..channels { e.samples[f * channels + c] *= level }
+    }
+    if e.falling {
+        e.ease_at -= n
+    } else {
+        e.ease_at += n
+        if e.ease_at >= e.ease { e.ease = 0 }
+    }
+    n
+}
+
+/// Adds what would have come next to the sound of the place that was moved to.
+priv fn mix_tail(mut e: Engine, frames: u64, channels: u64) {
+    let whole = e.tail.len() / channels
+    if whole == 0 { return }
+    for f in 0..std.num.min(frames, whole - e.tail_at) {
+        let p = (e.tail_at + f).to_f64() / whole.to_f64()
+        let up = e.effects.curve.shape(p).to_f32()
+        let down = e.effects.curve.shape(1.0 - p).to_f32()
+        for c in 0..channels { e.samples[f * channels + c] = e.samples[f * channels + c] * up + e.tail[(e.tail_at + f) * channels + c] * down }
+    }
+    e.tail_at += frames
+    if e.tail_at >= whole { drop_tail(mut e) }
+}
+
+priv fn drop_tail(mut e: Engine) {
+    e.tail.clear()
+    e.tail_at = 0
 }
 
 priv const CHUNK_FRAMES: u64 = 1024
@@ -304,6 +373,8 @@ priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.U
     drop_leaving(mut e)
     drop_next(mut e)
     clear_equaliser(mut e)
+    drop_tail(mut e)
+    e.ease = 0
     if e.output is .Some(o) { o.flush() }
     close_output(mut e)
     e.paused = false
@@ -313,6 +384,7 @@ priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.U
 
 priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.Unsafe } {
     drop_leaving(mut e)
+    drop_tail(mut e)
     let current = std.mem.take(mut e.current)
     if move current is .Some(p) {
         if !p.live.is_empty() {
@@ -323,6 +395,33 @@ priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchiv
         if e.output is .Some(o) { o.flush() }
         clear_equaliser(mut e)
         // Past the end of a part it's done.
+        e.frame = p.decoder.seek(if p.end is .Some(end) { std.num.min(frame, end) } else { frame })
+        st.position_ms.store((e.frame - std.num.min(p.first, e.frame)) * 1000 / p.decoder.rate, .Release)
+        e.current = .Some(move p)
+    }
+}
+
+/// Goes to another place while what's there now fades out.
+priv fn glide_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.Unsafe } {
+    let at = e.frame
+    // What an overlap still has to play is more than can be kept.
+    if e.effects.seek_ms == 0 || e.paused || is_live(e) || !(e.leaving is .None) || !e.tail.is_empty() {
+        move_to(mut e, frame, st)
+        return
+    }
+    if move std.mem.take(mut e.current) is .Some(p) {
+        let channels = p.decoder.channels
+        let wanted = e.effects.seek_ms * p.decoder.rate / 1000
+        if p.end is .Some(end) { wanted = std.num.min(wanted, end - std.num.min(at, end)) }
+        for _ in 0..wanted * channels { e.tail.push(0.0) }
+        let got: u64 = 0
+        while got < wanted {
+            let n = p.decoder.read(mut e.tail.items.slice_mut(got * channels, wanted * channels))
+            if n == 0 { break }
+            got += n
+        }
+        while e.tail.len() > got * channels { let _ = (try e.tail.pop()).ok() }
+        for i in 0..e.tail.len() { e.tail[i] *= p.gain }
         e.frame = p.decoder.seek(if p.end is .Some(end) { std.num.min(frame, end) } else { frame })
         st.position_ms.store((e.frame - std.num.min(p.first, e.frame)) * 1000 / p.decoder.rate, .Release)
         e.current = .Some(move p)
@@ -405,6 +504,11 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.
         st.state.store(PAUSED, .Release)
         return
     }
+    if e.effects.ease_ms > 0 {
+        fall(mut e, rate_of(e), .Pause)
+        st.state.store(PAUSED, .Release)
+        return
+    }
     // What's queued is dropped so the sound stops at once, then decoded again when playback resumes.
     let queued = if e.output is .Some(o) { o.queued() } else { 0 }
     let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
@@ -412,6 +516,22 @@ priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.
     move_to(mut e, heard, st)
     e.paused = true
     st.state.store(PAUSED, .Release)
+}
+
+priv fn rate_of(e: Engine) -> u64 { if e.current is .Some(p) { p.decoder.rate } else { 1 } }
+
+/// Does what the sound faded away for.
+priv fn faded_out(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.Unsafe } {
+    empty_equaliser(mut e, st)
+    if e.output is .Some(o) { o.drain() }
+    e.ease = 0
+    if e.settle == .Stop {
+        stop(mut e, st)
+        return
+    }
+    let frame = e.frame
+    move_to(mut e, frame, st)
+    e.paused = true
 }
 
 priv fn is_live(e: Engine) -> bool { if e.current is .Some(p) { !p.live.is_empty() } else { false } }
@@ -432,6 +552,9 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
     match command {
         .Load { path, part, serial, gain } => {
             drop_next(mut e)
+            let from_nothing = e.current is .None
+            e.ease = 0
+            drop_tail(mut e)
             if e.effects.change_ms > 0 && !(e.current is .None) && !e.paused {
                 if move open(path, part, serial, gain, st) is .Some(p) {
                     if move blend_into(mut e, move p, e.effects.change_ms, st) is .Some(back) {
@@ -451,6 +574,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
                 e.paused = false
                 st.state.store(PLAYING, .Release)
                 start(mut e, move p, st)
+                if from_nothing && e.effects.ease_ms > 0 { rise(mut e, rate_of(e)) }
             } else {
                 stop(mut e, st)
             }
@@ -512,6 +636,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         .Resume => {
             if e.current is .Some(_) {
                 let again = e.paused && is_live(e)
+                if (e.paused || e.falling) && !again && e.effects.ease_ms > 0 { rise(mut e, rate_of(e)) }
                 e.paused = false
                 st.state.store(PLAYING, .Release)
                 if again { reconnect(mut e, st) }
@@ -519,9 +644,18 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         }
         .Seek { ms } => {
             let frame: u64 = if e.current is .Some(p) { p.first + ms * p.decoder.rate / 1000 } else { 0 }
-            move_to(mut e, frame, st)
+            glide_to(mut e, frame, st)
         }
-        .Stop => stop(mut e, st)
+        .Stop => {
+            if e.effects.ease_ms > 0 && !e.paused && !is_live(e) && !(e.current is .None) {
+                drop_next(mut e)
+                fall(mut e, rate_of(e), .Stop)
+                st.position_ms.store(0, .Release)
+                st.state.store(STOPPED, .Release)
+            } else {
+                stop(mut e, st)
+            }
+        }
         .Quit => {
             stop(mut e, st)
             return false
@@ -537,16 +671,21 @@ priv fn finish(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std
         return
     }
     let serial = if e.current is .Some(p) { p.serial } else { 0 }
+    let stopping = e.ease > 0 && e.falling && e.settle == .Stop
     empty_equaliser(mut e, st)
     if e.output is .Some(o) { o.drain() }
     drop_leaving(mut e)
     stop(mut e, st)
-    st.ended.store(serial, .Release)
+    if !stopping { st.ended.store(serial, .Release) }
 }
 
 /// Decodes a little and hands it to the sound server, which waits while its queue is full.
 priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse, std.Unsafe } {
-    blend_next(mut e, st)
+    if e.ease > 0 && e.falling && e.ease_at == 0 {
+        faded_out(mut e, st)
+        return
+    }
+    if e.ease == 0 || !e.falling { blend_next(mut e, st) }
     let Some(o) = e.output else { return }
     let size = e.samples.len()
     let frames: u64 = 0
@@ -567,9 +706,12 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse,
         if !is_interrupted(st) { finish(mut e, st) }
         return
     }
-    let count = frames * o.channels
-    if own_gain != 1.0 { for i in 0..count { e.samples[i] = e.samples[i] * own_gain } }
+    if own_gain != 1.0 { for i in 0..frames * o.channels { e.samples[i] = e.samples[i] * own_gain } }
     mix_leaving(mut e, frames, o.channels)
+    mix_tail(mut e, frames, o.channels)
+    // Softer ones after the last that's heard are decoded again when it goes on.
+    frames = apply_ease(mut e, frames, o.channels)
+    let count = frames * o.channels
     let written = if e.effects.skip_silence {
         let some: Vec<f32> = []
         let effects = e.effects
@@ -590,7 +732,8 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Pulse,
     }
     e.frame += frames
     let queued = o.queued() + held(e)
-    if queued + first <= e.frame { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
+    let stopping = e.ease > 0 && e.falling && e.settle == .Stop
+    if queued + first <= e.frame && !stopping { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }
 
 /// Passes on what a station says about its music, when that's something new.
