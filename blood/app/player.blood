@@ -64,6 +64,9 @@ pub enum Msg {
     /// Rates in half stars, from 0 to 10.
     Rate(u64)
     ToggleLove
+    /// The same for the row `at`, whatever's selected.
+    StarRow { at: u64, star: u64 }
+    LoveRow(u64)
     /// Shows the statistics of the last few days, or of all time if it's 0.
     ShowDays(u64)
     /// Shows those of a whole year.
@@ -962,12 +965,17 @@ pub fn Player.rated_tracks(p: Player) -> Vec<fycore.Track> {
     chosen
 }
 
+/// What a click on the star `n` makes of a rating, in half stars.
+priv fn next_stars(now: u64, n: u64) -> u64 { if now == n * 2 { n * 2 - 1 } else if now == n * 2 - 1 { 0 } else { n * 2 } }
+
 /// Changes the rating, in half stars, or whether the tracks are loved.
-priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } { mark_some(mut p, p.rated_tracks(), half_stars, loved, mut jobs) }
+
+priv fn mark_some(mut p: Player, tracks: Vec<fycore.Track>, half_stars: Option<u64>, loved: Option<bool>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let changed: Map<str, fycore.Stats> = Map.new()
     let hashes: Vec<str> = []
     let edits: Vec<fylibrary.TagEdit> = []
-    for t in p.rated_tracks() {
+    for t in tracks {
         let name = t.identity()
         if p.ratings_in_files && !t.is_part() && fyaudio.can_write(t.path) {
             if half_stars is .Some(n) {
@@ -987,7 +995,6 @@ priv fn mark(mut p: Player, half_stars: Option<u64>, loved: Option<bool>, mut jo
     if half_stars is .Some(n) { jobs.push(.Rate { hashes: hashes.clone(), rating: n.to_f64() / 10.0 }) }
     if loved is .Some(l) {
         jobs.push(.Love { hashes, loved: l })
-        let tracks = p.rated_tracks()
         p.tell_loved(tracks, l)
     }
     p.hold_edits(edits)
@@ -1436,7 +1443,17 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Star(n) => {
             let .Some(t) = p.first_rated() else { return }
             let now = t.stats.half_stars()
-            mark(mut p, .Some(if now == n * 2 { n * 2 - 1 } else if now == n * 2 - 1 { 0 } else { n * 2 }), .None, mut jobs)
+            mark(mut p, .Some(next_stars(now, n)), .None, mut jobs)
+        }
+        .StarRow { at, star } => {
+            if at >= p.shown.len() { return }
+            let t = p.row_track(p.shown[at])
+            mark_some(mut p, [t.clone()], .Some(next_stars(t.stats.half_stars(), star)), .None, mut jobs)
+        }
+        .LoveRow(at) => {
+            if at >= p.shown.len() { return }
+            let t = p.row_track(p.shown[at])
+            mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs)
         }
         .Rate(half_stars) => mark(mut p, .Some(std.num.min(half_stars, 10)), .None, mut jobs)
         .ToggleLove => {

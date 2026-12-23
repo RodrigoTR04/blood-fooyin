@@ -17,6 +17,38 @@ priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, style: ui.Sty
     v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: ROW_HEIGHT }, style)
 }
 
+/// What a column has that can be pressed.
+@derive(Copy, Eq)
+pub enum CellEditor { Text, Stars, Heart }
+
+pub fn Column.editor(c: Column) -> CellEditor {
+    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%rating_editor%" => .Stars, "%love_editor%" => .Heart, _ => .Text }
+}
+
+priv const STAR_WIDTH: f32 = 15.0
+
+/// The rating or heart of a row, which changes when it's pressed.
+priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fycore.Track, editor: CellEditor, width: f32, lit: ui.StyleId, dim: ui.StyleId) {
+    v.row("column-$n", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: ROW_HEIGHT }, align: .Center }) { mut v =>
+        if editor == .Heart {
+            v.row("heart", ui.Box { w: .Fixed { pt: STAR_WIDTH + 4.0 }, h: .Fill, align: .Center }) { mut v =>
+                v.on_click(.LoveRow(at))
+                v.text_box("mark", if t.stats.loved { "♥" } else { "♡" }, .Fill, .Fixed { pt: 20.0 }, if t.stats.loved { lit } else { dim })
+            }
+            return
+        }
+        let look = p.texts.texts.stars
+        let half = t.stats.half_stars()
+        for star in 1..6 {
+            // They get narrower than usual before they'd be cut off.
+            v.row("star-$star", ui.Box { w: .Fixed { pt: std.num.min(STAR_WIDTH, width / 5.0) }, h: .Fill, align: .Center }) { mut v =>
+                v.on_click(.StarRow { at, star })
+                v.text_box("mark", if half >= star * 2 { look.full.clone() } else if half == star * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if half >= star * 2 - 1 { lit } else { dim })
+            }
+        }
+    }
+}
+
 /// How wide each column is in a list of `width`.
 priv fn column_widths(p: Player, width: f32) -> Vec<f32> {
     let total: f32 = 0.0
@@ -84,6 +116,12 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
                 if p.tab is .Radio { draw_icon(p, mut v, t) }
                 for n in 0..columns.len() {
+                    // Stars and hearts can be pressed.
+                    let editor = columns[n].editor()
+                    if editor != .Text && !(p.tab is .Radio) {
+                        draw_row_editor(p, mut v, n, i, t, editor, widths[n], main, gone)
+                        continue
+                    }
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
                     if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
