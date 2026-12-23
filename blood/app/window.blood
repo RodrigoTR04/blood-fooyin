@@ -199,7 +199,7 @@ priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
     button(mut v, p.look, "edit", "Edit tags", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags)
     button(mut v, p.look, "enqueue", "Add to queue", style, .Enqueue)
     for list in p.lists {
-        if list.id == LIBRARY || !(list.auto is .None) || (p.tab == Tab.List { id: list.id }) { continue }
+        if list.id == LIBRARY || p.is_fixed(list.id) || (p.tab == Tab.List { id: list.id }) { continue }
         button(mut v, p.look, "add-${list.id}", "Add to ${list.name}", style, .AddTo(list.id))
     }
     if p.tab is .List { id } { if p.is_auto(id) { button(mut v, p.look, "edit-auto", "Edit autoplaylist", ui.kit.ButtonStyle { size: .Sm }, .Auto(.Edit)) } }
@@ -207,6 +207,9 @@ priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
         button(mut v, p.look, "up", "Up", style, .ShiftSelected { down: false })
         button(mut v, p.look, "down", "Down", style, .ShiftSelected { down: true })
     }
+    if p.has_playlist() { if tab_list(p) is .Some(at) { if p.lists[at].auto is .None {
+        button(mut v, p.look, "lock", if p.lists[at].locked { "Unlock" } else { "Lock" }, ui.kit.ButtonStyle { kind: if p.lists[at].locked { .Primary } else { .Secondary }, size: .Sm }, .LockPlaylist)
+    } } }
     if p.can_edit() { button(mut v, p.look, "remove", "Remove", style, .RemoveSelected) }
 }
 
@@ -373,7 +376,7 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
             p.radio_hint()
         } else if !p.search.is_empty() {
             "Nothing here matches the search."
-        } else if p.has_playlist() && !p.can_edit() {
+        } else if (if p.tab is .List { id } { p.is_auto(id) } else { false }) {
             "Nothing in the library fits this playlist's search now. Tracks show up here as soon as they do."
         } else {
             "There's nothing here yet. Select tracks in the library to add them."

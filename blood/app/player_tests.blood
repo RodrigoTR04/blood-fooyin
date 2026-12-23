@@ -114,6 +114,17 @@ test "tracks added to a playlist play from there" {
     assert doing(mut p, .PlayAt(0)) == "load /Ten, queue /Two"
     assert !(p.take_unsaved() is .None)
     assert p.take_unsaved() is .None
+    // Once it's locked, nothing changes it.
+    let _ = doing(mut p, .LockPlaylist)
+    let _ = doing(mut p, .RemoveSelected)
+    let _ = doing(mut p, .ShiftSelected { down: true })
+    let _ = doing(mut p, .SortBy(1))
+    let _ = doing(mut p, .AddTo(1))
+    assert titles(p) == "Ten Two" && !p.can_edit()
+    assert (if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { playlists, .. } { playlists[0].locked } else { false } } else { false })
+    let _ = doing(mut p, .LockPlaylist)
+    let _ = doing(mut p, .RemoveSelected)
+    assert titles(p) != "Ten Two"
 }
 
 test "the library can't be edited like a playlist" {

@@ -50,6 +50,8 @@ pub enum Msg {
     OpenEntry
     ExportEntry
     RenamePlaylist
+    /// Keeps the current playlist's tracks as they are, or lets them be changed again.
+    LockPlaylist
     DeletePlaylist
     /// A click on a star, from 1 to 5. Clicking it again takes half of it away, and then the whole rating.
     Star(u64)
@@ -888,7 +890,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             .Playlists { playlists, queue } => {
                 for saved in playlists {
                     let id = add_list(mut p, saved.name, saved.tracks)
-                    if p.list_at(id) is .Some(at) { p.lists[at].auto = saved.auto.clone() }
+                    if p.list_at(id) is .Some(at) { p.lists[at].auto = saved.auto.clone(); p.lists[at].locked = saved.locked }
                 }
                 p.stale = true
                 p.queue.add(queue)
@@ -899,7 +901,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.unsaved = true
                 if name.is_empty() {
                     // A single file goes in the playlist that's open, or in a new one from the library.
-                    let open = if p.tab is .List { id } { if p.is_auto(id) { LIBRARY } else { id } } else { LIBRARY }
+                    let open = if p.tab is .List { id } { if p.is_fixed(id) { LIBRARY } else { id } } else { LIBRARY }
                     let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
                     if p.list_at(id) is .Some(at) { p.lists[at].append(opened) }
                     open_tab(mut p, .List { id })
@@ -953,7 +955,7 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
     let playlists: Vec<fylibrary.StoredPlaylist> = []
     for list in p.lists {
         if list.id == LIBRARY { continue }
-        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), paths: [e.track.key() for e in list.entries] })
+        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), locked: list.locked, paths: [e.track.key() for e in list.entries] })
     }
     // What's known about addresses can't be read from them again.
     let remote: Map<str, fycore.Track> = Map.new()
@@ -1002,7 +1004,7 @@ priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
 
 /// Whether the current tab's tracks can be taken out and moved. The library orders itself.
 pub fn Player.can_edit(p: Player) -> bool {
-    if p.tab is .List { id } { if p.is_auto(id) { return false } }
+    if p.tab is .List { id } { if p.is_fixed(id) { return false } }
     p.tab != Tab.List { id: LIBRARY } && !(p.tab is .Statistics) && !(p.tab is .Lyrics) && !(p.tab is .Radio)
 }
 
@@ -1293,7 +1295,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .AddTo(id) => {
             let tracks = selected_tracks(p)
-            if p.list_at(id) is .Some(at) && !p.is_auto(id) {
+            if p.list_at(id) is .Some(at) && !p.is_fixed(id) {
                 p.lists[at].append(tracks)
                 p.message = "Added ${tracks.len()} to ${p.lists[at].name}"
                 edited(mut p, mut out)
@@ -1375,6 +1377,14 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 if p.has_playlist() && !name.is_empty() {
                     p.lists[at].name = name
                     p.entry = ""
+                    p.unsaved = true
+                }
+            }
+        }
+        .LockPlaylist => {
+            if tab_list(p) is .Some(at) {
+                if p.has_playlist() && p.lists[at].auto is .None {
+                    p.lists[at].locked = !p.lists[at].locked
                     p.unsaved = true
                 }
             }

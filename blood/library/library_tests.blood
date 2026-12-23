@@ -128,11 +128,11 @@ test "autoplaylists come back, in databases from before them too" {
         bsqlite.Database.close(move db)
         let seen: Vec<str> = []
         for _ in 0..2 {
-            for e in events(path, [.SavePlaylists { playlists: [StoredPlaylist { name: "Plain" }, StoredPlaylist { name: "Auto", auto: .Some(fycore.playlist.Auto { query: "ALL", sort: "SORT BY %title%", sorted: true }) }], queue: [], remote: [] }]) {
-                if e is .Playlists { playlists, .. } { for p in playlists { seen.push(if p.auto is .Some(a) { "${p.name} ${a.query} ${a.sort} ${a.sorted}" } else { p.name.clone() }) } }
+            for e in events(path, [.SavePlaylists { playlists: [StoredPlaylist { name: "Plain", locked: true }, StoredPlaylist { name: "Auto", auto: .Some(fycore.playlist.Auto { query: "ALL", sort: "SORT BY %title%", sorted: true }) }], queue: [], remote: [] }]) {
+                if e is .Playlists { playlists, .. } { for p in playlists { seen.push(if p.auto is .Some(a) { "${p.name} ${a.query} ${a.sort} ${a.sorted}" } else { "${p.name}${if p.locked { " locked" } else { "" }}" }) } }
             }
         }
-        assert seen == ["Old", "Plain", "Auto ALL SORT BY %title% true"]
+        assert seen == ["Old", "Plain locked", "Auto ALL SORT BY %title% true"]
     }
 }
 
