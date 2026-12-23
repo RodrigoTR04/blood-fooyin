@@ -17,6 +17,7 @@ pub struct ConvertRequest {
     pub tags: bool
     pub ratings: bool
     pub pictures: bool
+    pub style: fyaudio.TagStyle = fyaudio.TagStyle {}
     /// How to change the volume, if at all.
     pub gain: Option<fycore.GainSettings> = .None
     /// Whether files that are there already are replaced instead of left alone.
@@ -75,13 +76,13 @@ priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs {
     }
     out.path = path.clone()
     if r.ratings && t.stats.rating > 0.0 { names.push("RATING") }
-    let wrong = if names.is_empty() { "" } else { fyaudio.write_tags(out, names) }
+    let wrong = if names.is_empty() { "" } else { fyaudio.write_tags(out, names, r.style) }
     if r.pictures && fycore.convert.format_of(r.choice.format).pictures {
         let covers: Vec<fyaudio.Cover> = [.Front, .Back, .Artist]
         for cover in covers {
             let data = fyaudio.picture_of(t.path, cover)
             if data.is_empty() { continue }
-            let problem = fyaudio.write_cover(path, cover, data)
+            let problem = fyaudio.write_cover(path, cover, data, r.style)
             if wrong.is_empty() { wrong = problem }
         }
     }
@@ -130,7 +131,7 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
         if !sheet.is_empty() && r.embed && r.choice.format == "flac" {
             let inside = fycore.Track { path: hidden.clone() }
             inside.set_tag("CUESHEET", [sheet.clone()])
-            add_note(mut notes, fyaudio.write_tags(inside, ["CUESHEET"]))
+            add_note(mut notes, fyaudio.write_tags(inside, ["CUESHEET"], r.style))
         }
     }
     if wrong.is_empty() && r.verify {

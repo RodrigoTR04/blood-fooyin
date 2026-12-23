@@ -21,7 +21,7 @@ test "only the tags that changed are written" {
             t.stats.rating = 0.7
             // This isn't in the list of changes, so it has to stay out of the file.
             t.album = "Not this"
-            assert write_tags(t, ["TITLE", "ARTIST", "TRACKNUMBER", "MOOD", "RATING"]) == ""
+            assert write_tags(t, ["TITLE", "ARTIST", "TRACKNUMBER", "MOOD", "RATING"], TagStyle {}) == ""
             let after = read_tags(path)
             assert after.title == "Jóga 坂"
             assert after.artists == ["One", "Two"]
@@ -37,7 +37,7 @@ test "only the tags that changed are written" {
             none.set_tag("MOOD", [])
             none.set_tag("ARTIST", [])
             none.stats.rating = 0.0
-            assert write_tags(none, ["MOOD", "ARTIST", "RATING"]) == ""
+            assert write_tags(none, ["MOOD", "ARTIST", "RATING"], TagStyle {}) == ""
             let last = read_tags(path)
             assert last.artists.is_empty()
             assert last.extra_tag("MOOD").is_empty()
@@ -56,13 +56,13 @@ test "a change that can't be made leaves the file alone" {
         let t = read_tags(path)
         t.title = "New"
         t.track_number = "A1"
-        assert write_tags(t, ["TITLE", "TRACKNUMBER"]).contains("plain numbers")
+        assert write_tags(t, ["TITLE", "TRACKNUMBER"], TagStyle {}).contains("plain numbers")
         t.track_number = ""
         t.track_total = "9"
-        assert write_tags(t, ["TITLE", "TRACKTOTAL"]).contains("without a number")
+        assert write_tags(t, ["TITLE", "TRACKTOTAL"], TagStyle {}).contains("without a number")
         assert std.sys.Fs.read(path)? == bytes
-        assert write_tags(fycore.Track { path: "missing.mp3", title: "x" }, ["TITLE"]).contains("can't be opened")
-        assert write_tags(fycore.Track { path: "../tests/data/audio/audiotest.tak", title: "x" }, ["TITLE"]).contains("can't be changed")
+        assert write_tags(fycore.Track { path: "missing.mp3", title: "x" }, ["TITLE"], TagStyle {}).contains("can't be opened")
+        assert write_tags(fycore.Track { path: "../tests/data/audio/audiotest.tak", title: "x" }, ["TITLE"], TagStyle {}).contains("can't be changed")
     }
 }
 
@@ -77,17 +77,96 @@ test "ratings from other players are read, and kept up to date" {
         for b in [0u8, 0, 0, 5] { file.push(b) }
         for b in std.sys.Fs.read("../tests/data/audio/audiotest.mp3")? { file.push(b) }
         std.sys.Fs.write(path, file)?
-        assert read_popm(path) == 196
+        assert read_popm(path).value == 196
         let t = read_tags(path)
         assert fycore.rating_in_tags(t) == 0.8
         t.stats.rating = 0.5
-        assert write_tags(t, ["RATING"]) == ""
-        assert read_popm(path) == 118
+        assert write_tags(t, ["RATING"], TagStyle {}) == ""
+        assert read_popm(path).value == 118
         assert fycore.rating_in_tags(read_tags(path)) == 0.5
-        assert read_popm("../tests/data/audio/audiotest.mp3") == 0
+        assert read_popm("../tests/data/audio/audiotest.mp3").value == 0
     }
 }
 
 test "every rating has a value that means it" {
     for half in 0..11 { assert (fycore.popm_rating(POPM_VALUES[half]) * 10.0 + 0.5).to_u64() == half }
+}
+
+/// An MP3 file without any tags.
+priv fn bare(dir: str, name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let all = std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?
+    let from: u64 = 0
+    if all[0] == 'I' && all[1] == 'D' { from = 10 + all[6].to_u64() * 2097152 + all[7].to_u64() * 16384 + all[8].to_u64() * 128 + all[9].to_u64() }
+    let to = all.len()
+    if all[to - 128] == 'T' && all[to - 127] == 'A' && all[to - 126] == 'G' { to -= 128 }
+    let path = std.path.join(dir, name)
+    std.sys.Fs.write(path, [all[i] for i in from..to])?
+    path
+}
+
+/// The version of a file's ID3v2 tag, and whether it has an ID3v1 one.
+priv fn kinds_in(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let all = std.sys.Fs.read(path)?
+    let to = all.len()
+    "${if all[0] == 'I' && all[1] == 'D' { "2.${all[3]}" } else { "none" }}${if all[to - 128] == 'T' && all[to - 127] == 'A' && all[to - 126] == 'G' { " 1" } else { "" }}"
+}
+
+test "tags are written the way that's chosen" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = bare(dir.path(), "a.mp3")?
+        assert kinds_in(path)? == "none"
+        let t = fycore.Track { path: path.clone(), title: "Söng", artists: ["A", "B/C"], genres: ["Rock", "Pop"], date: "2001-02-03" }
+        let names: Vec<str> = ["TITLE", "ARTIST", "GENRE", "DATE"]
+        assert write_tags(t, names, TagStyle { older: true, short: false }) == ""
+        assert kinds_in(path)? == "2.3"
+        let back = read_tags(path)
+        assert back.artists == ["A", "B/C"] && back.genres == ["Rock", "Pop"] && back.date == "2001-02-03" && back.title == "Söng"
+        // The older one has no place for moods, so nothing's lost.
+        t.set_tag("MOOD", ["Calm"])
+        assert write_tags(t, ["MOOD"], TagStyle { older: true }) == "" && read_tags(path).extra_tag("MOOD") == ["Calm"]
+        assert kinds_in(path)? == "2.4" && read_tags(path).artists == ["A", "B/C"]
+        let usual = bare(dir.path(), "b.mp3")?
+        t.path = usual.clone()
+        assert write_tags(t, names, TagStyle {}) == "" && kinds_in(usual)? == "2.4 1"
+        // Another kind of file with a wrong name isn't taken for an MP3 file.
+        let wrong = std.path.join(dir.path(), "c.mp3")
+        std.sys.Fs.write(wrong, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        t.path = wrong.clone()
+        let _ = write_tags(t, ["TITLE"], TagStyle { older: true })
+        assert !read_tags(wrong).path.is_empty()
+    }
+}
+
+test "ratings and plays are written the ways that are chosen" {
+    provide { std.sys.Host, TagLib, Libarchive, Songs, Ffmpeg, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = bare(dir.path(), "a.mp3")?
+        let t = fycore.Track { path: path.clone(), title: "T" }
+        t.stats.rating = 0.7
+        t.stats.play_count = 300
+        assert write_tags(t, ["TITLE", "RATING", PLAYS], TagStyle { scale: 5 }) == ""
+        let back = read_tags(path)
+        assert back.extra_tag("RATING") == ["3.5"] && back.extra_tag("FMPS_RATING") == ["0.7"] && back.extra_tag("POPM") == ["|186|300"] && fycore.plays_in_tags(back) == 300
+        assert write_tags(t, ["RATING"], TagStyle { scale: 100, whole: true }) == ""
+        back = read_tags(path)
+        assert back.extra_tag("RATING") == ["70"] && back.extra_tag("POPM") == ["|196|300"]
+        t.stats.rating = 0.0
+        assert write_tags(t, ["RATING"], TagStyle { scale: 10 }) == ""
+        back = read_tags(path)
+        assert back.extra_tag("RATING").is_empty() && back.extra_tag("POPM") == ["|0|300"] && fycore.rating_in_tags(back) == 0.0
+        let other = bare(dir.path(), "b.mp3")?
+        t.path = other.clone()
+        t.stats.rating = 1.0
+        assert write_tags(t, ["RATING"], TagStyle { popm: false }) == "" && read_popm(other).value == 0
+        assert check_file(path, Part {}, Atomic.new<u64>(0), Atomic.new<bool>(false)).problem.is_empty()
+    }
+}
+
+test "values from ID3v2.3 are split like in the C++ version" {
+    assert split_older("ARTIST", ["A / B", "AC/DC"]) == ["A", "B", "AC/DC"]
+    assert split_older("GENRE", ["Rock; Pop;"]) == ["Rock", "Pop"] && split_older("MOOD", ["x;y"]) == ["x", "y"]
+    assert split_older("LYRICS", ["x;y"]) == ["x;y"] && split_older("ALBUMARTIST", ["a / b;c"]) == ["a / b;c"]
 }

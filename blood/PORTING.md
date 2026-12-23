@@ -10,7 +10,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does, and addresses |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. A section can be repeated (`app/section.blood`), without a gap. ReplayGain by track, album or play order |
-| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names or from an album at MusicBrainz (`online/musicbrainz.blood`, `app/lookup.blood`), and tracks numbered. An album can be opened by its number or address, and tracks matched by hand. Looking for discs and the settings for how tags are written aren't ported |
+| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names or from an album at MusicBrainz (`online/musicbrainz.blood`, `app/lookup.blood`), and tracks numbered. An album can be opened by its number or address, and tracks matched by hand. How tags, ratings and play counts are written can be chosen (`audio/id3.blood`, `app/tagging.blood`). Looking for discs, APE tags for MP3 files without any, and choosing how ratings are read aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out |
 | Archives (`core/archive.blood`, `audio/archive.blood`) | Music in zip, rar, tar, gz and 7z files is in the library, opens and plays without gaps, with the pictures next to it in there. As in the C++ version, nothing in an archive can be changed |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. New ones are made for converted files that have several tracks (`core/cue_write.blood`). Choosing whether the sheet or the files go first, and choosing which fields belong to the album aren't ported |
@@ -19,7 +19,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U, PLS and CUE files. They can be locked |
 | Autoplaylists (`core/playlist/auto.blood`, `core/playlist/rules.blood`, `app/auto.blood`) | Playlists that fill themselves from a search and keep up with the library, with the C++ version's presets. Rules can be added by choosing them, joined another way and taken out, and searches saved as presets. Formatting the query isn't ported |
 | Queue (`core/playlist/queue.blood`) | Comes in between the playlist, or is what plays, if that's chosen in the settings |
-| Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. So are play counts. Ratings of WMA files, and play counts in `POPM` frames, aren't ported |
+| Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. So are play counts. Both are in the `POPM` frames of MP3 files too. Ratings of WMA files aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. The devices that listens came from can be renamed, merged and removed (`app/devices.blood`) |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. Each year has a review (`app/year.blood`), in fewer parts than the C++ version's |
 | ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. Peaks can be looked for between samples, and albums told apart by a script. Changing the gain in the header of Opus files and FFmpeg's scanner aren't ported |
@@ -127,8 +127,12 @@ interface" below for why.
   change, or another tag would change along with it, nothing is saved and the player says why.
 - TagLib's C interface can't write custom tags, performers, totals or ratings to WMA files, so those are refused. The C++
   version leaves out some of them without saying so.
-- Ratings in MP3 files go in an `FMPS_RATING` tag, which the C++ version reads too. A `POPM` frame that's already there is
-  kept up to date, but none is added.
+- Ratings in MP3 files go in an `FMPS_RATING` tag and a `POPM` frame. The C++ version leaves the first out if it writes the
+  second. A frame is only added if there's room for it in the tag, which there is after TagLib has saved it.
+- A `RATING` tag only comes along with `FMPS_RATING`, since a 1 could be one star or all of them.
+- An MP3 file with a tag that ID3v2.3 has no place for, such as a mood or the day of an original date, keeps ID3v2.4. The
+  C++ version loses such tags without saying so. An MP3 file that only has ID3v1 gets ID3v2 as well.
+- A CUE sheet in an ID3v2.3 tag isn't cut up at its semicolons, which the C++ version does.
 - MP3, AIFF, WAV and MP4 files can't have a total without a number, and MP4 files only take plain numbers. The C++ version
   puts others in custom tags that most players don't read.
 - Several values in a WMA file keep their order, and a rating can be taken out of an MP4 file. In the C++ version the

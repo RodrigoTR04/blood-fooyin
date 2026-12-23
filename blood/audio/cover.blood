@@ -178,7 +178,7 @@ priv fn is_replaced(kind: str, cover: Cover, removing: bool) -> bool { if removi
 
 /// Puts a picture in a music file as its `cover`, or takes that out if `data` is empty. Other pictures and all the tags
 /// stay as they are. Gives what went wrong, or nothing if it's done.
-pub fn write_cover(path: str, cover: Cover, data: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
+pub fn write_cover(path: str, cover: Cover, data: Vec<u8>, style: TagStyle) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
     if !can_write(path) { return "pictures in this kind of file can't be changed" }
     if !data.is_empty() {
         if !is_image(data) { return "that isn't a picture that can be used" }
@@ -223,12 +223,12 @@ pub fn write_cover(path: str, cover: Cover, data: Vec<u8>) -> str needs { TagLib
     if ok && picture_list(file) != expected { ok = false }
     let problem = if ok { "" } else { "this kind of file can't have that picture" }
     let nothing = data.is_empty() && !found
-    if ok && !nothing && TagLib.save(file) == 0 { problem = "the file can't be written" }
+    if ok && !nothing && !save_open(file, style, style.older && has_newer_frames(path)) { problem = "the file can't be written" }
     if pictures != 0 { TagLib.free_pictures(pictures) }
     TagLib.release(block)
     TagLib.free(file)
     if nothing || !problem.is_empty() { return problem }
-    let wrong = put_right(path, [], tags)
+    let wrong = put_right(path, [], tags, style)
     if !wrong.is_empty() { return wrong }
     if has_pictures(path, expected) { "" } else { "the pictures didn't come out right" }
 }

@@ -1,0 +1,58 @@
+/// How tags are written to files.
+namespace fooyin
+
+priv const SCALES: [(str, u64); 4] = [("No", 0), ("Up to 5", 5), ("Up to 10", 10), ("Up to 100", 100)]
+
+/// The style on one line, and back.
+pub fn tag_style_text(s: fyaudio.TagStyle) -> str {
+    let words: Vec<str> = []
+    if s.older { words.push("id3v2.3") }
+    if !s.short { words.push("no-id3v1") }
+    if s.scale > 0 { words.push("rating-${s.scale}") }
+    if !s.popm { words.push("no-popm") }
+    if s.whole { words.push("whole-stars") }
+    std.text.join(words, " ")
+}
+
+pub fn read_tag_style(text: str) -> fyaudio.TagStyle {
+    let words = text.split(" ")
+    let out = fyaudio.TagStyle { older: words.contains("id3v2.3"), short: !words.contains("no-id3v1"), popm: !words.contains("no-popm"), whole: words.contains("whole-stars") }
+    for s in SCALES { if s.1 > 0 && words.contains("rating-${s.1}") { out.scale = s.1 } }
+    out
+}
+
+priv struct StyleChoice {
+    label: str
+    on: bool
+    to: fyaudio.TagStyle
+}
+
+priv fn style_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: Vec<StyleChoice>) {
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
+        v.text_box("title", title, .Fixed { pt: 250.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..choices.len() {
+            button(mut v, p.look, "$i", choices[i].label, ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .Setting(.Tags(choices[i].to)))
+        }
+    }
+}
+
+/// The choices.
+pub fn draw_tag_style(p: Player, mut v: ui.View<Msg>) {
+    let s = p.tag_style
+    v.text("tagging-title", "How tags are written", v.style(ui.Style { color: .Some(p.look.colours.text) }))
+    style_row(p, mut v, "tagging-version", "Kind of tag in MP3 files", [
+        StyleChoice { label: "ID3v2.4", on: !s.older, to: fyaudio.TagStyle { older: false, ..s } }
+        StyleChoice { label: "ID3v2.3, for older players", on: s.older, to: fyaudio.TagStyle { older: true, ..s } }
+    ])
+    style_row(p, mut v, "tagging-short", "ID3v1 in MP3 files without tags", [
+        StyleChoice { label: "Yes", on: s.short, to: fyaudio.TagStyle { short: true, ..s } }
+        StyleChoice { label: "No", on: !s.short, to: fyaudio.TagStyle { short: false, ..s } }
+    ])
+    style_row(p, mut v, "tagging-popm", "Ratings and plays in POPM frames", [
+        StyleChoice { label: "No", on: !s.popm, to: fyaudio.TagStyle { popm: false, ..s } }
+        StyleChoice { label: "Half stars", on: s.popm && !s.whole, to: fyaudio.TagStyle { popm: true, whole: false, ..s } }
+        StyleChoice { label: "Whole stars", on: s.popm && s.whole, to: fyaudio.TagStyle { popm: true, whole: true, ..s } }
+    ])
+    style_row(p, mut v, "tagging-scale", "Ratings in a RATING tag as well", [StyleChoice { label: x.0.clone(), on: s.scale == x.1, to: fyaudio.TagStyle { scale: x.1, ..s } } for x in SCALES])
+}

@@ -1,0 +1,86 @@
+/// Which kinds of tags MP3 files get. TagLib's C interface always saves the same ones, so its C++ functions are called
+/// for this.
+namespace fyaudio
+
+/// How tags are written.
+@derive(Copy, Eq)
+pub struct TagStyle {
+    /// ID3v2.3 or, if it's off, ID3v2.4.
+    pub older: bool = false
+    /// Whether an MP3 file without any tags gets the short ID3v1 one too.
+    pub short: bool = true
+    /// The most a `RATING` tag can say, which goes with `FMPS_RATING`: 5, 10 or 100, or 0 for not having one.
+    pub scale: u64 = 0
+    /// Whether MP3 files get ratings and play counts in a `POPM` frame, and only whole stars there.
+    pub popm: bool = true
+    pub whole: bool = false
+}
+
+priv const ID3V1: i32 = 1
+priv const ID3V2: i32 = 2
+priv const APE: i32 = 4
+
+/// The tags that ID3v2.3 has no place for. TagLib leaves them out of it without saying so.
+priv const ONLY_NEWER: [str; 8] = ["MOOD", "PRODUCEDNOTICE", "RELEASEDATE", "TAGGINGDATE", "ALBUMSORT", "ARTISTSORT", "TITLESORT", "DISCSUBTITLE"]
+
+/// The C++ object behind an open file, if it's of the kind whose type information is called `kind`. The kind is checked,
+/// since a file's name can say something else.
+priv fn object_of(file: u64, kind: std.ffi.CStr) -> u64 needs { TagLib } {
+    let base = TagLib.find_symbol(0, c"_ZTIN6TagLib4FileE")
+    let wanted = TagLib.find_symbol(0, kind)
+    let object = TagLib.file_of(file)
+    if base == 0 || wanted == 0 || object == 0 { return 0 }
+    TagLib.as_kind(object, base, wanted, 0)
+}
+
+/// Whether the text in an open file is from ID3v2.3, which joins several values with slashes or semicolons.
+priv fn is_older_id3(file: u64) -> bool needs { TagLib } {
+    let tag: u64 = 0
+    let mpeg = object_of(file, c"_ZTIN6TagLib4MPEG4FileE")
+    if mpeg != 0 { tag = TagLib.mpeg_tag(mpeg, 0) } else {
+        let aiff = object_of(file, c"_ZTIN6TagLib4RIFF4AIFF4FileE")
+        let wav = object_of(file, c"_ZTIN6TagLib4RIFF3WAV4FileE")
+        let dsf = object_of(file, c"_ZTIN6TagLib3DSF4FileE")
+        if aiff != 0 { tag = TagLib.aiff_tag(aiff) } else if wav != 0 { tag = TagLib.wav_tag(wav) } else if dsf != 0 { tag = TagLib.dsf_tag(dsf) }
+    }
+    if tag == 0 { return false }
+    let header = TagLib.tag_header(tag)
+    header != 0 && TagLib.tag_version(header) == 3
+}
+
+/// The values of `name` as they were meant, if they come from ID3v2.3.
+priv fn split_older(name: str, values: Vec<str>) -> Vec<str> {
+    let by = match name {
+        "ARTIST" | "COMPOSER" | "PERFORMER" | "LYRICIST" | "ORIGINALLYRICIST" | "ORIGINALARTIST" | "TEXT" | "TOLY" | "TOPE" => " / "
+        "TITLE" | "ALBUM" | "ALBUMARTIST" | "DATE" | "COMMENT" | "TRACKNUMBER" | "TRACKTOTAL" | "DISCNUMBER" | "DISCTOTAL" => return values.clone()
+        "LYRICS" | "SYNCEDLYRICS" | "SYNCED LYRICS" | "UNSYNCEDLYRICS" | "UNSYNCED LYRICS" | "UNSYNCHRONIZEDLYRICS" | "UNSYNCHRONIZED LYRICS" | "USLT" | "SYLT" => return values.clone()
+        // A sheet has semicolons of its own.
+        "CUESHEET" => return values.clone()
+        _ => ";"
+    }
+    let out: Vec<str> = []
+    for v in values { for part in v.split(by) { if !part.is_empty() { out.push(fycore.text.trimmed(part)) } } }
+    out
+}
+
+/// Whether an open file would lose something in ID3v2.3.
+priv fn needs_newer(file: u64) -> bool needs { TagLib, std.Unsafe } {
+    for t in all_tags(file) {
+        for name in ONLY_NEWER { if t.name == name { return true } }
+        if (t.name == "ORIGINALDATE" && !t.values.is_empty() && t.values[0].len() > 4) || (t.name == "DATE" && !t.values.is_empty() && t.values[0].len() == 7) { return true }
+    }
+    false
+}
+
+/// Saves an open file, and says whether that worked. `keep_newer` is for one that has something ID3v2.3 hasn't.
+priv fn save_open(file: u64, style: TagStyle, keep_newer: bool) -> bool needs { TagLib, std.Unsafe } {
+    let mpeg = object_of(file, c"_ZTIN6TagLib4MPEG4FileE")
+    if mpeg == 0 { return TagLib.save(file) != 0 }
+    let short = TagLib.has_short_tag(mpeg) != 0
+    let ape = TagLib.has_ape_tag(mpeg) != 0
+    let none = !short && !ape && TagLib.has_mpeg_tag(mpeg) == 0
+    let kinds = ID3V2 + (if short || (none && style.short) { ID3V1 } else { 0 }) + (if ape { APE } else { 0 })
+    let version = if style.older && !keep_newer && !needs_newer(file) { 3 } else { 4 }
+    // Nothing is copied from one kind of tag to another, and those that aren't in `kinds` go.
+    TagLib.save_mpeg(mpeg, kinds, 1, version, 1) != 0
+}

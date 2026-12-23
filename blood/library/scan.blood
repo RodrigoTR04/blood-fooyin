@@ -46,7 +46,7 @@ pub enum Job {
     /// Whether to look out for changes in the library's folders.
     Watch { on: bool }
     /// Changes tags in files.
-    WriteTags { edits: Vec<TagEdit> }
+    WriteTags { edits: Vec<TagEdit>, style: fyaudio.TagStyle = fyaudio.TagStyle {} }
     /// Writes the pictures inside some tracks to files next to them.
     ExtractCovers { tracks: Vec<fycore.Track>, cover: fyaudio.Cover }
     /// Writes a picture to the folder of each of `tracks`, unless there's such a file.
@@ -751,7 +751,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                     w.turn_off()
                 }
             }
-            .WriteTags { edits } => write_files(mut store, mut x, edits, jobs, found)?
+            .WriteTags { edits, style } => write_files(mut store, mut x, edits, style, jobs, found)?
             .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
             .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
             .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
@@ -797,7 +797,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
 }
 
 /// Changes the tags of some files and reads them again, so that what's shown is what's in them.
-priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let batch: Vec<fycore.Track> = []
     let changes: Vec<Change> = []
     let outside: Vec<fycore.Track> = []
@@ -810,8 +810,8 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, jobs: s
     for e in edits {
         let path = e.track.path.clone()
         if !e.track.cue.is_empty() {
-            let wrong = if e.names.is_empty() { "" } else if e.track.cue_own_file { fyaudio.write_tags(e.track, e.names) } else { write_part(e.track, e.names) }
-            for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c) } }
+            let wrong = if e.names.is_empty() { "" } else if e.track.cue_own_file { fyaudio.write_tags(e.track, e.names, style) } else { write_part(e.track, e.names, style) }
+            for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
             if wrong.is_empty() {
                 done += 1
             } else {
@@ -823,8 +823,8 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, jobs: s
             continue
         }
         let from = read_file(x, path, 0).hash()
-        let wrong = if e.names.is_empty() { "" } else { fyaudio.write_tags(e.track, e.names) }
-        for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c) } }
+        let wrong = if e.names.is_empty() { "" } else { fyaudio.write_tags(e.track, e.names, style) }
+        for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
         if wrong.is_empty() {
             done += 1
         } else {

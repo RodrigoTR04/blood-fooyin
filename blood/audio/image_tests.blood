@@ -90,12 +90,12 @@ test "pictures are put in files and taken out, and the rest stays" {
             let path = std.path.join(dir.path(), "a.$ext")
             std.sys.Fs.write(path, std.sys.Fs.read("../tests/data/audio/audiotest.$ext")?)?
             let before = read_tags(path)
-            assert write_cover(path, .Front, png()) == ""
-            assert write_cover(path, .Back, other) == ""
+            assert write_cover(path, .Front, png(), TagStyle {}) == ""
+            assert write_cover(path, .Back, other, TagStyle {}) == ""
             assert read_cover(path, .Front) == png()
-            assert write_cover(path, .Front, other) == ""
+            assert write_cover(path, .Front, other, TagStyle {}) == ""
             assert read_cover(path, .Front) == other
-            assert write_cover(path, .Front, []) == ""
+            assert write_cover(path, .Front, [], TagStyle {}) == ""
             assert read_cover(path, .Front).is_empty()
             assert read_cover(path, .Back) == other
             let after = read_tags(path)
@@ -113,13 +113,13 @@ test "a picture that can't be kept leaves the file alone" {
         let path = std.path.join(dir.path(), "a.m4a")
         let bytes = std.sys.Fs.read("../tests/data/audio/audiotest.m4a")?
         std.sys.Fs.write(path, bytes)?
-        assert write_cover(path, .Back, png()).contains("only have a front")
-        assert write_cover(path, .Front, std.bytes.of_str("RIFF....WEBP, or it says so")).contains("WebP")
-        assert write_cover(path, .Front, std.bytes.of_str("only words, no picture")).contains("isn't a picture")
+        assert write_cover(path, .Back, png(), TagStyle {}).contains("only have a front")
+        assert write_cover(path, .Front, std.bytes.of_str("RIFF....WEBP, or it says so"), TagStyle {}).contains("WebP")
+        assert write_cover(path, .Front, std.bytes.of_str("only words, no picture"), TagStyle {}).contains("isn't a picture")
         // There's nothing to take out, so there's no need to write.
-        assert write_cover(path, .Front, []) == ""
+        assert write_cover(path, .Front, [], TagStyle {}) == ""
         assert std.sys.Fs.read(path)? == bytes
-        assert write_cover(path, .Front, png()) == ""
+        assert write_cover(path, .Front, png(), TagStyle {}) == ""
         assert read_cover(path, .Front) == png()
     }
 }

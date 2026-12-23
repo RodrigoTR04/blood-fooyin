@@ -30,7 +30,7 @@ priv fn full_path(path: str, home: str) -> str { if path.starts_with("~/") { "$h
 /// The same for where new files go.
 priv fn expand_paths(r: fylibrary.ConvertRequest, home: str) -> fylibrary.ConvertRequest {
     let files = [fylibrary.Conversion { track: f.track.clone(), path: full_path(f.path, home), more: f.more.clone(), joined: f.joined } for f in r.files]
-    fylibrary.ConvertRequest { files, choice: r.choice.clone(), tags: r.tags, ratings: r.ratings, pictures: r.pictures, gain: r.gain, replace: r.replace, sheet: r.sheet, embed: r.embed, verify: r.verify, others: r.others.clone() }
+    fylibrary.ConvertRequest { files, choice: r.choice.clone(), tags: r.tags, ratings: r.ratings, pictures: r.pictures, style: r.style, gain: r.gain, replace: r.replace, sheet: r.sheet, embed: r.embed, verify: r.verify, others: r.others.clone() }
 }
 
 priv fn at_home(o: fylibrary.Organising, home: str) -> fylibrary.Organising {
@@ -41,13 +41,13 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     match move job {
         .Open { path } => .Open { path: full_path(path, home) }
         .Export { path, tracks } => .Export { path: full_path(path, home), tracks }
-        .WriteTags { edits } => {
+        .WriteTags { edits, style } => {
             let out: Vec<fylibrary.TagEdit> = []
             for e in edits {
                 let covers = [fylibrary.CoverEdit { cover: c.cover, picture: if c.picture is .File { path } { fylibrary.NewPicture.File { path: full_path(path, home) } } else { c.picture.clone() } } for c in e.covers]
                 out.push(fylibrary.TagEdit { track: e.track.clone(), names: e.names.clone(), covers })
             }
-            .WriteTags { edits: out }
+            .WriteTags { edits: out, style }
         }
         .Plan { organising } => .Plan { organising: at_home(organising, home) }
         .Organise { organising, steps } => .Organise { organising: at_home(organising, home), steps }

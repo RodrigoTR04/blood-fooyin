@@ -11,6 +11,20 @@ pub shareable extern service TagLib {
     fn clear_property(file: u64, name: std.ffi.CStr, nothing: u64) = "taglib_property_set";
     fn add_property(file: u64, name: std.ffi.CStr, value: std.ffi.CStr) = "taglib_property_set_append";
     fn save(file: u64) -> i32 = "taglib_file_save";
+    // The rest of these are C++ functions that only take plain numbers and pointers.
+    fn file_of(file: u64) -> u64 = "_ZNK6TagLib7FileRef4fileEv";
+    fn find_symbol(library: u64, name: std.ffi.CStr) -> u64 = "dlsym";
+    fn as_kind(object: u64, base: u64, wanted: u64, hint: i64) -> u64 = "__dynamic_cast";
+    fn mpeg_tag(object: u64, create: i32) -> u64 = "_ZN6TagLib4MPEG4File8ID3v2TagEb";
+    fn has_mpeg_tag(object: u64) -> u8 = "_ZNK6TagLib4MPEG4File11hasID3v2TagEv";
+    fn has_short_tag(object: u64) -> u8 = "_ZNK6TagLib4MPEG4File11hasID3v1TagEv";
+    fn has_ape_tag(object: u64) -> u8 = "_ZNK6TagLib4MPEG4File9hasAPETagEv";
+    fn save_mpeg(object: u64, kinds: i32, strip: i32, version: i32, duplicate: i32) -> u8 = "_ZN6TagLib4MPEG4File4saveEiNS_4File9StripTagsENS_5ID3v27VersionENS2_13DuplicateTagsE";
+    fn aiff_tag(object: u64) -> u64 = "_ZNK6TagLib4RIFF4AIFF4File3tagEv";
+    fn wav_tag(object: u64) -> u64 = "_ZNK6TagLib4RIFF3WAV4File8ID3v2TagEv";
+    fn dsf_tag(object: u64) -> u64 = "_ZNK6TagLib3DSF4File3tagEv";
+    fn tag_header(tag: u64) -> u64 = "_ZNK6TagLib5ID3v23Tag6headerEv";
+    fn tag_version(header: u64) -> u32 = "_ZNK6TagLib5ID3v26Header12majorVersionEv";
     fn pictures(file: u64, name: std.ffi.CStr) -> u64 = "taglib_complex_property_get";
     fn free_pictures(pictures: u64) = "taglib_complex_property_free";
     /// These take a null-terminated list of pointers to a picture's attributes, or nothing to remove every picture.
@@ -111,6 +125,14 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
     if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
     t.set_number(first(file, c"TRACKNUMBER"))
     t.set_disc(first(file, c"DISCNUMBER"))
+    if is_older_id3(file) {
+        t.artists = split_older("ARTIST", t.artists)
+        t.genres = split_older("GENRE", t.genres)
+        t.composers = split_older("COMPOSER", t.composers)
+        t.performers = split_older("PERFORMER", t.performers)
+        t.extra = [fycore.Tag { name: e.name.clone(), values: [v.clone() for v in split_older(e.name, e.values) if !v.is_empty()] } for e in t.extra]
+        t.extra = [e.clone() for e in t.extra if !e.values.is_empty()]
+    }
     t
 }
 
@@ -123,6 +145,6 @@ pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.
     let track = if TagLib.is_valid(file) != 0 { read_open(file, path) } else { fycore.Track { path: path.clone() } }
     TagLib.free(file)
     let popm = read_popm(path)
-    if popm > 0 { track.extra.push(fycore.Tag { name: "POPM", values: ["$popm"] }) }
+    if popm.value > 0 || popm.plays > 0 { track.extra.push(fycore.Tag { name: "POPM", values: ["${popm.owner}|${popm.value}|${popm.plays}"] }) }
     track
 }
