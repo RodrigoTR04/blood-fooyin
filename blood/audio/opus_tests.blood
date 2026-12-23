@@ -1,0 +1,59 @@
+namespace fyaudio
+
+test "the gain moves between tags and the header" {
+    let t = fycore.Track { path: "/a.opus" }
+    t.set_tag("R128_TRACK_GAIN", ["-300"])
+    t.set_tag("R128_ALBUM_GAIN", ["-200"])
+    let .Some(a) = move_opus_gain(t, 50, .Album) else { assert false; return }
+    // What's left in the tags is against the new header.
+    assert a.1 == -150 && a.0.extra_tag("R128_TRACK_GAIN") == ["-100"] && a.0.extra_tag("R128_ALBUM_GAIN") == ["0"]
+    let .Some(n) = move_opus_gain(a.0, a.1, .Nothing) else { assert false; return }
+    assert n.1 == 0 && n.0.extra_tag("R128_TRACK_GAIN") == ["-250"] && n.0.extra_tag("R128_ALBUM_GAIN") == ["-150"]
+    assert move_opus_gain(t, 50, .Tags) is .None && move_opus_gain(t, 0, .Nothing) is .None
+    // It has no room for this much.
+    assert move_opus_gain(t, -32_700, .Track) is .None
+    t.set_tag("R128_ALBUM_GAIN", [])
+    assert move_opus_gain(t, 0, .Album) is .None
+}
+
+test "the header of an Opus file is changed in place" {
+    provide { std.sys.Host, TagLib, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.opus")
+        let before = std.sys.Fs.read("$DATA/audiotest.opus")?
+        std.sys.Fs.write(path, before)?
+        assert opus_header(path) == .Some(0) && opus_header("$DATA/audiotest.flac") is .None && opus_header("$path.no") is .None
+        assert set_opus_header(path, -1536) && opus_header(path) == .Some(-1536)
+        let after = std.sys.Fs.read(path)?
+        let changed: u64 = 0
+        for i in 0..before.len() { if before[i] != after[i] { changed += 1 } }
+        assert before.len() == after.len() && changed <= 6
+        // Everybody plays it 6 decibels quieter then.
+        let loud = loudest(before_samples("$DATA/audiotest.opus"))
+        assert std.f32.abs(loudest(before_samples(path)) / loud - 0.501) < 0.01
+        assert set_opus_header(path, 0) && std.sys.Fs.read(path)? == before
+
+        let t = read_tags(path)
+        t.set_tag("R128_TRACK_GAIN", ["-512"])
+        assert write_tags(t, ["R128_TRACK_GAIN"], TagStyle { opus: .Track }) == ""
+        assert opus_header(path) == .Some(-512) && read_tags(path).extra_tag("R128_TRACK_GAIN") == ["0"]
+        // One that's damaged isn't touched.
+        let broken = before.clone()
+        broken[30] = broken[30] ^ 1
+        assert first_page(broken) is .None
+    }
+}
+
+priv fn before_samples(path: str) -> Vec<f32> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open(path) else { return [] }
+    let out = read_samples(d, 40_000)
+    d.close()
+    out
+}
+
+priv fn loudest(all: Vec<f32>) -> f32 {
+    let most: f32 = 0.0
+    for x in all { most = std.num.max(most, std.f32.abs(x)) }
+    most
+}

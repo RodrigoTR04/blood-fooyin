@@ -83,6 +83,23 @@ priv fn set_values(file: u64, c: fycore.Tag) needs { TagLib, std.Unsafe } fails 
 /// Changes only the tags in `names` in the file of `t`, to what they are in `t`. `RATING` stands for its rating. Gives
 /// what went wrong, or nothing if the file has the new tags now.
 pub fn write_tags(t: fycore.Track, names: Vec<str>, style: TagStyle) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
+    if style.opus == .Tags || !fycore.is_opus(t.path) || !(names.contains("R128_TRACK_GAIN") || names.contains("R128_ALBUM_GAIN")) { return write_only_tags(t, names, style) }
+    let .Some(header) = opus_header(t.path) else { return write_only_tags(t, names, style) }
+    // The album's gain can be one the file has already.
+    let whole = t.clone()
+    let now = read_tags(t.path)
+    for name in ["R128_TRACK_GAIN", "R128_ALBUM_GAIN"] { if !names.contains(name) { whole.set_tag(name, now.extra_tag(name)) } }
+    let .Some(moved) = move_opus_gain(whole, header, style.opus) else { return write_only_tags(t, names, style) }
+    let all = names.clone()
+    for name in ["R128_TRACK_GAIN", "R128_ALBUM_GAIN"] { if !all.contains(name) { all.push(name.clone()) } }
+    let wrong = write_only_tags(moved.0, all, style)
+    if !wrong.is_empty() || set_opus_header(t.path, moved.1) { return wrong }
+    // Half of it would make the file too loud or too quiet.
+    let _ = write_only_tags(whole, all, style)
+    "the gain can't be put in its header"
+}
+
+priv fn write_only_tags(t: fycore.Track, names: Vec<str>, style: TagStyle) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
     if !can_write(t.path) { return "tags of this kind of file can't be changed" }
     let numbers = names.contains("TRACKNUMBER") || names.contains("TRACKTOTAL")
     let discs = names.contains("DISCNUMBER") || names.contains("DISCTOTAL")

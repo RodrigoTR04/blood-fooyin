@@ -11,12 +11,14 @@ pub fn tag_style_text(s: fyaudio.TagStyle) -> str {
     if s.scale > 0 { words.push("rating-${s.scale}") }
     if !s.popm { words.push("no-popm") }
     if s.whole { words.push("whole-stars") }
+    match s.opus { .Tags => {}, .Track => words.push("opus-track"), .Album => words.push("opus-album"), .Nothing => words.push("opus-empty") }
     std.text.join(words, " ")
 }
 
 pub fn read_tag_style(text: str) -> fyaudio.TagStyle {
     let words = text.split(" ")
     let out = fyaudio.TagStyle { older: words.contains("id3v2.3"), short: !words.contains("no-id3v1"), popm: !words.contains("no-popm"), whole: words.contains("whole-stars") }
+    out.opus = if words.contains("opus-track") { .Track } else if words.contains("opus-album") { .Album } else if words.contains("opus-empty") { .Nothing } else { .Tags }
     for s in SCALES { if s.1 > 0 && words.contains("rating-${s.1}") { out.scale = s.1 } }
     out
 }
@@ -39,6 +41,13 @@ priv fn read_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: 
         v.text_box("title", title, .Fixed { pt: 250.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..choices.len() { button(mut v, p.look, "$i", choices[i].label, ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .ReadRatings(choices[i].to.clone())) }
     }
+}
+
+/// The choices for Opus files, on the page for ReplayGain.
+pub fn draw_opus_gain(p: Player, mut v: ui.View<Msg>) {
+    let s = p.tag_style
+    let choices: Vec<(str, fyaudio.OpusGain)> = [("Only in tags", .Tags), ("A track's in the header", .Track), ("An album's in the header", .Album), ("Taken out of the header", .Nothing)]
+    style_row(p, mut v, "opus-gain", "Gain of Opus files, when it's saved", [StyleChoice { label: c.0.clone(), on: s.opus == c.1, to: fyaudio.TagStyle { opus: c.1, ..s } } for c in choices])
 }
 
 priv const READ_SCALES: [(str, u64); 5] = [("Find out", 0), ("Up to 1", 1), ("Up to 5", 5), ("Up to 10", 10), ("Up to 100", 100)]

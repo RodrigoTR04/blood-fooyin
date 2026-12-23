@@ -541,6 +541,17 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "opus" {
+        // As parity/cpp/tags.cpp: opus FILE MODE TRACK ALBUM, where the gains are in parts of 256 to the decibel or `-`.
+        provide { fyaudio.TagLib, std.Unsafe } {
+            let t = fycore.Track { path: args[1].clone() }
+            if args[3] != "-" { t.set_tag("R128_TRACK_GAIN", [args[3].clone()]) }
+            if args[4] != "-" { t.set_tag("R128_ALBUM_GAIN", [args[4].clone()]) }
+            let to: fyaudio.OpusGain = if args[2] == "1" { .Track } else if args[2] == "2" { .Album } else { .Nothing }
+            std.sys.Stdio.write_out(fyaudio.write_tags(t, ["R128_TRACK_GAIN", "R128_ALBUM_GAIN"], fyaudio.TagStyle { opus: to }))?
+        }
+        return 0
+    }
     if args[0] == "theme" {
         // As parity/cpp/theme.cpp, with the colours that are used here. `theme-out` writes each of them again.
         for i in 1..args.len() {
@@ -610,7 +621,8 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         let _ = m.take(samples, samples.len() / channels)
         m.end_piece()
         let out = ""
-        for w in [m.wave.clone(), m.wave.fit(fycore.leading_number(args[5]))] {
+        let how = if args.len() > 6 { fycore.leading_number(args[6]) } else { 0 }
+        for w in [m.wave.clone(), m.wave.styled(fycore.leading_number(args[5]), fyaudio.WaveStyle { average: how == 1, smooth: how == 2, filled: args.len() > 7 && args[7] == "1" })] {
             for c in w.channels { for list in [c.max.clone(), c.min.clone(), c.rms.clone()] {
                 for x in list { out.push("${x.to_bits()} ") }
                 out.push("\n")

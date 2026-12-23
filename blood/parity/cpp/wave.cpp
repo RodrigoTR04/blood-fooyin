@@ -1,4 +1,4 @@
-// wave RAW CHANNELS TOTAL PIECES WIDTH: measures interleaved 32-bit floats as the waveform seek bar does and fits that to WIDTH.
+// wave RAW CHANNELS TOTAL PIECES WIDTH [AVERAGE [FULL]]: measures interleaved 32-bit floats as the waveform seek bar does and fits that to WIDTH.
 // Prints the highest, lowest and mean of every piece as the bits of floats, before and after.
 #include <core/engine/audiobuffer.h>
 #include <plugins/wavebar/waveformaccumulator.h>
@@ -31,6 +31,8 @@ int main(int argc, char** argv)
     show(d);
     WaveformRescaler r;
     QObject::connect(&r, &WaveformRescaler::waveformRescaled, &r, [](const auto& out, auto) { show(out); }, Qt::DirectConnection);
+    if(argc > 6) r.m_peakDisplayMode = static_cast<PeakDisplayMode>(std::atoi(argv[6]));
+    if(argc > 7) r.m_normaliseToPeak = argv[7][0] == '1';
     r.rescale(d, std::atoi(argv[5]));
     return 0;
 }

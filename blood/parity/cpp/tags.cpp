@@ -3,6 +3,7 @@
 // read PATHS: what's in each file, one to a line of PATHS.
 #include "core/engine/input/taglibparser.h"
 #include <core/engine/audioinput.h>
+#include <core/constants.h>
 #include <core/track.h>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -29,6 +30,18 @@ template <typename F> static bool with(const QString& path, QIODevice::OpenMode 
 int main(int argc, char** argv)
 {
     QCoreApplication app{argc, argv};
+    if(QByteArray{argv[1]} == "opus") {
+        // opus FILE MODE TRACK ALBUM: saves gains, which are in parts of 256 to the decibel or `-`, with a part of them in the header.
+        return !with(QString::fromLocal8Bit(argv[2]), QIODevice::ReadWrite, [&](auto& reader, auto& source, Track& t) {
+            const auto set = [](const char* x) { return QByteArray{x} == "-" ? float(Fooyin::Constants::InvalidGain) : std::atoi(x) / 256.0F + 5.0F; };
+            t.setRGTrackGain(set(argv[4])); t.setRGAlbumGain(set(argv[5]));
+            const auto mode = static_cast<OpusRGWriteMode>(std::atoi(argv[3]));
+            Track ready = prepareOpusRGWriteTrack(t, mode);
+            // As the window with the results does.
+            if(mode == OpusRGWriteMode::LeaveNull && t.hasOpusHeaderGain()) ready.setOpusHeaderGainQ78(0);
+            return reader.writeTrack(source, ready, AudioReader::Metadata);
+        });
+    }
     if(QByteArray{argv[1]} == "write") {
         for(const QString& job : all(argv[2]).split("\n\n", Qt::SkipEmptyParts)) {
             QStringList lines = job.split('\n', Qt::SkipEmptyParts); const QString path = lines.takeFirst().mid(5);
