@@ -1,0 +1,73 @@
+/// The devices that listens came from.
+namespace fylibrary
+
+pub struct DeviceInfo {
+    /// 0 is this computer.
+    pub id: i64
+    /// `namida` for a phone, and `fooyin` for a computer.
+    pub kind: str
+    pub name: str
+    pub listens: u64
+    /// When the first and last of them were, or 0.
+    pub first: Option<fycore.Moment> = .None
+    pub last: Option<fycore.Moment> = .None
+}
+
+priv fn Store.device_list(mut s: Store) -> Vec<DeviceInfo> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let name = s.setting("PlayHistory/DeviceName")?
+    let out: Vec<DeviceInfo> = [DeviceInfo { id: 0, kind: "fooyin", name: if name.is_empty() { device_name() } else { name }, listens: 0 }]
+    let rows = s.db.query("SELECT SourceID, Kind, Name FROM PlayHistorySources WHERE MergedInto IS NULL OR MergedInto = 0 ORDER BY SourceID")?
+    for i in 0..rows.len() { out.push(DeviceInfo { id: int_at(rows, i, 0), kind: text_at(rows, i, 1), name: text_at(rows, i, 2), listens: 0 }) }
+    let counts = s.db.query("SELECT IFNULL(SourceID, 0), COUNT(*), MIN(Timestamp), MAX(Timestamp) FROM PlayHistory GROUP BY IFNULL(SourceID, 0)")?
+    for i in 0..counts.len() {
+        for d in mut out {
+            if d.id != int_at(counts, i, 0) { continue }
+            d.listens = int_at(counts, i, 1).to_u64()
+            d.first = .Some(moment(int_at(counts, i, 2)))
+            d.last = .Some(moment(int_at(counts, i, 3)))
+        }
+    }
+    out
+}
+
+priv fn send_devices(mut store: Store, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } { let _ = found.send(.Devices { devices: store.device_list()? }) }
+
+priv fn rename_device(mut store: Store, id: i64, name: str) -> bool needs { std.sys.Fs } fails { bsqlite.Error } {
+    // Phones are told apart by name, so two can't share one.
+    let who: Vec<bsqlite.OwnedVal> = [bsqlite.OwnedVal.Int(id), bsqlite.OwnedVal.text(name)]
+    let taken = store.db.query_params("SELECT 1 FROM PlayHistorySources AS Other JOIN PlayHistorySources AS This ON This.SourceID = ?1 WHERE Other.Kind = This.Kind AND Other.Kind = 'namida' AND Other.Name = ?2 AND Other.SourceID != ?1 AND IFNULL(Other.MergedInto, 0) = 0", who)?
+    if taken.len() > 0 { return false }
+    if id == 0 { store.set_setting("PlayHistory/DeviceName", name)? } else { let _ = store.db.exec_params("UPDATE PlayHistorySources SET Name = ? WHERE SourceID = ?", [bsqlite.OwnedVal.text(name), bsqlite.OwnedVal.Int(id)])? }
+    true
+}
+
+/// Makes the listens of one device those of another. What's imported from the first later on goes there too.
+priv fn merge_device(mut store: Store, mut x: Index, from: i64, to: i64) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if from == to || from == 0 || to == 0 { return }
+    // Only devices of the same kind, as a listen's origin follows from its device.
+    let pair: Vec<bsqlite.OwnedVal> = [bsqlite.OwnedVal.Int(from), bsqlite.OwnedVal.Int(to)]
+    let kinds = store.db.query_params("SELECT COUNT(DISTINCT Kind), COUNT(*) FROM PlayHistorySources WHERE SourceID IN (?1, ?2) AND IFNULL(MergedInto, 0) = 0", pair)?
+    if int_at(kinds, 0, 0) != 1 || int_at(kinds, 0, 1) != 2 { return }
+    let ids: Vec<bsqlite.OwnedVal> = [bsqlite.OwnedVal.Int(to), bsqlite.OwnedVal.Int(from)]
+    store.begin()?
+    let _ = store.db.exec_params("UPDATE PlayHistory SET SourceID = ? WHERE SourceID = ?", ids)?
+    let _ = store.db.exec_params("UPDATE PlayHistorySources SET MergedInto = ? WHERE MergedInto = ?", ids)?
+    let _ = store.db.exec_params("UPDATE PlayHistorySources SET MergedInto = ? WHERE SourceID = ?", ids)?
+    store.commit()?
+    x.listens = .None
+}
+
+/// Forgets a device and all of its listens. This computer stays, without any.
+priv fn remove_device(mut store: Store, mut x: Index, id: i64) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let one: Vec<bsqlite.OwnedVal> = [bsqlite.OwnedVal.Int(id)]
+    store.begin()?
+    let _ = store.db.exec_params("DELETE FROM PlayHistory WHERE IFNULL(SourceID, 0) = ?", one)?
+    if id != 0 {
+        let _ = store.db.exec_params("DELETE FROM PlayHistorySources WHERE MergedInto = ?", one)?
+        let _ = store.db.exec_params("DELETE FROM PlayHistorySources WHERE SourceID = ?", one)?
+    }
+    store.commit()?
+    x.listens = .None
+    x.heard = Set.new()
+    for hash in heard_tracks(mut store)? { let _ = x.heard.insert(hash.clone()) }
+}

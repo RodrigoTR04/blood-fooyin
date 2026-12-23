@@ -64,6 +64,10 @@ pub enum Msg {
     ToggleLove
     /// Shows the statistics of the last few days, or of all time if it's 0.
     ShowDays(u64)
+    /// Shows those of a whole year.
+    ShowYear(i64)
+    /// Something about the devices in the history.
+    Devices(DevicesMsg)
     /// Opens the tags of the selected tracks for changing.
     EditTags
     EditField { at: u64, text: str }
@@ -214,6 +218,11 @@ pub struct Player {
     priv last_heard: i64 = 0
     /// How many days the statistics cover, or 0 for all time.
     pub days: u64 = 30
+    /// The year that's shown instead, or 0, that of the first listen, and what the one before was like.
+    pub year: i64 = 0
+    pub first_year: i64 = 0
+    pub year_before: Option<fycore.history.Report> = .None
+    pub devices_page: DevicesPage = DevicesPage {}
     pub report: Option<fycore.history.Report> = .None
     /// Whether the statistics have to be worked out again.
     priv outdated: bool = true
@@ -972,7 +981,14 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     open_tab(mut p, .List { id })
                 }
             }
-            .Report { days, report } => { if days == p.days { p.report = .Some(report.clone()) } }
+            .Report { days, report, year, first_year, before } => {
+                if first_year > 0 { p.first_year = first_year }
+                if days == p.days && year == p.year {
+                    p.report = .Some(report.clone())
+                    p.year_before = before.clone()
+                }
+            }
+            .Devices { devices } => { p.devices_page.all = devices.clone() }
             .Imported { message } => {
                 p.message = message.clone()
                 p.outdated = true
@@ -1144,7 +1160,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if p.tab is .Lyrics { let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
             if p.outdated && (p.tab is .Statistics) {
                 p.outdated = false
-                jobs.push(.Report { days: p.days })
+                jobs.push(.Report { days: p.days, year: p.year })
             }
             if move p.take_edits(false) is .Some(job) { jobs.push(move job) }
         }
@@ -1294,8 +1310,15 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Back => close_pages(mut p)
         // The music goes on if there's a way to get the window back.
         .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
+        .Devices(m) => p.update_devices(m, mut jobs)
+        .ShowYear(year) => {
+            p.year = year
+            p.report = .None
+            p.outdated = true
+        }
         .ShowDays(days) => {
             p.days = days
+            p.year = 0
             p.report = .None
             p.outdated = true
         }

@@ -113,6 +113,8 @@ pub struct Report {
     pub lossy: u64 = 0
     pub completed: Vec<CompletedAlbum> = []
     /// The usual minute of the day of the first and last listen, or -1.
+    /// The track that was heard most in each month of the year, from January on.
+    pub month_songs: Vec<Option<RankedTrack>> = []
     pub first_minute: i64 = -1
     pub last_minute: i64 = -1
 }
@@ -263,6 +265,8 @@ pub fn report(h: History, first_day: i64, last_day: i64, shelf: Shelf) -> Report
     let album_names: Map<str, (str, str)> = Map.new()
     let album_heard: Map<str, Set<str>> = Map.new()
     let decades: Map<i64, u64> = Map.new()
+    let month_counts: Vec<Map<str, u64>> = [Map.new() for _ in 0..12]
+    r.month_songs = [.None for _ in 0..12]
 
     let session = Session { start: 0, end: 0, listens: 0 }
     let session_rest: i64 = 0
@@ -296,7 +300,13 @@ pub fn report(h: History, first_day: i64, last_day: i64, shelf: Shelf) -> Report
         r.hours[hour] += 1
         r.weekdays[weekday] += 1
         r.week_hours[weekday * 24 + hour] += 1
-        r.months[std.time.civil_from_days(here.day).month.to_u64() - 1] += 1
+        let month = std.time.civil_from_days(here.day).month.to_u64() - 1
+        r.months[month] += 1
+        let so_far = month_counts[month].remove(l.hash) ?? 0
+        month_counts[month].insert(l.hash.clone(), so_far + 1)
+        // Who gets there first stays in front.
+        let best = if r.month_songs[month] is .Some(t) { t.count } else { 0 }
+        if so_far + 1 > best { r.month_songs[month] = .Some(RankedTrack { hash: l.hash.clone(), title: l.title.clone(), artist: std.text.join(l.artists, ", "), album: l.album.clone(), count: so_far + 1 }) }
         if r.total > 1 && l.hash == previous { r.repeats += 1 }
         previous = l.hash.clone()
 

@@ -1,0 +1,24 @@
+namespace fooyin
+
+test "a year is put in words and compared" {
+    let r = fycore.history.Report { total: 150, repeats: 15, heavy_rotation: 1, top_tracks: [fycore.history.RankedTrack { hash: "", title: "T", artist: "A", album: "", count: 9 }], artists: fycore.history.Category { top: [fycore.history.Rank { name: "A", count: 20 }] } }
+    let b = fycore.history.Report { total: 100, artists: fycore.history.Category { top: [fycore.history.Rank { name: "Z", count: 2 }] } }
+    let words = std.text.join(year_words(r, .Some(b)), " ")
+    assert words == "Your artist of the year was A, with 20 listens. The track you came back to most was T, 9 listens. 10% of listens were the same track again, and 1 track was played ten times or more. That's +50% on the year before, when it was Z."
+    assert compared(5, 0) == "" && compared(50, 100) == "−50% on the year before"
+}
+
+test "devices are renamed, merged and forgotten only when that's meant" {
+    let p = with_songs()
+    let jobs: Vec<fylibrary.Job> = []
+    p.update_devices(.Toggle, mut jobs)
+    p.devices_page.all = [fylibrary.DeviceInfo { id: 0, kind: "fooyin", name: "Here", listens: 1 }, fylibrary.DeviceInfo { id: 1, kind: "namida", name: "Old", listens: 5 }, fylibrary.DeviceInfo { id: 2, kind: "namida", name: "New", listens: 7 }]
+    p.update_devices(.Name { id: 1, text: "Phone" }, mut jobs)
+    p.update_devices(.Rename(1), mut jobs)
+    p.update_devices(.Merge(1), mut jobs)
+    p.update_devices(.Merge(2), mut jobs)
+    p.update_devices(.Remove(2), mut jobs)
+    assert jobs.len() == 3 && (if jobs[1] is .RenameDevice { id, name } { id == 1 && name == "Phone" } else { false }) && (if jobs[2] is .MergeDevice { from, to } { from == 1 && to == 2 } else { false })
+    p.update_devices(.Remove(2), mut jobs)
+    assert jobs.len() == 4 && jobs[3] is .RemoveDevice { .. }
+}

@@ -1,0 +1,52 @@
+/// What a year of listening was like.
+namespace fooyin
+
+/// How much more or less it was than the year before, such as `+12%`.
+pub fn compared(now: u64, before: u64) -> str {
+    if before == 0 { return "" }
+    let percent = (now.to_f64() / before.to_f64() - 1.0) * 100.0
+    "${if percent >= 0.0 { "+" } else { "−" }}${std.f64.round(std.f64.abs(percent)).to_u64()}% on the year before"
+}
+
+/// The year in a few sentences.
+pub fn year_words(r: fycore.history.Report, before: Option<fycore.history.Report>) -> Vec<str> {
+    let out: Vec<str> = []
+    if !r.artists.top.is_empty() { out.push("Your artist of the year was ${r.artists.top[0].name}, with ${times(r.artists.top[0].count)}.") }
+    if !r.top_tracks.is_empty() { out.push("The track you came back to most was ${r.top_tracks[0].title}, ${times(r.top_tracks[0].count)}.") }
+    if !r.albums.top.is_empty() { out.push("Your album was ${r.albums.top[0].name}${if r.genres.top.is_empty() { "" } else { " and your genre ${r.genres.top[0].name}" }}.") }
+    if r.total > 0 { out.push("${r.repeats * 100 / r.total}% of listens were the same track again, and ${grouped(r.heavy_rotation)} ${if r.heavy_rotation == 1 { "track was" } else { "tracks were" }} played ten times or more.") }
+    if r.oldest_favourite is .Some(t) { out.push("You still play ${t.title}, which you've known for longest.") }
+    if before is .Some(b) {
+        let change = compared(r.total, b.total)
+        if !change.is_empty() { out.push("That's $change${if b.artists.top.is_empty() { "" } else { ", when it was ${b.artists.top[0].name}" }}.") }
+    }
+    out
+}
+
+priv fn draw_year(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, width: f32) {
+    let t = p.look.colours.clone()
+    let title = v.style(ui.Style { color: .Some(t.accent), font: ui.Font { size_pt: 28.0, face: ui.FACE_SEMIBOLD } })
+    let bold = v.style(heading(p.look))
+    let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let tile = v.style(ui.Style { bg: .Some(t.surface), radius: 6.0, pad: ui.Insets.all(8.0) })
+    v.col("year", ui.Box { w: .Fixed { pt: width }, gap: 6.0 }) { mut v =>
+        v.text("year-title", "Your ${p.year}", title)
+        let words = year_words(r, p.year_before)
+        for i in 0..words.len() { v.text_box("words-$i", words[i], .Fixed { pt: width }, .Fixed { pt: 20.0 }, plain) }
+        v.text("songs-title", "The year in songs", bold)
+        let each = (width - 5.0 * 8.0) / 6.0
+        for row in 0..2 {
+            v.row("months-$row", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                for i in row * 6..row * 6 + 6 {
+                    let song: Option<fycore.history.RankedTrack> = if i < r.month_songs.len() { r.month_songs[i].clone() } else { .None }
+                    v.col("month-$i", ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: 74.0 }, gap: 2.0, style: tile }) { mut v =>
+                        v.text_box("name", MONTHS[i], .Fixed { pt: each - 16.0 }, .Fixed { pt: 18.0 }, muted)
+                        v.text_box("song", if song is .Some(s) { s.title.clone() } else { "–" }, .Fixed { pt: each - 16.0 }, .Fixed { pt: 19.0 }, bold)
+                        v.text_box("who", if song is .Some(s) { "${s.artist}${if s.count > 1 { " · ${s.count}×" } else { "" }}" } else { "" }, .Fixed { pt: each - 16.0 }, .Fixed { pt: 18.0 }, muted)
+                    }
+                }
+            }
+        }
+    }
+}

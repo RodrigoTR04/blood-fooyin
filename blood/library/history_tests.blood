@@ -111,5 +111,39 @@ test "a phone's backup is matched to the library" {
         assert all.contains("Added 1 listen from Namida, 1 of files that aren't in the library, such as /storage/gone.mp3")
         assert all.contains("Added 0 listens from Namida, 1 already here")
         assert all.contains("isn't a listening history")
+
+        // Another computer's history, to have two devices beside this one.
+        let there = std.path.join(dir.path(), "there.db")
+        let file = std.path.join(dir.path(), "there.json")
+        let t = fyaudio.read_tags("../tests/data/audio/audiotest.flac")
+        let _ = events(there, [.Played { listen: fycore.history.Listen.of(t, 1600000000000) }, .ExportHistory { path: file.clone() }])
+        let both = devices_in(events(db, [.Open { path: file }, .Devices]))
+        assert both.len() == 3 && both[1].kind == "namida" && both[1].listens == 1 && both[2].kind == "fooyin" && both[2].listens == 1
+        let phone = both[1].id
+        let named = devices_in(events(db, [.RenameDevice { id: phone, name: "It's mine" }, .RenameDevice { id: 0, name: "Desk" }, .Devices]))
+        assert named[0].name == "Desk" && named[1].name == "It's mine"
+        let year = events(db, [.Report { days: 0, year: 2023 }])
+        assert reported(year).total == 1
+        assert reported(events(db, [.Report { days: 0, year: 2021 }])).total == 0
+        // A computer isn't merged into a phone.
+        assert devices_in(events(db, [.MergeDevice { from: both[2].id, to: phone }, .Devices])).len() == 3
+        // Another one of the same kind is, along with what was merged into it, and two of them can't share a name.
+        let elsewhere = std.path.join(dir.path(), "elsewhere.db")
+        let other = std.path.join(dir.path(), "other.json")
+        let _ = events(elsewhere, [.Played { listen: fycore.history.Listen.of(t, 1610000000000) }, .ExportHistory { path: other.clone() }])
+        let three = devices_in(events(db, [.Open { path: other.clone() }, .Devices]))
+        assert three.len() == 4 && three[3].listens == 1
+        let merged = devices_in(events(db, [.MergeDevice { from: three[2].id, to: three[3].id }, .Devices]))
+        assert merged.len() == 3 && merged[2].id == three[3].id && merged[2].listens == 2
+        // What's imported again from the one that's gone isn't new.
+        assert messages(events(db, [.Open { path: std.path.join(dir.path(), "there.json") }])).contains("Added 0 listens")
+        let gone = events(db, [.RemoveDevice { id: phone }, .RemoveDevice { id: three[3].id }, .Devices, .Report { days: 0 }])
+        assert devices_in(gone).len() == 1 && reported(gone).total == 0
     }
+}
+
+priv fn devices_in(all: Vec<Found>) -> Vec<DeviceInfo> {
+    let out: Vec<DeviceInfo> = []
+    for f in all { if f is .Devices { devices } { out = devices.clone() } }
+    out
 }

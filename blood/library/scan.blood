@@ -60,7 +60,13 @@ pub enum Job {
     Rate { hashes: Vec<str>, rating: f64 }
     Love { hashes: Vec<str>, loved: bool }
     /// Works out the statistics of the last `days` days, or of all time if it's 0.
-    Report { days: u64 }
+    /// Those of a whole year instead if `year` isn't 0.
+    Report { days: u64, year: i64 = 0 }
+    /// Asks for the devices in the history, or changes them.
+    Devices
+    RenameDevice { id: i64, name: str }
+    MergeDevice { from: i64, to: i64 }
+    RemoveDevice { id: i64 }
     ExportHistory { path: str }
     /// `remote` has what's known about the addresses in them.
     SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str>, remote: Vec<fycore.Track> }
@@ -110,7 +116,9 @@ pub enum Found {
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
     Opened { name: str, tracks: Vec<fycore.Track> }
-    Report { days: u64, report: fycore.history.Report }
+    /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`.
+    Report { days: u64, report: fycore.history.Report, year: i64 = 0, first_year: i64 = 0, before: Option<fycore.history.Report> = .None }
+    Devices { devices: Vec<DeviceInfo> }
     /// The history has changed, and what to tell the user about it.
     Imported { message: str }
     /// Picture files have been written, and what to tell the user about it.
@@ -746,7 +754,24 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             .Played { listen, before } => play(mut store, mut x, listen, before)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
-            .Report { days } => { let _ = found.send(.Report { days, report: report(mut store, mut x, days)? }) }
+            .Report { days, year } => {
+                let now = report(mut store, mut x, days, year)?
+                let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else { .None }
+                let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
+            }
+            .Devices => send_devices(mut store, found)?
+            .RenameDevice { id, name } => {
+                if !rename_device(mut store, id, name)? { let _ = found.send(.Note { message: "Another phone is already called $name" }) }
+                send_devices(mut store, found)?
+            }
+            .MergeDevice { from, to } => {
+                merge_device(mut store, mut x, from, to)?
+                send_devices(mut store, found)?
+            }
+            .RemoveDevice { id } => {
+                remove_device(mut store, mut x, id)?
+                send_devices(mut store, found)?
+            }
             .ExportHistory { path } => {
                 let _ = found.send(.Note { message: export_history(mut store, path)? })
             }

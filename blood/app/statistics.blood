@@ -209,15 +209,26 @@ priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, 
 priv fn draw_ranges(p: Player, mut v: ui.View<Msg>) {
     v.row("ranges", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
         for days in RANGES {
-            let kind: ui.kit.ButtonKind = if p.days == days { .Primary } else { .Secondary }
+            let kind: ui.kit.ButtonKind = if p.days == days && p.year == 0 { .Primary } else { .Secondary }
             button(mut v, p.look, "range-$days", range_name(days), ui.kit.ButtonStyle { kind, size: .Sm }, .ShowDays(days))
         }
+        let now = if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { 0 }
+        if p.first_year > 0 { for back in 0..std.num.clamp(now - p.first_year + 1, 0, 6) {
+            let year = now - back
+            button(mut v, p.look, "year-$year", "$year", ui.kit.ButtonStyle { kind: if p.year == year { .Primary } else { .Ghost }, size: .Sm }, .ShowYear(year))
+        } }
+        v.space()
+        button(mut v, p.look, "devices", "Devices", ui.kit.ButtonStyle { kind: if p.devices_page.open { .Primary } else { .Secondary }, size: .Sm }, .Devices(.Toggle))
     }
 }
 
-pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32) {
+pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted) })
     draw_ranges(p, mut v)
+    if p.devices_page.open {
+        draw_devices(p, mut v, width, field)
+        return
+    }
     let .Some(r) = p.report else {
         v.text("wait", "Working it out…", muted)
         v.spacer("rest", .Fill, .Fill)
@@ -234,6 +245,7 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32) {
     let half = (room - gap) / 2.0
     let third = (room - gap * 2.0) / 3.0
     v.scroll("statistics", ui.Box { w: .Fill, h: .Fill, gap }) { mut v =>
+        if p.year > 0 { draw_year(p, mut v, r, room) }
         draw_numbers(mut v, p.look, r, room)
         draw_bars(mut v, p.look, "time", "Listens over time", over_time(r), room, day_name(r.first_day), day_name(r.last_day))
         v.row("habits", ui.Box { w: .Fill, gap }) { mut v =>
