@@ -1,0 +1,212 @@
+/// The sites besides LRCLIB and lyrics.ovh that have lyrics.
+namespace fyonline
+
+/// What a site is called in the settings, and by its name.
+pub const SITES: [(str, str); 6] = [("lrclib", "LRCLIB"), ("netease", "NetEase"), ("qq", "QQ Music"), ("kugou", "Kugou"), ("ovh", "lyrics.ovh"), ("dark", "DarkLyrics")]
+
+/// How many of the songs a site finds are looked at.
+priv const FEW: u64 = 5
+
+/// A song a site has found, before its lyrics are asked for.
+priv struct Candidate {
+    id: str
+    key: str = ""
+    title: str
+    artist: str
+    album: str = ""
+}
+
+priv fn field_in(v: std.json.Value, path: Vec<str>) -> str {
+    match inside(v, path) {
+        .Str { value } => value.clone()
+        .Number { value } => value.text.clone()
+        _ => ""
+    }
+}
+
+priv fn list_in(v: std.json.Value, path: Vec<str>) -> Vec<std.json.Value> { if inside(v, path) is .List { items } { [items[i].clone() for i in 0..items.len()] } else { [] } }
+
+/// The two numbers at the start of `[12,34]` or `(12,34,0)`, and what comes after.
+priv fn numbers_at(s: str, open: str, close: str) -> Option<(u64, str)> {
+    if !s.starts_with(open) { return .None }
+    let end = (try s.find(close)).ok()?
+    let part = s[1..end].clone()
+    let inside = part.split(",")
+    if inside.len() < 2 || inside.len() > 3 { return .None }
+    for n in inside {
+        if n.is_empty() || n.len() > 9 { return .None }
+        for i in 0..n.len() { if !std.text.is_ascii_digit(n.byte(i)) { return .None } }
+    }
+    .Some((fycore.leading_number(inside[0]), s[end + 1..].clone()))
+}
+
+/// Lines such as `[0,90]<0,30,0>Some<30,60,0>body`, the way LRC files have times for words. The words of NetEase have
+/// round brackets, and times from the start of the song instead of the line.
+priv fn with_word_times(text: str, open: str, close: str, from_line: bool) -> str {
+    let out: Vec<str> = []
+    for whole in text.replace("\r", "").split("\n") {
+        if whole.starts_with("[ti:") || whole.starts_with("[ar:") || whole.starts_with("[al:") || whole.starts_with("[by:") || whole.starts_with("[offset:") {
+            out.push(whole.clone())
+            continue
+        }
+        let Some((at, words)) = numbers_at(whole, "[", "]") else { continue }
+        let line = "[${fycore.words.clock(at)}]"
+        let rest = words.clone()
+        let any = false
+        while !rest.is_empty() {
+            let Some((time, after)) = numbers_at(rest, open, close) else { break }
+            // The word goes on until the next time. A bracket can also be part of it.
+            let end: u64 = 0
+            while end < after.len() && (after.byte(end) != open.byte(0) || numbers_at(after[end..].clone(), open, close) is .None) {
+                end += 1
+                while end < after.len() && !after.is_char_boundary(end) { end += 1 }
+            }
+            if end > 0 {
+                line.push("<${fycore.words.clock(if from_line { at + time } else { time })}>${after[..end]}")
+                any = true
+            }
+            rest = after[end..].clone()
+        }
+        if any { out.push(line) }
+    }
+    std.text.join(out, "\n")
+}
+
+/// Kugou packs its lyrics, and scrambles them.
+priv fn read_krc(content: str) -> str {
+    let data = fycore.inflate.from_base64(content)
+    if data.len() > 4 && data[0] == 'k' && data[1] == 'r' && data[2] == 'c' && data[3] == '1' {
+        let key: [u8; 16] = [64, 71, 97, 119, 94, 50, 116, 71, 81, 54, 49, 45, 206, 210, 110, 105]
+        let Some(plain) = fycore.inflate.unpack([data[i] ^ key[(i - 4) % 16] for i in 4..data.len()]) else { return "" }
+        data = plain
+    }
+    with_word_times(std.text.from_utf8_lossy(data), "<", ">", true)
+}
+
+/// Whether a site says that there's nothing to sing.
+priv fn says_nothing(text: str) -> bool { text.contains("暂无歌词") || text.contains("纯音乐，请欣赏") || text.contains("此歌曲为没有填词的纯音乐") }
+
+/// Looks for songs. It's `.None` if the site can't be asked.
+priv fn candidates(site: str, song: Song) -> Option<Vec<Candidate>> needs { http.Client } {
+    let both = if song.artist.is_empty() { encoded(song.title) } else { "${encoded(song.artist)}%2B${encoded(song.title)}" }
+    let answer = match site {
+        "netease" => ask_form("https://music.163.com/api/cloudsearch/pc", "s=$both&type=1&offset=0&sub=false&limit=$FEW", "")
+        "qq" => ask_form("https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg", "key=$both&inCharset=utf-8&outCharset=utf-8", "https://y.qq.com/portal/player.html")
+        _ => ask("https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=${encoded("${song.artist}-${song.title}")}${if song.seconds > 0 { "&duration=${song.seconds * 1000}" } else { "" }}&hash=")
+    }
+    let v = match answer {
+        .Text { body } => as_json(body)
+        .Nothing => return .Some([])
+        .Failed => return .None
+    }
+    if v is .Null { return .None }
+    let out: Vec<Candidate> = []
+    match site {
+        "netease" => {
+            for s in list_in(v, ["result", "songs"]) { out.push(Candidate { id: field_in(s, ["id"]), title: field_in(s, ["name"]), artist: std.text.join([field_in(a, ["name"]) for a in list_in(s, ["ar"])], ", "), album: field_in(s, ["al", "name"]) }) }
+        }
+        "qq" => { for s in list_in(v, ["data", "song", "itemlist"]) { out.push(Candidate { id: field_in(s, ["mid"]), title: field_in(s, ["name"]), artist: field_in(s, ["singer"]) }) } }
+        _ => {
+            for s in list_in(v, ["candidates"]) {
+                // Ones that don't fit well.
+                if !(inside(s, ["score"]) is .Null) && fycore.leading_number(field_in(s, ["score"])) < 30 { continue }
+                let c = Candidate { id: field_in(s, ["id"]), key: field_in(s, ["accesskey"]), title: field_in(s, ["song"]), artist: field_in(s, ["singer"]) }
+                if !c.key.is_empty() { out.push(c) }
+            }
+        }
+    }
+    .Some([c.clone() for c in out if !c.id.is_empty()])
+}
+
+/// The lyrics of a song that was found, or nothing.
+priv fn words_of(site: str, c: Candidate) -> str needs { http.Client } {
+    let id = encoded(c.id)
+    let answer = match site {
+        "netease" => ask_form("https://interface3.music.163.com/api/song/lyric", "id=$id&cp=false&lv=0&kv=0&tv=0&rv=0&yv=1&ytv=0&yrv=0&os=pc", "")
+        "qq" => ask_form("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg", "songmid=$id&inCharset=utf-8&outCharset=utf-8&format=json&nobase64=1&g_tk=5381", "https://y.qq.com/portal/player.html")
+        _ => ask("https://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=${encoded(c.key)}&fmt=krc&charset=utf8&var=1")
+    }
+    let v = if answer is .Text { body } { as_json(body) } else { return "" }
+    let text = match site {
+        "netease" => {
+            let words = with_word_times(field_in(v, ["yrc", "lyric"]), "(", ")", false)
+            if words.is_empty() { field_in(v, ["lrc", "lyric"]) } else { words }
+        }
+        "qq" => field_in(v, ["lyric"])
+        _ => read_krc(field_in(v, ["content"]))
+    }
+    if says_nothing(text) { "" } else { fycore.text.trimmed(text) }
+}
+
+/// Only small letters and digits, as in DarkLyrics's addresses.
+priv fn dark_name(s: str) -> str {
+    let out = ""
+    let small = std.text.lower(s)
+    for i in 0..small.len() {
+        let c = small.byte(i)
+        if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') { out.push_scalar(c.to_u32()) }
+    }
+    out
+}
+
+/// Takes a page of DarkLyrics apart, which has the songs of a whole album.
+priv fn read_dark(page: str, title: str) -> str {
+    let songs = page.split("<h3><a name=")
+    for i in 1..songs.len() {
+        let song = songs[i]
+        let Some(from) = (try song.find(">")).ok() else { continue }
+        let Some(to) = (try song.find("</a></h3>")).ok() else { continue }
+        if to < from { continue }
+        let name = plain_text(song[from + 1..to])
+        // `1. Name`
+        if (try name.find(". ")).ok() is .Some(dot) { name = name[dot + 2..].clone() }
+        if fycore.lyrics.similarity(name, title) < ALIKE { continue }
+        let body = song[to + 9..].clone()
+        for end in ["<div", "<h3", "</div"] { if (try body.find(end)).ok() is .Some(n) { body = body[..n].clone() } }
+        let text = fycore.text.trimmed(plain_text(body.replace("\r", "").replace("\n", "").replace("<br />", "\n").replace("<br>", "\n")))
+        if text != "[Instrumental]" { return text }
+    }
+    ""
+}
+
+/// `html` without its tags.
+priv fn plain_text(html: str) -> str {
+    let out = ""
+    let parts = html.split("<")
+    for i in 0..parts.len() {
+        if i == 0 { out.push(parts[i]) } else if (try parts[i].find(">")).ok() is .Some(end) { out.push(parts[i][end + 1..]) }
+    }
+    out.replace("&quot;", "\"").replace("&#39;", "'").replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").replace("&amp;", "&")
+}
+
+/// What one of these sites has for `song`. Only the first lyrics that fit are given unless `every` is set. It's `.None`
+/// if the site can't be asked.
+priv fn look_at(site: str, song: Song, every: bool) -> Option<Vec<Found>> needs { http.Client } {
+    let out: Vec<Found> = []
+    let source = ""
+    for s in SITES { if s.0 == site { source = s.1.clone() } }
+    if site == "dark" {
+        let (artist, album) = (dark_name(song.artist), dark_name(song.album))
+        if artist.is_empty() || album.is_empty() { return .Some(out) }
+        // It has no other way than this one.
+        match ask("http://www.darklyrics.com/lyrics/$artist/$album.html") {
+            .Text { body } => {
+                let text = read_dark(body, song.title)
+                if !text.is_empty() { out.push(Found { source, text, title: song.title.clone(), artist: song.artist.clone(), album: song.album.clone() }) }
+            }
+            .Nothing => {}
+            .Failed => return .None
+        }
+        return .Some(out)
+    }
+    let all = candidates(site, song)?
+    for i in 0..std.num.min(all.len(), FEW) {
+        let f = Found { source: source.clone(), title: all[i].title.clone(), artist: all[i].artist.clone(), album: all[i].album.clone() }
+        if !every && !is_of(f, song) { continue }
+        f.text = words_of(site, all[i])
+        if f.text.is_empty() { continue }
+        out.push(f)
+        if !every { break }
+    }
+    .Some(out)
+}

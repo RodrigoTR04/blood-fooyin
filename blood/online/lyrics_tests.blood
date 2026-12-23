@@ -7,7 +7,7 @@ priv fn asking(lrclib: (u16, str), ovh: (u16, str)) -> (Found, Vec<str>) {
     provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
         http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/api/get" }, lrclib.0, lrclib.1)
         http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/v1/" }, ovh.0, ovh.1)
-        let f = find_lyrics(song())
+        let f = find_lyrics(song(), ["lrclib", "ovh"])
         (f, [r.url.clone() for r in http.ClientStubCtrl.requests()])
     }
 }
@@ -45,9 +45,9 @@ test "a site that's down is told apart from one with nothing" {
 test "a search gives every song that has lyrics" {
     provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
         http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/api/search" }, 200, "[{\"trackName\":\"A\",\"artistName\":\"B\",\"albumName\":\"C\",\"duration\":65.5,\"plainLyrics\":\"x\",\"syncedLyrics\":\"[00:01.00]x\",\"instrumental\":false},{\"trackName\":\"I\",\"instrumental\":true,\"plainLyrics\":null}]")
-        let all = search_songs("A & b", "") ?? []
+        let all = search_songs("A & b", "", "", ["lrclib"]).0
         assert all.len() == 1 && all[0].about() == "B – A · C · 1:05" && all[0].text == "[00:01.00]x"
         assert http.ClientStubCtrl.requests()[0].url == "https://lrclib.net/api/search?track_name=A%20%26%20b"
-        assert (search_songs("", "") ?? [Found {}]).is_empty()
+        assert search_songs("", "", "", ["lrclib"]).0.is_empty()
     }
 }

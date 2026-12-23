@@ -27,6 +27,9 @@ pub enum LyricsMsg {
     Size(i64)
     /// Goes on to the next way of saving what's found.
     CycleSaving
+    /// Whether to ask one of `fyonline.SITES`.
+    Site(u64)
+    Align(u64)
     /// The page for searching.
     Find
     FindTitle(str)
@@ -63,17 +66,30 @@ pub struct LyricsRow {
 /// How large the text can be.
 priv const SMALLEST_LYRICS: u64 = 12
 priv const LARGEST_LYRICS: u64 = 48
+/// The sites that are asked unless others are chosen.
+priv fn usual_sites() -> Vec<str> { ["lrclib", "ovh"] }
 
 pub fn LyricsPage.line_height(l: LyricsPage) -> f32 { std.f32.round(l.size.to_f32() * 14.0 / 9.0) }
 
 /// The size of the text and how lyrics are saved, on one line and back.
-pub fn LyricsPage.text(l: LyricsPage) -> str { "${l.size} ${l.saving}" }
+pub fn LyricsPage.text(l: LyricsPage) -> str { "${l.size} ${l.saving} ${l.align} ${std.text.join(l.sites, ",")}" }
 
 pub fn LyricsPage.read(mut l: LyricsPage, text: str) {
     let parts = text.split(" ")
-    if parts.len() != 2 { return }
+    if parts.len() != 2 && parts.len() != 4 { return }
     l.size = std.num.clamp(fycore.leading_number(parts[0]), SMALLEST_LYRICS, LARGEST_LYRICS)
     l.saving = std.num.min(fycore.leading_number(parts[1]), 2)
+    if parts.len() == 2 { return }
+    l.align = std.num.min(fycore.leading_number(parts[2]), 2)
+    l.sites = [s.0.clone() for s in fyonline.SITES if parts[3].split(",").contains(s.0)]
+}
+
+/// The names of the sites that are asked, as in `A, B and C`.
+pub fn LyricsPage.site_names(l: LyricsPage) -> str {
+    let names = [s.1.clone() for s in fyonline.SITES if l.sites.contains(s.0)]
+    if names.is_empty() { return "no site" }
+    if names.len() == 1 { return names[0].clone() }
+    "${std.text.join([names[i].clone() for i in 0..names.len() - 1], ", ")} and ${names[names.len() - 1]}"
 }
 
 priv fn no_lines() -> (u64, u64) { (0, 0) }
@@ -109,6 +125,9 @@ pub struct LyricsPage {
     pub saving: u64 = 0
     pub to_save: Option<fylibrary.Job> = .None
     pub size: u64 = 18
+    /// Where lines are: in the middle, on the left or on the right.
+    pub align: u64 = 0
+    pub sites: Vec<str> = usual_sites()
     pub find: LyricsFind = LyricsFind {}
     priv missing: Set<str> = Set.new()
     /// What to look for online, for whoever has the thread for that.
@@ -290,7 +309,7 @@ priv fn song_key(t: fycore.Track) -> str { "${t.key()}\n${t.title}\n${t.artist()
 
 priv fn search_for(mut p: Player, t: fycore.Track) {
     p.lyrics.searching = true
-    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t.clone() })
+    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t.clone(), sites: p.lyrics.sites.clone() })
 }
 
 priv fn may_search(p: Player, t: fycore.Track) -> bool needs { std.sys.Clock } {
@@ -389,6 +408,13 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             let at = p.lyrics.at
             show_lyrics(mut p.lyrics, at)
         }
+        .Site(i) => {
+            let name = fyonline.SITES[i].0
+            p.lyrics.sites = [s.0.clone() for s in fyonline.SITES if p.lyrics.sites.contains(s.0) != (s.0 == name)]
+            // Another site may have what others don't.
+            p.lyrics.missing = Set.new()
+        }
+        .Align(n) => { p.lyrics.align = n }
         .CycleSaving => { p.lyrics.saving = (p.lyrics.saving + 1) % 3 }
         .Find => {
             let open = !p.lyrics.find.open
@@ -409,7 +435,7 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.lyrics.find.asked = true
             p.lyrics.find.results = []
             let t = play.track.clone()
-            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t, searching: true, title, artist })
+            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t, searching: true, title, artist, sites: p.lyrics.sites.clone() })
         }
         .Pick(i) => {
             if i >= p.lyrics.find.results.len() { return }
@@ -424,7 +450,7 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.lyrics.auto = !p.lyrics.auto
             jobs.push(.Set { name: "Lyrics", value: if p.lyrics.auto { "online" } else { "" } })
             p.message = if p.lyrics.auto {
-                "While this page is open, the names of songs without lyrics are sent to LRCLIB and lyrics.ovh"
+                "While this page is open, the names of songs without lyrics are sent to ${p.lyrics.site_names()}"
             } else {
                 "Lyrics are only looked for online when you press the button"
             }
@@ -476,11 +502,11 @@ pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found:
         let r = waiting[waiting.len() - 1]
         busy.store(true, .Release)
         if r.searching {
-            let all = fyonline.search_songs(r.title, r.artist)
+            let (all, failed) = fyonline.search_songs(r.title, r.artist, song_field(r.track, "%album%"), r.sites)
             busy.store(false, .Release)
             let results: Vec<fylibrary.TrackLyrics> = []
-            if all is .Some(list) { for f in list { results.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text), about: f.about() }) } }
-            let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: results, online: true, searched: true, failed: if all is .None { ["LRCLIB"] } else { [] } })
+            for f in all { results.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text), about: f.about() }) }
+            let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: results, online: true, searched: true, failed })
             continue
         }
         let f = fyonline.find_lyrics(fyonline.Song {
@@ -488,7 +514,7 @@ pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found:
             artist: song_field(r.track, "%artist%")
             album: song_field(r.track, "%album%")
             seconds: r.track.duration_ms / 1000
-        })
+        }, r.sites)
         busy.store(false, .Release)
         let all: Vec<fylibrary.TrackLyrics> = []
         if !f.source.is_empty() { all.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text) }) }
@@ -553,11 +579,19 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         button(mut v, p.look, "smaller", "−", small, .Lyrics(.Size(-2)))
         v.text("size", "${l.size}", plain)
         button(mut v, p.look, "larger", "+", small, .Lyrics(.Size(2)))
+        for i in 0..3 { button(mut v, p.look, "align-$i", ["In the middle", "Left", "Right"][i], ui.kit.ButtonStyle { kind: if l.align == i { .Secondary } else { .Ghost }, size: .Sm }, .Lyrics(.Align(i))) }
+    }
+    v.row("find-sites", line) { mut v =>
+        v.text("sites-label", "Ask", muted)
+        for i in 0..fyonline.SITES.len() {
+            let on = l.sites.contains(fyonline.SITES[i].0)
+            button(mut v, p.look, "site-$i", fyonline.SITES[i].1, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
+        }
     }
     v.row("find-row", line) { mut v =>
         v.field("find-title", "Title", f.title, field) { move text => Msg.Lyrics(.FindTitle(text)) }
         v.field("find-artist", "Artist", f.artist, field) { move text => Msg.Lyrics(.FindArtist(text)) }
-        button(mut v, p.look, "find-go", if f.busy { "Looking…" } else { "Find at LRCLIB" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy }, .Lyrics(.FindGo))
+        button(mut v, p.look, "find-go", if f.busy { "Looking…" } else { "Find" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy || l.sites.is_empty() }, .Lyrics(.FindGo))
     }
     v.scroll("find-results", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         if f.asked && !f.busy && f.results.is_empty() { v.text("find-none", "Nothing was found.", muted) }
@@ -566,7 +600,7 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
             v.row("result-$i", line) { mut v =>
                 button(mut v, p.look, "pick", "Use", small, .Lyrics(.Pick(i)))
                 v.text_box("kind", if r.lyrics.kind == .Words { "By word" } else if r.lyrics.is_synced() { "Timed" } else { "Plain" }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-                v.text_box("about", r.about, .Fixed { pt: std.num.max(room - 130.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
+                v.text_box("about", if r.place is .Online { site } { "$site: ${r.about}" } else { r.about.clone() }, .Fixed { pt: std.num.max(room - 130.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
             }
         }
     }
@@ -576,9 +610,10 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
 pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
     let l = p.lyrics
     let theme = p.look.colours.clone()
+    let side: ui.TextAlign = if l.align == 1 { .Left } else if l.align == 2 { .Right } else { .Center }
     let font = ui.Font { ..ui.Font.sized(l.size.to_f32(), ui.FACE_SEMIBOLD) }
-    let bright = v.style(ui.Style { color: .Some(theme.text), font, text_align: .Some(.Center) })
-    let dim = v.style(ui.Style { color: .Some(theme.text.with_alpha(0.5)), hover_color: .Some(theme.text.with_alpha(0.8)), font, text_align: .Some(.Center) })
+    let bright = v.style(ui.Style { color: .Some(theme.text), font, text_align: .Some(side) })
+    let dim = v.style(ui.Style { color: .Some(theme.text.with_alpha(0.5)), hover_color: .Some(theme.text.with_alpha(0.8)), font, text_align: .Some(side) })
     let .Some(shown) = l.shown() else {
         let hint = if p.playing is .None { "Play something to see its lyrics." } else if l.loading || l.searching { "" } else { "This has no lyrics." }
         v.col("no-lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
@@ -594,7 +629,7 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
         for i in at.first..at.end {
             // The space after the last line is a row too.
             let height = if i < l.rows.len() { row_height(l, i) } else { ui.engine.points(l.view.rows.height(i)) }
-            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: height }, justify: .Center }) { mut v =>
+            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: height }, justify: if l.align == 1 { .Start } else if l.align == 2 { .End } else { .Center } }) { mut v =>
                 if i >= l.rows.len() { return }
                 let row = l.rows[i].clone()
                 let line = lines[row.line].clone()

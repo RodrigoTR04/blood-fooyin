@@ -209,3 +209,18 @@ test "lyrics can be searched for and picked" {
     again.read(p.lyrics.text())
     assert again.size == 48 && again.saving == 0
 }
+
+test "the sites that are asked can be chosen" {
+    let l = LyricsPage { view: rows_view(0, 0.0) }
+    assert l.site_names() == "LRCLIB and lyrics.ovh"
+    l.read("20 1")
+    assert l.size == 20 && l.sites == usual_sites()
+    l.read("20 1 2 qq,kugou,what")
+    assert l.align == 2 && l.sites == ["qq", "kugou"] && l.text() == "20 1 2 qq,kugou"
+    l.read("20 1 0 ")
+    assert l.sites.is_empty()
+    let p = with_songs()
+    let _ = doing(mut p, .Lyrics(.Site(2)))
+    let _ = doing(mut p, .Lyrics(.Site(0)))
+    assert p.lyrics.site_names() == "QQ Music and lyrics.ovh"
+}

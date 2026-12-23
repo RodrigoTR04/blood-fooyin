@@ -1,0 +1,50 @@
+namespace fyonline
+
+priv fn wanted() -> Song { Song { title: "A Song", artist: "Some Band", album: "An Album", seconds: 100 } }
+
+test "lyrics of Kugou and NetEase get times for words" {
+    let krc = read_krc("a3JjMTjb6lmXhgYTefj+ZkE3i+OODq08cX84COR8fWfII2NkTEsV+1I+eCU8OkVhw94aZay7kiVLXjQLWYGVERHUwqMSgKH5yRmuQ5UAtUQe4966cBHRJm7jkKKb/R58hoamoIwMZHdK6ml3")
+    assert krc == "[ti:A song]\n[00:01.00]<00:01.00>One <00:01.50>two\n[00:04.00]<00:04.00>(3 < 4)"
+    assert fycore.lyrics.parse(krc).kind == .Words
+    assert with_word_times("[0,900](0,300,0)Hey (you) (300,20,0)there", "(", ")", false) == "[00:00.00]<00:00.00>Hey (you) <00:00.30>there"
+    assert read_krc("?") == "" && read_krc("a3JjMQ==") == ""
+}
+
+test "a page of DarkLyrics has a whole album" {
+    let page = "<div><h3><a name=\"1\">1. Another</a></h3><br />\nNo<br />\n<br /><br />\n<h3><a name=\"2\">2. A Song</a></h3><br />\nRock &amp; roll<br />\n<i>twice</i><br />\n<br />\nEnd<br /><br />\n\n<br /><div class=\"thanks\">Thanks</div>"
+    assert read_dark(page, "A Song") == "Rock & roll\ntwice\n\nEnd" && read_dark(page, "Something else") == ""
+    assert dark_name("Mötley Crüe 2!") == "mtleycre2"
+}
+
+/// What a site gives when it finds these songs and says this for each.
+priv fn asked(site: str, find: str, songs: str, words: str, answer: str, every: bool) -> (Vec<Found>, Vec<str>) {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        for method in [http.Method.Get, http.Method.Post] {
+            http.ClientStubCtrl.on(method, .Prefix { prefix: find.clone() }, 200, songs)
+            http.ClientStubCtrl.on(method, .Prefix { prefix: words.clone() }, 200, answer)
+        }
+        let out = look_at(site, wanted(), every) ?? []
+        (out, [r.url.clone() for r in http.ClientStubCtrl.requests()])
+    }
+}
+
+test "each site is asked the way it wants" {
+    let n = asked("netease", "/api/cloudsearch", "{\"result\": {\"songs\": [{\"id\": 7, \"name\": \"Other thing\", \"ar\": [{\"name\": \"X\"}], \"al\": {\"name\": \"Y\"}}, {\"id\": 8, \"name\": \"A Song\", \"ar\": [{\"name\": \"Some Band\"}], \"al\": {\"name\": \"An Album\"}}]}}", "/api/song/lyric", "{\"lrc\": {\"lyric\": \"[00:01.00]Hey\"}, \"yrc\": {\"lyric\": \"\"}}", false)
+    assert n.0.len() == 1 && n.0[0].source == "NetEase" && n.0[0].text == "[00:01.00]Hey" && n.1.len() == 2
+    assert asked("netease", "/api/cloudsearch", "{\"result\": {\"songs\": [{\"id\": 7, \"name\": \"Other thing\", \"ar\": [{\"name\": \"X\"}], \"al\": {\"name\": \"Y\"}}, {\"id\": 8, \"name\": \"A Song\", \"ar\": [{\"name\": \"Some Band\"}], \"al\": {\"name\": \"An Album\"}}]}}", "/api/song/lyric", "{\"lrc\": {\"lyric\": \"[00:01.00]Hey\"}}", true).0.len() == 2
+    assert asked("netease", "/api/cloudsearch", "{\"result\": {\"songs\": [{\"id\": 7, \"name\": \"Other thing\", \"ar\": [{\"name\": \"X\"}], \"al\": {\"name\": \"Y\"}}, {\"id\": 8, \"name\": \"A Song\", \"ar\": [{\"name\": \"Some Band\"}], \"al\": {\"name\": \"An Album\"}}]}}", "/api/song/lyric", "{\"lrc\": {\"lyric\": \"[00:01.00]纯音乐，请欣赏\"}}", true).0.is_empty()
+    let q = asked("qq", "/splcloud", "{\"data\": {\"song\": {\"itemlist\": [{\"mid\": \"m1\", \"name\": \"A Song\", \"singer\": \"Some Band\"}]}}}", "/lyric/", "{\"lyric\": \"[ti:A Song]\\n[00:01.00]Hey\"}", false)
+    assert q.0.len() == 1 && q.0[0].source == "QQ Music" && q.0[0].text.ends_with("Hey")
+    let k = asked("kugou", "/search", "{\"candidates\": [{\"id\": \"1\", \"accesskey\": \"K\", \"song\": \"A Song\", \"singer\": \"Some Band\", \"score\": 10}, {\"id\": \"2\", \"accesskey\": \"L\", \"song\": \"A Song\", \"singer\": \"Some Band\", \"score\": 60}]}", "/download", "{\"content\": \"a3JjMTjb6lmXhgYTefj+ZkE3i+OODq08cX84COR8fWfII2NkTEsV+1I+eCU8OkVhw94aZay7kiVLXjQLWYGVERHUwqMSgKH5yRmuQ5UAtUQe4966cBHRJm7jkKKb/R58hoamoIwMZHdK6ml3\"}", true)
+    assert k.0.len() == 1 && k.0[0].text.contains("<00:01.50>two") && k.1[1].contains("id=2&accesskey=L")
+    assert asked("qq", "/splcloud", "<html>", "/lyric/", "", false).0.is_empty()
+}
+
+test "only the chosen sites are asked" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Post, .Prefix { prefix: "/splcloud" }, 503, "")
+        let f = find_lyrics(wanted(), ["qq"])
+        assert f.failed == ["QQ Music"] && http.ClientStubCtrl.requests().len() == 1
+        assert find_lyrics(wanted(), []).failed.is_empty() && http.ClientStubCtrl.requests().len() == 1
+    }
+}

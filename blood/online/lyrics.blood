@@ -61,6 +61,20 @@ priv fn ask(url: str) -> Answer needs { http.Client } {
     let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 15_000, total_ms: 20_000, idle_ms: 15_000 }
     let options = http.RequestOptions { headers: [("User-Agent", AGENT)], timeout: .Some(timeout), max_response_bytes: .Some(2_000_000) }
     let Some(reply) = (try http.Client.get(url, options)).ok() else { return .Failed }
+    taken_from(reply)
+}
+
+/// The same for a site that wants the question in a form, and maybe to hear which page it's from.
+priv fn ask_form(url: str, form: str, page: str) -> Answer needs { http.Client } {
+    let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 15_000, total_ms: 20_000, idle_ms: 15_000 }
+    let headers: Vec<(str, str)> = [("User-Agent", AGENT), ("Content-Type", "application/x-www-form-urlencoded")]
+    if !page.is_empty() { headers.push(("Referer", page.clone())) }
+    let options = http.RequestOptions { headers, timeout: .Some(timeout), max_response_bytes: .Some(2_000_000) }
+    let Some(reply) = (try http.Client.post(url, .Text { data: form.clone() }, options)).ok() else { return .Failed }
+    taken_from(reply)
+}
+
+priv fn taken_from(reply: http.ClientResponse) -> Answer {
     // Being asked to slow down isn't a no.
     if reply.status == 429 || reply.status >= 500 { return .Failed }
     if reply.status != 200 { return .Nothing }
@@ -92,27 +106,36 @@ priv fn is_of(f: Found, song: Song) -> bool { are_alike(song.title, f.title) && 
 
 priv fn are_alike(a: str, b: str) -> bool { a.is_empty() || b.is_empty() || fycore.lyrics.similarity(a, b) >= ALIKE }
 
-/// Asks each site for the lyrics of `song` until one has them.
-pub fn find_lyrics(song: Song) -> Found needs { http.Client } {
+/// Asks each of `sites` for the lyrics of `song` until one has them.
+pub fn find_lyrics(song: Song, sites: Vec<str>) -> Found needs { http.Client } {
     let failed: Vec<str> = []
     if song.title.is_empty() { return Found {} }
-    let query = "track_name=${encoded(song.title)}&artist_name=${encoded(song.artist)}&album_name=${encoded(song.album)}&duration=${song.seconds}"
-    match ask("https://lrclib.net/api/get?$query") {
-        .Text { body } => {
-            let f = read_lrclib(body)
-            if !f.text.is_empty() && is_of(f, song) { return f }
-        }
-        .Nothing => {}
-        .Failed => failed.push("LRCLIB")
-    }
-    if !song.artist.is_empty() {
-        match ask("https://api.lyrics.ovh/v1/${encoded(song.artist)}/${encoded(song.title)}") {
-            .Text { body } => {
-                let f = read_ovh(body)
-                if !f.text.is_empty() { return f }
+    for s in SITES {
+        if !sites.contains(s.0) { continue }
+        match s.0 {
+            "lrclib" => {
+                let query = "track_name=${encoded(song.title)}&artist_name=${encoded(song.artist)}&album_name=${encoded(song.album)}&duration=${song.seconds}"
+                match ask("https://lrclib.net/api/get?$query") {
+                    .Text { body } => {
+                        let f = read_lrclib(body)
+                        if !f.text.is_empty() && is_of(f, song) { return f }
+                    }
+                    .Nothing => {}
+                    .Failed => failed.push(s.1.clone())
+                }
             }
-            .Nothing => {}
-            .Failed => failed.push("lyrics.ovh")
+            "ovh" => {
+                if song.artist.is_empty() { continue }
+                match ask("https://api.lyrics.ovh/v1/${encoded(song.artist)}/${encoded(song.title)}") {
+                    .Text { body } => {
+                        let f = read_ovh(body)
+                        if !f.text.is_empty() { return f }
+                    }
+                    .Nothing => {}
+                    .Failed => failed.push(s.1.clone())
+                }
+            }
+            _ => { if look_at(s.0, song, false) is .Some(all) { if !all.is_empty() { return all[0].clone() } } else { failed.push(s.1.clone()) } }
         }
     }
     Found { failed }
@@ -126,8 +149,34 @@ pub fn Found.about(f: Found) -> str {
     std.text.join(parts, " · ")
 }
 
-/// Everything LRCLIB has for a title and artist, or `.None` if it can't be asked. Either can be empty.
-pub fn search_songs(title: str, artist: str) -> Option<Vec<Found>> needs { http.Client } {
+/// Everything `sites` have for a title and artist, and the sites that can't be asked. Either can be empty. An album is
+/// only for the sites that go by it.
+pub fn search_songs(title: str, artist: str, album: str, sites: Vec<str>) -> (Vec<Found>, Vec<str>) needs { http.Client } {
+    let out: Vec<Found> = []
+    let failed: Vec<str> = []
+    if title.is_empty() && artist.is_empty() { return (out, failed) }
+    for s in SITES {
+        if !sites.contains(s.0) { continue }
+        if s.0 == "lrclib" {
+            if search_lrclib(title, artist) is .Some(all) { for f in all { out.push(f.clone()) } } else { failed.push(s.1.clone()) }
+            continue
+        }
+        if title.is_empty() { continue }
+        let song = Song { title: title.clone(), artist: artist.clone(), album: album.clone(), seconds: 0 }
+        if s.0 == "ovh" {
+            let f = find_lyrics(song, ["ovh"])
+            for name in f.failed { failed.push(name.clone()) }
+            f.title = title.clone()
+            f.artist = artist.clone()
+            if !f.text.is_empty() { out.push(f) }
+            continue
+        }
+        if look_at(s.0, song, true) is .Some(all) { for f in all { out.push(f.clone()) } } else { failed.push(s.1.clone()) }
+    }
+    (out, failed)
+}
+
+priv fn search_lrclib(title: str, artist: str) -> Option<Vec<Found>> needs { http.Client } {
     let query: Vec<str> = []
     if !title.is_empty() { query.push("track_name=${encoded(title)}") }
     if !artist.is_empty() { query.push(if title.is_empty() { "q=${encoded(artist)}" } else { "artist_name=${encoded(artist)}" }) }
