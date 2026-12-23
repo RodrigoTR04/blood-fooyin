@@ -45,6 +45,8 @@ pub enum Job {
     UseSheets { rules: fycore.cue.Rules }
     /// Changes how songs of modules and games are played, which some are longer or shorter for.
     UseSongs { style: fycore.songs.SongStyle }
+    /// Changes how ratings are read from tags.
+    ReadRatings { how: fycore.RatingRead }
     /// Looks through every folder for changes.
     LookAgain
     /// Whether to look out for changes in the library's folders.
@@ -115,7 +117,7 @@ pub enum Found {
     /// The keys of tracks that are gone.
     Removed { paths: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
-    Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules, songs: fycore.songs.SongStyle }
+    Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules, songs: fycore.songs.SongStyle, rating_read: fycore.RatingRead }
     /// The library's folders, and what's left out of them.
     Folders { folders: Vec<Folder>, left_out: Vec<str>, types: str }
     /// The playlists and queue from last time.
@@ -640,8 +642,8 @@ priv fn save_batch(
 priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let store = Store.open(db_path)?
     defer Store.close(move store)
-    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?) }
-    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs })
+    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?), ratings: fycore.read_rating_read(store.setting("RatingRead")?) }
+    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs, rating_read: x.ratings.clone() })
     let tracks = store.tracks()?
     for t in mut tracks {
         remember(mut x, t)
@@ -773,6 +775,15 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                     x.files.for_each_mut { key, mut k => if fycore.songs.is_game(fycore.key_file(key)) { k.modified = -1 } }
                     scan_all(mut store, mut x, mut w, jobs, found)?
                 }
+            }
+            .ReadRatings { how } => {
+                store.set_setting("RatingRead", how.text())?
+                x.ratings = how.clone()
+                // The tags are known, so no file has to be read for it.
+                let all = store.tracks()?
+                for t in mut all { describe(x, mut t) }
+                let _ = found.send(.Tracks { tracks: all })
+                let _ = found.send(.Note { message: "Ratings are read that way now" })
             }
             .LookAgain => {
                 scan_all(mut store, mut x, mut w, jobs, found)?

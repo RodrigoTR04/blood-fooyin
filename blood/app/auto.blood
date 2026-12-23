@@ -45,6 +45,8 @@ pub struct AutoPage {
     pub problem: str = ""
     pub count: u64 = 0
     pub examples: Vec<str> = []
+    /// The search with each rule on a line of its own, if it has several.
+    pub lines: Vec<str> = []
     /// When something was last typed, until it's been looked at.
     priv typed: Option<i64> = .None
 }
@@ -66,6 +68,7 @@ pub fn Player.check_auto(mut p: Player) needs { std.sys.Clock } {
     p.auto_page.typed = .None
     p.auto_page.count = 0
     p.auto_page.examples = []
+    p.auto_page.lines = fycore.playlist.laid_out(p.auto_page.query).split("\n")
     let a = p.auto_page.search()
     p.auto_page.problem = a.problem()
     if !p.auto_page.problem.is_empty() { return }
@@ -270,6 +273,13 @@ pub fn draw_auto(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec
         v.row("auto-query-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
             v.text_box("auto-query-label", "Find", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
             v.field("auto-query", "A search, such as genre IS Jazz AND rating >= 4", a.query, field) { move text => Msg.Auto(.Query(text)) }
+        }
+        if a.lines.len() > 1 && !a.is_waiting() {
+            let written = v.style(ui.Style { color: .Some(theme.muted), font: ui.Font.sized(12.0, ui.FACE_MONO), clip_children: true })
+            for i in 0..a.lines.len() { v.row("line-$i", ui.Box { w: .Fill, h: .Fixed { pt: 16.0 }, gap: 8.0 }) { mut v =>
+                v.text_box("before", "", .Fixed { pt: 60.0 }, .Fixed { pt: 16.0 }, written)
+                v.text_box("text", a.lines[i], .Fill, .Fixed { pt: 16.0 }, written)
+            } }
         }
         v.row("auto-sort-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
             v.text_box("auto-sort-label", "Order", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)

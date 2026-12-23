@@ -60,3 +60,28 @@ test "play counts go to files and back" {
         for t in found_tracks(events(db, [])) { if t.path == found[0].path { assert t.stats.play_count == 8 } }
     }
 }
+
+test "ratings in tags are read again when that's changed" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        for name in ["a", "b"] {
+            let path = std.path.join(music, "$name.flac")
+            std.sys.Fs.write(path, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+            let t = fycore.Track { path, title: name.clone() }
+            t.set_tag("STARS", ["3"])
+            assert fyaudio.write_tags(t, ["TITLE", "STARS"], fyaudio.TagStyle {}) == ""
+        }
+        let first = found_tracks(events(db, [.Open { path: music }]))
+        assert first.len() == 2 && first[0].stats.rating == 0.0
+        // One that's rated here keeps that.
+        let how = fycore.RatingRead { tag: "STARS", scale: 5 }
+        let _ = events(db, [.Rate { hashes: [first[0].hash()], rating: 1.0 }, .ReadRatings { how }])
+        let sum = 0.0
+        for t in found_tracks(events(db, [])) { sum += t.stats.rating }
+        assert (sum * 10.0 + 0.5).to_u64() == 16
+    }
+}

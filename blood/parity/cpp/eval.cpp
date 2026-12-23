@@ -47,12 +47,13 @@ int main(int argc, char** argv)
         return 0;
     }
     ScriptRegistry::instance().finalise();
-    if(what == "problem" || what == "rule" || what == "auto") {
+    if(what == "problem" || what == "rule" || what == "layout" || what == "auto") {
         const TrackList library = what == "auto" ? tracks(argv[3]) : TrackList{};
         for(const QByteArray& rec : read(argv[2]).split('\x1e')) {
             const auto parts = QString::fromUtf8(rec).split(u'\x1f');
             QByteArray out;
             if(what == "problem" && parts.size() == 2) out = AutoPlaylistQueryBuilder::queryError(parts[0], parts[1]).toUtf8();
+            else if(what == "layout") out = AutoPlaylistQueryBuilder::formatQuery(parts[0]).toUtf8();
             else if(what == "rule") {
                 const auto rules = AutoPlaylistQueryBuilder::rules(parts[0], {});
                 out = rules ? AutoPlaylistQueryBuilder::query(*rules).first.toUtf8() : QByteArray{"-"};

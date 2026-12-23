@@ -25,7 +25,20 @@ def query():
     return q
 def sort(): return rnd.choice(['','','SORT BY %title%','SORT+ artist','SORT- playcount','SORT- bitrate','SORT DESCENDING BY %genre% - %title%','SORT BY $num(%track%,3)','SORT','SORT BY','SORT BY $if(','SORT- %date%'])
 def before(): return ' '.join(map(str,rnd.sample(range(60),rnd.choice([0,5,30,60]))))
+def layout():
+    # Longer ones, with everything that has brackets or an AND of its own.
+    def one(): return rnd.choice([rule(),rule(),'year BETWEEN 1990 AND 2000','date BETWEEN "2001" AND "2010"','$if(%a%,(b AND c),d) IS x','%"a AND b"% IS 1','[%title% OR x] IS y','title IS "a (b) OR \\" c"','NOT artist IS A','(ALL)','((genre IS Jazz))'])
+    q=one()
+    for _ in range(rnd.randint(0,4)):
+        q+=rnd.choice([' ','  ','\n','\t ',''])+rnd.choice(['AND','OR','XOR','AND','# note\nAND'])+rnd.choice([' ','\n  ',' ',' # why\n'])+one()
+        if rnd.random()<.3: q='('+q+rnd.choice([')',' )','\n)'])
+        if rnd.random()<.1: q='NOT '+q
+    if rnd.random()<.2: q+=' '+sort()
+    if rnd.random()<.2: q+=' LIMIT 5'
+    if rnd.random()<.05: q=q[:rnd.randrange(len(q))]
+    return q
 sets={'auto':['\x1f'.join([query(),sort(),rnd.choice('01'),before()]) for _ in range(2500)],
+      'layout':[layout()+'\x1f' for _ in range(6000)],
       'problem':['\x1f'.join([query(),sort()]) for _ in range(8000)]}
 bad=0
 def run(cmd):

@@ -467,7 +467,7 @@ priv fn tags(args: Vec<str>) -> str needs { fyaudio.TagLib, fyaudio.Libarchive, 
         for name in ["ARTIST", "ALBUM", "ALBUMARTIST", "GENRE", "COMPOSER", "PERFORMER", "COMMENT", "DATE"] { lines.push("$name=${std.text.join(t.tag(name), "|")}") }
         lines.push("TRACK=${t.track_number}/${t.track_total}")
         lines.push("DISC=${t.disc_number}/${t.disc_total}")
-        lines.push("RATING=${fycore.number.general(fycore.rating_in_tags(t))}")
+        lines.push("RATING=${fycore.number.general(fycore.rating_in_tags(t, fycore.RatingRead {}))}")
         let g = t.gains()
         lines.push("GAINS=${std.text.join([if x is .Some(n) { std.text.fmt_f64_fixed(n, 2) } else { "" } for x in [g.track, g.track_peak, g.album, g.album_peak]], "|")}")
         let extra = ["+${e.name}=${std.text.join(e.values, "|")}" for e in t.extra if e.name != "POPM" && !e.name.starts_with("REPLAYGAIN_") && !e.name.starts_with("R128_")]
@@ -719,6 +719,7 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
                 let parts = record.split("\u{1f}")
                 if parts.len() == 2 { out.push_str(fycore.playlist.Auto { query: parts[0].clone(), sort: parts[1].clone() }.problem()) }
             }
+            "layout" => out.push_str(fycore.playlist.laid_out(record.split("\u{1f}")[0]))
             "cue" => out.push_str(cue_text(record))
             "lyrics" => out.push_str(lyrics_text(record))
             "similar" => {

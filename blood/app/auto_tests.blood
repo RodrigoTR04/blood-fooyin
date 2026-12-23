@@ -122,3 +122,14 @@ test "rules are taken out of a search and searches saved as presets" {
     let _ = doing(mut p, .Presets(.Use(0)))
     assert p.auto_page.name == "Mine" && p.auto_page.count == 3
 }
+
+test "a long search is shown on several lines" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.Query("genre IS Jazz AND (title HAS a OR title HAS b)")))
+    provide { std.sys.Clock.Fixed } { p.check_auto() }
+    assert std.text.join(p.auto_page.lines, "|") == "genre IS Jazz|AND|(|    title HAS a|    OR title HAS b|)"
+    let _ = doing(mut p, .Auto(.Query("genre IS Jazz")))
+    provide { std.sys.Clock.Fixed } { p.check_auto() }
+    assert p.auto_page.lines == ["genre IS Jazz"]
+}

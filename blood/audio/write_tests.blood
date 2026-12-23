@@ -31,7 +31,7 @@ test "only the tags that changed are written" {
             assert after.album == before.album
             assert after.genres == before.genres
             assert after.comment == before.comment
-            assert (fycore.rating_in_tags(after) * 10.0 + 0.5).to_u64() == 7
+            assert (fycore.rating_in_tags(after, fycore.RatingRead {}) * 10.0 + 0.5).to_u64() == 7
 
             let none = after.clone()
             none.set_tag("MOOD", [])
@@ -41,7 +41,7 @@ test "only the tags that changed are written" {
             let last = read_tags(path)
             assert last.artists.is_empty()
             assert last.extra_tag("MOOD").is_empty()
-            assert fycore.rating_in_tags(last) == 0.0
+            assert fycore.rating_in_tags(last, fycore.RatingRead {}) == 0.0
             assert last.title == "Jóga 坂"
         }
     }
@@ -79,17 +79,17 @@ test "ratings from other players are read, and kept up to date" {
         std.sys.Fs.write(path, file)?
         assert read_popm(path).value == 196
         let t = read_tags(path)
-        assert fycore.rating_in_tags(t) == 0.8
+        assert fycore.rating_in_tags(t, fycore.RatingRead {}) == 0.8
         t.stats.rating = 0.5
         assert write_tags(t, ["RATING"], TagStyle {}) == ""
         assert read_popm(path).value == 118
-        assert fycore.rating_in_tags(read_tags(path)) == 0.5
+        assert fycore.rating_in_tags(read_tags(path), fycore.RatingRead {}) == 0.5
         assert read_popm("../tests/data/audio/audiotest.mp3").value == 0
     }
 }
 
 test "every rating has a value that means it" {
-    for half in 0..11 { assert (fycore.popm_rating(POPM_VALUES[half]) * 10.0 + 0.5).to_u64() == half }
+    for half in 0..11 { assert (fycore.popm_rating(POPM_VALUES[half], .Usual) * 10.0 + 0.5).to_u64() == half }
 }
 
 /// An MP3 file without any tags.
@@ -156,7 +156,7 @@ test "ratings and plays are written the ways that are chosen" {
         t.stats.rating = 0.0
         assert write_tags(t, ["RATING"], TagStyle { scale: 10 }) == ""
         back = read_tags(path)
-        assert back.extra_tag("RATING").is_empty() && back.extra_tag("POPM") == ["|0|300"] && fycore.rating_in_tags(back) == 0.0
+        assert back.extra_tag("RATING").is_empty() && back.extra_tag("POPM") == ["|0|300"] && fycore.rating_in_tags(back, fycore.RatingRead {}) == 0.0
         let other = bare(dir.path(), "b.mp3")?
         t.path = other.clone()
         t.stats.rating = 1.0

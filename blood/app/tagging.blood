@@ -27,6 +27,42 @@ priv struct StyleChoice {
     to: fyaudio.TagStyle
 }
 
+priv struct ReadChoice {
+    label: str
+    on: bool
+    to: fycore.RatingRead
+}
+
+priv fn read_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: Vec<ReadChoice>) {
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
+        v.text_box("title", title, .Fixed { pt: 250.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..choices.len() { button(mut v, p.look, "$i", choices[i].label, ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .ReadRatings(choices[i].to.clone())) }
+    }
+}
+
+priv const READ_SCALES: [(str, u64); 5] = [("Find out", 0), ("Up to 1", 1), ("Up to 5", 5), ("Up to 10", 10), ("Up to 100", 100)]
+
+/// The choices for how ratings are read.
+pub fn draw_rating_read(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let r = p.rating_read.clone()
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    v.text("reading-title", "How ratings are read from tags", v.style(ui.Style { color: .Some(p.look.colours.text) }))
+    v.row("reading-tag", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 760.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("title", "Only from this tag", .Fixed { pt: 246.0 }, .Fixed { pt: 20.0 }, muted)
+        v.field("tag", "Any of FMPS_RATING and RATING", p.rating_tag, field) { move text => Msg.RatingTag(text) }
+        let tag = fycore.text.upper(fycore.text.trimmed(p.rating_tag))
+        button(mut v, p.look, "use", "Use it", ui.kit.ButtonStyle { size: .Sm, disabled: tag == fycore.text.upper(r.tag) }, .ReadRatings(fycore.RatingRead { tag, ..r.clone() }))
+    }
+    read_row(p, mut v, "reading-scale", "The most it can say", [ReadChoice { label: x.0.clone(), on: r.scale == x.1, to: fycore.RatingRead { scale: x.1, ..r.clone() } } for x in READ_SCALES])
+    read_row(p, mut v, "reading-popm", "POPM frames of MP3 files, without a tag", [
+        ReadChoice { label: "Not used", on: !r.popm, to: fycore.RatingRead { popm: false, ..r.clone() } }
+        ReadChoice { label: "Half stars", on: r.popm && r.steps == .Usual, to: fycore.RatingRead { popm: true, steps: .Usual, ..r.clone() } }
+        ReadChoice { label: "Whole stars", on: r.popm && r.steps == .WholeStars, to: fycore.RatingRead { popm: true, steps: .WholeStars, ..r.clone() } }
+        ReadChoice { label: "A part of 255", on: r.popm && r.steps == .Even, to: fycore.RatingRead { popm: true, steps: .Even, ..r.clone() } }
+    ])
+}
+
 priv fn style_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: Vec<StyleChoice>) {
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>

@@ -1,0 +1,144 @@
+/// Lays searches out over several lines, so that long ones can be read.
+namespace fycore.playlist
+
+/// Where a line can end, and whether that's at a bracket around several rules.
+priv struct Stop {
+    token: fycore.script.Token
+    several: bool = false
+}
+
+priv fn is_word(k: fycore.script.TokenKind) -> bool { k == .And || k == .Or || k == .XOr }
+
+/// The places that matter: the words between rules, the brackets around them, the order and comments. What's in quotes,
+/// in `%` or in a script is passed over.
+priv fn stops_of(mut s: fycore.script.Scanner) -> Vec<Stop> {
+    let out: Vec<Stop> = []
+    let groups: Vec<u64> = []
+    let quoted = false
+    let in_name = false
+    let skip = false
+    let is_function = false
+    let in_sort = false
+    let between = false
+    let depth: u64 = 0
+    while true {
+        let t = s.next()
+        if t.kind == .Eos { break }
+        if skip {
+            skip = false
+            continue
+        }
+        if t.kind == .Escape && !in_name {
+            skip = true
+            continue
+        }
+        if t.kind == .Quote && !in_name {
+            quoted = !quoted
+            continue
+        }
+        if quoted { continue }
+        if t.kind == .Var {
+            in_name = !in_name
+            continue
+        }
+        if in_name || (in_sort && t.kind != .Limit) { continue }
+        if t.kind == .Func {
+            is_function = true
+        } else if t.kind == .LeftSquare || (t.kind == .LeftParen && (is_function || depth > 0)) {
+            depth += 1
+            is_function = false
+        } else if depth > 0 && (t.kind == .RightSquare || t.kind == .RightParen) {
+            depth -= 1
+            continue
+        }
+        if is_function || depth > 0 { continue }
+        if t.kind == .Between {
+            // The AND between its two values doesn't join rules.
+            let ahead: u64 = 1
+            while s.peek(ahead).kind == .Comment { ahead += 1 }
+            let after = s.peek(ahead).kind
+            between = after == .Literal || after == .Quote
+        } else if t.kind == .LeftParen {
+            groups.push(out.len())
+            out.push(Stop { token: t })
+        } else if t.kind == .RightParen {
+            if (try groups.pop()).ok() is .Some(open) {
+                let several = out[open].several
+                out.push(Stop { token: t, several })
+                if several && !groups.is_empty() { out[groups[groups.len() - 1]].several = true }
+            }
+        } else if t.kind == .And && between {
+            between = false
+        } else if is_word(t.kind) {
+            if !groups.is_empty() { out[groups[groups.len() - 1]].several = true }
+            out.push(Stop { token: t })
+        } else if t.kind == .Sort || t.kind == .Limit {
+            in_sort = t.kind == .Sort
+            out.push(Stop { token: t })
+        } else if t.kind == .Comment {
+            out.push(Stop { token: t })
+        }
+    }
+    out
+}
+
+/// The lines so far.
+priv struct Pages {
+    text: str = ""
+    indent: u64 = 0
+}
+
+priv fn Pages.add(mut p: Pages, piece: str) {
+    let at: u64 = 0
+    if p.text.is_empty() || p.text.ends_with("\n") {
+        while at < piece.len() && fycore.text.is_space(piece.byte(at).to_u32()) { at += 1 }
+        if at < piece.len() { for _ in 0..p.indent { p.text.push("    ") } }
+    }
+    p.text.push(piece[at..])
+}
+
+priv fn Pages.turn(mut p: Pages, indent: u64) {
+    let end = p.text.len()
+    while end > 0 && fycore.text.is_space(p.text.byte(end - 1).to_u32()) { end -= 1 }
+    p.text = p.text[0..end].clone()
+    if end > 0 { p.text.push("\n") }
+    p.indent = indent
+}
+
+priv fn is_right(query: str) -> bool needs { std.sys.Clock } {
+    let a = Auto { query: query.clone() }
+    a.problem().is_empty()
+}
+
+/// The same search with each rule on a line of its own, and those in brackets further in. One that isn't right stays as it is.
+pub fn laid_out(query: str) -> str needs { std.sys.Clock } {
+    if !is_right(query) { return query.clone() }
+    let s = fycore.script.Scanner.new(query.clone(), .IgnoreAll)
+    let stops = stops_of(mut s)
+    let p = Pages {}
+    let depth: u64 = 0
+    let at: u64 = 0
+    let last: fycore.script.TokenKind = .Eos
+    for stop in stops {
+        let t = stop.token
+        let text = query[at..t.start].clone()
+        p.add(text)
+        if t.kind == .RightParen && stop.several {
+            depth -= std.num.min(depth, 1)
+            p.turn(depth)
+        } else if t.kind == .LeftParen && stop.several && fycore.text.trimmed(text).is_empty() && is_word(last) {
+            p.turn(depth)
+        } else if t.kind != .LeftParen && t.kind != .RightParen {
+            p.turn(if t.kind == .Comment { 0 } else { depth })
+        }
+        p.add(query[t.start..t.end].clone())
+        if t.kind == .LeftParen && stop.several {
+            depth += 1
+            p.turn(depth)
+        } else if t.kind == .Comment { p.turn(depth) }
+        at = t.end
+        last = t.kind
+    }
+    p.add(query[at..].clone())
+    if is_right(p.text) { p.text } else { query.clone() }
+}

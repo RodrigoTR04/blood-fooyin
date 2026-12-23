@@ -85,6 +85,8 @@ pub enum Msg {
     CancelEditing
     /// Whether ratings are written to files too.
     ToggleRatingsInFiles
+    ReadRatings(fycore.RatingRead)
+    RatingTag(str)
     /// Whether the library notices changes in its folders by itself.
     ToggleWatching
     /// Something on the page for ReplayGain.
@@ -279,6 +281,9 @@ pub struct Player {
     pub left_out: Vec<str> = []
     pub left_types: str = ""
     pub cue_rules: fycore.cue.Rules = fycore.cue.Rules {}
+    pub rating_read: fycore.RatingRead = fycore.RatingRead {}
+    /// The tag for that while it's typed.
+    pub rating_tag: str = ""
     pub folders_open: bool = false
     /// How ReplayGain is used, and the page for it.
     pub gain: fycore.GainSettings = fycore.GainSettings {}
@@ -1036,7 +1041,9 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if p.page.types == p.left_types { p.page.types = types.clone() }
                 p.left_types = types.clone()
             }
-            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs } => {
+            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs, rating_read } => {
+                p.rating_read = rating_read.clone()
+                p.rating_tag = rating_read.tag.clone()
                 p.cue_rules = cue_rules.clone()
                 if songs != p.songs {
                     p.songs = songs
@@ -1357,6 +1364,13 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Setting(m) => p.update_settings(m, mut out)
         .Gram(m) => p.update_gram(m)
         .Spectrum(m) => p.update_spectrum(m)
+        .RatingTag(text) => { p.rating_tag = text.clone() }
+        .ReadRatings(how) => {
+            if how.text() == p.rating_read.text() { return }
+            p.rating_read = how.clone()
+            p.rating_tag = how.tag.clone()
+            jobs.push(.ReadRatings { how: how.clone() })
+        }
         .Songs(m) => p.update_songs(m, mut out, mut jobs)
         .Browse(m) => p.update_browser(m, mut out)
         .Folders(m) => {
