@@ -72,3 +72,25 @@ test "a station plays and says what's on" {
     // Going to a place in it makes no sense.
     assert doing(mut p, .Seek(0.5)) == ""
 }
+
+test "searches are kept, and lists of stations join the user's" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Radio(.Type("tag:jazz")))
+    let _ = doing(mut p, .Radio(.Search))
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    assert read_session(p.session(900.0, 600.0).text()).searches == ["tag:jazz"]
+    let _ = doing(mut p, .Radio(.Again("tag:jazz")))
+    assert p.radio.to_ask.len() == 2
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    assert p.radio.searches.is_empty()
+
+    p.radio.saved = [station("one")]
+    let out: Vec<fyaudio.Command> = []
+    let lists = p.lists.len()
+    provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "My Stations", tracks: [station("one"), station("two")] }], mut out) }
+    assert stations(p) == "one two" && p.message == "Added 1 station, 1 you had already" && p.lists.len() == lists && p.take_stations() is .Some(_)
+    // Music still opens as a playlist.
+    provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "Music", tracks: [song("x", "y", "1")] }], mut out) }
+    assert p.lists.len() == lists + 1
+}

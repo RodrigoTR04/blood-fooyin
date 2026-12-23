@@ -25,7 +25,8 @@ pub fn entry_path(dir: str, file: str) -> str { if file.starts_with("/") { std.p
 priv fn is_stream(text: str) -> bool {
     let probe: view str = text[0..text.floor_char_boundary(std.num.min(text.len(), 32768))]
     let start = std.text.ascii_upper_str(probe.to_owned())
-    start.starts_with("#EXTM3U") && start.contains("#EXT-X-")
+    // The C++ version writes the numbers of stations in a line that looks like one of a stream's.
+    start.starts_with("#EXTM3U") && start.replace("#EXT-X-MEDIA:STATIONUUID", "").contains("#EXT-X-")
 }
 
 /// Reads `#EXTINF:123,Artist - Title` into `e`.
@@ -122,6 +123,18 @@ pub fn write_m3u(tracks: Vec<fycore.Track>, dir: str) -> str {
         out.push("#EXTINF:${t.duration_ms / 1000},${t.artist()} - ${t.title}\n")
         out.push(written(t.path, dir))
         out.push("\n")
+    }
+    out
+}
+
+/// A list of stations, as the C++ version writes them.
+pub fn write_stations(stations: Vec<fycore.Track>) -> str {
+    let out = "#EXTM3U\n#EXTENC:UTF-8\n#PLAYLIST:My Stations\n\n"
+    for t in stations {
+        // The number that the directory knows it by.
+        let id = t.extra_tag("RADIOBROWSER_ID")
+        if !id.is_empty() { out.push("#EXT-X-MEDIA:STATIONUUID=\"${id[0]}\"\n") }
+        out.push("#EXTINF:-1,${t.title.replace("\n", " ")}\n${t.path}\n\n")
     }
     out
 }

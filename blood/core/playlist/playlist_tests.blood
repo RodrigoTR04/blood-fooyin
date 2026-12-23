@@ -152,3 +152,11 @@ test "written playlists read back the same" {
     assert show_entries(read_m3u(m3u, "/m")) == "/m/in/a.flac|X|One|61000\n/other/b.flac|Y|Two|2000"
     assert show_entries(read_pls(write_pls(tracks, "/m"), "/m")) == "/m/in/a.flac||One|61000\n/other/b.flac||Two|2000"
 }
+
+test "stations are written as the C++ version does and read back" {
+    let all: Vec<fycore.Track> = [fycore.Track { path: "http://a.example/x", title: "One, two - three", extra: [fycore.Tag { name: "RADIOBROWSER_ID", values: ["1"] }] }, fycore.Track { path: "https://b.example/y", title: "B", artists: ["Country"] }]
+    let text = write_stations(all)
+    assert text == "#EXTM3U\n#EXTENC:UTF-8\n#PLAYLIST:My Stations\n\n#EXT-X-MEDIA:STATIONUUID=\"1\"\n#EXTINF:-1,One, two - three\nhttp://a.example/x\n\n#EXTINF:-1,B\nhttps://b.example/y\n\n"
+    let back = read_m3u(text, "/")
+    assert back.len() == 2 && back[0].path == "http://a.example/x" && back[1].title == "B"
+}

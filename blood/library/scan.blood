@@ -686,8 +686,12 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 }
             }
             .Export { path, tracks } => {
+                let only_stations = !tracks.is_empty()
+                for t in tracks { if !fycore.playlist.is_remote(t.path) { only_stations = false } }
                 let text = if std.text.lower(path).ends_with(".pls") {
                     fycore.playlist.write_pls(tracks, folder_of(path))
+                } else if only_stations {
+                    fycore.playlist.write_stations(tracks)
                 } else {
                     fycore.playlist.write_m3u(tracks, folder_of(path))
                 }

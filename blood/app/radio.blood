@@ -19,6 +19,9 @@ pub enum RadioMsg {
     Save
     /// Enter searches when something else is typed than before, and otherwise plays what's selected.
     Enter
+    /// Keeps what was searched for as a button, or forgets it.
+    KeepSearch
+    Again(str)
 }
 
 pub struct RadioRequest {
@@ -42,10 +45,12 @@ pub struct RadioFound {
 
 pub struct RadioPage {
     pub text: str = ""
-    priv searched: str = ""
+    pub searched: str = ""
     pub list: fycore.playlist.Playlist = fycore.playlist.Playlist.new(RADIO, "Radio")
     pub columns: Vec<Column> = []
     pub saved: Vec<fycore.Track> = []
+    /// Searches that are kept.
+    pub searches: Vec<str> = []
     pub showing_saved: bool = true
     pub loading: bool = false
     /// What to ask for more of, if there may be more.
@@ -73,6 +78,23 @@ priv fn show_stations(mut p: Player, stations: Vec<fycore.Track>) {
 pub fn Player.stations_loaded(mut p: Player, stations: Vec<fycore.Track>) {
     p.radio.saved = stations.clone()
     if p.radio.showing_saved { show_stations(mut p, stations) }
+}
+
+/// Adds a list of stations to the user's, if that's what `tracks` is. Gives what to say about it.
+pub fn RadioPage.take_in(mut r: RadioPage, tracks: Vec<fycore.Track>) -> Option<str> {
+    if tracks.is_empty() { return .None }
+    for t in tracks { if !is_remote(t) { return .None } }
+    let known: Set<str> = Set.new()
+    for t in r.saved { let _ = known.insert(t.path.clone()) }
+    let added: u64 = 0
+    for t in tracks {
+        if !known.insert(t.path.clone()) { continue }
+        r.saved.push(t.clone())
+        added += 1
+    }
+    r.unsaved_stations = r.unsaved_stations || added > 0
+    let rest = tracks.len() - added
+    .Some("Added ${if added == 1 { "1 station" } else { "$added stations" }}${if rest > 0 { ", $rest you had already" } else { "" }}")
 }
 
 priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
@@ -177,6 +199,15 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             }
             p.radio.unsaved_stations = true
         }
+        .KeepSearch => {
+            let text = p.radio.searched.clone()
+            if text.is_empty() || text.starts_with("http") { return }
+            if p.radio.searches.contains(text) { p.radio.searches = [s.clone() for s in p.radio.searches if s != text] } else { p.radio.searches.push(text) }
+        }
+        .Again(text) => {
+            p.radio.text = text.clone()
+            p.update_radio(.Search, mut out)
+        }
         .Enter => {
             if fycore.text.trimmed(p.radio.text) != p.radio.searched { p.update_radio(.Search, mut out) } else { let _ = play_selected(mut p, mut out) }
         }
@@ -230,6 +261,12 @@ pub fn find_radio(requests: std.sync.Channel<RadioRequest>, found: std.sync.Chan
     }
 }
 
+/// Whether what was searched for last can be kept.
+priv fn can_keep(p: Player) -> bool { !p.radio.searched.is_empty() && !p.radio.searched.starts_with("http") && !p.radio.showing_saved }
+
+/// How much room the kept searches take from the list.
+pub fn Player.radio_space(p: Player) -> f32 { if (p.tab is .Radio) && (!p.radio.searches.is_empty() || can_keep(p)) { TOOLS_HEIGHT } else { 0.0 } }
+
 /// What can be done with stations.
 pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let r = p.radio
@@ -248,6 +285,16 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
             button(mut v, p.look, "radio-add-${list.id}", "Add to ${list.name}", none, .AddTo(list.id))
         }
         if r.more { button(mut v, p.look, "radio-more", "More", ui.kit.ButtonStyle { size: .Sm, disabled: r.loading }, .Radio(.More)) }
+    }
+    let searched = r.searched.clone()
+    let fresh = can_keep(p)
+    if r.searches.is_empty() && !fresh { return }
+    v.row("radio-searches", ui.Box { w: .Fill, h: .Fixed { pt: TOOLS_HEIGHT - 8.0 }, gap: 6.0, align: .Center }) { mut v =>
+        for i in 0..std.num.min(r.searches.len(), 12) {
+            let text = r.searches[i].clone()
+            button(mut v, p.look, "again-$i", text, ui.kit.ButtonStyle { kind: if fresh && text == searched { .Primary } else { .Ghost }, size: .Sm }, .Radio(.Again(text.clone())))
+        }
+        if fresh { button(mut v, p.look, "keep-search", if r.searches.contains(searched) { "Forget “$searched”" } else { "Keep “$searched”" }, small, .Radio(.KeepSearch)) }
     }
 }
 
