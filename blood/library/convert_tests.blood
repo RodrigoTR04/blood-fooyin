@@ -109,3 +109,22 @@ test "tracks are joined with a sheet and checked" {
         assert std.sys.Fs.list(dir.path())?.len() == 2
     }
 }
+
+test "other files come along" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let from = std.path.join(dir.path(), "from")
+        let to = std.path.join(dir.path(), "to")
+        std.sys.Fs.make_dir_all(from)?
+        std.sys.Fs.make_dir_all(to)?
+        std.sys.Fs.write("$from/a.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        for name in ["Cover.JPG", "book.pdf", "notes.txt"] { std.sys.Fs.write("$from/$name", std.bytes.of_str(name))? }
+        std.sys.Fs.write("$to/book.pdf", std.bytes.of_str("mine"))?
+        let r = ConvertRequest { files: [Conversion { track: fyaudio.read_tags("$from/a.flac"), path: "$to/a.wav" }], choice: fycore.convert.format_of("wav").usual, tags: true, ratings: false, pictures: false, replace: false, others: "*.jpg; *.pdf;../*" }
+        assert after(r) == "1 0 "
+        let names = [e.name.clone() for e in std.sys.Fs.list(to)?]
+        names.sort()
+        assert names == ["Cover.JPG", "a.wav", "book.pdf"] && std.sys.Fs.read("$to/book.pdf")? == std.bytes.of_str("mine")
+    }
+}

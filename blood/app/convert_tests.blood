@@ -40,3 +40,11 @@ test "how things were converted is remembered" {
     assert back.text() == s.text() && back.choice == s.choice && back.folder == "/a b/=c"
     assert read_convert("nonsense").choice.format == "flac" && read_convert("mp3\tlossless\t9999\t99\t99\t24\t-t\t9\t\t").choice == fycore.convert.Choice { format: "mp3", rate: .Quality, kbps: 320, quality: 9.0, level: 9 }
 }
+
+test "settings from before there were more of them can still be read" {
+    let s = ConvertSettings { others: "*.jpg", verify: true, folder: "/x" }
+    assert read_convert(s.text()).others == "*.jpg" && read_convert(s.text()).verify
+    let old = s.text()
+    let end = (try old.rfind("\t")).ok() ?? 0
+    assert read_convert(old[0..end].clone()).folder == "/x" && read_convert(old[0..end].clone()).others == ""
+}

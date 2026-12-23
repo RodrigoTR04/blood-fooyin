@@ -26,6 +26,8 @@ pub struct ConvertRequest {
     pub embed: bool = false
     /// Whether new files are decoded again to see that they're whole.
     pub verify: bool = false
+    /// Which other files in the old folders come along, such as `*.jpg; *.pdf`.
+    pub others: str = ""
 }
 
 pub enum ConvertFound {
@@ -150,6 +152,26 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     if notes.is_empty() { .Made } else { .Failed("the file was made, but $notes") }
 }
 
+/// Copies the other files that are wanted next to a new file, unless they're there. Gives what couldn't be copied.
+priv fn copy_others(r: ConvertRequest, f: Conversion, mut done: Set<str>) -> Vec<(str, str)> needs { std.sys.Fs } {
+    let failed: Vec<(str, str)> = []
+    let to = folder_of(f.path)
+    for pattern in r.others.split(";") {
+        let wanted = fycore.text.trimmed(pattern)
+        if wanted.is_empty() || wanted.contains("/") { continue }
+        for t in f.all() {
+            let from = folder_of(fycore.archive.on_disk(t.path))
+            if from == to || fycore.archive.is_inside(t.path) || !done.insert("$wanted\n$from\n$to") { continue }
+            for name in matching(from, wanted, false) {
+                if (try std.sys.Fs.exists("$to/$name")).ok() ?? true { continue }
+                let wrong = copy_file("$from/$name", "$to/$name")
+                if !wrong.is_empty() { failed.push((name.clone(), wrong)) }
+            }
+        }
+    }
+    failed
+}
+
 priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     while true {
         let at = next.fetch_add(1, .Relaxed)
@@ -170,6 +192,7 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
         let total: u64 = 0
         for f in r.files { for t in f.all() { total += t.duration_ms } }
         let made: u64 = 0
+        let copied: Set<str> = Set.new()
         let skipped: u64 = 0
         let failed: Vec<(str, str)> = []
         let name = ""
@@ -184,7 +207,10 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
                     done += 1
                     name = r.files[c.at].track.display_title()
                     match c.outcome {
-                        .Made => { made += 1 }
+                        .Made => {
+                            made += 1
+                            for bad in copy_others(r, r.files[c.at], mut copied) { failed.push((bad.0.clone(), bad.1.clone())) }
+                        }
                         .Skipped => { skipped += 1 }
                         // Those that were cut short didn't fail.
                         .Failed(why) => { if why != "stopped" { failed.push((name.clone(), why)) } }
