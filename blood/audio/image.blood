@@ -1,0 +1,96 @@
+/// Decoding pictures, such as album covers, through FFmpeg.
+namespace fyaudio
+
+/// A picture as rows of red, green, blue and opacity, from the top.
+pub struct Image {
+    pub width: u64
+    pub height: u64
+    pub rgba: Vec<u8>
+}
+
+priv const PACKET_DATA: u64 = 24
+priv const FRAME_LINE_SIZE: u64 = 64
+priv const FRAME_WIDTH: u64 = 104
+priv const FRAME_HEIGHT: u64 = 108
+priv const RGBA: i32 = 26
+/// Averages every pixel that ends up in the same place, and rounds colours exactly.
+priv const SCALING: i32 = 0x20 | 0x2000 | 0x4000 | 0x40000
+
+/// No cover is larger than this, but a damaged file could say it is.
+priv const MAX_PIXELS: u64 = 100_000_000
+pub const MAX_IMAGE_BYTES: u64 = 100_000_000
+
+priv fn starts_with(data: Vec<u8>, at: u64, text: str) -> bool {
+    if data.len() < at + text.len() { return false }
+    for i in 0..text.len() { if data[at + i] != text.byte(i) { return false } }
+    true
+}
+
+/// The FFmpeg decoder for a picture, going by how the file starts. It's `.None` for anything else.
+priv fn picture_decoder(data: Vec<u8>) -> Option<std.ffi.CStr> {
+    if data.len() < 12 { return .None }
+    if data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff { return .Some(c"mjpeg") }
+    if data[0] == 0x89 && starts_with(data, 1, "PNG") { return .Some(c"png") }
+    if starts_with(data, 0, "GIF8") { return .Some(c"gif") }
+    if starts_with(data, 0, "RIFF") && starts_with(data, 8, "WEBP") { return .Some(c"webp") }
+    if starts_with(data, 0, "BM") { return .Some(c"bmp") }
+    .None
+}
+
+/// Whether `data` is a kind of picture that can be shown.
+pub fn is_image(data: Vec<u8>) -> bool { !(picture_decoder(data) is .None) }
+
+/// The size of a `width` by `height` picture made to fit in a square of `room`. It's never made larger.
+pub fn fitted(width: u64, height: u64, room: u64) -> (u64, u64) {
+    if width <= room && height <= room { return (width, height) }
+    if width > height { (room, std.num.max(room * height / width, 1)) } else { (std.num.max(room * width / height, 1), room) }
+}
+
+/// Decodes a picture, made smaller if it doesn't fit in a square of `room` pixels.
+pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    let name = picture_decoder(data)?
+    if !is_supported() || data.len() > MAX_IMAGE_BYTES || room == 0 { return .None }
+    Ffmpeg.set_log_level(LOG_FATAL)
+    let kind = Ffmpeg.find_decoder(name)
+    if kind == 0 { return .None }
+    let codec = Ffmpeg.alloc_codec(kind)
+    let packet = Ffmpeg.alloc_packet()
+    let frame = Ffmpeg.alloc_frame()
+    let out = Ffmpeg.alloc_frame()
+    defer {
+        Ffmpeg.free_frame(mut out)
+        Ffmpeg.free_frame(mut frame)
+        Ffmpeg.free_packet(mut packet)
+        Ffmpeg.free_codec(mut codec)
+    }
+    if codec == 0 || packet == 0 || frame == 0 || out == 0 { return .None }
+    let _ = Ffmpeg.set_option(codec, c"max_pixels", c"100000000", 0)
+    if Ffmpeg.open_codec(codec, kind, 0) < 0 || Ffmpeg.new_packet(packet, data.len().to_i32()) < 0 { return .None }
+    let _ = Ffmpeg.copy_in(field<u64>(packet, PACKET_DATA), data.view_of(), data.len())
+    if Ffmpeg.send_packet(codec, packet) < 0 { return .None }
+    // Nothing follows, so the decoder has to give back the picture without waiting for more.
+    let _ = Ffmpeg.send_packet(codec, 0)
+    if Ffmpeg.receive_frame(codec, frame) < 0 { return .None }
+    convert(frame, out, room)
+}
+
+priv fn convert(frame: u64, out: u64, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    let width = field<i32>(frame, FRAME_WIDTH)
+    let height = field<i32>(frame, FRAME_HEIGHT)
+    if width <= 0 || height <= 0 || width.to_u64() * height.to_u64() > MAX_PIXELS { return .None }
+    let size = fitted(width.to_u64(), height.to_u64(), room)
+    std.ffi.MutPtr.from_raw<i32>(out + FRAME_WIDTH).write(size.0.to_i32())
+    std.ffi.MutPtr.from_raw<i32>(out + FRAME_HEIGHT).write(size.1.to_i32())
+    std.ffi.MutPtr.from_raw<i32>(out + FRAME_FORMAT).write(RGBA)
+    let scaler = Ffmpeg.scaler(width, height, field<i32>(frame, FRAME_FORMAT), size.0.to_i32(), size.1.to_i32(), RGBA, SCALING, 0, 0, 0)
+    if scaler == 0 { return .None }
+    let done = Ffmpeg.scale_frame(scaler, out, frame)
+    Ffmpeg.free_scaler(scaler)
+    if done < 0 { return .None }
+    let from = field<u64>(out, 0)
+    let step = field<i32>(out, FRAME_LINE_SIZE).to_u64()
+    let row = size.0 * 4
+    let rgba: Vec<u8> = [0 for _ in 0..row * size.1]
+    for y in 0..size.1 { let _ = Ffmpeg.copy_out(mut rgba.items.slice_mut(y * row, (y + 1) * row), from + y * step, row) }
+    .Some(Image { width: size.0, height: size.1, rgba })
+}

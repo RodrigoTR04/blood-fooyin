@@ -30,7 +30,7 @@ pub enum Found {
     /// Files that are gone.
     Removed { paths: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
-    Settings { columns: str, sort: str }
+    Settings { columns: str, sort: str, artwork: str }
     /// The playlists and queue from last time.
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
@@ -164,7 +164,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     let store = Store.open(db_path)?
     defer Store.close(move store)
     let x = Index { stats: stored_stats(mut store)? }
-    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")? })
+    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")? })
     let tracks = store.tracks()?
     for t in mut tracks {
         remember(mut x, t)

@@ -12,19 +12,19 @@ The plan is a small working player first, then the remaining features and plugin
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
 | Tags (`audio/tags.blood`) | Reads the common ones. Writing isn't ported |
 | Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
-| Window (`app/`) | Tabs for the library, playlists, queue and statistics, columns and sorting by script, searches, transport, play modes, seek bar and volume |
+| Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U and PLS files. CUE sheets, autoplaylists and locking aren't ported |
 | Queue (`core/playlist/queue.blood`) | Works as "playlist with overrides". Using the queue as the playback source isn't ported |
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags. Reading the ones in ID3 `POPM` and ASF tags, reading play counts from tags, and writing either to files aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
-| Artwork | Not started |
+| Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online, and saving or removing pictures aren't ported |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
 
-Needs the FFmpeg, PulseAudio and TagLib development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale`), PulseAudio and TagLib development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -62,6 +62,12 @@ interface" below for why.
 - When two tracks tie for the most days in a row, the one with the lowest hash is shown. The C++ version picks either.
 - A phone in a Namida backup is always called "Namida" when it's new, since there's nowhere to give it a name yet.
 
+- JPEG, PNG, GIF, WebP and BMP pictures can be shown. The C++ version shows whatever Qt has plugins for, such as SVG.
+- Pictures are only read from inside files that TagLib supports, where the C++ version also asks FFmpeg.
+- A `[` in the name of an artist or folder is only that when looking for pictures. In the C++ version it starts a set of
+  characters, so `Artist [UK].jpg` isn't found.
+- With nothing playing, the artwork of the selected track is shown. The C++ version keeps the last one that played.
+
 ## Moving a listening history over
 
 The port can't read the C++ version's database. Export the listening history there, then open the file here: type its
@@ -73,7 +79,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `parity/` runs the port on a file of inputs. `parity/cpp/` has the matching C++ programs, which link to
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
-imports, exports and finding a phone's files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
+imports, exports and finding a phone's files. `compare_cover.py` compares pictures and where they're found. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
 
 ## Building the interface
 

@@ -56,6 +56,13 @@ pub enum Msg {
     ToggleLove
     /// Shows the statistics of the last few days, or of all time if it's 0.
     ShowDays(u64)
+    /// Shows or hides the artwork panel.
+    ToggleArtwork
+    ShowCover(fyaudio.Cover)
+    /// Shows the artwork in place of the list, or the list again.
+    Enlarge
+    /// Escape.
+    Back
 }
 
 /// What's known about the engine at one moment.
@@ -133,6 +140,14 @@ pub struct Player {
     /// Whether the row for files and playlists is open, and what's typed in it.
     pub tools: bool = false
     pub entry: str = ""
+    /// Whether the artwork panel is open, and which of a track's pictures it shows.
+    pub artwork: bool = true
+    pub cover: fyaudio.Cover = .Front
+    pub enlarged: bool = false
+    /// The picture that's shown. The last one stays until the next has loaded.
+    pub art: Option<Artwork> = .None
+    /// Which picture was last asked for.
+    pub art_key: str = ""
     pub scanning: bool = true
     pub message: str = ""
     /// Whether playlists or the queue have changed since they were last saved.
@@ -446,6 +461,19 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     p.outdated = true
 }
 
+pub fn Player.first_selected(p: Player) -> Option<fycore.Track> {
+    if p.selected.len() == 0 { return .None }
+    for row in p.shown { if p.selected.contains(p.row_id(row)) { return .Some(p.row_track(row)) } }
+    .None
+}
+
+/// The first of `rated_tracks`, which is the one whose rating is shown.
+pub fn Player.first_rated(p: Player) -> Option<fycore.Track> {
+    let t = p.first_selected()
+    if t is .None { if p.playing is .Some(play) { return .Some(play.track.clone()) } }
+    t
+}
+
 /// The tracks that rating applies to: the selected ones, or else the one that's playing.
 pub fn Player.rated_tracks(p: Player) -> Vec<fycore.Track> {
     let chosen = selected_tracks(p)
@@ -576,7 +604,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
     for event in move events {
         match move event {
             .Tracks { .. } => {}
-            .Settings { columns, sort } => {
+            .Settings { columns, sort, artwork } => {
+                p.artwork = artwork != "hidden"
                 if !columns.is_empty() { let _ = use_columns(mut p, columns) }
                 if !sort.is_empty() { let _ = use_sort(mut p, sort) }
             }
@@ -757,16 +786,22 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             }
         }
         .Star(n) => {
-            let tracks = p.rated_tracks()
-            if tracks.is_empty() { return }
-            let now = tracks[0].stats.half_stars()
+            let .Some(t) = p.first_rated() else { return }
+            let now = t.stats.half_stars()
             mark(mut p, .Some(if now == n * 2 { n * 2 - 1 } else if now == n * 2 - 1 { 0 } else { n * 2 }), .None, mut jobs)
         }
         .Rate(half_stars) => mark(mut p, .Some(std.num.min(half_stars, 10)), .None, mut jobs)
         .ToggleLove => {
-            let tracks = p.rated_tracks()
-            if !tracks.is_empty() { mark(mut p, .None, .Some(!tracks[0].stats.loved), mut jobs) }
+            if p.first_rated() is .Some(t) { mark(mut p, .None, .Some(!t.stats.loved), mut jobs) }
         }
+        .ToggleArtwork => {
+            p.artwork = !p.artwork
+            p.enlarged = false
+            jobs.push(.Set { name: "Artwork", value: if p.artwork { "shown" } else { "hidden" } })
+        }
+        .ShowCover(cover) => { p.cover = cover }
+        .Enlarge => { p.enlarged = !p.enlarged }
+        .Back => { p.enlarged = false }
         .ShowDays(days) => {
             p.days = days
             p.report = .None
@@ -809,6 +844,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Show(tab) => {
             // The last few days are others by now if it's been a while.
             if tab is .Statistics { p.outdated = true }
+            p.enlarged = false
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)

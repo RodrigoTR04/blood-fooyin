@@ -1,0 +1,64 @@
+/// Pictures kept inside music files.
+namespace fyaudio
+
+@derive(Copy, Eq)
+pub enum Cover { Front, Back, Artist }
+
+/// An attribute is a name, its type and size, and its value.
+priv const ATTRIBUTE_SIZE: u64 = 12
+priv const ATTRIBUTE_VALUE: u64 = 16
+
+/// Whether a picture that TagLib says is a `kind` counts as `cover`. MP4 files don't say what theirs are.
+priv fn is_cover(kind: str, cover: Cover) -> bool {
+    match cover {
+        .Front => kind == "Front Cover" || kind == "Other" || kind.is_empty()
+        .Back => kind == "Back Cover"
+        .Artist => kind == "Artist"
+    }
+}
+
+/// Finds the picture in a file that's `cover`, still encoded. It's empty if there isn't one. Of several, the last one
+/// counts, or the first in MP4 files.
+pub fn read_cover(path: str, cover: Cover) -> Vec<u8> needs { TagLib, std.Unsafe } {
+    let out: Vec<u8> = []
+    let file = provide { std.mem.Arena } {
+        try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
+    }
+    if file == 0 { return out }
+    defer TagLib.free(file)
+    if TagLib.is_valid(file) == 0 { return out }
+    let pictures = TagLib.pictures(file, c"PICTURE")
+    if pictures == 0 { return out }
+    defer TagLib.free_pictures(pictures)
+
+    let data: u64 = 0
+    let size: u64 = 0
+    let at = pictures
+    while field<u64>(at, 0) != 0 {
+        let attributes = field<u64>(at, 0)
+        at += 8
+        let kind = ""
+        let bytes: u64 = 0
+        let count: u64 = 0
+        while field<u64>(attributes, 0) != 0 {
+            let a = field<u64>(attributes, 0)
+            attributes += 8
+            let name = string_at(field<u64>(a, 0))
+            let value = field<u64>(a, ATTRIBUTE_VALUE)
+            if value == 0 { continue }
+            if name == "pictureType" { kind = string_at(value) }
+            if name == "data" {
+                bytes = value
+                count = field<u32>(a, ATTRIBUTE_SIZE).to_u64()
+            }
+        }
+        if count == 0 || !is_cover(kind, cover) { continue }
+        data = bytes
+        size = count
+        if kind.is_empty() { break }
+    }
+    if size == 0 || size > MAX_IMAGE_BYTES { return out }
+    out = [0 for _ in 0..size]
+    let _ = TagLib.copy_out(mut out.items.slice_mut(0, size), data, size)
+    out
+}

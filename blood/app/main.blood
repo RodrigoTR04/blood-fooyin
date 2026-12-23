@@ -39,16 +39,69 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     }
 }
 
+/// A picture that's been given to the window, and which request it was for.
+priv struct Uploaded {
+    key: str
+    art: Artwork
+}
+
+/// How many pictures are kept for going back to.
+priv const KEPT_PICTURES: u64 = 16
+
+/// Keeps the artwork up to date, from the pictures there are already or else by asking for it.
+priv fn show_artwork(
+    mut r: ui.app.Runner<Win, Msg>,
+    mut p: Player,
+    mut kept: Vec<Uploaded>,
+    requests: std.sync.Channel<fylibrary.CoverRequest>,
+    covers: std.sync.Channel<fylibrary.CoverFound>,
+) needs { ui.WindowHost } {
+    let Some(info) = r.window(.Main) else { return }
+    if p.next_cover(info.w, info.h, info.scale) is .Some(request) {
+        let ready: Option<Artwork> = .None
+        for u in kept { if u.key == request.key { ready = .Some(u.art) } }
+        if ready is .None { let _ = requests.send(request) } else { p.show_cover(request.key, ready) }
+        r.invalidate(.Main)
+    }
+    let loaded: Vec<fylibrary.CoverFound> = []
+    let _ = covers.drain(mut loaded)
+    for c in loaded {
+        let art: Option<Artwork> = .None
+        if c.image is .Some(image) {
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+            if !id.is_none() {
+                let ready = Artwork { image: id, width: image.width, height: image.height }
+                kept.push(Uploaded { key: c.key.clone(), art: ready })
+                art = .Some(ready)
+            }
+        }
+        p.show_cover(c.key, art)
+        r.invalidate(.Main)
+    }
+    while kept.len() > KEPT_PICTURES {
+        // The one that's showing stays, however old it is.
+        let showing = if p.art is .Some(art) { art.image } else { ui.ImageId.none() }
+        let at: u64 = if kept[0].art.image == showing { 1 } else { 0 }
+        let old = kept[at].art.image
+        let _ = r.with_window(.Main) { mut sh => sh.release_image(old) }
+        kept.retain({ u => u.art.image != old })
+    }
+}
+
 /// Runs the window until it's closed.
 priv fn show(
     commands: std.sync.Channel<fyaudio.Command>,
     st: fyaudio.Status,
     jobs: std.sync.Channel<fylibrary.Job>,
     found: std.sync.Channel<fylibrary.Found>,
+    requests: std.sync.Channel<fylibrary.CoverRequest>,
+    covers: std.sync.Channel<fylibrary.CoverFound>,
     home: str,
 ) needs { ui.WindowHost, std.sys.Clock } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: u64 = 0
+    let kept: Vec<Uploaded> = []
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     while r.next(
@@ -79,6 +132,7 @@ priv fn show(
     ) {
         let height = if r.window(.Main) is .Some(info) { info.h } else { HEIGHT }
         p.resize_list(list_space(p, height))
+        show_artwork(mut r, mut p, mut kept, requests, covers)
     }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
 }
@@ -98,6 +152,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
         let jobs = std.sync.Channel.new<fylibrary.Job>(0)
         let found = std.sync.Channel.new<fylibrary.Found>(0)
+        let requests = std.sync.Channel.new<fylibrary.CoverRequest>(0)
+        let covers = std.sync.Channel.new<fylibrary.CoverFound>(0)
         let st = fyaudio.Status.new()
         for arg in std.os.args() {
             let folder = (try std.sys.Fs.resolve(arg)).ok()
@@ -106,15 +162,20 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         scope {
             let engine = fork { fyaudio.run(commands, st) }
             let library = fork { fylibrary.run(db, jobs, found) }
-            show(commands, st, jobs, found, std.sys.Env.var("HOME") ?? "")
+            let artwork = fork { fylibrary.run_covers(requests, covers) }
+            show(commands, st, jobs, found, requests, covers, std.sys.Env.var("HOME") ?? "")
             let _ = commands.send(.Quit)
             jobs.close()
+            requests.close()
             engine.join_ok()
             library.join_ok()
+            artwork.join_ok()
         }
         std.sync.Channel.release(move commands)
         std.sync.Channel.release(move jobs)
         std.sync.Channel.release(move found)
+        std.sync.Channel.release(move requests)
+        std.sync.Channel.release(move covers)
     }
     0
 }

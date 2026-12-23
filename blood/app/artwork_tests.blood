@@ -1,0 +1,52 @@
+namespace fooyin
+
+/// The picture asked for in a window of the usual size.
+priv fn asked(mut p: Player) -> str { if p.next_cover(980.0, 640.0, 1.0) is .Some(r) { r.key.clone() } else { "" } }
+
+test "artwork follows the playing track, or else the selected one" {
+    let p = with_songs()
+    assert asked(mut p) == ""
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    assert asked(mut p) == "front 240 0 /Two"
+    assert asked(mut p) == ""
+    let _ = doing(mut p, .PlayAt(0))
+    assert asked(mut p) == "front 240 0 /One"
+    let _ = doing(mut p, .Select { at: 2, toggle: false, extend: false })
+    assert asked(mut p) == ""
+    let _ = doing(mut p, .ShowCover(.Back))
+    assert asked(mut p) == "back 240 0 /One"
+}
+
+test "a picture that comes late isn't shown" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let first = asked(mut p)
+    let _ = doing(mut p, .PlayAt(1))
+    let second = asked(mut p)
+    let art = Artwork { image: ui.ImageId.none(), width: 10, height: 20 }
+    p.show_cover(first, .Some(art))
+    assert p.art is .None
+    p.show_cover(second, .Some(art))
+    assert !(p.art is .None)
+}
+
+test "enlarging asks for a larger picture" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = asked(mut p)
+    let _ = doing(mut p, .Enlarge)
+    assert asked(mut p) == "front 480 0 /One"
+    let _ = doing(mut p, .Back)
+    assert asked(mut p) == "front 240 0 /One"
+}
+
+test "nothing is loaded while the panel is hidden" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = doing(mut p, .ToggleArtwork)
+    assert asked(mut p) == ""
+    assert p.list_width(960.0) == 960.0
+    let _ = doing(mut p, .ToggleArtwork)
+    assert p.list_width(960.0) < 960.0
+    assert p.list_width(500.0) == 500.0
+}

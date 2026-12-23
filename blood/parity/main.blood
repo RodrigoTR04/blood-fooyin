@@ -218,11 +218,37 @@ priv fn decode(path: str, from: u64) -> u8 needs { fyaudio.Ffmpeg, std.Unsafe, s
     0
 }
 
+/// `parity embedded|nearby|pixels …` does what `cpp/cover.cpp` says.
+priv fn picture(args: Vec<str>) -> u8 needs { fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if args[0] == "pixels" || args[0] == "scaled" {
+        let room = if args[0] == "pixels" { 100_000 } else { fycore.leading_number(args[1]) }
+        let Some(image) = fyaudio.decode_image(std.sys.Fs.read(args[args.len() - 1])?, room) else { return 1 }
+        std.sys.Stdio.write_out("${image.width} ${image.height}\n")?
+        std.sys.Stdio.write_out(image.rgba)?
+        return 0
+    }
+    let cover: fyaudio.Cover = match args[1] {
+        "0" => .Front
+        "1" => .Back
+        _ => .Artist
+    }
+    if args[0] == "embedded" {
+        std.sys.Stdio.write_out(fyaudio.read_cover(args[2], cover))?
+    } else {
+        let found = fylibrary.picture_nearby(fyaudio.read_tags(args[2]), cover)
+        if !found.path.is_empty() { std.sys.Stdio.write_out("${found.path}\n")? }
+    }
+    0
+}
+
 pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let args = std.os.args()
     if args.len() < 2 {
         std.sys.Stdio.eprintln("usage: parity WHAT FILE")
         return 2
+    }
+    if args[0] == "embedded" || args[0] == "nearby" || args[0] == "pixels" || args[0] == "scaled" {
+        return provide { fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe } { picture(args)? }
     }
     if args[0] == "decode" { return provide { fyaudio.Ffmpeg, std.Unsafe } { decode(args[1], if args.len() > 2 { fycore.leading_number(args[2]) } else { 0 })? } }
     if args[0] == "hash" || args[0] == "match" || args[0] == "rewrite" || args[0] == "stats" || args[0] == "merge" {

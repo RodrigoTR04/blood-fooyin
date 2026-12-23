@@ -1,0 +1,36 @@
+namespace fylibrary
+
+test "a star stands for any text" {
+    assert fits("Folder.JPG", "folder.*")
+    assert fits("folder.old.png", "folder.*")
+    assert !fits("folder", "folder.*")
+    assert !fits("xfolder.jpg", "folder.*")
+    assert fits("abcabd", "*ab?")
+    assert fits("BJÖRK.png", "björk.*")
+    assert fits("", "*")
+    assert !fits("a", "")
+}
+
+test "pictures are found next to a track, in order" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let album = std.path.join(dir.path(), "Album")
+        let shared = std.path.join(dir.path(), "Artwork")
+        std.sys.Fs.make_dir_all(album)?
+        std.sys.Fs.make_dir_all(shared)?
+        let t = fycore.Track { path: std.path.join(album, "a.mp3"), album_artists: ["Someone"] }
+        assert picture_nearby(t, .Front).path == ""
+
+        // Only the first bytes are looked at here.
+        let gif = "GIF89a, or at least it starts like one"
+        std.sys.write_text(std.path.join(shared, "folder.gif"), gif)?
+        assert picture_nearby(t, .Front).path.ends_with("/Artwork/folder.gif")
+        std.sys.write_text(std.path.join(album, "Cover.gif"), gif)?
+        std.sys.write_text(std.path.join(album, "folder.txt"), "Not a picture, whatever its name says")?
+        assert picture_nearby(t, .Front).path.ends_with("/Album/Cover.gif")
+        assert picture_nearby(t, .Back).path == ""
+        std.sys.write_text(std.path.join(album, "someone.gif"), gif)?
+        assert picture_nearby(t, .Artist).path.ends_with("/Album/someone.gif")
+    }
+}

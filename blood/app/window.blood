@@ -153,6 +153,8 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
         ui.kit.button(mut v, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Dark, .Show(.Queue))
         let statistics: ui.kit.ButtonKind = if p.tab is .Statistics { .Primary } else { .Secondary }
         ui.kit.button(mut v, "statistics", "Statistics", ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Dark, .Show(.Statistics))
+        let artwork: ui.kit.ButtonKind = if p.artwork { .Primary } else { .Secondary }
+        ui.kit.button(mut v, "artwork", "Artwork", ui.kit.ButtonStyle { kind: artwork, size: .Sm }, .Dark, .ToggleArtwork)
         let tools: ui.kit.ButtonKind = if p.tools { .Primary } else { .Secondary }
         ui.kit.button(mut v, "tools", "Files", ui.kit.ButtonStyle { kind: tools, size: .Sm }, .Dark, .ToggleTools)
     }
@@ -160,10 +162,11 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
 
 /// The rating of the selected tracks, or else of the one that's playing.
 priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
-    let tracks = p.rated_tracks()
-    let half_stars = if tracks.is_empty() { 0 } else { tracks[0].stats.half_stars() }
-    let loved = if tracks.is_empty() { false } else { tracks[0].stats.loved }
-    let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: tracks.is_empty() }
+    let t = p.first_rated()
+    let stats = if t is .Some(first) { first.stats.clone() } else { fycore.Stats {} }
+    let half_stars = stats.half_stars()
+    let loved = stats.loved
+    let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
     v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
         for n in 1..6 {
             let star = if half_stars >= n * 2 { "★" } else if half_stars == n * 2 - 1 { "½" } else { "☆" }
@@ -243,6 +246,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     v.key(.Down, ui.Mods { cmd: true }, .ShiftSelected { down: true })
     v.key(.Char { ch: 'e' }, ui.Mods { cmd: true }, .Enqueue)
     v.key(.Delete, ui.Mods { cmd: true }, .RemoveSelected)
+    v.key(.Escape, ui.Mods {}, .Back)
     v.key(.Char { ch: 'l' }, ui.Mods { cmd: true }, .ToggleLove)
     for n in 0..6 { v.key(.Char { ch: '0' + n.to_u32() }, ui.Mods { cmd: true }, .Rate(n * 2)) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
@@ -262,7 +266,10 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             v.field("search", "Search", p.search, field) { move text => Msg.Search(text) }
             draw_actions(p, mut v)
         }
-        if p.shown.is_empty() && !p.scanning {
+        if p.enlarged {
+            let height = v.height()
+            draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
+        } else if p.shown.is_empty() && !p.scanning {
             let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
                 "Type the folder your music is in above and press Open."
             } else if !p.search.is_empty() {
@@ -273,8 +280,14 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             v.text("hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
             v.spacer("rest", .Fill, .Fill)
         } else {
-            draw_header(p, mut v, width)
-            draw_rows(p, mut v, width)
+            v.row("content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
+                let room = p.list_width(width)
+                v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
+                    draw_header(p, mut v, room)
+                    draw_rows(p, mut v, room)
+                }
+                if p.has_panel(width) { draw_panel(p, mut v) }
+            }
         }
         draw_bottom(p, mut v, width)
     }

@@ -1,0 +1,131 @@
+/// Finds the pictures that go with a track: files next to it, or else ones inside it.
+namespace fylibrary
+
+/// Where pictures are looked for, as scripts. A `*` stands for anything in a name, and the first picture found is used.
+priv fn places(cover: fyaudio.Cover) -> Vec<str> {
+    match cover {
+        .Front => ["%path%/folder.*", "%path%/cover.*", "%path%/front.*", "%path%/../Artwork/folder.*"]
+        .Back => ["%path%/back.*"]
+        .Artist => ["%path%/artist.*", "%path%/%albumartist%.*"]
+    }
+}
+
+/// Whether `name` fits `pattern`, in which `*` is any text and `?` any character. Capitals don't matter.
+pub fn fits(name: str, pattern: str) -> bool {
+    let n = [std.text.fold_char(c) for c in name.chars()]
+    let p = [std.text.fold_char(c) for c in pattern.chars()]
+    let i: u64 = 0
+    let j: u64 = 0
+    // Where the last `*` was, and how much it's standing for.
+    let star: Option<u64> = .None
+    let from: u64 = 0
+    while i < n.len() {
+        if j < p.len() && p[j] == '*' {
+            star = .Some(j)
+            from = i
+            j += 1
+        } else if j < p.len() && (p[j] == '?' || p[j] == n[i]) {
+            i += 1
+            j += 1
+        } else if star is .Some(at) {
+            from += 1
+            i = from
+            j = at + 1
+        } else {
+            return false
+        }
+    }
+    while j < p.len() && p[j] == '*' { j += 1 }
+    j == p.len()
+}
+
+/// The names in `dir` that fit `pattern`, in order. Hidden ones are left out.
+priv fn matching(dir: str, pattern: str, folders: bool) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    if (try std.sys.Fs.list(dir)).ok() is .Some(entries) {
+        for e in entries {
+            if e.name.starts_with(".") || (e.kind is .Dir) != folders || !fits(e.name, pattern) { continue }
+            out.push(e.name.clone())
+        }
+    }
+    out.sort()
+    out
+}
+
+/// Every file that fits `pattern`, which can have a `*` in the names of folders too.
+pub fn files_like(pattern: str) -> Vec<str> needs { std.sys.Fs } {
+    let clean = std.path.normalize(pattern)
+    let slash = (try clean.rfind("/")).ok() ?? 0
+    let dirs: Vec<str> = [""]
+    for part in clean[0..slash].clone().split("/") {
+        if part.is_empty() { continue }
+        let next: Vec<str> = []
+        for dir in dirs {
+            if !part.contains("*") {
+                next.push("$dir/$part")
+                continue
+            }
+            for name in matching("$dir/", part, true) { next.push("$dir/$name") }
+        }
+        dirs = next
+    }
+    let out: Vec<str> = []
+    for dir in dirs { for name in matching("$dir/", clean[slash + 1..], false) { out.push("$dir/$name") } }
+    out
+}
+
+/// A picture that's been read but not decoded.
+pub struct Picture {
+    pub path: str = ""
+    pub data: Vec<u8> = []
+}
+
+/// Finds the picture file that goes with a track. It's empty if there isn't one.
+pub fn picture_nearby(t: fycore.Track, cover: fyaudio.Cover) -> Picture needs { std.sys.Clock, std.sys.Fs } {
+    for place in places(cover) {
+        let pattern = fycore.script.parse(place, .IgnoreLayout).evaluate(t, fycore.script.Context {})
+        for path in files_like(pattern) {
+            let Some(st) = (try std.sys.Fs.stat(path)).ok() else { continue }
+            if st.len > fyaudio.MAX_IMAGE_BYTES { continue }
+            let data = (try std.sys.Fs.read(path)).ok() ?? []
+            if fyaudio.is_image(data) { return Picture { path: path.clone(), data } }
+        }
+    }
+    Picture {}
+}
+
+/// Loads the picture that goes with a track, made to fit in a square of `room` pixels.
+pub fn load_cover(t: fycore.Track, cover: fyaudio.Cover, room: u64) -> Option<fyaudio.Image> needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe } {
+    let nearby = picture_nearby(t, cover).data
+    if !nearby.is_empty() {
+        let image = fyaudio.decode_image(nearby, room)
+        if !(image is .None) { return image }
+    }
+    fyaudio.decode_image(fyaudio.read_cover(t.path, cover), room)
+}
+
+pub struct CoverRequest {
+    /// What `CoverFound` is told apart by.
+    pub key: str
+    pub track: fycore.Track
+    pub cover: fyaudio.Cover
+    /// The most pixels it can be wide or high.
+    pub room: u64
+}
+
+pub struct CoverFound {
+    pub key: str
+    /// `.None` if the track has no such picture.
+    pub image: Option<fyaudio.Image>
+}
+
+/// Loads the picture for each of `requests` until that closes. When there are several, only the last one matters.
+pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Channel<CoverFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<CoverRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1]
+        let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room) })
+    }
+}
