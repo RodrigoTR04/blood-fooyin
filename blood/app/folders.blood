@@ -98,10 +98,10 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
 }
 
 pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let theme = ui.Theme.dark()
-    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let theme = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
-    let clipped = v.style(ui.Style { clip_children: true })
+    let clipped = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     let quiet = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
     let room = width - 14.0
@@ -109,9 +109,9 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     v.row("folders-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("folders-title", "Library folders", strong)
         v.space()
-        ui.kit.button(mut v, "watching", "Notice changes: ${if p.watching { "on" } else { "off" }}", small, .Dark, .ToggleWatching)
-        ui.kit.button(mut v, "again", "Look for changes now", small, .Dark, .Folders(.LookAgain))
-        ui.kit.button(mut v, "close", "Close", small, .Dark, .Folders(.Close))
+        button(mut v, p.look, "watching", "Notice changes: ${if p.watching { "on" } else { "off" }}", small, .ToggleWatching)
+        button(mut v, p.look, "again", "Look for changes now", small, .Folders(.LookAgain))
+        button(mut v, p.look, "close", "Close", small, .Folders(.Close))
     }
     v.scroll("folders", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         if p.folders.is_empty() { v.text("no-folders", "There are no folders yet.", muted) }
@@ -120,7 +120,7 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             v.row_at("folder", i, line) { mut v =>
                 if p.page.naming == f.path {
                     v.field("name", "Name", p.page.new_name, field) { move text => Msg.Folders(.TypeName(text)) }
-                    ui.kit.button(mut v, "save-name", "Save name", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .Folders(.Rename(f.path.clone())))
+                    button(mut v, p.look, "save-name", "Save name", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Rename(f.path.clone())))
                     return
                 }
                 let count = if !f.present { "Not there now" } else if f.tracks == 1 { "1 track" } else { "${grouped(f.tracks)} tracks" }
@@ -130,14 +130,14 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                 v.space()
                 let sure = p.page.removing == f.path
                 let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
-                ui.kit.button(mut v, "remove", if sure { "Really remove?" } else { "Remove" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Folders(.Remove(f.path.clone())))
+                button(mut v, p.look, "remove", if sure { "Really remove?" } else { "Remove" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Folders(.Remove(f.path.clone())))
                 // This one is last, so that it stays where it is when the other gets wider to ask.
-                ui.kit.button(mut v, "rename", "Rename", small, .Dark, .Folders(.Rename(f.path.clone())))
+                button(mut v, p.look, "rename", "Rename", small, .Folders(.Rename(f.path.clone())))
             }
         }
         v.row("add-folder", line) { mut v =>
             v.field("new-folder", "Path of a folder with music", p.page.new_folder, field) { move text => Msg.Folders(.TypeFolder(text)) }
-            ui.kit.button(mut v, "add", "Add folder", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .Folders(.Add))
+            button(mut v, p.look, "add", "Add folder", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Add))
         }
         v.text("left-title", "Left out", strong)
         v.text("left-hint", "Removing a folder or leaving something out never deletes files, and keeps ratings and listening history.", muted)
@@ -145,19 +145,19 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             v.row_at("left", i, line) { mut v =>
                 v.text_box("path", p.left_out[i], .Fixed { pt: std.num.max(room - 130.0, 80.0) }, .Fixed { pt: 20.0 }, quiet)
                 v.space()
-                ui.kit.button(mut v, "back", "Take back in", small, .Dark, .Folders(.TakeBack(p.left_out[i].clone())))
+                button(mut v, p.look, "back", "Take back in", small, .Folders(.TakeBack(p.left_out[i].clone())))
             }
         }
         v.row("leave-out", line) { mut v =>
             v.field("leave-path", "Path of a file or folder to leave out", p.page.leave_out, field) { move text => Msg.Folders(.TypeLeaveOut(text)) }
-            ui.kit.button(mut v, "leave", "Leave out", small, .Dark, .Folders(.LeaveOut))
+            button(mut v, p.look, "leave", "Leave out", small, .Folders(.LeaveOut))
             let count = p.selected.len()
             let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
-            ui.kit.button(mut v, "leave-selected", if count == 0 { "Leave out selected tracks" } else if count == 1 { "Leave out the selected track" } else { "Leave out the $count selected tracks" }, style, .Dark, .Folders(.LeaveOutSelected))
+            button(mut v, p.look, "leave-selected", if count == 0 { "Leave out selected tracks" } else if count == 1 { "Leave out the selected track" } else { "Leave out the $count selected tracks" }, style, .Folders(.LeaveOutSelected))
         }
         v.row("types", line) { mut v =>
             v.field("types-field", "File types to leave out, such as wma; ogg", p.page.types, field) { move text => Msg.Folders(.TypeTypes(text)) }
-            ui.kit.button(mut v, "save-types", "Leave out these types", ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types }, .Dark, .Folders(.SaveTypes))
+            button(mut v, p.look, "save-types", "Leave out these types", ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types }, .Folders(.SaveTypes))
         }
     }
 }

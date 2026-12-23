@@ -83,21 +83,21 @@ priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let files = if count == 1 { "1 file" } else { "$count files" }
     v.field("cover-path", "Path of a picture", p.cover_path, field) { move text => Msg.CoverPath(text) }
     v.row("cover-buttons", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
-        ui.kit.button(mut v, "embed", "Put in $files", small, .Dark, .EmbedCover)
-        ui.kit.button(mut v, "extract", "Extract", small, .Dark, .ExtractCover)
+        button(mut v, p.look, "embed", "Put in $files", small, .EmbedCover)
+        button(mut v, p.look, "extract", "Extract", small, .ExtractCover)
     }
     v.row("cover-remove", ui.Box { w: .Fill, justify: .Center }) { mut v =>
         let sure = p.is_removing()
         let label = if sure { "Really remove from $files?" } else { "Remove from $files" }
         let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
-        ui.kit.button(mut v, "remove-cover", label, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .Dark, .RemoveCover)
+        button(mut v, p.look, "remove-cover", label, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .RemoveCover)
     }
 }
 
 /// Draws the picture as large as it fits in the middle of a `width` by `height` box. Clicking it enlarges it, or makes
 /// it small again.
 priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
-    let theme = ui.Theme.dark()
+    let theme = p.look.colours.clone()
     let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0 })
     let clear = v.style(ui.Style {})
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
@@ -117,21 +117,21 @@ priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
 pub fn draw_enlarged(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) { draw_picture(p, mut v, width, height) }
 
 pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
-    let theme = ui.Theme.dark()
+    let theme = p.look.colours.clone()
     v.col("panel", ui.Box { w: .Fixed { pt: PANEL_WIDTH }, h: .Fill, gap: 6.0 }) { mut v =>
         draw_picture(p, mut v, PANEL_WIDTH, PANEL_WIDTH)
         v.row("kinds", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
             let kinds: Vec<(str, fyaudio.Cover)> = [("Front", .Front), ("Back", .Back), ("Artist", .Artist)]
             for k in kinds {
                 let kind: ui.kit.ButtonKind = if p.cover == k.1 { .Secondary } else { .Ghost }
-                ui.kit.button(mut v, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .ShowCover(k.1))
+                button(mut v, p.look, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .ShowCover(k.1))
             }
             let kind: ui.kit.ButtonKind = if p.cover_tools { .Secondary } else { .Ghost }
-            ui.kit.button(mut v, "cover-tools", "Change", ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .ToggleCoverTools)
+            button(mut v, p.look, "cover-tools", "Change", ui.kit.ButtonStyle { kind, size: .Sm }, .ToggleCoverTools)
         }
         if p.cover_tools { draw_cover_tools(p, mut v, field) }
         if p.pictured() is .Some(t) {
-            let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
+            let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
             let plain = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
             let year = if t.date.len() >= 4 { " (${t.date[0..4]})" } else { "" }
             v.text_box("title", t.display_title(), .Fill, .Fixed { pt: 20.0 }, strong)

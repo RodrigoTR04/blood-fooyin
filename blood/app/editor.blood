@@ -181,12 +181,12 @@ priv fn save_soon(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
     }
 }
 
-pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let theme = ui.Theme.dark()
+pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field: ui.FieldSpec) {
+    let theme = look.colours.clone()
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
-    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let strong = v.style(ui.Style { color: .Some(look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let name = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
-    let changed = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let changed = v.style(ui.Style { color: .Some(look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
     let any = false
     for f in e.fields { if f.is_changed() { any = true } }
@@ -194,8 +194,8 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
     v.row("editor-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("editor-title", if count == 1 { "Tags of ${e.tracks[0].file_name()}" } else { "Tags of $count tracks" }, strong)
         v.space()
-        ui.kit.button(mut v, "save", "Save", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !any }, .Dark, .SaveTags)
-        ui.kit.button(mut v, "cancel", "Cancel", small, .Dark, .CancelEditing)
+        button(mut v, look, "save", "Save", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !any }, .SaveTags)
+        button(mut v, look, "cancel", "Cancel", small, .CancelEditing)
     }
     v.text("editor-hint", "Separate several values with a semicolon. Empty a field to remove the tag.", muted)
     v.scroll("editor", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
@@ -211,13 +211,13 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
                     ""
                 }
                 v.field("value", hint, f.text, field) { move text => Msg.EditField { at: i, text } }
-                ui.kit.button(mut v, "undo", "Undo", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .Dark, .UndoField(i))
+                button(mut v, look, "undo", "Undo", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .UndoField(i))
             }
         }
         v.row("add", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
             v.text_box("add-name", "Another tag", .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
             v.field("new-name", "Name, such as MOOD", e.new_name, field) { move text => Msg.NewFieldName(text) }
-            ui.kit.button(mut v, "add-field", "Add", small, .Dark, .AddField)
+            button(mut v, look, "add-field", "Add", small, .AddField)
         }
     }
 }

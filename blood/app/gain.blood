@@ -163,10 +163,10 @@ priv fn shown_db(x: Option<f64>) -> str { if x is .Some(db) { "${if db > 0.0 { "
 priv fn shown_peak(x: Option<f64>) -> str { if x is .Some(peak) { std.text.fmt_f64_fixed(peak, 3) } else { "–" } }
 
 pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let theme = ui.Theme.dark()
-    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let theme = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
-    let clipped = v.style(ui.Style { clip_children: true })
+    let clipped = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     let number = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right) })
     let small = ui.kit.ButtonStyle { size: .Sm }
     let room = width - 14.0
@@ -174,31 +174,31 @@ pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("gain-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("gain-title", "ReplayGain", strong)
         v.space()
-        ui.kit.button(mut v, "close", "Close", small, .Dark, .Gain(.Close))
+        button(mut v, p.look, "close", "Close", small, .Gain(.Close))
     }
     v.scroll("gain", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         v.text("gain-hint", "Plays tracks at an even volume, going by what's in their tags. Without that, measure them below first.", muted)
         v.row("gain-use", line) { mut v =>
             let apply: ui.kit.ButtonKind = if p.gain.apply { .Primary } else { .Secondary }
-            ui.kit.button(mut v, "apply", "Even volume: ${if p.gain.apply { "on" } else { "off" }}", ui.kit.ButtonStyle { kind: apply, size: .Sm }, .Dark, .Gain(.ToggleApply))
+            button(mut v, p.look, "apply", "Even volume: ${if p.gain.apply { "on" } else { "off" }}", ui.kit.ButtonStyle { kind: apply, size: .Sm }, .Gain(.ToggleApply))
             let kinds: Vec<(str, fycore.GainKind)> = [("By track", .Track), ("By album", .Album), ("By album unless shuffled", .PlayOrder)]
             for k in kinds {
                 let kind: ui.kit.ButtonKind = if p.gain.kind == k.1 { .Secondary } else { .Ghost }
-                ui.kit.button(mut v, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Gain(.Use(k.1)))
+                button(mut v, p.look, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .Gain(.Use(k.1)))
             }
             v.space()
             let clipping: ui.kit.ButtonKind = if p.gain.prevent_clipping { .Primary } else { .Secondary }
-            ui.kit.button(mut v, "clipping", "Prevent clipping: ${if p.gain.prevent_clipping { "on" } else { "off" }}", ui.kit.ButtonStyle { kind: clipping, size: .Sm }, .Dark, .Gain(.ToggleClipping))
+            button(mut v, p.look, "clipping", "Prevent clipping: ${if p.gain.prevent_clipping { "on" } else { "off" }}", ui.kit.ButtonStyle { kind: clipping, size: .Sm }, .Gain(.ToggleClipping))
         }
         let spec = ui.kit.SliderSpec { width: 220.0, step: 0.0125 }
         v.row("with", line) { mut v =>
             v.text_box("with-label", "Louder or quieter with ReplayGain", .Fixed { pt: 260.0 }, .Hug, clipped)
-            ui.kit.slider(mut v, "with-slider", "With ReplayGain", ((p.gain.with_gain + 20.0) / 40.0).to_f32(), spec, .Dark) { x => Msg.Gain(.WithGain(x)) }
+            slider(mut v, p.look, "with-slider", "With ReplayGain", ((p.gain.with_gain + 20.0) / 40.0).to_f32(), spec) { x => Msg.Gain(.WithGain(x)) }
             v.text("with-value", shown_db(.Some(p.gain.with_gain)), muted)
         }
         v.row("without", line) { mut v =>
             v.text_box("without-label", "Louder or quieter without it", .Fixed { pt: 260.0 }, .Hug, clipped)
-            ui.kit.slider(mut v, "without-slider", "Without ReplayGain", ((p.gain.without_gain + 20.0) / 40.0).to_f32(), spec, .Dark) { x => Msg.Gain(.WithoutGain(x)) }
+            slider(mut v, p.look, "without-slider", "Without ReplayGain", ((p.gain.without_gain + 20.0) / 40.0).to_f32(), spec) { x => Msg.Gain(.WithoutGain(x)) }
             v.text("without-value", shown_db(.Some(p.gain.without_gain)), muted)
         }
         if p.playing is .Some(play) {
@@ -212,7 +212,7 @@ pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
                 let word = if p.gain_page.stopping { "Stopping…" } else { "Measured ${p.gain_page.done} of ${p.gain_page.total}" }
                 v.text_box("progress-text", "$word   ${p.gain_page.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, clipped)
                 v.space()
-                ui.kit.button(mut v, "stop-gain", "Stop", small, .Dark, .Gain(.Stop))
+                button(mut v, p.look, "stop-gain", "Stop", small, .Gain(.Stop))
             }
             return
         }
@@ -221,8 +221,8 @@ pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.row("results-head", line) { mut v =>
                 v.text("results-text", "Measured ${if count == 1 { "1 file" } else { "$count files" }}. Nothing is saved yet.", muted)
                 v.space()
-                ui.kit.button(mut v, "save-gain", "Save in ${if count == 1 { "the file" } else { "the files" }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .Gain(.Save))
-                ui.kit.button(mut v, "discard-gain", "Discard", small, .Dark, .Gain(.Discard))
+                button(mut v, p.look, "save-gain", "Save in ${if count == 1 { "the file" } else { "the files" }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Gain(.Save))
+                button(mut v, p.look, "discard-gain", "Discard", small, .Gain(.Discard))
             }
             v.row("columns", line) { mut v =>
                 v.text_box("c0", "Title", .Fixed { pt: room - 432.0 }, .Fixed { pt: 20.0 }, muted)
@@ -243,13 +243,13 @@ pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32) {
         let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
         v.text("measure-hint", if count == 0 { "Select tracks in the list first." } else if count == 1 { "1 track is selected." } else { "${grouped(count)} tracks are selected." }, muted)
         v.row("measure", line) { mut v =>
-            ui.kit.button(mut v, "measure-albums", "As albums, by their tags", style, .Dark, .Gain(.Measure(.Albums)))
-            ui.kit.button(mut v, "measure-one", "As one album", style, .Dark, .Gain(.Measure(.OneAlbum)))
-            ui.kit.button(mut v, "measure-tracks", "Each track by itself", style, .Dark, .Gain(.Measure(.Tracks)))
+            button(mut v, p.look, "measure-albums", "As albums, by their tags", style, .Gain(.Measure(.Albums)))
+            button(mut v, p.look, "measure-one", "As one album", style, .Gain(.Measure(.OneAlbum)))
+            button(mut v, p.look, "measure-tracks", "Each track by itself", style, .Gain(.Measure(.Tracks)))
             v.space()
             let sure = !p.gain_page.removing.is_empty() && p.gain_page.removing == [t.key() for t in p.rated_tracks()]
             let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
-            ui.kit.button(mut v, "remove-gain", if sure { "Really take ReplayGain out of the files?" } else { "Take ReplayGain out of the files" }, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .Dark, .Gain(.Remove))
+            button(mut v, p.look, "remove-gain", if sure { "Really take ReplayGain out of the files?" } else { "Take ReplayGain out of the files" }, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .Gain(.Remove))
         }
     }
 }

@@ -1,0 +1,240 @@
+/// How the window looks: its colours, how it's arranged, and the buttons and sliders that go with that.
+namespace fooyin
+
+priv struct Colours {
+    name: str
+    bg: u32
+    surface: u32
+    border: u32
+    text: u32
+    muted: u32
+    subtle: u32
+    accent: u32
+    on_accent: u32
+}
+
+/// The port's own two, and then the C++ version's. Their `subtle` is about halfway from the background to the text, since
+/// Qt has no such colour.
+priv fn colours() -> Vec<Colours> {
+    [
+        Colours { name: "Blood", bg: 0x111113, surface: 0x18181b, border: 0x27272a, text: 0xf4f4f5, muted: 0xa1a1aa, subtle: 0x71717a, accent: 0xdc2626, on_accent: 0xffffff }
+        Colours { name: "Blood Light", bg: 0xffffff, surface: 0xf4f4f5, border: 0xe4e4e7, text: 0x18181b, muted: 0x52525b, subtle: 0xa1a1aa, accent: 0xdc2626, on_accent: 0xffffff }
+        Colours { name: "Classic Dark", bg: 0x171a1f, surface: 0x20242a, border: 0x373d45, text: 0xe6e8eb, muted: 0x7b828c, subtle: 0x7a7d81, accent: 0x276c9e, on_accent: 0xffffff }
+        Colours { name: "Black", bg: 0x000000, surface: 0x000000, border: 0x202020, text: 0xffffff, muted: 0x707070, subtle: 0x7a7a7a, accent: 0x0050a4, on_accent: 0xffffff }
+        Colours { name: "Twilight", bg: 0x1b222c, surface: 0x242c37, border: 0x3f4a57, text: 0xe7edf4, muted: 0x87929e, subtle: 0x7d838c, accent: 0x3d7a9f, on_accent: 0xffffff }
+        Colours { name: "Midnight Green", bg: 0x19231e, surface: 0x223029, border: 0x405149, text: 0xe5eee9, muted: 0x84938b, subtle: 0x7b847f, accent: 0x2f7f63, on_accent: 0xffffff }
+        Colours { name: "Graphite Light", bg: 0xf8f9fb, surface: 0xe8ebef, border: 0xe2e4e6, text: 0x20242a, muted: 0x7b838d, subtle: 0x909397, accent: 0x2f6f9f, on_accent: 0xffffff }
+        Colours { name: "Solar Light", bg: 0xfffcf4, surface: 0xeee7d7, border: 0xeae7df, text: 0x2c2a24, muted: 0x8b846f, subtle: 0x9a9790, accent: 0xb5692f, on_accent: 0xffffff }
+        Colours { name: "Nord", bg: 0x2e3440, surface: 0x3b4252, border: 0x4c566a, text: 0xd8dee9, muted: 0x8b96a9, subtle: 0x808691, accent: 0x5e81ac, on_accent: 0xeceff4 }
+        Colours { name: "Dracula", bg: 0x282a36, surface: 0x343746, border: 0x44475a, text: 0xf8f8f2, muted: 0x9a9a9a, subtle: 0x8c8d90, accent: 0xbd93f9, on_accent: 0x282a36 }
+        Colours { name: "Gruvbox Dark", bg: 0x282828, surface: 0x32302f, border: 0x504945, text: 0xebdbb2, muted: 0x928374, subtle: 0x867e6a, accent: 0xb57614, on_accent: 0xfbf1c7 }
+        Colours { name: "Solarized Dark", bg: 0x002b36, surface: 0x073642, border: 0x28515b, text: 0x93a1a1, muted: 0x657b83, subtle: 0x476469, accent: 0x268bd2, on_accent: 0xfdf6e3 }
+        Colours { name: "Catppuccin Mocha", bg: 0x1e1e2e, surface: 0x181825, border: 0x45475a, text: 0xcdd6f4, muted: 0x7f849c, subtle: 0x72768d, accent: 0x89b4fa, on_accent: 0x1e1e2e }
+    ]
+}
+
+/// What the theme with the user's own colours is called.
+priv const OWN: str = "My own"
+
+pub struct Look {
+    pub name: str
+    pub colours: ui.Theme
+    /// What's written on the accent colour.
+    pub on_accent: ui.Color
+    pub light: bool
+}
+
+priv fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+/// From 0 for black to 255 for white, as bright as it seems.
+priv fn brightness(c: u32) -> u32 { ((c >> 16 & 0xff) * 299 + (c >> 8 & 0xff) * 587 + (c & 0xff) * 114) / 1000 }
+
+/// `b` over `a`, where `part` out of 100 is how much of `b` there is.
+priv fn blend(a: u32, b: u32, part: u32) -> u32 {
+    let out: u32 = 0
+    for shift in [16u32, 8, 0] { out = out << 8 | ((a >> shift & 0xff) * (100 - part) + (b >> shift & 0xff) * part + 50) / 100 }
+    out
+}
+
+/// What the window starts with.
+pub fn first_look() -> Look { look_of(colours()[0]) }
+
+priv fn look_of(c: Colours) -> Look {
+    Look {
+        name: c.name.clone()
+        colours: ui.Theme { bg: rgb(c.bg), surface: rgb(c.surface), border: rgb(c.border), text: rgb(c.text), muted: rgb(c.muted), subtle: rgb(c.subtle), accent: rgb(c.accent) }
+        on_accent: rgb(c.on_accent)
+        light: brightness(c.bg) > 127
+    }
+}
+
+/// Reads a colour written as `#rrggbb`, with or without the `#`.
+pub fn read_colour(text: str) -> Option<u32> {
+    let digits = fycore.text.trimmed(text)
+    if digits.starts_with("#") { digits = digits[1..].clone() }
+    if digits.len() != 6 { return .None }
+    let out: u32 = 0
+    for b in std.bytes.of_str(std.text.lower(digits)) {
+        let d = if b >= '0' && b <= '9' { b - '0' } else if b >= 'a' && b <= 'f' { b - 'a' + 10 } else { return .None }
+        out = out * 16 + d.to_u32()
+    }
+    .Some(out)
+}
+
+/// How the user wants the window.
+pub struct LookSettings {
+    pub name: str = "Blood"
+    /// The background, the text and the accent, as they were typed.
+    pub own: Vec<str> = ["#111113", "#f4f4f5", "#dc2626"]
+    pub controls_below: bool = false
+    pub artwork_left: bool = false
+    pub browser_right: bool = false
+}
+
+pub enum LookMsg {
+    Use(u64)
+    /// One of the user's own colours: which, and what it is.
+    Own { at: u64, text: str }
+    ToggleControls
+    ToggleArtworkSide
+    ToggleBrowserSide
+}
+
+pub fn look_names() -> Vec<str> {
+    let out = [c.name.clone() for c in colours()]
+    out.push(OWN.clone())
+    out
+}
+
+/// The colours of a theme. Everything between the user's own three is mixed from them.
+pub fn LookSettings.look(s: LookSettings) -> Look {
+    let all = colours()
+    for c in all { if c.name == s.name { return look_of(c) } }
+    let usual = all[0].clone()
+    if s.name != OWN || s.own.len() != 3 { return look_of(usual) }
+    let bg = read_colour(s.own[0]) ?? usual.bg
+    let text = read_colour(s.own[1]) ?? usual.text
+    let accent = read_colour(s.own[2]) ?? usual.accent
+    look_of(Colours { name: "My own", bg, surface: blend(bg, text, 5), border: blend(bg, text, 11), text, muted: blend(bg, text, 65), subtle: blend(bg, text, 42), accent, on_accent: if brightness(accent) > 150 { 0x111111 } else { 0xffffff } })
+}
+
+/// The settings on one line, and back.
+pub fn LookSettings.text(s: LookSettings) -> str {
+    let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
+    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}"], "\t")
+}
+
+pub fn read_look(text: str) -> LookSettings {
+    let parts = text.split("\t")
+    let s = LookSettings {}
+    if parts.len() != 3 { return s }
+    if look_names().contains(parts[0]) { s.name = parts[0].clone() }
+    let own = parts[1].split(" ")
+    if own.len() == 3 { for i in 0..3 { if !(read_colour(own[i]) is .None) { s.own[i] = "#${own[i]}" } } }
+    s.controls_below = parts[2].contains("c")
+    s.artwork_left = parts[2].contains("a")
+    s.browser_right = parts[2].contains("b")
+    s
+}
+
+pub fn Player.update_look(mut p: Player, msg: LookMsg) {
+    match msg {
+        .Use(n) => { p.wanted_look.name = look_names()[n].clone() }
+        .Own { at, text } => {
+            p.wanted_look.own[at] = text.clone()
+            p.wanted_look.name = OWN
+        }
+        .ToggleControls => { p.wanted_look.controls_below = !p.wanted_look.controls_below }
+        .ToggleArtworkSide => { p.wanted_look.artwork_left = !p.wanted_look.artwork_left }
+        .ToggleBrowserSide => { p.wanted_look.browser_right = !p.wanted_look.browser_right }
+    }
+    p.look = p.wanted_look.look()
+}
+
+priv const DISABLED: f32 = 0.45
+
+/// A button in the colours of `look`.
+pub fn button(mut v: ui.View<Msg>, look: Look, key: str, label: str, spec: ui.kit.ButtonStyle, move msg: Msg) {
+    let t = look.colours
+    let danger = if look.light { rgb(0xb4232a) } else { rgb(0xfb9890) }
+    let clear = ui.Color.clear()
+    let (bg, fg, border) = match spec.kind {
+        .Primary => (t.accent, look.on_accent, clear)
+        .Secondary => (t.surface, t.text, t.subtle.with_alpha(0.35))
+        .Ghost => (clear, t.text, clear)
+        .Danger => (ui.Color.over_srgb(t.surface, danger, 0.14), danger, danger.with_alpha(0.35))
+    }
+    let border_w: f32 = if spec.kind is .Secondary || spec.kind is .Danger { 1.0 } else { 0.0 }
+    let m = spec.size.metrics()
+    let font = ui.Font.aligned(m.font_pt, ui.FACE_MEDIUM, .Center)
+    if spec.disabled {
+        let _ = move msg
+        let box_style = v.style(ui.Style { bg: .Some(bg), border_w, border: .Some(border), radius: spec.radius, pad: m.pad, opacity: DISABLED })
+        let label_style = v.style(ui.Style { font, color: .Some(fg) })
+        v.row(key, ui.Box { style: box_style, w: .Hug, h: .Fixed { pt: m.h }, align: .Center }) { mut v =>
+            v.describe(ui.DISABLED, "")
+            v.text_box("label", label, .Hug, .Hug, label_style)
+        }
+        return
+    }
+    let ghost = spec.kind is .Ghost
+    let hover = if ghost { t.text.with_alpha(0.08) } else { ui.Color.over_srgb(bg, t.text, 0.09) }
+    let pressed = if ghost { t.text.with_alpha(0.16) } else { ui.Color.over_srgb(bg, t.text, 0.18) }
+    let id = v.scope_id().child(key)
+    let style = v.style(ui.Style { font, bg: .Some(bg), hover_bg: .Some(hover), pressed_bg: .Some(pressed), color: .Some(fg), border_w, border: .Some(border), radius: spec.radius, pad: m.pad, focus_for: id })
+    v.button_box(key, label, .Hug, .Fixed { pt: m.h }, style, move msg)
+}
+
+priv const SLIDER_HEIGHT: f32 = 24.0
+priv const TRACK_HEIGHT: f32 = 4.0
+priv const THUMB: f32 = 16.0
+
+/// A slider in the colours of `look`, worked like the kit's: dragging, arrows, Page Up and Down, Home and End.
+pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, change: |f32| -> Msg) {
+    let t = look.colours
+    let width = std.num.max(spec.width, THUMB)
+    let ratio = ui.kit.slider_ratio(value, spec)
+    let travel = width - THUMB
+    let thumb_x = travel * ratio
+    let percent = std.f32.round(ratio * 100.0).to_u64()
+    let whole = v.style(ui.Style { opacity: if spec.disabled { DISABLED } else { 1.0 } })
+    let track = v.style(ui.Style { corners: .Capsule, bg: .Some(t.subtle.with_alpha(0.4)), clip_children: true })
+    let fill = v.style(ui.Style { corners: .Capsule, bg: .Some(t.accent), opacity: if ratio > 0.0 { 1.0 } else { 0.0 } })
+    let around = v.style(ui.Style { pad: ui.Insets { left: thumb_x, top: 0.0, right: travel - thumb_x, bottom: 0.0 } })
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: SLIDER_HEIGHT }, style: whole }) { mut v =>
+        let owner = v.scope_id().child("action")
+        if spec.disabled {
+            v.col("action", ui.Box { w: .Fill, h: .Fill, style: nothing }) { mut v => v.describe_u64(ui.DISABLED, percent) }
+        } else {
+            v.button_box("action", label, .Fill, .Fill, nothing, change(ui.kit.slider_step_by(value, 1, spec)))
+            v.describe_u64(0u8, percent)
+            v.on_drag { e =>
+                if e.kind is .Cancel { return .None }
+                let span = e.rect.w - THUMB
+                let next = ui.kit.slider_from_ratio(if span > 0.0 { (e.x - e.rect.x - THUMB * 0.5) / span } else { 0.0 }, spec)
+                if next == value { .None } else { .Some(change(next)) }
+            }
+            v.on_key(.Left, ui.Mods {}, change(ui.kit.slider_step_by(value, -1, spec)))
+            v.on_key(.Down, ui.Mods {}, change(ui.kit.slider_step_by(value, -1, spec)))
+            v.on_key(.Right, ui.Mods {}, change(ui.kit.slider_step_by(value, 1, spec)))
+            v.on_key(.Up, ui.Mods {}, change(ui.kit.slider_step_by(value, 1, spec)))
+            v.on_key(.PageDown, ui.Mods {}, change(ui.kit.slider_step_by(value, -10, spec)))
+            v.on_key(.PageUp, ui.Mods {}, change(ui.kit.slider_step_by(value, 10, spec)))
+            v.on_key(.Home, ui.Mods {}, change(ui.kit.slider_from_ratio(0.0, spec)))
+            v.on_key(.End, ui.Mods {}, change(ui.kit.slider_from_ratio(1.0, spec)))
+        }
+        let thumb = v.style(ui.Style { corners: .Circle, bg: .Some(if look.light { t.bg } else { t.text }), border_w: 1.0, border: .Some(t.subtle.with_alpha(0.6)), shadow_blur: 2.0, shadow_dy: 0.5, shadow_alpha: 0.24, focus_for: if spec.disabled { ui.NO_KEY } else { owner } })
+        v.stack("visual", ui.Box.fill()) { mut v =>
+            v.decorative()
+            v.row("track-row", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: TRACK_HEIGHT }, style: track }) { mut v =>
+                    v.col("fill", ui.Box { w: .Fixed { pt: if ratio > 0.0 { thumb_x + THUMB * 0.5 } else { 0.0 } }, h: .Fill, style: fill }) { mut _v => {} }
+                }
+            }
+            v.row("thumb-row", ui.Box { w: .Fill, h: .Fill, align: .Center, style: around }) { mut v =>
+                v.col("thumb", ui.Box { w: .Fixed { pt: THUMB }, h: .Fixed { pt: THUMB }, style: thumb }) { mut _v => {} }
+            }
+        }
+    }
+}

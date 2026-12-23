@@ -78,6 +78,8 @@ pub enum Msg {
     Radio(RadioMsg)
     /// Something on the page for converting tracks.
     Convert(ConvertMsg)
+    /// How the window looks.
+    Look(LookMsg)
     /// Something on the page for the equaliser.
     Equaliser(EqualiserMsg)
     /// Something on the page for settings.
@@ -223,6 +225,8 @@ pub struct Player {
     pub page: FolderPage = FolderPage {}
     pub convert: ConvertSettings = ConvertSettings {}
     pub convert_page: ConvertPage = ConvertPage {}
+    pub wanted_look: LookSettings = LookSettings {}
+    pub look: Look
     pub radio: RadioPage = RadioPage {}
     pub settings_open: bool = false
     pub equaliser: EqualiserSettings = EqualiserSettings {}
@@ -280,6 +284,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
     let library = fycore.playlist.Playlist.new(LIBRARY, "Library")
     Player {
         lists: [library]
+        look: first_look()
         view: rows_view(0, 0.0)
         browse: BrowsePage { view: rows_view(0, 0.0) }
         lyrics: LyricsPage { view: rows_view(0, 0.0) }
@@ -1098,6 +1103,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Auto(m) => p.update_auto(m, mut out)
         .Convert(m) => p.update_convert(m)
+        .Look(m) => p.update_look(m)
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)

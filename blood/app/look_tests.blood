@@ -1,0 +1,37 @@
+namespace fooyin
+
+test "colours are chosen, made and remembered" {
+    let p = with_songs()
+    assert p.look.name == "Blood" && look_names().len() == 14
+    for i in 0..13 {
+        let _ = doing(mut p, .Look(.Use(i)))
+        assert p.look.name == look_names()[i]
+    }
+    let _ = doing(mut p, .Look(.Use(6)))
+    assert p.look.name == "Graphite Light" && p.look.light
+    let _ = doing(mut p, .Look(.Own { at: 0, text: "#FFffff" }))
+    let _ = doing(mut p, .Look(.Own { at: 1, text: "000000" }))
+    let _ = doing(mut p, .Look(.Own { at: 2, text: "#12" }))
+    let _ = doing(mut p, .Look(.ToggleControls))
+    // A colour that's only half typed doesn't count yet.
+    assert p.look.name == OWN && p.look.light && p.look.colours.bg == rgb(0xffffff) && p.look.colours.accent == rgb(0xdc2626)
+    let back = read_session("look=${p.wanted_look.text()}\n").look.clone()
+    assert back.name == OWN && back.own == ["#ffffff", "#000000", "#dc2626"] && back.controls_below && !back.artwork_left && !back.browser_right
+    assert read_look("x\ty\tz\t").name == "Blood" && read_look("Nope\t1 2 3\tab").name == "Blood"
+}
+
+test "colours are read and mixed" {
+    assert read_colour(" #1a2B3c ") == .Some(0x1a2b3c)
+    assert read_colour("#1a2b3") is .None && read_colour("#1a2b3g") is .None && read_colour("") is .None
+    assert blend(0x000000, 0xffffff, 50) == 0x808080 && blend(0x102030, 0xffffff, 0) == 0x102030
+}
+
+/// How far apart two colours are in brightness.
+priv fn apart(a: u32, b: u32) -> u32 { std.num.max(brightness(a), brightness(b)) - std.num.min(brightness(a), brightness(b)) }
+
+test "everything can be read with every theme" {
+    for c in colours() {
+        assert "${c.name} ${apart(c.bg, c.text) > 110} ${apart(c.bg, c.muted) > 60} ${apart(c.bg, c.subtle) > 50}" == "${c.name} true true true"
+        assert "${c.name} ${apart(c.surface, c.text) > 95} ${apart(c.accent, c.on_accent) > 85}" == "${c.name} true true"
+    }
+}

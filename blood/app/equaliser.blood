@@ -68,30 +68,30 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
 }
 
 priv fn draw_band(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
-    let theme = ui.Theme.dark()
+    let theme = p.look.colours.clone()
     let db = if at == 0 { p.equaliser.preamp } else { p.equaliser.band(at - 1) }
     let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
-    let name = v.style(ui.Style { clip_children: true })
+    let name = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     v.row("band-$at", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 32.0 }, gap: 10.0, align: .Center }) { mut v =>
         v.text_box("name", if at == 0 { "Everything" } else { BAND_NAMES[at - 1].clone() }, .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, name)
         let spec = ui.kit.SliderSpec { width: std.num.max(width - 164.0, 80.0), step: 0.0125 }
-        ui.kit.slider(mut v, "slider", BAND_NAMES[if at == 0 { 0 } else { at - 1 }], ((db + 20.0) / 40.0).to_f32(), spec, .Dark) { x => Msg.Equaliser(.Move { at, ratio: x }) }
+        slider(mut v, p.look, "slider", BAND_NAMES[if at == 0 { 0 } else { at - 1 }], ((db + 20.0) / 40.0).to_f32(), spec) { x => Msg.Equaliser(.Move { at, ratio: x }) }
         v.text_box("db", "${if db > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(db, 1)} dB", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, quiet)
     }
 }
 
 pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("equaliser-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("equaliser-title", "Equaliser", strong)
         let kind: ui.kit.ButtonKind = if p.equaliser.on { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "equaliser-on", if p.equaliser.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Equaliser(.Toggle))
+        button(mut v, p.look, "equaliser-on", if p.equaliser.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Equaliser(.Toggle))
         v.space()
-        ui.kit.button(mut v, "equaliser-reset", "Set all to zero", small, .Dark, .Equaliser(.Reset))
-        ui.kit.button(mut v, "equaliser-close", "Close", small, .Dark, .Equaliser(.Close))
+        button(mut v, p.look, "equaliser-reset", "Set all to zero", small, .Equaliser(.Reset))
+        button(mut v, p.look, "equaliser-close", "Close", small, .Equaliser(.Close))
     }
-    draw_choices(mut v, "equaliser-preset", [x.name.clone() for x in fyaudio.equaliser_presets()], .None) { i => Msg.Equaliser(.UsePreset(i)) }
+    draw_choices(mut v, p.look, "equaliser-preset", [x.name.clone() for x in fyaudio.equaliser_presets()], .None) { i => Msg.Equaliser(.UsePreset(i)) }
     v.scroll("equaliser", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         let half = (width - 40.0) / 2.0
         draw_band(p, mut v, 0, half)

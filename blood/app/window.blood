@@ -29,35 +29,35 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
     let small = ui.kit.ButtonStyle { size: .Sm }
     let play_label = if p.state == fyaudio.PLAYING { "Pause" } else { "Play" }
     v.row("controls", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        ui.kit.button(mut v, "previous", "Previous", small, .Dark, .Previous)
-        ui.kit.button(mut v, "play", play_label, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .TogglePlay)
-        ui.kit.button(mut v, "stop", "Stop", small, .Dark, .Stop)
-        ui.kit.button(mut v, "next", "Next", small, .Dark, .Next)
-        ui.kit.button(mut v, "repeat", "Repeat: ${repeat_name(p.mode)}", small, .Dark, .CycleRepeat)
-        ui.kit.button(mut v, "shuffle", "Shuffle: ${shuffle_name(p.mode)}", small, .Dark, .CycleShuffle)
+        button(mut v, p.look, "previous", "Previous", small, .Previous)
+        button(mut v, p.look, "play", play_label, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
+        button(mut v, p.look, "stop", "Stop", small, .Stop)
+        button(mut v, p.look, "next", "Next", small, .Next)
+        button(mut v, p.look, "repeat", "Repeat: ${repeat_name(p.mode)}", small, .CycleRepeat)
+        button(mut v, p.look, "shuffle", "Shuffle: ${shuffle_name(p.mode)}", small, .CycleShuffle)
         v.space()
-        v.text("volume-label", "Volume", v.style(ui.Style { color: .Some(ui.Theme.dark().muted) }))
-        ui.kit.slider(mut v, "volume", "Volume", p.volume, ui.kit.SliderSpec { width: 120.0, step: 0.05 }, .Dark) { x => Msg.Volume(x) }
+        v.text("volume-label", "Volume", v.style(ui.Style { color: .Some(p.look.colours.muted) }))
+        slider(mut v, p.look, "volume", "Volume", p.volume, ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) }
     }
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
     v.row("seek", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        let time = v.style(ui.Style { color: .Some(ui.Theme.dark().muted), text_align: .Some(.Center) })
+        let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
         v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
         let spec = ui.kit.SliderSpec { width: std.num.max(width - 128.0, 80.0), step: 0.05, disabled: p.playing is .None }
-        ui.kit.slider(mut v, "seekbar", "Position", ratio, spec, .Dark) { x => Msg.Seek(x) }
+        slider(mut v, p.look, "seekbar", "Position", ratio, spec) { x => Msg.Seek(x) }
         v.text_box("duration", fycore.format_duration(duration), .Fixed { pt: 56.0 }, .Hug, time)
     }
 }
 
 priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let theme = ui.Theme.dark()
+    let theme = p.look.colours.clone()
     let at = p.view.shown()
     let widths = column_widths(p, width)
     let columns = p.shown_columns()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.35)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
-    let text = v.style(ui.Style { clip_children: true })
+    let text = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     let heard = v.style(ui.Style { color: .Some(theme.accent), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     // The accent colour can't be read on a selected row, so weight alone marks the track there.
     let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
@@ -110,7 +110,7 @@ pub fn Player.main_column(p: Player) -> u64 {
 
 priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
     let widths = column_widths(p, width)
-    let theme = ui.Theme.dark()
+    let theme = p.look.colours.clone()
     let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
     v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
         let columns = p.shown_columns()
@@ -149,25 +149,25 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>) {
     v.row("tabs", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
         for list in p.lists {
             let kind: ui.kit.ButtonKind = if (p.tab == Tab.List { id: list.id }) { .Primary } else { .Ghost }
-            ui.kit.button(mut v, "list-${list.id}", list.name, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .Show(.List { id: list.id }))
+            button(mut v, p.look, "list-${list.id}", list.name, ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
         }
-        ui.kit.button(mut v, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, .NewPlaylist)
-        ui.kit.button(mut v, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Dark, .Auto(.New))
+        button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
+        button(mut v, p.look, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
         v.space()
         let browse: ui.kit.ButtonKind = if p.browse.open { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "browse", "Browse", ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Dark, .Browse(.Toggle))
+        button(mut v, p.look, "browse", "Browse", ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Browse(.Toggle))
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Dark, .Show(.Queue))
+        button(mut v, p.look, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
         let radio: ui.kit.ButtonKind = if p.tab is .Radio { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "radio-tab", "Radio", ui.kit.ButtonStyle { kind: radio, size: .Sm }, .Dark, .Show(.Radio))
+        button(mut v, p.look, "radio-tab", "Radio", ui.kit.ButtonStyle { kind: radio, size: .Sm }, .Show(.Radio))
         let lyrics: ui.kit.ButtonKind = if p.tab is .Lyrics { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "lyrics-tab", "Lyrics", ui.kit.ButtonStyle { kind: lyrics, size: .Sm }, .Dark, .Show(.Lyrics))
+        button(mut v, p.look, "lyrics-tab", "Lyrics", ui.kit.ButtonStyle { kind: lyrics, size: .Sm }, .Show(.Lyrics))
         let statistics: ui.kit.ButtonKind = if p.tab is .Statistics { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "statistics", "Statistics", ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Dark, .Show(.Statistics))
+        button(mut v, p.look, "statistics", "Statistics", ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Show(.Statistics))
         let artwork: ui.kit.ButtonKind = if p.artwork { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "artwork", "Artwork", ui.kit.ButtonStyle { kind: artwork, size: .Sm }, .Dark, .ToggleArtwork)
+        button(mut v, p.look, "artwork", "Artwork", ui.kit.ButtonStyle { kind: artwork, size: .Sm }, .ToggleArtwork)
         let tools: ui.kit.ButtonKind = if p.tools { .Primary } else { .Secondary }
-        ui.kit.button(mut v, "tools", "Files", ui.kit.ButtonStyle { kind: tools, size: .Sm }, .Dark, .ToggleTools)
+        button(mut v, p.look, "tools", "Files", ui.kit.ButtonStyle { kind: tools, size: .Sm }, .ToggleTools)
     }
 }
 
@@ -181,9 +181,9 @@ priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
     v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
         for n in 1..6 {
             let star = if half_stars >= n * 2 { "★" } else if half_stars == n * 2 - 1 { "½" } else { "☆" }
-            ui.kit.button(mut v, "star-$n", star, style, .Dark, .Star(n))
+            button(mut v, p.look, "star-$n", star, style, .Star(n))
         }
-        ui.kit.button(mut v, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .Dark, .ToggleLove)
+        button(mut v, p.look, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .ToggleLove)
     }
 }
 
@@ -191,18 +191,18 @@ priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
 priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
     let none = p.selected.len() == 0
     let style = ui.kit.ButtonStyle { size: .Sm, disabled: none }
-    ui.kit.button(mut v, "edit", "Edit tags", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Dark, .EditTags)
-    ui.kit.button(mut v, "enqueue", "Add to queue", style, .Dark, .Enqueue)
+    button(mut v, p.look, "edit", "Edit tags", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags)
+    button(mut v, p.look, "enqueue", "Add to queue", style, .Enqueue)
     for list in p.lists {
         if list.id == LIBRARY || !(list.auto is .None) || (p.tab == Tab.List { id: list.id }) { continue }
-        ui.kit.button(mut v, "add-${list.id}", "Add to ${list.name}", style, .Dark, .AddTo(list.id))
+        button(mut v, p.look, "add-${list.id}", "Add to ${list.name}", style, .AddTo(list.id))
     }
-    if p.tab is .List { id } { if p.is_auto(id) { ui.kit.button(mut v, "edit-auto", "Edit autoplaylist", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Auto(.Edit)) } }
+    if p.tab is .List { id } { if p.is_auto(id) { button(mut v, p.look, "edit-auto", "Edit autoplaylist", ui.kit.ButtonStyle { size: .Sm }, .Auto(.Edit)) } }
     if p.can_move() {
-        ui.kit.button(mut v, "up", "Up", style, .Dark, .ShiftSelected { down: false })
-        ui.kit.button(mut v, "down", "Down", style, .Dark, .ShiftSelected { down: true })
+        button(mut v, p.look, "up", "Up", style, .ShiftSelected { down: false })
+        button(mut v, p.look, "down", "Down", style, .ShiftSelected { down: true })
     }
-    if p.can_edit() { ui.kit.button(mut v, "remove", "Remove", style, .Dark, .RemoveSelected) }
+    if p.can_edit() { button(mut v, p.look, "remove", "Remove", style, .RemoveSelected) }
 }
 
 /// Opening and saving files, and renaming and deleting the playlist.
@@ -213,27 +213,28 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
         let history = p.tab is .Statistics
         let label = if history { "Path of a listening history or Namida backup" } else if list { "Path, new name or columns" } else { "Path, columns or order" }
         v.field("entry", label, p.entry, field) { move text => Msg.Entry(text) }
-        ui.kit.button(mut v, "open", "Open", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Dark, .OpenEntry)
-        if !(p.tab is .Lyrics) { ui.kit.button(mut v, "export", "Save as", style, .Dark, .ExportEntry) }
+        button(mut v, p.look, "open", "Open", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .OpenEntry)
+        if !(p.tab is .Lyrics) { button(mut v, p.look, "export", "Save as", style, .ExportEntry) }
         if history { return }
-        ui.kit.button(mut v, "columns", "Columns", style, .Dark, .SetColumns)
-        if !list { ui.kit.button(mut v, "sort", "Library order", style, .Dark, .SortLibrary) }
-        ui.kit.button(mut v, "folders", "Folders", style, .Dark, .Folders(.Open))
-        ui.kit.button(mut v, "gain", "ReplayGain", style, .Dark, .Gain(.Open))
-        ui.kit.button(mut v, "convert", "Convert", style, .Dark, .Convert(.Open))
-        ui.kit.button(mut v, "equaliser", "Equaliser", style, .Dark, .Equaliser(.Open))
-        ui.kit.button(mut v, "settings", "Settings", style, .Dark, .Setting(.Open))
+        button(mut v, p.look, "columns", "Columns", style, .SetColumns)
+        if !list { button(mut v, p.look, "sort", "Library order", style, .SortLibrary) }
+        button(mut v, p.look, "folders", "Folders", style, .Folders(.Open))
+        button(mut v, p.look, "gain", "ReplayGain", style, .Gain(.Open))
+        button(mut v, p.look, "convert", "Convert", style, .Convert(.Open))
+        button(mut v, p.look, "equaliser", "Equaliser", style, .Equaliser(.Open))
+        button(mut v, p.look, "settings", "Settings", style, .Setting(.Open))
         if list {
-            ui.kit.button(mut v, "rename", "Rename", style, .Dark, .RenamePlaylist)
-            ui.kit.button(mut v, "delete", "Delete playlist", ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .Dark, .DeletePlaylist)
+            button(mut v, p.look, "rename", "Rename", style, .RenamePlaylist)
+            button(mut v, p.look, "delete", "Delete playlist", ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .DeletePlaylist)
         }
     }
 }
 
-priv fn field_spec(mut v: ui.View<Msg>) -> ui.FieldSpec {
-    let theme = ui.Theme.dark()
+priv fn field_spec(mut v: ui.View<Msg>, look: Look) -> ui.FieldSpec {
+    let theme = look.colours.clone()
     let style = v.style(ui.Style {
         bg: .Some(theme.surface)
+        color: .Some(theme.text)
         border: .Some(theme.subtle.with_alpha(0.5))
         border_w: 1.0
         radius: 5.0
@@ -244,7 +245,7 @@ priv fn field_spec(mut v: ui.View<Msg>) -> ui.FieldSpec {
 
 priv fn draw_bottom(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("bottom", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
-        let style = v.style(ui.Style { color: .Some(ui.Theme.dark().muted), clip_children: true })
+        let style = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
         v.text_box("status", p.status(), .Fixed { pt: std.num.max(width - 270.0, 80.0) }, .Hug, style)
         v.space()
         draw_rating(p, mut v)
@@ -268,104 +269,115 @@ priv fn draw_keys(p: Player, mut v: ui.View<Msg>) {
 
 pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let width = v.width() - MARGIN * 2.0
-    let theme = ui.Theme.dark()
+    let theme = p.look.colours.clone()
     v.key(.Escape, ui.Mods {}, .Back)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
     if p.editor is .None && !p.folders_open && !p.gain_open && !p.auto_page.open && !p.settings_open && !p.equaliser_open && !p.convert_page.open { draw_keys(p, mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
-        draw_controls(p, mut v, width)
-        let field = field_spec(mut v)
-        draw_tabs(p, mut v)
-        // An empty library needs a folder, so the row for that is always there.
-        let empty = p.lists[0].entries.is_empty() && !p.scanning
-        if p.tools || empty { draw_tools(p, mut v, field) }
-        if p.equaliser_open {
-            draw_equaliser(p, mut v, width)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.settings_open {
-            draw_settings(p, mut v, width)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.convert_page.open {
-            draw_convert(p, mut v, width, field)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.auto_page.open {
-            draw_auto(p, mut v, field)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.gain_open {
-            draw_gain(p, mut v, width)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.folders_open {
-            draw_folders(p, mut v, width, field)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.tab is .Statistics {
-            draw_statistics(p, mut v, width)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.editor is .Some(e) {
-            draw_editor(e, mut v, width, field)
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.tab is .Lyrics {
-            draw_lyrics_head(p, mut v, width)
-            if p.enlarged {
-                let height = v.height()
-                draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
-            } else {
-                v.row("lyrics-content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
-                    draw_lyrics(p, mut v, p.list_width(width))
-                    if p.has_panel(width) { draw_panel(p, mut v, field) }
-                }
-            }
-            draw_bottom(p, mut v, width)
-            return
-        }
-        if p.tab is .Radio { draw_radio_head(p, mut v, field) } else { v.row("search-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-            v.field("search", "Search", p.search, field) { move text => Msg.Search(text) }
-            draw_actions(p, mut v)
-        } }
+        if !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
+        v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v => draw_body(p, mut v, width) }
+        if p.wanted_look.controls_below { draw_controls(p, mut v, width) }
+    }
+}
+
+/// Everything but the controls for playback.
+priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let theme = p.look.colours.clone()
+    let field = field_spec(mut v, p.look)
+    draw_tabs(p, mut v)
+    // An empty library needs a folder, so the row for that is always there.
+    let empty = p.lists[0].entries.is_empty() && !p.scanning
+    if p.tools || empty { draw_tools(p, mut v, field) }
+    if p.equaliser_open {
+        draw_equaliser(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.settings_open {
+        draw_settings(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.convert_page.open {
+        draw_convert(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.auto_page.open {
+        draw_auto(p, mut v, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.gain_open {
+        draw_gain(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.folders_open {
+        draw_folders(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.tab is .Statistics {
+        draw_statistics(p, mut v, width)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.editor is .Some(e) {
+        draw_editor(e, mut v, p.look, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.tab is .Lyrics {
+        draw_lyrics_head(p, mut v, width)
         if p.enlarged {
             let height = v.height()
             draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
-        } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) {
-            let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
-                "Type the folder your music is in above and press Open."
-            } else if p.tab is .Radio {
-                p.radio_hint()
-            } else if !p.search.is_empty() {
-                "Nothing here matches the search."
-            } else if p.has_playlist() && !p.can_edit() {
-                "Nothing in the library fits this playlist's search now. Tracks show up here as soon as they do."
-            } else {
-                "There's nothing here yet. Select tracks in the library to add them."
-            }
-            v.text("hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
-            v.spacer("rest", .Fill, .Fill)
         } else {
-            v.row("content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
-                let room = p.list_width(width)
-                if p.has_browser(width) { draw_browser(p, mut v) }
-                v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
-                    draw_header(p, mut v, room)
-                    draw_rows(p, mut v, room)
-                }
-                if p.has_panel(width) { draw_panel(p, mut v, field) }
+            v.row("lyrics-content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
+                if p.has_panel(width) && p.wanted_look.artwork_left { draw_panel(p, mut v, field) }
+                draw_lyrics(p, mut v, p.list_width(width))
+                if p.has_panel(width) && !p.wanted_look.artwork_left { draw_panel(p, mut v, field) }
             }
         }
         draw_bottom(p, mut v, width)
+        return
     }
+    if p.tab is .Radio { draw_radio_head(p, mut v, field) } else { v.row("search-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        v.field("search", "Search", p.search, field) { move text => Msg.Search(text) }
+        draw_actions(p, mut v)
+    } }
+    if p.enlarged {
+        let height = v.height()
+        draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
+    } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) {
+        let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
+            "Type the folder your music is in above and press Open."
+        } else if p.tab is .Radio {
+            p.radio_hint()
+        } else if !p.search.is_empty() {
+            "Nothing here matches the search."
+        } else if p.has_playlist() && !p.can_edit() {
+            "Nothing in the library fits this playlist's search now. Tracks show up here as soon as they do."
+        } else {
+            "There's nothing here yet. Select tracks in the library to add them."
+        }
+        v.text("hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
+        v.spacer("rest", .Fill, .Fill)
+    } else {
+        v.row("content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
+            let room = p.list_width(width)
+            let sides = p.wanted_look
+            if p.has_browser(width) && !sides.browser_right { draw_browser(p, mut v) }
+            if p.has_panel(width) && sides.artwork_left { draw_panel(p, mut v, field) }
+            v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
+                draw_header(p, mut v, room)
+                draw_rows(p, mut v, room)
+            }
+            if p.has_panel(width) && !sides.artwork_left { draw_panel(p, mut v, field) }
+            if p.has_browser(width) && sides.browser_right { draw_browser(p, mut v) }
+        }
+    }
+    draw_bottom(p, mut v, width)
 }

@@ -31,7 +31,9 @@ The plan is a small working player first, then the remaining features and plugin
 | Converting (`core/convert.blood`, `audio/encoder.blood`, `library/convert.blood`, `app/convert.blood`) | FLAC, Apple Lossless, WavPack, WAV, Opus, MP3, AAC and Ogg Vorbis, with the C++ version's settings and exactly the same files. Tags, ratings and pictures come along, and the volume can be made even. Joining tracks into one file, sheets for those, effects, previews, copying other files along, checking the results, dither settings and presets of one's own aren't ported |
 | Internet radio (`audio/stream.blood`, `online/radio.blood`, `app/radio.blood`) | A tab for finding stations at radio-browser.info by name, tag, country, language or format, saving them and playing them, with what they say they're playing. Addresses can be added, also those of playlist files, and be in playlists and the queue. The station guide, station pictures, saved searches and moving stations between computers aren't ported |
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported, nor are the separate filter columns |
-| Layouts, themes, settings, plugins | Not started |
+| Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. Fonts, the finer points of how things look, and theme files aren't ported |
+| Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
+| Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Building the player
 

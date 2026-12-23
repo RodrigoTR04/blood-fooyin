@@ -99,27 +99,43 @@ priv fn choices(p: Player) -> Vec<Choice> {
         Choice { key: "resume", title: "Go on from where you left off", about: "The next time the player opens, with the same track at the same place.", on: p.resume, msg: .Setting(.Resume) }
         Choice { key: "awake", title: "Keep the computer awake", about: "It doesn't go to sleep by itself while music plays. The screen still can.", on: p.stay_awake, msg: .Setting(.StayAwake) }
         Choice { key: "notify", title: "Show each track", about: "A notification from your desktop says what starts playing.", on: p.notify, msg: .Setting(.Notify) }
+        Choice { key: "controls-below", title: "Controls at the bottom", about: "Play, the seek bar and the volume go below everything else.", on: p.wanted_look.controls_below, msg: .Look(.ToggleControls) }
+        Choice { key: "artwork-left", title: "Artwork on the left", about: "The panel with the picture and what's playing changes sides.", on: p.wanted_look.artwork_left, msg: .Look(.ToggleArtworkSide) }
+        Choice { key: "browser-right", title: "Browse on the right", about: "The panel for browsing the library changes sides.", on: p.wanted_look.browser_right, msg: .Look(.ToggleBrowserSide) }
         Choice { key: "ratings", title: "Save ratings in files", about: "Ratings you give from then on are in the files' tags too, for other players.", on: p.ratings_in_files, msg: .ToggleRatingsInFiles }
         Choice { key: "watch", title: "Notice changes in your folders", about: "New, changed and removed music shows up by itself.", on: p.watching, msg: .ToggleWatching }
         Choice { key: "lyrics-online", title: "Look for lyrics online", about: "Sends the names of songs without lyrics to LRCLIB and lyrics.ovh, while the Lyrics tab is open.", on: p.lyrics.auto, msg: .Lyrics(.ToggleAuto) }
     ]
 }
 
-pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let theme = ui.Theme.dark()
-    let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD } })
+pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let theme = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
-    let plain = v.style(ui.Style { clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     v.row("settings-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("settings-title", "Settings", strong)
         v.space()
-        ui.kit.button(mut v, "settings-close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Setting(.Close))
+        button(mut v, p.look, "settings-close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Setting(.Close))
     }
     v.scroll("settings", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        let names = look_names()
+        let chosen: Option<u64> = .None
+        for i in 0..names.len() { if names[i] == p.wanted_look.name { chosen = .Some(i) } }
+        v.text("colours-title", "Colours", plain)
+        draw_choices(mut v, p.look, "look", names, chosen) { i => Msg.Look(.Use(i)) }
+        if p.wanted_look.name == OWN {
+            v.row("own-colours", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 620.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                for i in 0..3 {
+                    v.text("own-label-$i", ["Background", "Text", "Accent"][i].clone(), muted)
+                    v.field("own-$i", "#rrggbb", p.wanted_look.own[i], field) { move text => Msg.Look(.Own { at: i, text }) }
+                }
+            }
+        }
         for c in choices(p) {
             v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
                 let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }
-                ui.kit.button(mut v, "switch", if c.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, c.msg.clone())
+                button(mut v, p.look, "switch", if c.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, c.msg.clone())
                 v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
                     v.text_box("title", c.title, .Fill, .Fixed { pt: 18.0 }, plain)
                     v.text_box("more", c.about, .Fill, .Fixed { pt: 18.0 }, muted)
@@ -127,8 +143,8 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32) {
             }
         }
         v.row("more-pages", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-            ui.kit.button(mut v, "open-folders", "Library folders", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Folders(.Open))
-            ui.kit.button(mut v, "open-gain", "ReplayGain", ui.kit.ButtonStyle { size: .Sm }, .Dark, .Gain(.Open))
+            button(mut v, p.look, "open-folders", "Library folders", ui.kit.ButtonStyle { size: .Sm }, .Folders(.Open))
+            button(mut v, p.look, "open-gain", "ReplayGain", ui.kit.ButtonStyle { size: .Sm }, .Gain(.Open))
         }
     }
 }
