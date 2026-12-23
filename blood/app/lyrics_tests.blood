@@ -178,3 +178,34 @@ test "lyrics saved in tags wait until the file isn't playing" {
     if job is .WriteTags { edits } { tag = "${edits[0].names[0]}=${edits[0].track.extra_tag("UNSYNCED LYRICS")[0]}" }
     assert tag == "UNSYNCED LYRICS=Plain words"
 }
+
+test "what's found can be saved by itself, but never over anything" {
+    let p = with_lyrics([])
+    let _ = jobs_for(mut p, .Lyrics(.CycleSaving))
+    let _ = jobs_for(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [lyrics_from(.Online { site: "X" }, "la")], [])
+    assert (if p.lyrics.to_save is .Some(job) { if job is .SaveLyrics { text, replace, .. } { text == "la" && !replace } else { false } } else { false })
+    p = with_lyrics([lyrics_from(.File { path: "/One.lrc" }, "mine")])
+    p.lyrics.saving = 1
+    let _ = jobs_for(mut p, .Lyrics(.SearchOnline))
+    answer_online(mut p, [lyrics_from(.Online { site: "X" }, "la")], [])
+    assert p.lyrics.to_save is .None && shown_text(p) == "la"
+}
+
+test "lyrics can be searched for and picked" {
+    let p = with_lyrics([])
+    let _ = jobs_for(mut p, .Lyrics(.Find))
+    assert p.lyrics.find.title == "One" && !p.on_list()
+    let _ = jobs_for(mut p, .Lyrics(.FindTitle(" Uno ")))
+    let _ = jobs_for(mut p, .Lyrics(.FindGo))
+    let .Some(r) = p.lyrics.to_search.clone() else { assert false; return }
+    assert r.searching && r.title == "Uno" && r.artist == "A"
+    provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone(), online: true, searched: true, found: [lyrics_from(.Online { site: "X" }, "a"), lyrics_from(.Online { site: "X" }, "b")] }) }
+    assert shown_text(p) == "" && p.lyrics.find.results.len() == 2
+    let _ = jobs_for(mut p, .Lyrics(.Pick(1)))
+    assert shown_text(p) == "b" && !p.lyrics.find.open && p.on_list()
+    let _ = jobs_for(mut p, .Lyrics(.Size(200)))
+    let again = LyricsPage { view: rows_view(0, 0.0) }
+    again.read(p.lyrics.text())
+    assert again.size == 48 && again.saving == 0
+}

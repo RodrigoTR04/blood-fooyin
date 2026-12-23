@@ -19,6 +19,7 @@ pub struct Found {
     priv album: str = ""
     /// The sites that couldn't be asked.
     pub failed: Vec<str> = []
+    seconds: u64 = 0
 }
 
 /// How alike names must be, out of 100, for lyrics to be taken as those of the same song.
@@ -34,6 +35,7 @@ priv struct LrcLibReply {
     albumName: Option<str> = .None
     syncedLyrics: Option<str> = .None
     plainLyrics: Option<str> = .None
+    duration: Option<f64> = .None
 }
 
 @derive(std.Json)
@@ -66,11 +68,12 @@ priv fn ask(url: str) -> Answer needs { http.Client } {
     .Text { body }
 }
 
-priv fn read_lrclib(body: str) -> Found {
-    let Some(r) = (try std.json.decode<LrcLibReply>(body)).ok() else { return Found {} }
+priv fn read_lrclib(body: str) -> Found { if (try std.json.decode<LrcLibReply>(body)).ok() is .Some(r) { found_in(r) } else { Found {} } }
+
+priv fn found_in(r: LrcLibReply) -> Found {
     let text = r.syncedLyrics.clone() ?? ""
     if text.is_empty() { text = r.plainLyrics.clone() ?? "" }
-    Found { source: "LRCLIB", text, title: r.trackName.clone() ?? "", artist: r.artistName.clone() ?? "", album: r.albumName.clone() ?? "" }
+    Found { source: "LRCLIB", text, title: r.trackName.clone() ?? "", artist: r.artistName.clone() ?? "", album: r.albumName.clone() ?? "", seconds: std.num.clamp(r.duration ?? 0.0, 0.0, 1e6).to_u64() }
 }
 
 /// Some of its lyrics start with a line in French that says which song they're of.
@@ -113,4 +116,33 @@ pub fn find_lyrics(song: Song) -> Found needs { http.Client } {
         }
     }
     Found { failed }
+}
+
+/// Says which song lyrics are of, as in `Artist – Title · Album · 3:35`.
+pub fn Found.about(f: Found) -> str {
+    let parts: Vec<str> = [if f.artist.is_empty() { f.title.clone() } else { "${f.artist} – ${f.title}" }]
+    if !f.album.is_empty() { parts.push(f.album.clone()) }
+    if f.seconds > 0 { parts.push("${f.seconds / 60}:${if f.seconds % 60 < 10 { "0" } else { "" }}${f.seconds % 60}") }
+    std.text.join(parts, " · ")
+}
+
+/// Everything LRCLIB has for a title and artist, or `.None` if it can't be asked. Either can be empty.
+pub fn search_songs(title: str, artist: str) -> Option<Vec<Found>> needs { http.Client } {
+    let query: Vec<str> = []
+    if !title.is_empty() { query.push("track_name=${encoded(title)}") }
+    if !artist.is_empty() { query.push(if title.is_empty() { "q=${encoded(artist)}" } else { "artist_name=${encoded(artist)}" }) }
+    if query.is_empty() { return .Some([]) }
+    match ask("https://lrclib.net/api/search?${std.text.join(query, "&")}") {
+        .Text { body } => {
+            let Some(all) = (try std.json.decode<Vec<LrcLibReply>>(body)).ok() else { return .None }
+            let out: Vec<Found> = []
+            for r in all {
+                let f = found_in(r)
+                if !fycore.text.trimmed(f.text).is_empty() { out.push(f) }
+            }
+            .Some(out)
+        }
+        .Nothing => .Some([])
+        .Failed => .None
+    }
 }

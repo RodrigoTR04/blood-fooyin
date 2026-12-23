@@ -41,3 +41,13 @@ test "a site that's down is told apart from one with nothing" {
     assert r.0.failed == ["LRCLIB"]
     assert asking((200, "<html>"), (429, "")).0.failed == ["lyrics.ovh"]
 }
+
+test "a search gives every song that has lyrics" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/api/search" }, 200, "[{\"trackName\":\"A\",\"artistName\":\"B\",\"albumName\":\"C\",\"duration\":65.5,\"plainLyrics\":\"x\",\"syncedLyrics\":\"[00:01.00]x\",\"instrumental\":false},{\"trackName\":\"I\",\"instrumental\":true,\"plainLyrics\":null}]")
+        let all = search_songs("A & b", "") ?? []
+        assert all.len() == 1 && all[0].about() == "B – A · C · 1:05" && all[0].text == "[00:01.00]x"
+        assert http.ClientStubCtrl.requests()[0].url == "https://lrclib.net/api/search?track_name=A%20%26%20b"
+        assert (search_songs("", "") ?? [Found {}]).is_empty()
+    }
+}

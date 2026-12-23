@@ -227,7 +227,7 @@ priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: 
     let Some(info) = r.window(.Main) else { return }
     let texts = p.lyrics.unmeasured()
     let widths: Vec<f32> = []
-    let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, LYRICS_SIZE, ui.FACE_SEMIBOLD, "")) } }
+    let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, p.lyrics.size.to_f32(), ui.FACE_SEMIBOLD, "")) } }
     if widths.len() == texts.len() && !texts.is_empty() { p.lyrics.measure(widths) }
     if p.lyrics.fit(p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) {
         let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms())
@@ -473,6 +473,7 @@ priv fn show(
         follow_covers(mut r, mut p, cover_asks, cover_answers)
         show_visual(mut r, mut p, heard, st)
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
+        if move std.mem.take(mut p.lyrics.to_save) is .Some(job) { let _ = jobs.send(move job) }
         follow_radio(mut r, mut p, radio, radio_found, news)
     }
     let last = p.session(now_size.0, now_size.1).text()
