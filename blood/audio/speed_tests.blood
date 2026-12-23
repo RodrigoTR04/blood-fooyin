@@ -27,9 +27,9 @@ test "speed changes the length, and the pitch only if that's wanted" {
     provide { Ffmpeg } {
         // Half and twice as fast, with the pitch and without, and to another rate.
         let cases: Vec<(f64, bool, u64, f64)> = [(0.5, true, 44100u64, 0.0), (1.5, true, 44100u64, 0.0), (2.0, true, 48000u64, 0.0), (1.5, false, 44100u64, 0.0), (1.0, true, 48000u64, 0.0), (0.75, false, 96000u64, 0.0), (1.0, true, 44100u64, 12.0), (1.0, true, 44100u64, -5.0), (1.5, true, 48000u64, 3.0)]
-        for one in cases {
+        for precision in [0u64, 20, 28] { for one in cases {
             let all = stereo_tone(441.0, 44100 * 3)
-            let s = Speeder.new(44100, one.2, 2, one.0, one.1, one.3)
+            let s = Speeder.new(44100, one.2, 2, one.0, one.1, one.3, precision)
             let out: Vec<f32> = []
             let at: u64 = 0
             while at < all.len() {
@@ -48,6 +48,26 @@ test "speed changes the length, and the pitch only if that's wanted" {
             assert std.f64.abs(p.0 - 441.0 * std.f64.pow(2.0, one.3 / 12.0) * (if one.1 { 1.0 } else { one.0 })) < 3.0
             // No clicks where pieces are joined.
             assert p.1 < 0.14
-        }
+        } }
     }
+}
+
+/// How much is left of a tone that's too high for the new rate, which should be nothing.
+priv fn leak(precision: u64) -> f32 needs { Ffmpeg } {
+    let s = Speeder.new(44100, 32000, 2, 1.0, true, 0.0, precision)
+    let out: Vec<f32> = []
+    let all = stereo_tone(18_000.0, 44_100)
+    s.process(mut all, mut out)
+    s.finish(mut out)
+    s.close()
+    let most: f32 = 0.0
+    for i in out.len() / 4..out.len() / 4 * 3 { most = std.num.max(most, std.f32.abs(out[i])) }
+    most
+}
+
+test "changing the sample rate can be more or less exact" {
+    provide { Ffmpeg } { assert leak(28) < 0.000_01 && leak(20) < 0.000_01 && leak(20) < leak(0) }
+    let e = Effects { fixed_rate: 96_000, kept: 0b101 }
+    assert e.rate_for(44_100) == 44_100 && e.rate_for(48_000) == 96_000 && e.rate_for(88_200) == 88_200 && e.rate_for(22_050) == 96_000
+    assert Effects { kept: 1 }.rate_for(48_000) == 48_000
 }

@@ -121,6 +121,7 @@ struct Speeder {
     speed: f64
     keep_pitch: bool
     pitch: f64
+    precision: u64 = 0
     /// How much of the speed the stretcher does, and the rate the converter takes its sound to be.
     tempo: f64 = 1.0
     taken_as: u64 = 0
@@ -129,8 +130,8 @@ struct Speeder {
     converter: u64 = 0
 }
 
-fn Speeder.new(rate: u64, out_rate: u64, channels: u64, speed: f64, keep_pitch: bool, pitch: f64) -> Speeder needs { Ffmpeg } {
-    let s = Speeder { rate, out_rate, channels, speed, keep_pitch, pitch }
+fn Speeder.new(rate: u64, out_rate: u64, channels: u64, speed: f64, keep_pitch: bool, pitch: f64, precision: u64) -> Speeder needs { Ffmpeg } {
+    let s = Speeder { rate, out_rate, channels, speed, keep_pitch, pitch, precision }
     // The converter makes it higher and faster, and the stretcher gives it the length it should have.
     let higher = std.f64.pow(2.0, pitch / 12.0) * if keep_pitch { 1.0 } else { speed }
     let from = (rate.to_f64() * higher + 0.5).to_u64()
@@ -141,6 +142,8 @@ fn Speeder.new(rate: u64, out_rate: u64, channels: u64, speed: f64, keep_pitch: 
         let layout = ChannelLayout {}
         Ffmpeg.usual_layout(mut layout, channels.to_i32())
         let made = Ffmpeg.set_converter(mut s.converter, layout, SAMPLE_FLOAT, out_rate.to_i32(), layout, SAMPLE_FLOAT, from.to_i32(), 0, 0) >= 0
+        // Without SoXR in this FFmpeg it goes on with its own.
+        if made && precision > 0 { if Ffmpeg.set_option(s.converter, c"resampler", c"soxr", 0) == 0 { let _ = Ffmpeg.set_int_option(s.converter, c"precision", precision.to_i64(), 0) } }
         if !made || Ffmpeg.init_converter(s.converter) < 0 { Ffmpeg.free_converter(mut s.converter) }
         Ffmpeg.free_layout(mut layout)
     }
@@ -185,7 +188,8 @@ fn Speeder.finish(mut s: Speeder, mut out: Vec<f32>) needs { Ffmpeg } {
         t.finish(mut some)
         if !some.is_empty() { s.convert(mut some, mut out) }
     }
-    if s.converter != 0 {
+    // What's left can be more than fits at once.
+    while s.converter != 0 {
         let start = out.len()
         for _ in 0..8192 * s.channels { out.push(0.0) }
         let to: u64 = 0
@@ -193,6 +197,7 @@ fn Speeder.finish(mut s: Speeder, mut out: Vec<f32>) needs { Ffmpeg } {
         let _ = Ffmpeg.plane_of(mut to, mut line, mut out.items.slice_mut(start, start + 8192 * s.channels), s.channels.to_i32(), 8192, SAMPLE_FLOAT, 1)
         let n = Ffmpeg.take(s.converter, mut to, 8192, 0, 0)
         out.truncate(start + std.num.max(n, 0).to_u64() * s.channels)
+        if n <= 0 { break }
     }
 }
 
@@ -203,3 +208,18 @@ fn Speeder.waiting(s: Speeder) -> u64 needs { Ffmpeg } {
 }
 
 fn Speeder.close(mut s: Speeder) needs { Ffmpeg } { if s.converter != 0 { Ffmpeg.free_converter(mut s.converter) } }
+
+/// All of some sound at another sample rate.
+pub fn resampled(samples: Vec<f32>, channels: u64, rate: u64, out_rate: u64, precision: u64) -> Vec<f32> needs { Ffmpeg } {
+    let s = Speeder.new(rate, out_rate, channels, 1.0, true, 0.0, precision)
+    let out: Vec<f32> = []
+    let at: u64 = 0
+    while at < samples.len() {
+        let some: Vec<f32> = [samples[i] for i in at..std.num.min(at + 1024 * channels, samples.len())]
+        s.process(mut some, mut out)
+        at += 1024 * channels
+    }
+    s.finish(mut out)
+    s.close()
+    out
+}

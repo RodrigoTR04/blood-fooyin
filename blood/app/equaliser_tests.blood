@@ -40,3 +40,14 @@ test "the sound is changed and remembered" {
     b.album = "Two"
     assert p.may_blend(a, b)
 }
+
+test "how the sample rate is changed is remembered" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.Rate(3)))
+    let _ = doing(mut p, .Equaliser(.Precision(0)))
+    let _ = doing(mut p, .Equaliser(.KeepRate(1)))
+    let e = read_sound(p.sound.text()).effects
+    assert e == p.sound.effects && e.fixed_rate == 96_000 && e.precision == 28 && e.rate_for(48_000) == 48_000 && e.rate_for(44_100) == 96_000
+    // Settings from before there was a choice have the usual one.
+    assert read_sound("0 0 linear - x 0 0 100 48000 24").effects.precision == 20
+}

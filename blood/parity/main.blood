@@ -553,6 +553,17 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "resample" {
+        // RAW CHANNELS RATE NEW BITS FILE: stereo or other 32-bit floats at another sample rate.
+        let bytes = std.sys.Fs.read(args[1])?
+        let channels = fycore.leading_number(args[2])
+        let samples: Vec<f32> = [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4]
+        let out = provide { fyaudio.Ffmpeg } { fyaudio.resampled(samples, channels, fycore.leading_number(args[3]), fycore.leading_number(args[4]), fycore.leading_number(args[5])) }
+        let made: Vec<u8> = []
+        for x in out { let bits = x.to_bits(); for k in 0..4u32 { made.push((bits >> (k * 8) & 0xff).to_u8()) } }
+        std.sys.Fs.write(args[6], made)?
+        return 0
+    }
     if args[0] == "theme" {
         // As parity/cpp/theme.cpp, with the colours that are used here. `theme-out` writes each of them again.
         for i in 1..args.len() {

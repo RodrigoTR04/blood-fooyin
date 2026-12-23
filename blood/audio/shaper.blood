@@ -27,7 +27,7 @@ struct Shaper {
 
 fn Shaper.new(s: Sound, rate: u64, channels: u64) -> Shaper needs { Ffmpeg } {
     let e = s.effects
-    let out = Shaper { sound: Sound { effects: e, curve: Curve { preamp: s.curve.preamp, bands: s.curve.bands.clone() } }, rate, out_rate: if e.fixed_rate > 0 { e.fixed_rate } else { rate }, channels }
+    let out = Shaper { sound: Sound { effects: e, curve: Curve { preamp: s.curve.preamp, bands: s.curve.bands.clone() } }, rate, out_rate: e.rate_for(rate), channels }
     out.start()
     out
 }
@@ -36,7 +36,7 @@ fn Shaper.new(s: Sound, rate: u64, channels: u64) -> Shaper needs { Ffmpeg } {
 priv fn Shaper.start(mut s: Shaper) needs { Ffmpeg } {
     let e = s.sound.effects
     s.silence.reset()
-    if e.speed != 1.0 || e.pitch != 0.0 || s.out_rate != s.rate { s.speeder = .Some(Speeder.new(s.rate, s.out_rate, s.channels, e.speed, e.keep_pitch, e.pitch)) }
+    if e.speed != 1.0 || e.pitch != 0.0 || s.out_rate != s.rate { s.speeder = .Some(Speeder.new(s.rate, s.out_rate, s.channels, e.speed, e.keep_pitch, e.pitch, e.precision)) }
     if !s.sound.curve.is_flat() { s.equaliser = .Some(Equaliser.new(s.out_rate, s.channels, s.sound.curve)) }
 }
 

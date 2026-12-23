@@ -32,6 +32,10 @@ pub struct Effects {
     /// How many semitones higher everything is.
     pub pitch: f64 = 0.0
     pub fixed_rate: u64 = 0
+    /// How many bits are right when the sample rate is changed, through SoXR. 0 is for FFmpeg's own way.
+    pub precision: u64 = 20
+    /// Which of `KEPT_RATES` aren't changed to the fixed one, as bits.
+    pub kept: u64 = 0
     /// How long it takes to get softer before a pause or stop, and louder after. And how long two places overlap when one
     /// is moved to.
     pub ease_ms: u64 = 0
@@ -46,6 +50,16 @@ pub struct Effects {
     pub silence_ms: u64 = 5000
     /// Everything below this counts as silence.
     pub silence_db: f64 = -60.0
+}
+
+/// The sample rates that can stay as they are.
+pub const KEPT_RATES: [u64; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000]
+
+/// The rate that something of `rate` is played at.
+pub fn Effects.rate_for(e: Effects, rate: u64) -> u64 {
+    if e.fixed_rate == 0 { return rate }
+    for i in 0..KEPT_RATES.len() { if KEPT_RATES[i] == rate && e.kept >> i & 1 == 1 { return rate } }
+    e.fixed_rate
 }
 
 /// Mixes the channels of samples as it's set.

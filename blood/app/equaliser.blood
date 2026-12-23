@@ -22,6 +22,9 @@ pub enum EqualiserMsg {
     Pitch(f32)
     /// Which of `FIXED_RATES`.
     Rate(u64)
+    /// Which of `PRECISIONS`, and which of `KEPT_RATES` to turn on or off.
+    Precision(u64)
+    KeepRate(u64)
     Curve(u64)
     ToggleAlbums
     ToggleMono
@@ -48,13 +51,15 @@ pub struct Device {
 
 priv const MOST_BLEND: f32 = 12_000.0
 priv const MOST_EASE: f32 = 2_000.0
+/// How exact changing the sample rate can be, in bits.
+priv const PRECISIONS: [(str, u64); 6] = [("Very high", 28), ("High", 20), ("Medium", 18), ("Low", 16), ("Quick", 15), ("FFmpeg's own", 0)]
 priv const FIXED_RATES: [u64; 5] = [0, 44100, 48000, 96000, 192000]
 
 pub fn SoundSettings.text(s: SoundSettings) -> str {
     let e = s.effects
     let curve = ""
     for c in fyaudio.fade_curves() { if c.1 == e.curve { curve = c.0.clone() } }
-    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 24.5).to_u64()}"
+    "${e.blend_ms} ${e.change_ms} $curve -${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }} ${s.device} ${e.ease_ms} ${e.seek_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 24.5).to_u64()} ${e.precision} ${e.kept}"
 }
 
 pub fn read_sound(text: str) -> SoundSettings {
@@ -80,6 +85,11 @@ pub fn read_sound(text: str) -> SoundSettings {
         for r in FIXED_RATES { if r == rate { s.effects.fixed_rate = rate } }
     }
     if a.len() > 9 { s.effects.pitch = std.num.min(fycore.leading_number(a[9]), 48).to_f64() / 2.0 - 12.0 }
+    if a.len() > 11 {
+        let bits = fycore.leading_number(a[10])
+        for x in PRECISIONS { if x.1 == bits { s.effects.precision = bits } }
+        s.effects.kept = fycore.leading_number(a[11]) & 63
+    }
     s
 }
 
@@ -165,6 +175,8 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         .Pitch(x) => { p.sound.effects.pitch = std.f64.round((std.num.clamp(x, 0.0, 1.0).to_f64() * 24.0 - 12.0) * 2.0) / 2.0 }
         .ToggleKeepPitch => { p.sound.effects.keep_pitch = !p.sound.effects.keep_pitch }
         .Rate(n) => { p.sound.effects.fixed_rate = FIXED_RATES[std.num.min(n, FIXED_RATES.len() - 1)] }
+        .Precision(n) => { p.sound.effects.precision = PRECISIONS[std.num.min(n, PRECISIONS.len() - 1)].1 }
+        .KeepRate(n) => { p.sound.effects.kept = p.sound.effects.kept ^ (1u64 << std.num.min(n, 5)) }
         .Curve(n) => { p.sound.effects.curve = fyaudio.fade_curves()[n].1 }
         .ToggleAlbums => {
             p.sound.blend_albums = !p.sound.blend_albums
@@ -242,6 +254,18 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("rate", line) { mut v =>
         v.text_box("label", "Sample rate", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..FIXED_RATES.len() { button(mut v, p.look, "rate-$i", if i == 0 { "Each track's own" } else { "${FIXED_RATES[i]} Hz" }, ui.kit.ButtonStyle { kind: if e.fixed_rate == FIXED_RATES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Rate(i))) }
+    }
+    if e.fixed_rate > 0 {
+        v.row("kept", line) { mut v =>
+            v.text_box("label", "Except from", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            for i in 0..fyaudio.KEPT_RATES.len() { if fyaudio.KEPT_RATES[i] != e.fixed_rate { button(mut v, p.look, "kept-$i", "${fyaudio.KEPT_RATES[i]} Hz", ui.kit.ButtonStyle { kind: if e.kept >> i & 1 == 1 { .Primary } else { .Secondary }, size: .Sm }, .Equaliser(.KeepRate(i))) } }
+        }
+    }
+    if e.fixed_rate > 0 || e.speed != 1.0 || e.pitch != 0.0 {
+        v.row("precision", line) { mut v =>
+            v.text_box("label", "Quality", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            for i in 0..PRECISIONS.len() { button(mut v, p.look, "precision-$i", PRECISIONS[i].0, ui.kit.ButtonStyle { kind: if e.precision == PRECISIONS[i].1 { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Precision(i))) }
+        }
     }
     v.row("device", line) { mut v =>
         v.text_box("label", "Play through", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)

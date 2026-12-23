@@ -183,7 +183,7 @@ priv fn behind(e: Engine) -> u64 needs { Ffmpeg, Pulse } {
 }
 
 /// The rate that a track of `rate` is played at.
-priv fn device_rate(e: Engine, rate: u64) -> u64 { if e.effects.fixed_rate > 0 { e.effects.fixed_rate } else { rate } }
+priv fn device_rate(e: Engine, rate: u64) -> u64 { e.effects.rate_for(rate) }
 
 /// Plays what's left in the speeder, and takes it out.
 priv fn empty_speeder(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
@@ -242,9 +242,9 @@ priv fn shape(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: S
         if !(e.speeder is .None) { empty_speeder(mut e, st) }
         return equalise(mut e, o, mut samples, count, st)
     }
-    let fits = if e.speeder is .Some(s) { s.rate == rate && s.out_rate == o.rate && s.channels == o.channels && s.speed == x.speed && s.keep_pitch == x.keep_pitch && s.pitch == x.pitch } else { false }
+    let fits = if e.speeder is .Some(s) { s.rate == rate && s.out_rate == o.rate && s.channels == o.channels && s.speed == x.speed && s.keep_pitch == x.keep_pitch && s.pitch == x.pitch && s.precision == x.precision } else { false }
     if !fits { empty_speeder(mut e, st) }
-    let s = move std.mem.take(mut e.speeder) ?? Speeder.new(rate, o.rate, o.channels, x.speed, x.keep_pitch, x.pitch)
+    let s = move std.mem.take(mut e.speeder) ?? Speeder.new(rate, o.rate, o.channels, x.speed, x.keep_pitch, x.pitch, x.precision)
     let own: Vec<f32> = [samples[i] for i in 0..count]
     let some: Vec<f32> = []
     s.process(mut own, mut some)
@@ -701,7 +701,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         }
         .SetEffects { effects } => {
             if e.effects.skip_silence && !effects.skip_silence { empty_silence(mut e, st) }
-            let other = e.effects.fixed_rate != effects.fixed_rate
+            let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e))
             e.effects = effects
             if other { reopen(mut e, st) }
         }
