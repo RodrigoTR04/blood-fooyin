@@ -564,6 +564,38 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         std.sys.Fs.write(args[6], made)?
         return 0
     }
+    if args[0] == "rip" {
+        // As parity/cpp/rip.cpp: ANSWER RAW...
+        let sums: Vec<fycore.rip.TrackSum> = []
+        let samples: Vec<Vec<u32>> = []
+        for i in 2..args.len() {
+            let b = std.sys.Fs.read(args[i])?
+            let one: Vec<u32> = [b[k * 4].to_u32() | b[k * 4 + 1].to_u32() << 8 | b[k * 4 + 2].to_u32() << 16 | b[k * 4 + 3].to_u32() << 24 for k in 0..b.len() / 4]
+            let t = fycore.rip.TrackSum.new(i - 2, args.len() - 2)
+            for x in one { t.add(x) }
+            sums.push(t)
+            samples.push(one)
+        }
+        let id = match fycore.rip.disc_of([t.frames for t in sums]) {
+            .Ok(id) => id
+            .Err(_) => {
+                std.sys.Stdio.write_out("no disc\n")?
+                return 0
+            }
+        }
+        let out = "${id.address()}\n${std.text.join(["${t.sums.old} ${t.sums.new}" for t in sums], " ")}\n"
+        let answer = fycore.rip.read_answer(std.sys.Fs.read(args[1])?, id)
+        let Some(pressings) = answer else {
+            std.sys.Stdio.write_out("${out}no answer\n")?
+            return 0
+        }
+        let offset = fycore.rip.best_offset(sums, pressings) ?? 0
+        let again = fycore.rip.OffsetSum.new([t.frames for t in sums], offset)
+        for one in samples { for x in one { again.add(x) } }
+        out.push("$offset\n${std.text.join(["${s.old} ${s.new}" for s in again.sums], " ")}\n${std.text.join(["${again.sums[i].confirmed(pressings, i)}" for i in 0..again.sums.len()], " ")}\n")
+        std.sys.Stdio.write_out(out)?
+        return 0
+    }
     if args[0] == "theme" {
         // As parity/cpp/theme.cpp, with the colours that are used here. `theme-out` writes each of them again.
         for i in 1..args.len() {

@@ -7,6 +7,8 @@ pub enum CheckMsg {
     Close
     /// Writes down what was found, next to the first track.
     Save
+    /// Compares the selected album with AccurateRip.
+    Rip
 }
 
 pub struct CheckPage {
@@ -20,12 +22,13 @@ pub struct CheckPage {
     pub results: Vec<fylibrary.CheckResult> = []
     /// What should be done next.
     pub to_check: Option<Vec<fycore.Track>> = .None
+    pub rip: RipPage = RipPage {}
 }
 
 pub fn Player.update_check(mut p: Player, msg: CheckMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Start => {
-            let working = p.check_page.total > 0
+            let working = p.check_page.total > 0 || p.check_page.rip.total > 0
             let tracks = selected_tracks(p)
             close_pages(mut p)
             p.check_page.open = true
@@ -35,9 +38,20 @@ pub fn Player.update_check(mut p: Player, msg: CheckMsg, mut jobs: Vec<fylibrary
             p.check_page.total = tracks.len()
             p.check_page.to_check = .Some(tracks)
         }
-        .Stop => { p.check_page.stopping = p.check_page.total > 0 }
+        .Stop => { p.check_page.stopping = p.check_page.total > 0 || p.check_page.rip.total > 0 }
+        .Rip => {
+            if p.check_page.total > 0 || p.check_page.rip.total > 0 { return }
+            match album_to_rip(selected_tracks(p)) {
+                .Ok(tracks) => { p.check_page.rip = RipPage { total: tracks.len(), to_do: .Some(tracks) } }
+                .Err(why) => { p.check_page.rip = RipPage { why } }
+            }
+        }
         .Close => { p.check_page.open = false }
         .Save => {
+            if !p.check_page.rip.tracks.is_empty() {
+                let path = report_path(p.check_page.rip.tracks[0].track)
+                jobs.push(.SaveReport { path: "${path[0..path.len() - 4]}.log", text: rip_report(p.check_page.rip, fylibrary.moment(fycore.date.now_ms()).text) })
+            }
             if p.check_page.results.is_empty() { return }
             jobs.push(.SaveReport { path: report_path(p.check_page.results[0].track), text: check_report(p.check_page.results, fylibrary.moment(fycore.date.now_ms()).text) })
         }
@@ -57,7 +71,7 @@ pub fn Player.checked(mut p: Player, events: Vec<fylibrary.CheckFound>) {
                 let bad: u64 = 0
                 for r in results { if !r.check.problem.is_empty() { bad += 1 } }
                 p.message = "${if stopped { "Stopped. " } else { "" }}${if bad == 0 { "Found no problems" } else if bad == 1 { "1 track has a problem" } else { "$bad tracks have problems" }}"
-                p.check_page = CheckPage { open: p.check_page.open, results: results.clone() }
+                p.check_page = CheckPage { open: p.check_page.open, results: results.clone(), rip: p.check_page.rip.clone() }
             }
         }
     }
@@ -114,8 +128,9 @@ pub fn draw_check(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("check-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("check-title", "Check files for damage", strong)
         v.space()
-        if c.total == 0 { button(mut v, p.look, "check-again", "Check ${if p.selected.len() == 1 { "1 track" } else { "${p.selected.len()} tracks" }}", ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Start)) }
-        if !c.results.is_empty() { button(mut v, p.look, "check-save", "Save the report", small, .Check(.Save)) }
+        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-rip", "Compare the CD with others'", ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Rip)) }
+        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-again", "Check ${if p.selected.len() == 1 { "1 track" } else { "${p.selected.len()} tracks" }}", ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Start)) }
+        if !c.results.is_empty() || !c.rip.tracks.is_empty() { button(mut v, p.look, "check-save", "Save the report", small, .Check(.Save)) }
         button(mut v, p.look, "check-close", "Close", small, .Check(.Close))
     }
     v.scroll("check", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
@@ -128,7 +143,10 @@ pub fn draw_check(p: Player, mut v: ui.View<Msg>, width: f32) {
             }
             return
         }
+        draw_rip(p, mut v, room)
+        if c.rip.total > 0 { return }
         if c.results.is_empty() {
+            v.text("rip-hint", "Comparing a whole album sends the length of each of its tracks to accuraterip.com, and shows how many others got the same sound from that CD.", muted)
             v.text("check-hint", "Select tracks in the list first. All of their sound is decoded, and nothing is changed.", muted)
             return
         }

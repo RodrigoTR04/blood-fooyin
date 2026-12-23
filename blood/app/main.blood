@@ -394,6 +394,9 @@ priv fn show(
     checking: std.sync.Channel<Vec<fycore.Track>>,
     checked: std.sync.Channel<fylibrary.CheckFound>,
     stop_checking: Atomic<bool>,
+    rips: std.sync.Channel<Vec<fycore.Track>>,
+    ripped: std.sync.Channel<RipFound>,
+    stop_ripping: Atomic<bool>,
     lookups: std.sync.Channel<fyonline.LookupRequest>,
     looked_up: std.sync.Channel<fyonline.LookupFound>,
     thumbs: std.sync.Channel<fylibrary.CoverRequest>,
@@ -458,6 +461,9 @@ priv fn show(
                 let checks: Vec<fylibrary.CheckFound> = []
                 let _ = checked.drain(mut checks)
                 p.checked(checks)
+                let rip_news: Vec<RipFound> = []
+                let _ = ripped.drain(mut rip_news)
+                p.ripped(rip_news)
                 // Saves about once a second at most, so moving many tracks doesn't write each step.
                 let second = fycore.date.now_ms() / 1000
                 let is_new = second != ticks
@@ -485,6 +491,7 @@ priv fn show(
             if move std.mem.take(mut p.convert_page.to_convert) is .Some(request) { let _ = converting.send(expand_paths(request, home)) }
             if move std.mem.take(mut p.check_page.to_check) is .Some(tracks) { let _ = checking.send(move tracks) }
             if p.check_page.stopping { stop_checking.store(true, .Relaxed) }
+            if move std.mem.take(mut p.check_page.rip.to_do) is .Some(tracks) { let _ = rips.send(move tracks) } else if p.check_page.stopping { stop_ripping.store(true, .Relaxed) }
             if p.convert_page.stopping { stop_converting.store(true, .Relaxed) }
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
@@ -627,6 +634,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
         let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
         let stop_checking = Atomic.new<bool>(false)
+        let rips = std.sync.Channel.new<Vec<fycore.Track>>(0)
+        let ripped = std.sync.Channel.new<RipFound>(0)
+        let stop_ripping = Atomic.new<bool>(false)
         let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
         let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
         let trays = std.sync.Channel.new<fydesktop.TrayState>(0)
@@ -663,6 +673,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let online = fork { search_lyrics(searches, lyrics_found, searching) }
             let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
             let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
+            let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
             let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
@@ -675,7 +686,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -691,6 +702,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             trays.close()
             converting.close()
             checking.close()
+            rips.close()
             lookups.close()
             cover_asks.close()
             waves.close()
@@ -701,6 +713,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             stop.store(true, .Relaxed)
             stop_converting.store(true, .Relaxed)
             stop_checking.store(true, .Relaxed)
+            stop_ripping.store(true, .Relaxed)
             engine.join_ok()
             library.join_ok()
             artwork.join_ok()
@@ -708,6 +721,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             gains.join_ok()
             conversions.join_ok()
             checks.join_ok()
+            comparisons.join_ok()
             shapes.join_ok()
             spectrograms.join_ok()
             desktop.join_ok()
@@ -738,6 +752,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move converted)
         std.sync.Channel.release(move checking)
         std.sync.Channel.release(move checked)
+        std.sync.Channel.release(move rips)
+        std.sync.Channel.release(move ripped)
         std.sync.Channel.release(move lookups)
         std.sync.Channel.release(move looked_up)
         std.sync.Channel.release(move thumbs)
