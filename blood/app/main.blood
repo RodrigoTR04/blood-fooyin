@@ -200,8 +200,15 @@ priv fn follow_covers(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.s
 }
 
 /// Draws the strip that moves with the music.
-priv fn show_visual(mut r: ui.app.Runner<Win, Msg>, mut p: Player, heard: std.sync.Channel<fyaudio.HeardPiece>, st: fyaudio.Status) needs { ui.WindowHost, std.sys.Clock } {
-    st.watched.store(p.visual.kind != .Off, .Relaxed)
+priv fn show_visual(
+    mut r: ui.app.Runner<Win, Msg>, mut p: Player, heard: std.sync.Channel<fyaudio.HeardPiece>, st: fyaudio.Status, requests: std.sync.Channel<fylibrary.WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<fylibrary.SpectrumFound>,
+) needs { ui.WindowHost, std.sys.Clock } {
+    if p.next_spectrogram() is .Some(request) { let _ = requests.send(request) }
+    turn.store(p.visual.whole_turn, .Relaxed)
+    let ready: Vec<fylibrary.SpectrumFound> = []
+    let _ = found.drain(mut ready)
+    for f in ready { p.spectrogram_found(f) }
+    st.watched.store(p.visual.kind != .Off && p.visual.kind != .Whole, .Relaxed)
     let pieces: Vec<fyaudio.HeardPiece> = []
     let _ = heard.drain(mut pieces)
     for piece in pieces { p.visual.heard.take(piece) }
@@ -322,6 +329,9 @@ priv fn show(
     waves: std.sync.Channel<fylibrary.WaveRequest>,
     waves_found: std.sync.Channel<fylibrary.WaveFound>,
     wave_turn: Atomic<u64>,
+    spectra: std.sync.Channel<fylibrary.WaveRequest>,
+    spectra_found: std.sync.Channel<fylibrary.SpectrumFound>,
+    spectra_turn: Atomic<u64>,
     scrobbles: std.sync.Channel<fyonline.ScrobbleJob>,
     scrobbler_said: std.sync.Channel<fyonline.ScrobbleFound>,
 ) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
@@ -471,7 +481,7 @@ priv fn show(
         }
         show_wave(mut r, mut p, waves, wave_turn, waves_found)
         follow_covers(mut r, mut p, cover_asks, cover_answers)
-        show_visual(mut r, mut p, heard, st)
+        show_visual(mut r, mut p, heard, st, spectra, spectra_turn, spectra_found)
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
         if move std.mem.take(mut p.lyrics.to_save) is .Some(job) { let _ = jobs.send(move job) }
         follow_radio(mut r, mut p, radio, radio_found, news)
@@ -529,6 +539,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
         let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
         let wave_turn = Atomic.new<u64>(0)
+        let spectra = std.sync.Channel.new<fylibrary.WaveRequest>(0)
+        let spectra_found = std.sync.Channel.new<fylibrary.SpectrumFound>(0)
+        let spectra_turn = Atomic.new<u64>(0)
         let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
         let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
         let stop_checking = Atomic.new<bool>(false)
@@ -567,6 +580,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
             let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
+            let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
             let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
             let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
@@ -576,7 +590,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, thumbs, thumbs_found, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, thumbs, thumbs_found, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
@@ -594,8 +608,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             lookups.close()
             cover_asks.close()
             waves.close()
+            spectra.close()
             scrobbles.close()
             let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
+            let _ = spectra_turn.fetch_add(1_000_000, .Relaxed)
             stop.store(true, .Relaxed)
             stop_converting.store(true, .Relaxed)
             stop_checking.store(true, .Relaxed)
@@ -607,6 +623,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             conversions.join_ok()
             checks.join_ok()
             shapes.join_ok()
+            spectrograms.join_ok()
             desktop.join_ok()
             discord.join_ok()
             icon.join_ok()
@@ -643,6 +660,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move cover_asks)
         std.sync.Channel.release(move cover_answers)
         std.sync.Channel.release(move waves)
+        std.sync.Channel.release(move spectra)
+        std.sync.Channel.release(move spectra_found)
         std.sync.Channel.release(move scrobbles)
         std.sync.Channel.release(move scrobbler_says)
         std.sync.Channel.release(move scrobbler_said)

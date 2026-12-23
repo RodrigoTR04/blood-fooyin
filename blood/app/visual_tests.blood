@@ -21,3 +21,18 @@ test "the strip follows the music and comes to rest" {
     for i in 0i64..12i64 { let _ = p.draw_visual(10_000 + i * 1000, 300.0, 1.0) }
     assert !p.visual_moves() && p.pace() == calm
 }
+
+test "the spectrogram is only asked for once and while it's shown" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    assert p.next_spectrogram() is .None
+    let _ = doing(mut p, .Setting(.Visual(5)))
+    let .Some(r) = p.next_spectrogram() else { assert false; return }
+    assert r.track.title == "One" && p.next_spectrogram() is .None && !p.visual_moves()
+    assert !(p.draw_visual(1000, 100.0, 1.0) is .None) && p.draw_visual(2000, 100.0, 1.0) is .None
+    p.spectrogram_found(fylibrary.SpectrumFound { key: "other", spectrogram: .None })
+    p.spectrogram_found(fylibrary.SpectrumFound { key: r.key.clone(), spectrogram: .Some(fyaudio.Spectrogram { columns: 1, levels: [9u8 for _ in 0..fyaudio.GRAM_ROWS] }) })
+    assert !(p.draw_visual(3000, 100.0, 1.0) is .None) && p.draw_visual(4000, 100.0, 1.0) is .None
+    let _ = doing(mut p, .Next)
+    assert !(p.next_spectrogram() is .None)
+}

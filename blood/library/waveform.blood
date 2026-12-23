@@ -44,3 +44,21 @@ pub fn run_waves(requests: std.sync.Channel<WaveRequest>, turn: Atomic<u64>, fou
         let _ = found.send(WaveFound { key: r.key.clone(), wave })
     }
 }
+
+pub struct SpectrumFound {
+    pub key: str
+    pub spectrogram: Option<fyaudio.Spectrogram>
+}
+
+/// The same for spectrograms, which aren't kept.
+pub fn run_spectrograms(requests: std.sync.Channel<WaveRequest>, turn: Atomic<u64>, found: std.sync.Channel<SpectrumFound>) needs { std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(first) {
+        let waiting: Vec<WaveRequest> = [first]
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1]
+        let t = r.track
+        let spectrogram = fyaudio.read_spectrogram(t.path, fyaudio.part_of(t), t.duration_ms, turn, r.turn)
+        if turn.load(.Relaxed) == r.turn { let _ = found.send(SpectrumFound { key: r.key.clone(), spectrogram }) }
+    }
+}

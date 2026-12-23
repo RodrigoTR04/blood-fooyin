@@ -1,0 +1,124 @@
+/// Which frequencies there are in a track, from its start to its end.
+namespace fyaudio
+
+/// As in the C++ version unless it's changed there.
+priv const GRAM_SIZE: u64 = 8192
+pub const GRAM_COLUMNS: u64 = 1024
+priv const GRAM_LEAST_DB: f64 = -70.0
+priv const GRAM_LOWEST_HZ: f64 = 25.0
+/// How many steps there are from the lowest frequency to the highest.
+pub const GRAM_ROWS: u64 = 160
+
+pub struct Spectrogram {
+    pub columns: u64 = 0
+    /// For each column how strong each step is, starting with the highest frequency. 0 is too weak to show.
+    pub levels: Vec<u8> = []
+}
+
+priv fn mean_strength(powers: Vec<f64>, at: u64, count: u64) -> f64 { std.f64.sqrt(powers[at] / count.to_f64()) }
+
+/// How strong each step is, for the strengths of an `Analyser`.
+priv fn gram_column(powers: Vec<f64>, count: u64, rate: u64, mut out: Vec<u8>) {
+    let last = (powers.len() - 1).to_f64()
+    let lowest = std.num.clamp(GRAM_LOWEST_HZ * GRAM_SIZE.to_f64() / rate.to_f64(), 1.0, last)
+    let ratio = std.f64.ln(last / lowest)
+    for row in 0..GRAM_ROWS {
+        let top = lowest * std.f64.exp(ratio * (1.0 - row.to_f64() / GRAM_ROWS.to_f64()))
+        let bottom = lowest * std.f64.exp(ratio * (1.0 - (row + 1).to_f64() / GRAM_ROWS.to_f64()))
+        let most = 0.0
+        if top - bottom < 1.0 {
+            let middle = std.num.clamp((top + bottom) * 0.5, 0.0, last)
+            let at = std.num.min(middle.to_u64(), powers.len() - 1)
+            let next = std.num.min(at + 1, powers.len() - 1)
+            let part = middle - at.to_f64()
+            most = mean_strength(powers, at, count) * (1.0 - part) + mean_strength(powers, next, count) * part
+        } else {
+            for k in std.f64.ceil(bottom).to_u64()..std.num.min(std.num.max(std.f64.ceil(top).to_u64(), std.f64.ceil(bottom).to_u64() + 1), powers.len()) { most = std.num.max(most, mean_strength(powers, k, count)) }
+        }
+        let db = 20.0 * std.f64.log10(std.num.max(most, 1e-12))
+        out.push(if db < GRAM_LEAST_DB { 0 } else { (1.0 + std.num.min((db - GRAM_LEAST_DB) / -GRAM_LEAST_DB, 1.0) * 254.0).to_u8() })
+    }
+}
+
+/// Works it out for part of a file that lasts `ms`, or as long as the file says if that's 0. It's `.None` if it can't be
+/// decoded, or once `turn` isn't `mine` any more.
+pub fn read_spectrogram(path: str, part: Part, ms: u64, turn: Atomic<u64>, mine: u64) -> Option<Spectrogram> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part.song, 0) else { return .None }
+    let first = frame_of(part.start, d.rate)
+    if first > 0 { let _ = d.seek(first) }
+    let length = if part.end > part.start { frame_of(part.end, d.rate) - first } else if part.start > 0 && ms > 0 { ms * d.rate / 1000 } else { d.duration_ms * d.rate / 1000 }
+    if length == 0 {
+        d.close()
+        return .None
+    }
+    let channels = d.channels
+    let a = Analyser.new(GRAM_SIZE)
+    let out = Spectrogram { columns: std.num.min(GRAM_COLUMNS, length) }
+    let hop = std.num.clamp(length / out.columns, 1, GRAM_SIZE / 2)
+    let size = 4096 * channels
+    let samples: Vec<f32> = [0.0 for _ in 0..size]
+    // The last ones that were heard, twice over, so that there's always a whole piece in a row.
+    let ring: Vec<f32> = [0.0 for _ in 0..GRAM_SIZE * channels * 2]
+    let head: u64 = 0
+    let powers: Vec<f64> = [0.0 for _ in 0..GRAM_SIZE / 2 + 1]
+    let count: u64 = 0
+    let frames: u64 = 0
+    let column: u64 = 0
+    let end = length / out.columns
+    while column < out.columns {
+        let n = d.read(mut samples.items.slice_mut(0, size))
+        if turn.load(.Relaxed) != mine {
+            d.close()
+            return .None
+        }
+        for f in 0..n {
+            for c in 0..channels {
+                ring[head * channels + c] = samples[f * channels + c]
+                ring[(head + GRAM_SIZE) * channels + c] = samples[f * channels + c]
+            }
+            head = (head + 1) % GRAM_SIZE
+            frames += 1
+            if frames % hop == 0 || (frames >= end && count == 0) {
+                let strengths = a.magnitudes([ring[head * channels + i] for i in 0..GRAM_SIZE * channels], channels)
+                for k in 0..powers.len() { powers[k] = powers[k] + strengths[k].to_f64() * strengths[k].to_f64() }
+                count += 1
+            }
+            if frames >= end {
+                gram_column(powers, count, d.rate, mut out.levels)
+                for k in 0..powers.len() { powers[k] = 0.0 }
+                count = 0
+                column += 1
+                end = length / out.columns * (column + 1) + length % out.columns * (column + 1) / out.columns
+                if column == out.columns { break }
+            }
+        }
+        if n == 0 { break }
+    }
+    d.close()
+    if column == 0 { return .None }
+    // It can be a little shorter than it says.
+    while out.levels.len() < out.columns * GRAM_ROWS { out.levels.push(0) }
+    .Some(out)
+}
+
+/// Draws it in the colours from `none` over `some` to `most`, as `0xrrggbb`.
+pub fn Spectrogram.draw(s: Spectrogram, mut c: Canvas, none: u32, some: u32, most: u32) {
+    if s.columns == 0 { return }
+    for x in 0..c.width {
+        let left = x * s.columns / c.width
+        let right = std.num.max((x + 1) * s.columns / c.width, left + 1)
+        for y in 0..c.height {
+            // The strongest of everything that ends up in this place, so that thin lines stay whole.
+            let top = y * GRAM_ROWS / c.height
+            let level: u32 = 0
+            for column in left..right { for row in top..std.num.max((y + 1) * GRAM_ROWS / c.height, top + 1) { level = std.num.max(level, s.levels[column * GRAM_ROWS + row].to_u32()) } }
+            let (from, to, part) = if level < 160 { (none, some, level * 100 / 160) } else { (some, most, (level - 160) * 100 / 95) }
+            let at = (y * c.width + x) * 4
+            for i in 0u32..3u32 {
+                let shift = 16 - i * 8
+                c.pixels[at + i.to_u64()] = (((from >> shift & 0xff) * (100 - part) + (to >> shift & 0xff) * part) / 100).to_u8()
+            }
+            c.pixels[at + 3] = 255
+        }
+    }
+}

@@ -2,9 +2,9 @@
 namespace fooyin
 
 @derive(Copy, Eq)
-pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape }
+pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape, Whole }
 
-priv const KINDS: [(str, str, VisualKind); 5] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape)]
+priv const KINDS: [(str, str, VisualKind); 6] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape), ("whole", "Spectrogram of the track", .Whole)]
 
 pub const VISUAL_HEIGHT: f32 = 84.0
 /// What's between two parts of the window.
@@ -27,6 +27,10 @@ pub struct Visual {
     /// What was drawn last, so that nothing's done while nothing moves.
     priv drawn: str = ""
     pub picture: ui.ImageId = no_picture()
+    /// The spectrogram of what's playing, or that's being worked out.
+    priv whole: Option<fyaudio.Spectrogram> = .None
+    priv whole_key: str = ""
+    pub whole_turn: u64 = 0
 }
 
 priv fn no_bars() -> fyaudio.Bars { fyaudio.Bars.new(BARS) }
@@ -48,16 +52,29 @@ pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off { 0.0 } 
 
 /// Whether it's moving, or still has to come to rest.
 pub fn Player.visual_moves(p: Player) -> bool {
-    if p.visual.kind == .Off { return false }
+    if p.visual.kind == .Off || p.visual.kind == .Whole { return false }
     p.state == fyaudio.PLAYING || (p.state == fyaudio.STOPPED && !(p.visual.bars.is_empty() && p.visual.meters.is_empty()))
 }
+
+/// Asks for the spectrogram of what's playing, if that's shown and it's something else than before.
+pub fn Player.next_spectrogram(mut p: Player) -> Option<fylibrary.WaveRequest> {
+    let track: Option<fycore.Track> = if p.visual.kind != .Whole { .None } else if p.playing is .Some(play) { if is_remote(play.track) { .None } else { .Some(play.track.clone()) } } else { .None }
+    let key = if track is .Some(t) { "${t.key()} ${t.modified.ms}" } else { "" }
+    if key == p.visual.whole_key { return .None }
+    p.visual.whole_key = key.clone()
+    p.visual.whole = .None
+    p.visual.whole_turn += 1
+    .Some(fylibrary.WaveRequest { key, track: track?, turn: p.visual.whole_turn })
+}
+
+pub fn Player.spectrogram_found(mut p: Player, f: fylibrary.SpectrumFound) { if f.key == p.visual.whole_key { p.visual.whole = f.spectrogram.clone() } }
 
 /// Another picture, if it's time for one. It has `scale` pixels for each point.
 pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) -> Option<fyaudio.Canvas> {
     if p.visual.kind == .Off { return .None }
     let c = p.look.raw.clone()
     let sharp = std.num.max(scale, 1.0)
-    let look = "${p.visual.kind.name()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${p.state == fyaudio.STOPPED}"
+    let look = "${p.visual.kind.name()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
     let passed = now_ms - p.visual.last_ms
     let moves = p.visual_moves() && passed >= VISUAL_PACE - 5
     if !moves && look == p.visual.drawn { return .None }
@@ -88,6 +105,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
             if playing { if p.visual.heard.window(now_ms, LEVEL_MS * rate / 1000, false) is .Some(some) { p.visual.meters.show(some, channels, p.visual.kind == .Loudness) } }
             p.visual.meters.draw(mut canvas, c.accent, blend(c.bg, c.text, 8), blend(c.bg, c.text, 75))
         }
+        .Whole => { if p.visual.whole is .Some(s) { s.draw(mut canvas, blend(c.bg, c.text, 3), c.accent, c.text) } }
         .Shape => {
             if p.visual.heard.window(now_ms, SHAPE_MS * rate / 1000, false) is .Some(some) { fyaudio.draw_shape(some, channels, mut canvas, c.accent, blend(c.bg, c.text, 20)) }
         }
@@ -98,7 +116,37 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
 priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.visual.kind == .Off { return }
     v.stack("visual", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: VISUAL_HEIGHT } }) { mut v =>
+        if p.visual.kind == .Whole && !(p.playing is .None) {
+            draw_whole(p, mut v, width)
+            return
+        }
         v.decorative()
         if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: VISUAL_HEIGHT }, p.visual.picture) }
+    }
+}
+
+/// The spectrogram, with a line where the track is. Pressing it goes there.
+priv fn draw_whole(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let ratio = if p.duration_ms() == 0 { 0.0 } else { std.num.min((p.position_ms.to_f64() / p.duration_ms().to_f64()).to_f32(), 1.0) }
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    let line = v.style(ui.Style { bg: .Some(p.look.colours.text) })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted) })
+    v.button_box("action", "Position", .Fill, .Fill, nothing, Msg.Seek(ratio))
+    v.describe_u64(0u8, (ratio * 100.0).to_u64())
+    v.on_drag { e =>
+        if e.kind is .Cancel || e.rect.w <= 0.0 { return .None }
+        .Some(Msg.Seek(std.num.clamp((e.x - e.rect.x) / e.rect.w, 0.0, 1.0)))
+    }
+    v.stack("whole", ui.Box.fill()) { mut v =>
+        v.decorative()
+        if p.visual.whole is .None {
+            v.text("measuring", if p.visual.whole_key.is_empty() { "" } else { "Listening to the whole track…" }, muted)
+            return
+        }
+        if !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: VISUAL_HEIGHT }, p.visual.picture) }
+        v.row("cursor-row", ui.Box.fill()) { mut v =>
+            v.spacer("before", .Fixed { pt: std.num.max(std.f32.round(width * ratio) - 1.0, 0.0) }, .Fixed { pt: 1.0 })
+            v.col("cursor", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: line }) { mut _v => {} }
+        }
     }
 }

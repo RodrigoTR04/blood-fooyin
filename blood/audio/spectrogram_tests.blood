@@ -1,0 +1,27 @@
+namespace fyaudio
+
+test "a spectrogram shows tones where they are" {
+    let powers: Vec<f64> = [0.0 for _ in 0..4097]
+    // 1000 Hz at 8192 Hz.
+    powers[1000] = 2.0
+    let out: Vec<u8> = []
+    gram_column(powers, 2, 8192, mut out)
+    assert out.len() == GRAM_ROWS
+    let strongest: u64 = 0
+    for i in 0..out.len() { if out[i] > out[strongest] { strongest = i } }
+    // From 4096 Hz at the top to 25 Hz at the bottom.
+    let place = std.f64.ln(4096.0 / 1000.0) / std.f64.ln(4096.0 / 25.0) * GRAM_ROWS.to_f64()
+    assert out[strongest] == 255 && strongest == place.to_u64() && out[0] == 0 && out[GRAM_ROWS - 1] == 0
+}
+
+test "spectrograms of files" {
+    provide { std.sys.Host, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let turn = Atomic.new<u64>(1)
+        let .Some(s) = read_spectrogram("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 1) else { assert false; return }
+        assert s.columns == GRAM_COLUMNS && s.levels.len() == GRAM_COLUMNS * GRAM_ROWS
+        assert read_spectrogram("../tests/data/audio/audiotest.flac", Part {}, 0, turn, 2) is .None && read_spectrogram("../nothing.flac", Part {}, 0, turn, 1) is .None
+        let c = Canvas.new(20, 10)
+        Spectrogram { columns: 1, levels: [if i < 80 { 0u8 } else { 255u8 } for i in 0..GRAM_ROWS] }.draw(mut c, 0x102030, 0x405060, 0x708090)
+        assert c.pixels[0] == 0x10 && c.pixels[2] == 0x30 && c.pixels[(9 * 20 + 19) * 4] == 0x70 && c.pixels[(9 * 20 + 19) * 4 + 3] == 255
+    }
+}
