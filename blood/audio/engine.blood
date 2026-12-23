@@ -27,6 +27,8 @@ pub enum Command {
     SetEffects { effects: Effects }
     /// Plays through another device. The usual one is empty.
     SetDevice { name: str }
+    /// Plays from one place to another over and over, while the play is `serial`.
+    Repeat { serial: u64, from_ms: u64, to_ms: u64 }
     Pause
     Resume
     Seek { ms: u64 }
@@ -144,6 +146,10 @@ priv struct Engine {
     /// What would have come if nobody had moved to another place, which that overlaps with, and how much of it is used up.
     tail: Vec<f32> = []
     tail_at: u64 = 0
+    /// The section that's repeated and the play it's in, or 0.
+    repeat_serial: u64 = 0
+    repeat_from: u64 = 0
+    repeat_to: u64 = 0
     /// The sample rate of what's going through the effects, which can still be the last track's.
     own_rate: u64 = 0
     speeder: Option<Speeder> = .None
@@ -692,6 +698,14 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             e.device = name.clone()
             reopen(mut e, st)
         }
+        .Repeat { serial, from_ms, to_ms } => {
+            e.repeat_serial = serial
+            e.repeat_from = from_ms
+            e.repeat_to = to_ms
+            // The end is where it's heard now, which has been read past already.
+            let from: Option<u64> = if e.current is .Some(p) { if p.serial == serial && e.frame >= p.first + to_ms * p.decoder.rate / 1000 { .Some(p.first + from_ms * p.decoder.rate / 1000) } else { .None } } else { .None }
+            if from is .Some(frame) { glide_to(mut e, frame, st) }
+        }
         .Pause => pause(mut e, st)
         .Resume => {
             if e.current is .Some(_) {
@@ -739,13 +753,30 @@ priv fn finish(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     if !stopping { st.ended.store(serial, .Release) }
 }
 
+/// The frame a repeated section ends before, unless playback is past that already.
+priv fn section_end(e: Engine) -> Option<u64> {
+    let .Some(p) = e.current else { return .None }
+    if e.repeat_serial == 0 || p.serial != e.repeat_serial { return .None }
+    let end = p.first + e.repeat_to * p.decoder.rate / 1000
+    if e.frame < end { .Some(end) } else { .None }
+}
+
+/// Goes back to the start of the section. The sound goes on without a gap.
+priv fn repeat_section(mut e: Engine) needs { Ffmpeg, Songs, std.Unsafe } {
+    if move std.mem.take(mut e.current) is .Some(p) {
+        e.frame = p.decoder.seek(p.first + e.repeat_from * p.decoder.rate / 1000)
+        e.current = .Some(move p)
+    }
+}
+
 /// Decodes a little and hands it to the sound server, which waits while its queue is full.
 priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     if e.ease > 0 && e.falling && e.ease_at == 0 {
         faded_out(mut e, st)
         return
     }
-    if e.ease == 0 || !e.falling { blend_next(mut e, st) }
+    let section = section_end(e)
+    if (e.ease == 0 || !e.falling) && section is .None { blend_next(mut e, st) }
     let Some(o) = e.output else { return }
     let size = e.samples.len()
     let frames: u64 = 0
@@ -761,6 +792,7 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs,
         first = p.first
         if p.end is .Some(end) { frames = std.num.min(frames, end - std.num.min(e.frame, end)) }
     }
+    if section is .Some(end) { frames = std.num.min(frames, end - e.frame) }
     if frames == 0 {
         // Whoever interrupted it is about to say why.
         if !is_interrupted(st) { finish(mut e, st) }
@@ -792,6 +824,10 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs,
     }
     e.frame += frames
     let queued = behind(e)
+    if section == .Some(e.frame) {
+        repeat_section(mut e)
+        return
+    }
     let stopping = e.ease > 0 && e.falling && e.settle == .Stop
     if queued + first <= e.frame && !stopping { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }

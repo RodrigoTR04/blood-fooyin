@@ -26,6 +26,8 @@ pub enum Msg {
     Volume(f32)
     CycleRepeat
     CycleShuffle
+    /// Starts or ends a section to repeat here, or stops repeating it.
+    RepeatSection
     Search(str)
     Show(Tab)
     /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
@@ -255,6 +257,7 @@ pub struct Player {
     pub lookup_turn: u64 = 0
     pub wave: WavePage = WavePage {}
     pub visual: Visual = Visual {}
+    pub section: Section = Section {}
     pub keys: KeysPage = KeysPage {}
     pub sound: SoundSettings = SoundSettings {}
     pub devices: Vec<Device> = []
@@ -1283,6 +1286,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.mode = cycle_repeat(p.mode)
             prepare_next(mut p, mut out)
         }
+        .RepeatSection => p.next_section(mut out)
         .CycleShuffle => {
             p.mode = cycle_shuffle(p.mode)
             prepare_next(mut p, mut out)

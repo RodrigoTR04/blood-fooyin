@@ -100,6 +100,16 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
                     v.col("line", ui.Box { w: .Fixed { pt: width - at }, h: .Fixed { pt: 2.0 }, style: line }) { mut _v => {} }
                 }
             }
+            if p.section_now() is .Some(s) {
+                let all = std.num.max(p.duration_ms(), 1).to_f64()
+                let from = std.f32.round(width * ((s.start ?? 0).to_f64() / all).to_f32())
+                let to = std.f32.round(width * ((s.end ?? s.start ?? 0).to_f64() / all).to_f32())
+                let marked = v.style(ui.Style { bg: .Some(t.text.with_alpha(0.18)) })
+                v.row("section-row", ui.Box.fill()) { mut v =>
+                    v.spacer("before", .Fixed { pt: from }, .Fixed { pt: 1.0 })
+                    v.col("section", ui.Box { w: .Fixed { pt: std.num.max(to - from, 2.0) }, h: .Fill, style: marked }) { mut _v => {} }
+                }
+            }
             if !idle {
                 v.row("cursor-row", ui.Box.fill()) { mut v =>
                     v.spacer("before", .Fixed { pt: std.num.max(at - 1.0, 0.0) }, .Fixed { pt: 1.0 })
