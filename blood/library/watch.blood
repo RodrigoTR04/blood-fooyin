@@ -1,0 +1,185 @@
+/// Notices changes in the user's folders while the player runs, through Linux's inotify.
+namespace fylibrary
+
+pub shareable extern service Inotify {
+    fn start(flags: i32) -> i32 = "inotify_init1";
+    fn add(fd: i32, path: std.ffi.CStr, mask: u32) -> i32 = "inotify_add_watch";
+    fn remove(fd: i32, watch: i32) -> i32 = "inotify_rm_watch";
+    fn read(fd: i32, @ptr mut into: [u8], size: u64) -> i64 = "read";
+    fn close(fd: i32) -> i32 = "close";
+}
+
+/// Doesn't wait when there's nothing to read, and isn't passed on to other programs.
+priv const START_FLAGS: i32 = 0x800 | 0x80000
+priv const WRITTEN: u32 = 0x8
+priv const MOVED_FROM: u32 = 0x40
+priv const MOVED_TO: u32 = 0x80
+priv const CREATED: u32 = 0x100
+priv const DELETED: u32 = 0x200
+priv const SELF_GONE: u32 = 0x400 | 0x800
+priv const UNMOUNTED: u32 = 0x2000
+priv const OVERFLOW: u32 = 0x4000
+priv const IGNORED: u32 = 0x8000
+priv const ONLY_FOLDERS: u32 = 0x100_0000
+priv const IS_FOLDER: u32 = 0x4000_0000
+priv const EVERYTHING: u32 = WRITTEN | MOVED_FROM | MOVED_TO | CREATED | DELETED | SELF_GONE | ONLY_FOLDERS
+
+/// How long it has to be quiet before changes are looked at, so that copying an album is done in one go, and how long
+/// they can wait at most. In milliseconds.
+priv const QUIET: i64 = 1000
+priv const PATIENCE: i64 = 5000
+
+/// A path that something happened to.
+@derive(Copy)
+priv struct Touched {
+    /// Whether it was only created, so it may still be being written.
+    unfinished: bool
+    /// How large it was when it was last looked at.
+    size: Option<u64>
+}
+
+pub struct Watcher {
+    /// -1 while nothing is watched.
+    priv fd: i32 = -1
+    priv folders: Map<u32, str> = Map.new()
+    priv touched: Map<str, Touched> = Map.new()
+    priv first: i64 = 0
+    priv last: i64 = 0
+    /// Whether changes were missed, so everything has to be looked through.
+    pub missed: bool = false
+    /// Whether picture files changed.
+    pub pictures: bool = false
+    /// Whether the system wouldn't let more folders be watched.
+    pub refused: bool = false
+    /// Folders that were unmounted or removed as a whole.
+    pub lost: Vec<str> = []
+}
+
+pub fn Watcher.is_on(w: Watcher) -> bool { w.fd >= 0 }
+
+pub fn Watcher.turn_on(mut w: Watcher) needs { Inotify } { if w.fd < 0 { w.fd = Inotify.start(START_FLAGS) } }
+
+pub fn Watcher.turn_off(mut w: Watcher) needs { Inotify } {
+    if w.fd >= 0 { let _ = Inotify.close(w.fd) }
+    w.fd = -1
+    w.folders = Map.new()
+    w.touched = Map.new()
+}
+
+/// Watches one folder, without those in it.
+priv fn Watcher.watch(mut w: Watcher, dir: str) needs { Inotify } {
+    if w.fd < 0 { return }
+    let id = provide { std.mem.Arena } {
+        try { Inotify.add(w.fd, std.ffi.CStr.from_str(dir)?, EVERYTHING) } catch { std.Malformed { .. } => return }
+    }
+    // It also fails for a folder that's gone or can't be read, which isn't for the user to do anything about.
+    if id >= 0 { w.folders.insert(id.to_u32(), dir.clone()) } else if w.folders.len() > 1000 { w.refused = true }
+}
+
+/// Stops watching a folder that was moved away, and those in it, since they're known by their old paths.
+priv fn Watcher.unwatch(mut w: Watcher, dir: str) needs { Inotify } {
+    let gone: Vec<u32> = []
+    for id in w.folders.keys_view() {
+        let path = w.folders.lookup(id) ?? ""
+        if path == dir || path.starts_with("$dir/") { gone.push(id) }
+    }
+    for id in gone {
+        let _ = Inotify.remove(w.fd, id.to_i32())
+        let _ = w.folders.remove(id)
+    }
+}
+
+priv fn number_in(b: Vec<u8>, at: u64) -> u32 { b[at].to_u32() | b[at + 1].to_u32() << 8 | b[at + 2].to_u32() << 16 | b[at + 3].to_u32() << 24 }
+
+/// Takes in what the system has noticed since the last time. New folders are watched right away, before anything else
+/// happens in them.
+pub fn Watcher.poll(mut w: Watcher, now: i64) needs { Inotify, std.sys.Fs } {
+    if w.fd < 0 { return }
+    let buffer: Vec<u8> = [0 for _ in 0..65536]
+    while true {
+        let count = Inotify.read(w.fd, mut buffer.items.slice_mut(0, 65536), 65536)
+        if count <= 0 { return }
+        let end = count.to_u64()
+        let at: u64 = 0
+        while at + 16 <= end {
+            let id = number_in(buffer, at)
+            let mask = number_in(buffer, at + 4)
+            let size = number_in(buffer, at + 12).to_u64()
+            let name: Vec<u8> = []
+            for i in at + 16..at + 16 + size {
+                if buffer[i] == 0 { break }
+                name.push(buffer[i])
+            }
+            at += 16 + size
+            w.notice(id, mask, std.text.from_utf8_lossy(name), now)
+        }
+    }
+}
+
+priv fn Watcher.notice(mut w: Watcher, id: u32, mask: u32, name: str, now: i64) needs { Inotify, std.sys.Fs } {
+    if mask & OVERFLOW != 0 {
+        w.missed = true
+        return
+    }
+    let Some(dir) = w.folders.lookup(id) else { return }
+    if mask & (UNMOUNTED | SELF_GONE | IGNORED) != 0 {
+        w.lost.push(dir.clone())
+        if mask & (UNMOUNTED | IGNORED) != 0 { let _ = w.folders.remove(id) }
+        return
+    }
+    if name.is_empty() { return }
+    let path = "$dir/$name"
+    let is_folder = mask & IS_FOLDER != 0
+    if is_folder {
+        if mask & MOVED_FROM != 0 { w.unwatch(path) }
+        if mask & (MOVED_TO | CREATED) != 0 { watch_tree(mut w, path) }
+    } else if !is_music(name) {
+        if is_picture(name) { w.pictures = true }
+        return
+    }
+    if w.touched.len() == 0 { w.first = now }
+    w.last = now
+    w.touched.insert(path, Touched { unfinished: !is_folder && mask & CREATED != 0, size: .None })
+}
+
+priv fn is_picture(name: str) -> bool {
+    let lower = std.text.lower(name)
+    for e in [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"] { if lower.ends_with(e) { return true } }
+    false
+}
+
+/// The paths that changed, once it's been quiet for a moment.
+pub fn Watcher.ready(mut w: Watcher, now: i64) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    if w.touched.len() == 0 || (now - w.last < QUIET && now - w.first < PATIENCE) { return out }
+    let waiting: Map<str, Touched> = Map.new()
+    let paths = [path.clone() for path in w.touched.keys_view()]
+    for path in paths {
+        let Some(t) = w.touched.lookup(path) else { continue }
+        if t.unfinished {
+            // Links are only ever created and never written, so a file that has stopped growing is taken as done.
+            let size: Option<u64> = if (try std.sys.Fs.stat(path)).ok() is .Some(st) { .Some(st.len) } else { .None }
+            if !(size is .None) && size != t.size {
+                waiting.insert(path.clone(), Touched { unfinished: true, size })
+                continue
+            }
+        }
+        out.push(path.clone())
+    }
+    w.touched = waiting
+    w.first = now
+    w.last = now
+    out
+}
+
+/// Watches `dir` and every folder in it.
+priv fn watch_tree(mut w: Watcher, dir: str) needs { Inotify, std.sys.Fs } {
+    let dirs: Vec<str> = [dir.clone()]
+    while (try dirs.pop()).ok() is .Some(next) {
+        // Watched before it's listed, so nothing slips in between.
+        w.watch(next)
+        if (try std.sys.Fs.list(next)).ok() is .Some(entries) {
+            for e in entries { if e.kind is .Dir { dirs.push(std.path.join(next, e.name)) } }
+        }
+    }
+}

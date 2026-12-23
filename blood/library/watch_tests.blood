@@ -1,0 +1,131 @@
+namespace fylibrary
+
+/// What happened, written down in a line for each event that matters here.
+priv fn told(e: Found) -> str {
+    match e {
+        .Tracks { tracks } => "read ${std.text.join([t.file_name() for t in tracks], " ")}"
+        .Removed { paths } => "removed ${paths.len()}"
+        .Moved { moves } => "moved ${std.text.join(["${stem_of(m.from)}>${m.track.file_name()}" for m in moves], " ")}"
+        .Pictures => "pictures"
+        .Finished { .. } => "finished"
+        .Note { message } => "note $message"
+        .Failed { message } => "failed $message"
+        _ => ""
+    }
+}
+
+/// Waits until `want` is told, for up to ten seconds, and gives everything told until then.
+priv fn wait_for(found: std.sync.Channel<Found>, want: str) -> str needs { std.sys.Clock } {
+    let all: Vec<str> = []
+    let end = fycore.date.now_ms() + 10_000
+    while fycore.date.now_ms() < end {
+        let next = found.recv_timeout(200_000_000)
+        if next is .Ok(e) {
+            let words = told(e)
+            if words.is_empty() { continue }
+            all.push(words.clone())
+            if words == want { return std.text.join(all, "; ") }
+        }
+    }
+    "never told: $want; only: ${std.text.join(all, "; ")}"
+}
+
+priv fn song(name: str) -> Vec<u8> needs { std.sys.Fs } { (try std.sys.Fs.read("../tests/data/audio/audiotest.$name")).ok() ?? [] }
+
+test "changes in a folder are noticed" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/a.flac", song("flac"))?
+        let jobs = std.sync.Channel.new<Job>(0)
+        let found = std.sync.Channel.new<Found>(0)
+        let _ = jobs.send(.Open { path: music.clone() })
+        let steps: Vec<str> = []
+        scope {
+            let worker = fork { run(db, jobs, found) }
+            let _ = wait_for(found, "finished")
+            steps.push(wait_for(found, "finished"))
+            // A new folder with music in it, in one go.
+            let _ = (try std.sys.Fs.make_dir_all("$music/new/deep")).is_ok()
+            let _ = (try std.sys.Fs.write("$music/new/deep/b.ogg", song("ogg"))).is_ok()
+            steps.push(wait_for(found, "read b.ogg"))
+            // Another song in place of the first.
+            let _ = (try std.sys.Fs.write("$music/a.flac", song("mp3"))).is_ok()
+            steps.push(wait_for(found, "read a.flac"))
+            // The whole folder gets another name, and then something changes in it.
+            let _ = (try std.sys.Fs.rename("$music/new", "$music/renamed")).is_ok()
+            steps.push(wait_for(found, "moved b>b.ogg"))
+            let _ = (try std.sys.Fs.rename("$music/renamed/deep/b.ogg", "$music/c.ogg")).is_ok()
+            steps.push(wait_for(found, "moved b>c.ogg"))
+            let _ = (try std.sys.Fs.write("$music/cover.png", [1])).is_ok()
+            steps.push(wait_for(found, "pictures"))
+            let _ = (try std.sys.Fs.remove("$music/c.ogg")).is_ok()
+            steps.push(wait_for(found, "removed 1"))
+            jobs.close()
+            worker.join_ok()
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move found)
+        for s in steps { assert !s.contains("never told") }
+        // Moving isn't reading anew, and nothing was removed along the way.
+        assert steps[3] == "moved b>b.ogg"
+        assert steps[4] == "moved b>c.ogg"
+    }
+}
+
+test "tracks of an unplugged drive are kept, and come back" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "drive")
+        std.sys.Fs.make_dir_all(music)?
+        std.sys.Fs.write("$music/a.flac", song("flac"))?
+        let _ = events(db, [.Open { path: music.clone() }])
+        // Only the empty folder is left, as when nothing is mounted on it.
+        std.sys.Fs.rename("$music/a.flac", std.path.join(dir.path(), "a.flac"))?
+        let empty = events(db, [])
+        assert messages(empty).contains("kept in case")
+        for e in empty { assert !(e is .Removed { .. }) }
+        assert found_tracks(events(db, [])).len() == 1
+    }
+}
+
+test "a file that's moved while the player is closed keeps its place" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all("$music/sub")?
+        std.sys.Fs.write("$music/a.flac", song("flac"))?
+        std.sys.Fs.write("$music/b.ogg", song("ogg"))?
+        let first = found_tracks(events(db, [.Open { path: music.clone() }]))
+        let added: i64 = 0
+        for t in first { if t.file_name() == "a.flac" { added = t.added.ms } }
+        std.sys.Fs.rename("$music/a.flac", "$music/sub/z.flac")?
+        let moved = ""
+        for e in events(db, []) {
+            if e is .Moved { moves } { for m in moves { moved = "${m.from} ${m.track.path} ${m.track.added.ms == added}" } }
+        }
+        assert moved == "$music/a.flac $music/sub/z.flac true"
+        // The old place is forgotten.
+        assert found_tracks(events(db, [])).len() == 2
+    }
+}
+
+test "watching can be turned off" {
+    provide { Inotify, std.sys.Host } {
+        let w = Watcher {}
+        assert !w.is_on()
+        w.poll(0)
+        assert w.ready(100_000).is_empty()
+        w.turn_on()
+        assert w.is_on()
+        w.turn_off()
+        assert !w.is_on()
+    }
+}

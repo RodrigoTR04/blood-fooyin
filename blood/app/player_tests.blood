@@ -256,3 +256,25 @@ test "cells show scripts for each row" {
     assert row.evaluate(p.row_track(1), p.row_context(1)) == "2 Two (B) playing"
     assert row.evaluate(p.row_track(0), p.row_context(0)) == "1 One (A)"
 }
+
+test "moved files keep their places in playlists" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .NewPlaylist)
+    let list = p.lists[1].id
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .AddTo(list))
+    let _ = doing(mut p, .PlayAt(1))
+    let _ = p.take_unsaved()
+    let track = song("Two", "B", "2")
+    track.path = "/elsewhere/Two"
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Moved { moves: [fylibrary.Move { from: "/Two", track }] }], mut out) }
+    assert titles(p) == "One Two Ten"
+    assert p.lists[0].entries.len() == 3
+    assert p.lists[1].entries[0].track.path == "/elsewhere/Two"
+    if p.playing is .Some(play) { assert play.track.path == "/elsewhere/Two" }
+    assert !(p.take_unsaved() is .None)
+    assert show_commands(out) == ""
+}

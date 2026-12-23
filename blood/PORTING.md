@@ -11,7 +11,7 @@ The plan is a small working player first, then the remaining features and plugin
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does. Network streams aren't ported |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same |
 | Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. Filling tags from file names, numbering tracks, changing capitals and the settings for how tags are written aren't ported |
-| Library (`library/`) | Scans folders at startup and remembers them. Watching for changes isn't ported |
+| Library (`library/`) | Scans folders at startup, remembers them and notices changes while it runs (`library/watch.blood`). Removing folders from the library, leaving out files and folders, CUE sheets and archives aren't ported |
 | Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
 | Playlists (`core/playlist/`) | Several playlists, repeat and shuffle modes, M3U and PLS files. CUE sheets, autoplaylists and locking aren't ported |
@@ -81,6 +81,11 @@ interface" below for why.
 - Extracting a picture never writes over one that's already in the folder. The C++ version does.
 - MP4 files don't take WebP pictures, which the C++ version turns into JPEG first. WavPack, APE and Musepack files don't
   take artist pictures, since TagLib's C interface has none there.
+- Watching folders is on unless it's turned off in the Files row. In the C++ version it's off at first, and noticing
+  changes to the files themselves is a second setting.
+- A file that's moved or renamed keeps its place in playlists and the queue, whether or not the player was running.
+- If a library folder is suddenly empty, its tracks are kept, since that's how the folder of an unplugged drive looks. The
+  player looks again every ten seconds, so they're brought up to date when the drive is back.
 - With nothing playing, the artwork of the selected track is shown. The C++ version keeps the last one that played.
 
 ## Moving a listening history over

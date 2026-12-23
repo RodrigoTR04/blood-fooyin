@@ -66,6 +66,8 @@ pub enum Msg {
     CancelEditing
     /// Whether ratings are written to files too.
     ToggleRatingsInFiles
+    /// Whether the library notices changes in its folders by itself.
+    ToggleWatching
     /// Shows or hides the artwork panel.
     ToggleArtwork
     ShowCover(fyaudio.Cover)
@@ -172,12 +174,15 @@ pub struct Player {
     pub art: Option<Artwork> = .None
     /// Which picture was last asked for.
     pub art_key: str = ""
+    /// Goes up when picture files change, since the same track may have another picture then.
+    pub art_version: u64 = 0
     /// The tags that are being changed.
     pub editor: Option<Editor> = .None
     /// Changes to files that are held back while those are playing.
     priv waiting: Vec<fylibrary.TagEdit> = []
     /// Whether ratings are written to files too. As in the C++ version, they aren't unless the user wants it.
     pub ratings_in_files: bool = false
+    pub watching: bool = true
     pub scanning: bool = true
     pub message: str = ""
     /// Whether playlists or the queue have changed since they were last saved.
@@ -650,9 +655,20 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
     // Tracks are added together, since each time puts the whole library in order again.
     let tracks: Map<str, fycore.Track> = Map.new()
     let elsewhere: Map<str, fycore.Track> = Map.new()
+    let places: Map<str, fycore.Track> = Map.new()
     for event in events {
         if event is .Tracks { tracks: some } { for t in some { tracks.insert(t.path.clone(), t.clone()) } }
+        if event is .Moved { moves } {
+            for m in moves { places.insert(m.from.clone(), m.track.clone()) }
+        }
         if event is .Changed { tracks: some } { for t in some { elsewhere.insert(t.path.clone(), t.clone()) } }
+    }
+    if places.len() > 0 {
+        // The tracks keep their places everywhere, and playlists have to remember the new paths.
+        p.lists[0].update(places)
+        order_library(mut p)
+        replace_tracks(mut p, places)
+        p.unsaved = true
     }
     replace_tracks(mut p, elsewhere)
     replace_tracks(mut p, tracks)
@@ -663,8 +679,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
     }
     for event in move events {
         match move event {
-            .Tracks { .. } | .Changed { .. } => {}
-            .Settings { columns, sort, artwork, ratings } => {
+            .Tracks { .. } | .Changed { .. } | .Moved { .. } => {}
+            .Pictures => { p.art_version += 1 }
+            .Settings { columns, sort, artwork, ratings, watching } => {
+                p.watching = watching != "off"
                 p.ratings_in_files = ratings == "on"
                 p.artwork = artwork != "hidden"
                 if !columns.is_empty() { let _ = use_columns(mut p, columns) }
@@ -699,8 +717,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             }
             .Extracted { message } => {
                 p.message = message.clone()
-                // Asks for the picture again, as there may be a file for it now.
-                p.art_key = ""
+                // There may be a file for the picture now.
+                p.art_version += 1
             }
             .Note { message } => { p.message = message.clone() }
             .Finished { .. } => { p.scanning = false }
@@ -895,6 +913,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.ratings_in_files = !p.ratings_in_files
             p.message = if p.ratings_in_files { "Ratings you give from now on are saved in the files too" } else { "Ratings stay in the player" }
             jobs.push(.Set { name: "RatingsInFiles", value: if p.ratings_in_files { "on" } else { "off" } })
+        }
+        .ToggleWatching => {
+            p.watching = !p.watching
+            p.message = if p.watching { "Changes in your folders show up by themselves" } else { "Changes in your folders show up after a restart" }
+            jobs.push(.Watch { on: p.watching })
         }
         .ToggleArtwork => {
             p.artwork = !p.artwork
