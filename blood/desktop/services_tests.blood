@@ -1,0 +1,81 @@
+namespace fydesktop
+
+priv fn show(e: Option<Errand>) -> str { if e is .Some(x) { "${x.header.destination} ${x.header.member} ${x.header.signature}" } else { "-" } }
+
+priv fn number(n: u32) -> Reader {
+    let w = Writer {}
+    w.u32(n)
+    Reader.new(w.bytes)
+}
+
+test "the computer is kept awake by whichever service answers" {
+    let a = Awake {}
+    assert show(a.step()) == "-"
+    a.wanted = true
+    assert show(a.step()) == "org.gnome.SessionManager Inhibit susu"
+    a.asked = 5
+    assert show(a.step()) == "-"
+    a.answered(Header { kind: ERROR, serial: 1, reply_to: 5 }, mut number(0))
+    assert show(a.step()) == "org.freedesktop.PowerManagement Inhibit ss"
+    a.asked = 6
+    a.answered(Header { kind: REPLY, serial: 2, reply_to: 6, signature: "u" }, mut number(42))
+    assert show(a.step()) == "-"
+    a.wanted = false
+    let .Some(e) = a.step() else { assert false }
+    let r = Reader.new(e.body.bytes)
+    assert e.header.member == "UnInhibit" && r.u32() == 42
+    a.asked = 7
+    a.answered(Header { kind: REPLY, serial: 3, reply_to: 7 }, mut number(0))
+    assert show(a.step()) == "-"
+    // The same one is used the next time.
+    a.wanted = true
+    assert show(a.step()) == "org.freedesktop.PowerManagement Inhibit ss"
+}
+
+test "without any service it gives up" {
+    let a = Awake { wanted: true }
+    for _ in 0..3 {
+        assert show(a.step()) != "-"
+        a.answered(Header { kind: ERROR, serial: 1 }, mut number(0))
+    }
+    assert show(a.step()) == "-"
+}
+
+test "notifications wait for each other and replace the last" {
+    let track = fycore.Track { path: "/a.mp3", title: "A & B", artists: ["X", "Y"], album: "Z" }
+    let state = State { status: "Playing", track: .Some(track), play: 1, can_next: true }
+    let n = Notes {}
+    n.waiting = provide { std.sys.Clock.Fixed } { note_for(state, "file:///a.png") }
+    assert show(n.step(1000)) == "org.freedesktop.Notifications GetCapabilities "
+    n.asked_what = 3
+    let caps = Writer {}
+    caps.value(.Texts(["body", "body-markup", "actions"]))
+    n.answered(Header { kind: REPLY, serial: 1, reply_to: 3 }, mut Reader.new(caps.bytes))
+    let .Some(e) = n.step(1000) else { assert false }
+    let r = Reader.new(e.body.bytes)
+    assert r.text() == "fooyin" && r.u32() == 0
+    let _ = r.text()
+    assert r.text() == "A & B" && r.text() == "X, Y - Z"
+    assert r.texts() == ["play-pause", "Pause", "next", "Next"]
+    n.asked_show = 4
+    n.answered(Header { kind: REPLY, serial: 2, reply_to: 4 }, mut number(9))
+    n.waiting = provide { std.sys.Clock.Fixed } { note_for(state, "") }
+    let .Some(second) = n.step(3000) else { assert false }
+    let r2 = Reader.new(second.body.bytes)
+    let _ = r2.text()
+    assert r2.u32() == 9
+}
+
+test "only buttons on its own notifications count" {
+    let n = Notes { id: 9 }
+    let w = Writer {}
+    w.u32(8)
+    w.text("next")
+    let h = Header { kind: SIGNAL, serial: 1, interface: "org.freedesktop.Notifications", member: "ActionInvoked" }
+    assert n.heard(h, mut Reader.new(w.bytes)) is .None
+    let own = Writer {}
+    own.u32(9)
+    own.text("next")
+    let asked = n.heard(h, mut Reader.new(own.bytes))
+    assert if asked is .Some(a) { a is .Next } else { false }
+}

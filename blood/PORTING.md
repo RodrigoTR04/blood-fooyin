@@ -23,6 +23,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
 | ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. True peaks, the gain in the header of Opus files, FFmpeg's scanner and a script of one's own for telling albums apart aren't ported |
 | Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Raising the window, full screen and the settings for it aren't ported |
+| Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays. Choosing what notifications say, notifications through the portal and keeping the screen on aren't ported |
 | Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Lyrics (`core/lyrics.blood`, `library/lyrics.blood`, `online/`, `app/lyrics.blood`) | A tab that follows the playing track by line or word, with clicking to seek, from LRC files, tags, LRCLIB and lyrics.ovh. They can be saved in a file or in tags. Editing lyrics, the search dialog, saving by itself, NetEase, QQ, Kugou, DarkLyrics, `%lyrics_line%` in scripts and the settings for looks, places and sources aren't ported |
 | Library tree (`core/tree.blood`, `app/browse.blood`) | A panel for browsing by artist, album or folder, which narrows the library's list. Groupings of one's own, sending what's chosen to playlists and pictures in the tree aren't ported, nor are the separate filter columns |
@@ -104,6 +105,7 @@ interface" below for why.
 - A track that starts somewhere else after its sheet is edited keeps its place in playlists, like one whose file moves.
 - Files that a CUE sheet names but that aren't there are left out. The C++ version has a setting for that.
 - Tracks of a sheet in a file's tags don't have the sheet itself as a tag, so it isn't offered for editing.
+- While music plays, only sleeping is prevented. The C++ version prevents logging out too, which GNOME then asks about.
 - Going on from where you left off is one setting. The C++ version has one for the playlist and one for whether it plays.
 - Autoplaylists follow plays, ratings and loves within a second. In the C++ version those only show after something else
   changes in the library.

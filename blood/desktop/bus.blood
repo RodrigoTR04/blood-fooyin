@@ -40,13 +40,15 @@ priv struct Link {
     serial: u32 = 1000
 }
 
-priv fn Link.send(mut l: Link, h: Header, body: Writer) needs { Dbus } {
+/// Sends a message, and gives the number it went with.
+priv fn Link.send(mut l: Link, h: Header, body: Writer) -> u32 needs { Dbus } {
     l.serial += 1
     let bytes = message(Header { serial: l.serial, ..h.clone() }, body)
     let m = Dbus.from_bytes(bytes.view_of(), bytes.len().to_i32(), 0)
-    if m == 0 { return }
+    if m == 0 { return 0 }
     let _ = Dbus.send(l.connection, m, 0)
     Dbus.drop_message(m)
+    l.serial
 }
 
 /// The bytes of a message that came in.
@@ -111,6 +113,9 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
     let now = State {}
     let art = ""
     let jumps = shared.jumps.load(.Acquire)
+    let awake = Awake {}
+    let notes = Notes {}
+    let listening = false
     while !states.is_closed() {
         let alive = Dbus.exchange(l.connection, WAIT) != 0
         let news: Vec<State> = []
@@ -118,6 +123,16 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             let next = news[news.len() - 1].clone()
             let other = next.play != now.play || !same_file(next, now)
             let next_art = if !other { art.clone() } else if next.track is .Some(t) { find_art(t, cache) } else { "" }
+            if next.notify && next.play != now.play { notes.waiting = note_for(next, next_art) }
+            if next.notify && !listening {
+                // Signals only come to those who ask for them.
+                listening = true
+                let rule = Writer {}
+                rule.text("type='signal',interface='$NOTES'")
+                let e = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s", rule)
+                let _ = l.send(Header { flags: 1, ..e.header }, e.body)
+            }
+            awake.wanted = next.stay_awake && next.status == "Playing"
             let changed = changes(now, art, next, next_art)
             now = next
             art = next_art
@@ -126,15 +141,20 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
                 body.text(PLAYER)
                 body.value(.Dict(changed))
                 body.value(.Texts([]))
-                l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PROPERTIES, member: "PropertiesChanged", signature: "sa{sv}as" }, body)
+                let _ = l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PROPERTIES, member: "PropertiesChanged", signature: "sa{sv}as" }, body)
             }
+        }
+        if awake.step() is .Some(e) { awake.asked = l.send(e.header, e.body) }
+        if notes.step(fycore.date.now_ms()) is .Some(e) {
+            let serial = l.send(e.header, e.body)
+            if e.header.member == "Notify" { notes.asked_show = serial } else { notes.asked_what = serial }
         }
         let latest = shared.jumps.load(.Acquire)
         if latest != jumps {
             jumps = latest
             let body = Writer {}
             body.value(.Long(shared.position_ms.load(.Acquire).to_i64() * 1000))
-            l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PLAYER, member: "Seeked", signature: "x" }, body)
+            let _ = l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PLAYER, member: "Seeked", signature: "x" }, body)
         }
         while true {
             let m = Dbus.next(l.connection)
@@ -142,22 +162,30 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             let r = Reader.new(bytes_of(m))
             Dbus.drop_message(m)
             let Some(h) = read_header(mut r) else { continue }
+            if h.kind == REPLY || h.kind == ERROR {
+                if h.reply_to == awake.asked { awake.answered(h, mut r) } else { notes.answered(h, mut r) }
+                continue
+            }
+            if h.kind == SIGNAL { if notes.heard(h, mut r) is .Some(a) { let _ = asks.send(a) } }
             if h.kind != CALL { continue }
             let wanted: Vec<Ask> = []
             let reply = answer(h, mut r, now, art, shared.position_ms.load(.Acquire), mut wanted)
             for a in move wanted { let _ = asks.send(a) }
             if h.is_silent() { continue }
             match reply {
-                .Ok { signature, body } => l.send(Header { kind: REPLY, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), signature: signature.clone() }, body)
+                .Ok { signature, body } => { let _ = l.send(Header { kind: REPLY, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), signature: signature.clone() }, body) }
                 .Wrong { name, text } => {
                     let body = Writer {}
                     body.text(text)
-                    l.send(Header { kind: ERROR, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), error: name.clone(), signature: "s" }, body)
+                    let _ = l.send(Header { kind: ERROR, serial: 0, flags: 1, reply_to: h.serial, destination: h.sender.clone(), error: name.clone(), signature: "s" }, body)
                 }
             }
         }
         if !alive { break }
     }
+    // The computer may sleep again, although the desktop would find out by itself that the player is gone.
+    awake.wanted = false
+    if awake.step() is .Some(e) { let _ = l.send(e.header, e.body) }
     Dbus.flush(l.connection)
     Dbus.close(l.connection)
     Dbus.release(l.connection)
