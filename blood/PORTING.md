@@ -11,7 +11,8 @@ The plan is a small working player first, then the remaining features and plugin
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does, and addresses |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. ReplayGain by track, album or play order |
 | Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. Filling tags from file names, numbering tracks, changing capitals and the settings for how tags are written aren't ported |
-| Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out. Archives aren't ported |
+| Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out |
+| Archives (`core/archive.blood`, `audio/archive.blood`) | Music in zip, rar, tar, gz and 7z files is in the library, opens and plays without gaps, with the pictures next to it in there. As in the C++ version, nothing in an archive can be changed |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. Making new sheets, choosing whether the sheet or the files go first, and choosing which fields belong to the album aren't ported |
 | Window (`app/`) | Tabs for the library, playlists, queue and statistics, an artwork panel, columns and sorting by script, searches, transport, play modes, seek bar and volume. The volume, modes, tab and size are remembered (`app/session.blood`). So is what's playing, if that's turned on. A page for settings (`app/settings.blood`) has what can be on or off |
 | Script evaluation (`core/script/`) | Every function, and the variables for what's ported so far. Searches and sorting give the same results as the C++ code on generated input, and scripts do apart from the differences below |
@@ -33,7 +34,7 @@ The plan is a small working player first, then the remaining features and plugin
 
 ## Building the player
 
-Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib, libebur128 and D-Bus development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib, libebur128, libarchive and D-Bus development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -66,6 +67,9 @@ interface" below for why.
   the sound server's and the network's, so a short interruption can be heard.
 - What comes after a file on the internet, or a file on the internet that comes next, starts with a gap, since it's only
   opened then. Nothing that's played from there counts in the history.
+- Music in an archive is unpacked to a file in `$TMPDIR` or `/tmp` that's removed as soon as it's open. The next track is
+  unpacked bit by bit while the current one plays. Archives that need a password can't be read, as in the C++ version.
+- `%filename_ext%` of a file that's in no folder of its archive is its name, without the archive's before it.
 - An M3U title can contain ` - `. The C++ version drops everything after a second one.
 - Repeating an album goes through its own tracks, even when other tracks are mixed in between them.
 

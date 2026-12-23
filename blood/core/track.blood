@@ -45,8 +45,8 @@ priv const KEY_SEPARATOR: str = "\u{1f}"
 /// Tells tracks apart, which paths alone don't when a file has several. For a whole file it's the path.
 pub fn Track.key(t: Track) -> str { if t.cue.is_empty() { t.path.clone() } else { "${t.path}$KEY_SEPARATOR${t.cue}$KEY_SEPARATOR${t.cue_start}" } }
 
-/// The path of the file in a key.
-pub fn key_path(key: str) -> str { key.split(KEY_SEPARATOR)[0].clone() }
+/// The path of the file on the disk in a key, which can be an archive.
+pub fn key_path(key: str) -> str { if fycore.archive.is_inside(key) { fycore.archive.on_disk(key) } else { key.split(KEY_SEPARATOR)[0].clone() } }
 
 /// The sheet in a key, or empty if it's for a whole file.
 pub fn key_cue(key: str) -> str {
@@ -122,8 +122,10 @@ pub fn Track.base_name(t: Track) -> str {
 
 /// The name of the folder the file is in.
 pub fn Track.folder_name(t: Track) -> str {
-    let parts = t.path.split("/")
-    if parts.len() < 2 { "" } else { parts[parts.len() - 2].clone() }
+    let parts = fycore.archive.readable(t.path).split("/")
+    if parts.len() < 2 { return "" }
+    let name = parts[parts.len() - 2].clone()
+    if name == "." && fycore.archive.is_inside(t.path) { fycore.archive.last_name(fycore.archive.on_disk(t.path)) } else { name }
 }
 
 pub struct Tag {
@@ -198,16 +200,13 @@ pub fn Track.extra_tag(t: Track, name: str) -> Vec<str> {
 
 /// The file's name, without its folder.
 pub fn Track.file_name(t: Track) -> str {
-    let start = if (try t.path.rfind("/")).ok() is .Some(slash) { slash + 1 } else { 0 }
-    t.path[start..].clone()
+    fycore.archive.last_name(if fycore.archive.is_inside(t.path) { fycore.archive.split(t.path).1 } else { t.path.clone() })
 }
 
 /// The title, or the file's name if it isn't tagged.
 pub fn Track.display_title(t: Track) -> str {
     if !t.title.is_empty() { return t.title.clone() }
-    let parts = t.path.split("/")
-    if parts.is_empty() { return t.path.clone() }
-    parts[parts.len() - 1].clone()
+    t.file_name()
 }
 
 pub fn Track.artist(t: Track) -> str { std.text.join(t.artists, ", ") }

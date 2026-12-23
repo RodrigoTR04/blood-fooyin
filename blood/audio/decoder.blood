@@ -33,11 +33,17 @@ pub struct Decoder {
 priv fn scale(a: i64, b: i64, c: i64) -> i64 { a / c * b + a % c * b / c }
 
 /// `.None` if the file can't be opened or has no audio FFmpeg can decode.
-pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } { Decoder.open_from(path, 0) }
+pub fn Decoder.open(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } { Decoder.open_from(path, 0) }
 
 /// Opens a file or an address. For an address, writing HURRY to `flag` ends any waiting.
-pub fn Decoder.open_from(path: str, flag: u64) -> Option<Decoder> needs { Ffmpeg, std.Unsafe } {
+pub fn Decoder.open_from(path: str, flag: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, std.Unsafe } {
     if !is_supported() { return .None }
+    if fycore.archive.is_inside(path) {
+        let .Some(t) = move take_out(path) else { return .None }
+        let d = Decoder.open(t.path)
+        t.remove()
+        return move d
+    }
     Ffmpeg.set_log_level(LOG_FATAL)
     let d = Decoder {}
     if fycore.playlist.is_remote(path) {

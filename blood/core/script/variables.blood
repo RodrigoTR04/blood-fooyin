@@ -29,12 +29,13 @@ priv fn joined(values: Vec<str>) -> str { std.text.join(values, SEPARATOR) }
 priv fn extension(t: fycore.Track) -> str {
     let name = t.file_name()
     let .Some(dot) = (try name.rfind(".")).ok() else { return "" }
-    name[dot + 1..].clone()
+    std.text.lower(name[dot + 1..].clone())
 }
 
 priv fn folder_path(t: fycore.Track) -> str {
-    let end = (try t.path.rfind("/")).ok() ?? 0
-    if end == 0 { "/" } else { t.path[0..end].clone() }
+    let path = fycore.archive.readable(t.path)
+    let end = (try path.rfind("/")).ok() ?? 0
+    if end == 0 { "/" } else { path[0..end].clone() }
 }
 
 priv fn last_part(path: str) -> str {
@@ -197,7 +198,8 @@ priv fn peak_db(peak: f64) -> str {
 }
 
 priv fn library_of(t: fycore.Track, cx: Context) -> str {
-    for folder in cx.libraries { if t.path.starts_with("$folder/") { return folder.clone() } }
+    let path = fycore.archive.readable(t.path)
+    for folder in cx.libraries { if path.starts_with("$folder/") { return folder.clone() } }
     ""
 }
 
@@ -296,12 +298,12 @@ pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "FILENAME_EXT" => Value.of(t.file_name())
         "EXTENSION" => Value.of(extension(t))
         "PATH" => Value.of(folder_path(t))
-        "DIRECTORY" => Value.of(last_part(folder_path(t)))
+        "DIRECTORY" => Value.of(t.folder_name())
         "LIBRARYPATH" => Value.of(library_of(t, cx))
         "LIBRARYNAME" => Value.of(library_name(t, cx))
         "RELATIVEPATH" => {
             let library = library_of(t, cx)
-            if library.is_empty() { Value {} } else { Value.of(t.path[library.len() + 1..].clone()) }
+            if library.is_empty() { Value {} } else { Value.of(fycore.archive.readable(t.path)[library.len() + 1..].clone()) }
         }
 
         "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_ALBUM_GAIN" => {
@@ -325,7 +327,9 @@ pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
 
         // Known, but nothing in the port sets them yet.
         "CREATEDTIME" | "BITDEPTH" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "ENCODING" => Value {}
-        "ISREMOTE" | "ISVIRTUAL" | "ISINARCHIVE" | "ISLIVESTREAM" | "PLAYINGICON" | "INPUT_DECODER" => Value {}
+        "ISREMOTE" => Value.of(if fycore.playlist.is_remote(t.path) { "1" } else { "" })
+        "ISINARCHIVE" => Value.of(if fycore.archive.is_inside(t.path) { "1" } else { "" })
+        "ISVIRTUAL" | "ISLIVESTREAM" | "PLAYINGICON" | "INPUT_DECODER" => Value {}
         "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" | "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}
         _ => if name.starts_with("OUTPUT_") { Value {} } else { Value.of(joined(t.extra_tag(name))) }
     }

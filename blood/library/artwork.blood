@@ -95,13 +95,13 @@ pub fn picture_nearby(t: fycore.Track, cover: fyaudio.Cover) -> Picture needs { 
 }
 
 /// Loads the picture that goes with a track, made to fit in a square of `room` pixels.
-pub fn load_cover(t: fycore.Track, cover: fyaudio.Cover, room: u64) -> Option<fyaudio.Image> needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe } {
+pub fn load_cover(t: fycore.Track, cover: fyaudio.Cover, room: u64) -> Option<fyaudio.Image> needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.TagLib, std.Unsafe } {
     let nearby = picture_nearby(t, cover).data
     if !nearby.is_empty() {
         let image = fyaudio.decode_image(nearby, room)
         if !(image is .None) { return image }
     }
-    fyaudio.decode_image(fyaudio.read_cover(t.path, cover), room)
+    fyaudio.decode_image(fyaudio.picture_of(t.path, cover), room)
 }
 
 pub struct CoverRequest {
@@ -120,7 +120,7 @@ pub struct CoverFound {
 }
 
 /// Loads the picture for each of `requests` until that closes. When there are several, only the last one matters.
-pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Channel<CoverFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, std.Unsafe } {
+pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Channel<CoverFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.TagLib, std.Unsafe } {
     while (try requests.recv()).ok() is .Some(first) {
         let waiting: Vec<CoverRequest> = [first]
         let _ = requests.drain(mut waiting)
@@ -131,7 +131,7 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
 }
 
 /// Makes a change to the pictures in a file. Gives what went wrong, or nothing.
-priv fn put_cover(t: fycore.Track, c: CoverEdit) -> str needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn put_cover(t: fycore.Track, c: CoverEdit) -> str needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let data = match c.picture {
         .Nothing => []
         .Nearby => {
@@ -151,7 +151,7 @@ priv fn put_cover(t: fycore.Track, c: CoverEdit) -> str needs { std.sys.Clock, s
 
 /// Writes the picture inside each of `tracks` to its folder, and says what came of it. Each folder gets one, from the
 /// last track that has any, as in the C++ version. A different picture that's already there is left alone.
-priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let name = match cover {
         .Front => "cover"
         .Back => "back"
@@ -164,6 +164,7 @@ priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str n
     let last = ""
     for i in 0..tracks.len() {
         let path = tracks[tracks.len() - 1 - i].path.clone()
+        if fycore.archive.is_inside(path) { continue }
         let folder = folder_of(path)
         if done.contains(folder) { continue }
         let data = fyaudio.read_cover(path, cover)

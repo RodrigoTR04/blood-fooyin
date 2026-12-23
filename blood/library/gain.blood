@@ -27,7 +27,7 @@ priv struct Measured {
 }
 
 /// Measures the tracks that `next` counts off, until there are no more.
-priv fn measure_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe } {
+priv fn measure_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe } {
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= tracks.len() || stop.load(.Relaxed) { return }
@@ -36,7 +36,7 @@ priv fn measure_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, stop: Atomic<
 }
 
 /// Measures every track of a group, and gives what's known about each in their order.
-priv fn measure_group(tracks: Vec<fycore.Track>, stop: Atomic<bool>, before: u64, found: std.sync.Channel<GainFound>) -> Vec<Option<fyaudio.Loudness>> needs { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe, std.tasks.Tasks } {
+priv fn measure_group(tracks: Vec<fycore.Track>, stop: Atomic<bool>, before: u64, found: std.sync.Channel<GainFound>) -> Vec<Option<fyaudio.Loudness>> needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
     let next = Atomic.new<u64>(0)
     let measured = std.sync.Channel.new<Measured>(0)
     let all: Vec<Option<fyaudio.Loudness>> = [.None for _ in 0..tracks.len()]
@@ -70,7 +70,7 @@ priv fn measure_group(tracks: Vec<fycore.Track>, stop: Atomic<bool>, before: u64
 }
 
 /// Does each of `requests` until that closes. Setting `stop` ends the one that's being done.
-pub fn run_gains(requests: std.sync.Channel<GainRequest>, stop: Atomic<bool>, found: std.sync.Channel<GainFound>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe, std.tasks.Tasks } {
+pub fn run_gains(requests: std.sync.Channel<GainRequest>, stop: Atomic<bool>, found: std.sync.Channel<GainFound>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
     while (try requests.recv()).ok() is .Some(r) {
         // This may still be set from the last one. Closing comes before setting it, so that isn't missed.
         stop.store(false, .Relaxed)

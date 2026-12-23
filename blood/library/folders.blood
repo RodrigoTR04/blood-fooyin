@@ -125,7 +125,7 @@ priv fn remove_folder(mut s: Store, mut x: Index, mut w: Watcher, path: str, fou
 priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
     s.begin()?
     for path in paths {
-        let clean = tidy(path)
+        let clean = if fycore.archive.is_inside(path) { path.clone() } else { tidy(path) }
         if !clean.is_empty() { let _ = s.db.exec_params("INSERT OR REPLACE INTO LibraryExclusions (Path) VALUES (?)", [bsqlite.OwnedVal.text(clean)])? }
     }
     s.commit()?
@@ -134,7 +134,7 @@ priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.C
 }
 
 priv fn drop_left_out(mut s: Store, mut x: Index, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
-    let gone = [file.clone() for file in x.files.keys_view() if x.left_out.has(fycore.key_path(file)) || x.left_out.has(fycore.key_cue(file))]
+    let gone = [file.clone() for file in x.files.keys_view() if x.left_out.has(fycore.key_path(file)) || x.left_out.has(fycore.key_cue(file)) || x.left_out.has(file)]
     let count = gone.len()
     drop_tracks(mut s, mut x, gone, found)?
     let _ = found.send(.Note { message: if count == 0 { "Nothing in the library had to go" } else { "Left ${count_of(count, "track", "tracks")} out of the library. The files are still there" } })

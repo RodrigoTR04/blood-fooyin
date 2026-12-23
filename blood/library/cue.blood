@@ -35,7 +35,7 @@ priv fn normal_lines(text: str) -> str { text.replace("\r\n", "\n").replace("\r"
 
 /// The tracks of the sheet at `path`. Those whose files aren't there are left out, and all of them are if a file has a
 /// sheet of its own, which goes before this one.
-priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let Some(st) = (try stat_file(path)).ok() else { return [] }
     if st.len > MAX_LYRICS_BYTES { return [] }
     let sheet = fycore.cue.parse(normal_lines(decode_text((try std.sys.Fs.read(path)).ok() ?? [])))
@@ -53,10 +53,10 @@ priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
 }
 
 /// The tracks in a file: those of the sheet in its tags if there is one, or else the whole of it.
-priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let t = read_file(x, path, added)
     let text = t.extra_tag("CUESHEET")
-    if text.is_empty() { return [t] }
+    if text.is_empty() || fycore.archive.is_inside(path) { return [t] }
     let sheet = fycore.cue.parse(normal_lines(text[0]))
     let files: Map<str, fycore.Track> = Map.new()
     files.insert(path.clone(), t.clone())
@@ -67,7 +67,8 @@ priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
 
 /// The track with a key, such as one in a playlist that isn't in the library. If its sheet has changed too much, it's the
 /// whole file.
-priv fn read_key(x: Index, key: str) -> fycore.Track needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn read_key(x: Index, key: str) -> fycore.Track needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
+    if fycore.archive.is_inside(key) { return read_file(x, key, 0) }
     let path = fycore.key_path(key)
     let cue = fycore.key_cue(key)
     if !cue.is_empty() {
@@ -89,7 +90,7 @@ priv fn numbered(sheet: fycore.cue.Sheet, number: str) -> Option<u64> {
 
 /// Changes the tags in `names` of a track in its sheet, since its file has other tracks too. Gives what went wrong, or
 /// nothing. Ratings have no place there.
-priv fn write_part(t: fycore.Track, names: Vec<str>) -> str needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn write_part(t: fycore.Track, names: Vec<str>) -> str needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let changes = [fycore.Tag { name: name.clone(), values: t.tag(name) } for name in names if name != "RATING"]
     if changes.is_empty() { return "" }
     for c in changes {

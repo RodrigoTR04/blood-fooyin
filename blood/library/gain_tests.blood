@@ -1,7 +1,7 @@
 namespace fylibrary
 
 /// Measures `groups` and gives what's found at the end.
-priv fn measured(groups: Vec<Vec<fycore.Track>>, albums: bool, stop_now: bool) -> (Vec<GainResult>, u64, bool, u64) needs { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe, std.tasks.Tasks } {
+priv fn measured(groups: Vec<Vec<fycore.Track>>, albums: bool, stop_now: bool) -> (Vec<GainResult>, u64, bool, u64) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.Tasks } {
     let requests = std.sync.Channel.new<GainRequest>(0)
     let found = std.sync.Channel.new<GainFound>(0)
     let stop = Atomic.new<bool>(false)
@@ -37,7 +37,7 @@ priv fn measured(groups: Vec<Vec<fycore.Track>>, albums: bool, stop_now: bool) -
 priv fn at(name: str) -> fycore.Track { fycore.Track { path: "../tests/data/audio/audiotest.$name", title: name.clone() } }
 
 test "tracks are measured by themselves and as albums" {
-    provide { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe, std.tasks.PoolTasks } {
+    provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.PoolTasks } {
         let one = measured([[at("flac"), at("wav"), fycore.Track { path: "missing.mp3" }, at("ogg")]], false, false)
         assert one.0.len() == 3
         assert one.1 == 1
@@ -61,7 +61,7 @@ test "tracks are measured by themselves and as albums" {
 }
 
 test "measuring can be stopped" {
-    provide { fyaudio.Ebur, fyaudio.Ffmpeg, std.Unsafe, std.tasks.PoolTasks } {
+    provide { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, std.Unsafe, std.tasks.PoolTasks } {
         let many: Vec<fycore.Track> = [at("flac") for _ in 0..300]
         let r = measured([many], false, true)
         assert r.2

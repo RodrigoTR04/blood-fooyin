@@ -83,10 +83,10 @@ priv fn own_mark() -> str needs { Dbus } { "cover-${Dbus.own_number()}-" }
 
 /// Finds the picture of a track for the desktop, which wants the address of a file. One that's inside the music is
 /// written to `cache` first.
-priv fn find_art(t: fycore.Track, cache: str) -> str needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+priv fn find_art(t: fycore.Track, cache: str) -> str needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let nearby = fylibrary.picture_nearby(t, .Front)
     if !nearby.path.is_empty() { return file_address(nearby.path) }
-    let data = fyaudio.read_cover(t.path, .Front)
+    let data = fyaudio.picture_of(t.path, .Front)
     let ending = fyaudio.image_ending(data)
     if ending.is_empty() { return "" }
     // The name says what's in it, since the desktop remembers pictures by their address.
@@ -108,7 +108,7 @@ priv fn clear_art(cache: str) needs { Dbus, std.sys.Fs } {
 
 /// Tells the desktop about each of `states` until that closes, and passes on what it wants to `asks`. Without a desktop
 /// to talk to, it does nothing.
-pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Channel<Ask>, cache: str) needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Channel<Ask>, cache: str) needs { Dbus, std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let Some(l) = connect() else { return }
     let now = State {}
     let art = ""

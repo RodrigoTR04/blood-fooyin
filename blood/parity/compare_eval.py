@@ -109,6 +109,23 @@ track=003
 filesize=1048576
 duration=59999
 bitrate=128
+
+path=unpack://zip|26|file:///music/Rips/Some Björk.zip!Disc 1/03 - Jóga.FLAC
+title=Jóga
+artist=Björk
+album=Homogenic
+track=3
+channels=2
+duration=305000
+
+path=unpack://gz|15|file:///music/a.tar.gz!./x|y!z.mp3
+channels=2
+duration=1000
+
+path=unpack://7z|12|file:///music/é!.7z!CD/plain.ogg
+artist=Nobody
+channels=2
+duration=1000
 '''
 src = open(R + '/tests/core/scriptparsertest.cpp').read()
 own = [m.replace('\\"', '"').replace('\\n', '\n').replace('\\\\', '\\') for m in re.findall(r'u"((?:[^"\\]|\\.)*)"', src)]

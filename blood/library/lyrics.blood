@@ -38,7 +38,7 @@ priv fn add_from_tags(mut out: Vec<TrackLyrics>, t: fycore.Track) {
 }
 
 /// The lyrics in files next to a track and then those in its tags.
-pub fn lyrics_nearby(t: fycore.Track) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+pub fn lyrics_nearby(t: fycore.Track) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     let out: Vec<TrackLyrics> = []
     for path in files_like(fycore.script.parse(LYRICS_PLACE, .IgnoreLayout).evaluate(t, fycore.script.Context {})) {
         let Some(st) = (try stat_file(path)).ok() else { continue }
@@ -72,7 +72,7 @@ pub struct LyricsFound {
 }
 
 /// Finds the lyrics for each of `requests` until that closes. When there are several, only the last one matters.
-pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, std.Unsafe } {
     while (try requests.recv()).ok() is .Some(first) {
         let waiting: Vec<LyricsRequest> = [first]
         let _ = requests.drain(mut waiting)
@@ -86,6 +86,10 @@ pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Cha
 pub fn lyrics_path(t: fycore.Track) -> str { std.path.join(folder_of(t.path), "${t.base_name()}.lrc") }
 
 priv fn save_lyrics(t: fycore.Track, text: str, replace: bool, found: std.sync.Channel<Found>) needs { std.sys.Fs } {
+    if fycore.archive.is_inside(t.path) || fycore.playlist.is_remote(t.path) {
+        let _ = found.send(.Note { message: "There's no folder for lyrics next to this track" })
+        return
+    }
     let path = lyrics_path(t)
     if !replace && (try std.sys.Fs.exists(path)).ok() == .Some(true) {
         let _ = found.send(.Note { message: "There's a $path already, so it stays as it is" })
