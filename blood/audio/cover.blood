@@ -17,6 +17,32 @@ priv fn is_cover(kind: str, cover: Cover) -> bool {
     }
 }
 
+/// A picture in an open file. `data` is where it is in memory.
+priv struct Embedded {
+    kind: str
+    data: u64
+    size: u64
+}
+
+/// Reads a picture from its list of attributes.
+priv fn embedded_at(attributes: u64) -> Embedded needs { std.Unsafe } {
+    let e = Embedded { kind: "", data: 0, size: 0 }
+    let at = attributes
+    while field<u64>(at, 0) != 0 {
+        let a = field<u64>(at, 0)
+        at += 8
+        let name = string_at(field<u64>(a, 0))
+        let value = field<u64>(a, ATTRIBUTE_VALUE)
+        if value == 0 { continue }
+        if name == "pictureType" { e.kind = string_at(value) }
+        if name == "data" {
+            e.data = value
+            e.size = field<u32>(a, ATTRIBUTE_SIZE).to_u64()
+        }
+    }
+    e
+}
+
 /// Finds the picture in a file that's `cover`, still encoded. It's empty if there isn't one. Of several, the last one
 /// counts, or the first in MP4 files.
 pub fn read_cover(path: str, cover: Cover) -> Vec<u8> needs { TagLib, std.Unsafe } {
@@ -35,30 +61,174 @@ pub fn read_cover(path: str, cover: Cover) -> Vec<u8> needs { TagLib, std.Unsafe
     let size: u64 = 0
     let at = pictures
     while field<u64>(at, 0) != 0 {
-        let attributes = field<u64>(at, 0)
+        let e = embedded_at(field<u64>(at, 0))
         at += 8
-        let kind = ""
-        let bytes: u64 = 0
-        let count: u64 = 0
-        while field<u64>(attributes, 0) != 0 {
-            let a = field<u64>(attributes, 0)
-            attributes += 8
-            let name = string_at(field<u64>(a, 0))
-            let value = field<u64>(a, ATTRIBUTE_VALUE)
-            if value == 0 { continue }
-            if name == "pictureType" { kind = string_at(value) }
-            if name == "data" {
-                bytes = value
-                count = field<u32>(a, ATTRIBUTE_SIZE).to_u64()
-            }
-        }
-        if count == 0 || !is_cover(kind, cover) { continue }
-        data = bytes
-        size = count
-        if kind.is_empty() { break }
+        if e.size == 0 || !is_cover(e.kind, cover) { continue }
+        data = e.data
+        size = e.size
+        if e.kind.is_empty() { break }
     }
     if size == 0 || size > MAX_IMAGE_BYTES { return out }
     out = [0 for _ in 0..size]
     let _ = TagLib.copy_out(mut out.items.slice_mut(0, size), data, size)
     out
+}
+
+/// TagLib's numbers for the types of values.
+priv const TEXT_VALUE: u32 = 7
+priv const BYTES_VALUE: u32 = 9
+/// FLAC files can't have larger ones, and nobody needs them elsewhere.
+priv const MAX_EMBEDDED: u64 = 16_000_000
+
+pub fn image_type(data: Vec<u8>) -> str {
+    let Some(name) = picture_decoder(data) else { return "" }
+    match name.to_str() ?? "" {
+        "mjpeg" => "image/jpeg"
+        "png" => "image/png"
+        "gif" => "image/gif"
+        "webp" => "image/webp"
+        _ => "image/bmp"
+    }
+}
+
+/// What a picture's file is called at the end, from its type.
+pub fn image_ending(data: Vec<u8>) -> str {
+    let kind = image_type(data)
+    if kind == "image/jpeg" { ".jpg" } else if kind.is_empty() { "" } else { ".${kind["image/".len()..]}" }
+}
+
+priv fn kind_of(cover: Cover) -> str {
+    match cover {
+        .Front => "Front Cover"
+        .Back => "Back Cover"
+        .Artist => "Artist"
+    }
+}
+
+/// Describes a picture the way TagLib's C interface wants it, in one block of memory for the caller to release. First
+/// come pointers to four attributes and a null, then the attributes, then what they point to. It's 0 if there's no room.
+priv fn describe_picture(data: Vec<u8>, kind: str) -> u64 needs { TagLib } {
+    let parts: Vec<(str, str)> = [("data", ""), ("mimeType", image_type(data)), ("description", ""), ("pictureType", kind.clone())]
+    let words: u64 = 5 + parts.len() * 3
+    let texts = std.bytes.Bytes.new()
+    let starts: Vec<(u64, u64)> = []
+    for p in parts {
+        let name = texts.len()
+        texts.push_str(p.0)
+        texts.push_str("\0")
+        let value = texts.len()
+        texts.push_str(p.1)
+        texts.push_str("\0")
+        starts.push((name, value))
+    }
+    let block = TagLib.allocate(words * 8 + texts.len() + data.len())
+    if block == 0 { return 0 }
+    let text = block + words * 8
+    let image = text + texts.len()
+    let head = std.bytes.Bytes.new()
+    for i in 0..parts.len() { head.push_u64_le(block + 40 + i * 24) }
+    head.push_u64_le(0)
+    for i in 0..parts.len() {
+        head.push_u64_le(text + starts[i].0)
+        head.push_u32_le(if i == 0 { BYTES_VALUE } else { TEXT_VALUE })
+        head.push_u32_le(if i == 0 { data.len().to_u32() } else { 0 })
+        head.push_u64_le(if i == 0 { image } else { text + starts[i].1 })
+    }
+    let _ = TagLib.copy_in(block, head.view_of(), head.len())
+    let _ = TagLib.copy_in(text, texts.view_of(), texts.len())
+    let _ = TagLib.copy_in(image, data.view_of(), data.len())
+    block
+}
+
+/// The kinds and contents of the pictures in an open file, as text that can be compared.
+priv fn picture_list(file: u64) -> Vec<str> needs { TagLib, std.Unsafe } {
+    let out: Vec<str> = []
+    let pictures = TagLib.pictures(file, c"PICTURE")
+    if pictures == 0 { return out }
+    let at = pictures
+    while field<u64>(at, 0) != 0 {
+        out.push(listed_at(embedded_at(field<u64>(at, 0))))
+        at += 8
+    }
+    TagLib.free_pictures(pictures)
+    out.sort()
+    out
+}
+
+priv fn listed_at(e: Embedded) -> str needs { TagLib } {
+    let data: Vec<u8> = [0 for _ in 0..e.size]
+    let _ = TagLib.copy_out(mut data.items.slice_mut(0, e.size), e.data, e.size)
+    listed(e.kind, data)
+}
+
+/// Whether a saved file has just the pictures in `expected`.
+priv fn has_pictures(path: str, expected: Vec<str>) -> bool needs { TagLib, std.Unsafe } {
+    let file = open_file(path)
+    if file == 0 { return false }
+    let same = TagLib.is_valid(file) != 0 && picture_list(file) == expected
+    TagLib.free(file)
+    same
+}
+
+priv fn listed(kind: str, data: Vec<u8>) -> str { "$kind ${fycore.md5.hex_of(data)}" }
+
+/// Whether putting in a new picture takes the place of one that's a `kind`. Taking one out also takes the ones without
+/// a proper kind, since those are shown as the front.
+priv fn is_replaced(kind: str, cover: Cover, removing: bool) -> bool { if removing { is_cover(kind, cover) } else { kind.is_empty() || kind == kind_of(cover) } }
+
+/// Puts a picture in a music file as its `cover`, or takes that out if `data` is empty. Other pictures and all the tags
+/// stay as they are. Gives what went wrong, or nothing if it's done.
+pub fn write_cover(path: str, cover: Cover, data: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
+    if !can_write(path) { return "pictures in this kind of file can't be changed" }
+    if !data.is_empty() {
+        if !is_image(data) { return "that isn't a picture that can be used" }
+        if data.len() > MAX_EMBEDDED { return "the picture is larger than 16 MB" }
+        if is_mp4(path) && image_type(data) == "image/webp" { return "MP4 files can't have WebP pictures" }
+    }
+    if is_mp4(path) && cover != Cover.Front { return if data.is_empty() { "" } else { "MP4 files only have a front picture" } }
+
+    let tags = read_all(path)
+    let file = open_file(path)
+    if file == 0 { return "the file can't be opened" }
+    if TagLib.is_valid(file) == 0 {
+        TagLib.free(file)
+        return "the file can't be opened"
+    }
+    let block: u64 = 0
+    let expected: Vec<str> = []
+    let ok = true
+    let found = false
+    let pictures = TagLib.pictures(file, c"PICTURE")
+    // The ones that stay are handed back as they came, so nothing about them is lost.
+    let _ = TagLib.set_pictures(file, c"PICTURE", 0)
+    if pictures != 0 {
+        let at = pictures
+        while field<u64>(at, 0) != 0 {
+            let e = embedded_at(field<u64>(at, 0))
+            if is_replaced(e.kind, cover, data.is_empty()) {
+                found = true
+            } else {
+                if TagLib.add_picture(file, c"PICTURE", field<u64>(at, 0)) == 0 { ok = false }
+                expected.push(listed_at(e))
+            }
+            at += 8
+        }
+    }
+    if !data.is_empty() {
+        block = describe_picture(data, kind_of(cover))
+        if block == 0 || TagLib.add_picture(file, c"PICTURE", block) == 0 { ok = false }
+        expected.push(listed(if is_mp4(path) { "" } else { kind_of(cover) }, data))
+    }
+    expected.sort()
+    if ok && picture_list(file) != expected { ok = false }
+    let problem = if ok { "" } else { "this kind of file can't have that picture" }
+    let nothing = data.is_empty() && !found
+    if ok && !nothing && TagLib.save(file) == 0 { problem = "the file can't be written" }
+    if pictures != 0 { TagLib.free_pictures(pictures) }
+    TagLib.release(block)
+    TagLib.free(file)
+    if nothing || !problem.is_empty() { return problem }
+    let wrong = put_right(path, [], tags)
+    if !wrong.is_empty() { return wrong }
+    if has_pictures(path, expected) { "" } else { "the pictures didn't come out right" }
 }

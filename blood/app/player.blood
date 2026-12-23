@@ -69,6 +69,15 @@ pub enum Msg {
     /// Shows or hides the artwork panel.
     ToggleArtwork
     ShowCover(fyaudio.Cover)
+    /// Shows or hides what can be done with the pictures in files.
+    ToggleCoverTools
+    /// Puts the picture whose path is typed in the selected files, or the one next to each if there's none.
+    EmbedCover
+    /// Takes the picture out of the selected files, after asking first.
+    RemoveCover
+    /// Writes the picture inside the selected files next to them.
+    ExtractCover
+    CoverPath(str)
     /// Shows the artwork in place of the list, or the list again.
     Enlarge
     /// Escape.
@@ -154,6 +163,11 @@ pub struct Player {
     pub artwork: bool = true
     pub cover: fyaudio.Cover = .Front
     pub enlarged: bool = false
+    /// Whether the buttons for changing pictures are shown, what's typed there, and the files that
+    /// removing was pressed once for.
+    pub cover_tools: bool = false
+    pub cover_path: str = ""
+    priv removing: Vec<str> = []
     /// The picture that's shown. The last one stays until the next has loaded.
     pub art: Option<Artwork> = .None
     /// Which picture was last asked for.
@@ -477,6 +491,9 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     p.outdated = true
 }
 
+/// Whether the user was just asked if the pictures of the chosen files should really go.
+pub fn Player.is_removing(p: Player) -> bool { !p.removing.is_empty() && p.removing == [t.path.clone() for t in p.rated_tracks()] }
+
 pub fn Player.first_selected(p: Player) -> Option<fycore.Track> {
     if p.selected.len() == 0 { return .None }
     for row in p.shown { if p.selected.contains(p.row_id(row)) { return .Some(p.row_track(row)) } }
@@ -680,6 +697,11 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.message = message.clone()
                 p.outdated = true
             }
+            .Extracted { message } => {
+                p.message = message.clone()
+                // Asks for the picture again, as there may be a file for it now.
+                p.art_key = ""
+            }
             .Note { message } => { p.message = message.clone() }
             .Finished { .. } => { p.scanning = false }
             .Failed { message } => {
@@ -735,6 +757,7 @@ priv fn cursor_at(p: Player) -> Option<u64> {
 }
 
 priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
+    p.removing = []
     if at >= p.shown.len() { return }
     let id = p.row_id(p.shown[at])
     if extend {
@@ -878,7 +901,33 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.enlarged = false
             jobs.push(.Set { name: "Artwork", value: if p.artwork { "shown" } else { "hidden" } })
         }
-        .ShowCover(cover) => { p.cover = cover }
+        .ShowCover(cover) => {
+            p.cover = cover
+            p.removing = []
+        }
+        .ToggleCoverTools => {
+            p.cover_tools = !p.cover_tools
+            p.removing = []
+        }
+        .CoverPath(text) => { p.cover_path = text.clone() }
+        .EmbedCover => {
+            let path = fycore.text.trimmed(p.cover_path)
+            p.change_covers(if path.is_empty() { .Nearby } else { .File { path } })
+            p.cover_path = ""
+        }
+        .RemoveCover => {
+            // Asking again is only good for the same files, and the playing track can have changed meanwhile.
+            if p.is_removing() {
+                p.change_covers(.Nothing)
+                p.removing = []
+            } else {
+                p.removing = [t.path.clone() for t in p.pictured_tracks()]
+            }
+        }
+        .ExtractCover => {
+            let tracks = p.pictured_tracks()
+            if !tracks.is_empty() { jobs.push(.ExtractCovers { tracks, cover: p.cover }) }
+        }
         .Enlarge => { p.enlarged = !p.enlarged }
         .Back => {
             p.enlarged = false

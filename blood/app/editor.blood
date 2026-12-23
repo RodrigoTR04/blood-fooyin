@@ -101,6 +101,17 @@ priv fn in_use(p: Player, path: str) -> bool {
     false
 }
 
+priv fn joined_covers(old: Vec<fylibrary.CoverEdit>, new: Vec<fylibrary.CoverEdit>) -> Vec<fylibrary.CoverEdit> {
+    let out: Vec<fylibrary.CoverEdit> = []
+    for o in old {
+        let again = false
+        for n in new { if n.cover == o.cover { again = true } }
+        if !again { out.push(o.clone()) }
+    }
+    for n in new { out.push(n.clone()) }
+    out
+}
+
 /// Holds edits until their files can be changed. Several to the same file become one.
 pub fn Player.hold_edits(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
     for e in edits {
@@ -111,6 +122,8 @@ pub fn Player.hold_edits(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
                 if name == "RATING" { w.track.stats = e.track.stats.clone() } else { w.track.set_tag(name, e.track.tag(name)) }
                 if !w.names.contains(name) { w.names.push(name.clone()) }
             }
+            // A later change to the same picture takes the place of the earlier one.
+            w.covers = joined_covers(w.covers, e.covers)
             merged = true
         }
         if !merged { p.waiting.push(e.clone()) }
@@ -147,7 +160,11 @@ pub fn Player.start_editing(mut p: Player) {
 /// Saves what was changed, and closes the editor.
 pub fn Player.save_edits(mut p: Player) {
     let Some(e) = move std.mem.take(mut p.editor) else { return }
-    let edits = e.edits()
+    save_soon(mut p, e.edits())
+}
+
+/// Has files changed as soon as they aren't being played, and tells the user.
+priv fn save_soon(mut p: Player, edits: Vec<fylibrary.TagEdit>) {
     if edits.is_empty() { return }
     let busy: u64 = 0
     for item in edits { if in_use(p, item.track.path) { busy += 1 } }

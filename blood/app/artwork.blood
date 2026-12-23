@@ -58,6 +58,33 @@ pub fn Player.show_cover(mut p: Player, key: str, art: Option<Artwork>) {
     if key == p.art_key { p.art = art }
 }
 
+/// The tracks whose pictures the buttons change: the selected ones, or else the one that's playing.
+pub fn Player.pictured_tracks(p: Player) -> Vec<fycore.Track> { p.rated_tracks() }
+
+/// Changes the picture that's chosen in every such track's file.
+pub fn Player.change_covers(mut p: Player, picture: fylibrary.NewPicture) {
+    let edits = [fylibrary.TagEdit { track: t.clone(), covers: [fylibrary.CoverEdit { cover: p.cover, picture: picture.clone() }] } for t in p.pictured_tracks()]
+    save_soon(mut p, edits)
+}
+
+/// What can be done with the pictures inside files.
+priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
+    let small = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
+    let files = if count == 1 { "1 file" } else { "$count files" }
+    v.field("cover-path", "Path of a picture", p.cover_path, field) { move text => Msg.CoverPath(text) }
+    v.row("cover-buttons", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
+        ui.kit.button(mut v, "embed", "Put in $files", small, .Dark, .EmbedCover)
+        ui.kit.button(mut v, "extract", "Extract", small, .Dark, .ExtractCover)
+    }
+    v.row("cover-remove", ui.Box { w: .Fill, justify: .Center }) { mut v =>
+        let sure = p.is_removing()
+        let label = if sure { "Really remove from $files?" } else { "Remove from $files" }
+        let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
+        ui.kit.button(mut v, "remove-cover", label, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .Dark, .RemoveCover)
+    }
+}
+
 /// Draws the picture as large as it fits in the middle of a `width` by `height` box. Clicking it enlarges it, or makes
 /// it small again.
 priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
@@ -80,7 +107,7 @@ priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
 
 pub fn draw_enlarged(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) { draw_picture(p, mut v, width, height) }
 
-pub fn draw_panel(p: Player, mut v: ui.View<Msg>) {
+pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let theme = ui.Theme.dark()
     v.col("panel", ui.Box { w: .Fixed { pt: PANEL_WIDTH }, h: .Fill, gap: 6.0 }) { mut v =>
         draw_picture(p, mut v, PANEL_WIDTH, PANEL_WIDTH)
@@ -90,7 +117,10 @@ pub fn draw_panel(p: Player, mut v: ui.View<Msg>) {
                 let kind: ui.kit.ButtonKind = if p.cover == k.1 { .Secondary } else { .Ghost }
                 ui.kit.button(mut v, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .ShowCover(k.1))
             }
+            let kind: ui.kit.ButtonKind = if p.cover_tools { .Secondary } else { .Ghost }
+            ui.kit.button(mut v, "cover-tools", "Change", ui.kit.ButtonStyle { kind, size: .Sm }, .Dark, .ToggleCoverTools)
         }
+        if p.cover_tools { draw_cover_tools(p, mut v, field) }
         if p.pictured() is .Some(t) {
             let strong = v.style(ui.Style { font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
             let plain = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })

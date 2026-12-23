@@ -98,17 +98,22 @@ pub fn write_tags(t: fycore.Track, names: Vec<str>) -> str needs { TagLib, std.U
     // Saving can copy a value between the kinds of tag in an MP3 file, so that it's there twice. Another go puts right
     // whatever isn't as it should be.
     let kept = [b.clone() for b in before if !has(changes, b.name)]
-    let wrong = differences(t.path, changes, kept)
-    if !wrong.is_empty() {
-        let now: Map<str, Vec<str>> = Map.new()
-        for n in read_all(t.path) { now.insert(n.name.clone(), n.values.clone()) }
-        // Each save moves the first value of a tag to the end in a WMA file, so the last one goes in first.
-        let again = [fycore.Tag { name: w.name.clone(), values: if now.lookup(w.name) == .Some(moved(w.values, 1)) { moved(w.values, w.values.len() - 1) } else { w.values.clone() } } for w in wrong]
-        let _ = save_changes(t.path, again)
-        wrong = differences(t.path, changes, kept)
-    }
+    let wrong = put_right(t.path, changes, kept)
     if names.contains("RATING") { set_popm(t.path, t.stats.rating) }
-    if wrong.is_empty() { "" } else { "its ${wrong[0].name} didn't come out right" }
+    wrong
+}
+
+/// Puts right any tags that a save has moved. Gives what's still wrong after that.
+priv fn put_right(path: str, changes: Vec<fycore.Tag>, kept: Vec<fycore.Tag>) -> str needs { TagLib, std.Unsafe } {
+    let wrong = differences(path, changes, kept)
+    if wrong.is_empty() { return "" }
+    let now: Map<str, Vec<str>> = Map.new()
+    for n in read_all(path) { now.insert(n.name.clone(), n.values.clone()) }
+    // Each save moves the first value of a tag to the end in a WMA file, so the last one goes in first.
+    let again = [fycore.Tag { name: w.name.clone(), values: if now.lookup(w.name) == .Some(moved(w.values, 1)) { moved(w.values, w.values.len() - 1) } else { w.values.clone() } } for w in wrong]
+    let _ = save_changes(path, again)
+    let left = differences(path, changes, kept)
+    if left.is_empty() { "" } else { "its ${left[0].name} didn't come out right" }
 }
 
 /// `values` starting from the one at `from`, with those before it at the end.

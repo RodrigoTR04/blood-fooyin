@@ -34,6 +34,14 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
     match move job {
         .Open { path } => .Open { path: full_path(path, home) }
         .Export { path, tracks } => .Export { path: full_path(path, home), tracks }
+        .WriteTags { edits } => {
+            let out: Vec<fylibrary.TagEdit> = []
+            for e in edits {
+                let covers = [fylibrary.CoverEdit { cover: c.cover, picture: if c.picture is .File { path } { fylibrary.NewPicture.File { path: full_path(path, home) } } else { c.picture.clone() } } for c in e.covers]
+                out.push(fylibrary.TagEdit { track: e.track.clone(), names: e.names.clone(), covers })
+            }
+            .WriteTags { edits: out }
+        }
         .ExportHistory { path } => .ExportHistory { path: full_path(path, home) }
         other => other
     }

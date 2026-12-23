@@ -1,9 +1,24 @@
 namespace fylibrary
 
+/// Where a picture to put in a file is from.
+pub enum NewPicture {
+    /// Takes out the one that's there.
+    Nothing
+    File { path: str }
+    /// The picture file next to the track.
+    Nearby
+}
+
+pub struct CoverEdit {
+    pub cover: fyaudio.Cover
+    pub picture: NewPicture
+}
+
 /// A change to a file's tags: those in `names` become what they are in `track`. `RATING` stands for its rating.
 pub struct TagEdit {
     pub track: fycore.Track
-    pub names: Vec<str>
+    pub names: Vec<str> = []
+    pub covers: Vec<CoverEdit> = []
 }
 
 /// What the library can be asked to do.
@@ -16,6 +31,8 @@ pub enum Job {
     Set { name: str, value: str }
     /// Changes tags in files.
     WriteTags { edits: Vec<TagEdit> }
+    /// Writes the pictures inside some tracks to files next to them.
+    ExtractCovers { tracks: Vec<fycore.Track>, cover: fyaudio.Cover }
     /// Remembers that a track was played.
     Played { listen: fycore.history.Listen }
     /// Rates tracks, given by their hash, from 0 to 1. A 0 takes the rating away.
@@ -48,6 +65,8 @@ pub enum Found {
     Report { days: u64, report: fycore.history.Report }
     /// The history has changed, and what to tell the user about it.
     Imported { message: str }
+    /// Picture files have been written, and what to tell the user about it.
+    Extracted { message: str }
     /// Something worth telling the user.
     Note { message: str }
     /// Everything has been checked. `folders` is how many are in the library.
@@ -219,10 +238,11 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 } else {
                     fycore.playlist.write_m3u(tracks, folder_of(path))
                 }
-                let saved = (try std.sys.Fs.write(path, std.bytes.of_str(text))).is_ok()
+                let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
                 let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
             }
             .WriteTags { edits } => write_files(mut store, mut x, edits, found)?
+            .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
             .Played { listen } => play(mut store, mut x, listen)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
@@ -247,7 +267,8 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, found: 
     for e in edits {
         let path = e.track.path.clone()
         let from = fyaudio.read_tags(path).hash()
-        let wrong = fyaudio.write_tags(e.track, e.names)
+        let wrong = if e.names.is_empty() { "" } else { fyaudio.write_tags(e.track, e.names) }
+        for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c) } }
         if wrong.is_empty() {
             done += 1
         } else {
@@ -271,6 +292,19 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, found: 
     } else {
         "Saved ${count_of(done, "file", "files")}"
     } })
+}
+
+/// Writes a file for the user, all at once. Blood's own `write` makes files that no one else can read, not even a media
+/// server.
+priv fn save_file(path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let f = std.sys.AtomicFile.create(path, 0o644)?
+    try { f.write_all(bytes.view_of())? } catch {
+        e => {
+            std.sys.AtomicFile.abort(move f)
+            fail e
+        }
+    }
+    std.sys.AtomicFile.commit(move f)?
 }
 
 priv fn folder_of(path: str) -> str { (try std.path.parent(path)).ok() ?? "" }

@@ -34,3 +34,42 @@ test "pictures are found next to a track, in order" {
         assert picture_nearby(t, .Artist).path.ends_with("/Album/someone.gif")
     }
 }
+
+test "pictures move between files and folders" {
+    provide { std.sys.Host, std.tasks.PoolTasks, fyaudio.TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let song = std.path.join(dir.path(), "a.flac")
+        let picture = std.path.join(dir.path(), "cover.gif")
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let t = fyaudio.read_tags(song)
+        let put = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .Nearby }] }
+        assert messages(events(db, [.WriteTags { edits: [put.clone()] }])).contains("no picture next to it")
+
+        std.sys.write_text(picture, "GIF89a, as far as anyone can tell")?
+        assert messages(events(db, [.WriteTags { edits: [put.clone()] }])) == "Saved 1 file"
+        assert fyaudio.read_cover(song, .Front) == std.sys.Fs.read(picture)?
+
+        // One that's in the folder already isn't written over.
+        std.sys.write_text(picture, "GIF89a, but another one")?
+        let extract: Vec<fycore.Track> = [t.clone()]
+        let _ = events(db, [.ExtractCovers { tracks: extract, cover: .Front }])
+        assert std.sys.Fs.read_text(picture)? == "GIF89a, but another one"
+        std.sys.Fs.remove(picture)?
+        let again: Vec<fycore.Track> = [t.clone()]
+        let said = ""
+        for e in events(db, [.ExtractCovers { tracks: again, cover: .Front }]) { if e is .Extracted { message } { said = message.clone() } }
+        assert said == "Saved $picture"
+        assert std.sys.Fs.read_text(picture)? == "GIF89a, as far as anyone can tell"
+
+        let empty = std.path.join(dir.path(), "empty.png")
+        std.sys.write_text(empty, "")?
+        let bad = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .File { path: empty } }] }
+        assert messages(events(db, [.WriteTags { edits: [bad] }])).contains("is empty")
+        assert !fyaudio.read_cover(song, .Front).is_empty()
+        let out = TagEdit { track: t.clone(), covers: [CoverEdit { cover: .Front, picture: .Nothing }] }
+        assert messages(events(db, [.WriteTags { edits: [out] }])) == "Saved 1 file"
+        assert fyaudio.read_cover(song, .Front).is_empty()
+    }
+}

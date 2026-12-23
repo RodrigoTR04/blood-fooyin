@@ -19,7 +19,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. Ratings of WMA files, and play counts in files, aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. Renaming, merging and removing devices isn't ported |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, but the tab only shows the main parts. The year in review isn't ported |
-| Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online, and saving or removing pictures aren't ported |
+| Artwork (`audio/image.blood`, `audio/cover.blood`, `library/artwork.blood`, `app/artwork.blood`) | A panel with the front, back or artist picture of the playing or selected track, from files next to it or inside it. Pictures can be put in files, taken out and extracted. Choosing where to look, thumbnails in lists, the disc styles, colours from artwork, searching online and converting pictures aren't ported |
 | Layouts, themes, settings, plugins | Not started |
 
 ## Building the player
@@ -76,6 +76,11 @@ interface" below for why.
   puts others in custom tags that most players don't read.
 - Several values in a WMA file keep their order, and a rating can be taken out of an MP4 file. In the C++ version the
   first changes with each save and the second doesn't work.
+- Taking the front picture out of a file also takes the ones marked as "other", since those are shown as the front too.
+  In the C++ version they stay, so the picture can seem not to have gone.
+- Extracting a picture never writes over one that's already in the folder. The C++ version does.
+- MP4 files don't take WebP pictures, which the C++ version turns into JPEG first. WavPack, APE and Musepack files don't
+  take artist pictures, since TagLib's C interface has none there.
 - With nothing playing, the artwork of the selected track is shown. The C++ version keeps the last one that played.
 
 ## Moving a listening history over
@@ -90,7 +95,8 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_tags.py` has each version change the same
-files, and compares what both then read. `compare_cover.py` compares pictures and where they're found. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
+files, and compares what both then read. `compare_cover.py` compares pictures and where they're
+found, and `compare_put_cover.py` putting them in files. `compare_decode.py` and `compare_seek.py` check a folder of music against `ffmpeg` instead.
 
 ## Building the interface
 

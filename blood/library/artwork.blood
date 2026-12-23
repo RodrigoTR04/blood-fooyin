@@ -129,3 +129,59 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room) })
     }
 }
+
+/// Makes a change to the pictures in a file. Gives what went wrong, or nothing.
+priv fn put_cover(t: fycore.Track, c: CoverEdit) -> str needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let data = match c.picture {
+        .Nothing => []
+        .Nearby => {
+            let found = picture_nearby(t, c.cover)
+            if found.path.is_empty() { return "there's no picture next to it" }
+            found.data
+        }
+        .File { path } => {
+            let Some(bytes) = (try std.sys.Fs.read(path)).ok() else { return "$path can't be read" }
+            // An empty one would mean taking the picture out.
+            if bytes.is_empty() { return "$path is empty" }
+            bytes
+        }
+    }
+    fyaudio.write_cover(t.path, c.cover, data)
+}
+
+/// Writes the picture inside each of `tracks` to its folder, and says what came of it. Each folder gets one, from the
+/// last track that has any, as in the C++ version. A different picture that's already there is left alone.
+priv fn extract_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover) -> str needs { std.sys.Fs, fyaudio.TagLib, std.Unsafe } {
+    let name = match cover {
+        .Front => "cover"
+        .Back => "back"
+        .Artist => "artist"
+    }
+    let done: Set<str> = Set.new()
+    let written: u64 = 0
+    let there: u64 = 0
+    let failed: u64 = 0
+    let last = ""
+    for i in 0..tracks.len() {
+        let path = tracks[tracks.len() - 1 - i].path.clone()
+        let folder = folder_of(path)
+        if done.contains(folder) { continue }
+        let data = fyaudio.read_cover(path, cover)
+        let ending = fyaudio.image_ending(data)
+        if ending.is_empty() { continue }
+        let _ = done.insert(folder.clone())
+        last = std.path.join(folder, "$name$ending")
+        // The same name with another ending would be found first or instead of it.
+        if !matching(folder, "$name.*", false).is_empty() {
+            there += 1
+            continue
+        }
+        if (try save_file(last, data)).is_ok() { written += 1 } else { failed += 1 }
+    }
+    if failed > 0 { return "${count_of(failed, "picture", "pictures")} couldn't be saved, such as $last" }
+    let kept = if there == 0 { "" } else { "${count_of(there, "folder already has", "folders already have")} one, which stays" }
+    if written == 0 { return if there == 0 { "There's no such picture inside these files" } else { kept } }
+    let out = if written == 1 { "Saved $last" } else { "Saved $written pictures" }
+    if there > 0 { out.push(". $kept") }
+    out
+}
