@@ -12,6 +12,7 @@ pub enum SettingMsg {
     Discord
     Tray
     Wave
+    Albums
     /// Which of `visual_names` to show.
     Visual(u64)
 }
@@ -100,6 +101,10 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
             p.visual.kind = visual_at(n)
             p.visual.heard.clear()
         }
+        .Albums => {
+            p.show_albums = !p.show_albums
+            refresh(mut p)
+        }
         .Wave => { p.wave.on = !p.wave.on }
     }
 }
@@ -113,6 +118,7 @@ priv fn choices(p: Player) -> Vec<Choice> {
         Choice { key: "notify", title: "Show each track", about: "A notification from your desktop says what starts playing.", on: p.notify, msg: .Setting(.Notify) }
         Choice { key: "tray", title: "Icon in the system tray", about: "Closing the window only hides it then, and the music goes on. Quit in the icon's menu ends the player.", on: p.tray, msg: .Setting(.Tray) }
         Choice { key: "discord", title: "Show what's playing on Discord", about: "Others see the title, artist and album on your profile while Discord is running.", on: p.discord, msg: .Setting(.Discord) }
+        Choice { key: "albums", title: "Show albums with their covers", about: "Above the first track of each album in the library and playlists.", on: p.show_albums, msg: .Setting(.Albums) }
         Choice { key: "wave", title: "Show the sound in the seek bar", about: "Its shape shows where a track is loud and quiet. Each track is read once for that.", on: p.wave.on, msg: .Setting(.Wave) }
         Choice { key: "controls-below", title: "Controls at the bottom", about: "Play, the seek bar and the volume go below everything else.", on: p.wanted_look.controls_below, msg: .Look(.ToggleControls) }
         Choice { key: "artwork-left", title: "Artwork on the left", about: "The panel with the picture and what's playing changes sides.", on: p.wanted_look.artwork_left, msg: .Look(.ToggleArtworkSide) }

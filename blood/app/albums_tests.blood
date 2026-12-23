@@ -1,0 +1,43 @@
+namespace fooyin
+
+priv fn with_albums() -> Player {
+    let p = provide { std.sys.Clock.Fixed } { Player.new(1) }
+    let out: Vec<fyaudio.Command> = []
+    let a = song("a1", "A", "1")
+    let b = song("a2", "A", "2")
+    let c = song("b1", "B", "1")
+    a.album = "First"
+    b.album = "First"
+    c.album = "Second"
+    provide { std.sys.Clock.Fixed } { p.library([.Tracks { tracks: [c, b, a] }], mut out) }
+    p.show_albums = true
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    p.resize_list(200.0)
+    p
+}
+
+test "albums start with a header and scrolling knows" {
+    let p = with_albums()
+    assert titles(p) == "a1 a2 b1"
+    assert p.has_head(0) && !p.has_head(1) && p.has_head(2) && p.albums[0].count == 2 && p.albums[0].total_ms == 20_000
+    assert p.view.rows.total() == ui.engine.height_units(ROW_HEIGHT * 3.0 + ALBUM_HEAD * 2.0)
+    let _ = doing(mut p, .SelectAlbum { at: 0, toggle: false })
+    assert p.selected.len() == 2
+    let _ = doing(mut p, .SelectAlbum { at: 2, toggle: true })
+    assert p.selected.len() == 3
+    p.resize_list(100.0)
+    let _ = doing(mut p, .MoveCursor(9))
+    assert p.view.offset() == p.view.rows.total() - p.view.view
+    // The queue and the radio have none.
+    let _ = doing(mut p, .Show(.Queue))
+    assert p.albums.is_empty()
+}
+
+test "covers are asked for once and not kept for ever" {
+    let p = with_albums()
+    let first = p.wanted_thumbs(1.0)
+    assert first.len() == 2 && first[0].track.title == "a1" && p.wanted_thumbs(1.0).is_empty()
+    for i in 0..400 { p.thumbs.insert("$i", Thumb {}) }
+    let _ = p.old_thumbs()
+    assert p.thumbs.len() <= KEPT_THUMBS && p.thumbs.contains(first[0].key)
+}

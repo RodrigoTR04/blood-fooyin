@@ -30,6 +30,8 @@ pub enum Msg {
     RepeatSection
     Search(str)
     Show(Tab)
+    /// A click on the header of the album that starts at a row.
+    SelectAlbum { at: u64, toggle: bool }
     /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
     Select { at: u64, toggle: bool, extend: bool }
     PlayAt(u64)
@@ -261,6 +263,13 @@ pub struct Player {
     pub visual: Visual = Visual {}
     pub section: Section = Section {}
     pub words: WordsPage = WordsPage {}
+    /// Whether albums have headers, where they are among the rows, and their covers.
+    pub show_albums: bool = false
+    pub albums: Vec<AlbumRun> = []
+    pub thumbs: Map<str, Thumb> = Map.new()
+    priv thumb_turn: u64 = 0
+    /// How long the rows that are shown take together.
+    pub shown_ms: u64 = 0
     pub keys: KeysPage = KeysPage {}
     pub sound: SoundSettings = SoundSettings {}
     pub devices: Vec<Device> = []
@@ -381,8 +390,13 @@ pub fn Player.pace(p: Player) -> i64 {
 
 /// Fits the list to `height` points, keeping its place.
 pub fn Player.resize_list(mut p: Player, height: f32) {
+    if p.view.view == ui.engine.height_units(height) { return }
+    fit_list(mut p, height)
+}
+
+priv fn fit_list(mut p: Player, height: f32) {
     let offset = p.view.offset()
-    p.view = rows_view(p.shown.len(), height)
+    p.view = list_view(p, height)
     let _ = p.view.scroll_to(offset)
 }
 
@@ -415,6 +429,12 @@ pub fn Player.row_track(p: Player, row: u64) -> fycore.Track {
     if tab_list(p) is .Some(at) { p.lists[at].entries[row].track.clone() } else { p.queue.items[row].track.clone() }
 }
 
+/// How long the track of a row is, without copying all of it.
+priv fn Player.row_length(p: Player, row: u64) -> u64 {
+    if p.tab is .Radio { return p.radio.list.entries[row].track.duration_ms }
+    if tab_list(p) is .Some(at) { p.lists[at].entries[row].track.duration_ms } else { p.queue.items[row].track.duration_ms }
+}
+
 /// Finds the rows to show after the tab, its tracks or the search change.
 priv fn refresh(mut p: Player) {
     let cx = p.context()
@@ -432,8 +452,11 @@ priv fn refresh(mut p: Player) {
     }
     p.shown = shown
     p.selected = kept
+    p.albums = find_albums(p)
+    p.shown_ms = 0
+    for row in p.shown { p.shown_ms += p.row_length(row) }
     let height = ui.engine.points(p.view.view)
-    p.resize_list(height)
+    fit_list(mut p, height)
 }
 
 priv fn open_tab(mut p: Player, tab: Tab) {
@@ -993,8 +1016,8 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
 
 /// Scrolls just far enough to show the row at `at`.
 priv fn reveal(mut p: Player, at: u64) {
-    let top = at.to_i64() * ui.engine.height_units(ROW_HEIGHT)
-    let bottom = top + ui.engine.height_units(ROW_HEIGHT)
+    let top = p.view.rows.top(at)
+    let bottom = top + p.view.rows.height(at)
     if top < p.view.offset() {
         let _ = p.view.scroll_to(top)
     } else if bottom > p.view.offset() + p.view.view {
@@ -1307,6 +1330,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             open_tab(mut p, tab)
         }
         .Select { at, toggle, extend } => select(mut p, at, toggle, extend)
+        .SelectAlbum { at, toggle } => p.select_album(at, toggle)
         .PlayAt(at) => {
             select(mut p, at, false, false)
             if place_at(p, at) is .Some(place) { start(mut p, place, mut out) }

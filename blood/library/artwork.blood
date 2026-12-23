@@ -199,3 +199,19 @@ priv fn write_covers(tracks: Vec<fycore.Track>, cover: fyaudio.Cover, given: Vec
     if there > 0 { out.push(". $kept") }
     out
 }
+
+/// Loads small pictures for `requests` until that closes. The newest ones go first, since they're for what's seen now.
+pub fn run_thumbs(requests: std.sync.Channel<CoverRequest>, found: std.sync.Channel<CoverFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, fyaudio.TagLib, std.Unsafe } {
+    let waiting: Vec<CoverRequest> = []
+    while true {
+        if waiting.is_empty() {
+            let .Some(first) = move (try requests.recv()).ok() else { return }
+            waiting.push(first)
+        }
+        let _ = requests.drain(mut waiting)
+        if requests.is_closed() { return }
+        let r = waiting[waiting.len() - 1].clone()
+        waiting.truncate(waiting.len() - 1)
+        let _ = found.send(CoverFound { key: r.key.clone(), image: load_cover(r.track, r.cover, r.room) })
+    }
+}

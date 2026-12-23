@@ -107,6 +107,24 @@ priv fn show_artwork(
     }
 }
 
+/// Keeps the small covers in the list up to date.
+priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.CoverRequest>, found: std.sync.Channel<fylibrary.CoverFound>) needs { ui.WindowHost } {
+    let .Some(info) = r.window(.Main) else { return }
+    for request in p.wanted_thumbs(info.scale) { let _ = requests.send(request.clone()) }
+    let all: Vec<fylibrary.CoverFound> = []
+    if found.drain(mut all) > 0 {
+        for f in all {
+            let .Some(image) = f.image else { continue }
+            let .Some(old) = p.thumbs.remove(f.key) else { continue }
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+            p.thumbs.insert(f.key.clone(), Thumb { art: if id.is_none() { .None } else { .Some(Artwork { image: id, width: image.width, height: image.height }) }, used: old.used })
+        }
+        r.invalidate(.Main)
+    }
+    for id in p.old_thumbs() { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+}
+
 /// Opens a page in the user's browser.
 priv fn open_page(url: str) needs { std.sys.Process } {
     let c = std.sys.command("xdg-open")
@@ -294,6 +312,8 @@ priv fn show(
     stop_checking: Atomic<bool>,
     lookups: std.sync.Channel<fyonline.LookupRequest>,
     looked_up: std.sync.Channel<fyonline.LookupFound>,
+    thumbs: std.sync.Channel<fylibrary.CoverRequest>,
+    thumbs_found: std.sync.Channel<fylibrary.CoverFound>,
     presences: std.sync.Channel<fydesktop.Presence>,
     trays: std.sync.Channel<fydesktop.TrayState>,
     tray_there: Atomic<bool>,
@@ -431,6 +451,7 @@ priv fn show(
         if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
         if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
         show_artwork(mut r, mut p, mut kept, requests, covers)
+        show_thumbs(mut r, mut p, thumbs, thumbs_found)
         for job in move std.mem.take(mut p.scrobble.to_do) { let _ = scrobbles.send(move job) }
         let said: Vec<fyonline.ScrobbleFound> = []
         if scrobbler_said.drain(mut said) > 0 {
@@ -514,6 +535,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
         let trays = std.sync.Channel.new<fydesktop.TrayState>(0)
         let tray_there = Atomic.new<bool>(false)
+        let thumbs = std.sync.Channel.new<fylibrary.CoverRequest>(0)
+        let thumbs_found = std.sync.Channel.new<fylibrary.CoverFound>(0)
         let presences = std.sync.Channel.new<fydesktop.Presence>(0)
         let cover_asks = std.sync.Channel.new<CoverAsk>(0)
         let cover_answers = std.sync.Channel.new<CoverAnswer>(0)
@@ -536,6 +559,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let engine = fork { fyaudio.run(commands, st, news, heard) }
             let library = fork { fylibrary.run(db, jobs, found) }
             let artwork = fork { fylibrary.run_covers(requests, covers) }
+            let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found) }
             let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
             let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
             let online = fork { search_lyrics(searches, lyrics_found, searching) }
@@ -551,11 +575,12 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, lookups, looked_up, thumbs, thumbs_found, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, scrobbles, scrobbler_said)
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()
             requests.close()
+            thumbs.close()
             measuring.close()
             lyrics.close()
             searches.close()
@@ -576,6 +601,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             engine.join_ok()
             library.join_ok()
             artwork.join_ok()
+            small.join_ok()
             gains.join_ok()
             conversions.join_ok()
             checks.join_ok()
@@ -609,6 +635,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move checked)
         std.sync.Channel.release(move lookups)
         std.sync.Channel.release(move looked_up)
+        std.sync.Channel.release(move thumbs)
+        std.sync.Channel.release(move thumbs_found)
         std.sync.Channel.release(move presences)
         std.sync.Channel.release(move trays)
         std.sync.Channel.release(move cover_asks)

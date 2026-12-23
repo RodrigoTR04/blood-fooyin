@@ -1,0 +1,140 @@
+/// Showing which album tracks belong to, with its cover, above the first of them in the list.
+namespace fooyin
+
+pub const ALBUM_HEAD: f32 = 68.0
+priv const COVER_SIDE: f32 = 56.0
+/// How many small covers are kept.
+priv const KEPT_THUMBS: u64 = 300
+
+/// Tracks of the same album after each other. It's kept with the first of them, and the others have a `count` of 0.
+@derive(Copy)
+pub struct AlbumRun {
+    pub count: u64 = 0
+    pub total_ms: u64 = 0
+}
+
+/// A small cover. There's no picture while it's being looked for, or if there's none.
+pub struct Thumb {
+    pub art: Option<Artwork> = .None
+    pub used: u64 = 0
+}
+
+priv fn is_same_album(a: fycore.Track, b: fycore.Track) -> bool { a.album == b.album && a.album_artists == b.album_artists && (!a.album.is_empty() || a.artists == b.artists) }
+
+/// Whether albums are shown in the current tab.
+pub fn Player.has_albums(p: Player) -> bool { p.show_albums && (p.tab is .List { .. }) }
+
+/// Finds where each album starts among the rows that are shown.
+priv fn find_albums(p: Player) -> Vec<AlbumRun> {
+    if !p.has_albums() { return [] }
+    let .Some(list) = tab_list(p) else { return [] }
+    let out: Vec<AlbumRun> = [AlbumRun {} for _ in p.shown]
+    let first: u64 = 0
+    for i in 0..p.shown.len() {
+        let row = p.shown[i]
+        if i > 0 {
+            let before = p.shown[i - 1]
+            if !is_same_album(p.lists[list].entries[row].track, p.lists[list].entries[before].track) { first = i }
+        }
+        let ms = p.lists[list].entries[row].track.duration_ms
+        out[first].count += 1
+        out[first].total_ms += ms
+    }
+    out
+}
+
+pub fn Player.has_head(p: Player, at: u64) -> bool { at < p.albums.len() && p.albums[at].count > 0 }
+
+/// How high a row is.
+pub fn Player.row_height(p: Player, at: u64) -> f32 { if p.has_head(at) { ROW_HEIGHT + ALBUM_HEAD } else { ROW_HEIGHT } }
+
+/// The rows of the list, `height` points of which are shown.
+priv fn list_view(p: Player, height: f32) -> ui.VList {
+    if p.albums.is_empty() { return rows_view(p.shown.len(), height) }
+    ui.VList.from(p.shown.len(), 0, [ui.engine.height_units(p.row_height(i)) for i in 0..p.shown.len()], [false for _ in p.shown], height, (ROW_HEIGHT + ALBUM_HEAD) * 2.0)
+}
+
+/// Which small cover a row's album has.
+priv fn thumb_key(p: Player, t: fycore.Track) -> str { "${p.art_version} ${t.modified.ms} ${t.path}" }
+
+/// The covers to look for, of the albums that can be seen.
+pub fn Player.wanted_thumbs(mut p: Player, scale: f32) -> Vec<fylibrary.CoverRequest> {
+    let out: Vec<fylibrary.CoverRequest> = []
+    if p.albums.is_empty() || p.shown.is_empty() { return out }
+    p.thumb_turn += 1
+    let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
+    let at = p.view.shown()
+    for i in at.first..std.num.min(at.end, p.shown.len()) {
+        if !p.has_head(i) { continue }
+        let t = p.row_track(p.shown[i])
+        if is_remote(t) { continue }
+        let key = thumb_key(p, t)
+        if p.thumbs.remove(key) is .Some(old) {
+            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+            continue
+        }
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room })
+    }
+    out
+}
+
+/// Takes the covers that haven't been seen for longest away if there are too many, and gives their pictures.
+pub fn Player.old_thumbs(mut p: Player) -> Vec<ui.ImageId> {
+    let out: Vec<ui.ImageId> = []
+    if p.thumbs.len() <= KEPT_THUMBS { return out }
+    let ages = [t.used for t in p.thumbs.values_view()]
+    ages.sort()
+    let limit = ages[ages.len() - KEPT_THUMBS * 2 / 3]
+    for key in [k.clone() for k in p.thumbs.keys_view()] {
+        let old = if p.thumbs.lookup(key) is .Some(t) { t.used <= limit && t.used < p.thumb_turn } else { false }
+        if !old { continue }
+        if p.thumbs.remove(key) is .Some(t) { if t.art is .Some(art) { out.push(art.image) } }
+    }
+    out
+}
+
+/// Selects every track of the album that starts at a row.
+pub fn Player.select_album(mut p: Player, at: u64, toggle: bool) {
+    if !p.has_head(at) { return }
+    if !toggle { p.selected = Set.new() }
+    for i in at..at + p.albums[at].count { let _ = p.selected.insert(p.row_id(p.shown[i])) }
+    p.cursor = .Some(p.row_id(p.shown[at]))
+}
+
+priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64) {
+    let t = p.row_track(p.shown[at])
+    let run = p.albums[at]
+    let c = p.look.colours.clone()
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let empty = v.style(ui.Style { bg: .Some(c.surface), radius: 4.0 })
+    let clear = v.style(ui.Style {})
+    let art: Option<Artwork> = if p.thumbs.lookup(thumb_key(p, t)) is .Some(thumb) { thumb.art } else { .None }
+    let who = if t.album_artists.is_empty() { t.artist() } else { t.album_artist() }
+    let details: Vec<str> = []
+    if t.date.len() >= 4 { details.push(t.date[0..4].clone()) }
+    if !t.genres.is_empty() { details.push(t.genres[0].clone()) }
+    details.push(if run.count == 1 { "1 track" } else { "${run.count} tracks" })
+    details.push(fycore.format_duration(run.total_ms))
+    v.row("album", ui.Box { w: .Fill, h: .Fixed { pt: ALBUM_HEAD }, gap: 10.0, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+        v.col("cover", ui.Box { w: .Fixed { pt: COVER_SIDE }, h: .Fixed { pt: COVER_SIDE }, align: .Center, justify: .Center, style: if art is .None { empty } else { clear } }) { mut v =>
+            if art is .Some(a) {
+                let part = COVER_SIDE / std.num.max(a.width, a.height).to_f32()
+                v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+            }
+        }
+        v.col("about", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
+            v.text_box("title", if t.album.is_empty() { "Unknown album" } else { t.album.clone() }, .Fill, .Fixed { pt: 19.0 }, strong)
+            v.text_box("who", if who.is_empty() { "Unknown artist" } else { who }, .Fill, .Fixed { pt: 18.0 }, plain)
+            v.text_box("details", std.text.join(details, " · "), .Fill, .Fixed { pt: 18.0 }, muted)
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, clicks } if button is .Left => if clicks == 2 { ui.Reply.Send(Msg.PlayAt(at)) } else { ui.Reply.Send(Msg.SelectAlbum { at, toggle: e.mods.cmd || e.mods.ctrl }) }
+            _ => .Pass
+        }
+    }
+}

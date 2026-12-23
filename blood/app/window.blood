@@ -76,7 +76,9 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let main = if !is_playing { text } else if is_chosen { heard_chosen } else { heard }
             let row_style = if is_chosen { chosen } else { plain }
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
-            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
+            v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
+            if p.has_head(i) { draw_album(p, mut v, i) }
+            v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
                 for n in 0..columns.len() {
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
@@ -93,6 +95,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     }
                     _ => .Pass
                 }
+            }
             }
         }
     }
@@ -136,8 +139,7 @@ pub fn Player.is_playing(p: Player, id: u64) -> bool {
 /// What the bottom of the window says.
 pub fn Player.status(p: Player) -> str {
     if !p.message.is_empty() { return p.message.clone() }
-    let total: u64 = 0
-    for row in p.shown { total += p.row_track(row).duration_ms }
+    let total = p.shown_ms
     let count = p.shown.len()
     let tracks = if p.tab is .Radio { if count == 1 { "1 station" } else { "$count stations" } } else { "${if count == 1 { "1 track" } else { "$count tracks" }}, ${fycore.format_duration(total)}" }
     if p.scanning { return if p.tab is .Statistics || p.tab is .Lyrics { "Looking for more music…" } else { "$tracks, looking for more…" } }
