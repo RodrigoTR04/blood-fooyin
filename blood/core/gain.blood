@@ -84,6 +84,29 @@ pub fn GainSettings.factor(s: GainSettings, g: Gains, shuffled: bool) -> f64 {
     factor
 }
 
+/// What's done to how loud a track is, as scripts can say.
+@derive(Copy, Eq)
+pub struct GainNow {
+    /// Whether it goes by the track or its album. It's `.None` if nothing is done.
+    pub by_track: Option<bool> = .None
+    pub applies: bool = false
+    pub prevents: bool = false
+    pub db: f64 = 0.0
+    /// The loudest sample after that.
+    pub peak: Option<f64> = .None
+}
+
+/// A number as the C++ version keeps it, in single precision.
+priv fn single(x: Option<f64>) -> Option<f64> { if x is .Some(n) { .Some(n.to_f32().to_f64()) } else { .None } }
+
+pub fn GainSettings.now(s: GainSettings, from: Gains, shuffled: bool) -> GainNow {
+    if !s.apply && !s.prevent_clipping { return GainNow {} }
+    let g = Gains { track: single(from.track), track_peak: single(from.track_peak), album: single(from.album), album_peak: single(from.album_peak) }
+    let factor = s.factor(g, shuffled)
+    let peak: Option<f64> = if either(g.track_peak, g.album_peak) is .Some(p) { .Some(p * factor) } else { .None }
+    GainNow { by_track: .Some(s.kind is .Track || (s.kind is .PlayOrder && shuffled)), applies: s.apply, prevents: s.prevent_clipping, db: 20.0 * std.f64.log10(factor), peak }
+}
+
 priv fn kind_name(k: GainKind) -> str {
     match k {
         .Track => "track"

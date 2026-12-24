@@ -34,6 +34,29 @@ pub shareable extern service TagLib {
     fn release(block: u64) = "free";
     fn copy_in(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
     fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
+    // Text and attributes in WMA files. Each is made in memory that's allocated here, and ended before that's released.
+    fn wma_tag(object: u64) -> u64 = "_ZNK6TagLib3ASF4File3tagEv";
+    fn make_text(at: u64, text: std.ffi.CStr, kind: i32) = "_ZN6TagLib6StringC1EPKcNS0_4TypeE";
+    fn end_text(at: u64) = "_ZN6TagLib6StringD1Ev";
+    fn make_text_item(at: u64, text: u64) = "_ZN6TagLib3ASF9AttributeC1ERKNS_6StringE";
+    fn make_number_item(at: u64, value: u32) = "_ZN6TagLib3ASF9AttributeC1Ej";
+    fn end_item(at: u64) = "_ZN6TagLib3ASF9AttributeD1Ev";
+    fn remove_item(tag: u64, name: u64) = "_ZN6TagLib3ASF3Tag10removeItemERKNS_6StringE";
+    fn add_item(tag: u64, name: u64, item: u64) = "_ZN6TagLib3ASF3Tag12addAttributeERKNS_6StringERKNS0_9AttributeE";
+    // Which kinds of tags a file has.
+    fn first_frame(object: u64) -> i64 = "_ZN6TagLib4MPEG4File16firstFrameOffsetEv";
+    fn mpeg_ape(object: u64, create: i32) -> u64 = "_ZN6TagLib4MPEG4File6APETagEb";
+    fn ape_ape(object: u64, create: i32) -> u64 = "_ZN6TagLib3APE4File6APETagEb";
+    fn mpc_ape(object: u64, create: i32) -> u64 = "_ZN6TagLib3MPC4File6APETagEb";
+    fn ape_footer(tag: u64) -> u64 = "_ZNK6TagLib3APE3Tag6footerEv";
+    fn ape_version(footer: u64) -> u32 = "_ZNK6TagLib3APE6Footer7versionEv";
+    fn ape_has_ape(object: u64) -> u8 = "_ZNK6TagLib3APE4File9hasAPETagEv";
+    fn ape_has_short(object: u64) -> u8 = "_ZNK6TagLib3APE4File11hasID3v1TagEv";
+    fn mpc_has_ape(object: u64) -> u8 = "_ZNK6TagLib3MPC4File9hasAPETagEv";
+    fn mpc_has_short(object: u64) -> u8 = "_ZNK6TagLib3MPC4File11hasID3v1TagEv";
+    fn flac_has_xiph(object: u64) -> u8 = "_ZNK6TagLib4FLAC4File14hasXiphCommentEv";
+    fn aiff_has_tag(object: u64) -> u8 = "_ZNK6TagLib4RIFF4AIFF4File11hasID3v2TagEv";
+    fn wav_has_tag(object: u64) -> u8 = "_ZNK6TagLib4RIFF3WAV4File11hasID3v2TagEv";
     // What they know about their format, by the kind of properties.
     fn flac_bits(audio: u64) -> i32 = "_ZNK6TagLib4FLAC10Properties13bitsPerSampleEv";
     fn mp4_bits(audio: u64) -> i32 = "_ZNK6TagLib3MP410Properties13bitsPerSampleEv";
@@ -113,7 +136,18 @@ priv fn first(file: u64, name: std.ffi.CStr) -> str needs { TagLib, std.Unsafe }
     if all.is_empty() { "" } else { all[0].clone() }
 }
 
-priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsafe } {
+/// Adds the tags of a WMA file that TagLib leaves out.
+priv fn add_asf_tags(mut t: fycore.Track, path: str) needs { std.sys.Fs } {
+    for x in together(asf_tags(path)) {
+        match x.name {
+            "TOTALTRACKS" => { if t.track_total.is_empty() { t.track_total = x.values[0].clone() } }
+            "TOTALDISCS" => { if t.disc_total.is_empty() { t.disc_total = x.values[0].clone() } }
+            _ => if t.tag(x.name).is_empty() { t.set_tag(x.name, x.values) }
+        }
+    }
+}
+
+priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
     let audio = TagLib.audio(file)
     let t = fycore.Track {
         path: path.clone()
@@ -135,6 +169,7 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
         channels: if audio == 0 { 0 } else { std.num.max(TagLib.channels(audio), 0).to_u64() }
     }
     read_kind(mut t, audio)
+    read_origin(mut t, file, path)
     if t.track_total.is_empty() { t.track_total = first(file, c"TOTALTRACKS") }
     if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
     t.set_number(first(file, c"TRACKNUMBER"))
@@ -147,6 +182,7 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
         t.extra = [fycore.Tag { name: e.name.clone(), values: [v.clone() for v in split_older(e.name, e.values) if !v.is_empty()] } for e in t.extra]
         t.extra = [e.clone() for e in t.extra if !e.values.is_empty()]
     }
+    if asf_object(file) != 0 { add_asf_tags(mut t, path) }
     t
 }
 

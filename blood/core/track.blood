@@ -28,6 +28,11 @@ pub struct Track {
     pub codec: str = ""
     pub bit_depth: u64 = 0
     pub encoding: str = ""
+    /// Which version of the format it is or how its bitrate goes, such as `VBR V0`, and the program that made it. Then the
+    /// kinds of tags the file has, such as `ID3v2.4`. All only as far as that's known.
+    pub codec_profile: str = ""
+    pub tool: str = ""
+    pub tag_types: Vec<str> = []
     pub file_size: u64 = 0
     /// When the file changed and when it was added to the library.
     pub modified: Moment = Moment {}
@@ -103,13 +108,15 @@ pub struct RatingRead {
     pub scale: u64 = 0
     pub popm: bool = true
     pub steps: PopmSteps = .Usual
+    /// Whether Windows's own rating in WMA files counts if there's no other.
+    pub shared: bool = true
     /// Whether a file that has changed takes its rating or its number of plays along, over what's known here.
     pub over_rating: bool = false
     pub over_plays: bool = false
 }
 
 /// The settings on one line, and back.
-pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }}${if r.over_rating { "+rating" } else { "" }}${if r.over_plays { "+plays" } else { "" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
+pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }}${if r.over_rating { "+rating" } else { "" }}${if r.over_plays { "+plays" } else { "" }}${if r.shared { "" } else { "+unshared" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
 
 pub fn read_rating_read(text: str) -> RatingRead {
     let parts = text.split(" ")
@@ -120,6 +127,7 @@ pub fn read_rating_read(text: str) -> RatingRead {
         popm: parts[1].starts_with("popm")
         over_rating: parts[1].contains("+rating")
         over_plays: parts[1].contains("+plays")
+        shared: !parts[1].contains("+unshared")
         steps: if parts[2] == "stars" { .WholeStars } else if parts[2] == "even" { .Even } else { .Usual }
         tag: text[parts[0].len() + parts[1].len() + parts[2].len() + 3..].clone()
     }
@@ -138,6 +146,20 @@ pub fn popm_rating(value: u8, steps: PopmSteps) -> f64 {
     if value == 1 { return 0.2 }
     for step in POPM_STEPS { if value <= step.0 { return step.1 } }
     1.0
+}
+
+/// The tag that Windows's own rating in WMA files is known by here. It goes up to 99.
+pub const SHARED_RATING: str = "WM/SHAREDUSERRATING"
+
+/// The rating that a value of `SHARED_RATING` means.
+pub fn shared_rating(value: u64) -> f64 {
+    if value == 0 || value > 100 { 0.0 } else if value < 25 { 0.2 } else if value < 50 { 0.4 } else if value < 75 { 0.6 } else if value < 99 { 0.8 } else { 1.0 }
+}
+
+/// The value for a rating from 0 to 1, in whole stars.
+pub fn shared_value(rating: f64) -> u64 {
+    if rating <= 0.0 { return 0 }
+    [1u64, 25, 50, 75, 99][std.num.clamp((rating * 5.0 + 0.5).to_u64(), 1, 5) - 1]
 }
 
 /// A part of `address|rating|plays`, which is what `POPM` is shown as.
@@ -163,7 +185,12 @@ pub fn rating_in_tags(t: Track, how: RatingRead) -> f64 {
     let tag = fycore.text.upper(fycore.text.trimmed(how.tag))
     let r = if tag.is_empty() || tag == "FMPS_RATING" { text_rating(t, "FMPS_RATING", how.scale, false) } else { text_rating(t, tag, how.scale, true) }
     if r <= 0.0 && tag.is_empty() { r = text_rating(t, "RATING", how.scale, true) }
-    if r > 0.0 || !how.popm { return r }
+    if r > 0.0 { return r }
+    if how.shared {
+        let shared = t.extra_tag(SHARED_RATING)
+        if !shared.is_empty() { return shared_rating(leading_number(shared[0])) }
+    }
+    if !how.popm { return 0.0 }
     let popm = t.extra_tag("POPM")
     if popm.is_empty() { 0.0 } else { popm_rating(std.num.min(leading_number(popm_part(popm[0], 1)), 255).to_u8(), how.steps) }
 }

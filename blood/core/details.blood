@@ -105,6 +105,9 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
     let codecs = Together {}
     let depths = Together {}
     let encodings = Together {}
+    let profiles = Together {}
+    let tools = Together {}
+    let kinds = Together {}
     let bits: u64 = 0
     let weighed: u64 = 0
     let plays: u64 = 0
@@ -126,6 +129,9 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
         codecs.add(t.format())
         depths.add(if t.bit_depth == 0 { "" } else { "${t.bit_depth}" })
         encodings.add(t.encoding)
+        profiles.add(t.codec_profile)
+        tools.add(t.tool)
+        kinds.add(std.text.join(t.tag_types, ", "))
         if t.bitrate > 0 {
             bits += t.bitrate * (t.duration_ms / 1000 + 1)
             weighed += t.duration_ms / 1000 + 1
@@ -152,6 +158,9 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
     push_line(mut sound, "Kind", codecs.shares())
     push_line(mut sound, "Sound lost", if encodings.shares() == "Lossless" { "None" } else if encodings.shares() == "Lossy" { "Some" } else { encodings.shares() })
     push_line(mut sound, "Bits", depths.shares())
+    push_line(mut sound, "Profile", profiles.shares())
+    push_line(mut sound, "Made with", tools.shares())
+    push_line(mut sound, "Kind of tags", kinds.shares())
     push_line(mut sound, if several { "Bitrate on average" } else { "Bitrate" }, if weighed == 0 { "" } else { "${bits / weighed} kbps" })
     push_line(mut sound, "Sample rate", rates.shares())
     push_line(mut sound, "Channels", channels.shares())

@@ -157,3 +157,12 @@ test "tracks that can't be played are marked until they can" {
     let _ = hearing(mut p, Heard { failed: 1, ..on(serial) })
     assert p.broken.len() == 0
 }
+
+test "tracks whose files are gone are marked" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Checked { gone: ["/One", "/Two"], there: [] }], mut out) }
+    assert p.broken.contains("/One") && p.broken.contains("/Two")
+    provide { std.sys.Clock.Fixed } { p.library([.Checked { gone: ["/One"], there: ["/Two"] }], mut out) }
+    assert p.broken.contains("/One") && !p.broken.contains("/Two")
+}

@@ -134,6 +134,9 @@ pub enum Found {
     Pictures
     /// The keys of tracks that are gone.
     Removed { paths: Vec<str> }
+    /// Which tracks in playlists and the queue have files that aren't there, and which do, out of those that aren't in the
+    /// library.
+    Checked { gone: Vec<str>, there: Vec<str> }
     /// What was last `Set`. Each is empty if it never was.
     Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules, songs: fycore.songs.SongStyle, rating_read: fycore.RatingRead, lists: ListRules }
     /// The library's folders, and what's left out of them.
@@ -172,7 +175,7 @@ priv const BATCH: u64 = 64
 priv const LOOK_AGAIN: i64 = 10_000
 
 /// Goes up when more is read from files than before.
-priv const TAGS_READ: str = "4"
+priv const TAGS_READ: str = "5"
 
 priv const EXTENSIONS: [str; 25] = [
     ".aac", ".aif", ".aiff", ".ape", ".asf", ".dff", ".dsf", ".flac", ".m4a", ".m4b", ".mka", ".mp1", ".mp2",
@@ -646,6 +649,35 @@ priv fn look_for_lost(
     }
 }
 
+/// Looks for the files of tracks in playlists and the queue that aren't in the library. What is in the library has been
+/// looked through already. Nothing is said about files in its folders that can't be read now, as their drive may only be
+/// unplugged.
+priv fn check_listed(mut store: Store, x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let away = [folder.clone() for folder in store.folders()? if !is_there(folder)]
+    let keys = store.queue()?
+    for list in store.playlists()? { for key in list.paths { keys.push(key.clone()) } }
+    let seen: Set<str> = Set.new()
+    // Tracks of the same file or archive only need one look.
+    let files: Map<str, bool> = Map.new()
+    let gone: Vec<str> = []
+    let there: Vec<str> = []
+    for key in keys {
+        if jobs.is_closed() { return }
+        let path = fycore.key_path(key)
+        if !seen.insert(key.clone()) || x.files.contains(key) || fycore.playlist.is_remote(path) { continue }
+        let unsure = false
+        for folder in away { if is_in(path, folder) { unsure = true } }
+        if unsure { continue }
+        let here = files.lookup(path) ?? is_present(path)
+        files.insert(path, here)
+        if here { there.push(key.clone()) } else { gone.push(key.clone()) }
+    }
+    if !gone.is_empty() || !there.is_empty() { let _ = found.send(.Checked { gone, there }) }
+}
+
+/// Whether there's a file. One that can't be looked at, such as for not being allowed to, counts as there.
+priv fn is_present(path: str) -> bool needs { std.sys.Fs } { (try std.sys.Fs.exists(path)).ok() ?? true }
+
 priv fn save_batch(
     mut store: Store,
     mut x: Index,
@@ -690,6 +722,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     if store.setting("Watching")? != "off" { w.turn_on() }
     scan_all(mut store, mut x, mut w, jobs, found)?
     if !jobs.is_closed() { store.set_setting("TagsRead", TAGS_READ)? }
+    check_listed(mut store, x, jobs, found)?
 
     let looked = fycore.date.now_ms()
     while true {
@@ -815,6 +848,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             }
             .LookAgain => {
                 scan_all(mut store, mut x, mut w, jobs, found)?
+                check_listed(mut store, x, jobs, found)?
                 let _ = found.send(.Note { message: "Everything is up to date" })
             }
             .Watch { on } => {

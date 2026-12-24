@@ -62,10 +62,7 @@ Found by going through the C++ version's settings, widgets, menus and plugins. S
 - Grouping what counts as the same track by a script, with a preview of what that does to its statistics.
 - Fades between tracks that don't overlap, and lengths and curves of their own for each kind of fade.
 - Choosing 16, 24 or 32 bits for the sound server, and settings of their own for each device.
-- Variables about the device, its volume and the effects (`%output_…%`), pictures as variables, and `%tool%`, `%tagtype%` and `%codec_profile%`.
 - FFmpeg's scanner for ReplayGain, SoXR's finer settings and the order of effects.
-- Ratings and custom tags in WMA files.
-- Marking all files that are gone when the player starts. One is only marked once it couldn't be played.
 - A window with messages for finding faults, translations, and other icons.
 
 ## Building the player
@@ -174,8 +171,15 @@ interface" below for why.
   characters, so `Artist [UK].jpg` isn't found.
 - Saving tags only touches the ones that changed, where the C++ version writes all of them again. If a file can't hold a
   change, or another tag would change along with it, nothing is saved and the player says why.
-- TagLib's C interface can't write custom tags, performers, totals or ratings to WMA files, so those are refused. The C++
-  version leaves out some of them without saying so.
+- Custom tags, performers and totals are kept in WMA files, under their own names. The C++ version leaves them out without
+  saying so. Names with a `/` are refused, and so are several artists, which TagLib joins into one.
+- `%tool%` is only known for MP3 files. The C++ version also has it for kinds that it reads through FFmpeg. `%tagtype%` says
+  nothing for WavPack, MP4 and WMA files, as in the C++ version.
+- `%output_channel_mask%` goes by the number of channels, `%output_buffer_length%` is the length that was asked for, and
+  `%output_dsp_preset%` is the saved preset that the sound settings are the same as.
+- `%frontcover%`, `%backcover%` and `%artistpicture%` show pictures in columns that have nothing else.
+- Tracks in playlists and the queue whose files are gone are always marked when the player starts. The C++ version has a setting
+  for it, which is off at first. Nothing is marked in a library folder that isn't there or is empty.
 - Ratings in MP3 files go in an `FMPS_RATING` tag and a `POPM` frame. The C++ version leaves the first out if it writes the
   second. A frame is only added if there's room for it in the tag, which there is after TagLib has saved it.
 - A `RATING` tag only comes along with `FMPS_RATING`, since a 1 could be one star or all of them.

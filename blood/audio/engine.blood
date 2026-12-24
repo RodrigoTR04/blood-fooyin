@@ -63,6 +63,9 @@ pub struct Status {
     pub failed: Atomic<u64>
     /// Thousandths of full volume.
     pub volume: Atomic<u32>
+    /// The sample rate and number of channels that the device was opened with, or 0 before that.
+    pub out_rate: Atomic<u64>
+    pub out_channels: Atomic<u64>
     /// Whether somebody wants to look at the sound, which then goes to `heard`.
     pub watched: Atomic<bool>
     /// The address of a number that's HURRY while the engine should stop waiting for the internet, or 0 before it runs.
@@ -78,6 +81,8 @@ pub fn Status.new() -> Status {
         ended: Atomic.new(0)
         failed: Atomic.new(0)
         volume: Atomic.new(1000)
+        out_rate: Atomic.new(0)
+        out_channels: Atomic.new(0)
         watched: Atomic.new(false)
         hurry: Atomic.new(0)
     }
@@ -401,6 +406,14 @@ priv fn close_output(mut e: Engine) needs { Pulse } {
     e.output = .None
 }
 
+/// Says how the device is open now.
+priv fn tell_output(e: Engine, st: Status) {
+    if e.output is .Some(o) {
+        st.out_rate.store(o.rate, .Release)
+        st.out_channels.store(o.channels, .Release)
+    }
+}
+
 /// Makes `p` the current track. Reuses the output if the format is the same, so there's no gap.
 priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     drop_current(mut e)
@@ -421,6 +434,7 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarc
         st.state.store(STOPPED, .Release)
         return
     }
+    tell_output(e, st)
     e.own_rate = rate
     e.info = StreamInfo {}
     e.ask_in = 0
@@ -630,6 +644,7 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     move_to(mut e, heard, st)
     e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device, e.effects.ready_ms)
     if e.output is .None { stop(mut e, st) }
+    tell_output(e, st)
 }
 
 /// Returns whether to keep running.

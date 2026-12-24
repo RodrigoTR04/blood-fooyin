@@ -182,6 +182,9 @@ pub struct Heard {
     pub duration_ms: u64 = 0
     pub ended: u64
     pub failed: u64
+    /// How the device is open.
+    pub out_rate: u64 = 0
+    pub out_channels: u64 = 0
 }
 
 /// Where a track that's playing came from.
@@ -369,6 +372,9 @@ pub struct Player {
     pub habits: Habits = Habits {}
     /// The keys of tracks that couldn't be played, until they can.
     pub broken: Set<str> = Set.new()
+    /// How the device is open, for scripts.
+    priv out_rate: u64 = 0
+    priv out_channels: u64 = 0
     /// Scripts for what an album is and its order, as typed and as used, and what they came to.
     pub album_scripts: (str, str) = no_scripts()
     pub albums_used: (str, str) = no_scripts()
@@ -478,10 +484,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
         queued: if (p.tab is .Queue) || p.queue.keeps { [] } else { p.queue.places(t.key()) }
         queue_total: p.queue.items.len()
     })
-    if p.is_playing(p.row_id(row)) {
-        let state: fycore.script.PlayState = if p.state == fyaudio.PAUSED { .Paused } else { .Playing }
-        cx.playback = .Some(fycore.script.Playback { state, position_ms: p.position_ms, duration_ms: p.duration_ms(), line: p.line_now() })
-    }
+    if p.is_playing(p.row_id(row)) { cx.playback = p.playback() }
     cx
 }
 
@@ -1044,6 +1047,8 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
     if serial != 0 && h.serial == serial && !(p.playing is .None) {
         p.state = h.state
         p.length_ms = h.duration_ms
+        p.out_rate = h.out_rate
+        p.out_channels = h.out_channels
         p.position_ms = place_in_song(p, h.position_ms)
         if h.position_ms > 0 {
             p.failures = 0
@@ -1215,6 +1220,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.stale = true
                 p.filters.stale = true
                 p.browse.stale = true
+            }
+            .Checked { gone, there } => {
+                for key in gone { let _ = p.broken.insert(key.clone()) }
+                for key in there { let _ = p.broken.remove(key) }
             }
             .Playlists { playlists, queue } => {
                 for saved in playlists {

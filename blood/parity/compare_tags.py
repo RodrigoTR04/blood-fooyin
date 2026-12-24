@@ -25,9 +25,9 @@ texts = ['Plain', 'Björk', '坂本龍一', 'emoji 🎵', 'a;b', 'x / y', ' "quo
 several = ['ARTIST', 'ALBUMARTIST', 'GENRE', 'COMPOSER', 'PERFORMER']
 def edits():
     out = {}
-    for name in rnd.sample(['TITLE', 'ALBUM', 'COMMENT', 'DATE', 'TRACKNUMBER', 'TRACKTOTAL', 'DISCNUMBER', 'DISCTOTAL', 'RATING', 'MOOD', 'MYTAG', 'BPM', 'LYRICS', *several], rnd.randint(1, 5)):
+    for name in rnd.sample(['TITLE', 'ALBUM', 'COMMENT', 'DATE', 'TRACKNUMBER', 'TRACKTOTAL', 'DISCNUMBER', 'DISCTOTAL', 'RATING', 'PLAYS', 'MOOD', 'MYTAG', 'BPM', 'LYRICS', *several], rnd.randint(1, 5)):
         if rnd.random() < .2: out[name] = []; continue
-        out[name] = [rnd.choice(['1997', '2004-05-06'])] if name == 'DATE' else [str(rnd.randint(1, 30))] if name.startswith(('TRACK', 'DISC')) or name == 'BPM' else [rnd.choice(['0.1', '0.5', '0.7', '1'])] if name == 'RATING' else rnd.sample(texts, rnd.randint(1, 3) if name in several else 1)
+        out[name] = [rnd.choice(['1997', '2004-05-06'])] if name == 'DATE' else [str(rnd.randint(1, 30))] if name.startswith(('TRACK', 'DISC')) or name == 'BPM' else [rnd.choice(['0.1', '0.5', '0.7', '1'])] if name == 'RATING' else [str(rnd.randint(1, 400))] if name == 'PLAYS' else rnd.sample(texts, rnd.randint(1, 3) if name in several else 1)
     return out
 cases = [(kind, edits(), edits()) for kind in sources for _ in range(14)]
 paths = {}
@@ -48,7 +48,7 @@ for step in (1, 2):
         answers[who, step] = run(tools[who], 'write', f'{D}/{who}.jobs').stdout.decode().split('\n')[:len(cases)]
 views = {(t, w): dump(t, w) for t in tools for w in tools}
 with ThreadPoolExecutor(8) as ex: after = list(ex.map(audio, paths['port']))
-different, refused, shown = collections.Counter(), collections.Counter(), collections.Counter()
+different, refused, shown, only_port = (collections.Counter() for _ in range(4))
 def lines(t): return {l.split('=', 1)[0]: l.split('=', 1)[1] for l in t.split('\n') if '=' in l}
 for i, (kind, a, b) in enumerate(cases):
     bad = []
@@ -71,7 +71,14 @@ for i, (kind, a, b) in enumerate(cases):
                 if k == '+FMPS_RATING' or (kind.endswith('m4a') and (k == 'PERFORMER' and '\x1f' in (x.get(k) or '') or k in ('TRACK', 'DISC', '+TRACK', '+DISC') or k == 'RATING' and y.get(k) == '0' and b.get('RATING') == [])): continue
                 # It also changes the order of several values in a WMA file each time it saves one.
                 if kind == 'wma' and sorted((x.get(k) or '').split('|')) == sorted((y.get(k) or '').split('|')): continue
+                # Tags of their own, performers and totals never get into WMA files in the C++ version, and it says nothing. So
+                # what the port reads from its own file has to be what was asked for.
+                asked = {'TRACK': 'TRACKTOTAL', 'DISC': 'DISCTOTAL'}.get(k, k.lstrip('+'))
+                if kind == 'wma' and name.startswith('port') and (k.startswith('+') or k in ('PERFORMER', 'TRACK', 'DISC')) and (asked in a or asked in b):
+                    want = '|'.join(b.get(asked, a.get(asked, [])))
+                    if (y.get(k) or '').split('/' if k in ('TRACK', 'DISC') else '\0')[-1] == want: only_port[asked] += 1; continue
                 key = (name, kind, k); different[name] += 1; shown[key] += 1
                 if shown[key] == 1: print(name, kind, k, 'edits', a.get(k), b.get(k), 'before', lines(before[i]).get(k), '\n     C++ wrote', repr(x.get(k))[:90], '\n     port wrote', repr(y.get(k))[:90])
+print('only the port keeps these in WMA files:', dict(only_port))
 print('files', len(cases), 'each changed twice; differences', dict(different), 'refused', dict(refused))
 shutil.rmtree(D); sys.exit(bool(different))

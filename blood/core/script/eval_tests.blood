@@ -124,3 +124,24 @@ test "everything in the reference is known" {
         }
     }
 }
+
+test "variables about how a file was made" {
+    provide { std.sys.Clock.Fixed } {
+        let t = fycore.Track { path: "/a.mp3", codec_profile: "VBR V0", tool: "LAME3.100", tag_types: ["ID3v1", "ID3v2.4"] }
+        assert parse("%codec_profile%/%tool%/%tagtype%/$$info(tagtype)/$$info(tool)", .IgnoreLayout).evaluate(t, Context {}) == "VBR V0/LAME3.100/ID3v1 | ID3v2.4/ID3v1|ID3v2.4/LAME3.100"
+        assert parse("[%frontcover%]%artistpicture%", .IgnoreLayout).evaluate(t, Context {}) == "%frontcover%%artistpicture%"
+    }
+}
+
+test "variables about the device are for what's playing" {
+    provide { std.sys.Clock.Fixed } {
+        let gain = fycore.GainSettings { apply: true, prevent_clipping: true, with_gain: 2.0 }.now(fycore.Gains { track: .Some(-6.5), track_peak: .Some(0.5) }, false)
+        let output = OutputInfo { rate: 48000, channels: 6, bits: 32, device: "default", effects: ["Skip Silence", "Equaliser"], preset: "Mine", volume: 0.5, buffer_ms: 150, gain }
+        let cx = Context { playback: .Some(Playback { state: .Playing, output: .Some(output.clone()) }) }
+        let all = parse("%output_samplerate%/%output_channels%/%output_channel_mask%/%output_bitdepth%/%output_device%/%output_dsps%/%output_dsp_preset%/%output_volume%/%output_buffer_length%", .IgnoreLayout)
+        assert all.evaluate(sample(), cx) == "48000/6/FL,FR,FC,LFE,BL,BR/32/default/Skip Silence, Equaliser/Mine/-6.02 dB/150"
+        let gains = parse("%output_rg_source%/%output_rg_mode%/%output_rg_gain%/%output_rg_peak%/%output_rg_peak_db%", .IgnoreLayout)
+        assert gains.evaluate(sample(), cx) == "Track/Gain and clip prevention/-4.50 dB/0.2978310718/-10.52 dBFS"
+        assert all.evaluate(sample(), Context {}) == "////////" && gains.evaluate(sample(), Context { playback: .Some(Playback { state: .Stopped, output: .Some(output) }) }) == "////"
+    }
+}

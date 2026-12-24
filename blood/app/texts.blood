@@ -127,8 +127,7 @@ pub fn Player.update_texts(mut p: Player, msg: TextsMsg) {
 priv fn Player.say(p: Player, script: str) -> str needs { std.sys.Clock } {
     let .Some(play) = p.playing else { return "" }
     let cx = p.context()
-    let state: fycore.script.PlayState = if p.state == fyaudio.PAUSED { .Paused } else { .Playing }
-    cx.playback = .Some(fycore.script.Playback { state, position_ms: p.position_ms, duration_ms: p.duration_ms(), line: p.line_now() })
+    cx.playback = p.playback()
     fycore.script.parse(script, .IgnoreLayout).evaluate(play.track, cx).replace(fycore.script.SEPARATOR, ", ").replace("\n", " ")
 }
 
@@ -136,7 +135,7 @@ priv fn Player.say(p: Player, script: str) -> str needs { std.sys.Clock } {
 pub fn Player.tell_texts(mut p: Player) needs { std.sys.Clock } {
     let x = p.texts.texts
     let who = if p.playing is .Some(play) { "${play.serial} ${play.track.modified.ms} ${play.track.title} ${play.track.stats.half_stars()} ${play.track.stats.play_count}" } else { "" }
-    let key = "$who ${p.state} ${p.position_ms / 1000}"
+    let key = "$who ${p.state} ${p.position_ms / 1000} ${p.volume}"
     if key == p.texts.seen { return }
     p.texts.seen = key.clone()
     let title = if p.playing is .None { "" } else { p.say(x.title) }

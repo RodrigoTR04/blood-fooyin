@@ -40,20 +40,23 @@ pub fn without_zeros(s: str) -> str {
 }
 
 /// Up to six significant digits, as C's `%g` gives.
-pub fn general(x: f64) -> str {
+pub fn general(x: f64) -> str { rounded(x, 6) }
+
+/// The same with up to `most` significant digits.
+pub fn rounded(x: f64, most: i64) -> str {
     if std.f64.is_nan(x) { return "nan" }
     if !std.f64.is_finite(x) { return if x > 0.0 { "inf" } else { "-inf" } }
     if x == 0.0 { return "0" }
-    let sci = std.text.fmt_f64_sci(x, 5)
+    let sci = std.text.fmt_f64_sci(x, (most - 1).to_u64())
     let .Some(e) = (try sci.find("e")).ok() else { return sci }
     let exponent = to_long(sci[e + 1..]) ?? 0
-    if exponent < -4 || exponent >= 6 {
+    if exponent < -4 || exponent >= most {
         let digits = without_zeros(sci[0..e].clone())
         let size = std.num.max(exponent, -exponent)
         let sign = if exponent < 0 { "-" } else { "+" }
         return "${digits}e$sign${if size < 10 { "0" } else { "" }}$size"
     }
-    without_zeros(std.text.fmt_f64_fixed(x, (5 - exponent).to_u64()))
+    without_zeros(std.text.fmt_f64_fixed(x, (most - 1 - exponent).to_u64()))
 }
 
 /// `n` with zeros in front until it's `width` long, counting any minus sign.

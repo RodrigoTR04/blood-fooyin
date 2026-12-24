@@ -17,3 +17,13 @@ test "rows in the browse panel and filters have covers if that's wanted" {
     p.thumbs = Map.new()
     assert p.wanted_list_pictures(1.0).is_empty()
 }
+
+test "columns can show pictures" {
+    let p = with_songs()
+    assert p.wanted_list_pictures(1.0).is_empty()
+    provide { std.sys.Clock.Fixed } { assert use_columns(mut p, "Cover 1 = %frontcover% | Artist 1 = %ArtistPicture% | Title 8 = %title%") }
+    let wanted = p.wanted_list_pictures(1.0)
+    assert wanted.len() == p.shown.len() * 2 && wanted[0].cover == .Front && wanted[1].cover == .Artist && wanted[0].key != wanted[1].key
+    // They're only asked for once.
+    assert p.wanted_list_pictures(1.0).is_empty()
+}

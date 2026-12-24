@@ -30,3 +30,10 @@ test "folders are as they are on the disk" {
 test "a track can be in several places" {
     assert made("%<genre>%||%title%", []) == "Pop:5 Rock:5"
 }
+
+test "what stands for pictures isn't in the names of a tree" {
+    let library = fycore.playlist.Playlist.new(0, "")
+    library.append([fycore.Track { path: "/a.mp3", album: "One" }])
+    let t = provide { std.sys.Clock.Fixed } { build(fycore.script.parse("%frontcover% %album%", .IgnoreLayout), library.entries, fycore.script.Context {}) }
+    assert t.nodes.len() == 1 && t.nodes[0].title == "One"
+}

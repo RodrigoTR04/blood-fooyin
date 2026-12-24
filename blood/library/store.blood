@@ -9,7 +9,7 @@ priv const SEPARATOR: str = "\u{1f}"
 /// Separates tags that share a column.
 priv const TAG_SEPARATOR: str = "\u{1e}"
 
-priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding"
+priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding, CodecProfile, Tool, TagTypes"
 
 pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error, std.sys.IoError } {
     if !std.sys.Fs.exists(path)? { std.sys.Fs.write(path, [])? }
@@ -22,6 +22,7 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
     // For a part of a file, `FilePath` is its key and `Cue` has the rest.
     if (try db.query("SELECT Cue FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN Cue TEXT")? }
     if (try db.query("SELECT Codec FROM Tracks LIMIT 1")).is_err() { for column in ["Codec TEXT", "BitDepth INTEGER", "Encoding TEXT"] { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN $column")? } }
+    if (try db.query("SELECT CodecProfile FROM Tracks LIMIT 1")).is_err() { for column in ["CodecProfile TEXT", "Tool TEXT", "TagTypes TEXT"] { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN $column")? } }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Settings (Name TEXT PRIMARY KEY, Value TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
     if (try db.query("SELECT Query FROM Playlists LIMIT 1")).is_err() {
@@ -124,6 +125,9 @@ pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, st
             codec: text_at(rows, i, 23)
             bit_depth: int_at(rows, i, 24).to_u64()
             encoding: text_at(rows, i, 25)
+            codec_profile: text_at(rows, i, 26)
+            tool: text_at(rows, i, 27)
+            tag_types: split_values(text_at(rows, i, 28))
         })
     }
     out
@@ -157,8 +161,11 @@ pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bs
         bsqlite.OwnedVal.text(t.codec)
         bsqlite.OwnedVal.Int(t.bit_depth.to_i64())
         bsqlite.OwnedVal.text(t.encoding)
+        bsqlite.OwnedVal.text(t.codec_profile)
+        bsqlite.OwnedVal.text(t.tool)
+        bsqlite.OwnedVal.text(std.text.join(t.tag_types, SEPARATOR))
     ]
-    let _ = s.db.exec_params("INSERT OR REPLACE INTO Tracks ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO Tracks ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
 }
 
 pub fn Store.setting(mut s: Store, name: str) -> str needs { std.sys.Fs } fails { bsqlite.Error } {

@@ -1,0 +1,53 @@
+namespace fylibrary
+
+/// The names of the files that were found to be gone, and to be there.
+priv fn checked(events: Vec<Found>) -> str {
+    let out: Vec<str> = []
+    for e in events { if e is .Checked { gone, there } { out.push("gone ${std.text.join([own_name(fycore.key_path(k)) for k in gone], " ")}, there ${std.text.join([own_name(fycore.key_path(k)) for k in there], " ")}") } }
+    std.text.join(out, "; ")
+}
+
+test "files of playlists that are gone are noticed" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let at = dir.path()
+        let db = "$at/library.db"
+        for d in ["$at/music", "$at/drive", "$at/else"] { std.sys.Fs.make_dir_all(d)? }
+        for f in ["music/in.flac", "drive/away.flac", "else/here.flac"] { std.sys.Fs.write("$at/$f", song("flac"))? }
+        let paths: Vec<str> = ["$at/music/in.flac", "$at/music/never.flac", "$at/drive/away.flac", "$at/drive/new.flac", "$at/else/here.flac", "$at/else/gone.flac", "$at/else/gone.zip", "http://example.org/live"]
+        let list = StoredPlaylist { name: "Mixed", paths }
+        let _ = events(db, [.Open { path: "$at/music" }, .Open { path: "$at/drive" }, .SavePlaylists { playlists: [list], queue: ["$at/else/queued.flac"], remote: [] }])
+
+        // What's in the library isn't looked for again.
+        assert checked(events(db, [])) == "gone queued.flac never.flac new.flac gone.flac gone.zip, there here.flac"
+        // Nothing is said about a drive that's unplugged, whether its folder is empty or not there at all.
+        std.sys.Fs.remove_tree("$at/drive")?
+        let without = events(db, [])
+        assert checked(without) == "gone queued.flac never.flac gone.flac gone.zip, there here.flac" && removed_count(without) == 0
+        std.sys.Fs.make_dir_all("$at/drive")?
+        std.sys.Fs.write("$at/else/gone.flac", song("flac"))?
+        assert checked(events(db, [])) == "gone queued.flac never.flac gone.zip, there here.flac gone.flac"
+    }
+}
+
+priv fn tag_kinds(events: Vec<Found>) -> str { std.text.join([std.text.join(t.tag_types, "+") for t in found_tracks(events)], " ") }
+
+test "how files were made is remembered, in databases from before that too" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "library.db")
+        std.sys.Fs.make_dir_all("${dir.path()}/music")?
+        std.sys.Fs.write("${dir.path()}/music/a.flac", song("flac"))?
+        let _ = events(path, [.Open { path: "${dir.path()}/music" }])
+        assert tag_kinds(events(path, [])) == "XiphComment"
+        let db = bsqlite.Database.open_rw(path)?
+        errdefer bsqlite.Database.close(move db)
+        for column in ["CodecProfile", "Tool", "TagTypes"] { let _ = db.exec("ALTER TABLE Tracks DROP COLUMN $column")? }
+        let _ = db.exec("UPDATE Settings SET Value = '4' WHERE Name = 'TagsRead'")?
+        bsqlite.Database.close(move db)
+        // It's shown as it was first, and then as it's read again.
+        assert tag_kinds(events(path, [])) == " XiphComment" && tag_kinds(events(path, [])) == "XiphComment"
+    }
+}

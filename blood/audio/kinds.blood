@@ -46,7 +46,9 @@ priv fn read_kind(mut t: fycore.Track, audio: u64) needs { TagLib } {
         lossless = TagLib.pack_is_lossless(pack) != 0
     } else if wma != 0 {
         bits = TagLib.wma_bits(wma)
-        lossless = TagLib.wma_codec(wma) == 4
+        let codec = TagLib.wma_codec(wma)
+        lossless = codec == 4
+        t.codec_profile = match codec { 1 => "V1", 2 => "V2", 3 | 4 => "V9", _ => "" }
     } else if ape != 0 {
         t.codec = "Monkey's Audio"
         bits = TagLib.ape_bits(ape)
@@ -69,4 +71,55 @@ priv fn read_kind(mut t: fycore.Track, audio: u64) needs { TagLib } {
     }
     t.bit_depth = std.num.max(bits, 0).to_u64()
     t.encoding = if lossless { "Lossless" } else { "Lossy" }
+}
+
+/// How an ID3v2 tag is called with its version.
+priv fn id3_name(tag: u64) -> Vec<str> needs { TagLib } {
+    let header = if tag == 0 { 0 } else { TagLib.tag_header(tag) }
+    if header == 0 { [] } else { ["ID3v2.${TagLib.tag_version(header)}"] }
+}
+
+/// The version of an APE tag, which is 1 or 2.
+priv fn ape_number(tag: u64) -> str needs { TagLib } {
+    let footer = if tag == 0 { 0 } else { TagLib.ape_footer(tag) }
+    if footer == 0 { "" } else { "${TagLib.ape_version(footer) / 1000}" }
+}
+
+/// Fills in the kinds of tags in an open file, and which program made it if it's an MP3 file. They're called and in the
+/// order that the C++ version has them. It says nothing about MP4, WavPack and WMA files.
+priv fn read_origin(mut t: fycore.Track, file: u64, path: str) needs { TagLib, std.sys.Fs } {
+    let mpeg = object_of(file, c"_ZTIN6TagLib4MPEG4FileE")
+    if mpeg != 0 {
+        if TagLib.has_ape_tag(mpeg) != 0 { t.tag_types.push("apev${ape_number(TagLib.mpeg_ape(mpeg, 0))}") }
+        if TagLib.has_short_tag(mpeg) != 0 { t.tag_types.push("ID3v1") }
+        if TagLib.has_mpeg_tag(mpeg) != 0 { for name in id3_name(TagLib.mpeg_tag(mpeg, 0)) { t.tag_types.push(name.clone()) } }
+        let at = TagLib.first_frame(mpeg)
+        if at < 0 { return }
+        let facts = read_mpeg(path, at.to_u64())
+        t.codec_profile = facts.profile
+        t.tool = facts.tool
+        return
+    }
+    let ape = object_of(file, c"_ZTIN6TagLib3APE4FileE")
+    let mpc = object_of(file, c"_ZTIN6TagLib3MPC4FileE")
+    if ape != 0 || mpc != 0 {
+        if (if ape != 0 { TagLib.ape_has_short(ape) } else { TagLib.mpc_has_short(mpc) }) != 0 { t.tag_types.push("ID3v1") }
+        if (if ape != 0 { TagLib.ape_has_ape(ape) } else { TagLib.mpc_has_ape(mpc) }) != 0 { t.tag_types.push("APEv${ape_number(if ape != 0 { TagLib.ape_ape(ape, 0) } else { TagLib.mpc_ape(mpc, 0) })}") }
+        return
+    }
+    let flac = object_of(file, c"_ZTIN6TagLib4FLAC4FileE")
+    if flac != 0 {
+        if TagLib.flac_has_xiph(flac) != 0 { t.tag_types.push("XiphComment") }
+        return
+    }
+    if object_of(file, c"_ZTIN6TagLib6Vorbis4FileE") != 0 || object_of(file, c"_ZTIN6TagLib3Ogg4Opus4FileE") != 0 {
+        t.tag_types.push("XiphComment")
+        return
+    }
+    let aiff = object_of(file, c"_ZTIN6TagLib4RIFF4AIFF4FileE")
+    let wav = object_of(file, c"_ZTIN6TagLib4RIFF3WAV4FileE")
+    let dsf = object_of(file, c"_ZTIN6TagLib3DSF4FileE")
+    if aiff != 0 { if TagLib.aiff_has_tag(aiff) != 0 { t.tag_types = id3_name(TagLib.aiff_tag(aiff)) } }
+    if wav != 0 { if TagLib.wav_has_tag(wav) != 0 { t.tag_types = id3_name(TagLib.wav_tag(wav)) } }
+    if dsf != 0 { t.tag_types = id3_name(TagLib.dsf_tag(dsf)) }
 }

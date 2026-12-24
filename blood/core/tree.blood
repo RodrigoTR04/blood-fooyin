@@ -34,12 +34,18 @@ pub struct Tree {
 
 priv const PATH_SEPARATOR: str = "\u{1e}"
 
+/// Text without what stands for pictures, which rows have of their own if that's wanted.
+priv fn without_pictures(text: str) -> str {
+    if !text.contains("%") { return text.clone() }
+    text.replace("%frontcover%", "").replace("%backcover%", "").replace("%artistpicture%", "")
+}
+
 /// Puts tracks into a tree. A track with several values, such as genres, is in several places.
 pub fn build(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Tree {
     let out = Tree {}
     let known: Map<str, u64> = Map.new()
     for i in 0..tracks.len() {
-        for value in script.evaluate(tracks[i].track, cx).split(fycore.script.SEPARATOR) {
+        for value in without_pictures(script.evaluate(tracks[i].track, cx)).split(fycore.script.SEPARATOR) {
             if value.is_empty() { continue }
             let path = ""
             let parent: Option<u64> = .None

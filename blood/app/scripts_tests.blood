@@ -18,3 +18,23 @@ test "scripts can be tried out" {
     let some = found_in_reference("leading zeroes")
     assert some.len() == 2 && fycore.script.REFERENCE[some[0]].0 == "$$num(value,length)" && found_in_reference("").len() == fycore.script.REFERENCE.len()
 }
+
+priv fn output_of(p: Player, row: u64) -> str {
+    provide { std.sys.Clock.Fixed } { fycore.script.parse("%output_samplerate% %output_volume% %output_dsps% %output_dsp_preset% %output_device%", .IgnoreLayout).evaluate(p.row_track(p.shown[row]), p.row_context(row)) }
+}
+
+test "scripts can say how the sound is played" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    let _ = hearing(mut p, Heard { out_rate: 48000, out_channels: 2, ..on(1) })
+    let _ = doing(mut p, .Volume(0.5))
+    let _ = doing(mut p, .Equaliser(.ToggleMono))
+    let _ = doing(mut p, .Presets(.Name("Quiet")))
+    let _ = doing(mut p, .Presets(.Save(.Sound)))
+    assert output_of(p, 0) == "48000 -6.02 dB Downmix to mono Quiet default"
+    // Only the one that's playing has these.
+    assert fycore.text.trimmed(output_of(p, 1)).is_empty()
+    let _ = doing(mut p, .Equaliser(.ToggleSwapped))
+    assert p.sound_preset().is_empty()
+    assert effect_names(fyaudio.Effects { speed: 1.5, pitch: -2.0, fixed_rate: 48000 }, true, 44100) == ["Tempo Shift (150.0%)", "Pitch Shift (-2.00 st)", "Resampler (SoX): 48000 Hz", "Equaliser"]
+}

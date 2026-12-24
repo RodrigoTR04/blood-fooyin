@@ -11,6 +11,7 @@ pub fn tag_style_text(s: fyaudio.TagStyle) -> str {
     if s.scale > 0 { words.push("rating-${s.scale}") }
     if !s.popm { words.push("no-popm") }
     if s.whole { words.push("whole-stars") }
+    if !s.shared { words.push("no-shared-rating") }
     if s.keep_times { words.push("keep-times") }
     match s.opus { .Tags => {}, .Track => words.push("opus-track"), .Album => words.push("opus-album"), .Nothing => words.push("opus-empty") }
     std.text.join(words, " ")
@@ -18,7 +19,7 @@ pub fn tag_style_text(s: fyaudio.TagStyle) -> str {
 
 pub fn read_tag_style(text: str) -> fyaudio.TagStyle {
     let words = text.split(" ")
-    let out = fyaudio.TagStyle { older: words.contains("id3v2.3"), short: !words.contains("no-id3v1"), popm: !words.contains("no-popm"), whole: words.contains("whole-stars"), keep_times: words.contains("keep-times") }
+    let out = fyaudio.TagStyle { older: words.contains("id3v2.3"), short: !words.contains("no-id3v1"), popm: !words.contains("no-popm"), whole: words.contains("whole-stars"), shared: !words.contains("no-shared-rating"), keep_times: words.contains("keep-times") }
     out.opus = if words.contains("opus-track") { .Track } else if words.contains("opus-album") { .Album } else if words.contains("opus-empty") { .Nothing } else { .Tags }
     for s in SCALES { if s.1 > 0 && words.contains("rating-${s.1}") { out.scale = s.1 } }
     out
@@ -71,6 +72,10 @@ pub fn draw_rating_read(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         ReadChoice { label: "Whole stars", on: r.popm && r.steps == .WholeStars, to: fycore.RatingRead { popm: true, steps: .WholeStars, ..r.clone() } }
         ReadChoice { label: "A part of 255", on: r.popm && r.steps == .Even, to: fycore.RatingRead { popm: true, steps: .Even, ..r.clone() } }
     ])
+    read_row(p, mut v, "reading-shared", "Windows's ratings in WMA files, without a tag", [
+        ReadChoice { label: "Not used", on: !r.shared, to: fycore.RatingRead { shared: false, ..r.clone() } }
+        ReadChoice { label: "Used", on: r.shared, to: fycore.RatingRead { shared: true, ..r.clone() } }
+    ])
     read_row(p, mut v, "reading-over", "A rating in a file that has changed", [
         ReadChoice { label: "Only counts if there's none here", on: !r.over_rating, to: fycore.RatingRead { over_rating: false, ..r.clone() } }
         ReadChoice { label: "Goes first", on: r.over_rating, to: fycore.RatingRead { over_rating: true, ..r.clone() } }
@@ -107,6 +112,10 @@ pub fn draw_tag_style(p: Player, mut v: ui.View<Msg>) {
         StyleChoice { label: "No", on: !s.popm, to: fyaudio.TagStyle { popm: false, ..s } }
         StyleChoice { label: "Half stars", on: s.popm && !s.whole, to: fyaudio.TagStyle { popm: true, whole: false, ..s } }
         StyleChoice { label: "Whole stars", on: s.popm && s.whole, to: fyaudio.TagStyle { popm: true, whole: true, ..s } }
+    ])
+    style_row(p, mut v, "tagging-shared", "Ratings for Windows in WMA files", [
+        StyleChoice { label: "Yes", on: s.shared, to: fyaudio.TagStyle { shared: true, ..s } }
+        StyleChoice { label: "No", on: !s.shared, to: fyaudio.TagStyle { shared: false, ..s } }
     ])
     style_row(p, mut v, "tagging-scale", "Ratings in a RATING tag as well", [StyleChoice { label: x.0.clone(), on: s.scale == x.1, to: fyaudio.TagStyle { scale: x.1, ..s } } for x in SCALES])
     style_row(p, mut v, "tagging-times", "When a file was changed", [

@@ -177,7 +177,10 @@ pub fn tech_info(t: fycore.Track, name: str) -> str {
         "CODEC" => t.codec.clone()
         "ENCODING" => t.encoding.clone()
         "BITDEPTH" => number_or_none(t.bit_depth)
-        "CODEC_PROFILE" | "TOOL" | "TAGTYPE" | "OPUS_HEADER_GAIN" => ""
+        "CODEC_PROFILE" => t.codec_profile.clone()
+        "TOOL" => t.tool.clone()
+        "TAGTYPE" => std.text.join(t.tag_types, "|")
+        "OPUS_HEADER_GAIN" => ""
         "REPLAYGAIN_TRACK_GAIN" | "REPLAYGAIN_TRACK_PEAK" | "REPLAYGAIN_ALBUM_GAIN" | "REPLAYGAIN_ALBUM_PEAK" => {
             if gain_tag(t, name) is .Some(x) { fycore.number.general(x) } else { "" }
         }
@@ -243,6 +246,48 @@ priv fn playback_value(name: str, cx: Context) -> Value {
     }
 }
 
+/// Where each number of channels is heard, as the C++ version takes them to be.
+priv fn channel_names(count: u64) -> str {
+    match count {
+        1 => "FC"
+        2 => "FL,FR"
+        3 => "FL,FR,FC"
+        4 => "FL,FR,BL,BR"
+        5 => "FL,FR,FC,BL,BR"
+        6 => "FL,FR,FC,LFE,BL,BR"
+        7 => "FL,FR,FC,BL,BR,SL,SR"
+        8 => "FL,FR,FC,LFE,BL,BR,SL,SR"
+        _ => ""
+    }
+}
+
+priv fn db_of(x: f64) -> str { std.text.fmt_f64_fixed(20.0 * std.f64.log10(x), 2) }
+
+/// About the device and what's done to the sound, for the track that's playing.
+priv fn output_value(name: str, cx: Context) -> Value {
+    let .Some(p) = cx.playback else { return Value {} }
+    if p.state is .Stopped { return Value {} }
+    let .Some(o) = p.output else { return Value {} }
+    let open = o.rate > 0 && o.channels > 0
+    match name {
+        "OUTPUT_SAMPLERATE" => Value.of(if open { "${o.rate}" } else { "" })
+        "OUTPUT_CHANNELS" => Value.of(if open { "${o.channels}" } else { "" })
+        "OUTPUT_CHANNEL_MASK" => Value.of(if open { channel_names(o.channels) } else { "" })
+        "OUTPUT_BITDEPTH" => Value.of(if open { "${o.bits}" } else { "" })
+        "OUTPUT_DEVICE" => Value.of(o.device.clone())
+        "OUTPUT_DSPS" => Value.of(std.text.join(o.effects, ", "))
+        "OUTPUT_DSP_PRESET" => Value.of(o.preset.clone())
+        "OUTPUT_VOLUME" => Value.of(if o.volume > 0.0 { "${db_of(o.volume)} dB" } else { "-inf" })
+        "OUTPUT_RG_SOURCE" => Value.of(if o.gain.by_track is .Some(track) { if track { "Track" } else { "Album" } } else { "None" })
+        "OUTPUT_RG_MODE" => Value.of(if o.gain.applies && o.gain.prevents { "Gain and clip prevention" } else if o.gain.applies { "Gain" } else if o.gain.prevents { "Clip prevention" } else { "None" })
+        "OUTPUT_RG_GAIN" => Value.of("${std.text.fmt_f64_fixed(o.gain.db, 2)} dB")
+        "OUTPUT_RG_PEAK" => if o.gain.peak is .Some(x) { Value.of(fycore.number.rounded(x, 10)) } else { Value {} }
+        "OUTPUT_RG_PEAK_DB" => if o.gain.peak is .Some(x) { Value.of(if x > 0.0 { "${db_of(x)} dBFS" } else { "" }) } else { Value {} }
+        "OUTPUT_BUFFER_LENGTH" => Value.of(if open { number_or_none(o.buffer_ms) } else { "" })
+        _ => Value {}
+    }
+}
+
 priv fn row_value(name: str, cx: Context) -> Value {
     let .Some(row) = cx.row else { return Value {} }
     match name {
@@ -293,6 +338,9 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "CODEC" => Value.of(t.format())
         "ENCODING" => Value.of(t.encoding.clone())
         "BITDEPTH" => Value.of(number_or_none(t.bit_depth))
+        "CODEC_PROFILE" => Value.of(t.codec_profile.clone())
+        "TOOL" => Value.of(t.tool.clone())
+        "TAGTYPE" => Value.of(std.text.join(t.tag_types, " | "))
         "PLAYCOUNT" | "PLAY_COUNT" => Value.of("${t.stats.play_count}")
         "SUBSONG" => Value.of("0")
         "FIRSTPLAYED" => Value.of(t.stats.first_played.text.clone())
@@ -339,11 +387,13 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "_FOOYIN_VERSION" => Value.of("0.15.1")
 
         // Known, but nothing in the port sets them yet.
-        "CREATEDTIME" | "CODEC_PROFILE" | "TOOL" | "TAGTYPE" => Value {}
+        "CREATEDTIME" => Value {}
         "ISREMOTE" => Value.of(if fycore.playlist.is_remote(t.path) { "1" } else { "" })
         "ISINARCHIVE" => Value.of(if fycore.archive.is_inside(t.path) { "1" } else { "" })
         "ISVIRTUAL" | "ISLIVESTREAM" | "PLAYINGICON" | "INPUT_DECODER" => Value {}
-        "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" | "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}
-        _ => if name.starts_with("OUTPUT_") { Value {} } else { Value.of(joined(t.extra_tag(name))) }
+        // They stand for themselves, for whatever shows the script to put a picture there.
+        "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" => Value.of("%${std.text.lower(name)}%")
+        "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}
+        _ => if name.starts_with("OUTPUT_") { output_value(name, cx) } else { Value.of(joined(t.extra_tag(name))) }
     }
 }

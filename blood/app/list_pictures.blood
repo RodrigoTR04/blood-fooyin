@@ -41,24 +41,69 @@ priv fn pictured_rows(p: Player) -> Vec<u64> {
     out
 }
 
+/// Which picture a column shows, if it's one of those and nothing else.
+pub fn Column.picture(c: Column) -> Option<fyaudio.Cover> {
+    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%frontcover%" => .Some(.Front), "%backcover%" => .Some(.Back), "%artistpicture%" => .Some(.Artist), _ => .None }
+}
+
+/// The front has the same name as for albums, which can share it.
+priv fn picture_key(p: Player, t: fycore.Track, cover: fyaudio.Cover) -> str { "${thumb_key(p, t)}${match cover { .Front => "", .Back => " back", .Artist => " artist" }}" }
+
+/// The pictures that the columns of the list show.
+priv fn column_pictures(p: Player) -> Vec<fyaudio.Cover> {
+    let out: Vec<fyaudio.Cover> = []
+    if p.tab is .Statistics || p.tab is .Lyrics || p.tab is .Radio || p.shown.is_empty() { return out }
+    for c in p.shown_columns() { if c.picture() is .Some(cover) { out.push(cover) } }
+    out
+}
+
+/// Asks for those of the rows that can be seen.
+priv fn want_columns(mut p: Player, kinds: Vec<fyaudio.Cover>, room: u64, mut out: Vec<fylibrary.CoverRequest>) {
+    if kinds.is_empty() { return }
+    let at = p.view.shown()
+    for i in at.first..std.num.min(at.end, p.shown.len()) {
+        let t = p.row_track(p.shown[i])
+        if is_remote(t) { continue }
+        for cover in kinds { want_picture(mut p, t, cover, room, mut out) }
+    }
+}
+
+/// Keeps a picture, or asks for it if it isn't here.
+priv fn want_picture(mut p: Player, t: fycore.Track, cover: fyaudio.Cover, room: u64, mut out: Vec<fylibrary.CoverRequest>) {
+    let key = picture_key(p, t, cover)
+    if p.thumbs.remove(key) is .Some(old) {
+        p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+        return
+    }
+    p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+    out.push(fylibrary.CoverRequest { key, track: t.clone(), cover, room, places: p.places.clone() })
+}
+
+/// The picture of a track in a column.
+priv fn draw_cell_picture(p: Player, mut v: ui.View<Msg>, n: u64, t: fycore.Track, cover: fyaudio.Cover, width: f32) {
+    let art: Option<Artwork> = if p.thumbs.lookup(picture_key(p, t, cover)) is .Some(thumb) { thumb.art } else { .None }
+    v.row("column-$n", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: ROW_HEIGHT }, align: .Center }) { mut v =>
+        if art is .Some(a) {
+            let part = std.num.min((ROW_HEIGHT - 2.0) / a.height.to_f32(), std.num.max(width - 4.0, 1.0) / a.width.to_f32())
+            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+        }
+    }
+}
+
 /// The covers to look for, of the rows that can be seen.
 pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.CoverRequest> {
     let out: Vec<fylibrary.CoverRequest> = []
     let rows = pictured_rows(p)
-    if rows.is_empty() { return out }
+    let kinds = column_pictures(p)
+    if rows.is_empty() && kinds.is_empty() { return out }
     p.thumb_turn += 1
     // As large as those of albums, so that they can share them.
     let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
+    want_columns(mut p, kinds, room, mut out)
     for at in rows {
         if at >= p.lists[0].entries.len() { continue }
         let t = p.lists[0].entries[at].track.clone()
-        let key = thumb_key(p, t)
-        if p.thumbs.remove(key) is .Some(old) {
-            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
-            continue
-        }
-        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
-        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room, places: p.places.clone() })
+        want_picture(mut p, t, .Front, room, mut out)
     }
     out
 }

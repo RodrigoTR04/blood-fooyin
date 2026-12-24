@@ -1,10 +1,13 @@
 // eval SCRIPTS TRACKS: what each script gives for each track.
+// output LINES TRACKS: what scripts say about the device. Lines have a track's gain and peak, its album's, which of them are
+// used and how, two more gains, the volume, and the device's rate, channels and length of the buffer, with | between them.
 // search SCRIPTS TRACKS: which tracks each search finds, in order.
 // sort TRACKS SCRIPT: the order SCRIPT puts the tracks in.
 // auto RECORDS TRACKS: the tracks of autoplaylists. Records are a query, a sort, 1 if it's kept sorted, and the tracks it
 // had, with 0x1f between them.
 // It needs -fno-access-control, since that part is private.
 // problem RECORDS: what's wrong with a query and a sort. rule RECORDS: how the rule editor writes each query.
+#include "core/engine/output/postprocessor/replaygainprocessor.h"
 #include <core/library/tracksort.h>
 #include <core/playlist/playlist.h>
 #include <core/scripting/scriptparser.h>
@@ -29,12 +32,33 @@ static TrackList tracks(const char* path)
         t.setComposers(v["composer"]); t.setPerformers(v["performer"]); t.setComment(one("comment")); t.setDate(one("date"));
         t.setTrackNumber(one("track")); if(v.contains("tracktotal")) t.setTrackTotal(one("tracktotal")); t.setDiscNumber(one("disc")); if(v.contains("disctotal")) t.setDiscTotal(one("disctotal"));
         t.setDuration(one("duration").toULongLong()); t.setBitrate(one("bitrate").toInt()); t.setSampleRate(one("samplerate").toInt());
+        t.setCodecProfile(one("profile")); t.setTool(one("tool")); t.setTagTypes(v["tagtype"]);
         t.setChannels(one("channels").toInt()); t.setFileSize(one("filesize").toULongLong());
         for(const QString& n : names) if(n.startsWith("extra:")) t.addExtraTag(n.mid(6), v[n]);
         t.setId(int(out.size()));
         out.push_back(t);
     }
     return out;
+}
+static QString output(ScriptParser& parser, const QString& line, const Track& about)
+{
+    const QStringList v = line.split('|');
+    if(v.size() < 12) return {};
+    Track t{"a.mp3"};
+    if(!v[0].isEmpty()) t.setRGTrackGain(v[0].toFloat());
+    if(!v[1].isEmpty()) t.setRGTrackPeak(v[1].toFloat());
+    if(!v[2].isEmpty()) t.setRGAlbumGain(v[2].toFloat());
+    if(!v[3].isEmpty()) t.setRGAlbumPeak(v[3].toFloat());
+    using Mode = ReplayGainProcessor::SelectionMode;
+    const auto processing = static_cast<Engine::RGProcessing>(v[4].toInt());
+    ScriptPlaybackData playback;
+    playback.playState = Player::PlayState::Playing;
+    playback.outputInfo = {.format = AudioFormat{SampleFormat::F32, v[9].toInt(), v[10].toInt()}, .device = "default", .dsps = {"Skip Silence", "Equaliser"}, .dspPreset = "Mine", .volume = v[8].toDouble(), .bufferLengthMs = v[11].toInt(),
+                           .replayGain = ReplayGainProcessor::outputInfo(t, {.mode = processing == Engine::NoProcessing ? Mode::Off : v[5] == "0" ? Mode::Track : Mode::Album, .processing = processing, .rgPreampDb = v[6].toDouble(), .nonRgPreampDb = v[7].toDouble()})};
+    ScriptContext context; context.playback = &playback;
+    QStringList out;
+    for(const char* n : {"samplerate", "channels", "channel_mask", "bitdepth", "device", "dsps", "dsp_preset", "volume", "rg_source", "rg_mode", "rg_gain", "rg_peak", "rg_peak_db", "buffer_length"}) out << parser.evaluate(QString("[%output_%1%]").arg(n), about, context);
+    return out.join('/');
 }
 int main(int argc, char** argv)
 {
@@ -75,7 +99,8 @@ int main(int argc, char** argv)
     TrackQueryFilter filter{ScriptSearchOptions{}, &registry};
     for(const QByteArray& rec : read(argv[2]).split('\x1e')) {
         const QString s = QString::fromUtf8(rec);
-        if(what == "eval") {
+        if(what == "output") { const QByteArray r = output(parser, s, all.front()).toUtf8(); std::fwrite(r.constData(), 1, r.size(), stdout); }
+        else if(what == "eval") {
             const auto script = parser.parse(s);
             for(const auto& t : all) { const QByteArray r = parser.evaluate(script, t).toUtf8(); std::fwrite(r.constData(), 1, r.size(), stdout); std::putchar('\x1d'); }
         }

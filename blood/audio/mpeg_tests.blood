@@ -1,0 +1,47 @@
+namespace fyaudio
+
+/// The first frame of a stereo MP3 file at 128 kbps and 44100 Hz, with what encoders put in it.
+priv fn first_frame(marker: str, flags: u8, name: str, way: u8, preset: u64) -> Vec<u8> {
+    let out: Vec<u8> = [0xff, 0xfb, 0x90, 0x40]
+    for _ in 0..32 { out.push(0) }
+    for i in 0..4 { out.push(marker.byte(i)) }
+    for b in [0u8, 0, 0, flags] { out.push(b) }
+    let extra: u64 = (if flags & 1 != 0 { 4 } else { 0 }) + (if flags & 2 != 0 { 4 } else { 0 }) + (if flags & 4 != 0 { 100 } else { 0 }) + (if flags & 8 != 0 { 4 } else { 0 })
+    for _ in 0..extra { out.push(1) }
+    for i in 0..9 { out.push(if i < name.len() { name.byte(i) } else { 0 }) }
+    out.push(way)
+    for _ in 0..16 { out.push(0) }
+    out.push((preset >> 8).to_u8())
+    out.push((preset & 0xff).to_u8())
+    while out.len() < 417 { out.push(0) }
+    out
+}
+
+priv fn told(b: Vec<u8>) -> str {
+    let f = mpeg_facts(b)
+    "${f.profile}|${f.tool}"
+}
+
+test "MP3 files say how they were made" {
+    assert told(first_frame("Xing", 15, "LAME3.100", 4, 500)) == "VBR V0|LAME3.100"
+    assert told(first_frame("Xing", 0, "LAME3.99r", 2, 3)) == "ABR|LAME3.99r"
+    assert told(first_frame("Info", 7, "LAME3.98.", 1, 320)) == "CBR|LAME3.98"
+    assert told(first_frame("Xing", 15, "Lavf", 0, 0)) == "VBR|Lavf"
+    assert told(first_frame("Xing", 15, "\u{1}\u{2}", 0, 0)) == "VBR|"
+    assert told(first_frame("Nope", 15, "LAME3.100", 0, 0)) == "|"
+    let whole = first_frame("Xing", 15, "LAME3.100", 4, 500)
+    for n in 0..whole.len() { let _ = mpeg_facts([whole[i] for i in 0..n]) }
+}
+
+priv fn origin_of(name: str) -> str needs { std.sys.Fs, TagLib, std.Unsafe } {
+    let t = read_tags("../tests/data/audio/audiotest.$name")
+    "${std.text.join(t.tag_types, "+")} ${t.codec_profile} ${t.tool}"
+}
+
+test "files say which tags they have" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        for name in ["flac", "ogg", "opus"] { assert origin_of(name) == "XiphComment  " }
+        for name in ["wav", "aiff"] { assert origin_of(name).starts_with("ID3v2.") }
+        assert origin_of("m4a") == "  " && origin_of("mp3").contains("ID3v2.")
+    }
+}

@@ -27,6 +27,10 @@ samplerate=44100
 channels=2
 filesize=28012345
 extra:MOOD=Happy
+profile=VBR V0
+tool=LAME3.100
+tagtype=apev2
+tagtype=ID3v2.4
 
 path=/music/The Beatles/Abbey Road/2-10.mp3
 title=You Never Give Me Your Money
@@ -131,7 +135,7 @@ src = open(R + '/tests/core/scriptparsertest.cpp').read()
 own = [m.replace('\\"', '"').replace('\\n', '\n').replace('\\\\', '\\') for m in re.findall(r'u"((?:[^"\\]|\\.)*)"', src)]
 own += re.findall(r'uR"\((.*?)\)"', src)
 
-names = 'TITLE ARTIST TRACKARTIST ALBUMARTIST ALBUM TRACK TRACKTOTAL DISC DISCTOTAL GENRE COMPOSER PERFORMER COMMENT DATE YEAR DURATION DURATION_S DURATION_MS FILESIZE FILESIZE_NATURAL BITRATE SAMPLERATE CHANNELS CODEC PLAYCOUNT FILEPATH FILENAME FILENAME_EXT EXTENSION PATH DIRECTORY MOOD LIST NOPE TRACKCOUNT GENRES PLAYTIME'.lower().split()
+names = 'TITLE ARTIST TRACKARTIST ALBUMARTIST ALBUM TRACK TRACKTOTAL DISC DISCTOTAL GENRE COMPOSER PERFORMER COMMENT DATE YEAR DURATION DURATION_S DURATION_MS FILESIZE FILESIZE_NATURAL BITRATE SAMPLERATE CHANNELS CODEC CODEC_PROFILE TOOL TAGTYPE FRONTCOVER BACKCOVER ARTISTPICTURE PLAYCOUNT FILEPATH FILENAME FILENAME_EXT EXTENSION PATH DIRECTORY MOOD LIST NOPE TRACKCOUNT GENRES PLAYTIME'.lower().split()
 funcs = 'add sub mul div min max round greater hex replace ascii slice chop left right insert substr strstr stristr strstrlast stristrlast split join len shortest strchr strrchr strcmp stricmp longer sep crlf tab swapprefix stripprefix pad padright trim lower upper abbr caps elide_end elide_mid ext filename progress progress2 doclink cmdlink applink urlencode crc32 isalpha isalnum isnum timems year month day_of_month date time get put puts and not or xor if if2 if3 select ifgreater iflonger ifequal meta meta_sep meta_test meta_num info num repeat directory directory_path regex_match regex_matches regex_replace regex_test'.split()
 words = ['', 'a', 'The Beatles', 'A Song', 'rock & roll', 'x y  z', '\u00c9t\u00e9', 'na\u00efve caf\u00e9', 'STRASSE', 'stra\u00dfe', "it's", "o'neil 3rd", '\u65e5\u672c\u8a9e', 'abc123', '1', '2', '3', '-1', '0', '7', '10', '2.5', '-0.125', '1e3', '12345678', '0.1', '100000', '1000000', '2024-03-09', '2024', '2024-03-09 08:07', '2024-03-09 08:07:06', '/a/b/c.d/e.flac', 'c.d', '%', ' ', ' - ', '/', '.', ';', 'a;b;c', 'aXbXc', 'mother-in-law', '\u01c6UNGLE', 'e.g. this', 'i\u0307x']
 patterns = ['"\\\\d+"', '"(\\\\w)(\\\\w+)"', '"[aeiou]"', '"(?<n>b+)"', '"^the"', '"a|b"', '"("', '"\\\\s+"', '"(.)(?=.)"', '"x*"', '"\\\\bB\\\\w+"', '"(\\\\w)\\\\1"']
@@ -196,7 +200,7 @@ SORTED = [w for w in words if w] + ['b', 'B', 'a', 'A', '\u00e4', 'z', 'Track 2'
 def skip(s):
     s = s.lower()
     # Known differences: see PORTING.md. `$mod` by zero stops the C++ version, and these depend on the time or chance.
-    return 'strasse' in s or '%<year' in s or re.search(r'\$(num|hex)\([^,]*,-', s) or 'cover%' in s or 'artistpicture' in s or '\0' in s or '\x1e' in s or '$mod' in s or '$rand' in s or '%datetime' in s or '$longest' in s or (' last' in s) or ('$' in s and any(c == '<' and s[i:].count('"') % 2 for i, c in enumerate(s)))
+    return 'strasse' in s or '%<year' in s or re.search(r'\$(num|hex)\([^,]*,-', s) or '\0' in s or '\x1e' in s or '$mod' in s or '$rand' in s or '%datetime' in s or '$longest' in s or (' last' in s) or ('$' in s and any(c == '<' and s[i:].count('"') % 2 for i, c in enumerate(s)))
 
 def split_run(what, items, parts=6):
     size = len(items) // parts + 1
@@ -216,9 +220,14 @@ def split_run(what, items, parts=6):
     with ThreadPoolExecutor(parts) as ex: done = list(ex.map(one, range(parts)))
     return [x for d in done for x in d[0]], [x for d in done for x in d[1]]
 
+def pick(low, high, digits): return '' if rnd.random() < .3 else f'{rnd.uniform(low, high):.{digits}f}'
+outputs = ['|'.join([pick(-20, 20, 2), pick(0, 2, 6), pick(-20, 20, 2), pick(0, 2, 6), str(rnd.randint(0, 3)), str(rnd.randint(0, 1)), str(rnd.randint(-40, 40) / 2), str(rnd.randint(-40, 40) / 2),
+                     rnd.choice(['0', '1', f'{rnd.random():.4f}']), rnd.choice(['0', '44100', '192000']), str(rnd.randint(0, 9)), rnd.choice(['0', '150', '2000'])]) for _ in range(3000)]
+# There's no buffer while nothing is open.
+outputs = [s.rsplit('|', 1)[0] + '|0' if s.split('|')[9] == '0' or s.split('|')[10] == '0' else s for s in outputs]
 open(O + '/tracks.txt', 'w').write(TRACKS)
 bad = 0
-for what, items in (('eval', scripts), ('search', searches)):
+for what, items in (('eval', scripts), ('search', searches), ('output', outputs)):
     items = [s.rstrip(' \t\r\n') for s in items if not skip(s)]
     items = [s for s in items if s]
     a, b = split_run(what, items)
