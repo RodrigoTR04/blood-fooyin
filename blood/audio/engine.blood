@@ -63,7 +63,7 @@ pub struct Status {
     pub ended: Atomic<u64>
     /// The last play whose file couldn't be opened.
     pub failed: Atomic<u64>
-    /// Thousandths of full volume.
+    /// Millionths of full volume.
     pub volume: Atomic<u32>
     /// The sample rate and number of channels that the device was opened with, or 0 before that.
     pub out_rate: Atomic<u64>
@@ -74,6 +74,8 @@ pub struct Status {
     priv hurry: Atomic<u64>
 }
 
+pub const FULL_VOLUME: u32 = 1_000_000
+
 pub fn Status.new() -> Status {
     Status {
         state: Atomic.new(STOPPED)
@@ -82,7 +84,7 @@ pub fn Status.new() -> Status {
         duration_ms: Atomic.new(0)
         ended: Atomic.new(0)
         failed: Atomic.new(0)
-        volume: Atomic.new(1000)
+        volume: Atomic.new(FULL_VOLUME)
         out_rate: Atomic.new(0)
         out_channels: Atomic.new(0)
         watched: Atomic.new(false)
@@ -232,7 +234,7 @@ priv fn put_out(mut e: Engine, mut samples: Vec<f32>, st: Status) -> bool needs 
     if samples.is_empty() { return true }
     if st.watched.load(.Relaxed) { for x in samples { e.seen.push(x) } }
     // The volume comes last, so that turning it down is heard as soon as without any effects.
-    let volume = st.volume.load(.Relaxed).to_f32() / 1000.0
+    let volume = (st.volume.load(.Relaxed).to_f64() / FULL_VOLUME.to_f64()).to_f32()
     for x in mut samples { x = x * volume }
     o.write(samples.view_of(), mut e.noise)
 }

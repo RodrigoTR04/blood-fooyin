@@ -730,7 +730,7 @@ priv fn show(
             if move std.mem.take(mut p.check_page.rip.to_do) is .Some(tracks) { let _ = rips.send(RipAsk { drive: p.style_for(tracks), tracks }) } else if p.check_page.stopping { stop_ripping.store(true, .Relaxed) }
             if p.convert_page.stopping { stop_converting.store(true, .Relaxed) }
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }
-            st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
+            st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
             send_commands(move out, commands, st)
         },
     ) {
@@ -781,7 +781,7 @@ priv fn show(
             let work: Vec<fylibrary.Job> = []
             for ask in wanted { p.obey(ask, mut out, mut work) }
             for job in move work { let _ = jobs.send(move job) }
-            st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
+            st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
             send_commands(move out, commands, st)
             if p.quitting { r.request_quit() }
             r.invalidate(.Main)

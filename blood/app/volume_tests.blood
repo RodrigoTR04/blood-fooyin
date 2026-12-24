@@ -1,0 +1,22 @@
+namespace fooyin
+
+test "the volume follows its curve" {
+    for curve in 0..5 {
+        assert volume_at_place(0.0, curve) == 0.0 && volume_to_place(0.0, curve) == 0.0
+        for i in 1..101 {
+            let x = i.to_f64() / 100.0
+            assert std.f64.abs(volume_to_place(volume_at_place(x, curve), curve) - x) < 0.000001
+        }
+        assert std.f64.abs(volume_at_place(1.0, curve) - 1.0) < 0.000001
+    }
+    let half: Vec<f64> = [0.1, 0.5, 0.25, 0.125, 0.316228]
+    for curve in 0..5 { assert std.f64.abs(volume_at_place(0.5, curve) - half[curve]) < 0.00001 }
+    let p = with_songs()
+    let _ = doing(mut p, .Volume(0.5))
+    assert std.f32.abs(p.volume - 0.316228) < 0.0001 && std.f32.abs(p.volume_place() - 0.5) < 0.0001
+    // Very soft ones aren't lost when it's kept.
+    let _ = doing(mut p, .Volume(0.02))
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert std.f32.abs(q.volume - p.volume) < 0.000002 && q.volume > 0.0
+}

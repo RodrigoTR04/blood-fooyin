@@ -18,7 +18,7 @@ pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
         loop_status: loop_name(p.mode)
         full_screen: p.full_screen
         shuffle: p.mode.shuffle_tracks || p.mode.shuffle_albums
-        volume: p.volume.to_f64()
+        volume: volume_to_place(p.volume.to_f64(), p.habits.told_curve)
         speed: p.sound.effects.speed
         can_next
         can_previous: !(p.playing is .None)
@@ -101,7 +101,7 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
             if on { p.mode.random = false }
             prepare_next(mut p, mut out)
         }
-        .Volume { level } => { p.volume = std.num.clamp(level.to_f32(), 0.0, 1.0) }
+        .Volume { level } => { p.volume = volume_at_place(level, p.habits.told_curve).to_f32() }
         .Open { path } => jobs.push(.Open { path: path.clone(), outside: true })
         .Quit => { p.quitting = true }
         .ToggleWindow => { p.hidden = !p.hidden && p.tray_there }
@@ -121,6 +121,6 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
             p.keys.desktop_keys = Map.new()
             p.keys.anywhere_problem = why.clone()
         }
-        .Louder { by } => { p.volume = std.num.clamp(p.volume + by.to_f32(), 0.0, 1.0) }
+        .Louder { by } => { p.place_volume(p.volume_place() + by.to_f32()) }
     }
 }

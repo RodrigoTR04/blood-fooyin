@@ -32,6 +32,9 @@ pub struct Habits {
     pub from_queue: bool = false
     /// When the window goes to the next track while two overlap: as that starts, halfway, or at its end.
     pub switches: u64 = 0
+    /// Which of `VOLUME_CURVES` the slider has, and which other programs see.
+    pub curve: u64 = USUAL_CURVE
+    pub told_curve: u64 = EVEN_LEVEL
 }
 
 /// What's used when these are empty, as in the C++ version. That's done without the scripts then.
@@ -81,16 +84,16 @@ priv const FAR_STEPS: [u64; 9] = [10, 15, 20, 30, 45, 60, 120, 300, 600]
 /// The settings on one line, and back.
 pub fn Habits.text(h: Habits) -> str {
     let bits = std.text.join([if on { "1" } else { "0" } for on in [h.stop_once, h.cursor_follows, h.follows_cursor, h.stop_if_deleted, h.ends_with_queue, h.empty_queue, h.history]], " ")
-    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches}"
+    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches} ${h.curve} ${h.told_curve}"
 }
 
 pub fn read_habits(text: str) -> Habits {
     let n = [fycore.leading_number(x) for x in text.split(" ")]
-    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 { return Habits {} }
+    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 && n.len() != 19 { return Habits {} }
     let first = Habits { stop_once: n[0] == 1, cursor_follows: n[1] == 1, follows_cursor: n[2] == 1, stop_if_deleted: n[3] == 1, ends_with_queue: n[4] == 1, empty_queue: n[5] == 1, history: n[6] == 1, step: std.num.clamp(n[7], 1, 600), far_step: std.num.clamp(n[8], 1, 3600) }
     // The others came later.
     if n.len() == 9 { return first }
-    Habits { percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
+    Habits { percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, curve: if n.len() > 18 { std.num.min(n[17], 4) } else { USUAL_CURVE }, told_curve: if n.len() > 18 { std.num.min(n[18], 4) } else { EVEN_LEVEL }, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
 }
 
 fn Habits.takes_at(h: Habits) -> u64 {
@@ -156,6 +159,16 @@ pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         let h = p.habits
         draw_steps(mut v, p.look, "step", p.look.say("Seeking a little with the keys goes"), "${h.step} s", with_habits(Habits { step: next_to(NEAR_STEPS, h.step, false), ..h }), with_habits(Habits { step: next_to(NEAR_STEPS, h.step, true), ..h }))
         draw_steps(mut v, p.look, "far-step", p.look.say("Seeking far with them goes"), "${h.far_step} s", with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, false), ..h }), with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, true), ..h }))
+        for told in [false, true] {
+            v.row(if told { "told-curve" } else { "curve" }, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.text_box("label", if told { p.look.say("For other programs, the volume is") } else { p.look.say("The volume's slider is") }, .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+                for n in 0..VOLUME_CURVES.len() {
+                    // From the usual one to the others.
+                    let i = (n + 4) % 5
+                    button(mut v, p.look, "curve-$i", p.look.say(VOLUME_CURVES[i]), ui.kit.ButtonStyle { kind: if (if told { h.told_curve } else { h.curve }) == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(if told { Habits { told_curve: i, ..h } } else { Habits { curve: i, ..h } }))
+                }
+            }
+        }
         draw_steps(mut v, p.look, "loudness", p.look.say("The volume keys change it by"), "${h.loudness}%", with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, false), ..h }), with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, true), ..h }))
         if p.sound.effects.blend.is_on() {
             v.row("switches", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>

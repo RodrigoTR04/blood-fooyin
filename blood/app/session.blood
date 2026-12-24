@@ -133,7 +133,7 @@ pub fn Session.text(s: Session) -> str {
     let liked = "${std.text.join(["scene=$x\n" for x in s.favourite_scenes], "")}${if s.only_favourites { "only-scenes=1\n" } else { "" }}"
     let layouts = "$liked$scenes$drives${if s.language.is_empty() { "" } else { "language=${s.language}\n" }}disc=${s.disc.text()}\n${if s.layout.is_empty() { "" } else { "layout=${s.layout}\n" }}${std.text.join(["own-layout=$l\n" for l in s.layouts], "")}"
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
-    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\n${s.sound.own_lines()}convert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\nwords=${lyrics_places_text(s.lyrics_places)}\nwords-look=${s.lyrics_looks.text()}\ntell=${s.telling.text()}\nlook=${s.look.text()}\n${std.text.join(["theme=${c.line()}\n" for c in s.look.kept], "")}visual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nspectrogram=${s.gram.text()}\nhabits=${s.habits.text()}\nmirror=${s.mirror.text()}\nplace=${s.place}\nalbum-group=${s.album_group}\nalbum-order=${s.album_sort}\n${s.texts.lines()}${s.quick.lines()}strip=${s.tall}\nmeters=${s.meters.text()}\nshape=${s.shape.text()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\npictures=${s.picture}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing$layouts"
+    "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${std.text.fmt_f64_fixed(s.volume.to_f64(), 7)}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\n${s.sound.own_lines()}convert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\nwords=${lyrics_places_text(s.lyrics_places)}\nwords-look=${s.lyrics_looks.text()}\ntell=${s.telling.text()}\nlook=${s.look.text()}\n${std.text.join(["theme=${c.line()}\n" for c in s.look.kept], "")}visual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nspectrogram=${s.gram.text()}\nhabits=${s.habits.text()}\nmirror=${s.mirror.text()}\nplace=${s.place}\nalbum-group=${s.album_group}\nalbum-order=${s.album_sort}\n${s.texts.lines()}${s.quick.lines()}strip=${s.tall}\nmeters=${s.meters.text()}\nshape=${s.shape.text()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\npictures=${s.picture}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing$layouts"
 }
 
 pub fn read_session(text: str) -> Session {
@@ -153,7 +153,10 @@ pub fn read_session(text: str) -> Session {
                     s.height = h.to_f32()
                 }
             }
-            "volume" => { if !value.is_empty() { s.volume = std.num.min(fycore.leading_number(value), 1000).to_f32() / 1000.0 } }
+            "volume" => { if !value.is_empty() { 
+                // It was in thousandths before.
+                s.volume = if value.contains(".") { std.num.clamp(fycore.number.to_double(value) ?? 1.0, 0.0, 1.0).to_f32() } else { std.num.min(fycore.leading_number(value), 1000).to_f32() / 1000.0 }
+            } }
             "modes" => {
                 for m in value.split(" ") {
                     match m.clone() {
