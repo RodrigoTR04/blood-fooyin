@@ -156,6 +156,10 @@
         <translation>聆聽記錄…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation>顏色…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>新建自動播放清單…</translation>
     </message>
@@ -764,6 +768,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>按鈕</translation>
+    </message>
+</context>
+<context>
     <name>part_looks</name>
     <message>
         <source>Font</source>
@@ -855,10 +866,6 @@
     <message>
         <source>Link</source>
         <translation>連結</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>按鈕</translation>
     </message>
     <message>
         <source>Midlight</source>

@@ -160,6 +160,10 @@
         <translation>Klávesové zkratky…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation>Barvy…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Nový dynamický seznam skladeb…</translation>
     </message>
@@ -772,6 +776,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>Tlačítko</translation>
+    </message>
+</context>
+<context>
     <name>part_looks</name>
     <message>
         <source>Font</source>
@@ -863,10 +874,6 @@
     <message>
         <source>Link</source>
         <translation>Odkaz</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Tlačítko</translation>
     </message>
     <message>
         <source>Midlight</source>

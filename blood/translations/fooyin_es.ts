@@ -100,6 +100,10 @@
         <translation type="unfinished">Columnas…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Colores…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Nueva lista de reproducción automática…</translation>
     </message>
@@ -420,6 +424,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>Botón</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>More</source>
@@ -446,10 +457,6 @@
     <message>
         <source>Link</source>
         <translation>Enlace</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Botón</translation>
     </message>
     <message>
         <source>Midlight</source>

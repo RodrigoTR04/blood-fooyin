@@ -98,6 +98,8 @@ pub struct LookSettings {
     pub name: str = "Blood"
     /// The background, the text and the accent, as they were typed.
     pub own: Vec<str> = ["#111113", "#f4f4f5", "#dc2626"]
+    /// Panels, lines, quiet text, headings, and what's written on the accent. Empty ones are mixed from those.
+    pub more: Vec<str> = ["", "", "", "", ""]
     pub controls_below: bool = false
     pub artwork_left: bool = false
     pub browser_right: bool = false
@@ -185,7 +187,7 @@ pub fn LookSettings.look(s: LookSettings) -> Look {
     let bg = read_colour(s.own[0]) ?? usual.bg
     let text = read_colour(s.own[1]) ?? usual.text
     let accent = read_colour(s.own[2]) ?? usual.accent
-    look_of(Colours { name: "My own", bg, surface: blend(bg, text, 5), border: blend(bg, text, 11), text, muted: blend(bg, text, 65), subtle: blend(bg, text, 42), accent, on_accent: if brightness(accent) > 150 { 0x111111 } else { 0xffffff } })
+    look_of(Colours { name: "My own", bg, surface: read_colour(s.more[0]) ?? blend(bg, text, 5), border: read_colour(s.more[1]) ?? blend(bg, text, 11), text, muted: read_colour(s.more[2]) ?? blend(bg, text, 65), subtle: read_colour(s.more[3]) ?? blend(bg, text, 42), accent, on_accent: read_colour(s.more[4]) ?? if brightness(accent) > 150 { 0x111111 } else { 0xffffff } })
 }
 
 /// What everything can be scaled to, which the window layer limits.
@@ -197,7 +199,7 @@ priv const BEHIND_LETTERS: [str; 5] = ["", "w", "x", "y", "z"]
 /// The settings on one line, and back.
 pub fn LookSettings.text(s: LookSettings) -> str {
     let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
-    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}${BEHIND_LETTERS[s.behind]}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " "), std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.visuals], " "), "${s.scale}", "${s.face}", if read_colour(s.playing) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" }], "\t")
+    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}${BEHIND_LETTERS[s.behind]}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " "), std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.visuals], " "), "${s.scale}", "${s.face}", if read_colour(s.playing) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" }, std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.more], " ")], "\t")
 }
 
 /// One of the colours for the visuals, or `usual`.
@@ -241,6 +243,10 @@ pub fn read_look(text: str) -> LookSettings {
     if parts.len() > 6 { let n = fycore.leading_number(parts[6]); if n >= SCALES_BY[0] && n <= SCALES_BY[SCALES_BY.len() - 1] { s.scale = n } }
     if parts.len() > 7 { let n = fycore.leading_number(parts[7]); if n < FACES.len() { s.face = n } }
     if parts.len() > 8 { if !(read_colour(parts[8]) is .None) { s.playing = "#${parts[8]}" } }
+    if parts.len() > 9 {
+        let some = parts[9].split(" ")
+        if some.len() == 5 { for i in 0..5 { if !(read_colour(some[i]) is .None) { s.more[i] = "#${some[i]}" } } }
+    }
     s.tinted = if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
     s
 }

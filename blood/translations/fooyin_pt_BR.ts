@@ -112,6 +112,10 @@
         <translation type="unfinished">Colunas…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Cores…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Nova lista de reprodução automática…</translation>
     </message>

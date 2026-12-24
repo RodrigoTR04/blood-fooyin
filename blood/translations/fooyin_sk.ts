@@ -77,6 +77,10 @@
         <translation type="unfinished">Stĺpce…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Farby…</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtre</translation>
     </message>

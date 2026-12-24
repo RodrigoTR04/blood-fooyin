@@ -128,6 +128,10 @@
         <translation>Scrobbling…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Couleurs…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Nouvelle liste de lecture automatique…</translation>
     </message>
@@ -591,6 +595,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>Bouton</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>More</source>
@@ -638,10 +649,6 @@
     <message>
         <source>Link</source>
         <translation>Lien</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Bouton</translation>
     </message>
     <message>
         <source>Midlight</source>

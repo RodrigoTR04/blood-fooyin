@@ -160,6 +160,10 @@
         <translation>キーボードショートカット…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation>色…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>新規自動プレイリスト…</translation>
     </message>
@@ -772,6 +776,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>ボタン</translation>
+    </message>
+</context>
+<context>
     <name>part_looks</name>
     <message>
         <source>Font</source>
@@ -863,10 +874,6 @@
     <message>
         <source>Link</source>
         <translation>リンク</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>ボタン</translation>
     </message>
     <message>
         <source>Midlight</source>

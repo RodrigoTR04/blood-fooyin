@@ -104,6 +104,10 @@
         <translation type="unfinished">Kolommen…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Kleuren…</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filters</translation>
     </message>

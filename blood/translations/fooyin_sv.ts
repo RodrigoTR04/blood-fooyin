@@ -156,6 +156,10 @@
         <translation>Skrobbling…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation>Färger…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Ny autospellista…</translation>
     </message>
@@ -760,6 +764,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>Knapp</translation>
+    </message>
+</context>
+<context>
     <name>part_looks</name>
     <message>
         <source>Font</source>
@@ -851,10 +862,6 @@
     <message>
         <source>Link</source>
         <translation>Länk</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Knapp</translation>
     </message>
     <message>
         <source>Midlight</source>

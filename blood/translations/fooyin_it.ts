@@ -471,6 +471,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>Pulsante</translation>
+    </message>
+</context>
+<context>
     <name>sharing</name>
     <message>
         <source>Loved</source>
@@ -486,13 +493,6 @@
     <message>
         <source>Yes</source>
         <translation>Si</translation>
-    </message>
-</context>
-<context>
-    <name>theme_files</name>
-    <message>
-        <source>Button</source>
-        <translation>Pulsante</translation>
     </message>
 </context>
 <context>

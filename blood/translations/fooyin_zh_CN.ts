@@ -156,6 +156,10 @@
         <translation>歌曲记录…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation>颜色…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>新建自动播放列表…</translation>
     </message>
@@ -760,6 +764,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>按钮</translation>
+    </message>
+</context>
+<context>
     <name>part_looks</name>
     <message>
         <source>Font</source>
@@ -851,10 +862,6 @@
     <message>
         <source>Link</source>
         <translation>链接</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>按钮</translation>
     </message>
     <message>
         <source>Midlight</source>

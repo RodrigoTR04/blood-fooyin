@@ -193,11 +193,11 @@ lists that were used for that.
 - Build: The station dialog and details; copy and open links; the click-report switch; filter lists; rename of kept searches.
 - Depends on: Nothing.
 
-### 46. Theme editing, colours and fonts
-- C++: An appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), palette roles, colour and brush pickers with recent colours, font choosers, separate colour, font and appearance presets, Qt styles, adaptive artwork colours, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
-- Port: Built-in and .fyt themes, three own colours, typed font names, accent or full tint from artwork (blood/app/settings.blood:242-305, blood/app/theme_files.blood:19-78). Fonts and appearance in theme files are ignored.
-- Build: First: every palette role editable and a colour picker; font chooser and fonts from theme files; adaptive mode. The per-control appearance editor assumes Qt widgets; decide whether it is wanted at all (about 600 of these rows).
-- Depends on: Toolkit support for gradients.
+### 46. Fonts, appearance and adaptive colours of themes
+- C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
+- Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood); font names are typed. Fonts and appearance in theme files are read but not used.
+- Build: A font chooser, fonts from theme files, light or dark as the desktop. The appearance editor is about Qt's controls, so most of its pages have nothing here to change; corners, borders and spacing of buttons and panels would be.
+- Depends on: Nothing.
 
 ### 47. Rating and love symbols and editors
 - C++: Own loved and unloved symbols, colours and sizes per star level, symbol fonts, hover-only editors, hover preview, arrow and delete keys, mixed state (src/gui/settings/guitrackdisplaypage.cpp, src/utils/starrating.cpp).

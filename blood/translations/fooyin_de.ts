@@ -144,6 +144,10 @@
         <translation>Scrobbling…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Farben…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Neue automatische Wiedergabeliste…</translation>
     </message>
@@ -728,6 +732,13 @@
     </message>
 </context>
 <context>
+    <name>paint</name>
+    <message>
+        <source>Button</source>
+        <translation>Schaltfläche</translation>
+    </message>
+</context>
+<context>
     <name>part_looks</name>
     <message>
         <source>Font</source>
@@ -808,10 +819,6 @@
     <message>
         <source>Link</source>
         <translation>Link</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Schaltfläche</translation>
     </message>
     <message>
         <source>Midlight</source>

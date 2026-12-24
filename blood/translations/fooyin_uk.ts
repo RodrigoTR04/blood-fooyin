@@ -120,6 +120,10 @@
         <translation>Скроблінг…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Кольори…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Новий автоматичний список відтворення…</translation>
     </message>

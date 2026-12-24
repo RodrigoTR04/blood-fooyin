@@ -1,0 +1,39 @@
+namespace fooyin
+
+test "colours are mixed and taken apart" {
+    for c in [0x000000u32, 0xffffff, 0xff0000, 0x00ff00, 0x0000ff, 0x808080, 0xdc2626, 0x276c9e, 0x123456, 0xfedcba] {
+        let x = unmix_colour(c)
+        assert mix_colour(x.0, x.1, x.2) == c
+    }
+}
+
+test "every colour of a theme can be changed" {
+    let p = with_songs()
+    let _ = doing(mut p, .Look(.Use(8)))
+    let _ = doing(mut p, .Paint(.Open))
+    assert p.paint.open && !p.on_list()
+    // It starts as the theme that's in use.
+    let _ = doing(mut p, .Paint(.Role(3)))
+    let _ = doing(mut p, .Paint(.Hex("#102030")))
+    let c = p.wanted_look.look().raw
+    assert p.wanted_look.name == OWN && c.surface == 0x102030 && c.bg == 0x2e3440 && c.on_accent == 0xeceff4
+    let _ = doing(mut p, .Paint(.Light(1.0)))
+    assert p.wanted_look.look().raw.surface == 0x55aaff
+    // It's remembered, and can be mixed from the others instead.
+    let back = read_look(p.wanted_look.text())
+    assert back.look().raw.surface == 0x55aaff && back.more == p.wanted_look.more
+    let _ = doing(mut p, .Paint(.Usual))
+    assert p.wanted_look.look().raw.surface == blend(0x2e3440, 0xd8dee9, 5)
+    let _ = doing(mut p, .Paint(.Role(8)))
+    let _ = doing(mut p, .Paint(.Again(0x445566)))
+    assert p.wanted_look.playing == "#445566" && p.paint.recent.len() > 1
+    // Kept ones are among the others.
+    let _ = doing(mut p, .Paint(.Name("Nord")))
+    let _ = doing(mut p, .Paint(.Keep))
+    assert p.wanted_look.name == OWN
+    let _ = doing(mut p, .Paint(.Name("Mine")))
+    let _ = doing(mut p, .Paint(.Keep))
+    assert p.wanted_look.name == "Mine" && p.wanted_look.kept.len() == 1 && p.wanted_look.look().raw.bg == 0x2e3440
+    let _ = doing(mut p, .Paint(.From(0)))
+    assert p.wanted_look.look().raw.bg == 0x111113
+}

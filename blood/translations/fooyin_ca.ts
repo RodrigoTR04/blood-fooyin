@@ -120,6 +120,10 @@
         <translation>Scrobbling…</translation>
     </message>
     <message>
+        <source>Colours…</source>
+        <translation type="unfinished">Colors…</translation>
+    </message>
+    <message>
         <source>New autoplaylist…</source>
         <translation>Nova llista de reproducció automàtica…</translation>
     </message>
