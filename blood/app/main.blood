@@ -810,9 +810,10 @@ priv fn show(
         }
         window.store(r.window_handle(.Main), .Release)
         let wanted: Vec<fydesktop.Ask> = []
-        if asks.drain(mut wanted) > 0 {
+        if asks.drain(mut wanted) > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
             let out: Vec<fyaudio.Command> = []
             let work: Vec<fylibrary.Job> = []
+            p.do_waiting(mut out, mut work)
             for ask in wanted { p.obey(ask, mut out, mut work) }
             for job in move work { let _ = jobs.send(move job) }
             st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
@@ -894,7 +895,8 @@ priv fn show(
     if move p.take_edits(true) is .Some(job) { let _ = jobs.send(move job) }
 }
 
-/// `fooyin [PATH...]` opens the player. A folder is added to the library, and a playlist or music file is opened.
+/// Opens the player, or passes what's wanted on to the one that's running. A folder is added to the library, and a playlist
+/// or music file is opened.
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide {
         std.sys.Host,
@@ -913,7 +915,24 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         // Radio stations and one's own servers often have no https. The services are only ever asked with it.
         http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }),
     } {
+        let wishes = read_wishes([a.clone() for a in std.os.args()])
+        let files: Vec<str> = []
+        for f in wishes.files {
+            if fycore.playlist.is_remote(f) { files.push(f.clone()) } else if (try std.sys.Fs.resolve(f)).ok() is .Some(path) { files.push(path) } else if wishes.wrong.is_empty() { wishes.wrong = "There's no file or address $f" }
+        }
+        wishes.files = files
+        if !wishes.wrong.is_empty() {
+            std.sys.Stdio.eprintln("fooyin: ${wishes.wrong}")
+            return 2
+        }
+        if wishes.help || wishes.version {
+            std.sys.Stdio.write_out(if wishes.help { usage() } else { "fooyin $VERSION\n" })?
+            return 0
+        }
         let folder = data_folder()?
+        let door = door_path(folder, std.sys.Env.var("XDG_RUNTIME_DIR") ?? "")
+        if !wishes.another && knock(door, wishes.text()) { return 0 }
+        let closing = Atomic.new<bool>(false)
         let db = "$folder/library.db"
         let commands = std.sync.Channel.new<fyaudio.Command>(0)
         let jobs = std.sync.Channel.new<fylibrary.Job>(0)
@@ -985,10 +1004,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
         let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
         let st = fyaudio.Status.new()
-        for arg in std.os.args() {
-            let found_path: Option<str> = if fycore.playlist.is_remote(arg) { .Some(arg.clone()) } else { (try std.sys.Fs.resolve(arg)).ok() }
-            if found_path is .Some(path) { let _ = jobs.send(.Open { path, outside: true }) } else { std.sys.Stdio.eprintln("fooyin: can't find $arg") }
-        }
+        if !wishes.files.is_empty() || !wishes.orders.is_empty() { let _ = orders.send(.Wishes { text: wishes.text() }) }
         scope {
             let engine = fork { fyaudio.run(commands, st, news, heard) }
             let library = fork { fylibrary.run(db, jobs, found) }
@@ -1017,7 +1033,12 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
+            let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
             show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
+            closing.store(true, .Release)
+            // It's only noticed when somebody comes.
+            if !wishes.another { let _ = knock(door, "") }
+            porter.join_ok()
             wanted_places.close()
             launches.close()
             curious.close()

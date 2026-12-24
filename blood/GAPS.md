@@ -71,12 +71,6 @@ lists that were used for that.
 - Build: A chooser: the portal (xdg-desktop-portal FileChooser) with the existing Places page as fallback. One component used by all these places.
 - Depends on: D-Bus code already in blood/desktop.
 
-### 16. A second start is a second player; no command line
-- C++: Single instance: files and commands go to the running player. Options for play/pause/stop/next/previous, seek, volume, playlist actions, help, version, skip single instance (src/app/main.cpp:249, src/app/commandline.cpp:172). Portable mode.
-- Port: Every argument is a path (blood/app/main.blood:987); two players share one database (NEW0001). The .desktop entry and MIME types are not there.
-- Build: A lock plus socket (or MPRIS name) hand-off; parse options and send them; desktop file with MIME types; "open" settings (replace or append, target playlist "Default", sort by %filepath%).
-- Depends on: Nothing.
-
 ### 17. Opening files from outside: target and order
 - C++: Opened files go to a playlist named "Default" (settable), replacing it by default, sorted by a script (%filepath%) (src/gui/settings/shellintegrationpage.cpp:117-120).
 - Port: Play or not and open the whole folder are switches (blood/app/lists.blood:71-72); no target, replace/append or sort choice.

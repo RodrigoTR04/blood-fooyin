@@ -1,0 +1,319 @@
+/// What the player is asked to do when it's started, and passing that on to one that runs already.
+namespace fooyin
+
+/// What a command line says. `orders` are for `do_order`.
+pub struct Wishes {
+    pub help: bool = false
+    pub version: bool = false
+    /// Whether to start another player even if there's one.
+    pub another: bool = false
+    pub orders: Vec<str> = []
+    pub files: Vec<str> = []
+    /// What's wrong with it, or empty.
+    pub wrong: str = ""
+}
+
+@derive(Copy, Eq)
+priv enum Group { Help, Player, Volume, Mode, Hidden }
+
+priv struct Flag {
+    name: str
+    letter: str = ""
+    /// What comes after it, or empty.
+    value: str = ""
+    about: str
+    group: Group
+}
+
+priv const FLAGS: [Flag; 24] = [
+    Flag { name: "help", letter: "h", about: "Show this", group: .Help }
+    Flag { name: "version", letter: "v", about: "Show which version it is", group: .Help }
+    Flag { name: "skip-single", letter: "x", about: "Start another player though one is running", group: .Help }
+    Flag { name: "play-pause", letter: "t", about: "Play or pause", group: .Player }
+    Flag { name: "play", letter: "p", about: "Play, or start the track again", group: .Player }
+    Flag { name: "pause", letter: "u", about: "Pause", group: .Player }
+    Flag { name: "stop", letter: "s", about: "Stop", group: .Player }
+    Flag { name: "next", letter: "f", about: "Go to the next track", group: .Player }
+    Flag { name: "previous", letter: "r", about: "Go to the track before", group: .Player }
+    Flag { name: "next-album", about: "Go to the next album", group: .Player }
+    Flag { name: "previous-album", about: "Go to the album before", group: .Player }
+    Flag { name: "random-track", about: "Play any track", group: .Player }
+    Flag { name: "random-album", about: "Play any album", group: .Player }
+    Flag { name: "seek", value: "time", about: "Go to a place, such as 5000, 10s or 1:30", group: .Player }
+    Flag { name: "seek-forward", letter: "F", value: "time", about: "Go forward by that much", group: .Player }
+    Flag { name: "seek-backward", letter: "R", value: "time", about: "Go back by that much", group: .Player }
+    Flag { name: "volume", value: "percent", about: "Set the volume, from 0 to 100", group: .Volume }
+    Flag { name: "volume-up", about: "Make it louder by a step", group: .Volume }
+    Flag { name: "volume-down", about: "Make it quieter by a step", group: .Volume }
+    Flag { name: "mute", letter: "m", about: "Turn the sound off or on", group: .Volume }
+    Flag { name: "repeat", value: "mode", about: "off, playlist, album or track", group: .Mode }
+    Flag { name: "shuffle", value: "mode", about: "off, tracks, albums or random", group: .Mode }
+    Flag { name: "stop-after-current", value: "mode", about: "on, off or toggle", group: .Mode }
+    Flag { name: "", about: "", group: .Hidden }
+]
+
+/// What `--help` shows.
+pub fn usage() -> str {
+    let out = "Usage: fooyin [OPTION...] [FILE, FOLDER OR ADDRESS...]\n\nWithout options it opens the player, or shows the one that's running.\n"
+    let titles: Vec<(Group, str)> = [(.Help, "Options"), (.Player, "Playing"), (.Volume, "Volume"), (.Mode, "Order")]
+    for t in titles {
+        out.push("\n${t.1}:\n")
+        for f in FLAGS {
+            if f.group != t.0 { continue }
+            let name = "${if f.letter.is_empty() { "    " } else { "-${f.letter}, " }}--${f.name}${if f.value.is_empty() { "" } else { " <${f.value}>" }}"
+            while name.len() < 31 { name.push(" ") }
+            out.push("  $name${f.about}\n")
+        }
+    }
+    out
+}
+
+/// A time such as `5000` or `5000ms`, `10s`, `2m`, `1h`, `1:30` or `1:02:03`, in milliseconds.
+pub fn read_time(text: str) -> Option<u64> {
+    if text.contains(":") {
+        let parts = text.split(":")
+        if parts.len() > 3 { return .None }
+        let seconds: u64 = 0
+        for i in 0..parts.len() {
+            let n = whole_number(parts[i])?
+            if i > 0 && n >= 60 { return .None }
+            seconds = seconds * 60 + n
+        }
+        return .Some(seconds * 1000)
+    }
+    let units: Vec<(str, u64)> = [("ms", 1), ("s", 1000), ("m", 60_000), ("h", 3_600_000)]
+    for u in units { if text.ends_with(u.0) { return .Some(whole_number(text[0..text.len() - u.0.len()])? * u.1) } }
+    whole_number(text)
+}
+
+/// Digits and nothing else, as long as the number makes sense for a time.
+priv fn whole_number(text: str) -> Option<u64> {
+    if text.is_empty() || text.len() > 12 { return .None }
+    for b in std.bytes.of_str(text) { if !std.text.is_ascii_digit(b) { return .None } }
+    (try std.text.parse_u64(text)).ok()
+}
+
+/// What's wrong with the value of an option, or nothing, and what it's passed on as.
+priv fn read_value(f: Flag, text: str) -> (str, str) {
+    match f.value {
+        "time" => if read_time(text) is .Some(ms) { ("", "$ms") } else { ("Not a time: $text", "") }
+        "percent" => {
+            let n = fycore.number.to_double(text) ?? -1.0
+            if n >= 0.0 && n <= 100.0 { ("", "$n") } else { ("The volume has to be from 0 to 100: $text", "") }
+        }
+        _ => {
+            let modes: Vec<str> = match f.name { "repeat" => ["off", "playlist", "album", "track"], "shuffle" => ["off", "tracks", "albums", "random"], _ => ["on", "off", "toggle"] }
+            if modes.contains(text) { ("", text.clone()) } else { ("Not a way to ${f.name}: $text", "") }
+        }
+    }
+}
+
+/// Reads a command line. Files aren't looked for yet.
+pub fn read_wishes(args: Vec<str>) -> Wishes {
+    let w = Wishes {}
+    let used: Vec<str> = []
+    let i: u64 = 0
+    let only_files = false
+    while i < args.len() {
+        let arg = args[i].clone()
+        i += 1
+        if only_files || !arg.starts_with("-") || arg == "-" {
+            w.files.push(arg)
+            continue
+        }
+        if arg == "--" {
+            only_files = true
+            continue
+        }
+        // One long option, or several letters.
+        let found: Vec<(u64, Option<str>)> = []
+        if arg.starts_with("--") {
+            let name = arg[2..].clone()
+            let value: Option<str> = .None
+            if (try name.find("=")).ok() is .Some(at) {
+                value = .Some(name[at + 1..].clone())
+                name = name[0..at].clone()
+            }
+            // The start of a name is enough if there's just one like it.
+            let like: Vec<u64> = []
+            for k in 0..FLAGS.len() - 1 {
+                if FLAGS[k].name == name {
+                    like = [k]
+                    break
+                }
+                if FLAGS[k].name.starts_with(name) { like.push(k) }
+            }
+            if like.len() != 1 { return Wishes { wrong: "There's no option $arg" } }
+            if FLAGS[like[0]].value.is_empty() && !(value is .None) { return Wishes { wrong: "--${FLAGS[like[0]].name} doesn't take a value" } }
+            found.push((like[0], value))
+        } else {
+            let at: u64 = 1
+            while at < arg.len() {
+                let which: Option<u64> = .None
+                for k in 0..FLAGS.len() - 1 { if !FLAGS[k].letter.is_empty() && arg[at..].starts_with(FLAGS[k].letter) { which = .Some(k) } }
+                let Some(k) = which else { return Wishes { wrong: "There's no option $arg" } }
+                at += 1
+                if FLAGS[k].value.is_empty() || at == arg.len() {
+                    found.push((k, .None))
+                } else {
+                    found.push((k, .Some(arg[at..].clone())))
+                    at = arg.len()
+                }
+            }
+        }
+        for one in found {
+            let f = FLAGS[one.0]
+            let order = f.name.clone()
+            if !f.value.is_empty() {
+                let text = ""
+                if one.1 is .Some(given) { text = given.clone() } else {
+                    if i >= args.len() { return Wishes { wrong: "--${f.name} needs a ${f.value}" } }
+                    text = args[i].clone()
+                    i += 1
+                }
+                let read = read_value(f, text)
+                if !read.0.is_empty() { return Wishes { wrong: read.0.clone() } }
+                order = "${f.name} ${read.1}"
+            }
+            match f.name {
+                "help" => { w.help = true }
+                "version" => { w.version = true }
+                "skip-single" => { w.another = true }
+                _ => {
+                    let kind = match f.group { .Player => "player", .Volume => "volume", _ => f.name.clone() }
+                    if used.contains(kind) { return Wishes { wrong: "Only one ${match f.group { .Player => "option for playing", .Volume => "option for the volume", _ => "--${f.name}" }} can be used at a time" } }
+                    used.push(kind)
+                    w.orders.push(order)
+                }
+            }
+        }
+    }
+    w
+}
+
+/// Separates wishes on their way to another player, and ends them.
+priv const NEXT_WISH: str = "\0"
+priv const LAST_WISH: u8 = 4
+
+/// The wishes as they're sent, and back. Files have to be whole paths or addresses by then.
+pub fn Wishes.text(w: Wishes) -> str {
+    let all = ["o$o" for o in w.orders]
+    for f in w.files { all.push("f$f") }
+    std.text.join(all, NEXT_WISH)
+}
+
+pub fn read_sent(text: str) -> Wishes {
+    let w = Wishes {}
+    for one in text.split(NEXT_WISH) {
+        if one.starts_with("o") { w.orders.push(one[1..].clone()) }
+        if one.starts_with("f") { w.files.push(one[1..].clone()) }
+    }
+    w
+}
+
+/// Does what an order says.
+pub fn Player.do_order(mut p: Player, order: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let parts = order.split(" ")
+    let value = if parts.len() > 1 { parts[1].clone() } else { "" }
+    let ms = if value.is_empty() { 0 } else { (try std.text.parse_u64(value)).ok() ?? 0 }
+    match parts[0] {
+        "play-pause" => p.update(.TogglePlay, mut out, mut jobs)
+        "play" => {
+            if !(p.playing is .None) { p.obey(.SeekTo { ms: 0 }, mut out, mut jobs) }
+            p.obey(.Play, mut out, mut jobs)
+        }
+        "pause" => p.obey(.Pause, mut out, mut jobs)
+        "stop" => p.update(.Stop, mut out, mut jobs)
+        "next" => p.update(.Next, mut out, mut jobs)
+        "previous" => p.update(.Previous, mut out, mut jobs)
+        "next-album" => p.update(.Arrange(.Jump(.NextAlbum)), mut out, mut jobs)
+        "previous-album" => p.update(.Arrange(.Jump(.PreviousAlbum)), mut out, mut jobs)
+        "random-track" => p.update(.Arrange(.Jump(.AnyTrack)), mut out, mut jobs)
+        "random-album" => p.update(.Arrange(.Jump(.AnyAlbum)), mut out, mut jobs)
+        "seek" => p.obey(.SeekTo { ms }, mut out, mut jobs)
+        "seek-forward" => p.obey(.SeekBy { ms: ms.to_i64() }, mut out, mut jobs)
+        "seek-backward" => p.obey(.SeekBy { ms: -(ms.to_i64()) }, mut out, mut jobs)
+        "volume" => p.obey(.Volume { level: (fycore.number.to_double(value) ?? 0.0) / 100.0 }, mut out, mut jobs)
+        "volume-up" => p.update_keys(.Run(action_called("Volume.VolumeUp") ?? 0), mut out, mut jobs)
+        "volume-down" => p.update_keys(.Run(action_called("Volume.VolumeDown") ?? 0), mut out, mut jobs)
+        "mute" => p.toggle_mute()
+        "repeat" => {
+            p.mode.repeat_playlist = value == "playlist"
+            p.mode.repeat_album = value == "album"
+            p.mode.repeat_track = value == "track"
+            prepare_next(mut p, mut out)
+        }
+        "shuffle" => {
+            p.mode.shuffle_tracks = value == "tracks"
+            p.mode.shuffle_albums = value == "albums"
+            p.mode.random = value == "random"
+            prepare_next(mut p, mut out)
+        }
+        "stop-after-current" => { p.stop_after = value == "on" || (value == "toggle" && !p.stop_after) }
+        _ => {}
+    }
+}
+
+/// Does what another start of the player asked for, or shows the window if that was nothing. Playlists have to be there
+/// for it, so until then it's kept.
+pub fn Player.do_wishes(mut p: Player, text: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let w = read_sent(text)
+    if w.orders.is_empty() && w.files.is_empty() {
+        p.hidden = false
+        return
+    }
+    for f in w.files { jobs.push(.Open { path: f.clone(), outside: true }) }
+    for o in w.orders { if p.has_lists { p.do_order(o, mut out, mut jobs) } else { p.waiting_orders.push(o.clone()) } }
+}
+
+/// Does the orders that were waiting for the playlists.
+fn Player.do_waiting(mut p: Player, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if !p.has_lists { return }
+    for o in move std.mem.take(mut p.waiting_orders) { p.do_order(o, mut out, mut jobs) }
+}
+
+/// Where a running player listens. Each folder of data has a player of its own.
+fn door_path(data: str, runtime: str) -> str { if runtime.is_empty() { "$data/door" } else { "$runtime/fooyin-blood-${fycore.md5.hex(data)[0..12]}" } }
+
+/// Passes wishes on to a player that's running. Gives whether there was one.
+fn knock(door: str, text: str) -> bool needs { std.sys.Unix, std.sys.Fs } {
+    try {
+        let fd = std.sys.Unix.connect(door)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let bytes = std.bytes.of_str(text)
+        bytes.push(LAST_WISH)
+        std.sys.Fs.write_all(fd, bytes.view_of())?
+        // It answers once it has them.
+        let answer = std.bytes.Bytes.new()
+        std.sys.Fs.read_some(fd, mut answer)? > 0
+    } catch { std.sys.IoError { .. } => false }
+}
+
+/// Passes on what others want until `closing` is set and somebody knocks. A door that nobody answered at was left by a
+/// player that didn't end as it should.
+fn answer_door(door: str, closing: Atomic<bool>, asks: std.sync.Channel<fydesktop.Ask>) needs { std.sys.Unix, std.sys.Fs } {
+    let _ = (try std.sys.Fs.remove(door)).is_ok()
+    let .Some(listener) = move (try std.sys.Unix.listen(door, 8)).ok() else { return }
+    while !closing.load(.Acquire) {
+        try {
+            let fd = std.sys.Unix.accept(listener)?
+            defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+            let all: Vec<u8> = []
+            while all.len() < 1_000_000 {
+                let some = std.bytes.Bytes.new()
+                if std.sys.Fs.read_some(fd, mut some)? == 0 { break }
+                for i in 0..some.len() { all.push(some.byte(i)) }
+                if all[all.len() - 1] == LAST_WISH { break }
+            }
+            if all.is_empty() || all[all.len() - 1] != LAST_WISH { continue }
+            let _ = all.pop()?
+            if !closing.load(.Acquire) { let _ = asks.send(.Wishes { text: std.text.from_utf8_lossy(all) }) }
+            std.sys.Fs.write_all(fd, [1u8])?
+        } catch { _ => {} }
+    }
+    let _ = (try std.sys.Fs.close(move listener)).is_ok()
+    let _ = (try std.sys.Fs.remove(door)).is_ok()
+}
+
+/// Which version `--version` says this is, as in `package.blood`.
+const VERSION: str = "0.15.1"

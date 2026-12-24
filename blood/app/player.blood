@@ -490,6 +490,9 @@ pub struct Player {
     pub wanted_list: Option<u64> = .None
     priv last_serial: u64 = 0
     priv last_ended: u64 = 0
+    /// Whether the playlists from last time are there, and what's to be done once they are.
+    has_lists: bool = false
+    waiting_orders: Vec<str> = []
     priv last_failed: u64 = 0
     priv last_lost: u64 = 0
     /// Whether that's what the message is about.
@@ -1330,6 +1333,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if !p.habits.empty_queue { p.queue.add(queue) }
                 if std.mem.take(mut p.wanted_list) is .Some(n) { if n < p.lists.len() { open_tab(mut p, .List { id: p.lists[n].id }) } }
                 if move std.mem.take(mut p.wanted_play) is .Some(r) { p.go_on(r, mut out) }
+                p.has_lists = true
             }
             .Gathered { tracks, into } => p.gathered(tracks, into, mut out)
             .Opened { name, tracks: opened, plays, at: first } => {

@@ -1,0 +1,78 @@
+namespace fooyin
+
+priv fn said(args: Vec<str>) -> str {
+    let w = read_wishes(args)
+    if !w.wrong.is_empty() { return "! ${w.wrong}" }
+    "${std.text.join(w.orders, ",")}|${std.text.join(w.files, ",")}${if w.another { " another" } else { "" }}"
+}
+
+test "command lines are read as in the C++ version" {
+    assert said([]) == "|"
+    assert said(["-t", "a.mp3", "--volume=35.5"]) == "play-pause,volume 35.5|a.mp3"
+    assert said(["-mF", "1:30", "--repeat", "album", "--shuffle=random"]) == "mute,seek-forward 90000,repeat album,shuffle random|"
+    assert said(["-R10s", "--", "-x"]) == "seek-backward 10000|-x"
+    // The start of a name is enough if there's only one like it.
+    assert said(["--ver"]) == "|" && read_wishes(["--ver"]).version && said(["--next-a"]) == "next-album|" && said(["-x"]) == "| another"
+    let wrong: Vec<Vec<str>> = [["--volume", "101"], ["--volume"], ["-p", "-s"], ["--volume-up", "-m"], ["--repeat", "x"], ["--seek", " 5"], ["--nothing"], ["--vol", "5"], ["-q"], ["--play=1"], ["--repeat", "off", "--repeat", "off"]]
+    for bad in wrong { assert said(bad).starts_with("! ") }
+    assert usage().contains("  -F, --seek-forward <time>") && usage().contains("      --stop-after-current <mode>")
+}
+
+test "times are read" {
+    let all: Vec<(str, u64)> = [("5000", 5000), ("5000ms", 5000), ("10s", 10_000), ("2m", 120_000), ("1h", 3_600_000), ("1:30", 90_000), ("90:00", 5_400_000), ("1:02:03", 3_723_000)]
+    for x in all { assert read_time(x.0) == .Some(x.1) }
+    for bad in ["", "s", "1:60", "1:2:3:4", "-5", "1.5s", ":5"] { assert read_time(bad) is .None }
+}
+
+test "what another start wants is done" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    let sent = read_wishes(["--repeat", "track", "--shuffle", "albums", "--stop-after-current", "toggle"])
+    sent.files = ["/new song.mp3"]
+    provide { std.sys.Clock.Fixed } {
+        p.do_wishes(sent.text(), mut out, mut jobs)
+        // The playlists aren't there yet, but a file can be opened.
+        assert jobs.len() == 1 && !p.mode.repeat_track && p.waiting_orders.len() == 3
+        if jobs[0] is .Open { path, outside } { assert path == "/new song.mp3" && outside }
+        p.has_lists = true
+        p.do_waiting(mut out, mut jobs)
+        assert p.mode.repeat_track && p.mode.shuffle_albums && !p.mode.shuffle_tracks && p.stop_after && p.waiting_orders.is_empty()
+        p.hidden = true
+        p.do_wishes("", mut out, mut jobs)
+        assert !p.hidden
+    }
+}
+
+test "a second player finds the first" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fooyin")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let door = std.path.join(dir.path(), "door")
+        assert !knock(door, "")
+        // One that's left from before is in nobody's way.
+        std.sys.Fs.write(door, [])?
+        let asks = std.sync.Channel.new<fydesktop.Ask>(0)
+        let closing = Atomic.new<bool>(false)
+        let knocks: Vec<bool> = []
+        scope {
+            let porter = fork { answer_door(door, closing, asks) }
+            // It takes a moment to be there.
+            for _ in 0..200 {
+                if knock(door, "oplay\0f/a") {
+                    knocks.push(true)
+                    break
+                }
+                std.sys.Clock.sleep(std.time.millis(10))
+            }
+            closing.store(true, .Release)
+            knocks.push(knock(door, ""))
+            porter.join_ok()
+        }
+        let heard: Vec<fydesktop.Ask> = []
+        let _ = asks.drain(mut heard)
+        std.sync.Channel.release(move asks)
+        assert knocks[0] && heard.len() == 1
+        if heard[0] is .Wishes { text } { assert text == "oplay\0f/a" } else { assert false }
+    }
+}
