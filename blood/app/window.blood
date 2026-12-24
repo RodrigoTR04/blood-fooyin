@@ -124,6 +124,8 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     for look in [(theme.muted, false), (p.look.colours.text, false), (theme.text, true), (theme.accent, true)] { for align in [ui.TextAlign.Center, ui.TextAlign.Right] {
         sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { f.bold() } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } }))
     } }
+    let cell_field = field_spec(mut v, p.look)
+    cell_field.h = .Fixed { pt: std.num.min(high - 2.0, 24.0) }
     let rows_end: f32 = 0.0
     for i in at.first..at.end { rows_end += p.row_height(i) }
     let dragging = p.drag.on
@@ -147,6 +149,10 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: if mark is .None { high } else { high - 2.0 } }, align: .Center, style: row_style }) { mut v =>
                 if p.tab is .Radio { draw_icon(p, mut v, t) }
                 for n in 0..columns.len() {
+                    if p.cell is .Some(c) { if c.row == id && c.column == n {
+                        draw_cell_edit(p, mut v, c, widths[n], cell_field)
+                        continue
+                    } }
                     // Stars and hearts can be pressed.
                     let editor = columns[n].editor()
                     if editor != .Text && !(p.tab is .Radio) {
@@ -178,7 +184,13 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     .Down { button, clicks } if button is .Left => {
                         let toggle = e.mods.cmd || e.mods.ctrl
                         if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PressRow { at: i, twice: true }) }
-                        ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y })
+                        let column: Option<u64> = .None
+                        let right = MARGIN
+                        for n in 0..widths.len() {
+                            right += widths[n]
+                            if column is .None && e.x < right { column = .Some(n) }
+                        }
+                        ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y, column })
                     }
                     .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.PressRow { at: i, twice: false })
                     .Move => {
@@ -413,7 +425,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     let theme = p.look.colours.clone()
     draw_shortcuts(p, mut v)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
-    if p.on_list() { draw_keys(p, mut v) }
+    if p.on_list() && p.cell is .None { draw_keys(p, mut v) }
     let whole = v.style(ui.Style { bg: .Some(theme.bg) })
     let page = v.style(ui.Style { pad: ui.Insets.all(MARGIN) })
     v.stack("window", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v =>

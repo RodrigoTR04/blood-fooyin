@@ -59,11 +59,11 @@ lists that were used for that.
 - Build: The switches for removed playlists.
 - Depends on: Nothing.
 
-### 23. No editing inside the list
-- C++: Edit tags, ratings and custom columns in cells (off by default, 600 ms delay), script-placed editors, pre-filled stars (src/gui/playlist/playlistview.cpp, scripting/inlinetrackeditors.cpp).
-- Port: Stars and love can be pressed; everything else goes through Edit tags (blood/app/editor.blood:275).
-- Build: A cell editor writing through the existing tag writer; script editor placeholders.
-- Depends on: The write queue above.
+### 23. Editing in the list: scripts and layouts
+- C++: Editors placed by scripts, ratings filled in while pointed at, columns with scripts of their own (src/gui/playlist/playlistview.cpp, scripting/inlinetrackeditors.cpp).
+- Port: Columns that show one tag can be changed in place, with F2 or by pressing a selected track; stars and love can be pressed (blood/app/cells.blood). In a layout of one's own the field has to be pressed first.
+- Build: Placeholders for editors in scripts; the cursor in layouts.
+- Depends on: Nothing.
 
 ### 24. Search windows and bars for parts
 - C++: A search window and a popup, a typing delay, search bars tied to chosen parts, colours for when nothing is found, the last search remembered, the search's text in the playlist's name (src/gui/search/searchwidget.cpp:54, settings/searchpage.cpp).
@@ -236,10 +236,10 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 53. Scripting: variables and links that give nothing
-- C++: %subsong%, %createdtime%, %isvirtual%, %islivestream%, %input_decoder%, queue-state and playing-icon variables, grouping depth, %playlist_elapsed%, queue mode; links made by $doclink, $cmdlink, $applink run when pressed; <i> <u> <s> <font> are drawn (src/core/scripting/scriptregistry.cpp:272).
-- Port: Names accepted but empty or constant (blood/core/script/variables.blood:390-396); links drawn but cannot be pressed (blood/core/formatting.blood:165).
-- Build: Fill in the variables, make links clickable, draw the remaining styles.
-- Depends on: Command aliases for $cmdlink.
+- C++: %createdtime%, %input_decoder%, the queue's state, %playlist_elapsed%, queue mode; links made by $applink start a program; <i> <u> <s> <font> are drawn (src/core/scripting/scriptregistry.cpp:272).
+- Port: Those are empty (blood/core/script/variables.blood:390-396). Links to addresses and commands can be pressed; those that start programs can't, since the tags of a file could have one too (blood/app/marks.blood).
+- Build: The variables, the remaining styles, and asking before a program is started.
+- Depends on: Nothing.
 
 ### 54. Settings window, startup and folders
 - C++: A searchable category tree with apply, reset page and reset all, remembered size and page; an advanced page; open maximised, hidden or as last time (default); wait for tracks before showing; tray on close separate from the tray icon; buttons opening the program's folders (src/utils/settings/settingsdialog.cpp:264, src/gui/settings/generalpage.cpp).

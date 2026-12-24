@@ -1,0 +1,18 @@
+namespace fooyin
+
+test "links in scripts do what they're for" {
+    let p = with_songs()
+    let t = p.row_track(0)
+    let script = provide { std.sys.Clock.Fixed } { fycore.script.parse("$$cmdlink(Go,Playback.Next) $$doclink(See,https://example.org/a) $$applink(Run,rm)", .Preserve) }
+    let links: Vec<str> = []
+    for line in marked_lines(script.evaluate(t, p.context())) { for x in line { if !x.format.link.is_empty() { links.push(x.format.link.clone()) } } }
+    assert links.len() == 3 && can_follow(links[0]) && can_follow(links[1]) && !can_follow(links[2])
+    assert doing(mut p, .Link(links[0].clone())).starts_with("load /One")
+    let _ = doing(mut p, .Link(links[1].clone()))
+    assert p.quick.to_run == ["https://example.org/a"]
+    let _ = doing(mut p, .Link(links[2].clone()))
+    let _ = doing(mut p, .Link("file:///etc/passwd"))
+    assert p.quick.to_run.len() == 1
+    let _ = doing(mut p, .Link("fooyin://command/No%20such"))
+    assert p.message == "There's no command called No such"
+}

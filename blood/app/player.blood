@@ -56,7 +56,7 @@ pub enum Msg {
     /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
     Select { at: u64, toggle: bool, extend: bool }
     /// The same with where the pointer is, from where it can be dragged.
-    Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32 }
+    Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32, column: Option<u64> = .None }
     PlayAt(u64)
     /// A row was pressed twice, or else with the middle button.
     PressRow { at: u64, twice: bool }
@@ -140,6 +140,10 @@ pub enum Msg {
     Menu(MenuMsg)
     Drag(DragMsg)
     Ask(AskMsg)
+    /// Changing a tag in the list.
+    Cell(CellMsg)
+    /// A link in something that a script wrote.
+    Link(str)
     /// Making a theme.
     Paint(PaintMsg)
     /// Opens the desktop's window for choosing files.
@@ -435,6 +439,8 @@ pub struct Player {
     priv ran_out: bool = false
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    pub cell: Option<CellEdit> = .None
+    pub focus_cell: bool = false
     /// A file with bands to read, or to write if it's true.
     pub bands_wish: Option<(str, bool)> = .None
     /// The only types of files that go in the library, as they were last said, and whether its folders are looked through at
@@ -1917,9 +1923,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
+        .Cell(m) => p.update_cell(m)
+        .Link(link) => p.follow_link(link, mut out, mut jobs)
         .Paint(m) => p.update_paint(m)
         .Ask(m) => p.update_ask(m, mut out, mut jobs)
-        .Back => { if p.drag.on { p.drag = Drag {} } else if !p.asks_first(.Close) { close_pages(mut p) } }
+        .Back => { if !(p.cell is .None) { p.cell = .None } else if p.drag.on { p.drag = Drag {} } else if !p.asks_first(.Close) { close_pages(mut p) } }
         // The music goes on if there's a way to get the window back.
         .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
         .Devices(m) => p.update_devices(m, mut jobs)
@@ -2007,7 +2015,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.wanted_list = .None
             open_tab(mut p, tab)
         }
-        .Press { at, toggle, extend, x, y } => {
+        .Press { at, toggle, extend, x, y, column } => {
+            p.cell = .None
+            // Pressing the only one that's selected again is for changing it, if that's wanted.
+            p.drag.edits = if p.habits.edits_cells && !toggle && !extend && p.selected.len() == 1 && at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at])) { column } else { .None }
             let waits = p.take_row(at) && !toggle && !extend
             if !waits { p.update(.Select { at, toggle, extend }, mut out, mut jobs) }
             p.update_drag(.Take { x, y }, mut out, mut jobs)

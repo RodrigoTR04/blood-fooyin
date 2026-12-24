@@ -36,6 +36,8 @@ pub struct Drag {
     priv alone: Option<u64> = .None
     /// Whether the window should stop thinking that the row has the pointer, so that others notice it.
     pub lets_go: bool = false
+    /// The column to change once the button is let go without dragging.
+    pub edits: Option<u64> = .None
 }
 
 priv fn no_place() -> (f32, f32) { (0.0, 0.0) }
@@ -61,6 +63,7 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
             if !p.drag.held || p.drag.on || p.selected.len() == 0 { return }
             if std.f32.abs(x - p.drag.from.0) < DRAG_FROM && std.f32.abs(y - p.drag.from.1) < DRAG_FROM { return }
             p.drag.on = true
+            p.drag.edits = .None
             p.drag.alone = .None
             p.drag.place = (x, y)
             p.drag.over = .None
@@ -68,6 +71,7 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
         }
         .Release => {
             p.drag.held = false
+            if std.mem.take(mut p.drag.edits) is .Some(n) { p.update_cell(.Start(.Some(n))) }
             if std.mem.take(mut p.drag.alone) is .Some(at) { p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs) }
         }
         .Over { at, x, y } => {

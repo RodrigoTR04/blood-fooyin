@@ -1,0 +1,89 @@
+/// Changing a tag right in the list.
+namespace fooyin
+
+pub enum CellMsg {
+    /// Starts with a column of the first selected track, or with the first that can be changed.
+    Start(Option<u64>)
+    Type(str)
+    Save
+    Cancel
+    /// Saves it and goes on with the same one of the track below.
+    Below
+}
+
+pub struct CellEdit {
+    /// The row by its id, the column, and the tag it's for.
+    pub row: u64
+    pub column: u64
+    pub name: str
+    pub text: str
+}
+
+priv const CELL_TAGS: [(str, str); 12] = [
+    ("%title%", "TITLE"), ("%artist%", "ARTIST"), ("%album%", "ALBUM"), ("%albumartist%", "ALBUMARTIST"), ("%genre%", "GENRE"), ("%date%", "DATE"), ("%year%", "DATE"), ("%composer%", "COMPOSER"), ("%performer%", "PERFORMER")
+    ("%track%", "TRACKNUMBER"), ("%disc%", "DISCNUMBER"), ("%comment%", "COMMENT")
+]
+
+/// The tag that a column shows and nothing else, or empty.
+pub fn Column.tag(c: Column) -> str {
+    let script = std.text.lower(fycore.text.trimmed(c.script.input))
+    // The usual one for numbers only adds zeros.
+    if script == "$$num(%track%,2)" { return "TRACKNUMBER" }
+    for t in CELL_TAGS { if t.0 == script { return t.1.clone() } }
+    ""
+}
+
+pub fn Player.update_cell(mut p: Player, msg: CellMsg) {
+    match msg {
+        .Start(wanted) => {
+            let row: Option<u64> = .None
+            for r in p.shown { if row is .None && p.selected.contains(p.row_id(r)) { row = .Some(r) } }
+            let .Some(r) = row else { return }
+            let t = p.row_track(r).clone()
+            let columns = p.shown_columns()
+            let column = wanted ?? columns.len()
+            for i in 0..columns.len() { if column == columns.len() && !columns[i].tag().is_empty() && (columns[i].tag() != "TRACKNUMBER") { column = i } }
+            if column >= columns.len() { return }
+            let name = columns[column].tag()
+            if name.is_empty() { return }
+            if !fyaudio.can_write(t.path) || (p.tab is .Radio) {
+                p.message = p.look.say("The tags of this can't be changed")
+                return
+            }
+            let now = with_waiting(p, t)
+            p.cell = .Some(CellEdit { row: p.row_id(r), column, text: joined(name, now.tag(name)), name })
+            p.focus_cell = true
+        }
+        .Type(text) => { if move std.mem.take(mut p.cell) is .Some(c) {
+            c.text = text.clone()
+            p.cell = .Some(c)
+        } }
+        .Cancel => { p.cell = .None }
+        .Save | .Below => {
+            let .Some(c) = move std.mem.take(mut p.cell) else { return }
+            let at: Option<u64> = .None
+            for i in 0..p.shown.len() { if p.row_id(p.shown[i]) == c.row { at = .Some(i) } }
+            let .Some(row) = at else { return }
+            let t = with_waiting(p, p.row_track(p.shown[row]).clone())
+            if joined(c.name, t.tag(c.name)) != c.text {
+                t.set_tag(c.name, split_values(c.name, c.text))
+                save_soon(mut p, [fylibrary.TagEdit { track: t, names: [c.name.clone()] }])
+            }
+            if (msg is .Below) && row + 1 < p.shown.len() {
+                select(mut p, row + 1, false, false)
+                reveal(mut p, row + 1)
+                p.update_cell(.Start(.Some(c.column)))
+            }
+        }
+    }
+}
+
+/// The field in place of a cell.
+priv fn draw_cell_edit(p: Player, mut v: ui.View<Msg>, c: CellEdit, width: f32, field: ui.FieldSpec) {
+    v.row("editing", ui.Box { w: .Fixed { pt: width }, h: .Fill, align: .Center }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Cell(.Cancel))
+        v.key(.Enter, ui.Mods {}, .Cell(.Save))
+        v.key(.Down, ui.Mods {}, .Cell(.Below))
+        v.field("cell", p.look.say(p.shown_columns()[c.column].name), c.text, field) { move text => Msg.Cell(.Type(text)) }
+    }
+}

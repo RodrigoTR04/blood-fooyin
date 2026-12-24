@@ -49,7 +49,34 @@ priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, us
     }
     if f.alpha >= 0 { part = std.num.min(f.alpha.to_f32() / 255.0, 1.0) }
     let own = if f.weight == 400 { face } else { face_of(f.weight) }
-    v.text(key, x.text, v.style(ui.Style { color: .Some(if part < 1.0 { color.with_alpha(part) } else { color }), font: ui.Font.sized(drawn_size(f), own) }))
+    let style = ui.Style { color: .Some(if part < 1.0 { color.with_alpha(part) } else { color }), font: ui.Font.sized(drawn_size(f), own) }
+    if can_follow(f.link) {
+        v.row(key, ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { hover_bg: .Some(usual.with_alpha(0.16)), radius: 3.0 }) }) { mut v =>
+            v.on_click(.Link(f.link.clone()))
+            v.text("text", x.text, v.style(style))
+        }
+        return
+    }
+    v.text(key, x.text, v.style(style))
+}
+
+priv const COMMAND_LINK: str = "fooyin://command/"
+
+/// Whether a link can be pressed. Those that would start a program can't, since a file's tags could have one too.
+pub fn can_follow(link: str) -> bool { link.starts_with("https://") || link.starts_with("http://") || link.starts_with(COMMAND_LINK) }
+
+/// Does what a link in a script is for: one of the actions, or opening an address in the browser.
+pub fn Player.follow_link(mut p: Player, link: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if !can_follow(link) { return }
+    if !link.starts_with(COMMAND_LINK) {
+        p.message = p.look.fill("Opening %1…", ["$link"])
+        p.quick.to_run.push(link.clone())
+        return
+    }
+    // The name comes with everything but letters and numbers as numbers.
+    let name = fydesktop.path_of("file:///${link[COMMAND_LINK.len()..]}")
+    if name.is_empty() { return }
+    if action_called(name[1..].clone()) is .Some(n) { p.update(.Keys(.Run(n)), mut out, mut jobs) } else { p.message = p.look.fill("There's no command called %1", [name[1..].clone()]) }
 }
 
 /// The lines of a text as they're drawn.
