@@ -1,0 +1,273 @@
+/// Reads what to do from its input and writes pictures to its output. Each thing to do is a letter, the length of what comes
+/// with it as 4 bytes with the lowest first, and that. For `F` it's the width and height of a picture and the sound since the
+/// last one, for two channels. A picture is answered with `F`, its size, how many scenes there are, which one it is, the
+/// length of its file's path and that, and then 4 bytes for each pixel.
+namespace scenes
+
+extern service Egl {
+    fn platform_display(platform: u32, native: u64, attributes: u64) -> u64 = "eglGetPlatformDisplay";
+    fn display(native: u64) -> u64 = "eglGetDisplay";
+    fn start(display: u64, mut major: i32, mut minor: i32) -> u32 = "eglInitialize";
+    fn bind(api: u32) -> u32 = "eglBindAPI";
+    fn choose(display: u64, @ptr attributes: [i32], mut config: u64, size: i32, mut count: i32) -> u32 = "eglChooseConfig";
+    fn context(display: u64, config: u64, share: u64, @ptr attributes: [i32]) -> u64 = "eglCreateContext";
+    fn surface(display: u64, config: u64, @ptr attributes: [i32]) -> u64 = "eglCreatePbufferSurface";
+    fn drop_surface(display: u64, surface: u64) -> u32 = "eglDestroySurface";
+    fn use_context(display: u64, draw: u64, read: u64, context: u64) -> u32 = "eglMakeCurrent";
+}
+
+extern service Gl {
+    fn read(x: i32, y: i32, width: i32, height: i32, format: u32, kind: u32, @ptr mut out: [u8]) = "glReadPixels";
+    fn pack(name: u32, value: i32) = "glPixelStorei";
+    fn use_frame(target: u32, frame: u32) = "glBindFramebuffer";
+}
+
+extern service ProjectM {
+    fn create() -> u64 = "projectm_create";
+    fn destroy(p: u64) = "projectm_destroy";
+    fn set_size(p: u64, width: u64, height: u64) = "projectm_set_window_size";
+    fn draw(p: u64) = "projectm_opengl_render_frame";
+    fn hear(p: u64, @ptr samples: [f32], frames: u32, channels: u32) = "projectm_pcm_add_float";
+    fn set_mesh(p: u64, width: u64, height: u64) = "projectm_set_mesh_size";
+    fn set_fps(p: u64, fps: i32) = "projectm_set_fps";
+    fn set_aspect(p: u64, on: bool) = "projectm_set_aspect_correction";
+    fn set_duration(p: u64, seconds: f64) = "projectm_set_preset_duration";
+    fn set_soft(p: u64, seconds: f64) = "projectm_set_soft_cut_duration";
+    fn set_hard(p: u64, on: bool) = "projectm_set_hard_cut_enabled";
+    fn set_hard_duration(p: u64, seconds: f64) = "projectm_set_hard_cut_duration";
+    fn set_hard_sensitivity(p: u64, x: f32) = "projectm_set_hard_cut_sensitivity";
+    fn set_beat(p: u64, x: f32) = "projectm_set_beat_sensitivity";
+    fn set_locked(p: u64, on: bool) = "projectm_set_preset_locked";
+    fn set_textures(p: u64, @ptr paths: [u64], count: u64) = "projectm_set_texture_search_paths";
+    fn list(p: u64) -> u64 = "projectm_playlist_create";
+    fn drop_list(l: u64) = "projectm_playlist_destroy";
+    fn list_size(l: u64) -> u32 = "projectm_playlist_size";
+    fn add_folder(l: u64, path: std.ffi.CStr, deep: bool, twice: bool) -> u32 = "projectm_playlist_add_path";
+    fn sort(l: u64, start: u32, count: u32, by: i32, order: i32) = "projectm_playlist_sort";
+    fn set_shuffle(l: u64, on: bool) = "projectm_playlist_set_shuffle";
+    fn set_tries(l: u64, n: u32) = "projectm_playlist_set_retry_count";
+    fn go_to(l: u64, at: u32, hard: bool) -> u32 = "projectm_playlist_set_position";
+    fn at(l: u64) -> u32 = "projectm_playlist_get_position";
+    fn next(l: u64, hard: bool) -> u32 = "projectm_playlist_play_next";
+    fn previous(l: u64, hard: bool) -> u32 = "projectm_playlist_play_previous";
+    fn item(l: u64, at: u32) -> u64 = "projectm_playlist_item";
+    fn free_item(text: u64) = "projectm_playlist_free_string";
+}
+
+/// A display without any screen, as Mesa has it.
+priv const SURFACELESS: u32 = 0x31dd
+priv const OPENGL: u32 = 0x30a2
+/// Without anything to see through, so that every pixel is whole.
+priv const CONFIG: [i32; 15] = [0x3033, 1, 0x3040, 8, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 0, 0x3025, 24, 0x3038]
+/// OpenGL 3.3 with only what's new in it.
+priv const CONTEXT: [i32; 7] = [0x3098, 3, 0x30fb, 3, 0x30fd, 1, 0x3038]
+priv const RGBA: u32 = 0x1908
+priv const BYTES: u32 = 0x1401
+priv const PACK: u32 = 0x0d05
+priv const FRAME: u32 = 0x8d40
+priv const STEREO: u32 = 2
+priv const LARGEST: u64 = 4096
+/// How much can come with one thing to do.
+priv const MOST: u64 = 16_777_216
+
+priv struct Screen {
+    display: u64 = 0
+    config: u64 = 0
+    context: u64 = 0
+    surface: u64 = 0
+    width: u64 = 0
+    height: u64 = 0
+    /// The last picture.
+    pixels: Vec<u8> = []
+}
+
+priv fn Screen.open(mut s: Screen) -> bool needs { Egl } {
+    let major: i32 = 0
+    let minor: i32 = 0
+    s.display = Egl.platform_display(SURFACELESS, 0, 0)
+    if s.display == 0 || Egl.start(s.display, mut major, mut minor) == 0 {
+        s.display = Egl.display(0)
+        if s.display == 0 || Egl.start(s.display, mut major, mut minor) == 0 { return false }
+    }
+    if Egl.bind(OPENGL) == 0 { return false }
+    let count: i32 = 0
+    if Egl.choose(s.display, CONFIG, mut s.config, 1, mut count) == 0 || count < 1 { return false }
+    s.context = Egl.context(s.display, s.config, 0, CONTEXT)
+    s.context != 0 && s.resize(64, 64)
+}
+
+/// Has the picture be this large. Gives whether that's possible.
+priv fn Screen.resize(mut s: Screen, width: u64, height: u64) -> bool needs { Egl } {
+    if width == s.width && height == s.height { return true }
+    let new = Egl.surface(s.display, s.config, [0x3057, width.to_i32(), 0x3056, height.to_i32(), 0x3038])
+    if new == 0 || Egl.use_context(s.display, new, new, s.context) == 0 { return false }
+    if s.surface != 0 { let _ = Egl.drop_surface(s.display, s.surface) }
+    s.surface = new
+    s.width = width
+    s.height = height
+    true
+}
+
+/// What's been read but not used yet.
+priv struct Input {
+    bytes: std.bytes.Bytes
+    at: u64 = 0
+}
+
+/// Waits until there are `n` bytes. Gives whether there are.
+priv fn Input.wait(mut i: Input, n: u64) -> bool needs { std.sys.Stdio } {
+    while i.bytes.len() - i.at < n { if ((try std.sys.Stdio.read_in(mut i.bytes)).ok() ?? 0) == 0 { return false } }
+    true
+}
+
+priv fn number(b: [u8], at: u64) -> u32 { b[at].to_u32() | b[at + 1].to_u32() << 8 | b[at + 2].to_u32() << 16 | b[at + 3].to_u32() << 24 }
+priv fn put(mut out: Vec<u8>, n: u32) { for shift in [0u32, 8, 16, 24] { out.push((n >> shift & 0xff).to_u8()) } }
+
+/// The next thing to do and what comes with it.
+priv fn Input.next(mut i: Input) -> Option<(u8, Vec<u8>)> needs { std.sys.Stdio } {
+    if !i.wait(5) { return .None }
+    let head = i.bytes.view_of()
+    let what = head[i.at]
+    let n = number(head, i.at + 1).to_u64()
+    if n > MOST || !i.wait(5 + n) { return .None }
+    let all = i.bytes.view_of()
+    let out: Vec<u8> = [all[k] for k in i.at + 5..i.at + 5 + n]
+    i.at += 5 + n
+    if i.at == i.bytes.len() {
+        i.bytes.clear()
+        i.at = 0
+    }
+    .Some((what, out))
+}
+
+priv fn tell(what: u8, text: str) needs { std.sys.Stdio } {
+    let out: Vec<u8> = [what]
+    let bytes = std.bytes.of_str(text)
+    put(mut out, bytes.len().to_u32())
+    for b in bytes { out.push(b) }
+    let _ = (try std.sys.Stdio.write_out(out.view_of())).is_ok()
+}
+
+/// The text at an address, which ends with a zero.
+priv fn text_at(address: u64) -> Vec<u8> needs { std.Unsafe } {
+    let out: Vec<u8> = []
+    if address == 0 { return out }
+    while out.len() < 4096 {
+        let b = std.ffi.Ptr.from_raw<u8>(address + out.len()).read()
+        if b == 0 { break }
+        out.push(b)
+    }
+    out
+}
+
+/// `name=value` with spaces in between.
+priv fn set(p: u64, list: u64, text: str) needs { ProjectM } {
+    let mesh: (u64, u64) = (48, 36)
+    for part in text.split(" ") {
+        let equals = (try part.find("=")).ok() ?? continue
+        let name = part[..equals].clone()
+        let x = (try std.num.parse_f64(part[equals + 1..])).ok() ?? continue
+        let on = x != 0.0
+        match name {
+            "duration" => ProjectM.set_duration(p, x)
+            "soft" => ProjectM.set_soft(p, x)
+            "hard" => ProjectM.set_hard(p, on)
+            "hard-duration" => ProjectM.set_hard_duration(p, x)
+            "hard-sensitivity" => ProjectM.set_hard_sensitivity(p, x.to_f32())
+            "beat" => ProjectM.set_beat(p, x.to_f32())
+            "aspect" => ProjectM.set_aspect(p, on)
+            "fps" => ProjectM.set_fps(p, x.to_i32())
+            "locked" => ProjectM.set_locked(p, on)
+            "shuffle" => ProjectM.set_shuffle(list, on)
+            "mesh-width" => { mesh = (std.num.clamp(x.to_u64(), 8, 256), mesh.1) }
+            "mesh-height" => { mesh = (mesh.0, std.num.clamp(x.to_u64(), 8, 256)) }
+            _ => {}
+        }
+    }
+    ProjectM.set_mesh(p, mesh.0, mesh.1)
+}
+
+/// Goes to the scene in this file, if it's one of them.
+priv fn go_to(list: u64, path: Vec<u8>) needs { ProjectM, std.Unsafe } {
+    for i in 0..ProjectM.list_size(list) {
+        let item = ProjectM.item(list, i)
+        let same = text_at(item) == path
+        ProjectM.free_item(item)
+        if same {
+            let _ = ProjectM.go_to(list, i, true)
+            return
+        }
+    }
+}
+
+priv fn draw(mut s: Screen, p: u64, list: u64, asked: Vec<u8>) -> bool needs { Egl, Gl, ProjectM, std.Unsafe, std.sys.Stdio } {
+    if asked.len() < 8 { return true }
+    let view = asked.view_of()
+    let width = std.num.clamp(number(view, 0).to_u64(), 16, LARGEST)
+    let height = std.num.clamp(number(view, 4).to_u64(), 16, LARGEST)
+    if !s.resize(width, height) { return false }
+    let samples: Vec<f32> = [std.f32.from_bits(number(view, 8 + i * 4)) for i in 0..(asked.len() - 8) / 4]
+    if samples.len() >= 2 { ProjectM.hear(p, samples.view_of(), (samples.len() / 2).to_u32(), STEREO) }
+    ProjectM.set_size(p, width, height)
+    Gl.use_frame(FRAME, 0)
+    ProjectM.draw(p)
+    Gl.use_frame(FRAME, 0)
+    Gl.pack(PACK, 1)
+    let size = width * height * 4
+    if s.pixels.len() != size { s.pixels = [0 for _ in 0..size] }
+    Gl.read(0, 0, width.to_i32(), height.to_i32(), RGBA, BYTES, mut s.pixels.items.slice_mut(0, size))
+    let at = ProjectM.at(list)
+    let item = ProjectM.item(list, at)
+    let name = text_at(item)
+    if item != 0 { ProjectM.free_item(item) }
+    let head: Vec<u8> = [70]
+    for n in [width.to_u32(), height.to_u32(), ProjectM.list_size(list), at, name.len().to_u32()] { put(mut head, n) }
+    for b in name { head.push(b) }
+    // The lowest row comes first from OpenGL.
+    if !(try std.sys.Stdio.write_out(head.view_of())).is_ok() { return false }
+    let all = s.pixels.view_of()
+    let row = width * 4
+    for y in 0..height { if !(try std.sys.Stdio.write_out(all[(height - 1 - y) * row..(height - y) * row])).is_ok() { return false } }
+    true
+}
+
+fn main() {
+    provide { Egl, Gl, ProjectM, std.Unsafe, std.sys.SystemEnv, std.sys.SystemStdio, std.mem.Arena } {
+        let folders = std.os.args()
+        let screen = Screen {}
+        if !screen.open() {
+            tell('E', "OpenGL 3.3 can't be used")
+            return
+        }
+        let p = ProjectM.create()
+        if p == 0 {
+            tell('E', "projectM can't start")
+            return
+        }
+        let list = ProjectM.list(p)
+        ProjectM.set_tries(list, 5)
+        for folder in folders {
+            if (try std.ffi.CStr.from_str(folder)).ok() is .Some(path) { let _ = ProjectM.add_folder(list, path, true, false) }
+        }
+        let textures: Vec<u64> = []
+        for folder in folders {
+            for name in [folder.clone(), "$folder/textures", "$folder/../textures"] { if (try std.ffi.CStr.from_str(name)).ok() is .Some(path) { textures.push(path.as_ptr()) } }
+        }
+        if !textures.is_empty() { ProjectM.set_textures(p, textures.view_of(), textures.len()) }
+        if ProjectM.list_size(list) == 0 { tell('E', "There are no scenes in that folder") } else {
+            let input = Input { bytes: std.bytes.Bytes.new() }
+            while input.next() is .Some(one) {
+                match one.0 {
+                    'F' => { if !draw(mut screen, p, list, one.1) { break } }
+                    'S' => { if (try std.text.from_utf8(one.1)).ok() is .Some(text) { set(p, list, text) } }
+                    'N' => { let _ = ProjectM.next(list, true) }
+                    'P' => { let _ = ProjectM.previous(list, true) }
+                    'G' => go_to(list, one.1)
+                    _ => {}
+                }
+            }
+        }
+        ProjectM.drop_list(list)
+        ProjectM.destroy(p)
+    }
+}

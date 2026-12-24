@@ -337,6 +337,35 @@ priv fn show_visual(
     r.invalidate(.Main)
 }
 
+/// Asks for projectM's scenes and shows those that have come.
+priv fn show_scenes(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.sync.Channel<SceneAsk>, found: std.sync.Channel<SceneFound>) needs { ui.WindowHost, std.sys.Clock } {
+    let ready: Vec<SceneFound> = []
+    let _ = found.drain(mut ready)
+    for one in move ready {
+        match move one {
+            .Picture { width, height, count, at, path, bytes, from } => {
+                if p.visual.kind != .Scenes || !p.scenes.running { continue }
+                p.scenes.shown(count, at, path)
+                let id = p.visual.picture
+                let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, bytes.view_range(from, from + width * height * 4), width, height) }
+                p.visual.picture = id
+            }
+            .Problem(problem) => p.scenes.failed(problem)
+        }
+        r.invalidate(.Main)
+    }
+    let Some(info) = r.window(.Main) else { return }
+    let sharp = std.num.max(info.scale, 1.0).to_f64()
+    let wants = p.next_scene_asks(fycore.date.now_ms(), p.visual_width(info.w - MARGIN * 2.0).to_f64() * sharp, p.visual.height().to_f64() * sharp)
+    for ask in move wants { let _ = asks.send(move ask) }
+}
+
+/// Where projectM's scenes usually are, if they're there.
+priv fn usual_scenes(home: str) -> str needs { std.sys.Fs } {
+    for folder in ["$home/.local/share/projectM/presets", "$home/.projectM/presets", "/usr/local/share/projectM/presets", "/usr/share/projectM/presets"] { if (try std.sys.Fs.exists(folder)).ok() ?? false { return folder.clone() } }
+    ""
+}
+
 /// Gives the window another size, in points.
 priv fn resize_window(mut r: ui.app.Runner<Win, Msg>, width: f32, height: f32) needs { ui.WindowHost } {
     let _ = r.with_window(.Main) { mut sh => sh.set_logical_size(std.num.max(std.f32.round(width), 200.0).to_u32(), std.num.max(std.f32.round(height), 150.0).to_u32()) }
@@ -604,6 +633,8 @@ priv fn show(
     spectra: std.sync.Channel<fylibrary.WaveRequest>,
     spectra_found: std.sync.Channel<fylibrary.SpectrumFound>,
     spectra_turn: Atomic<u64>,
+    scene_asks: std.sync.Channel<SceneAsk>,
+    scenes_found: std.sync.Channel<SceneFound>,
     scrobbles: std.sync.Channel<fyonline.ScrobbleJob>,
     scrobbler_said: std.sync.Channel<fyonline.ScrobbleFound>,
     launches: std.sync.Channel<str>,
@@ -626,6 +657,7 @@ priv fn show(
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     p.restore_layout(session)
+    p.scenes.usual = usual_scenes(home)
     p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
     let _ = do_language_wish(mut p)
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
@@ -804,6 +836,7 @@ priv fn show(
         show_wave(mut r, mut p, waves, wave_turn, waves_found)
         follow_covers(mut r, mut p, cover_asks, cover_answers)
         show_visual(mut r, mut p, heard, st, spectra, spectra_turn, spectra_found)
+        show_scenes(mut r, mut p, scene_asks, scenes_found)
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
         if move std.mem.take(mut p.lyrics.to_save) is .Some(job) { let _ = jobs.send(move job) }
         follow_radio(mut r, mut p, radio, radio_found, news)
@@ -873,6 +906,10 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let spectra = std.sync.Channel.new<fylibrary.WaveRequest>(0)
         let spectra_found = std.sync.Channel.new<fylibrary.SpectrumFound>(0)
         let spectra_turn = Atomic.new<u64>(0)
+        let scene_asks = std.sync.Channel.new<SceneAsk>(0)
+        let scenes_found = std.sync.Channel.new<SceneFound>(0)
+        let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+        let scene_program = std.path.join((try std.path.parent(program)).ok() ?? "", "fooyin-projectm")
         let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
         let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
         let stop_checking = Atomic.new<bool>(false)
@@ -918,6 +955,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
             let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
+            let scenes = fork { run_scenes(scene_asks, scenes_found, scene_program) }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
             let launcher = fork { run_launches(launches, launch_said, programs) }
             let guide = fork { fylibrary.run_places(wanted_places, places) }
@@ -931,7 +969,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
             wanted_places.close()
             launches.close()
             curious.close()
@@ -955,6 +993,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             cover_asks.close()
             waves.close()
             spectra.close()
+            scene_asks.close()
             scrobbles.close()
             let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
             let _ = spectra_turn.fetch_add(1_000_000, .Relaxed)
@@ -972,6 +1011,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             comparisons.join_ok()
             shapes.join_ok()
             spectrograms.join_ok()
+            scenes.join_ok()
             launcher.join_ok()
             looker.join_ok()
             guide.join_ok()
@@ -1016,6 +1056,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move cover_answers)
         std.sync.Channel.release(move waves)
         std.sync.Channel.release(move spectra)
+        std.sync.Channel.release(move scene_asks)
+        std.sync.Channel.release(move scenes_found)
         std.sync.Channel.release(move spectra_found)
         std.sync.Channel.release(move scrobbles)
         std.sync.Channel.release(move scrobbler_says)

@@ -1,0 +1,42 @@
+namespace fooyin
+
+test "projectM is asked for scenes while it's shown" {
+    let p = with_songs()
+    assert read_scenes(p.scenes.settings.text()) == p.scenes.settings && read_scenes("nothing") == SceneSettings {}
+    assert p.next_scene_asks(1000, 300.0, 100.0).is_empty()
+    p.visual.kind = .Scenes
+    // Without a folder it only says so, once.
+    assert p.next_scene_asks(1000, 300.0, 100.0).is_empty() && !p.scenes.problem.is_empty()
+    let _ = doing(mut p, .Scenes(.Folder(" /some scenes ")))
+    let _ = doing(mut p, .Scenes(.Use))
+    assert p.scenes.settings.folder == "/some scenes" && p.scenes.problem.is_empty()
+    let first = p.next_scene_asks(1000, 3000.0, 2000.0)
+    assert first.len() == 2 && first[0] is .Start { folder, .. } && folder == "/some scenes"
+    // More pixels than that are only stretched.
+    assert first[1] is .Draw { width, height, .. } && width * height <= 2_100_000 && width > 1700
+    // One at a time.
+    assert p.next_scene_asks(2000, 300.0, 100.0).is_empty()
+    p.scenes.shown(7, 2, "/some scenes/A b.milk")
+    assert p.scenes.name() == "A b" && !p.scenes.waiting
+    // While nothing plays it stays as it is.
+    assert p.next_scene_asks(3000, 300.0, 100.0).is_empty()
+    let _ = doing(mut p, .Scenes(.Next))
+    let _ = doing(mut p, .Scenes(.Set(SceneSettings { remember: true, locked: true, soft: 5, ..p.scenes.settings.clone() })))
+    let more = p.next_scene_asks(3000, 300.0, 100.0)
+    assert more.len() == 3 && more[2] is .Draw { .. } && more[0] is .Do { what, .. } && what == 'N'
+    assert more[1] is .Do { with, .. } && with.contains("locked=1") && with.contains("soft=0.5 ")
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.scenes.settings == p.scenes.settings && q.scenes.settings.last == "/some scenes/A b.milk" && q.visual.kind == .Scenes
+    // What goes wrong is said, and it isn't tried again and again.
+    p.scenes.failed("Gone")
+    assert p.next_scene_asks(4000, 300.0, 100.0).is_empty() && p.scenes.problem == "Gone"
+    // Something else instead ends it.
+    let _ = doing(mut p, .Scenes(.Use))
+    let _ = p.next_scene_asks(5000, 300.0, 100.0)
+    p.visual.kind = .Off
+    let last = p.next_scene_asks(6000, 300.0, 100.0)
+    assert last.len() == 1 && last[0] is .Stop && !p.scenes.running
+    p.scenes.failed("Late")
+    assert p.scenes.problem.is_empty()
+}

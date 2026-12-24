@@ -18,6 +18,7 @@ pub enum Tab {
 pub enum Msg {
     /// Sent several times a second to follow the other threads.
     Tick
+    Scenes(SceneMsg)
     /// Which of the languages, or English past them.
     Language(u64)
     TogglePlay
@@ -423,6 +424,7 @@ pub struct Player {
     pub wished: Option<Place> = .None
     /// Whether the computer stays awake while music plays, and whether the desktop shows each track that starts.
     pub stay_awake: bool = true
+    pub scenes: Scenes = Scenes {}
     /// The language's code, or empty for English, the ones there are, and whether to read it.
     pub language: str = ""
     pub languages: Vec<Language> = []
@@ -1644,6 +1646,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Details(m) => p.update_details(m, mut out, mut jobs)
         .Quick(m) => p.update_quick(m, mut jobs)
         .Gram(m) => p.update_gram(m)
+        .Scenes(m) => p.update_scenes(m)
         .Spectrum(m) => p.update_spectrum(m)
         .RatingTag(text) => { p.rating_tag = text.clone() }
         .ReadRatings(how) => {
@@ -1681,6 +1684,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.visual.page_open = false
             p.visual.gram_open = false
             p.visual.meters_open = false
+            p.scenes.open = false
             p.auto_page.open = false
             p.update_folders(m, mut jobs)
         }

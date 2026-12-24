@@ -2,16 +2,16 @@
 namespace fooyin
 
 @derive(Copy, Eq)
-pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape, Whole, Scrolling }
+pub enum VisualKind { Off, Spectrum, Loudness, Peaks, Shape, Whole, Scrolling, Scenes }
 
-priv const KINDS: [(str, str, VisualKind); 7] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape), ("whole", "Spectrogram of the track", .Whole), ("scrolling", "Moving spectrogram", .Scrolling)]
+priv const KINDS: [(str, str, VisualKind); 8] = [("off", "Nothing", .Off), ("spectrum", "Spectrum", .Spectrum), ("loudness", "Loudness", .Loudness), ("peaks", "Peak levels", .Peaks), ("shape", "Oscilloscope", .Shape), ("whole", "Spectrogram of the track", .Whole), ("scrolling", "Moving spectrogram", .Scrolling), ("projectm", "projectM", .Scenes)]
 
 /// How high the strip can be.
 pub const VISUAL_HEIGHTS: [f32; 3] = [84.0, 140.0, 220.0]
 /// What's between two parts of the window.
 priv const VISUAL_GAP: f32 = 8.0
 /// How often it moves, in milliseconds.
-priv const VISUAL_PACE: i64 = 33
+const VISUAL_PACE: i64 = 33
 /// How much sound the levels are of.
 priv const LEVEL_MS: u64 = 40
 
@@ -67,7 +67,7 @@ pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off || !(p.f
 /// Whether it's moving, or still has to come to rest.
 pub fn Player.visual_moves(p: Player) -> bool {
     if p.visual.kind == .Off || p.visual.kind == .Whole { return false }
-    p.state == fyaudio.PLAYING || (p.visual.kind != .Scrolling && p.state == fyaudio.STOPPED && !(p.visual.bars.is_empty() && p.visual.meters.is_empty()))
+    p.state == fyaudio.PLAYING || (p.visual.kind != .Scrolling && p.visual.kind != .Scenes && p.state == fyaudio.STOPPED && !(p.visual.bars.is_empty() && p.visual.meters.is_empty()))
 }
 
 /// Asks for the spectrogram of what's playing, if that's shown and it's something else than before.
@@ -85,7 +85,7 @@ pub fn Player.spectrogram_found(mut p: Player, f: fylibrary.SpectrumFound) { if 
 
 /// Another picture, if it's time for one. It has `scale` pixels for each point.
 pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) -> Option<fyaudio.Canvas> {
-    if p.visual.kind == .Off { return .None }
+    if p.visual.kind == .Off || p.visual.kind == .Scenes { return .None }
     let c = p.look.raw.clone()
     c.accent = p.wanted_look.visual_colour(0, c.accent)
     let peak = p.wanted_look.visual_colour(1, blend(c.bg, c.text, 75))
@@ -103,7 +103,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
     let channels = p.visual.heard.channels
     let playing = p.state == fyaudio.PLAYING && rate > 0
     match p.visual.kind {
-        .Off => {}
+        .Off | .Scenes => {}
         .Spectrum => {
             if p.state != fyaudio.PAUSED { p.visual.bars.fall(ms, stopped) }
             if playing {
@@ -154,6 +154,11 @@ priv fn draw_strip(p: Player, mut v: ui.View<Msg>, width: f32) {
         }
         if p.visual.kind == .Whole && !(p.playing is .None) {
             draw_whole(p, mut v, width)
+            return
+        }
+        if p.visual.kind == .Scenes {
+            if p.scenes.problem.is_empty() && !p.visual.picture.is_none() { v.image("picture", ui.Size { w: width, h: p.picture_height() }, p.visual.picture) }
+            draw_scene_words(p, mut v)
             return
         }
         draw_moving(p, mut v, width)
