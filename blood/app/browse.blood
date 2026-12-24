@@ -338,10 +338,18 @@ fn Player.follow_selection(mut p: Player, group: str, mut out: Vec<fyaudio.Comma
     edited(mut p, mut out)
 }
 
+fn Player.grouping_name(p: Player) -> str {
+    let all = fycore.tree.groupings()
+    if p.browse.group < all.len() { return p.look.say(all[p.browse.group].name) }
+    for x in p.presets { if x.kind == "tree" && p.browse.own.text() == x.text { return x.name.clone() } }
+    p.look.say("Custom")
+}
+
 /// The field for looking something up in the tree.
 priv fn draw_tree_find(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     v.row("find", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-        v.field("tree-find", p.look.say("Search library"), p.browse.find, field) { move text => Msg.Browse(.Find(text)) }
+        if !(p.free.layout is .None) { choice_button(p, mut v, "by", p.grouping_name(), .Groupings, 130.0, BUTTON_HEIGHT) }
+        v.field("tree-find", p.look.say("Search library…"), p.browse.find, field) { move text => Msg.Browse(.Find(text)) }
         if !p.browse.find.is_empty() { button(mut v, p.look, "none", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Browse(.Find(""))) }
     }
 }
@@ -447,7 +455,8 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let quiet = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
     let striped = p.flag("LibraryTree/AlternatingColours")
     let at = b.view.shown()
-    let controls = p.flag("LibraryTree/ShowControls")
+    // The window with only the tree always has them.
+    let controls = p.flag("LibraryTree/ShowControls") || p.free.floating == "LibraryTree"
     let below = p.num("LibraryTree/ControlsPosition") == 1
     let bar = p.flag("LibraryTree/Scrollbar") && has_more(b.view)
     let whole = width - 4.0

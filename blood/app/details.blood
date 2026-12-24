@@ -6,6 +6,8 @@ pub enum DetailsMsg {
     Close
     Skip(fycore.Skip)
     Alone
+    /// Has them play as any others.
+    Usual
     /// Takes two presses.
     /// Which of the plays, ratings and loves are to be reset, and doing it for the selected tracks or everything.
     PickReset(u64)
@@ -14,6 +16,11 @@ pub enum DetailsMsg {
 
 pub struct DetailsPage {
     pub open: bool = false
+    /// The tab that's open, the tag that's selected there, and which of the rows for more is open.
+    pub tab: u64 = 0
+    pub row: u64 = 0
+    pub adding: bool = false
+    pub filling: bool = false
     pub sections: Vec<fycore.Section> = []
     /// Whether it was pressed once, for the selected tracks or for everything.
     priv forgetting: Option<bool> = .None
@@ -45,6 +52,18 @@ pub fn Player.update_details(mut p: Player, msg: DetailsMsg, mut out: Vec<fyaudi
             p.details.seen = ""
             p.details.asked = ""
             p.show_details()
+            p.details.tab = 0
+            p.details.row = 0
+            p.ready_editor()
+        }
+        .Usual => {
+            let tracks = p.rated_tracks()
+            jobs.push(.Handle { hashes: hashes_of(tracks), skip: .Some(.Never), alone: .Some(false) })
+            p.change_stats(tracks, { mut s =>
+                s.skip = .Never
+                s.alone = false
+            })
+            prepare_next(mut p, mut out)
         }
         .Close => { p.details.open = false }
         .Skip(skip) => {

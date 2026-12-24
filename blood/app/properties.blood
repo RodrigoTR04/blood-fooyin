@@ -1,0 +1,262 @@
+/// The window with everything about the selected tracks, in tabs: their tags, what's known, ReplayGain, pictures, how they
+/// play and their lyrics.
+namespace fooyin
+
+priv const PROPERTY_TABS: [str; 6] = ["Metadata", "Details", "ReplayGain", "Artwork", "Playback", "Lyrics"]
+priv const TAG_ROW: f32 = 30.0
+
+pub enum PropertyMsg {
+    Tab(u64)
+    /// Selects a tag, and takes it out.
+    Row(u64)
+    Remove
+    /// Opens or closes the row for another tag.
+    Add
+    Fill
+    Apply
+    Ok
+}
+
+/// Whether that window is open.
+pub fn Player.shows_properties(p: Player) -> bool { !(p.free.layout is .None) && (p.details.open || !(p.editor is .None)) && !(if p.editor is .Some(e) { e.lookup.open } else { false }) }
+
+/// Has the tags be there to edit, for the tabs that change them.
+fn Player.ready_editor(mut p: Player) {
+    if p.free.layout is .None || !(p.editor is .None) { return }
+    let tracks = [with_waiting(p, t) for t in p.rated_tracks()]
+    if !tracks.is_empty() { p.editor = .Some(Editor.new(tracks)) }
+}
+
+pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Tab(n) => {
+            p.details.tab = std.num.min(n, 5)
+            p.ready_editor()
+            if n == 2 { p.update_edit_more(.AddGain) }
+            if !p.details.open {
+                p.details.open = true
+                p.details.seen = ""
+                p.details.asked = ""
+                p.show_details()
+            }
+        }
+        .Row(n) => { p.details.row = n }
+        .Remove => p.update(.EditField { at: p.details.row, text: "" }, mut out, mut jobs)
+        .Add => { p.details.adding = !p.details.adding; p.details.filling = false }
+        .Fill => { p.details.filling = !p.details.filling; p.details.adding = false }
+        .Apply => {
+            p.save_edits()
+            p.ready_editor()
+            if p.details.tab == 2 { p.update_edit_more(.AddGain) }
+        }
+        .Ok => {
+            p.save_edits()
+            p.update(.CloseDialog, mut out, mut jobs)
+        }
+    }
+}
+
+fn is_gain_field(name: str) -> bool { name.starts_with("REPLAYGAIN_") }
+
+pub fn draw_properties(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let l = p.look
+    let field = field_spec(mut v, l)
+    let now = p.details.tab
+    let frame = v.style(ui.Style { bg: .Some(l.window), border: .Some(l.line), border_w: 1.0, radii: .Some(ui.CornerRadii.new(0.0, 5.0, 5.0, 5.0)), clip_children: true })
+    let high = height - TAB_HEIGHT - BUTTON_HEIGHT - 8.0
+    v.col("tabbed", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + high } }) { mut v =>
+    v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v =>
+        for i in 0..6 { tab_button(mut v, l, "tab-$i", l.say(PROPERTY_TABS[i]), i == now, .Ghost, .Property(.Tab(i))) }
+    }
+    v.col("tab-body", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high }, pad: ui.Insets.all(1.0), style: frame }) { mut v =>
+        match now {
+            0 => draw_tag_table(p, mut v, width - 2.0, false, field)
+            1 => v.col("info", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(l.colours.bg) }) }) { mut v => draw_info_part(p, mut v, width - 2.0) }
+            2 => draw_tag_table(p, mut v, width - 2.0, true, field)
+            3 => draw_pictures_tab(p, mut v, width - 2.0)
+            4 => draw_playing_tab(p, mut v, width - 2.0)
+            _ => draw_words_tab(p, mut v, width - 2.0)
+        }
+    }
+    }
+    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        button(mut v, l, "before", "‹", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(false)))
+        button(mut v, l, "after", "›", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(true)))
+        v.space()
+        button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Property(.Ok))
+        if now == 0 || now == 2 { button(mut v, l, "apply", l.say("Apply"), ui.kit.ButtonStyle { size: .Sm }, .Property(.Apply)) }
+        button(mut v, l, "cancel", l.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .CloseDialog)
+    }
+}
+
+/// The tags as a table whose values can be typed in.
+fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field: ui.FieldSpec) {
+    let l = p.look
+    let c = l.colours.clone()
+    let .Some(e) = p.editor else {
+        draw_note(p, mut v, l.say("No Selection"))
+        return
+    }
+    let wide: f32 = if gain { std.f32.round((width - SCROLLBAR) * 0.6) } else { 130.0 }
+    let rest = width - SCROLLBAR - wide
+    let name = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let changed = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
+    let edge = v.style(ui.Style { bg: .Some(ui.Color.over_srgb(c.bg, c.text, 0.07)) })
+    let bare = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(c.text), hover_border: .Some(l.line), pressed_border: .Some(c.accent), border: .Some(ui.Color.clear()), border_w: 1.0, pad: ui.Insets.xy(5.0, 4.0) })
+    let cell = ui.FieldSpec { h: .Fixed { pt: TAG_ROW - 1.0 }, style: bare }
+    draw_heads_row(p, mut v, [HeadCell { name: l.say("Name"), width: wide }, HeadCell { name: l.say("Value"), width: width - wide }]) { _ => Option<Msg>.None }
+    v.col("rows-frame", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.bg), clip_children: true }) }) { mut v =>
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for i in 0..e.fields.len() {
+                let f = e.fields[i]
+                if is_gain_field(f.name) != gain { continue }
+                let picked = !gain && p.details.row == i
+                v.row("tag-${f.name}", ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: TAG_ROW }, align: .Center, style: v.style(ui.Style { bg: .Some(if picked { l.chosen_dim } else { ui.Color.clear() }) }) }) { mut v =>
+                    v.row("name", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text_box("said", cut_to(mut v, l.say(f.label), ui.Font.sized(13.0, 0u8), wide - 14.0), .Fill, .Fixed { pt: 20.0 }, if f.is_changed() { changed } else { name }) }
+                    v.on_click(.Property(.Row(i)))
+                    v.rect("edge", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: edge })
+                    let hint = if !f.own.is_empty() || (f.mixed && !f.touched) { l.say("<<multiple values>>") } else { "" }
+                    v.col("cell", ui.Box { w: .Fixed { pt: rest }, h: .Fill }) { mut v => v.field("value", hint, f.text, cell) { move text => Msg.EditField { at: i, text } } }
+                }
+                v.rect("line-${f.name}", ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: 1.0 }, style: edge })
+                if e.offered.at == i && !e.offered.names.is_empty() {
+                    v.row("offered", ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+                        v.spacer("under", .Fixed { pt: wide }, .Fixed { pt: 1.0 })
+                        for n in 0..e.offered.names.len() { button(mut v, l, "offer-$n", e.offered.names[n], ui.kit.ButtonStyle { size: .Sm }, .TakeName(n)) }
+                    }
+                }
+            }
+            if gain { return }
+            for love in [true, false] {
+                v.row(if love { "love-row" } else { "rating-row" }, ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: TAG_ROW }, align: .Center }) { mut v =>
+                    v.row("name", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text_box("said", l.say(if love { "Love" } else { "Rating" }), .Fill, .Fixed { pt: 20.0 }, name) }
+                    v.rect("edge", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: edge })
+                    if love {
+                        let loved = if p.first_rated() is .Some(t) { t.stats.loved } else { false }
+                        button(mut v, l, "love", if loved { "♥" } else { "♡" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .ToggleLove)
+                    } else { draw_stars(p, mut v) }
+                }
+                v.rect(if love { "love-line" } else { "rating-line" }, ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: 1.0 }, style: edge })
+            }
+        }
+    }
+    if gain { return }
+    if p.details.adding { v.row("adding", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+        v.field("new-name", l.say("Name, such as MOOD"), e.new_name, field) { move text => Msg.NewFieldName(text) }
+        button(mut v, l, "add-field", l.say("Add"), ui.kit.ButtonStyle { size: .Sm }, .AddField)
+    } }
+    if p.details.filling { v.row("filling", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+        v.field("pattern", "%artist%/%album%/%track% - %title%", e.pattern, field) { move text => Msg.EditorPattern(text) }
+        button(mut v, l, "fill", l.say("Fill in"), ui.kit.ButtonStyle { size: .Sm }, .FillTags)
+    } }
+    v.row("tag-tools", ui.Box { w: .Fill, h: .Fixed { pt: 46.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+        sign_button(p, mut v, "add", "list-add", l.say("Add"), false, .Property(.Add))
+        sign_button(p, mut v, "remove", "list-remove", l.say("Remove"), p.details.row >= e.fields.len(), .Property(.Remove))
+        choice_button(p, mut v, "tools", l.say("Tools"), .TagTools, 72.0, BUTTON_HEIGHT)
+    }
+}
+
+fn tag_tool_items(p: Player) -> Vec<MenuItem> {
+    let row = p.details.row
+    let some = if p.editor is .Some(e) { row < e.fields.len() } else { false }
+    [
+        worded(p, "Auto track number", .NumberTracks), worded(p, "Automatically fill values…", .Property(.Fill)), line()
+        worded(p, "Copy", .EditMore(.Copy)), worded(p, "Paste fields", .EditMore(.Paste)), worded(p, "Capitalise", .Capitalise(row)).off_if(!some), worded(p, "Undo", .UndoField(row)).off_if(!some), line()
+        worded(p, "Look up metadata…", .Lookup(.Toggle))
+    ]
+}
+
+/// The pictures of the first track, and adding others.
+priv fn draw_pictures_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let kinds: [(str, fyaudio.Cover); 3] = [("Front Cover", .Front), ("Back Cover", .Back), ("Artist", .Artist)]
+    let side: f32 = 148.0
+    v.scroll("pictures", ui.Box { w: .Fill, h: .Fill, gap: 20.0, pad: ui.Insets.all(12.0) }) { mut v =>
+        for i in 0..3 {
+            let now = p.cover == kinds[i].1
+            v.row("kind-$i", ui.Box { w: .Fixed { pt: width - 24.0 }, h: .Fixed { pt: side }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("name", l.say(kinds[i].0), .Fixed { pt: 76.0 }, .Fixed { pt: 20.0 }, text)
+                v.stack("box", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style: v.style(ui.Style { bg: .Some(c.surface), border: .Some(l.head_line), hover_border: .Some(c.accent), border_w: 1.0, radius: 5.0, clip_children: true }) }) { mut v =>
+                    if now && !(p.art is .None) { v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => draw_art(p, mut v, reading(.None), p.art, side - 2.0, side - 2.0) } } else {
+                        v.row("add", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 6.0 }) { mut v =>
+                            if now { sign(p, mut v, "plus", "list-add", SMALL_SIGN, false) }
+                            v.text("word", if now { l.say("Add") } else { l.say("Show") }, text)
+                        }
+                    }
+                }
+                v.on_click(if now { Msg.Choose(.Cover) } else { .ShowCover(kinds[i].1) })
+                if now {
+                    if p.art is .None { v.text("none", l.say("No artwork present"), text) } else {
+                        button(mut v, l, "larger", l.say("View full size"), ui.kit.ButtonStyle { size: .Sm }, .Enlarge)
+                        button(mut v, l, "out", l.say("Remove"), ui.kit.ButtonStyle { size: .Sm }, .RemoveCover)
+                    }
+                    button(mut v, l, "find", l.say("Search for artwork…"), ui.kit.ButtonStyle { size: .Sm }, .Covers(.Open))
+                }
+            }
+        }
+    }
+}
+
+/// How the tracks play, whatever the settings are.
+priv fn draw_playing_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let centred = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })
+    let names: [str; 3] = ["Never", "When shuffling", "Always"]
+    v.col("playing", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(8.0), justify: .SpaceBetween }) { mut v =>
+        v.col("overrides", ui.Box { w: .Fill, h: .Fixed { pt: 104.0 }, pad: ui.Insets.all(8.0), gap: 6.0, style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0 }) }) { mut v =>
+            v.text_box("title", l.say("Track overrides"), .Fill, .Fixed { pt: 20.0 }, centred)
+            v.row("exclude", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+                v.text("name", "${l.say("Exclude from automatic playback")}:", text)
+                let now = if p.details.skip is .Some(s) { l.say(names[if s == SKIPS[0] { 0 } else if s == SKIPS[1] { 1 } else { 2 }]) } else { l.say("Multiple values") }
+                choice_button(p, mut v, "which", now, .Skips, 128.0, BUTTON_HEIGHT)
+            }
+            tick_box(p, mut v, "alone", l.say("Disable crossfading"), p.details.alone, .Details(.Alone))
+        }
+        v.row("defaults", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+            button(mut v, l, "usual", l.say("Reset to defaults"), ui.kit.ButtonStyle { size: .Sm }, .Details(.Usual))
+            v.space()
+            let r = p.details.resets
+            let kinds: [str; 3] = ["Plays and dates", "Ratings", "Loves"]
+            for i in 0..3 { button(mut v, l, "reset-$i", l.say(kinds[i]), ui.kit.ButtonStyle { kind: if r[i] { .Primary } else { .Secondary }, size: .Sm }, .Details(.PickReset(i))) }
+            let sure = p.details.forgetting == .Some(false)
+            button(mut v, l, "reset-these", if sure { l.say("Really reset them?") } else { l.say("Reset") }, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Secondary }, size: .Sm }, .Details(.Reset { all: false }))
+        }
+    }
+}
+
+fn skip_items(p: Player) -> Vec<MenuItem> {
+    let names: [str; 3] = ["Never", "When shuffling", "Always"]
+    [worded(p, names[i], .Details(.Skip(SKIPS[i]))).rounded(p.details.skip == .Some(SKIPS[i])) for i in 0..3]
+}
+
+/// A box to tick with what it's for.
+fn tick_box(p: Player, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg) {
+    let l = p.look
+    let c = l.colours.clone()
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, gap: 6.0, align: .Center }) { mut v =>
+        draw_indicator(mut v, l, on, false, false)
+        v.text("label", label, v.style(ui.Style { color: .Some(c.text) }))
+    }
+    v.on_click(move msg)
+}
+
+/// The lyrics that are known for what plays, and the way to where they can be changed.
+priv fn draw_words_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
+    v.col("words", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(8.0) }) { mut v =>
+        v.row("tools", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+            button(mut v, p.look, "edit", p.look.say("Edit lyrics"), ui.kit.ButtonStyle { size: .Sm }, .Words(.Open))
+            button(mut v, p.look, "find", p.look.say("Search for lyrics…"), ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.Find))
+        }
+        v.col("frame", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(p.look.colours.bg), border: .Some(p.look.line), border_w: 1.0, radius: 5.0, clip_children: true }) }) { mut v => draw_lyrics(p, mut v, width - 18.0) }
+    }
+}
+
+fn Player.properties_title(p: Player) -> str {
+    let n = p.rated_tracks().len()
+    let about = if n == 1 { if p.first_rated() is .Some(t) { t.display_title() } else { "" } } else { p.look.fill("%1 tracks", ["$n"]) }
+    "${p.look.say("Properties")} - $about - ${p.look.say(PROPERTY_TABS[std.num.min(p.details.tab, 5)])}"
+}

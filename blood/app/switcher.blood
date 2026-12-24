@@ -8,6 +8,8 @@ pub enum SwitcherMsg {
     Close
     Find(str)
     Go(u64)
+    /// The same, but the page stays open.
+    See(u64)
     Play(u64)
     Move { id: u64, up: bool }
     SortNames
@@ -122,6 +124,10 @@ pub fn Player.update_switcher(mut p: Player, msg: SwitcherMsg) {
                 p.unsaved = true
                 p.switcher.held = .Some((held.0, "", x, y))
             } }
+        }
+        .See(id) => {
+            p.update_switcher(.Go(id))
+            p.switcher.open = true
         }
         .Go(id) => {
             p.switcher.chosen = Set.new()
@@ -331,6 +337,10 @@ pub fn Player.fitting_tabs(p: Player, room: f32) -> Vec<u64> {
 }
 
 pub fn draw_switcher(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    if !(p.free.layout is .None) && !p.switcher.adding {
+        draw_manager(p, mut v, width)
+        return
+    }
     let s = p.switcher
     let c = p.look.colours.clone()
     let small = ui.kit.ButtonStyle { size: .Sm }
@@ -402,6 +412,67 @@ pub fn draw_switcher(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 v.text_box("count", p.look.fill("%1 tracks", ["${grouped(s.gone[i].entries.len())}"]), .Fixed { pt: 120.0 }, .Hug, muted)
                 button(mut v, p.look, "back", p.look.say("Bring it back"), small, .Switcher(.Restore(i)))
             }
+        }
+    }
+}
+
+/// All playlists as a table, as the C++ version's manager has them.
+fn draw_manager(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let counts: f32 = 72.0
+    let inner = width - 2.0
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Right) })
+    let lit_right = v.style(ui.Style { color: .Some(l.on_accent), text_align: .Some(.Right) })
+    let bare = ui.Style { radius: 5.0, border_w: 1.0, border: .Some(c.bg), clip_children: true, pad: ui.Insets.xy(6.0, 0.0) }
+    let row = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), ..bare })
+    let picked = v.style(ui.Style { bg: .Some(l.chosen), ..bare })
+    let box = ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: 26.0 }, align: .Center }
+    let shown = tab_list(p)
+    v.col("manager", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(1.0), style: v.style(ui.Style { bg: .Some(c.bg), border: .Some(l.line), border_w: 1.0, clip_children: true }) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say("Playlist name"), width: inner - counts }, HeadCell { name: l.say("Tracks"), width: counts }]) { n => if n == 0 { Option.Some(Msg.Switcher(.SortNames)) } else { Option.None } }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            let groups = p.lists_by_group()
+            for g in 0..groups.len() {
+                let label = groups[g].0.clone()
+                if p.is_shut(label, false) { continue }
+                let level = if label.is_empty() { 0 } else { group_level(label) }
+                let shut = p.switcher.folded.contains(label)
+                if !label.is_empty() {
+                    v.row("group-$label", ui.Box { style: row, ..box }) { mut v =>
+                        draw_branches(p, mut v, level, 0, true, !shut, false, 24.0)
+                        v.text_box("name", group_name(label), .Fill, .Fixed { pt: 20.0 }, text)
+                        v.text_box("count", "${groups[g].1.len()}", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, right)
+                    }
+                    v.on_click(.Switcher(.Fold(label.clone())))
+                    opens_menu(mut v, .Group { at: g })
+                }
+                if shut { continue }
+                for i in groups[g].1 {
+                    if i == 0 && p.free.apart { continue }
+                    let list = p.lists[i]
+                    let id = list.id
+                    let on = shown == .Some(i)
+                    v.row("list-$id", ui.Box { style: if on { picked } else { row }, ..box }) { mut v =>
+                        v.spacer("inside", .Fixed { pt: if label.is_empty() { 0.0 } else { INDENT * (level + 1).to_f32() } }, .Fixed { pt: 1.0 })
+                        v.col("mark", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 20.0 }, justify: .Center }) { mut v => if p.active == id && !(p.playing is .None) { sign(p, mut v, "icon", "media-playback-start", SMALL_SIGN, false) } }
+                        v.text_box("name", p.list_title(list), .Fill, .Fixed { pt: 20.0 }, if on { lit } else { text })
+                        v.text_box("count", grouped(list.entries.len()), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, if on { lit_right } else { right })
+                    }
+                    v.on_input { move e => match e.kind {
+                        .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Switcher(.Play(id)) } else { Msg.Switcher(.See(id)) })
+                        _ => .Pass
+                    } }
+                    opens_menu(mut v, .Tab { list: id })
+                }
+            }
+            if !p.switcher.gone.is_empty() { v.text_box("gone-title", "  ${l.say("Deleted since the player started")}", .Fill, .Fixed { pt: 28.0 }, text) }
+            for i in 0..p.switcher.gone.len() { v.row("gone-$i", ui.Box { gap: 8.0, ..box }) { mut v =>
+                v.text_box("name", "  ${p.switcher.gone[i].name}", .Fixed { pt: inner - 150.0 }, .Fixed { pt: 20.0 }, text)
+                button(mut v, l, "back", l.say("Restore"), ui.kit.ButtonStyle { size: .Sm }, .Switcher(.Restore(i)))
+            } }
         }
     }
 }

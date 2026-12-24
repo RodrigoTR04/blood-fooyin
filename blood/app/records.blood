@@ -5,6 +5,13 @@ pub enum RecordsMsg {
     /// Shows the library or the listens, or goes back.
     Library
     Listens
+    /// Opens the window with those: 0 for the library, 1 for all that was heard, and 2 for listens.
+    Window(u64)
+    /// Opens the charts, those of this year, and the devices that listens are from.
+    Charts
+    Export
+    Year
+    Devices
     Divide(u64)
     Script(str)
     UseScript
@@ -48,8 +55,22 @@ priv fn division_names() -> Vec<str> { ["Kind of file", "Bits", "Sample rate", "
 
 pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylibrary.Job>) {
     let clearing = std.mem.take(mut p.records.clearing)
-    p.devices_page.open = false
+    if !(msg is .Devices) { p.devices_page.open = false }
     match msg {
+        .Charts | .Export | .Year | .Devices => {}
+        .Window(n) => {
+            p.records.library = n == 0
+            p.records.listens = n > 0
+            p.records.every = n == 1
+            p.records.stations = false
+            p.records.found = []
+            p.records.sittings = []
+            p.records.total = 0
+            p.records.most = FIRST_LISTENS
+            p.year = 0
+            p.divide_library()
+            p.ask_listens(mut jobs)
+        }
         .Library => {
             p.records.library = !p.records.library
             p.records.listens = false
@@ -210,3 +231,73 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         if count < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", p.look.say("Show more"), small, .Records(.More)) } }
     }
 }
+
+/// The window with numbers about the library, and with lists of what was heard, as the C++ version has it.
+fn draw_library_window(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let r = p.records
+    let c = l.colours.clone()
+    let now: u64 = if r.library { 0 } else if r.every { 1 } else { 2 }
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Right), clip_children: true })
+    let centred = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })
+    let names: [str; 3] = ["Library", "Listening", "History"]
+    v.col("tabbed", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v => for i in 0..3 { tab_button(mut v, l, "tab-$i", l.say(names[i]), i == now, .Ghost, .Records(.Window(i))) } }
+        v.col("frame", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(8.0), style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radii: .Some(ui.CornerRadii.new(0.0, 5.0, 5.0, 5.0)), clip_children: true }) }) { mut v =>
+            let inner = width - 18.0
+            if now > 0 {
+                draw_listens(p, mut v, inner, field)
+                return
+            }
+            let a = r.all
+            let numbers: [(str, str); 6] = [
+                ("Tracks", grouped(a.tracks)), ("Duration", fycore.format_duration(a.duration_ms)), ("Storage", fycore.script.size_text(a.bytes)), ("Play count", grouped(a.plays))
+                ("Average rating", if a.rated == 0 { "—" } else { l.fill("%1 out of 5", [std.text.fmt_f64_fixed(a.ratings * 5.0 / a.rated.to_f64(), 2)]) }), ("Unrated tracks", grouped(a.tracks - a.rated))
+            ]
+            v.col("summary", ui.Box { w: .Fill, h: .Fixed { pt: 178.0 }, gap: 4.0, pad: ui.Insets.all(6.0), style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0 }) }) { mut v =>
+                v.text_box("title", l.say("Library Overview"), .Fill, .Fixed { pt: 20.0 }, centred)
+                for i in 0..6 { v.row("number-$i", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, gap: 8.0 }) { mut v =>
+                    v.text_box("name", "${l.say(numbers[i].0)}:", .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, right)
+                    v.text_box("value", numbers[i].1, .Fixed { pt: 400.0 }, .Fixed { pt: 20.0 }, text)
+                } }
+            }
+            let by: u64 = 0
+            for i in 0..DIVISIONS.len() { if DIVISIONS[i] == r.by { by = i } }
+            v.row("breakdown", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+                v.text("name", "${l.say("Breakdown")}:", text)
+                choice_button(p, mut v, "which", l.say(DIVIDED_NAMES[by]), .Divided, if r.by == .Script { 140.0 } else { inner - 90.0 }, BUTTON_HEIGHT)
+                if r.by == .Script {
+                    v.field("script", l.say("Grouping expression"), r.script, field) { move text => Msg.Records(.Script(text)) }
+                    button(mut v, l, "use", l.say("Use it"), ui.kit.ButtonStyle { size: .Sm }, .Records(.UseScript))
+                }
+            }
+            let first = inner - 4.0 - 68.0 - 84.0 - 78.0 - 94.0
+            let widths: [f32; 5] = [first, 68.0, 84.0, 78.0, 94.0]
+            let heads: [str; 5] = [DIVIDED_NAMES[by].clone(), "Tracks", "Duration", "Storage", "Play count"]
+            v.col("table", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+                draw_heads_row(p, mut v, [HeadCell { name: l.say(heads[i]), width: widths[i] } for i in 0..5]) { _ => Option<Msg>.None }
+                let other = v.style(ui.Style { bg: .Some(l.other) })
+                let plain = v.style(ui.Style {})
+                v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    for i in 0..std.num.min(r.parts.len(), MOST_PARTS) {
+                        let s = r.parts[i]
+                        let values: [str; 4] = [grouped(s.tracks), fycore.format_duration(s.duration_ms), fycore.script.size_text(s.bytes), grouped(s.plays)]
+                        v.row("part-$i", ui.Box { w: .Fixed { pt: inner - 4.0 }, h: .Fixed { pt: 28.0 }, align: .Center, style: if i % 2 == 1 { other } else { plain } }) { mut v =>
+                            v.text_box("name", " ${s.name}", .Fixed { pt: widths[0] }, .Fixed { pt: 20.0 }, text)
+                            for n in 0..4 { v.text_box("value-$n", "${values[n]}  ", .Fixed { pt: widths[n + 1] }, .Fixed { pt: 20.0 }, right) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        v.space()
+        choice_button(p, mut v, "manage", l.say("Manage"), .Manage, 88.0, BUTTON_HEIGHT)
+        button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .CloseDialog)
+    }
+}
+priv const DIVIDED_NAMES: [str; 6] = ["Codec", "Bit depth", "Sample rate", "Library folder", "Rating", "Custom"]
+fn division_items(p: Player) -> Vec<MenuItem> { [worded(p, DIVIDED_NAMES[i], .Records(.Divide(i))).rounded(p.records.by == DIVISIONS[i]) for i in 0..6] }
+fn manage_items(p: Player) -> Vec<MenuItem> { [worded(p, "Share statistics…", .Sharing(.Open)), worded(p, "Reset track statistics…", .Details(.Open)), line(), worded(p, "Clear listening history…", .Records(.Clear)).off_if(!p.records.listens)] }

@@ -150,6 +150,8 @@ pub enum Msg {
     Send(SendMsg)
     Menu(MenuMsg)
     Bars(BarMsg)
+    Chart(ChartMsg)
+    Property(PropertyMsg)
     Drag(DragMsg)
     Ask(AskMsg)
     /// Shows what a search finds in the library.
@@ -343,7 +345,7 @@ pub struct Player {
     /// When the engine was last heard from.
     priv last_heard: i64 = 0
     /// How many days the statistics cover, or 0 for all time.
-    pub days: u64 = 30
+    pub days: u64 = 0
     /// The year that's shown instead, or 0, that of the first listen, and what the one before was like.
     pub year: i64 = 0
     pub first_year: i64 = 0
@@ -481,6 +483,7 @@ pub struct Player {
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
     pub bars: Bars = Bars {}
+    pub charts: ChartPage = ChartPage {}
     /// Where the keyboard goes next.
     pub focus_list: bool = false
     pub focus_found: bool = false
@@ -723,11 +726,16 @@ pub fn Player.list_at(p: Player, id: u64) -> Option<u64> {
 }
 
 /// The playlist the current tab shows, if it isn't the queue.
-priv fn tab_list(p: Player) -> Option<u64> { if p.tab is .List { id } { p.list_at(id) } else { .None } }
+priv fn tab_list(p: Player) -> Option<u64> {
+    if p.tab is .List { id } { return p.list_at(id) }
+    // Those are windows of their own over a layout, where the playlist stays as it is.
+    if p.over_layout() { p.list_at(p.last_own) } else { .None }
+}
+priv fn Player.over_layout(p: Player) -> bool { p.free.apart && (p.tab is .Statistics || p.tab is .Lyrics) }
 
 /// The tracks and ids in the current tab.
 priv fn row_count(p: Player) -> u64 {
-    if p.tab is .Statistics || p.tab is .Lyrics { return 0 }
+    if (p.tab is .Statistics || p.tab is .Lyrics) && !p.over_layout() { return 0 }
     if p.tab is .Radio { return p.radio.list.entries.len() }
     if tab_list(p) is .Some(at) { p.lists[at].entries.len() } else { p.queue.items.len() }
 }
@@ -1856,7 +1864,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .ToggleLove => {
             if p.first_rated() is .Some(t) { mark(mut p, .None, .Some(!t.stats.loved), mut jobs) }
         }
-        .EditTags => p.start_editing()
+        .EditTags => {
+            p.start_editing()
+            p.details.tab = 0
+        }
         .EditorPattern(text) => {
             if move std.mem.take(mut p.editor) is .Some(e) {
                 e.pattern = text.clone()
@@ -1966,7 +1977,15 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Places(m) => if m is .Press { at, twice } { p.press_place(at, twice, mut out, mut jobs) } else { p.update_places(m, mut jobs) }
         .Option(m) => p.update_options(m)
         .Arrange(m) => p.update_arrange(m, mut out, mut jobs)
-        .Records(m) => p.update_records(m, mut jobs)
+        .Records(m) => {
+            let apart = m is .Window(_) || m is .Charts || m is .Export || m is .Year || m is .Devices
+            if apart && !(p.tab is .Statistics) { p.update(.Show(.Statistics), mut out, mut jobs) }
+            if m is .Export { p.choose(.Save) }
+            if m is .Charts { p.update(.ShowDays(p.days), mut out, mut jobs) }
+            if m is .Year { p.update(.ShowYear(if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { p.first_year }), mut out, mut jobs) }
+            if m is .Devices && !p.devices_page.open { p.update(.Devices(.Toggle), mut out, mut jobs) }
+            p.update_records(m, mut jobs)
+        }
         .Details(m) => p.update_details(m, mut out, mut jobs)
         .Quick(m) => p.update_quick(m, mut jobs)
         .Gram(m) => p.update_gram(m)
@@ -2083,6 +2102,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Zoom(by) => p.zoom_by(by)
         .Send(m) => p.update_send(m, mut out, mut jobs)
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .Property(m) => p.update_properties(m, mut out, mut jobs)
+        .Chart(m) => p.update_charts(m)
         .Bars(m) => p.update_bars(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
