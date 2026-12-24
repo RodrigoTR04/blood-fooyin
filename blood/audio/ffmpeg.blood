@@ -10,6 +10,27 @@ pub struct ChannelLayout {
     pub opaque: u64 = 0
 }
 
+/// `soxr_io_spec`, for what goes in and comes out.
+@repr(C) @derive(Copy)
+pub struct SoxrKind {
+    pub input: i32 = 1
+    pub out: i32 = 1
+    pub scale: f64 = 1.0
+    pub reserved: u64 = 0
+    pub flags: u64 = 0
+}
+
+/// `soxr_quality_spec`.
+@repr(C) @derive(Copy)
+pub struct SoxrQuality {
+    pub precision: f64
+    pub phase: f64
+    pub band: f64
+    pub stop: f64
+    pub reserved: u64 = 0
+    pub flags: u64
+}
+
 pub shareable extern service Ffmpeg {
     fn format_version() -> u32 = "avformat_version";
     fn util_version() -> u32 = "avutil_version";
@@ -98,6 +119,22 @@ pub shareable extern service Ffmpeg {
     fn write_start(format: u64, options: u64) -> i32 = "avformat_write_header";
     fn write_packet(format: u64, packet: u64) -> i32 = "av_interleaved_write_frame";
     fn write_end(format: u64) -> i32 = "av_write_trailer";
+    fn alloc_graph() -> u64 = "avfilter_graph_alloc";
+    fn free_graph(mut graph: u64) = "avfilter_graph_free";
+    fn find_filter(name: std.ffi.CStr) -> u64 = "avfilter_get_by_name";
+    fn add_filter(mut filter: u64, kind: u64, name: std.ffi.CStr, settings: std.ffi.CStr, opaque: u64, graph: u64) -> i32 = "avfilter_graph_create_filter";
+    fn link_filters(from: u64, from_pad: u32, to: u64, to_pad: u32) -> i32 = "avfilter_link";
+    fn start_graph(graph: u64, log: u64) -> i32 = "avfilter_graph_config";
+    fn push_frame(source: u64, frame: u64, flags: i32) -> i32 = "av_buffersrc_add_frame_flags";
+    fn number_option(object: u64, name: std.ffi.CStr, flags: i32, mut value: f64) -> i32 = "av_opt_get_double";
+    fn describe_layout(layout: ChannelLayout, @ptr mut out: [u8], size: u64) -> i32 = "av_channel_layout_describe";
+    fn copy_floats(to: u64, @ptr from: [f32], bytes: u64) -> u64 = "memcpy";
+    // SoXR has more settings than FFmpeg passes on to it.
+    fn soxr_open(rate: f64, out_rate: f64, channels: u32, error: u64, kind: SoxrKind, quality: SoxrQuality, how: u64) -> u64 = "soxr_create";
+    fn soxr_run(soxr: u64, @ptr input: [f64], frames: u64, mut used: u64, @ptr mut out: [f64], room: u64, mut made: u64) -> u64 = "soxr_process";
+    fn soxr_drain(soxr: u64, input: u64, frames: u64, used: u64, @ptr mut out: [f64], room: u64, mut made: u64) -> u64 = "soxr_process";
+    fn soxr_delay(soxr: u64) -> f64 = "soxr_delay";
+    fn soxr_close(soxr: u64) = "soxr_delete";
     fn symbol(library: u64, name: std.ffi.CStr) -> u64 = "dlsym";
 }
 

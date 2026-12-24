@@ -17,7 +17,7 @@ priv const TRUE_MODE: i32 = 0x1 | 0x4 | 0x20 | 0x10
 /// What ReplayGain makes everything as loud as, in LUFS.
 priv const REFERENCE: f64 = -18.0
 
-/// A track that's been measured. Whoever measured it calls `close`, once.
+/// A track that's been measured, by this or `scan`. Whoever measured it calls `close`, once.
 pub struct Loudness {
     priv state: u64
     /// How many decibels to change it by. Silence has none.
@@ -61,7 +61,8 @@ pub fn measure(path: str, part: Part, true_peak: bool, stop: Atomic<bool>) -> Op
 
 pub fn Loudness.close(l: Loudness) needs { Ebur } {
     let state = l.state
-    Ebur.finish(mut state)
+    // FFmpeg's scanner leaves nothing behind.
+    if state != 0 { Ebur.finish(mut state) }
 }
 
 /// The gain for several tracks as one album.

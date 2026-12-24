@@ -1,0 +1,220 @@
+namespace fyaudio
+
+/// A second or so at 8000 Hz that's just as loud all the time, so that what's heard says how loud it was made.
+priv fn still_wav(level: i64, frames: u64) -> Vec<u8> {
+    let out = std.bytes.of_str("RIFF")
+    put_number(mut out, (36 + frames * 4).to_u32(), 4)
+    for b in std.bytes.of_str("WAVEfmt ") { out.push(b) }
+    for x in [(16u32, 4u32), (1, 2), (2, 2), (8000, 4), (32000, 4), (4, 2), (16, 2)] { put_number(mut out, x.0, x.1) }
+    for b in std.bytes.of_str("data") { out.push(b) }
+    put_number(mut out, (frames * 4).to_u32(), 4)
+    for _ in 0..frames * 2 { put_number(mut out, (level + 65536).to_u32() & 0xffff, 2) }
+    out
+}
+
+/// Has the engine do things, each some milliseconds after the one before, and gives the left side of all it played. It
+/// plays at volume 0, and what's looked at is from before that. Without a sound server there's nothing.
+priv fn played(effects: Effects, move steps: Vec<(u64, Command)>, last: u64) -> Vec<f32> needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Clock, std.tasks.Tasks } {
+    let Some(probe) = Output.open(8000, 2, "", .Float, 150) else { return [] }
+    probe.close()
+    let st = Status.new()
+    st.volume.store(0, .Release)
+    st.watched.store(true, .Release)
+    let commands = std.sync.Channel.new<Command>(0)
+    let news = std.sync.Channel.new<StreamNews>(0)
+    let heard = std.sync.Channel.new<HeardPiece>(0)
+    scope {
+        let engine = fork { run(commands, st, news, heard) }
+        let _ = commands.send(.SetEffects { effects })
+        for step in move steps {
+            let one = move step
+            std.sys.Clock.sleep(std.time.millis(one.0.to_i64()))
+            let _ = commands.send(one.1)
+        }
+        // Either the last one is played to its end, or it's stopped.
+        for _ in 0..500 {
+            if st.ended.load(.Acquire) == last || (last == 0 && st.state.load(.Acquire) == STOPPED) { break }
+            std.sys.Clock.sleep(std.time.millis(10))
+        }
+        if last == 0 { std.sys.Clock.sleep(std.time.millis(400)) }
+        let _ = commands.send(.Quit)
+        engine.join_ok()
+    }
+    let pieces: Vec<HeardPiece> = []
+    let _ = heard.drain(mut pieces)
+    std.sync.Channel.release(move commands)
+    std.sync.Channel.release(move news)
+    std.sync.Channel.release(move heard)
+    let out: Vec<f32> = []
+    for p in pieces { for i in 0..p.samples.len() / 2 { out.push(p.samples[i * 2]) } }
+    out
+}
+
+priv fn is_near(a: f32, b: f64) -> bool { std.f64.abs(a.to_f64() - b) < 0.0001 }
+
+/// The largest step from one sample to the next, which is heard as a click if it's large.
+priv fn largest_step(all: Vec<f32>) -> f32 {
+    let most: f32 = 0.0
+    for i in 1..all.len() { most = std.num.max(most, std.f32.abs(all[i] - all[i - 1])) }
+    most
+}
+
+test "tracks fade out and in without overlapping" {
+    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let a = std.path.join(dir.path(), "a.wav")
+        let b = std.path.join(dir.path(), "b.wav")
+        std.sys.Fs.write(a, still_wav(16384, 6000))?
+        std.sys.Fs.write(b, still_wav(-8192, 6000))?
+        let between = Fade { in_ms: 200, out_ms: 300, curve: .Smooth }
+        let all = played(Effects { between }, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 })], 2)
+        if all.is_empty() { return }
+        assert all.len() == 12_000
+        for i in 0..6000 {
+            // The last 2400 of one get softer, and the first 1600 of the other louder.
+            let down = if i < 3600 { 1.0 } else { FadeCurve.Smooth.shape(1.0 - (i - 3600).to_f64() / 2400.0) }
+            let up = FadeCurve.Smooth.shape(i.to_f64() / 1600.0)
+            assert is_near(all[i], 0.5 * down) && is_near(all[6000 + i], -0.25 * up)
+        }
+        // The last track of all doesn't fade.
+        assert is_near(all[11_999], -0.25)
+    }
+}
+
+test "fading out and in take their own time when tracks overlap" {
+    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let a = std.path.join(dir.path(), "a.wav")
+        let b = std.path.join(dir.path(), "b.wav")
+        std.sys.Fs.write(a, still_wav(16384, 6000))?
+        std.sys.Fs.write(b, still_wav(-8192, 6000))?
+        // Fading out takes longer, so its first half is before the next track.
+        let long_out = played(Effects { blend: Fade { in_ms: 100, out_ms: 200, curve: .Sine } }, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 })], 2)
+        if long_out.is_empty() { return }
+        assert long_out.len() == 11_200
+        for i in 0..5200 { assert is_near(long_out[i], if i < 4400 { 0.5 } else { 0.5 * (1.0 - (i - 4400).to_f64() / 1600.0) }) }
+        for i in 0..800 {
+            let p = i.to_f64() / 800.0
+            // It goes on from where the first half got to, which is the last frame's 801 of 1600.
+            assert is_near(long_out[5200 + i], 0.5 * (801.0 / 1600.0) * FadeCurve.Sine.shape(1.0 - p) - 0.25 * FadeCurve.Sine.shape(p))
+        }
+        assert is_near(long_out[6100], -0.25)
+        // Fading in takes longer, so it goes on after the first track has gone.
+        let long_in = played(Effects { blend: Fade { in_ms: 200, out_ms: 100 } }, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 })], 2)
+        assert long_in.len() == 11_200
+        for i in 0..1600 {
+            let down = if i < 800 { 1.0 - i.to_f64() / 800.0 } else { 0.0 }
+            assert is_near(long_in[5200 + i], 0.5 * down - 0.25 * i.to_f64() / 1600.0)
+        }
+    }
+}
+
+test "pausing, going on, seeking and stopping have fades of their own" {
+    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let a = std.path.join(dir.path(), "a.wav")
+        std.sys.Fs.write(a, still_wav(16384, 40_000))?
+        let load: Command = .Load { path: a.clone(), serial: 1, gain: 1.0 }
+        let effects = Effects { pause: Fade { in_ms: 50, out_ms: 100 }, stop: Fade { in_ms: 200, out_ms: 300 }, seek: Fade { in_ms: 80, out_ms: 80 } }
+        let all = played(effects, [(0, move load), (500, .Pause), (400, .Resume), (400, .Seek { ms: 100 }), (400, .Stop)], 0)
+        if all.is_empty() { return }
+        // It starts as after a stop, and ends as with one.
+        for i in 0..1600 { assert is_near(all[i], 0.5 * i.to_f64() / 1600.0) }
+        for i in 0..2400 { assert is_near(all[all.len() - 1 - i], 0.5 * (i + 1).to_f64() / 2400.0) }
+        // It's silent once in between, after 800 frames down and before 400 up.
+        let low: u64 = 1600
+        while low < all.len() && all[low] > 0.0 { low += 1 }
+        assert low < all.len() - 2400 && is_near(all[low - 1], 0.5 / 800.0) && is_near(all[low - 800], 0.5) && is_near(all[low + 200], 0.25) && is_near(all[low + 400], 0.5)
+        // The two places sound the same, so together they're as loud as one.
+        for i in low + 400..all.len() - 2400 { assert is_near(all[i], 0.5) }
+        assert largest_step(all) < 0.002
+        // Without any fades there's nothing in between.
+        let plain = played(Effects {}, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (300, .Pause), (100, .Resume), (300, .Stop)], 0)
+        for x in plain { assert is_near(x, 0.5) }
+    }
+}
+
+test "effects go in the order that's chosen" {
+    let e = Effects {}
+    e.move_effect(5, false)
+    e.move_effect(0, false)
+    e.move_effect(5, true)
+    assert e.order == [.Silence, .Swap, .Mono, .Speed, .Equaliser, .Rate]
+    provide { Ffmpeg } {
+        // Left is lost if everything is mono only after it has been moved to the right, but not when it's mono before.
+        let some: Vec<f32> = [if i % 2 == 0 { 0.5 } else { 0.0 } for i in 0..4000]
+        let up = Effects { swapped: true, mono: true }
+        assert shaped(some, 2, 8000, Sound { effects: up }) == shaped(some, 2, 8000, Sound { effects: Effects { mono: true } })
+        // Speed and another sample rate give the same length together and apart.
+        let both = Effects { speed: 2.0, fixed_rate: 16_000 }
+        let apart = both
+        apart.move_effect(3, true)
+        assert apart.order[3] == .Rate && apart.rate_for(8000) == 16_000
+        let one = shaped(some, 2, 8000, Sound { effects: both }).len()
+        let other = shaped(some, 2, 8000, Sound { effects: apart }).len()
+        assert one > 3600 && one < 4400 && other > 3600 && other < 4400
+    }
+}
+
+test "effects that stay aren't interrupted when others change" {
+    provide { Ffmpeg } {
+        let c = Chain.new(2, Curve { bands: [3.0 for _ in 0..BANDS] })
+        let plain = Chain.new(2, Curve { bands: [3.0 for _ in 0..BANDS] })
+        let out: Vec<f32> = []
+        let same: Vec<f32> = []
+        for i in 0..40 {
+            let some: Vec<f32> = [std.f32.sin((i * 1000 + k / 2).to_f32() * 0.05) * 0.3 for k in 0..2000]
+            // Swapping sides that are the same is only a stage more.
+            c.process(Effects { swapped: i % 20 > 9 }, 8000, some.clone(), mut out)
+            plain.process(Effects {}, 8000, move some, mut same)
+        }
+        c.finish(Effects {}, mut out)
+        plain.finish(Effects {}, mut same)
+        c.close()
+        plain.close()
+        assert out.len() == 80_000 && out == same
+    }
+}
+
+test "only some sample rates are changed" {
+    let e = Effects { fixed_rate: 48_000, kept: 0b1, only_kept: true }
+    assert e.rate_for(44_100) == 48_000 && e.rate_for(96_000) == 96_000
+}
+
+test "samples are sent with fewer bits" {
+    let out: Vec<u8> = []
+    let noise: u64 = 1
+    let some_s16: Vec<f32> = [0.5, -1.0, 2.0]
+    Bits.S16.pack(some_s16.view_of(), mut noise, mut out)
+    assert out == [0x00, 0x40, 0x00, 0x80, 0xff, 0x7f]
+    out.clear()
+    let some_s24: Vec<f32> = [0.5, -1.0]
+    Bits.S24.pack(some_s24.view_of(), mut noise, mut out)
+    assert out == [0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x80, 0xff]
+    out.clear()
+    let some_s32: Vec<f32> = [1.0]
+    Bits.S32.pack(some_s32.view_of(), mut noise, mut out)
+    assert out == [0xff, 0xff, 0xff, 0x7f]
+}
+
+test "both scanners say about the same" {
+    provide { Ebur, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let stop = Atomic.new<bool>(false)
+        let album: Option<AlbumScan> = .Some(AlbumScan.new())
+        for name in ["audiotest.flac", "audiotest.mp3"] {
+            let .Some(one) = measure("$DATA/$name", Part {}, false, stop) else { fail std.NotFound {} }
+            let .Some(other) = scan("$DATA/$name", Part {}, false, mut album, stop) else { fail std.NotFound {} }
+            assert std.f64.abs((one.gain ?? 90.0) - (other.gain ?? -90.0)) < 0.1 && std.f64.abs(one.peak - other.peak) < 0.0001
+            one.close()
+            other.close()
+        }
+        if move std.mem.take(mut album) is .Some(a) {
+            // The MP3 has the same music, with more silence.
+            assert std.f64.abs((a.gain() ?? 90.0) + 1.3) < 0.3
+            a.close()
+        }
+    }
+}

@@ -36,14 +36,20 @@ pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) {
 /// What the effects that are on are called, in the order that the sound goes through them. The names are the C++ version's.
 pub fn effect_names(e: fyaudio.Effects, equaliser: bool, rate: u64) -> Vec<str> {
     let out: Vec<str> = []
-    if e.skip_silence { out.push("Skip Silence") }
-    if e.swapped { out.push("Reverse stereo channels") }
-    if e.mono { out.push("Downmix to mono") }
-    // The speed is in percent of the usual one.
-    if e.speed != 1.0 { out.push("${if e.keep_pitch { "Tempo Shift" } else { "Playback Rate Shift" }} (${std.text.fmt_f64_fixed(e.speed * 100.0, 1)}%)") }
-    if e.pitch != 0.0 { out.push("Pitch Shift (${std.text.fmt_f64_fixed(e.pitch, 2)} st)") }
-    if rate > 0 && e.rate_for(rate) != rate { out.push("Resampler (${if e.precision == 0 { "FFmpeg" } else { "SoX" }}): ${e.rate_for(rate)} Hz") }
-    if equaliser { out.push("Equaliser") }
+    for what in e.order {
+        match what {
+            .Silence => { if e.skip_silence { out.push("Skip Silence") } }
+            .Swap => { if e.swapped { out.push("Reverse stereo channels") } }
+            .Mono => { if e.mono { out.push("Downmix to mono") } }
+            .Speed => {
+                // The speed is in percent of the usual one.
+                if e.speed != 1.0 { out.push("${if e.keep_pitch { "Tempo Shift" } else { "Playback Rate Shift" }} (${std.text.fmt_f64_fixed(e.speed * 100.0, 1)}%)") }
+                if e.pitch != 0.0 { out.push("Pitch Shift (${std.text.fmt_f64_fixed(e.pitch, 2)} st)") }
+            }
+            .Rate => { if rate > 0 && e.rate_for(rate) != rate { out.push("Resampler (${if e.precision == 0 && e.soxr.is_usual() { "FFmpeg" } else { "SoX" }}): ${e.rate_for(rate)} Hz") } }
+            .Equaliser => { if equaliser { out.push("Equaliser") } }
+        }
+    }
     out
 }
 
@@ -66,7 +72,7 @@ fn Player.playback(p: Player) -> Option<fycore.script.Playback> {
     let output = fycore.script.OutputInfo {
         rate: p.out_rate
         channels: p.out_channels
-        bits: fyaudio.OUTPUT_BITS
+        bits: p.sound.bits_now().count()
         device: if p.sound.device.is_empty() { "default" } else { p.sound.device.clone() }
         effects: effect_names(p.sound.effects, p.equaliser.on, play.track.sample_rate)
         preset: p.sound_preset()

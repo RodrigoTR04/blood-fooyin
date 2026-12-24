@@ -389,6 +389,87 @@ priv fn put_covers(path: str) -> str needs { fyaudio.TagLib, fyaudio.Libarchive,
     out
 }
 
+/// The 32-bit floats in a file, and the other way around.
+priv fn floats_of(bytes: Vec<u8>) -> Vec<f32> { [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4] }
+
+priv fn bytes_of(samples: Vec<f32>) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for x in samples {
+        let n = x.to_bits()
+        for i in 0..4u32 { out.push((n >> (i * 8) & 0xff).to_u8()) }
+    }
+    out
+}
+
+/// `parity fade|stream|pack|chain|soxr …` does what `cpp/sound.cpp` says, but `soxr` has the bits for the quality and the
+/// band in tenths of a percent.
+priv fn change_sound(args: Vec<str>, samples: Vec<f32>) -> Vec<u8> needs { fyaudio.Ffmpeg } {
+    if args[0] == "pack" {
+        let out: Vec<u8> = []
+        let noise: u64 = 1
+        let bits: fyaudio.Bits = if args[1] == "16" { .S16 } else if args[1] == "24" { .S24 } else if args[1] == "32" { .S32 } else { .Dithered }
+        bits.pack(samples.view_of(), mut noise, mut out)
+        return out
+    }
+    let rate = fycore.leading_number(args[2])
+    let channels = fycore.leading_number(args[3])
+    if args[0] == "fade" || args[0] == "stream" {
+        let f = fyaudio.Fader {}
+        let curves = fyaudio.fade_curves()
+        let out: Vec<f32> = []
+        let at: u64 = 0
+        for i in 4..args.len() {
+            let parts = args[i].split(":")
+            let n = fycore.leading_number(parts[1])
+            if parts[0] == "go" {
+                let some: Vec<f32> = [samples[k] for k in at..std.num.min(at + n * channels, samples.len())]
+                at += some.len()
+                f.apply(mut some, some.len() / channels, channels)
+                for x in some { out.push(x) }
+            } else {
+                if parts[0] == "in" && (args[0] == "stream" || !f.is_moving()) { f = fyaudio.Fader.at(0.0) }
+                f.start(if parts[0] == "in" { 1.0 } else { 0.0 }, n * rate / 1000, curves[fycore.leading_number(parts[2])].1)
+            }
+        }
+        return bytes_of(out)
+    }
+    let to = fycore.leading_number(args[4])
+    if args[0] == "soxr" {
+        let phases: Vec<fyaudio.Phase> = [.Linear, .Between, .Least]
+        let style = fyaudio.SoxrStyle { band: fycore.leading_number(args[6]), phase: phases[fycore.leading_number(args[7])], images: args[8] == "1" }
+        return bytes_of(fyaudio.resampled(samples, channels, rate, to, fycore.leading_number(args[5]), style))
+    }
+    let e = fyaudio.Effects { silence_ms: 500, precision: 28 }
+    let numbers: Vec<f64> = [fycore.number.to_double(args[i]) ?? 0.0 for i in 6..args.len()]
+    let curve = fyaudio.Curve {}
+    let at: u64 = 0
+    // Those that aren't in it are off, and it doesn't matter where they are.
+    for c in std.bytes.of_str("${args[5]}") {
+        let one: fyaudio.Effect = if c == 'q' { .Silence } else if c == 's' { .Swap } else if c == 'm' { .Mono } else if c == 'r' { .Rate } else { .Equaliser }
+        if one == .Silence { e.skip_silence = true }
+        if one == .Swap { e.swapped = true }
+        if one == .Mono { e.mono = true }
+        if one == .Rate { e.fixed_rate = to }
+        if one == .Equaliser { curve = fyaudio.Curve { preamp: numbers[0], bands: [numbers[i] for i in 1..numbers.len()] } }
+        for i in 0..fyaudio.EFFECTS { if e.order[i] == one { for k in 0..i - std.num.min(at, i) { e.move_effect(i - k, false) } ; break } }
+        at += 1
+    }
+    bytes_of(fyaudio.shaped(samples, channels, rate, fyaudio.Sound { effects: e, curve }))
+}
+
+/// `parity loud [peak:]FILE...` does what `cpp/loud.cpp` says.
+priv fn scan_files(args: Vec<str>) -> str needs { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    let out: str = ""
+    let stop = Atomic.new<bool>(false)
+    let album: Option<fyaudio.AlbumScan> = .Some(fyaudio.AlbumScan.new())
+    for i in 1..args.len() { if fyaudio.scan(args[i].replace("peak:", ""), fyaudio.Part {}, args[1].starts_with("peak:"), mut album, stop) is .Some(l) { out.push("${if l.gain is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }} ${std.text.fmt_f64_fixed(l.peak, 6)}\n") } }
+    if move std.mem.take(mut album) is .Some(a) {
+        out.push("${if a.gain() is .Some(g) { std.text.fmt_f64_fixed(g, 6) } else { "none" }}\n")
+        a.close()
+    }
+    out
+}
+
 /// `parity factor|measure …` does what `cpp/gain.cpp` says.
 priv fn gain(args: Vec<str>) -> str needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let out: str = ""
@@ -586,12 +667,22 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         }
         return 0
     }
+    if args[0] == "loud" {
+        std.sys.Stdio.write_out(provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } { scan_files(args) })?
+        return 0
+    }
+    let kinds: Vec<str> = ["fade", "stream", "pack", "chain", "soxr"]
+    if kinds.contains(args[0]) {
+        let samples = floats_of(std.sys.Fs.read(args[if args[0] == "pack" { 2 } else { 1 }])?)
+        std.sys.Stdio.write_out(provide { fyaudio.Ffmpeg } { change_sound(args, samples) })?
+        return 0
+    }
     if args[0] == "resample" {
         // RAW CHANNELS RATE NEW BITS FILE: stereo or other 32-bit floats at another sample rate.
         let bytes = std.sys.Fs.read(args[1])?
         let channels = fycore.leading_number(args[2])
         let samples: Vec<f32> = [std.f32.from_bits(bytes[i * 4].to_u32() | bytes[i * 4 + 1].to_u32() << 8 | bytes[i * 4 + 2].to_u32() << 16 | bytes[i * 4 + 3].to_u32() << 24) for i in 0..bytes.len() / 4]
-        let out = provide { fyaudio.Ffmpeg } { fyaudio.resampled(samples, channels, fycore.leading_number(args[3]), fycore.leading_number(args[4]), fycore.leading_number(args[5])) }
+        let out = provide { fyaudio.Ffmpeg } { fyaudio.resampled(samples, channels, fycore.leading_number(args[3]), fycore.leading_number(args[4]), fycore.leading_number(args[5]), fyaudio.SoxrStyle {}) }
         let made: Vec<u8> = []
         for x in out { let bits = x.to_bits(); for k in 0..4u32 { made.push((bits >> (k * 8) & 0xff).to_u8()) } }
         std.sys.Fs.write(args[6], made)?

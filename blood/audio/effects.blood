@@ -1,4 +1,5 @@
-/// What can be done to the sound besides the equaliser: fading, skipping silence, and mixing channels.
+/// What can be done to the sound besides the equaliser: fading, skipping silence, and mixing channels. `chain.blood` puts it all
+/// together.
 namespace fyaudio
 
 @derive(Copy, Eq)
@@ -20,12 +21,108 @@ pub fn FadeCurve.shape(c: FadeCurve, at: f64) -> f64 {
     }
 }
 
+/// How long it takes to get louder and softer, in milliseconds, and how. It's off while both are 0.
+@derive(Copy, Eq)
+pub struct Fade {
+    pub in_ms: u64 = 0
+    pub out_ms: u64 = 0
+    pub curve: FadeCurve = .Linear
+}
+
+pub fn Fade.is_on(f: Fade) -> bool { f.in_ms > 0 || f.out_ms > 0 }
+
+/// Sound on its way to being louder or softer, or staying where that ended. It can turn around anywhere.
+@derive(Copy, Eq)
+pub struct Fader {
+    from: f64 = 1.0
+    to: f64 = 1.0
+    now: f64 = 1.0
+    /// How many frames it takes, or 0 while nothing changes.
+    total: u64 = 0
+    done: u64 = 0
+    curve: FadeCurve = .Linear
+}
+
+/// One that starts out at `level`.
+pub fn Fader.at(level: f64) -> Fader { Fader { from: level, to: level, now: level } }
+
+/// Goes from where it is to `to`.
+pub fn Fader.start(mut f: Fader, to: f64, frames: u64, curve: FadeCurve) {
+    f.from = f.now
+    f.to = to
+    f.total = frames
+    f.done = 0
+    f.curve = curve
+    if frames == 0 { f.now = to }
+}
+
+pub fn Fader.is_moving(f: Fader) -> bool { f.total > 0 }
+
+pub fn Fader.left(f: Fader) -> u64 { f.total - f.done }
+
+/// How loud the frame is that comes `ahead` after the next one.
+priv fn Fader.level(f: Fader, ahead: u64) -> f64 {
+    let p = (f.done + ahead).to_f64() / f.total.to_f64()
+    // Getting softer is getting louder backwards.
+    if f.to >= f.from { f.from + (f.to - f.from) * f.curve.shape(p) } else { f.to + (f.from - f.to) * f.curve.shape(1.0 - p) }
+}
+
+/// Makes the first `frames` of `samples` as loud as they should be.
+pub fn Fader.apply(mut f: Fader, mut samples: Vec<f32>, frames: u64, channels: u64) {
+    if frames == 0 { return }
+    if f.total == 0 {
+        if f.now != 1.0 { for i in 0..frames * channels { samples[i] = (samples[i].to_f64() * f.now).to_f32() } }
+        return
+    }
+    for i in 0..frames {
+        f.now = f.level(i)
+        for c in 0..channels { samples[i * channels + c] = (samples[i * channels + c].to_f64() * f.now).to_f32() }
+    }
+    f.done += frames
+    if f.done >= f.total {
+        f.now = f.to
+        f.total = 0
+        f.done = 0
+    }
+}
+
+/// What the sound goes through, one after the other.
+@derive(Copy, Eq)
+pub enum Effect { Silence, Swap, Mono, Speed, Rate, Equaliser }
+
+pub const EFFECTS: u64 = 6
+/// The order they're in unless another one is chosen.
+pub const USUAL_ORDER: [Effect; 6] = [.Silence, .Swap, .Mono, .Speed, .Rate, .Equaliser]
+
+/// Which way SoXR moves the echoes that sharp sounds get: before and after them, or more and more only after.
+@derive(Copy, Eq)
+pub enum Phase { Linear, Between, Least }
+
+/// The finer settings of SoXR. As long as they're all as usual it's used through FFmpeg.
+@derive(Copy, Eq)
+pub struct SoxrStyle {
+    /// How much of the sound's highs stay, in tenths of a percent. 0 is for the usual.
+    pub band: u64 = 0
+    pub phase: Phase = .Linear
+    /// Whether highs that weren't there may be added when the sample rate goes up.
+    pub images: bool = false
+}
+
+pub fn SoxrStyle.is_usual(s: SoxrStyle) -> bool { s.band == 0 && s.phase == .Linear && !s.images }
+
 /// How the sound is changed.
 @derive(Copy, Eq)
 pub struct Effects {
-    /// How long a track overlaps the next one, when it ends and when another is chosen. In milliseconds.
-    pub blend_ms: u64 = 0
-    pub change_ms: u64 = 0
+    /// How a track overlaps the next one, when it ends and when another is chosen.
+    pub blend: Fade = Fade {}
+    pub change: Fade = Fade {}
+    /// How a track fades out before the next one fades in. That's only done if they don't overlap.
+    pub between: Fade = Fade {}
+    pub pause: Fade = Fade {}
+    pub stop: Fade = Fade {}
+    /// How two places overlap when one is moved to.
+    pub seek: Fade = Fade {}
+    pub order: [Effect; 6] = USUAL_ORDER
     /// How fast it plays, and whether it stays as high as it was then. 0 is for the track's own sample rate.
     pub speed: f64 = 1.0
     pub keep_pitch: bool = true
@@ -34,13 +131,10 @@ pub struct Effects {
     pub fixed_rate: u64 = 0
     /// How many bits are right when the sample rate is changed, through SoXR. 0 is for FFmpeg's own way.
     pub precision: u64 = 20
-    /// Which of `KEPT_RATES` aren't changed to the fixed one, as bits.
+    pub soxr: SoxrStyle = SoxrStyle {}
+    /// Which of `KEPT_RATES` aren't changed to the fixed one, as bits, or the only ones that are.
     pub kept: u64 = 0
-    /// How long it takes to get softer before a pause or stop, and louder after. And how long two places overlap when one
-    /// is moved to.
-    pub ease_ms: u64 = 0
-    pub seek_ms: u64 = 0
-    pub curve: FadeCurve = .Linear
+    pub only_kept: bool = false
     /// Whether all channels play the same.
     pub mono: bool = false
     /// Whether left and right change places.
@@ -60,25 +154,36 @@ pub const KEPT_RATES: [u64; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_0
 /// The rate that something of `rate` is played at.
 pub fn Effects.rate_for(e: Effects, rate: u64) -> u64 {
     if e.fixed_rate == 0 { return rate }
-    for i in 0..KEPT_RATES.len() { if KEPT_RATES[i] == rate && e.kept >> i & 1 == 1 { return rate } }
-    e.fixed_rate
+    let listed = false
+    for i in 0..KEPT_RATES.len() { if KEPT_RATES[i] == rate && e.kept >> i & 1 == 1 { listed = true } }
+    if listed == e.only_kept { e.fixed_rate } else { rate }
 }
 
-/// Mixes the channels of samples as it's set.
-pub fn Effects.mix(e: Effects, mut samples: Vec<f32>, frames: u64, channels: u64) {
+/// Moves the effect at `at` a place earlier or later.
+pub fn Effects.move_effect(mut e: Effects, at: u64, later: bool) {
+    if at >= EFFECTS || (later && at + 1 == EFFECTS) || (!later && at == 0) { return }
+    let to = if later { at + 1 } else { at - 1 }
+    let one = e.order[at]
+    e.order[at] = e.order[to]
+    e.order[to] = one
+}
+
+/// Has left and right change places.
+fn swap_sides(mut samples: Vec<f32>, frames: u64, channels: u64) {
     if channels < 2 { return }
     for f in 0..frames {
-        let at = f * channels
-        if e.swapped {
-            let left = samples[at]
-            samples[at] = samples[at + 1]
-            samples[at + 1] = left
-        }
-        if e.mono {
-            let sum: f32 = 0.0
-            for c in 0..channels { sum += samples[at + c] }
-            for c in 0..channels { samples[at + c] = sum / channels.to_f32() }
-        }
+        let left = samples[f * channels]
+        samples[f * channels] = samples[f * channels + 1]
+        samples[f * channels + 1] = left
+    }
+}
+
+/// Has all channels play the same.
+fn make_mono(mut samples: Vec<f32>, frames: u64, channels: u64) {
+    for f in 0..frames {
+        let sum: f32 = 0.0
+        for c in 0..channels { sum += samples[f * channels + c] }
+        for c in 0..channels { samples[f * channels + c] = sum / channels.to_f32() }
     }
 }
 

@@ -1,0 +1,162 @@
+/// Measuring how loud music is with FFmpeg's scanner, as a choice next to the library in `loudness.blood`. It goes by hundredths of a
+/// decibel, so what it says is a little different.
+namespace fyaudio
+
+/// What measures: libebur128, or the scanner that's in FFmpeg.
+@derive(Copy, Eq)
+pub enum Scanner { Library, Ffmpeg }
+
+/// What the scanner says about something it heard nothing in.
+priv const NOTHING_HEARD: f64 = -70.0
+priv const PUSH: i32 = 4
+priv const SEARCH_CHILDREN: i32 = 1
+
+/// FFmpeg's scanner for sound of one rate and number of channels. Whoever opened it calls `close`, once.
+priv struct GainFilter {
+    graph: u64
+    source: u64
+    scanner: u64
+    frame: u64
+    layout: ChannelLayout
+    rate: u64
+    channels: u64
+    true_peak: bool
+}
+
+priv fn GainFilter.open(rate: u64, channels: u64, true_peak: bool) -> Option<GainFilter> needs { Ffmpeg } {
+    let f = GainFilter { graph: Ffmpeg.alloc_graph(), source: 0, scanner: 0, frame: Ffmpeg.alloc_frame(), layout: ChannelLayout {}, rate, channels, true_peak }
+    Ffmpeg.usual_layout(mut f.layout, channels.to_i32())
+    let sink: u64 = 0
+    let ok = f.graph != 0 && f.frame != 0 && provide { std.mem.Arena } {
+        try {
+            // How the channels are laid out has a say in how loud they are.
+            let name: Vec<u8> = [0 for _ in 0..64]
+            let _ = Ffmpeg.describe_layout(f.layout, mut name.items.slice_mut(0, 64), 64)
+            let size: u64 = 0
+            while size < 63 && name[size] != 0 { size += 1 }
+            let layout = std.bytes.to_str(name.view_of()[0..size])?
+            let how = std.ffi.CStr.from_str("time_base=1/$rate:sample_rate=$rate:sample_fmt=flt:channel_layout=$layout")?
+            Ffmpeg.add_filter(mut f.source, Ffmpeg.find_filter(c"abuffer"), c"in", how, 0, f.graph) >= 0
+                && Ffmpeg.add_filter(mut f.scanner, Ffmpeg.find_filter(c"ebur128"), c"scanner", if true_peak { c"peak=true" } else { c"peak=sample" }, 0, f.graph) >= 0
+                && Ffmpeg.add_filter(mut sink, Ffmpeg.find_filter(c"anullsink"), c"out", c"", 0, f.graph) >= 0
+                && Ffmpeg.link_filters(f.source, 0, f.scanner, 0) >= 0
+                && Ffmpeg.link_filters(f.scanner, 0, sink, 0) >= 0
+                && Ffmpeg.start_graph(f.graph, 0) >= 0
+        } catch { std.Malformed { .. } => false }
+    }
+    if ok { return .Some(f) }
+    f.close()
+    .None
+}
+
+priv fn GainFilter.add(f: GainFilter, samples: [f32], frames: u64) -> bool needs { Ffmpeg, std.Unsafe } {
+    if frames == 0 { return true }
+    let at = places()
+    Ffmpeg.unref_frame(f.frame)
+    put<i32>(f.frame, FRAME_FORMAT, SAMPLE_FLOAT)
+    put<i32>(f.frame, FRAME_SAMPLES, frames.to_i32())
+    put<i32>(f.frame, at.frame_rate, f.rate.to_i32())
+    put<ChannelLayout>(f.frame, at.frame_layout, f.layout)
+    if Ffmpeg.fill_frame(f.frame, 0) < 0 { return false }
+    let _ = Ffmpeg.copy_floats(field<u64>(field<u64>(f.frame, FRAME_PLANES), 0), samples, frames * f.channels * 4)
+    Ffmpeg.push_frame(f.source, f.frame, PUSH) >= 0
+}
+
+/// The gain and the peak, after everything was added.
+priv fn GainFilter.result(f: GainFilter) -> (Option<f64>, f64) needs { Ffmpeg } {
+    let _ = Ffmpeg.push_frame(f.source, 0, PUSH)
+    let loudness = NOTHING_HEARD
+    let peak: f64 = 0.0
+    let known = Ffmpeg.number_option(f.scanner, c"integrated", SEARCH_CHILDREN, mut loudness)
+    let level: f64 = 0.0
+    if Ffmpeg.number_option(f.scanner, if f.true_peak { c"true_peak" } else { c"sample_peak" }, SEARCH_CHILDREN, mut level) >= 0 { peak = std.f64.pow(10.0, level / 20.0) }
+    (if known >= 0 && loudness > NOTHING_HEARD { .Some(REFERENCE - loudness) } else { .None }, peak)
+}
+
+priv fn GainFilter.close(mut f: GainFilter) needs { Ffmpeg } {
+    if f.graph != 0 { Ffmpeg.free_graph(mut f.graph) }
+    if f.frame != 0 { Ffmpeg.free_frame(mut f.frame) }
+}
+
+/// Measures several tracks as one album. It hears all of them again, one after the other. Whoever made one calls
+/// `close`, once.
+pub struct AlbumScan {
+    priv filter: Option<GainFilter> = .None
+    /// What the tracks are turned into that aren't like the first one, or 0.
+    priv converter: u64 = 0
+}
+
+pub fn AlbumScan.new() -> AlbumScan { AlbumScan {} }
+
+/// Gets ready for a track.
+priv fn AlbumScan.start(mut a: AlbumScan, rate: u64, channels: u64) needs { Ffmpeg } {
+    if a.filter is .None { a.filter = GainFilter.open(rate, channels, false) }
+    if a.converter != 0 { Ffmpeg.free_converter(mut a.converter) }
+    let Some(f) = a.filter else { return }
+    if f.rate == rate && f.channels == channels { return }
+    let layout = ChannelLayout {}
+    Ffmpeg.usual_layout(mut layout, channels.to_i32())
+    let made = Ffmpeg.set_converter(mut a.converter, f.layout, SAMPLE_FLOAT, f.rate.to_i32(), layout, SAMPLE_FLOAT, rate.to_i32(), 0, 0) >= 0
+    if !made || Ffmpeg.init_converter(a.converter) < 0 { Ffmpeg.free_converter(mut a.converter) }
+    Ffmpeg.free_layout(mut layout)
+}
+
+/// Adds some of the track, or what the converter still has if there are no frames.
+priv fn AlbumScan.add(a: AlbumScan, mut samples: Vec<f32>, frames: u64, channels: u64) -> bool needs { Ffmpeg, std.Unsafe } {
+    let Some(f) = a.filter else { return false }
+    if a.converter == 0 { return f.add(samples.view_of()[0..frames * channels], frames) }
+    let room = std.num.max(Ffmpeg.out_samples(a.converter, frames.to_i32()), 0).to_u64() + 64
+    let out: Vec<f32> = [0.0 for _ in 0..room * f.channels]
+    let to: u64 = 0
+    let from: u64 = 0
+    let line: i32 = 0
+    let _ = Ffmpeg.plane_of(mut to, mut line, mut out.items.slice_mut(0, room * f.channels), f.channels.to_i32(), room.to_i32(), SAMPLE_FLOAT, 1)
+    let n: i32 = if frames == 0 { Ffmpeg.take(a.converter, mut to, room.to_i32(), 0, 0) } else {
+        let _ = Ffmpeg.plane_of(mut from, mut line, mut samples.items.slice_mut(0, frames * channels), channels.to_i32(), frames.to_i32(), SAMPLE_FLOAT, 1)
+        Ffmpeg.resample(a.converter, mut to, room.to_i32(), mut from, frames.to_i32())
+    }
+    n >= 0 && f.add(out.view_of()[0..n.to_u64() * f.channels], n.to_u64())
+}
+
+/// The gain for all of them, once they've been added.
+pub fn AlbumScan.gain(a: AlbumScan) -> Option<f64> needs { Ffmpeg } { if a.filter is .Some(f) { f.result().0 } else { .None } }
+
+pub fn AlbumScan.close(mut a: AlbumScan) needs { Ffmpeg } {
+    if a.converter != 0 { Ffmpeg.free_converter(mut a.converter) }
+    if a.filter is .Some(f) {
+        let own = f
+        own.close()
+    }
+    a.filter = .None
+}
+
+/// Measures part of a file, and adds it to `album` if that's wanted too. It's `.None` if it can't be decoded, or when
+/// `stop` is set meanwhile.
+pub fn scan(path: str, part: Part, true_peak: bool, mut album: Option<AlbumScan>, stop: Atomic<bool>) -> Option<Loudness> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open_from(path, part, 0) else { return .None }
+    defer Decoder.close(move d)
+    let at = frame_of(part.start, d.rate)
+    if at > 0 { at = d.seek(at) }
+    let end = if part.end > part.start { frame_of(part.end, d.rate) } else { std.u64.MAX }
+    let .Some(own) = GainFilter.open(d.rate, d.channels, true_peak) else { return .None }
+    let all = std.mem.take(mut album)
+    if move std.mem.take(mut all) is .Some(a) {
+        a.start(d.rate, d.channels)
+        all = .Some(move a)
+    }
+    let size = 4096 * d.channels
+    let samples: Vec<f32> = [0.0 for _ in 0..size]
+    let ok = true
+    while ok {
+        let frames = std.num.min(d.read(mut samples.items.slice_mut(0, size)), end - std.num.min(at, end))
+        at += frames
+        if frames == 0 { break }
+        ok = !stop.load(.Relaxed) && own.add(samples.view_of()[0..frames * d.channels], frames)
+        if all is .Some(a) { ok = ok && a.add(mut samples, frames, d.channels) }
+    }
+    if all is .Some(a) { if a.converter != 0 { ok = a.add(mut samples, 0, d.channels) && ok } }
+    album = move all
+    let r = own.result()
+    own.close()
+    if ok { .Some(Loudness { state: 0, gain: r.0, peak: r.1 }) } else { .None }
+}

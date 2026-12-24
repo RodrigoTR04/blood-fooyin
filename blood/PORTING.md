@@ -22,7 +22,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Ratings and play counts | Stars, half stars and love, shared by copies of a track. They can be pressed in the list, in a column for them. Ratings are read from `FMPS_RATING` and `RATING` tags and ID3 `POPM` frames, and written to files if that's turned on in the Files row. So are play counts. Both are in the `POPM` frames of MP3 files too. Which tag ratings are read from, how much it can say and what `POPM` frames mean can be chosen. Ratings of WMA files aren't ported |
 | Play history (`core/history/`, `library/history.blood`) | Records plays, follows tracks when their tags change, imports and exports fooyin histories and imports Namida backups. The devices that listens came from can be renamed, merged and removed (`app/devices.blood`) |
 | Statistics (`app/statistics.blood`) | A tab for the last week, month, year or all time. The report has everything the C++ one does, and the tab shows nearly all of it. Each year has a review (`app/year.blood`), in fewer parts than the C++ version's. What the library adds up to, whole or divided, and single listens are there too (`core/overview.blood`, `app/records.blood`), and the history can be cleared |
-| ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. Peaks can be looked for between samples, and albums told apart by a script. The gain of Opus files can go in their header, for every player to use (`audio/opus.blood`). FFmpeg's scanner isn't ported |
+| ReplayGain (`core/gain.blood`, `audio/loudness.blood`, `library/gain.blood`, `app/gain.blood`) | Reads, applies, measures, saves and removes it. Peaks can be looked for between samples, and albums told apart by a script. The gain of Opus files can go in their header, for every player to use (`audio/opus.blood`). FFmpeg's scanner can be used instead (`audio/scanner.blood`) |
 | Equaliser (`audio/equaliser.blood`, `app/equaliser.blood`) | The same 18 bands and presets, with exactly the same sound. Settings can be saved as presets of one's own (`app/presets.blood`) |
 | Desktop controls (`desktop/`, `app/desktop.blood`) | Media keys and the desktop's player widget, through MPRIS. Showing the window works while it's hidden in the tray. Full screen from there, and the settings for it, aren't ported |
 | Notifications and staying awake (`desktop/services.blood`) | A notification for each track that starts, with buttons, and keeping the computer from sleeping while music plays, and the screen on if that's wanted. What they say, and how long they stay, can be chosen (`app/telling.blood`). Without the usual service for notifications they go through the desktop's portal, which has only been tried with a stand-in. It can stay awake without music too |
@@ -42,7 +42,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Spectrum, spectrogram, meters and oscilloscope (`audio/analyse.blood`, `app/visual.blood`) | A strip at the bottom that moves with the music, chosen in the settings. The spectrum has exactly the C++ version's bars, by frequency or note, with most of its settings, labels below and beside it, and lines and piano keys behind (`app/spectrum.blood`). The spectrogram (`audio/spectrogram.blood`, `app/gram.blood`) can move with what's playing or be of the whole track, which can be pressed to go somewhere in it. It has the C++ version's settings for channels, scale and analysis, and exactly its levels, with frequencies next to it. The strip has three heights. They can have a colour of their own, with fewer choices than in the C++ version. projectM isn't ported. The meters and the oscilloscope have most of theirs too (`app/meters.blood`) |
 | Keyboard shortcuts (`app/keys.blood`, `desktop/global.blood`) | A page for changing them, by pressing the new keys. An action can have several. Those that aren't about what's selected can work while another program has the keyboard, through the desktop's portal. Only tried with a stand-in for that so far |
 | Scrobbling (`online/scrobble.blood`, `online/scrobbler.blood`, `app/scrobble.blood`) | Last.fm, Libre.fm and ListenBrainz or a server that works like it, with what's playing now. Plays are kept until the service has them. Only tried with a stand-in for the services so far. Loves are sent to Libre.fm and ListenBrainz if that's turned on, and songs from the radio. What's left out is a search, and the fields that are sent are scripts. Plays and loves can be taken from the services when a track starts, and what was heard sent later |
-| Fading, speed and other effects (`audio/effects.blood`, `audio/speed.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Pausing, stopping and seeking can fade as well, with one length for in and out. The speed can be changed with or without the pitch, and everything played at one sample rate. So can the pitch. How exact that is can be chosen, with exactly the C++ version's sound, and which rates stay as they are. All of it can be saved as a preset. SoXR's finer settings, and the order of effects, aren't ported |
+| Fading, speed and other effects (`audio/effects.blood`, `audio/speed.blood`, `app/equaliser.blood`) | Tracks can overlap when one ends or another is chosen, with the C++ version's curves. Skipping silence, mono, swapping channels, and choosing the device to play through (which needs `pactl`). Pausing, stopping and seeking can fade as well, and so can one track after another. Each fade has its own lengths and shape, effects go in any order (`audio/chain.blood`), and each device can have its own bits and preset. The speed can be changed with or without the pitch, and everything played at one sample rate. So can the pitch. How exact that is can be chosen, with exactly the C++ version's sound, and which rates stay as they are. All of it can be saved as a preset. |
 | File operations (`library/organise.blood`, `app/organise.blood`) | Renaming, moving and copying files by their tags after a preview, with everything else in their folders if wanted, putting them in the trash and deleting them for good, and taking files out of archives. Playlists, play counts and the library follow. Settings can be saved as presets |
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. A whole ripped CD can be compared with what others got, through AccurateRip (`core/rip.blood`, `app/rip.blood`), also for other pressings. Its sums are the C++ version's, but the site itself hasn't been asked yet |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
@@ -60,14 +60,12 @@ Found by going through the C++ version's settings, widgets, menus and plugins. S
 - Groups of playlists inside others, playlists that show their tracks in several lines, and columns of their own for each playlist.
 - Saved searches as tabs, and filters elsewhere than above the library.
 - Grouping what counts as the same track by a script, with a preview of what that does to its statistics.
-- Fades between tracks that don't overlap, and lengths and curves of their own for each kind of fade.
-- Choosing 16, 24 or 32 bits for the sound server, and settings of their own for each device.
-- FFmpeg's scanner for ReplayGain, SoXR's finer settings and the order of effects.
+- Choosing when the window goes to the next track during an overlap, hiding devices, effects before tracks are mixed or more than once, and mixing down to stereo.
 - A window with messages for finding faults, translations, and other icons.
 
 ## Building the player
 
-Needs the FFmpeg (with `libswscale`), PulseAudio, TagLib, libebur128, libarchive, libopenmpt, libgme and D-Bus development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale` and `libavfilter`), SoXR, PulseAudio, TagLib, libebur128, libarchive, libopenmpt, libgme and D-Bus development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once
@@ -83,6 +81,14 @@ interface" below for why.
 - In a layout, the list, the queue, the library tree and others that scroll are only shown once, and one visual moves at a time.
   Each filter is a column of the same search, and choosing something in it always shows the library. Without an icon or menu bar,
   what a layout has no part for is behind the Menu button or F10.
+- Overlaps can have any shape. The C++ version always uses its sine for them.
+- Sound is sent as 32-bit floats unless something else is chosen, where the C++ version goes by the file. 24 bits are really
+  24, where the C++ version sends 32.
+- Fading out again from silence stays silent. The C++ version jumps to full volume first.
+- A track only fades out at its end if another one follows.
+- FFmpeg's scanner also measures Ogg files, and albums with several formats. The C++ version gives them 52 dB. Silence gets no
+  gain.
+- SoXR is only used without FFmpeg when one of its finer settings is changed.
 - Going online through a proxy isn't possible, since Blood's web client has no way to.
 - When the queue is what plays, selecting a track doesn't make it come next.
 - Playlists that are kept as files are written a few seconds after a change. A file with the same name that isn't from the
@@ -133,7 +139,7 @@ interface" below for why.
 - Logging in to Last.fm goes on after pressing a button, where the C++ version notices by itself. The keys to the accounts
   are in `~/.local/share/fooyin-blood/scrobbles`, which only the user can read, but they aren't encrypted.
 - Blood's web client puts its own name before the player's when it asks a site for something.
-- Tracks only overlap if they have the same sample rate and number of channels. An overlap can start up to 1024 samples late.
+- Tracks only overlap if they have the same sample rate and number of channels.
 - Fades for pausing, stopping and seeking start after what the sound server already has, which is 150 ms unless more is kept ready
   on the Sound page.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
@@ -248,7 +254,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_share.py` how layouts share out room and their files, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
+sheets, `compare_auto.py` autoplaylists, `compare_sound.py` fades, effects and bits, `compare_loud.py` FFmpeg's scanner, `compare_share.py` how layouts share out room and their files, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
 `compare_convert.py` converted files, and
 `compare_kinds.py` which format files are in, and
 `compare_tags.py` has each version change the same

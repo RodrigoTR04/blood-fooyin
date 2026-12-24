@@ -19,76 +19,27 @@ struct Shaper {
     sound: Sound
     rate: u64
     out_rate: u64
-    channels: u64
-    silence: SilenceSkipper = SilenceSkipper {}
-    speeder: Option<Speeder> = .None
-    equaliser: Option<Equaliser> = .None
+    chain: Chain
 }
 
-fn Shaper.new(s: Sound, rate: u64, channels: u64) -> Shaper needs { Ffmpeg } {
+fn Shaper.new(s: Sound, rate: u64, channels: u64) -> Shaper {
     let e = s.effects
-    let out = Shaper { sound: Sound { effects: e, curve: Curve { preamp: s.curve.preamp, bands: s.curve.bands.clone() } }, rate, out_rate: e.rate_for(rate), channels }
-    out.start()
-    out
-}
-
-/// Gets ready for a track.
-priv fn Shaper.start(mut s: Shaper) needs { Ffmpeg } {
-    let e = s.sound.effects
-    s.silence.reset()
-    if e.speed != 1.0 || e.pitch != 0.0 || s.out_rate != s.rate { s.speeder = .Some(Speeder.new(s.rate, s.out_rate, s.channels, e.speed, e.keep_pitch, e.pitch, e.precision)) }
-    if !s.sound.curve.is_flat() { s.equaliser = .Some(Equaliser.new(s.out_rate, s.channels, s.sound.curve)) }
-}
-
-priv fn Shaper.equalise(mut s: Shaper, samples: Vec<f32>, mut out: Vec<f64>) {
-    if move std.mem.take(mut s.equaliser) is .Some(q) {
-        let some: Vec<f32> = []
-        q.process(samples.view_of(), mut some)
-        s.equaliser = .Some(move q)
-        for x in some { out.push(x.to_f64()) }
-    } else { for x in samples { out.push(x.to_f64()) } }
-}
-
-priv fn Shaper.shape(mut s: Shaper, mut samples: Vec<f32>, mut out: Vec<f64>) needs { Ffmpeg } {
-    if samples.is_empty() { return }
-    s.sound.effects.mix(mut samples, samples.len() / s.channels, s.channels)
-    if move std.mem.take(mut s.speeder) is .Some(x) {
-        let some: Vec<f32> = []
-        x.process(mut samples, mut some)
-        s.speeder = .Some(move x)
-        s.equalise(some, mut out)
-    } else { s.equalise(samples, mut out) }
+    Shaper { sound: Sound { effects: e, curve: s.curve.clone() }, rate, out_rate: e.rate_for(rate), chain: Chain.new(channels, s.curve) }
 }
 
 /// Puts `count` of `samples` through it, and what's ready in `out`.
 fn Shaper.process(mut s: Shaper, samples: Vec<f64>, count: u64, mut out: Vec<f64>) needs { Ffmpeg } {
     let some: Vec<f32> = [samples[i].to_f32() for i in 0..count]
-    if s.sound.effects.skip_silence {
-        let left: Vec<f32> = []
-        let effects = s.sound.effects
-        s.silence.process(effects, s.rate, s.channels, some, count / s.channels, mut left)
-        some = left
-    }
-    s.shape(mut some, mut out)
+    let made: Vec<f32> = []
+    s.chain.process(s.sound.effects, s.rate, move some, mut made)
+    for x in made { out.push(x.to_f64()) }
 }
 
 /// The rest of a track. After that it's ready for another one.
 fn Shaper.finish(mut s: Shaper, mut out: Vec<f64>) needs { Ffmpeg } {
-    let rest: Vec<f32> = []
-    s.silence.finish(mut rest)
-    s.shape(mut rest, mut out)
-    if move std.mem.take(mut s.speeder) is .Some(x) {
-        let some: Vec<f32> = []
-        x.finish(mut some)
-        x.close()
-        s.equalise(some, mut out)
-    }
-    if move std.mem.take(mut s.equaliser) is .Some(q) {
-        let some: Vec<f32> = []
-        q.finish(mut some)
-        for x in some { out.push(x.to_f64()) }
-    }
-    s.start()
+    let made: Vec<f32> = []
+    s.chain.finish(s.sound.effects, mut made)
+    for x in made { out.push(x.to_f64()) }
 }
 
-fn Shaper.close(mut s: Shaper) needs { Ffmpeg } { if move std.mem.take(mut s.speeder) is .Some(x) { x.close() } }
+fn Shaper.close(mut s: Shaper) needs { Ffmpeg } { s.chain.close() }

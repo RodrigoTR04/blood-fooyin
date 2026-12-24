@@ -34,8 +34,8 @@ pub enum Command {
     SetSongs { style: fycore.songs.SongStyle }
     /// Has a song of those play on and on instead of ending, while the play is `serial`.
     PlayOn { serial: u64, on: bool }
-    /// Plays through another device. The usual one is empty.
-    SetDevice { name: str }
+    /// Plays through another device, and what it's sent. The usual device is empty.
+    SetDevice { name: str, bits: Bits = .Float }
     /// Plays from one place to another over and over, while the play is `serial`.
     Repeat { serial: u64, from_ms: u64, to_ms: u64 }
     Pause
@@ -116,6 +116,8 @@ priv struct Playing {
     live: str
     /// Whether it may overlap the one before.
     blend: bool = true
+    /// How loud it is while it overlaps another.
+    fader: Fader = Fader {}
 }
 
 /// A track in an archive that's being unpacked while something else plays.
@@ -139,40 +141,35 @@ priv struct Engine {
     frame: u64 = 0
     paused: bool = false
     samples: Vec<f32> = []
-    /// What the equaliser should do, and the one for the current format while it's needed.
+    /// What the equaliser should do, and everything the sound goes through.
     curve: Curve = Curve {}
     effects: Effects = Effects {}
-    silence: SilenceSkipper = SilenceSkipper {}
+    chain: Option<Chain> = .None
     songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
     device: str = ""
+    bits: Bits = .Float
+    noise: u64 = 0x9e37_79b9_7f4a_7c15
     /// Whether the track that's coming may overlap this one.
     may_blend: bool = true
-    /// The track before this one while they overlap, how much of that is left and how long it is.
+    /// The track before this one while they overlap.
     leaving: Option<Playing> = .None
-    fade_left: u64 = 0
-    fade: u64 = 0
     other: Vec<f32> = []
-    /// While the sound gets louder after a pause or softer before one: how many frames that takes, how far up it is, and
-    /// which way it goes. It's at full volume while that takes none.
-    ease: u64 = 0
-    ease_at: u64 = 0
-    falling: bool = false
-    settle: Settle = .Pause
+    /// How loud everything is, on the way to a pause or from one, or between two tracks. `settle` is what comes once it's
+    /// silent.
+    fader: Fader = Fader {}
+    settle: Option<Settle> = .None
     /// What would have come if nobody had moved to another place, which that overlaps with, and how much of it is used up.
     tail: Vec<f32> = []
     tail_at: u64 = 0
+    tail_fader: Fader = Fader {}
     /// The section that's repeated and the play it's in, or 0.
     repeat_serial: u64 = 0
     repeat_from: u64 = 0
     repeat_to: u64 = 0
     /// The sample rate of what's going through the effects, which can still be the last track's.
     own_rate: u64 = 0
-    speeder: Option<Speeder> = .None
-    equaliser: Option<Equaliser> = .None
     /// What was played since somebody looked, before the volume.
     seen: Vec<f32> = []
-    /// What came out of it.
-    ready: Vec<f32> = []
     /// What the station that's playing last said, and how many chunks until it's asked again.
     info: StreamInfo = StreamInfo {}
     ask_in: u64 = 0
@@ -181,99 +178,62 @@ priv struct Engine {
 /// How many frames of the track have been read but not heard, since they're in the effects or the sound server.
 priv fn behind(e: Engine) -> u64 needs { Ffmpeg, Pulse } {
     let .Some(o) = e.output else { return 0 }
-    let late = o.queued() + (if e.equaliser is .Some(q) { q.held } else { 0 })
-    // Those are the device's frames, which can last longer or shorter than the track's.
-    let own = if e.speeder is .Some(s) { (late.to_f64() * s.rate.to_f64() * s.speed / s.out_rate.to_f64()).to_u64() + s.waiting() } else { late }
-    own + e.silence.waiting(o.channels)
+    let late = o.queued()
+    if e.chain is .Some(c) { c.waiting(late) } else { late }
 }
 
 /// The rate that a track of `rate` is played at.
 priv fn device_rate(e: Engine, rate: u64) -> u64 { e.effects.rate_for(rate) }
 
-/// Plays what's left in the speeder, and takes it out.
-priv fn empty_speeder(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
-    if move std.mem.take(mut e.speeder) is .Some(s) {
-        let some: Vec<f32> = []
-        s.finish(mut some)
-        s.close()
-        let count = some.len()
-        if e.output is .Some(o) { if count > 0 { let _ = equalise(mut e, o, mut some, count, st) } }
-    }
-}
-
-/// Forgets what's in the equaliser, for playing something else.
-priv fn clear_equaliser(mut e: Engine) needs { Ffmpeg } {
-    e.silence.reset()
-    if move std.mem.take(mut e.speeder) is .Some(s) { s.close() }
-    if move std.mem.take(mut e.equaliser) is .Some(q) {
-        q.clear()
-        e.equaliser = .Some(move q)
-    }
-}
-
-/// Writes samples at the volume that's set now. Gives whether the sound server took them.
-priv fn put_out(o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Pulse } {
+/// Writes what came out of the effects at the volume that's set now. Gives whether the sound server took it.
+priv fn put_out(mut e: Engine, mut samples: Vec<f32>, st: Status) -> bool needs { Pulse } {
+    let Some(o) = e.output else { return false }
+    if samples.is_empty() { return true }
+    if st.watched.load(.Relaxed) { for x in samples { e.seen.push(x) } }
+    // The volume comes last, so that turning it down is heard as soon as without any effects.
     let volume = st.volume.load(.Relaxed).to_f32() / 1000.0
-    for i in 0..count { samples[i] = samples[i] * volume }
-    count == 0 || o.write(samples.view_of()[0..count])
-}
-
-/// Plays what's left of a track.
-priv fn empty_silence(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
-    let rest: Vec<f32> = []
-    e.silence.finish(mut rest)
-    let count = rest.len()
-    if count > 0 { if e.output is .Some(o) { let _ = shape(mut e, o, mut rest, count, st) } }
-}
-
-/// Plays the rest of what's in the equaliser, and takes it out.
-priv fn empty_equaliser(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
-    empty_silence(mut e, st)
-    empty_speeder(mut e, st)
-    if move std.mem.take(mut e.equaliser) is .Some(q) {
-        e.ready.clear()
-        q.finish(mut e.ready)
-        let count = e.ready.len()
-        if e.output is .Some(o) { let _ = put_out(o, mut e.ready, count, st) }
-    }
+    for x in mut samples { x = x * volume }
+    o.write(samples.view_of(), mut e.noise)
 }
 
 /// Puts samples through everything that's on and plays them. Gives whether the sound server took them.
-priv fn shape(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Ffmpeg, Pulse } {
-    if e.effects.mono || e.effects.swapped { e.effects.mix(mut samples, count / o.channels, o.channels) }
-    let rate = e.own_rate
-    let x = e.effects
-    if x.speed == 1.0 && x.pitch == 0.0 && o.rate == rate {
-        if !(e.speeder is .None) { empty_speeder(mut e, st) }
-        return equalise(mut e, o, mut samples, count, st)
-    }
-    let fits = if e.speeder is .Some(s) { s.rate == rate && s.out_rate == o.rate && s.channels == o.channels && s.speed == x.speed && s.keep_pitch == x.keep_pitch && s.pitch == x.pitch && s.precision == x.precision } else { false }
-    if !fits { empty_speeder(mut e, st) }
-    let s = move std.mem.take(mut e.speeder) ?? Speeder.new(rate, o.rate, o.channels, x.speed, x.keep_pitch, x.pitch, x.precision)
-    let own: Vec<f32> = [samples[i] for i in 0..count]
-    let some: Vec<f32> = []
-    s.process(mut own, mut some)
-    e.speeder = .Some(move s)
-    let made = some.len()
-    made == 0 || equalise(mut e, o, mut some, made, st)
+priv fn shape(mut e: Engine, channels: u64, move samples: Vec<f32>, st: Status) -> bool needs { Ffmpeg, Pulse } {
+    let c = move std.mem.take(mut e.chain) ?? Chain.new(channels, e.curve)
+    let ready: Vec<f32> = []
+    c.process(e.effects, e.own_rate, move samples, mut ready)
+    e.chain = .Some(move c)
+    put_out(mut e, mut ready, st)
 }
 
-/// Puts samples for the device through the equaliser and plays them.
-priv fn equalise(mut e: Engine, o: Output, mut samples: Vec<f32>, count: u64, st: Status) -> bool needs { Pulse } {
-    if e.curve.is_flat() {
-        if st.watched.load(.Relaxed) { for i in 0..count { e.seen.push(samples[i]) } }
-        return put_out(o, mut samples, count, st)
+/// Plays silence that was held back at the end of a track.
+priv fn empty_silence(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
+    if move std.mem.take(mut e.chain) is .Some(c) {
+        let rest: Vec<f32> = []
+        c.end_track(e.effects, mut rest)
+        e.chain = .Some(move c)
+        let _ = put_out(mut e, mut rest, st)
     }
-    // The volume comes after it, so that turning it down is heard as soon as without it.
-    let q = move std.mem.take(mut e.equaliser) ?? Equaliser.new(o.rate, o.channels, e.curve)
-    if q.rate != o.rate || q.channels != o.channels { q = Equaliser.new(o.rate, o.channels, e.curve) }
-    e.ready.clear()
-    q.process(samples.view_of()[0..count], mut e.ready)
-    e.equaliser = .Some(move q)
-    let ready = e.ready.len()
-    if st.watched.load(.Relaxed) { for x in e.ready { e.seen.push(x) } }
-    put_out(o, mut e.ready, ready, st)
 }
+
+/// Plays the rest of what's in the effects.
+priv fn empty_chain(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
+    if move std.mem.take(mut e.chain) is .Some(c) {
+        let rest: Vec<f32> = []
+        c.finish(e.effects, mut rest)
+        e.chain = .Some(move c)
+        let _ = put_out(mut e, mut rest, st)
+    }
+}
+
+/// Forgets what's in the effects, for playing something else.
+priv fn clear_chain(mut e: Engine) needs { Ffmpeg } {
+    if move std.mem.take(mut e.chain) is .Some(c) {
+        c.clear()
+        e.chain = .Some(move c)
+    }
+}
+
+priv fn close_chain(mut e: Engine) needs { Ffmpeg } { if move std.mem.take(mut e.chain) is .Some(c) { c.close() } }
 
 priv fn set_blend(mut e: Engine) {
     if move std.mem.take(mut e.next) is .Some(p) {
@@ -282,55 +242,45 @@ priv fn set_blend(mut e: Engine) {
     }
 }
 
-/// Starts getting louder, from where it is if it was getting softer.
-priv fn rise(mut e: Engine, rate: u64) {
-    if e.ease == 0 || !e.falling {
-        e.ease = e.effects.ease_ms * rate / 1000
-        e.ease_at = 0
-    }
-    e.falling = false
+priv fn frames_in(ms: u64, rate: u64) -> u64 { ms * rate / 1000 }
+
+/// Whether it's getting softer for a pause or stop.
+priv fn is_falling(e: Engine) -> bool { !(e.settle is .None) }
+
+/// Starts getting louder, from where it is if it's on its way somewhere.
+priv fn rise(mut e: Engine, fade: Fade, rate: u64) {
+    if !e.fader.is_moving() { e.fader = Fader.at(0.0) }
+    e.fader.start(1.0, frames_in(fade.in_ms, rate), fade.curve)
+    e.settle = .None
 }
 
 /// Starts getting softer, and does what `settle` says after that.
-priv fn fall(mut e: Engine, rate: u64, settle: Settle) {
-    if e.ease == 0 {
-        e.ease = std.num.max(e.effects.ease_ms * rate / 1000, 1)
-        e.ease_at = e.ease
+priv fn fall(mut e: Engine, fade: Fade, rate: u64, settle: Settle) {
+    // One that's going on already is as good, and stopping goes before pausing.
+    if is_falling(e) {
+        if settle == .Stop { e.settle = .Some(settle) }
+        return
     }
-    e.falling = true
-    e.settle = settle
+    e.fader.start(0.0, std.num.max(frames_in(fade.out_ms, rate), 1), fade.curve)
+    e.settle = .Some(settle)
 }
 
 /// Makes decoded samples as loud as they should be on the way up or down. Gives how many frames are still to be heard.
-priv fn apply_ease(mut e: Engine, frames: u64, channels: u64) -> u64 {
-    if e.ease == 0 { return frames }
-    let n = if e.falling { std.num.min(frames, e.ease_at) } else { frames }
-    for f in 0..n {
-        let at = if e.falling { e.ease_at - f } else { std.num.min(e.ease_at + f, e.ease) }
-        let level = e.effects.curve.shape(at.to_f64() / e.ease.to_f64()).to_f32()
-        for c in 0..channels { e.samples[f * channels + c] *= level }
-    }
-    if e.falling {
-        e.ease_at -= n
-    } else {
-        e.ease_at += n
-        if e.ease_at >= e.ease { e.ease = 0 }
-    }
+priv fn apply_fader(mut e: Engine, frames: u64, channels: u64) -> u64 {
+    let n = if is_falling(e) { std.num.min(frames, e.fader.left()) } else { frames }
+    e.fader.apply(mut e.samples, n, channels)
     n
 }
 
 /// Adds what would have come next to the sound of the place that was moved to.
 priv fn mix_tail(mut e: Engine, frames: u64, channels: u64) {
-    let whole = e.tail.len() / channels
-    if whole == 0 { return }
-    for f in 0..std.num.min(frames, whole - e.tail_at) {
-        let p = (e.tail_at + f).to_f64() / whole.to_f64()
-        let up = e.effects.curve.shape(p).to_f32()
-        let down = e.effects.curve.shape(1.0 - p).to_f32()
-        for c in 0..channels { e.samples[f * channels + c] = e.samples[f * channels + c] * up + e.tail[(e.tail_at + f) * channels + c] * down }
-    }
-    e.tail_at += frames
-    if e.tail_at >= whole { drop_tail(mut e) }
+    if e.tail.is_empty() { return }
+    let n = std.num.min(frames, e.tail.len() / channels - e.tail_at)
+    let some: Vec<f32> = [e.tail[e.tail_at * channels + i] for i in 0..n * channels]
+    e.tail_fader.apply(mut some, n, channels)
+    for i in 0..n * channels { e.samples[i] += some[i] }
+    e.tail_at += n
+    if e.tail_at * channels >= e.tail.len() { drop_tail(mut e) }
 }
 
 priv fn drop_tail(mut e: Engine) {
@@ -394,7 +344,6 @@ priv fn drop_next(mut e: Engine) needs { Ffmpeg, Libarchive, Songs, std.Unsafe }
 
 priv fn drop_leaving(mut e: Engine) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
     if move std.mem.take(mut e.leaving) is .Some(p) { p.decoder.close() }
-    e.fade_left = 0
 }
 
 priv fn drop_current(mut e: Engine) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
@@ -414,20 +363,22 @@ priv fn tell_output(e: Engine, st: Status) {
     }
 }
 
-/// Makes `p` the current track. Reuses the output if the format is the same, so there's no gap.
-priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
+/// Makes `p` the current track. Reuses the output if the format is the same, so there's no gap. `follows` is whether the
+/// one before was played to its end.
+priv fn start(mut e: Engine, move p: Playing, follows: bool, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     drop_current(mut e)
     empty_silence(mut e, st)
     let rate = p.decoder.rate
     let channels = p.decoder.channels
     if e.output is .Some(o) {
         if o.rate != device_rate(e, rate) || o.channels != channels {
-            empty_equaliser(mut e, st)
+            empty_chain(mut e, st)
+            close_chain(mut e)
             o.drain()
             close_output(mut e)
         }
     }
-    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, e.device, e.effects.ready_ms) }
+    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, e.device, e.bits, e.effects.ready_ms) }
     if e.output is .None {
         st.failed.store(p.serial, .Release)
         p.decoder.close()
@@ -436,6 +387,14 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarc
     }
     tell_output(e, st)
     e.own_rate = rate
+    if follows && e.effects.blend.out_ms == 0 && e.effects.blend.in_ms > 0 && p.blend {
+        // With nothing of the one before to overlap with, only this one fades.
+        p.fader = Fader.at(0.0)
+        p.fader.start(1.0, frames_in(e.effects.blend.in_ms, rate), e.effects.blend.curve)
+    }
+    if !is_falling(e) {
+        if follows && fades_between(e) { rise(mut e, e.effects.between, rate) } else { e.fader = Fader {} }
+    }
     e.info = StreamInfo {}
     e.ask_in = 0
     e.samples.clear()
@@ -446,6 +405,9 @@ priv fn start(mut e: Engine, move p: Playing, st: Status) needs { Ffmpeg, Libarc
     st.serial.store(p.serial, .Release)
     e.current = .Some(move p)
 }
+
+/// Whether tracks fade out and in without overlapping.
+priv fn fades_between(e: Engine) -> bool { e.effects.between.is_on() && !e.effects.blend.is_on() }
 
 /// How long it is, or 0 if that isn't known.
 priv fn Playing.length_ms(p: Playing) -> u64 {
@@ -458,9 +420,10 @@ priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse
     drop_current(mut e)
     drop_leaving(mut e)
     drop_next(mut e)
-    clear_equaliser(mut e)
+    close_chain(mut e)
     drop_tail(mut e)
-    e.ease = 0
+    e.fader = Fader {}
+    e.settle = .None
     if e.output is .Some(o) { o.flush() }
     close_output(mut e)
     e.paused = false
@@ -471,6 +434,7 @@ priv fn stop(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse
 priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     drop_leaving(mut e)
     drop_tail(mut e)
+    if !is_falling(e) { e.fader = Fader {} }
     let current = std.mem.take(mut e.current)
     if move current is .Some(p) {
         if !p.live.is_empty() {
@@ -479,8 +443,9 @@ priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchiv
             return
         }
         if e.output is .Some(o) { o.flush() }
-        clear_equaliser(mut e)
+        clear_chain(mut e)
         // Past the end of a part it's done.
+        p.fader = Fader {}
         e.frame = p.decoder.seek(if p.end is .Some(end) { std.num.min(frame, end) } else { frame })
         st.position_ms.store((e.frame - std.num.min(p.first, e.frame)) * 1000 / p.decoder.rate, .Release)
         e.current = .Some(move p)
@@ -491,13 +456,14 @@ priv fn move_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchiv
 priv fn glide_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     let at = e.frame
     // What an overlap still has to play is more than can be kept.
-    if e.effects.seek_ms == 0 || e.paused || is_live(e) || !(e.leaving is .None) || !e.tail.is_empty() {
+    let fade = e.effects.seek
+    if fade.out_ms == 0 || e.paused || is_live(e) || !(e.leaving is .None) || !e.tail.is_empty() {
         move_to(mut e, frame, st)
         return
     }
     if move std.mem.take(mut e.current) is .Some(p) {
         let channels = p.decoder.channels
-        let wanted = e.effects.seek_ms * p.decoder.rate / 1000
+        let wanted = frames_in(fade.out_ms, p.decoder.rate)
         if p.end is .Some(end) { wanted = std.num.min(wanted, end - std.num.min(at, end)) }
         for _ in 0..wanted * channels { e.tail.push(0.0) }
         let got: u64 = 0
@@ -508,6 +474,12 @@ priv fn glide_to(mut e: Engine, frame: u64, st: Status) needs { Ffmpeg, Libarchi
         }
         while e.tail.len() > got * channels { let _ = (try e.tail.pop()).ok() }
         for i in 0..e.tail.len() { e.tail[i] *= p.gain }
+        // It goes on as loud as it was. A fade for a pause is for all of it, and goes on.
+        e.tail_fader = Fader.at(p.fader.now * if is_falling(e) { 1.0 } else { e.fader.now })
+        e.tail_fader.start(0.0, got, fade.curve)
+        if !is_falling(e) { e.fader = Fader {} }
+        p.fader = Fader.at(0.0)
+        p.fader.start(1.0, frames_in(fade.in_ms, p.decoder.rate), fade.curve)
         e.frame = p.decoder.seek(if p.end is .Some(end) { std.num.min(frame, end) } else { frame })
         st.position_ms.store((e.frame - std.num.min(p.first, e.frame)) * 1000 / p.decoder.rate, .Release)
         e.current = .Some(move p)
@@ -522,18 +494,36 @@ priv fn frames_left(p: Playing, at: u64) -> Option<u64> {
     if end > at { .Some(end - at) } else { .None }
 }
 
-/// Lets the current track fade out below `p`, which counts as the current one from now on. That takes `wanted`
-/// milliseconds, unless there's less of either. Gives `p` back if it isn't possible.
-priv fn blend_into(mut e: Engine, move p: Playing, wanted: u64, st: Status) -> Option<Playing> needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
-    let left: Option<u64> = if e.current is .Some(old) { if old.decoder.rate == p.decoder.rate && old.decoder.channels == p.decoder.channels { frames_left(old, e.frame) } else { .None } } else { .None }
+/// Whether the current track can overlap one of this format.
+priv fn fits(e: Engine, p: Playing) -> bool { if e.current is .Some(old) { p.live.is_empty() && old.decoder.rate == p.decoder.rate && old.decoder.channels == p.decoder.channels } else { false } }
+
+/// Lets the current track fade out below `p`, which counts as the current one from now on. That takes as long as `fade`
+/// says, unless there's less of either. Gives `p` back if it isn't possible.
+priv fn blend_into(mut e: Engine, move p: Playing, fade: Fade, st: Status) -> Option<Playing> needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
+    let left: Option<u64> = if e.current is .Some(old) { if fits(e, p) { frames_left(old, e.frame) } else { .None } } else { .None }
     let length = frames_left(p, p.first)
-    if left is .None || length is .None || !p.live.is_empty() || e.paused { return .Some(move p) }
+    if left is .None || length is .None || e.paused { return .Some(move p) }
     drop_leaving(mut e)
     // The rest of the old one that was held back isn't silence that matters.
-    e.silence.reset()
-    e.fade = std.num.max(std.num.min(std.num.min(wanted * p.decoder.rate / 1000, left ?? 0), (length ?? 0) / 2), 1)
-    e.fade_left = e.fade
-    e.leaving = std.mem.take(mut e.current)
+    if move std.mem.take(mut e.chain) is .Some(c) {
+        c.drop_silence()
+        e.chain = .Some(move c)
+    }
+    let rate = p.decoder.rate
+    let half = (length ?? 0) / 2
+    let out = std.num.min(std.num.min(frames_in(fade.out_ms, rate), left ?? 0), half)
+    if move std.mem.take(mut e.current) is .Some(old) {
+        if out == 0 { old.decoder.close() } else {
+            // It can be softer already, on its way to a pause or the end.
+            old.fader = Fader.at(old.fader.now * e.fader.now)
+            old.fader.start(0.0, out, fade.curve)
+            e.leaving = .Some(move old)
+        }
+    }
+    e.fader = Fader {}
+    e.settle = .None
+    p.fader = Fader.at(0.0)
+    p.fader.start(1.0, std.num.min(frames_in(fade.in_ms, rate), half), fade.curve)
     e.info = StreamInfo {}
     e.frame = p.first
     st.position_ms.store(0, .Release)
@@ -545,54 +535,67 @@ priv fn blend_into(mut e: Engine, move p: Playing, wanted: u64, st: Status) -> O
 
 /// Adds what's left of the track before to what's been decoded of this one.
 priv fn mix_leaving(mut e: Engine, frames: u64, channels: u64) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    if e.leaving is .None { return }
-    let size = std.num.min(frames, e.fade_left) * channels
-    while e.other.len() < size { e.other.push(0.0) }
-    let got: u64 = 0
-    let gain: f32 = 1.0
-    if e.leaving is .Some(old) {
-        gain = old.gain
-        while got < size / channels {
-            let n = old.decoder.read(mut e.other.items.slice_mut(got * channels, size))
-            if n == 0 { break }
-            got += n
+    if move std.mem.take(mut e.leaving) is .Some(old) {
+        let n = std.num.min(frames, old.fader.left())
+        while e.other.len() < n * channels { e.other.push(0.0) }
+        let got: u64 = 0
+        while got < n {
+            let some = old.decoder.read(mut e.other.items.slice_mut(got * channels, n * channels))
+            if some == 0 { break }
+            got += some
         }
+        for i in 0..got * channels { e.other[i] *= old.gain }
+        old.fader.apply(mut e.other, got, channels)
+        for i in 0..got * channels { e.samples[i] += e.other[i] }
+        if got < n || !old.fader.is_moving() { old.decoder.close() } else { e.leaving = .Some(move old) }
     }
-    let done = e.fade - e.fade_left
-    for f in 0..frames {
-        let p = (done + f).to_f64() / e.fade.to_f64()
-        let up = e.effects.curve.shape(p).to_f32()
-        let down = e.effects.curve.shape(1.0 - p).to_f32() * gain
-        for c in 0..channels {
-            let at = f * channels + c
-            e.samples[at] = e.samples[at] * up + if f < got { e.other[at] * down } else { 0.0 }
-        }
-    }
-    e.fade_left -= std.num.min(frames, e.fade_left)
-    if e.fade_left == 0 { drop_leaving(mut e) }
 }
 
-/// Starts blending into the next track when it's time for that.
-priv fn blend_next(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
-    if e.effects.blend_ms == 0 || !(e.leaving is .None) { return }
-    let blends = if e.next is .Some(p) { p.blend } else { false }
-    if !blends { return }
-    let soon = if e.current is .Some(p) { if frames_left(p, e.frame) is .Some(n) { n <= e.effects.blend_ms * p.decoder.rate / 1000 } else { false } } else { false }
-    if !soon { return }
-    if move std.mem.take(mut e.next) is .Some(p) { e.next = blend_into(mut e, move p, e.effects.blend_ms, st) }
+/// Starts fading out or blending into the next track when it's time for that. Gives how many frames may be read before
+/// it's time for something again.
+priv fn begin_fades(mut e: Engine, st: Status) -> u64 needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
+    let far = std.u64.MAX
+    let Some(p) = e.current else { return far }
+    let Some(left) = frames_left(p, e.frame) else { return far }
+    let rate = p.decoder.rate
+    if e.effects.blend.is_on() {
+        let fade = e.effects.blend
+        let ready = if e.next is .Some(n) { n.blend && fits(e, n) && !(frames_left(n, n.first) is .None) } else { false }
+        if !ready || !(e.leaving is .None) { return far }
+        let out = frames_in(fade.out_ms, rate)
+        let both = std.num.min(out, frames_in(fade.in_ms, rate))
+        if both > 0 && left <= both {
+            if move std.mem.take(mut e.next) is .Some(n) { e.next = blend_into(mut e, move n, fade, st) }
+            return far
+        }
+        if left > out { return left - out }
+        // The part of fading out that's longer than fading in comes before the next track.
+        if out > both {
+            if move std.mem.take(mut e.current) is .Some(own) {
+                if own.fader.to != 0.0 { own.fader.start(0.0, left, .Linear) }
+                e.current = .Some(move own)
+            }
+        }
+        return if both > 0 { left - both } else { far }
+    }
+    let out = frames_in(e.effects.between.out_ms, rate)
+    if out == 0 || (e.next is .None && e.coming is .None) || e.fader.to == 0.0 { return far }
+    if left > out { return left - out }
+    e.fader.start(0.0, left, e.effects.between.curve)
+    far
 }
 
 priv fn pause(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     if e.current is .None || e.paused { return }
     if is_live(e) {
         if e.output is .Some(o) { o.flush() }
-        clear_equaliser(mut e)
+        clear_chain(mut e)
         e.paused = true
         st.state.store(PAUSED, .Release)
         return
     }
-    if e.effects.ease_ms > 0 {
-        fall(mut e, rate_of(e), .Pause)
+    if e.effects.pause.out_ms > 0 || is_falling(e) {
+        fall(mut e, e.effects.pause, rate_of(e), .Pause)
         st.state.store(PAUSED, .Release)
         return
     }
@@ -609,10 +612,10 @@ priv fn rate_of(e: Engine) -> u64 { if e.current is .Some(p) { p.decoder.rate } 
 
 /// Does what the sound faded away for.
 priv fn faded_out(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
-    empty_equaliser(mut e, st)
+    empty_chain(mut e, st)
     if e.output is .Some(o) { o.drain() }
-    e.ease = 0
-    if e.settle == .Stop {
+    let settle = std.mem.take(mut e.settle)
+    if settle == .Some(.Stop) {
         stop(mut e, st)
         return
     }
@@ -630,7 +633,7 @@ priv fn reconnect(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, 
         let serial = p.serial
         let gain = p.gain
         p.decoder.close()
-        if move open(address, Part {}, serial, gain, e.songs, st) is .Some(again) { start(mut e, move again, st) } else { stop(mut e, st) }
+        if move open(address, Part {}, serial, gain, e.songs, st) is .Some(again) { start(mut e, move again, false, st) } else { stop(mut e, st) }
     }
 }
 
@@ -642,7 +645,7 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     old.flush()
     close_output(mut e)
     move_to(mut e, heard, st)
-    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device, e.effects.ready_ms)
+    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device, e.bits, e.effects.ready_ms)
     if e.output is .None { stop(mut e, st) }
     tell_output(e, st)
 }
@@ -652,16 +655,17 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
     match command {
         .Load { path, part, serial, gain, blend } => {
             drop_next(mut e)
-            let from_nothing = e.current is .None
-            e.ease = 0
+            // One that's about to stop doesn't play any more, as far as anybody knows.
+            let from_nothing = e.current is .None || e.settle == .Some(.Stop)
             drop_tail(mut e)
-            if blend && e.effects.change_ms > 0 && !(e.current is .None) && !e.paused {
+            if blend && e.effects.change.is_on() && !from_nothing && !e.paused {
                 if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
-                    if move blend_into(mut e, move p, e.effects.change_ms, st) is .Some(back) {
+                    if move blend_into(mut e, move p, e.effects.change, st) is .Some(back) {
                         if e.output is .Some(o) { o.flush() }
-                        clear_equaliser(mut e)
+                        clear_chain(mut e)
                         drop_leaving(mut e)
-                        start(mut e, move back, st)
+                        e.settle = .None
+                        start(mut e, move back, false, st)
                     }
                     st.state.store(PLAYING, .Release)
                 } else { stop(mut e, st) }
@@ -669,12 +673,13 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             }
             drop_leaving(mut e)
             if e.output is .Some(o) { o.flush() }
-            clear_equaliser(mut e)
+            clear_chain(mut e)
             if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
                 e.paused = false
+                e.settle = .None
                 st.state.store(PLAYING, .Release)
-                start(mut e, move p, st)
-                if from_nothing && e.effects.ease_ms > 0 { rise(mut e, rate_of(e)) }
+                start(mut e, move p, false, st)
+                if from_nothing { rise(mut e, e.effects.stop, rate_of(e)) }
             } else {
                 stop(mut e, st)
             }
@@ -707,15 +712,12 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         }
         .SetEqualiser { curve } => {
             e.curve = curve.clone()
-            if curve.is_flat() {
-                empty_equaliser(mut e, st)
-            } else if move std.mem.take(mut e.equaliser) is .Some(q) {
-                q.set(curve)
-                e.equaliser = .Some(move q)
+            if move std.mem.take(mut e.chain) is .Some(c) {
+                c.set_curve(curve)
+                e.chain = .Some(move c)
             }
         }
         .SetEffects { effects } => {
-            if e.effects.skip_silence && !effects.skip_silence { empty_silence(mut e, st) }
             let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e)) || e.effects.ready_ms != effects.ready_ms
             e.effects = effects
             if other { reopen(mut e, st) }
@@ -738,9 +740,10 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
                 e.current = .Some(move p)
             }
         }
-        .SetDevice { name } => {
-            if name == e.device { return true }
+        .SetDevice { name, bits } => {
+            if name == e.device && bits == e.bits { return true }
             e.device = name.clone()
+            e.bits = bits
             reopen(mut e, st)
         }
         .Repeat { serial, from_ms, to_ms } => {
@@ -755,7 +758,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         .Resume => {
             if e.current is .Some(_) {
                 let again = e.paused && is_live(e)
-                if (e.paused || e.falling) && !again && e.effects.ease_ms > 0 { rise(mut e, rate_of(e)) }
+                if (e.paused || is_falling(e)) && !again { rise(mut e, if e.settle == .Some(.Stop) { e.effects.stop } else { e.effects.pause }, rate_of(e)) }
                 e.paused = false
                 st.state.store(PLAYING, .Release)
                 if again { reconnect(mut e, st) }
@@ -766,9 +769,9 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             glide_to(mut e, frame, st)
         }
         .Stop => {
-            if e.effects.ease_ms > 0 && !e.paused && !is_live(e) && !(e.current is .None) {
+            if e.effects.stop.out_ms > 0 && !e.paused && !is_live(e) && !(e.current is .None) {
                 drop_next(mut e)
-                fall(mut e, rate_of(e), .Stop)
+                fall(mut e, e.effects.stop, rate_of(e), .Stop)
                 st.position_ms.store(0, .Release)
                 st.state.store(STOPPED, .Release)
             } else {
@@ -786,12 +789,12 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
 priv fn finish(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     unpack_next(mut e, true, st)
     if move std.mem.take(mut e.next) is .Some(next) {
-        start(mut e, move next, st)
+        start(mut e, move next, true, st)
         return
     }
     let serial = if e.current is .Some(p) { p.serial } else { 0 }
-    let stopping = e.ease > 0 && e.falling && e.settle == .Stop
-    empty_equaliser(mut e, st)
+    let stopping = e.settle == .Some(.Stop)
+    empty_chain(mut e, st)
     if e.output is .Some(o) { o.drain() }
     drop_leaving(mut e)
     stop(mut e, st)
@@ -816,14 +819,14 @@ priv fn repeat_section(mut e: Engine) needs { Ffmpeg, Songs, std.Unsafe } {
 
 /// Decodes a little and hands it to the sound server, which waits while its queue is full.
 priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
-    if e.ease > 0 && e.falling && e.ease_at == 0 {
+    if is_falling(e) && !e.fader.is_moving() {
         faded_out(mut e, st)
         return
     }
     let section = section_end(e)
-    if (e.ease == 0 || !e.falling) && section is .None { blend_next(mut e, st) }
+    let most = if !is_falling(e) && section is .None { begin_fades(mut e, st) } else { std.u64.MAX }
     let Some(o) = e.output else { return }
-    let size = e.samples.len()
+    let size = std.num.min(e.samples.len() / o.channels, most) * o.channels
     let frames: u64 = 0
     let rate: u64 = 1
     let serial: u64 = 0
@@ -843,24 +846,17 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs,
         if !is_interrupted(st) { finish(mut e, st) }
         return
     }
+    if move std.mem.take(mut e.current) is .Some(p) {
+        p.fader.apply(mut e.samples, frames, o.channels)
+        e.current = .Some(move p)
+    }
     if own_gain != 1.0 { for i in 0..frames * o.channels { e.samples[i] = e.samples[i] * own_gain } }
     mix_leaving(mut e, frames, o.channels)
     mix_tail(mut e, frames, o.channels)
     // Softer ones after the last that's heard are decoded again when it goes on.
-    frames = apply_ease(mut e, frames, o.channels)
-    let count = frames * o.channels
-    let written = if e.effects.skip_silence {
-        let some: Vec<f32> = []
-        let effects = e.effects
-        e.silence.process(effects, o.rate, o.channels, e.samples, frames, mut some)
-        let left = some.len()
-        left == 0 || shape(mut e, o, mut some, left, st)
-    } else {
-        let samples = std.mem.take(mut e.samples)
-        let taken = shape(mut e, o, mut samples, count, st)
-        e.samples = move samples
-        taken
-    }
+    frames = apply_fader(mut e, frames, o.channels)
+    let samples: Vec<f32> = [e.samples[i] for i in 0..frames * o.channels]
+    let written = shape(mut e, o.channels, move samples, st)
     if !written {
         // The server went away.
         stop(mut e, st)
@@ -873,7 +869,7 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs,
         repeat_section(mut e)
         return
     }
-    let stopping = e.ease > 0 && e.falling && e.settle == .Stop
+    let stopping = e.settle == .Some(.Stop)
     if queued + first <= e.frame && !stopping { st.position_ms.store((e.frame - queued - first) * 1000 / rate, .Release) }
 }
 

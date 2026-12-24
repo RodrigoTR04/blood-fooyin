@@ -11,6 +11,7 @@ pub shareable extern service Pulse {
     /// The same for the usual device, where `device` is a null pointer.
     fn open_usual(server: u64, name: std.ffi.CStr, direction: i32, device: u64, stream: std.ffi.CStr, spec: PaSpec, map: u64, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
     fn write(stream: u64, @ptr data: [f32], bytes: u64, error: u64) -> i32 = "pa_simple_write";
+    fn write_bytes(stream: u64, @ptr data: [u8], bytes: u64, error: u64) -> i32 = "pa_simple_write";
     fn latency(stream: u64, error: u64) -> u64 = "pa_simple_get_latency";
     fn flush(stream: u64, error: u64) -> i32 = "pa_simple_flush";
     fn drain(stream: u64, error: u64) -> i32 = "pa_simple_drain";
@@ -18,10 +19,63 @@ pub shareable extern service Pulse {
 }
 
 priv const PLAYBACK: i32 = 1
-priv const FLOAT32LE: i32 = 5
-/// How many bits that is for each sample.
-pub const OUTPUT_BITS: u64 = 32
 priv const DEFAULT: u32 = 0xffff_ffff
+
+/// What samples are sent to the sound server as. 16 bits can have a little noise added, which hides what they can't hold.
+@derive(Copy, Eq)
+pub enum Bits { Float, S16, Dithered, S24, S32 }
+
+pub fn all_bits() -> Vec<(str, Bits)> { [("float", .Float), ("16", .S16), ("16-dithered", .Dithered), ("24", .S24), ("32", .S32)] }
+
+/// PulseAudio's number for it, and how many bytes a sample takes.
+priv fn Bits.kind(b: Bits) -> (i32, u64) {
+    match b {
+        .Float => (5, 4)
+        .S16 | .Dithered => (3, 2)
+        // These are in the lower three of four bytes.
+        .S24 => (11, 4)
+        .S32 => (7, 4)
+    }
+}
+
+/// How many bits a sample has.
+pub fn Bits.count(b: Bits) -> u64 { match b { .S16 | .Dithered => 16, .S24 => 24, _ => 32 } }
+
+/// A sample as a whole number, where `scale` is as loud as it gets.
+priv fn whole(x: f32, scale: f64) -> i64 {
+    // Something that isn't a number is best not heard.
+    if x != x { return 0 }
+    let y = std.num.clamp(x.to_f64() * scale, -scale, scale)
+    let low = std.f64.floor(y)
+    let rest = y - low
+    let n = low.to_i64()
+    // A half goes to the even one.
+    if rest > 0.5 || (rest == 0.5 && n % 2 != 0) { n += 1 }
+    std.num.min(n, scale.to_i64() - 1)
+}
+
+/// Some noise from -0.5 to 0.5. `state` is anything but 0.
+priv fn noise(mut state: u64) -> f32 {
+    state = state ^ (state << 13)
+    state = state ^ (state >> 7)
+    state = state ^ (state << 17)
+    ((state >> 11).to_f64() / 9_007_199_254_740_992.0 - 0.5).to_f32()
+}
+
+/// Adds samples to `out` the way the sound server gets them. Not for floats, which it gets as they are.
+pub fn Bits.pack(b: Bits, samples: [f32], mut state: u64, mut out: Vec<u8>) {
+    let scale = match b {
+        .S16 | .Dithered => 32_768.0
+        .S24 => 8_388_608.0
+        _ => 2_147_483_648.0
+    }
+    let size = b.kind().1.to_u32()
+    for x in samples {
+        let y = if b == .Dithered { x + (noise(mut state) + noise(mut state)) / 32_768.0 } else { x }
+        let n = (whole(y, scale) + 0x1_0000_0000).to_u64()
+        for i in 0..size { out.push((n >> (i * 8) & 0xff).to_u8()) }
+    }
+}
 
 /// An open connection to the sound server. Whoever opened it calls `close`, once.
 @derive(Copy)
@@ -29,13 +83,15 @@ pub struct Output {
     priv stream: u64
     pub rate: u64
     pub channels: u64
+    priv bits: Bits
 }
 
 /// Opens the device with that name, or the usual one if it's empty or isn't there. It keeps `ready_ms` of sound queued.
-pub fn Output.open(rate: u64, channels: u64, device: str, ready_ms: u64) -> Option<Output> needs { Pulse } {
+pub fn Output.open(rate: u64, channels: u64, device: str, bits: Bits, ready_ms: u64) -> Option<Output> needs { Pulse } {
     if channels > 32 { return .None }
-    let spec = PaSpec { format: FLOAT32LE, rate: rate.to_u32(), channels: channels.to_u8() }
-    let target = (rate * channels * 4 * ready_ms / 1000).to_u32()
+    let kind = bits.kind()
+    let spec = PaSpec { format: kind.0, rate: rate.to_u32(), channels: channels.to_u8() }
+    let target = (rate * channels * kind.1 * ready_ms / 1000).to_u32()
     let buffer = PaBuffer { max: DEFAULT, target, prebuf: DEFAULT, min_request: DEFAULT, fragment: DEFAULT }
     let stream: u64 = 0
     if !device.is_empty() {
@@ -45,12 +101,15 @@ pub fn Output.open(rate: u64, channels: u64, device: str, ready_ms: u64) -> Opti
     }
     if stream == 0 { stream = Pulse.open_usual(0, c"fooyin", PLAYBACK, 0, c"Music", spec, 0, buffer, 0) }
     if stream == 0 { return .None }
-    .Some(Output { stream, rate, channels })
+    .Some(Output { stream, rate, channels, bits })
 }
 
-/// Queues samples, waiting for room. Returns whether the server took them.
-pub fn Output.write(o: Output, samples: [f32]) -> bool needs { Pulse } {
-    Pulse.write(o.stream, samples, samples.len() * 4, 0) >= 0
+/// Queues samples, waiting for room. Returns whether the server took them. `state` is for noise, and anything but 0.
+pub fn Output.write(o: Output, samples: [f32], mut state: u64) -> bool needs { Pulse } {
+    if o.bits == .Float { return Pulse.write(o.stream, samples, samples.len() * 4, 0) >= 0 }
+    let bytes: Vec<u8> = []
+    o.bits.pack(samples, mut state, mut bytes)
+    Pulse.write_bytes(o.stream, bytes.view_of(), bytes.len(), 0) >= 0
 }
 
 /// Frames that are queued but haven't been heard yet.
