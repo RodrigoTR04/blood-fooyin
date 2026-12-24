@@ -35,6 +35,8 @@ pub struct Editor {
     /// How file names are read.
     pub pattern: str = "%track% - %title%"
     pub lookup: Lookup = Lookup {}
+    /// Names from the library for the field that was typed in last.
+    pub offered: Offered = Offered {}
 }
 
 /// Gives a field another value for each track.
@@ -303,6 +305,12 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
                 v.field("value", look.say(hint), f.text, field) { move text => Msg.EditField { at: i, text } }
                 button(mut v, look, "capitals", look.say("Aa"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Capitalise(i))
                 button(mut v, look, "undo", look.say("Undo"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .UndoField(i))
+            }
+            if e.offered.at == i && !e.offered.names.is_empty() {
+                v.row("offered", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+                    v.spacer("under", .Fixed { pt: 138.0 }, .Fixed { pt: 1.0 })
+                    for n in 0..e.offered.names.len() { button(mut v, look, "offer-$n", e.offered.names[n], small, .TakeName(n)) }
+                }
             }
         }
         v.row("add", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>

@@ -85,6 +85,8 @@ pub enum Msg {
     EditTags
     EditField { at: u64, text: str }
     UndoField(u64)
+    /// Takes one of the names that are offered below a field.
+    TakeName(u64)
     /// The tools of the tag editor.
     EditorPattern(str)
     FillTags
@@ -1604,7 +1606,12 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 e.fields[at].own = []
                 p.editor = .Some(move e)
             }
+            p.offer_names(at)
         }
+        .TakeName(n) => { if move std.mem.take(mut p.editor) is .Some(e) {
+            e.take_name(n)
+            p.editor = .Some(move e)
+        } }
         .UndoField(at) => {
             if move std.mem.take(mut p.editor) is .Some(e) {
                 e.fields[at].text = e.fields[at].start.clone()
