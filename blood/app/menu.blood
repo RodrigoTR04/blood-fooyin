@@ -33,6 +33,13 @@ pub enum MenuAbout {
     Picture
     /// A row of the folders that are looked around in.
     Placed { at: u64 }
+    /// A place on the seek bar, the devices, the ways of ReplayGain, and presets for the sound.
+    SeekAt { thousandth: u64 }
+    Outputs
+    GainModes
+    Repeats
+    Shuffles
+    Chains
     /// A group of playlists, by its place among them.
     Group { at: u64 }
     /// A menu of the bar over the window.
@@ -382,6 +389,28 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .FilterHeading { filter } => filter_heading_items(p, filter)
                 .Queued { item } => queued_items(p, item)
                 .Picture => picture_items(p)
+                .SeekAt { thousandth } => seek_items(p, thousandth)
+                .Outputs => output_items(p)
+                .Repeats => {
+                    let m = p.mode
+                    let all: Vec<MenuItem> = [worded(p, "Default", .Order(.InOrder)), worded(p, "Repeat playlist", .Order(.RepeatList)), worded(p, "Repeat album", .Order(.RepeatAlbum)), worded(p, "Repeat track", .Order(.RepeatTrack))]
+                    all[0].on = repeat_name(m) == "off"
+                    all[1].on = m.repeat_playlist
+                    all[2].on = m.repeat_album
+                    all[3].on = m.repeat_track
+                    all
+                }
+                .Shuffles => {
+                    let m = p.mode
+                    let all: Vec<MenuItem> = [worded(p, "Shuffle off", .Order(.InOrder)), worded(p, "Shuffle tracks", .Order(.ShuffleTracks)), worded(p, "Shuffle albums", .Order(.ShuffleAlbums)), worded(p, "Random", .Order(.Random))]
+                    all[0].on = shuffle_name(m) == "off"
+                    all[1].on = m.shuffle_tracks
+                    all[2].on = m.shuffle_albums
+                    all[3].on = m.random
+                    all
+                }
+                .GainModes => gain_items(p)
+                .Chains => chain_items(p)
                 .Placed { at } => {
                     let rows = p.place_rows()
                     if at < rows.len() { if !p.places_page.chosen.contains(rows[at].path) { p.update(.Places(.Pick { at, toggle: false }), mut out, mut jobs) } }

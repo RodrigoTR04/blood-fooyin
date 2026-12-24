@@ -88,6 +88,23 @@ priv fn face_button(p: Player, mut v: ui.View<Msg>, key: str, icon: Icon, label:
 pub fn draw_playing_buttons(p: Player, mut v: ui.View<Msg>) {
     let small = ui.kit.ButtonStyle { size: .Sm }
     let plays = p.state == fyaudio.PLAYING
+    let main = ui.kit.ButtonStyle { kind: .Primary, size: .Sm }
+    if p.options.changed.is_empty() && !p.is_free() {
+        draw_usual_buttons(p, mut v)
+        return
+    }
+    if p.flag("PlayerControls/ShowStop") { face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", small, .Stop) }
+    if p.flag("PlayerControls/ShowPrevious") { face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", small, .Previous) }
+    if p.flag("PlayerControls/ShowPause") { face_button(p, mut v, "pause", .Pause, p.look.say("Pause"), "", ui.kit.ButtonStyle { size: .Sm, disabled: !plays }, .TogglePlay) }
+    if p.flag("PlayerControls/ShowPlay") { face_button(p, mut v, "only-play", .Play, p.look.say("Play"), "", ui.kit.ButtonStyle { size: .Sm, disabled: plays }, .TogglePlay) }
+    if p.flag("PlayerControls/ShowPlayPause") { face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", main, .TogglePlay) }
+    if p.flag("PlayerControls/ShowNext") { face_button(p, mut v, "next", .Next, p.look.say("Next"), "", small, .Next) }
+    if p.flag("PlayerControls/ShowRandomTrack") { button(mut v, p.look, "any", p.look.say("Random Track"), small, if message_of("any-track") is .Some(m) { m.clone() } else { .Next }) }
+}
+
+priv fn draw_usual_buttons(p: Player, mut v: ui.View<Msg>) {
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let plays = p.state == fyaudio.PLAYING
     face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", small, .Previous)
     face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
     face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", small, .Stop)
@@ -102,5 +119,7 @@ pub fn draw_order_buttons(p: Player, mut v: ui.View<Msg>) {
     let shuffles = shuffle_name(p.mode) != "off"
     let icons = p.wanted_look.face == 1
     face_button(p, mut v, "repeat", .Repeat, p.look.fill("Repeat: %1", [repeat.clone()]), if repeats { repeat } else { "" }, ui.kit.ButtonStyle { kind: if icons && repeats { .Primary } else { .Secondary }, size: .Sm }, .CycleRepeat)
+    opens_menu(mut v, .Repeats)
     face_button(p, mut v, "shuffle", .Shuffle, p.look.fill("Shuffle: %1", [shuffle.clone()]), if shuffles { shuffle } else { "" }, ui.kit.ButtonStyle { kind: if icons && shuffles { .Primary } else { .Secondary }, size: .Sm }, .CycleShuffle)
+    opens_menu(mut v, .Shuffles)
 }

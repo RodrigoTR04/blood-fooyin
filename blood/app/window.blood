@@ -87,18 +87,24 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.space()
         if p.habits.fixed_volume { return }
         v.text("volume-label", p.look.say("Volume"), v.style(ui.Style { color: .Some(p.look.colours.muted) }))
-        v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) } }
+        v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: 120.0, step: p.size("Controls/VolumeControlStepSmall") / 100.0 }) { x => Msg.Volume(x) } }
         wheel_does(mut v, "louder", "quieter")
     }
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
     v.row("seek", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
         let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
-        v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
-        let spec = ui.kit.SliderSpec { width: seek_width(width), step: 0.05, disabled: p.playing is .None }
-        v.row("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v => if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } } }
-    wheel_does(mut v, "forward", "back")
-        v.text_box("duration", if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
+        if p.flag("SeekBar/ShowLabels") { v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time) }
+        let labels = p.flag("SeekBar/ShowLabels")
+        let spec = ui.kit.SliderSpec { width: if labels { seek_width(width) } else { width }, step: 0.05, disabled: p.playing is .None }
+        v.stack("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+            if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
+            draw_seek_marks(p, mut v, spec.width, if p.wave.on { WAVE_HEIGHT } else { SLIDER_HEIGHT })
+        }
+        section_input(mut v)
+        wheel_does(mut v, "forward", "back")
+        if !labels { return }
+        v.text_box("duration", if duration == 0 && p.is_live() { p.look.say("Live") } else if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
         v.on_click(.WaveStyle(.Remaining))
     }
 }

@@ -1,0 +1,234 @@
+/// The settings of the controls for playing, and numbers about how that goes.
+namespace fooyin
+
+priv const TURNED: str = "word 0:Automatic|1:Horizontal|2:Vertical"
+
+priv fn play_option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
+    match group.clone() {
+        "PlayerControls" => [
+            ("PlayerControls/ShowPrevious", "ShowPrevious", "flag", "true", "Show Previous", "")
+            ("PlayerControls/ShowPlay", "ShowPlay", "flag", "false", "Show Play", "")
+            ("PlayerControls/ShowPause", "ShowPause", "flag", "false", "Show Pause", "")
+            ("PlayerControls/ShowPlayPause", "ShowPlayPause", "flag", "true", "Show Play/Pause", "")
+            ("PlayerControls/ShowStop", "ShowStop", "flag", "true", "Show Stop", "")
+            ("PlayerControls/ShowNext", "ShowNext", "flag", "true", "Show Next", "")
+            ("PlayerControls/ShowRandomTrack", "ShowRandomTrack", "flag", "false", "Show Random Track", "")
+            ("PlayerControls/Orientation", "Orientation", TURNED, "0", "Orientation", "")
+        ]
+        "PlaylistControls" => [("PlaylistControls/Orientation", "Orientation", TURNED, "0", "Orientation", "")]
+        "RatingControl" => [("RatingControl/Orientation", "Orientation", TURNED, "0", "Orientation", "")]
+        "SeekBar" => [
+            ("SeekBar/ShowLabels", "ShowLabels", "flag", "true", "Show labels", "")
+            ("SeekBar/ShowPlayedThreshold", "ShowPlayedThreshold", "flag", "false", "Show played threshold", "A mark where the track counts as played")
+            ("SeekBar/Orientation", "Orientation", TURNED, "0", "Orientation", "")
+            ("Interface/ABRepeat", "", "title", "", "A–B repeat settings for all seekbars", "")
+            ("Interface/ABRepeatMarkerWidth", "", "number 1 10 1 px", "2", "Line width", "")
+            ("Interface/ABRepeatMarkerColourA", "", "colour", "", "A colour", "Override the default colour for the A marker")
+            ("Interface/ABRepeatMarkerColourB", "", "colour", "", "B colour", "Override the default colour for the B marker")
+            ("Playback/ABRepeatSeekOnAChange", "", "flag", "true", "Seek to A after adjusting the A marker", "Middle-click sets A there, and B with Shift. Dragging a marker moves it.")
+        ]
+        "VolumeControls" => [
+            ("VolumeControls/Mode", "Mode", "word 1:Icon|2:Slider|3:Both|7:Both, with a tooltip", "2", "Shows", "")
+            ("VolumeControls/Orientation", "Orientation", TURNED, "0", "Orientation", "")
+        ]
+        "OutputSelector" => [("OutputSelector/ShowLabel", "ShowLabel", "flag", "true", "Show label", "")]
+        "ReplayGainMode" => [("ReplayGainMode/ShowLabel", "ShowLabel", "flag", "true", "Show label", "")]
+        "Steps" => [
+            ("Interface/SeekIncrement", "", "number 100 600000 500 ms", "4000", "Seek step (small)", "")
+            ("Interface/SeekIncrementLarge", "", "number 100 3600000 1000 ms", "30000", "Seek step (large)", "")
+            ("Controls/VolumeStep", "", "number 1 50 1 %", "5", "Volume step", "For the keys and the mouse wheel")
+            ("Controls/VolumeControlStepSmall", "", "number 1 50 1 %", "5", "Volume control step (small)", "For the arrow keys on the slider")
+            ("Controls/VolumeControlStepLarge", "", "number 1 50 1 %", "50", "Volume control step (large)", "")
+            ("Playback/PlayedThreshold", "", "number 0 100 1 %", "50", "A track counts as played after", "")
+            ("Playback/PlayedThresholdTime", "", "number 1 3600 5 s", "240", "Or, if that comes first, after", "")
+        ]
+        "QueueHistory" => [
+            ("Playback/LimitHistory", "", "flag", "false", "Limit recent track history", "Automatically remove played tracks beyond the history limit")
+            ("Playback/PlaybackQueueHistoryLimit", "", "number 0 10000 5", "5", "History limit", "Number of played tracks to retain before the current track")
+        ]
+        _ => []
+    }
+}
+
+/// Uses the numbers that were changed here in place of those that older sessions have.
+fn Player.use_steps(mut p: Player) {
+    let c = p.options.changed.clone()
+    if c.contains("Interface/SeekIncrement") { p.habits.step_ms = p.num("Interface/SeekIncrement").to_u64() }
+    if c.contains("Interface/SeekIncrementLarge") { p.habits.far_step_ms = p.num("Interface/SeekIncrementLarge").to_u64() }
+    if c.contains("Controls/VolumeStep") { p.habits.loudness = p.num("Controls/VolumeStep").to_u64() }
+    if c.contains("Playback/PlayedThreshold") { p.habits.percent = p.num("Playback/PlayedThreshold").to_u64() }
+    if c.contains("Playback/PlayedThresholdTime") { p.habits.longest = p.num("Playback/PlayedThresholdTime").to_u64() }
+    if c.contains("Playback/LimitHistory") { p.habits.played = if p.flag("Playback/LimitHistory") { p.num("Playback/PlaybackQueueHistoryLimit").to_u64() } else { ALL_PLAYED } }
+}
+
+/// Takes what an older session says about those over.
+fn Player.take_steps(mut p: Player) {
+    let h = p.habits
+    let usual = Habits {}
+    if h.step != usual.step { p.set_option("Interface/SeekIncrement", "${h.step * 1000}") }
+    if h.far_step != usual.far_step { p.set_option("Interface/SeekIncrementLarge", "${h.far_step * 1000}") }
+    if h.loudness != usual.loudness { p.set_option("Controls/VolumeStep", "${h.loudness}") }
+    if h.percent != usual.percent { p.set_option("Playback/PlayedThreshold", "${h.percent}") }
+    if h.longest != usual.longest { p.set_option("Playback/PlayedThresholdTime", "${h.longest}") }
+    if h.played != usual.played {
+        p.set_option("Playback/LimitHistory", "true")
+        p.set_option("Playback/PlaybackQueueHistoryLimit", "${h.played}")
+    }
+}
+
+/// Whether a part's controls are below each other: if that's wanted, or if there's more room that way.
+fn Player.stands(p: Player, at: Option<u64>, key: str, width: f32, height: f32) -> bool {
+    match reading(at).text(p, "$key/Orientation") { "1" => false, "2" => true, _ => height > width * 1.5 }
+}
+
+/// Where in a track it counts as played, from 0 to 1.
+fn Player.played_from(p: Player) -> Option<f32> {
+    let all = p.duration_ms()
+    if all == 0 || !p.flag("SeekBar/ShowPlayedThreshold") { return .None }
+    let ms = std.num.min(all * p.habits.percent / 100, p.habits.longest * 1000)
+    .Some(ms.to_f32() / all.to_f32())
+}
+
+/// Sets one end of the section that's repeated where the bar was pressed, from 0 to 1.
+fn Player.section_at(mut p: Player, end: bool, part: f32, mut out: Vec<fyaudio.Command>) {
+    let .Some(play) = p.playing else { return }
+    let all = p.duration_ms()
+    if all == 0 { return }
+    let serial = play.serial
+    let at = (std.num.clamp(part, 0.0, 1.0).to_f64() * all.to_f64()).to_u64()
+    let now = p.section_now()
+    let start: Option<u64> = if now is .Some(s) { s.start } else { .None }
+    let stop: Option<u64> = if now is .Some(s) { s.end } else { .None }
+    if end {
+        // One that would be too short, or the wrong way round, goes from the start.
+        let from = start ?? 0
+        if at < from + LEAST_SECTION { from = 0 }
+        if at < from + LEAST_SECTION { return }
+        p.section = Section { serial, start: .Some(from), end: .Some(at) }
+        out.push(.Repeat { serial, from_ms: from, to_ms: at })
+        return
+    }
+    if stop is .Some(e) { if e < at + LEAST_SECTION { stop = .None } }
+    p.section = Section { serial, start: .Some(at), end: stop }
+    out.push(if stop is .Some(e) { .Repeat { serial, from_ms: at, to_ms: e } } else { .Repeat { serial: 0, from_ms: 0, to_ms: 0 } })
+    if p.flag("Playback/ABRepeatSeekOnAChange") {
+        p.seeking = .Some(at)
+        p.position_ms = at
+    }
+}
+
+/// The marks over the seek bar: the ends of the section, and where the track counts as played.
+fn draw_seek_marks(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let t = p.look.colours.clone()
+    let wide = p.size("Interface/ABRepeatMarkerWidth")
+    let all = std.num.max(p.duration_ms(), 1).to_f32()
+    let marks: Vec<(str, f32, ui.Color, f32)> = []
+    if p.played_from() is .Some(x) { marks.push(("played", x, t.muted, 1.0)) }
+    if p.section_now() is .Some(s) {
+        if s.start is .Some(a) { marks.push(("a", a.to_f32() / all, p.tint("Interface/ABRepeatMarkerColourA") ?? t.text, wide)) }
+        if s.end is .Some(b) { marks.push(("b", b.to_f32() / all, p.tint("Interface/ABRepeatMarkerColourB") ?? t.text, wide)) }
+    }
+    for m in marks {
+        v.row("mark-${m.0}", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+            v.spacer("before", .Fixed { pt: std.num.clamp(width * m.1 - m.3 / 2.0, 0.0, width) }, .Fixed { pt: 1.0 })
+            v.rect("line", ui.Box { w: .Fixed { pt: m.3 }, h: .Fill, style: v.style(ui.Style { bg: .Some(m.2) }) })
+        }
+    }
+}
+
+/// Has the middle button set the ends of a section on a seek bar, and dragging one of its marks with it move that.
+fn section_input(mut v: ui.View<Msg>) {
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, .. } if button is .Middle && e.rect.w > 0.0 => ui.Reply.Send(Msg.SectionAt { end: e.mods.shift, part: e.x / e.rect.w })
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .SeekAt { thousandth: (std.num.clamp(e.x / std.num.max(e.rect.w, 1.0), 0.0, 1.0) * 1000.0).to_u64() }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn seek_items(p: Player, thousandth: u64) -> Vec<MenuItem> {
+    let at = thousandth.to_f32() / 1000.0
+    let whole = Option<u64>.None
+    let group = if p.wave.on { "WaveBar" } else { "SeekBar" }
+    let remaining = worded(p, "Show remaining time", .WaveStyle(.Remaining))
+    remaining.on = p.wave.remaining
+    let wave = worded(p, "Show the sound in the seek bar", .Setting(.Wave))
+    wave.on = p.wave.on
+    let off = p.playing is .None || p.duration_ms() == 0
+    let a = worded(p, "Set A here", .SectionAt { end: false, part: at })
+    let b = worded(p, "Set B here", .SectionAt { end: true, part: at })
+    let clear = worded(p, "Clear A–B repeat", .Section(.Off))
+    a.off = off
+    b.off = off
+    clear.off = p.section_now() is .None
+    a.keys = p.look.say("Middle-click")
+    b.keys = p.look.say("Shift+Middle-click")
+    let _ = whole
+    [a, b, clear, line(), remaining, wave, line(), worded(p, "Settings…", .Option(.Open { group, at: if p.is_free() { if p.shown_part("SeekBar") is .Some(x) { .Some(x.0) } else { .None } } else { .None } }))]
+}
+
+/// The devices to play through, and how loudness is made even, to choose from directly.
+priv fn output_items(p: Player) -> Vec<MenuItem> {
+    let usual = worded(p, "The usual device", .Equaliser(.Device(p.devices.len())))
+    usual.on = p.sound.device.is_empty()
+    let out: Vec<MenuItem> = [usual]
+    for i in p.offered_devices() {
+        let m = entry(p.devices[i].title, .Equaliser(.Device(i)))
+        m.on = p.devices[i].name == p.sound.device
+        out.push(m)
+    }
+    out.push(line())
+    out.push(worded(p, "Configure listed devices…", .Equaliser(.Open)))
+    out
+}
+
+/// What the ReplayGain button says it does now.
+fn Player.gain_name(p: Player) -> str { if !p.gain.apply { "Disabled" } else { match p.gain.kind { .Track => "Prefer track gain", .Album => "Prefer album gain", .PlayOrder => "By playback order" } } }
+
+priv fn gain_items(p: Player) -> Vec<MenuItem> {
+    let off = worded(p, "Disabled", .GainMode(0))
+    let track = worded(p, "Prefer track gain", .GainMode(1))
+    let album = worded(p, "Prefer album gain", .GainMode(2))
+    let order = worded(p, "By playback order", .GainMode(3))
+    let now = p.gain_name()
+    let all: Vec<MenuItem> = [off, track, album, order]
+    for m in mut all { m.on = m.id == now }
+    all.push(line())
+    all.push(worded(p, "Configure ReplayGain…", .Gain(.Open)))
+    all
+}
+
+/// Presets for everything about the sound.
+priv fn chain_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    for i in 0..p.presets.len() { if p.presets[i].kind == "sound" { out.push(entry(p.presets[i].name, .Presets(.Use(i)))) } }
+    if out.is_empty() {
+        let none = worded(p, "No presets", .Equaliser(.Open))
+        none.off = true
+        out.push(none)
+    }
+    out.push(line())
+    out.push(worded(p, "Configure DSP…", .Equaliser(.Open)))
+    out
+}
+
+/// A button that opens a menu below the pointer.
+fn menu_button(p: Player, mut v: ui.View<Msg>, key: str, label: str, about: MenuAbout, width: f32) {
+    let style = v.style(ui.Style { clip_children: true })
+    v.row("$key-box", ui.Box { w: .Fixed { pt: width }, h: .Hug, style }) { mut v => button(mut v, p.look, key, label, ui.kit.ButtonStyle { size: .Sm }, .Menu(.Close)) }
+    v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Menu(.Open { about, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
+}
+
+/// The volume's slider from the bottom up.
+fn draw_standing_volume(p: Player, mut v: ui.View<Msg>, height: f32) {
+    let t = p.look.colours.clone()
+    let place = std.num.clamp(p.volume_place(), 0.0, 1.0)
+    let track = v.style(ui.Style { bg: .Some(t.subtle.with_alpha(0.4)), radius: 2.0, clip_children: true })
+    let fill = v.style(ui.Style { bg: .Some(t.accent), radius: 2.0 })
+    v.col("standing", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: height }, align: .Center }) { mut v =>
+        v.col("track", ui.Box { w: .Fixed { pt: 4.0 }, h: .Fill, justify: .End, style: track }) { mut v => v.rect("fill", ui.Box { w: .Fill, h: .Fixed { pt: height * place }, style: fill }) }
+    }
+    v.on_drag { e => if e.kind is .Cancel || e.rect.h <= 0.0 { Option<Msg>.None } else { .Some(Msg.Volume(std.num.clamp(1.0 - (e.y - e.rect.y) / e.rect.h, 0.0, 1.0))) } }
+    wheel_does(mut v, "louder", "quieter")
+}

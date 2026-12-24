@@ -14,11 +14,17 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32) {
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
     let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
-    v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
-    let spec = ui.kit.SliderSpec { width: seek_width(width), step: 0.05, disabled: p.playing is .None }
-    v.row("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v => if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } } }
+    let labels = p.flag("SeekBar/ShowLabels")
+    if labels { v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time) }
+    let spec = ui.kit.SliderSpec { width: if labels { seek_width(width) } else { width - 8.0 }, step: 0.05, disabled: p.playing is .None }
+    v.stack("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+        if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
+        draw_seek_marks(p, mut v, spec.width, if p.wave.on { WAVE_HEIGHT } else { SLIDER_HEIGHT })
+    }
+    section_input(mut v)
     wheel_does(mut v, "forward", "back")
-    v.text_box("duration", if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
+    if !labels { return }
+    v.text_box("duration", if duration == 0 && p.is_live() { p.look.say("Live") } else if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
     v.on_click(.WaveStyle(.Remaining))
 }
 
@@ -135,6 +141,8 @@ priv fn draw_list_tabs(p: Player, mut v: ui.View<Msg>, width: f32, down: bool) {
     draw_tab_buttons(p, mut v)
 }
 
+priv fn window_part_raw(l: fycore.layout.Layout, at: u64) -> str { l.nodes[at].widget.clone() }
+
 /// Draws one of the parts, which is `width` by `height`.
 priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, width: f32, height: f32, field: ui.FieldSpec) {
     let small = ui.kit.ButtonStyle { size: .Sm }
@@ -174,21 +182,34 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
         "SelectionInfo" => v.col("part", whole) { mut v => if p.details.sections.is_empty() { draw_note(p, mut v, "Nothing is selected") } else { draw_sections(p, mut v, width) } }
         "ScriptDisplay" => draw_free_text(p, mut v, l, at, width, height)
-        "PlayerControls" => v.row("part", line) { mut v =>
-            draw_playing_buttons(p, mut v)
-        }
+        "PlayerControls" => if p.stands(.Some(at), "PlayerControls", width, height) { v.col("part", ui.Box { gap: 6.0, ..whole }) { mut v => draw_playing_buttons(p, mut v) } } else { v.row("part", line) { mut v => draw_playing_buttons(p, mut v) } }
         "SeekBar" => v.row("part", line) { mut v => draw_free_seek(p, mut v, width) }
+        "PlaylistControls" if p.stands(.Some(at), "PlaylistControls", width, height) => v.col("part", ui.Box { gap: 6.0, ..whole }) { mut v => draw_order_buttons(p, mut v) }
         "PlaylistControls" => v.row("part", line) { mut v =>
             draw_order_buttons(p, mut v)
             button(mut v, p.look, "section", p.section_label(), ui.kit.ButtonStyle { kind: if p.section_now() is .None { .Secondary } else { .Primary }, size: .Sm, disabled: p.playing is .None || p.duration_ms() == 0 }, .RepeatSection)
         }
         "VolumeControls" => v.row("part", line) { mut v =>
-            if p.habits.fixed_volume { return }
-            if width >= 150.0 { v.text("volume-label", p.look.say("Volume"), muted) }
-            v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: std.num.max(width - if width >= 150.0 { 62.0 } else { 4.0 }, 40.0), step: 0.05 }) { x => Msg.Volume(x) } }
+            if p.habits.fixed_volume {
+                v.text_box("none", p.look.say("Volume control disabled"), .Fill, .Fixed { pt: 20.0 }, muted)
+                return
+            }
+            let mode = p.num_of(at, "VolumeControls/Mode")
+            if p.stands(.Some(at), "VolumeControls", width, height) {
+                draw_standing_volume(p, mut v, height)
+                return
+            }
+            if mode & 1 != 0 { button(mut v, p.look, "mute", if p.volume == 0.0 { "🔇" } else if mode & 4 != 0 || mode == 1 { "${(p.volume_place() * 100.0 + 0.5).to_u64()}%" } else { p.look.say("Mute") }, small, if message_of("mute") is .Some(m) { m.clone() } else { .Volume(0.0) }) }
+            if mode & 2 == 0 {
+                wheel_does(mut v, "louder", "quieter")
+                return
+            }
+            let room = width - if mode & 1 != 0 { 60.0 } else { 0.0 }
+            if room >= 150.0 { v.text("volume-label", p.look.say("Volume"), muted) }
+            v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: std.num.max(room - if room >= 150.0 { 62.0 } else { 4.0 }, 40.0), step: p.size("Controls/VolumeControlStepSmall") / 100.0 }) { x => Msg.Volume(x) } }
             wheel_does(mut v, "louder", "quieter")
         }
-        "RatingControl" => v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v) }
+        "RatingControl" => if p.stands(.Some(at), "RatingControl", width, height) { v.col("part", whole) { mut v => draw_stars(p, mut v) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v) } }
         "LoveControl" => v.row("part", line) { mut v =>
             let t = p.first_rated()
             button(mut v, p.look, "love", if (if t is .Some(x) { x.stats.loved } else { false }) { p.look.say("♥ Loved") } else { p.look.say("♡ Love") }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }, .ToggleLove)
@@ -208,8 +229,22 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "RadioGuide" => v.col("part", whole) { mut v => draw_guide(p, mut v, width) }
         "RadioSearch" => v.row("part", line) { mut v => draw_radio_head(p, mut v, field) }
         "PlaylistSwitcher" => v.row("part", line) { mut v => button(mut v, p.look, "lists", if tab_list(p) is .Some(i) { p.lists[i].name.clone() } else { p.look.say("Playlists") }, small, .Switcher(.Open)) }
-        "OutputSelector" => v.row("part", line) { mut v => button(mut v, p.look, "sound", p.look.say("Sound"), small, .Equaliser(.Open)) }
-        "ReplayGainMode" => v.row("part", line) { mut v => button(mut v, p.look, "gain", p.look.say("ReplayGain"), small, .Gain(.Open)) }
+        "OutputSelector" => v.row("part", line) { mut v =>
+            if window_part_raw(l, at) == "DspSelector" {
+                menu_button(p, mut v, "chain", p.look.say("DSP"), .Chains, width)
+                return
+            }
+            let shows = p.flag_of(at, "OutputSelector/ShowLabel") && width > 150.0
+            if shows { v.text("label", p.look.say("Output"), muted) }
+            let name = p.look.say("The usual device")
+            for d in p.devices { if d.name == p.sound.device { name = d.title.clone() } }
+            menu_button(p, mut v, "device", name, .Outputs, width - if shows { 60.0 } else { 0.0 })
+        }
+        "ReplayGainMode" => v.row("part", line) { mut v =>
+            let shows = p.flag_of(at, "ReplayGainMode/ShowLabel") && width > 190.0
+            if shows { v.text("label", p.look.say("ReplayGain"), muted) }
+            menu_button(p, mut v, "gain", if shows || p.gain.apply { p.look.say(p.gain_name()) } else { p.look.say("ReplayGain disabled") }, .GainModes, width - if shows { 80.0 } else { 0.0 })
+        }
         "ScrobbleToggle" => v.row("part", line) { mut v => button(mut v, p.look, "scrobble", p.look.say("Scrobbling"), small, .Scrobble(.Open)) }
         "TagEditor" => v.row("part", line) { mut v => button(mut v, p.look, "edit", p.look.say("Edit tags"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags) }
         "RadioBrowser" => v.row("part", line) { mut v => button(mut v, p.look, "radio", p.look.say("Radio"), ui.kit.ButtonStyle { kind: if p.tab is .Radio { .Primary } else { .Secondary }, size: .Sm }, .Show(.Radio)) }

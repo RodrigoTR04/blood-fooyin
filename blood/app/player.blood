@@ -40,6 +40,10 @@ pub enum Msg {
     /// Starts or ends a section to repeat here, or stops repeating it.
     RepeatSection
     Section(SectionMsg)
+    /// Sets one of its ends at a place on the seek bar, from 0 to 1.
+    SectionAt { end: bool, part: f32 }
+    /// Without ReplayGain, by track, by album, or by how it plays.
+    GainMode(u64)
     /// Goes back to the start of what's playing.
     Restart
     ClearQueue
@@ -2054,6 +2058,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .MenuBar => { p.menu_bar = !p.menu_bar }
         .RepeatSection => p.next_section(mut out)
         .Section(m) => p.update_section(m, mut out)
+        .SectionAt { end, part } => p.section_at(end, part, mut out)
+        .GainMode(n) => {
+            if p.gain.apply != (n > 0) { p.update(.Gain(.ToggleApply), mut out, mut jobs) }
+            if n > 0 { p.update(.Gain(.Use(match n { 1 => .Track, 2 => .Album, _ => .PlayOrder })), mut out, mut jobs) }
+        }
         .Restart => { if !(p.playing is .None) { p.update(.Seek(0.0), mut out, mut jobs) } }
         .ClearQueue => {
             p.queue.remove([e.id for e in p.queue.items])
