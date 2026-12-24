@@ -89,8 +89,8 @@ blood build scenes.main -o fooyin-projectm
 ```
 
 The scenes themselves aren't part of projectM's library. They're looked for in `~/.local/share/projectM/presets`,
-`~/.projectM/presets` and `/usr/share/projectM/presets`, or in the folder that's chosen. Favourites, categories and a list to
-choose from aren't there, and it draws 30 pictures a second, where the C++ version can do more.
+`~/.projectM/presets` and `/usr/share/projectM/presets`, or in the folder that's chosen. There can be
+favourites, and a list to choose from. It draws 30 pictures a second, where the C++ version can do more.
 
 ## Building the player
 

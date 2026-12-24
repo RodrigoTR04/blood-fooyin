@@ -28,6 +28,19 @@ test "projectM is asked for scenes while it's shown" {
     let q = with_songs()
     q.restore(read_session(p.session(900.0, 600.0).text()))
     assert q.scenes.settings == p.scenes.settings && q.scenes.settings.last == "/some scenes/A b.milk" && q.visual.kind == .Scenes
+    // Favourites are below the folder, and the program is told which may come.
+    p.scenes.take_all(["/some scenes/A b.milk", "/some scenes/x/C.milk", ""])
+    assert p.scenes.all == ["A b.milk", "x/C.milk"]
+    let _ = doing(mut p, .Scenes(.Favour("x/C.milk")))
+    let _ = doing(mut p, .Scenes(.OnlyFavourites))
+    assert p.scenes.to_ask[p.scenes.to_ask.len() - 1] is .Do { what: w, with: only } && w == 'Y' && only == "/some scenes/x/C.milk" && p.scenes.listed().0 == ["x/C.milk"]
+    let r = with_songs()
+    r.restore(read_session(p.session(900.0, 600.0).text()))
+    assert r.scenes.favourites == ["x/C.milk"] && r.scenes.only_favourites
+    let _ = doing(mut p, .Scenes(.OnlyFavourites))
+    let _ = doing(mut p, .Scenes(.Find("a B")))
+    assert p.scenes.listed().0 == ["A b.milk"] && p.scenes.listed().1 == 1
+    p.scenes.to_ask = []
     // What goes wrong is said, and it isn't tried again and again.
     p.scenes.failed("Gone")
     assert p.next_scene_asks(4000, 300.0, 100.0).is_empty() && p.scenes.problem == "Gone"

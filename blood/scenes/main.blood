@@ -1,7 +1,8 @@
 /// Reads what to do from its input and writes pictures to its output. Each thing to do is a letter, the length of what comes
 /// with it as 4 bytes with the lowest first, and that. For `F` it's the width and height of a picture and the sound since the
 /// last one, for two channels. A picture is answered with `F`, its size, how many scenes there are, which one it is, the
-/// length of its file's path and that, and then 4 bytes for each pixel.
+/// length of its file's path and that, and then 4 bytes for each pixel. `A` is answered with `A`, a length and the paths of all
+/// scenes on a line each. `Y` with such lines leaves only those, or has all again with nothing.
 namespace scenes
 
 extern service Egl {
@@ -44,6 +45,8 @@ extern service ProjectM {
     fn list_size(l: u64) -> u32 = "projectm_playlist_size";
     fn add_folder(l: u64, path: std.ffi.CStr, deep: bool, twice: bool) -> u32 = "projectm_playlist_add_path";
     fn sort(l: u64, start: u32, count: u32, by: i32, order: i32) = "projectm_playlist_sort";
+    fn clear(l: u64) = "projectm_playlist_clear";
+    fn add_scene(l: u64, path: std.ffi.CStr, twice: bool) -> bool = "projectm_playlist_add_preset";
     fn set_shuffle(l: u64, on: bool) = "projectm_playlist_set_shuffle";
     fn set_tries(l: u64, n: u32) = "projectm_playlist_set_retry_count";
     fn go_to(l: u64, at: u32, hard: bool) -> u32 = "projectm_playlist_set_position";
@@ -200,6 +203,33 @@ priv fn go_to(list: u64, path: Vec<u8>) needs { ProjectM, std.Unsafe } {
     }
 }
 
+/// Tells the paths of all scenes.
+priv fn tell_all(list: u64) needs { ProjectM, std.Unsafe, std.sys.Stdio } {
+    let all: Vec<u8> = []
+    for i in 0..ProjectM.list_size(list) {
+        let item = ProjectM.item(list, i)
+        for b in text_at(item) { all.push(b) }
+        all.push(10)
+        ProjectM.free_item(item)
+    }
+    let out: Vec<u8> = [65]
+    put(mut out, all.len().to_u32())
+    let _ = (try std.sys.Stdio.write_out(out.view_of())).is_ok() && (try std.sys.Stdio.write_out(all.view_of())).is_ok()
+}
+
+priv fn fill(list: u64, folders: Vec<str>) needs { ProjectM } {
+    provide { std.mem.Arena } { for folder in folders { if (try std.ffi.CStr.from_str(folder)).ok() is .Some(path) { let _ = ProjectM.add_folder(list, path, true, false) } } }
+    // By their paths, so that the order is the same each time.
+    ProjectM.sort(list, 0, ProjectM.list_size(list), 0, 0)
+}
+
+/// Leaves only these scenes, or has all of them again.
+priv fn choose(list: u64, folders: Vec<str>, lines: str) needs { ProjectM } {
+    ProjectM.clear(list)
+    provide { std.mem.Arena } { for line in lines.split("\n") { if !line.is_empty() { if (try std.ffi.CStr.from_str(line)).ok() is .Some(path) { let _ = ProjectM.add_scene(list, path, false) } } } }
+    if ProjectM.list_size(list) == 0 { fill(list, folders) }
+}
+
 priv fn draw(mut s: Screen, p: u64, list: u64, asked: Vec<u8>) -> bool needs { Egl, Gl, ProjectM, std.Unsafe, std.sys.Stdio } {
     if asked.len() < 8 { return true }
     let view = asked.view_of()
@@ -246,9 +276,7 @@ fn main() {
         }
         let list = ProjectM.list(p)
         ProjectM.set_tries(list, 5)
-        for folder in folders {
-            if (try std.ffi.CStr.from_str(folder)).ok() is .Some(path) { let _ = ProjectM.add_folder(list, path, true, false) }
-        }
+        fill(list, folders)
         let textures: Vec<u64> = []
         for folder in folders {
             for name in [folder.clone(), "$folder/textures", "$folder/../textures"] { if (try std.ffi.CStr.from_str(name)).ok() is .Some(path) { textures.push(path.as_ptr()) } }
@@ -263,6 +291,8 @@ fn main() {
                     'N' => { let _ = ProjectM.next(list, true) }
                     'P' => { let _ = ProjectM.previous(list, true) }
                     'G' => go_to(list, one.1)
+                    'A' => tell_all(list)
+                    'Y' => { if (try std.text.from_utf8(one.1)).ok() is .Some(text) { choose(list, folders, text) } }
                     _ => {}
                 }
             }

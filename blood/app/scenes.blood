@@ -31,11 +31,19 @@ pub enum SceneMsg {
     Next
     Previous
     Set(SceneSettings)
+    /// What the names in the list have to have in them.
+    Find(str)
+    /// Goes to a scene, or makes it a favourite or not.
+    Go(str)
+    Favour(str)
+    /// Whether only favourites come, and are in the list.
+    OnlyFavourites
 }
 
 /// What the thread that talks to the program is asked for.
 pub enum SceneAsk {
-    Start { folder: str, settings: str, scene: str }
+    /// `only` has the scenes that may come, on a line each, or is empty.
+    Start { folder: str, settings: str, scene: str, only: str }
     Do { what: u8, with: str }
     Draw { width: u64, height: u64, samples: Vec<f32> }
     Stop
@@ -44,6 +52,8 @@ pub enum SceneAsk {
 pub enum SceneFound {
     /// Which of `count` scenes it's of, and its pixels, which start at `from`.
     Picture { width: u64, height: u64, count: u64, at: u64, path: str, bytes: std.bytes.Bytes, from: u64 }
+    /// Every scene there is.
+    All { paths: Vec<str> }
     Problem(str)
 }
 
@@ -62,6 +72,12 @@ pub struct Scenes {
     pub waiting: bool = false
     pub last_ms: i64 = 0
     pub to_ask: Vec<SceneAsk> = []
+    /// Every scene, below the folder, and what's searched for.
+    pub all: Vec<str> = []
+    pub find: str = ""
+    /// The user's favourites, also below the folder.
+    pub favourites: Vec<str> = []
+    pub only_favourites: bool = false
 }
 
 /// As many pixels as it's worth drawing.
@@ -129,6 +145,16 @@ pub fn Player.update_scenes(mut p: Player, msg: SceneMsg) {
             p.scenes.settings.folder = if folder == p.scenes.usual { "" } else { folder }
             p.scenes.start_over()
         }
+        .Find(text) => { p.scenes.find = text.clone() }
+        .Go(name) => p.scenes.to_ask.push(.Do { what: 'G', with: std.path.join(p.scenes.folder(), name) })
+        .Favour(name) => {
+            if p.scenes.favourites.contains(name) { p.scenes.favourites.retain({ f => f != name }) } else { p.scenes.favourites.push(name.clone()) }
+            if p.scenes.only_favourites { p.scenes.choose_some() }
+        }
+        .OnlyFavourites => {
+            p.scenes.only_favourites = !p.scenes.only_favourites
+            p.scenes.choose_some()
+        }
         .Next => p.scenes.to_ask.push(.Do { what: 'N', with: "" })
         .Previous => p.scenes.to_ask.push(.Do { what: 'P', with: "" })
         .Set(s) => {
@@ -138,6 +164,34 @@ pub fn Player.update_scenes(mut p: Player, msg: SceneMsg) {
         }
     }
 }
+
+/// The paths of the scenes that may come, or nothing for all of them.
+priv fn Scenes.only(s: Scenes) -> str { if s.only_favourites { std.text.join([std.path.join(s.folder(), f) for f in s.favourites], "\n") } else { "" } }
+
+priv fn Scenes.choose_some(mut s: Scenes) {
+    if s.running { s.to_ask.push(.Do { what: 'Y', with: s.only() }) }
+}
+
+/// Takes in which scenes there are.
+pub fn Scenes.take_all(mut s: Scenes, paths: Vec<str>) {
+    let start = "${s.folder()}/"
+    s.all = [if x.starts_with(start) { x[start.len()..].clone() } else { x.clone() } for x in paths if !x.is_empty()]
+}
+
+/// The scenes to choose from, and how many there are.
+pub fn Scenes.listed(s: Scenes) -> (Vec<str>, u64) {
+    let wanted = std.text.lower(fycore.text.trimmed(s.find))
+    let out: Vec<str> = []
+    let count: u64 = 0
+    for x in if s.only_favourites { s.favourites.clone() } else { s.all.clone() } {
+        if !wanted.is_empty() && !std.text.lower(x).contains(wanted) { continue }
+        count += 1
+        if out.len() < MOST_LISTED { out.push(x.clone()) }
+    }
+    (out, count)
+}
+
+priv const MOST_LISTED: u64 = 200
 
 /// Has the program start again.
 pub fn Scenes.start_over(mut s: Scenes) {
@@ -162,7 +216,7 @@ pub fn Player.next_scene_asks(mut p: Player, now: i64, width: f64, height: f64) 
             p.scenes.problem = p.look.say("Choose a folder with scenes in the settings")
             return out
         }
-        out.push(.Start { folder, settings: p.scenes.settings.orders(), scene: p.scenes.settings.last.clone() })
+        out.push(.Start { folder, settings: p.scenes.settings.orders(), scene: p.scenes.settings.last.clone(), only: p.scenes.only() })
         p.scenes.running = true
         p.scenes.waiting = false
     }
@@ -217,10 +271,22 @@ priv fn tell_scenes(mut c: std.sys.IoChild, what: u8, with: [u8]) -> bool {
     (try c.write_all(out.view_of())).is_ok()
 }
 
+priv const MOST_LIST_BYTES: u64 = 16_000_000
+
 /// Reads until there are `n` bytes. Gives whether they came in time.
 priv fn read_scene(mut c: std.sys.IoChild, mut into: std.bytes.Bytes, n: u64) -> bool {
     while into.len() < n { if ((try c.read_stdout_within(mut into, SCENE_WAIT)).ok() ?? 0) == 0 { return false } }
     true
+}
+
+/// The list of scenes, which is the first thing that's asked for. The program ends if it can't draw any.
+priv fn read_list(mut c: std.sys.IoChild) -> SceneFound {
+    let bytes = std.bytes.Bytes.new()
+    if !read_scene(mut c, mut bytes, 5) { return .Problem("projectM can't be started. Its library may be missing") }
+    let n = 5 + word(bytes.view_of(), 1)
+    if n > MOST_LIST_BYTES || !read_scene(mut c, mut bytes, n) { return .Problem("projectM has stopped") }
+    let text = std.text.from_utf8_lossy(bytes.view_range(5, n))
+    if bytes.view_of()[0] == 'A' { .All { paths: text.split("\n") } } else { .Problem(text) }
 }
 
 /// Asks for a picture and waits for it.
@@ -290,7 +356,7 @@ pub fn run_scenes(asks: std.sync.Channel<SceneAsk>, found: std.sync.Channel<Scen
     while next is .Some(ask) {
         let after: Option<SceneAsk> = .None
         let served = false
-        if ask is .Start { folder, settings, scene } {
+        if ask is .Start { folder, settings, scene, only } {
             if !((try std.sys.Fs.exists(program)).ok() ?? false) { let _ = found.send(.Problem("The program for projectM isn't next to the player")) } else {
                 let c = std.sys.command(program)
                 std.sys.arg(mut c, folder)
@@ -298,6 +364,9 @@ pub fn run_scenes(asks: std.sync.Channel<SceneAsk>, found: std.sync.Channel<Scen
                 if move (try std.sys.spawn_io(c, how)).ok() is .Some(new) {
                     let one = move new
                     let _ = tell_scenes(mut one, 'S', std.bytes.of_str(settings).view_of())
+                    let _ = tell_scenes(mut one, 'A', [])
+                    let _ = found.send(read_list(mut one))
+                    if !only.is_empty() { let _ = tell_scenes(mut one, 'Y', std.bytes.of_str(only).view_of()) }
                     if !scene.is_empty() { let _ = tell_scenes(mut one, 'G', std.bytes.of_str(scene).view_of()) }
                     after = serve_scenes(move one, asks, found)
                     served = true
@@ -365,5 +434,24 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         let meshes: [u64; 7] = [16, 32, 48, 64, 96, 128, 256]
         draw_steps(mut v, look, "mesh", look.say("Detail of the movement"), "${s.mesh} × ${s.mesh * 3 / 4}", with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, false), ..s.clone() }), with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, true), ..s.clone() }))
         draw_switch(mut v, look, "aspect", look.say("Keep circles round"), s.aspect, with_scenes(SceneSettings { aspect: !s.aspect, ..s.clone() }))
+        let list = p.scenes.listed()
+        v.row("scene-find", line) { mut v =>
+            v.field("find", look.say("Search the scenes"), p.scenes.find, field) { move text => Msg.Scenes(.Find(text)) }
+            button(mut v, look, "only", look.say("Only favourites"), ui.kit.ButtonStyle { kind: if p.scenes.only_favourites { .Primary } else { .Secondary }, size: .Sm }, .Scenes(.OnlyFavourites))
+        }
+        let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
+        let now = v.style(ui.Style { color: .Some(look.colours.accent), clip_children: true })
+        for i in 0..list.0.len() {
+            let name = list.0[i].clone()
+            let liked = p.scenes.favourites.contains(name)
+            v.row_at("scene", i, ui.Box { h: .Fixed { pt: 26.0 }, ..line }) { mut v =>
+                button(mut v, look, "like", if liked { "★" } else { "☆" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Scenes(.Favour(name.clone())))
+                v.row("go", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
+                    v.on_click(.Scenes(.Go(name.clone())))
+                    v.text_box("name", name, .Fixed { pt: std.num.min(width - 70.0, 760.0) }, .Hug, if p.scenes.path.ends_with(name) { now } else { plain })
+                }
+            }
+        }
+        if list.1 > list.0.len() { v.text("more-scenes", look.fill("And %1 more", ["${list.1 - list.0.len()}"]), muted) }
     }
 }
