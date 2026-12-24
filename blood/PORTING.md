@@ -90,6 +90,8 @@ interface" below for why.
 - SoXR is only used without FFmpeg when one of its finer settings is changed.
 - When other tracks share their statistics, what's kept for tracks that aren't in the library stays, where the C++ version
   forgets it. How tracks are passed over is shared as well. Tracks in playlists that aren't in the library follow after a restart.
+- Marks in text, such as `<b>` and `<size=14>`, work in layouts and columns, apart from fonts, italics and lines under or through
+  text. Links in it can't be pressed.
 - Going online through a proxy isn't possible, since Blood's web client has no way to.
 - When the queue is what plays, selecting a track doesn't make it come next.
 - Playlists that are kept as files are written a few seconds after a change. A file with the same name that isn't from the
@@ -255,7 +257,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_regroup.py` which tracks share statistics, `compare_sound.py` fades, effects and bits, `compare_loud.py` FFmpeg's scanner, `compare_share.py` how layouts share out room and their files, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
+sheets, `compare_auto.py` autoplaylists, `compare_formatting.py` marks in text, `compare_regroup.py` which tracks share statistics, `compare_sound.py` fades, effects and bits, `compare_loud.py` FFmpeg's scanner, `compare_share.py` how layouts share out room and their files, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
 `compare_convert.py` converted files, and
 `compare_kinds.py` which format files are in, and
 `compare_tags.py` has each version change the same

@@ -92,6 +92,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let at = p.view.shown()
     let widths = column_widths(p, width)
     let columns = p.shown_columns()
+    let marked = [c.has_marks() for c in columns]
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let text = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
@@ -129,6 +130,11 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
                     if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
+                    if marked[n] {
+                        let lines = marked_lines(value.replace("\n", " "))
+                        draw_marks(mut v, "column-$n", lines[0], widths[n], ROW_HEIGHT, .Left, if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 })
+                        continue
+                    }
                     cell(mut v, "column-$n", value, widths[n], main)
                 }
             }

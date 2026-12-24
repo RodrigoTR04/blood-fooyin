@@ -3,25 +3,6 @@ namespace fooyin
 
 priv fn is_among(all: Vec<str>, name: str) -> bool { all.contains(name) }
 
-/// Text without the marks for how it looks, such as `<b>`.
-pub fn without_marks(text: str) -> str {
-    if !text.contains("<") { return text.clone() }
-    let out = ""
-    let rest = text.clone()
-    while true {
-        let Some(start) = (try rest.find("<")).ok() else { break }
-        let Some(end) = (try rest[start..].find(">")).ok() else { break }
-        let inside = rest[start + 1..start + end].clone()
-        let name = if inside.starts_with("/") { inside[1..].clone() } else { inside.split("=")[0].split(" ")[0].clone() }
-        let is_mark = is_among(["b", "i", "u", "s", "font", "size", "sized", "rgb", "colour", "color", "alpha", "a"], std.text.lower(name))
-        // What isn't a mark is just text.
-        out.push(rest[..if is_mark { start } else { start + end + 1 }])
-        rest = rest[start + end + 1..].clone()
-    }
-    out.push(rest)
-    out
-}
-
 /// Where the list of playlists, the queue and others say that there's nothing.
 priv fn draw_note(p: Player, mut v: ui.View<Msg>, text: str) {
     v.col("note", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
@@ -269,11 +250,21 @@ priv fn draw_free_text(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, 
     let side: ui.TextAlign = .Left
     // Qt's numbers for which side text is on.
     for c in l.nodes[at].config { if c.0 == "HorizontalAlignment" { side = match fycore.leading_number(c.1) { 2 => .Right, 4 => .Center, _ => .Left } } }
-    let style = v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(side), clip_children: true })
-    let text = without_marks(p.free.texts.lookup(at) ?? "")
-    v.col("part", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, justify: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
-        let lines = text.split("\n")
-        for i in 0..std.num.min(lines.len(), (height / 18.0).to_u64() + 1) { v.text_box("line-$i", if lines[i].is_empty() { " " } else { lines[i].clone() }, .Fixed { pt: width }, .Fixed { pt: 20.0 }, style) }
+    // And for which end of the room it's at.
+    let justify: ui.Justify = .Center
+    let color = p.look.colours.text
+    for c in l.nodes[at].config { if c.0 == "VerticalAlignment" { justify = match fycore.leading_number(c.1) { 32 => .Start, 64 => .End, _ => .Center } } }
+    if fycore.formatting.read_colour(l.nodes[at].text_of("ForegroundColour")) is .Some(c) { if c.1 > 0 { color = rgb(c.0) } }
+    v.col("part", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, justify, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        let lines = marked_lines(p.free.texts.lookup(at) ?? "")
+        let left = height
+        for i in 0..lines.len() {
+            let high = line_height_of(lines[i])
+            // What there's no room for isn't drawn, but there's always a first line.
+            if i > 0 && left < high { break }
+            left -= high
+            draw_marks(mut v, "line-$i", lines[i], width, high, side, color)
+        }
     }
 }
 

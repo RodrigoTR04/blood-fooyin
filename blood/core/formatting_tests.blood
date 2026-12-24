@@ -1,0 +1,20 @@
+namespace fycore.formatting
+
+priv fn said(text: str) -> str {
+    let r = read(text, Format {})
+    "${std.text.join(["${p.text}:${p.format.weight}/${p.format.size}${if p.format.colour is .Some(c) { "#${c.0}" } else { "" }}${p.format.link}" for p in r.0], " ")} ${r.1.len()}"
+}
+
+test "marks change how text looks until they're closed" {
+    assert said("a<b>b<sized=2>c</b>d") == "a:400/10 b:700/10 c:700/12 d:400/10 0"
+    assert said("<rgb=0,0,255>x</rgb><color=red>y") == "x:400/10#255 y:400/10#16711680 0"
+    assert said("<a href=\"http://x\">y</a>\\<b>") == "y:400/10http://x <b>:400/10 0"
+    // What isn't a mark is text, and wrong ones do nothing.
+    assert said("1 < 2 <x> <size=q>z") == "1 < 2 <x> z:400/10 1"
+    let lines = read_lines("Ünï\n<b>b</b>c<hr/>", Format {})
+    assert lines.len() == 4 && lines[1].len() == 2 && lines[2][0].is_line && lines[3].is_empty()
+    // As deep as anyone goes, and no deeper.
+    let deep = ""
+    for _ in 0..5000 { deep.push("<b>") }
+    assert read(deep, Format {}).0.len() == 1
+}

@@ -1,0 +1,62 @@
+/// Draws text with marks for how it looks, such as `<b>` and `<size=14>`.
+namespace fooyin
+
+/// How large text is without marks, in points as they're written there and as they're drawn.
+priv const POINTS: i64 = 10
+priv const DRAWN: f32 = 13.0
+
+priv fn drawn_size(f: fycore.formatting.Format) -> f32 { std.num.clamp(f.size.to_f32() * DRAWN / POINTS.to_f32(), 6.0, 96.0) }
+
+/// How high a line with these pieces is.
+pub fn line_height_of(line: Vec<fycore.formatting.Piece>) -> f32 {
+    let most: f32 = DRAWN
+    for x in line {
+        if x.is_line { return 9.0 }
+        most = std.num.max(most, drawn_size(x.format))
+    }
+    std.f32.round(most * 1.5)
+}
+
+priv fn face_of(weight: i64) -> u8 { if weight < 450 { 0u8 } else if weight < 550 { ui.FACE_MEDIUM } else if weight < 650 { ui.FACE_SEMIBOLD } else { ui.FACE_BOLD } }
+
+/// Draws one line, which is `width` wide. `usual` is the colour for what has none of its own.
+pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Piece>, width: f32, height: f32, side: ui.TextAlign, usual: ui.Color, face: u8 = 0u8) {
+    let clipped = v.style(ui.Style { clip_children: true })
+    if line.len() == 1 && line[0].is_line {
+        let mark = v.style(ui.Style { bg: .Some(usual.with_alpha(0.3)) })
+        v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, justify: .Center }) { mut v => v.col("line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: mark }) { _ => } }
+        return
+    }
+    // What's after `<right>` goes to the other end.
+    let parts: (Vec<fycore.formatting.Piece>, Vec<fycore.formatting.Piece>) = ([], [])
+    for x in line { if x.format.side == .Right { parts.1.push(x.clone()) } else { parts.0.push(x.clone()) } }
+    let justify: ui.Justify = if !parts.1.is_empty() { .Start } else if side is .Center { .Center } else if side is .Right { .End } else { .Start }
+    v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify, style: clipped }) { mut v =>
+        for i in 0..parts.0.len() { draw_piece(mut v, "piece-$i", parts.0[i], usual, face) }
+        if parts.1.is_empty() { return }
+        v.space()
+        for i in 0..parts.1.len() { draw_piece(mut v, "right-$i", parts.1[i], usual, face) }
+    }
+}
+
+priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, usual: ui.Color, face: u8) {
+    let f = x.format
+    let color = usual
+    let part: f32 = 1.0
+    if f.colour is .Some(c) {
+        color = rgb(c.0)
+        part = c.1.to_f32() / 255.0
+    }
+    if f.alpha >= 0 { part = std.num.min(f.alpha.to_f32() / 255.0, 1.0) }
+    let own = if f.weight == 400 { face } else { face_of(f.weight) }
+    v.text(key, x.text, v.style(ui.Style { color: .Some(if part < 1.0 { color.with_alpha(part) } else { color }), font: ui.Font.sized(drawn_size(f), own) }))
+}
+
+/// The lines of a text as they're drawn.
+pub fn marked_lines(text: str) -> Vec<Vec<fycore.formatting.Piece>> { fycore.formatting.read_lines(text, fycore.formatting.Format { size: POINTS }) }
+
+/// Whether a column's script has marks in it. Those in tags alone are only text.
+pub fn Column.has_marks(c: Column) -> bool { c.script.input.contains("<") && without_marks(c.script.input) != c.script.input }
+
+/// Text without the marks for how it looks.
+pub fn without_marks(text: str) -> str { std.text.join([if x.is_line { "\n" } else { x.text.clone() } for x in fycore.formatting.read(text, fycore.formatting.Format {}).0], "") }
