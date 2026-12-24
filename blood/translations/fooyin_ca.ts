@@ -20,6 +20,25 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Canvia el nom</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copia</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Desa</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Elimina</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -32,10 +51,6 @@
     <message>
         <source>Create</source>
         <translation>Crea</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Desa</translation>
     </message>
     <message>
         <source>Name</source>
@@ -187,13 +202,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Detalls</translation>
-    </message>
-</context>
-<context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Canvia el nom</translation>
     </message>
 </context>
 <context>
@@ -360,10 +368,6 @@
         <translation>Pestanya</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Elimina</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Esquerra</translation>
     </message>
@@ -401,6 +405,29 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Columna…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nova llista de reproducció automàtica…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Edita la llista de reproducció automàtica…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Canvia el nom…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Portada</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -412,10 +439,6 @@
     <message>
         <source>Move</source>
         <translation type="unfinished">Mou</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Copia</translation>
     </message>
 </context>
 <context>

@@ -20,6 +20,25 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Renomear</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Salvar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Deletar</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -32,10 +51,6 @@
     <message>
         <source>Create</source>
         <translation>Criar</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Salvar</translation>
     </message>
     <message>
         <source>Name</source>
@@ -179,13 +194,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Detalhes</translation>
-    </message>
-</context>
-<context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Renomear</translation>
     </message>
 </context>
 <context>
@@ -335,10 +343,6 @@
         <translation>Aba</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Deletar</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Esquerda</translation>
     </message>
@@ -376,6 +380,29 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Colunas…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nova lista de reprodução automática…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Editar playlist automática…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Renomear…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Capa da frente</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -387,10 +414,6 @@
     <message>
         <source>Move</source>
         <translation>Mover</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copiar</translation>
     </message>
 </context>
 <context>

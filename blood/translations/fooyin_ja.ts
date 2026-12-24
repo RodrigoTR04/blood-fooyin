@@ -36,6 +36,29 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>名前の変更</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -48,14 +71,6 @@
     <message>
         <source>Create</source>
         <translation>新規作成</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>保存</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Name</source>
@@ -302,10 +317,6 @@
     <message>
         <source>Devices</source>
         <translation>デバイス</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>名前の変更</translation>
     </message>
 </context>
 <context>
@@ -558,10 +569,6 @@
         <translation>タブ</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>削除</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>左寄せ</translation>
     </message>
@@ -618,6 +625,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>変換…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>列…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>新規自動プレイリスト…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>オートプレイリストの編集…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>名前の変更…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>表カバー</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -636,10 +670,6 @@
     <message>
         <source>Move</source>
         <translation>移動</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>コピー</translation>
     </message>
     <message>
         <source>Preview</source>

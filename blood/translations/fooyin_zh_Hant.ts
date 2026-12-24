@@ -36,6 +36,29 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>重新命名</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>複製</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>儲存</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>刪除</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -48,14 +71,6 @@
     <message>
         <source>Create</source>
         <translation>新建</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>儲存</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
     </message>
     <message>
         <source>Name</source>
@@ -302,10 +317,6 @@
     <message>
         <source>Devices</source>
         <translation>裝置</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>重新命名</translation>
     </message>
 </context>
 <context>
@@ -558,10 +569,6 @@
         <translation>分頁</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>刪除</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>靠左</translation>
     </message>
@@ -614,6 +621,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>轉換…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>欄位…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>新建自動播放清單…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>編輯自動播放清單…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>重新命名…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>封面</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -632,10 +666,6 @@
     <message>
         <source>Move</source>
         <translation>移動</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>複製</translation>
     </message>
     <message>
         <source>Preview</source>

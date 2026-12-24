@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="el" sourcelanguage="en">
 <context>
+    <name>ask</name>
+    <message>
+        <source>Copy</source>
+        <translation>Αντιγραφή</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>Remove</source>
@@ -56,10 +63,6 @@
     <message>
         <source>Move</source>
         <translation>Μεταφορά</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Αντιγραφή</translation>
     </message>
 </context>
 <context>

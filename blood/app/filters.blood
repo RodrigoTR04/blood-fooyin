@@ -308,6 +308,7 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
                 let title = if c.names[i].is_empty() { "–" } else { c.names[i].clone() }
                 v.text_box("head-$i", "${p.look.say(title)}${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
                 v.on_click(.Filter(.Flip { filter: n, column: i }))
+                opens_menu(mut v, .FilterHeading { filter: n })
             }
         }
         if c.is_tiled() {
@@ -329,6 +330,7 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
                 }
                 v.on_input { move e =>
                     match e.kind {
+                        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Value { filter: n, row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                         .Down { button, clicks } if button is .Left => {
                             let toggle = e.mods.cmd || e.mods.ctrl
                             if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row })) }
@@ -346,6 +348,12 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
             }
         }
     }
+}
+
+/// Whether a row of a filter is chosen. The first is for all of them.
+fn FiltersPage.has_chosen(f: FiltersPage, filter: u64, row: u64) -> bool {
+    let c = f.columns[filter]
+    if row == 0 { c.chosen.len() == 0 } else if row > c.rows.len() { false } else { c.chosen.contains(c.rows[row - 1].key) }
 }
 
 pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {

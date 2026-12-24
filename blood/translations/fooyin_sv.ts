@@ -36,6 +36,29 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Döp om</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Spara</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Radera</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -48,14 +71,6 @@
     <message>
         <source>Create</source>
         <translation>Skapa</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Spara</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Avbryt</translation>
     </message>
     <message>
         <source>Name</source>
@@ -298,10 +313,6 @@
     <message>
         <source>Devices</source>
         <translation>Enheter</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Döp om</translation>
     </message>
 </context>
 <context>
@@ -554,10 +565,6 @@
         <translation>Flik</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Radera</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Vänster</translation>
     </message>
@@ -610,6 +617,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>Konvertera…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Kolumner…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Ny autospellista…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Redigera autospellista…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Döp om…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Framsidsomslag</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -628,10 +662,6 @@
     <message>
         <source>Move</source>
         <translation>Flytta</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopiera</translation>
     </message>
     <message>
         <source>Preview</source>

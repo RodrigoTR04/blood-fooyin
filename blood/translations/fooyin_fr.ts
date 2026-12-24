@@ -20,6 +20,29 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Renommer</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copier</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Enregistrer</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -32,14 +55,6 @@
     <message>
         <source>Create</source>
         <translation>Créer</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Enregistrer</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
     </message>
     <message>
         <source>Name</source>
@@ -215,13 +230,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Détails</translation>
-    </message>
-</context>
-<context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Renommer</translation>
     </message>
 </context>
 <context>
@@ -422,10 +430,6 @@
         <translation>Onglet</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Supprimer</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Gauche</translation>
     </message>
@@ -463,6 +467,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>Convertir…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Colonnes…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nouvelle liste de lecture automatique…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Modifier la liste de lecture automatique…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Renommer…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Pochette Avant</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -474,10 +505,6 @@
     <message>
         <source>Move</source>
         <translation>Déplacer</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copier</translation>
     </message>
     <message>
         <source>Preview</source>

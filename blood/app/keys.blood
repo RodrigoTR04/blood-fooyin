@@ -507,3 +507,19 @@ pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
         }
     }
 }
+
+/// Has the wheel do one of two of `ACTIONS` over what was drawn last.
+fn wheel_does(mut v: ui.View<Msg>, up: str, down: str) {
+    let ups: u64 = 0
+    let downs: u64 = 0
+    for i in 0..ACTIONS.len() {
+        if ACTIONS[i].0 == up { ups = i }
+        if ACTIONS[i].0 == down { downs = i }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => if dy == 0.0 { ui.Reply.Take } else { ui.Reply.Send(Msg.Keys(.Run(if dy < 0.0 { ups } else { downs }))) }
+            _ => .Pass
+        }
+    }
+}

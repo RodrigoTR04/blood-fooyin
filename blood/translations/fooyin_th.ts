@@ -55,6 +55,13 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">หน้าปก</translation>
+    </message>
+</context>
+<context>
     <name>texts</name>
     <message>
         <source>File</source>

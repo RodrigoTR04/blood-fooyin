@@ -9,6 +9,9 @@ pub enum ColumnsMsg {
     Width { at: u64, width: u64 }
     Move { at: u64, up: bool }
     Remove(u64)
+    /// Shows one of `READY_COLUMNS` in the list or takes it out, and takes out the one at a place.
+    Toggle(u64)
+    TakeOut(u64)
     /// Adds one of `READY_COLUMNS`, or an empty one.
     Add(u64)
     AddOwn
@@ -81,6 +84,22 @@ pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylib
             let to = if up { if at == 0 { return } else { at - 1 } } else { at + 1 }
             if at >= count || to >= count { return }
             p.columns_page.drafts.swap(at, to)
+        }
+        .Toggle(n) => {
+            if n >= READY_COLUMNS.len() { return }
+            p.columns_page.drafts = column_drafts(if p.own_columns().is_empty() { p.columns_text.clone() } else { p.own_columns() })
+            let c = READY_COLUMNS[n]
+            let has: Option<u64> = .None
+            for i in 0..p.columns_page.drafts.len() { if p.columns_page.drafts[i].script == c.1 { has = .Some(i) } }
+            if has is .Some(at) {
+                if p.columns_page.drafts.len() < 2 { return }
+                let _ = (try p.columns_page.drafts.remove(at)).is_ok()
+            } else { p.columns_page.drafts.push(ColumnDraft { name: c.0.clone(), script: c.1.clone(), width: c.2 }) }
+        }
+        .TakeOut(at) => {
+            p.columns_page.drafts = column_drafts(if p.own_columns().is_empty() { p.columns_text.clone() } else { p.own_columns() })
+            if at >= p.columns_page.drafts.len() || p.columns_page.drafts.len() < 2 { return }
+            let _ = (try p.columns_page.drafts.remove(at)).is_ok()
         }
         .Remove(at) => { let _ = (try p.columns_page.drafts.remove(at)).is_ok() }
         .Add(n) => {

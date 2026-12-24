@@ -13,14 +13,29 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>ask</name>
     <message>
-        <source>Create</source>
-        <translation>Opprett</translation>
+        <source>Rename</source>
+        <translation>Gi nytt navn</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopier</translation>
     </message>
     <message>
         <source>Save</source>
         <translation type="unfinished">Lagre</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished">Slett</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>Create</source>
+        <translation>Opprett</translation>
     </message>
     <message>
         <source>Name</source>
@@ -106,13 +121,6 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Gi nytt navn</translation>
-    </message>
-</context>
-<context>
     <name>filters</name>
     <message>
         <source>Album Artist</source>
@@ -148,10 +156,6 @@
         <translation type="unfinished">Avslutt</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation type="unfinished">Slett</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Venstre</translation>
     </message>
@@ -175,14 +179,21 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Gi nytt navn…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Frontomslag</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Flytt</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopier</translation>
     </message>
 </context>
 <context>

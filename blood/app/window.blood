@@ -78,7 +78,8 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.space()
         if p.habits.fixed_volume { return }
         v.text("volume-label", p.look.say("Volume"), v.style(ui.Style { color: .Some(p.look.colours.muted) }))
-        slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) }
+        v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) } }
+        wheel_does(mut v, "louder", "quieter")
     }
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
@@ -86,7 +87,8 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
         v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
         let spec = ui.kit.SliderSpec { width: seek_width(width), step: 0.05, disabled: p.playing is .None }
-        if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
+        v.row("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v => if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } } }
+    wheel_does(mut v, "forward", "back")
         v.text_box("duration", if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
         v.on_click(.WaveStyle(.Remaining))
     }
@@ -139,6 +141,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
                     if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
+                    if n == p.main_column() && !(p.stop_at is .None) { if place_at(p, i) == p.stop_at { value.push("  ■") } }
                     if marked[n] || value.contains("\n") {
                         let usual = if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }
                         draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 }, f)
@@ -149,6 +152,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             }
             v.on_input { move e =>
                 match e.kind {
+                    .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Row { at: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                     .Down { button, clicks } if button is .Left => {
                         let toggle = e.mods.cmd || e.mods.ctrl
                         if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PlayAt(i)) }
@@ -163,6 +167,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.on_input { move e =>
         match e.kind {
             .Wheel { dy, .. } => ui.Reply.Send(Msg.Scroll(dy))
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Space, x: e.rect.x + e.x, y: e.rect.y + e.y }))
             _ => .Pass
         }
     }
@@ -189,6 +194,7 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
             let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
             cell(mut v, "head-$n", "${p.look.say(columns[n].name)}$mark", widths[n], ROW_HEIGHT * z, head)
             v.on_click(.SortBy(n))
+            opens_menu(mut v, .Heading { column: n })
         }
     }
 }
@@ -235,6 +241,7 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
             let list = p.lists[i]
             let kind: ui.kit.ButtonKind = if (p.tab == Tab.List { id: list.id }) { .Primary } else { .Ghost }
             button(mut v, p.look, "list-${list.id}", p.list_title(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
+            opens_menu(mut v, .Tab { list: list.id })
         }
         if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", p.look.fill("All (%1)", ["${p.lists.len() - 1}"]), ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
         button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
@@ -389,6 +396,8 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             if usual && p.wanted_look.controls_below { draw_controls(p, mut v, width) }
             draw_control_bars(p, mut v, false)
         }
+        draw_open_menu(p, mut v)
+        draw_ask(p, mut v)
     }
 }
 

@@ -24,18 +24,29 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>ask</name>
     <message>
-        <source>Edit autoplaylist</source>
-        <translation>Modifica la playlist automatica</translation>
+        <source>Copy</source>
+        <translation>Copia</translation>
     </message>
     <message>
         <source>Save</source>
         <translation>Salva</translation>
     </message>
     <message>
+        <source>Delete</source>
+        <translation>Cancella</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancella</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Modifica la playlist automatica</translation>
     </message>
     <message>
         <source>Name</source>
@@ -331,10 +342,6 @@
         <translation>Scheda</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Cancella</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Sinistra</translation>
     </message>
@@ -383,14 +390,29 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>Converti…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Colonne…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Modifica la playlist automatica…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Copertina Frontale</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Sposta</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copia</translation>
     </message>
     <message>
         <source>Preview</source>

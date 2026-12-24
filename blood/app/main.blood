@@ -480,6 +480,34 @@ priv fn follow_radio(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: st
 /// pipe, and it does nothing for a window that's closed.
 pub shareable extern service Waker { fn post(window: u64, kind: u64, mods: u64, a: i64, b: i64) -> u64 = "blood_ui_post_event"; }
 
+/// Gives the window the mouse buttons it isn't told about by itself, as events that it knows.
+priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { Waker, fydesktop.Pointer, std.sys.Clock, std.Unsafe, ui.WindowHost } {
+    let width = if r.window(.Main) is .Some(info) { info.w } else { 0.0 }
+    while true {
+        let x: i32 = 0
+        let y: i32 = 0
+        let button = fydesktop.Pointer.take(width, mut x, mut y)
+        if button == 0 { return }
+        if button > 3 {
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.update(if button == 8 { .Previous } else { .Next }, mut out, mut work)
+            for job in move work { let _ = jobs.send(move job) }
+            send_commands(move out, commands, st)
+            r.invalidate(.Main)
+            continue
+        }
+        let which: u64 = if button == 3 { 1 << 16 } else { 2 << 16 }
+        let handle = r.window_handle(.Main)
+        let _ = Waker.post(handle, PRESSED, which, x.to_i64(), y.to_i64())
+        let _ = Waker.post(handle, LET_GO, which, x.to_i64(), y.to_i64())
+    }
+}
+
+/// What the window calls a mouse button that's been pressed and let go.
+priv const PRESSED: u64 = 4
+priv const LET_GO: u64 = 5
+
 /// Passes on what the desktop wants, and wakes the window each time so that it's done at once.
 priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<fydesktop.Ask>, window: Atomic<u64>) needs { Waker } {
     while (try asks.recv()).ok() is .Some(ask) {
@@ -668,7 +696,7 @@ priv fn show(
     facts: std.sync.Channel<(str, fyaudio.Facts)>,
     wanted_places: std.sync.Channel<(str, bool)>,
     places: std.sync.Channel<fylibrary.Listing>,
-) needs { ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
+) needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -740,6 +768,10 @@ priv fn show(
                 for key in p.search_path() { id = id.child(key) }
                 cmds.focus(id)
             }
+            if p.focus_ask {
+                p.focus_ask = false
+                cmds.focus(ui.Id.root().child("window").child("ask").child("place").child("panel").child("text"))
+            }
             if p.words.wants_focus {
                 p.words.wants_focus = false
                 cmds.focus(ui.Id.root().child("window").child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
@@ -809,6 +841,8 @@ priv fn show(
             p.fit_guide(list_space(p, height))
         }
         window.store(r.window_handle(.Main), .Release)
+        fydesktop.Pointer.follow(r.window_handle(.Main))
+        pass_on_buttons(mut r, mut p, jobs, commands, st)
         let wanted: Vec<fydesktop.Ask> = []
         if asks.drain(mut wanted) > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
             let out: Vec<fyaudio.Command> = []
@@ -914,6 +948,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         fydesktop.Dbus,
         fydesktop.Socket,
         Waker,
+        fydesktop.Pointer,
         http.DnsLookup,
         // Radio stations and one's own servers often have no https. The services are only ever asked with it.
         http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }),

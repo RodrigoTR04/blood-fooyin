@@ -16,7 +16,8 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32) {
     let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
     v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
     let spec = ui.kit.SliderSpec { width: seek_width(width), step: 0.05, disabled: p.playing is .None }
-    if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
+    v.row("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v => if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } } }
+    wheel_does(mut v, "forward", "back")
     v.text_box("duration", if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
     v.on_click(.WaveStyle(.Remaining))
 }
@@ -53,6 +54,7 @@ priv fn draw_free_lists(p: Player, mut v: ui.View<Msg>, width: f32) {
                 let id = list.id
                 v.row("list-$id", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: if p.tab == (Tab.List { id }) { picked } else { row } }) { mut v =>
                     v.on_click(.Switcher(.Go(id)))
+                    opens_menu(mut v, .Tab { list: id })
                     v.text_box("name", p.list_title(list), .Fixed { pt: name }, .Fixed { pt: 20.0 * z }, if p.active != id || p.playing is .None { plain } else if p.tab == (Tab.List { id }) { strong } else { playing })
                     v.text_box("count", grouped(list.entries.len()), .Fixed { pt: 48.0 }, .Fixed { pt: 20.0 * z }, muted)
                 }
@@ -90,6 +92,7 @@ priv fn draw_free_queue(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.on_input { move e =>
                 match e.kind {
                     .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.Free(.PlayQueued(id)))
+                    .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Queued { item: id }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                     _ => .Pass
                 }
             }
@@ -218,7 +221,8 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "VolumeControls" => v.row("part", line) { mut v =>
             if p.habits.fixed_volume { return }
             if width >= 150.0 { v.text("volume-label", p.look.say("Volume"), muted) }
-            slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: std.num.max(width - if width >= 150.0 { 62.0 } else { 4.0 }, 40.0), step: 0.05 }) { x => Msg.Volume(x) }
+            v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: std.num.max(width - if width >= 150.0 { 62.0 } else { 4.0 }, 40.0), step: 0.05 }) { x => Msg.Volume(x) } }
+            wheel_does(mut v, "louder", "quieter")
         }
         "RatingControl" => v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v) }
         "LoveControl" => v.row("part", line) { mut v =>

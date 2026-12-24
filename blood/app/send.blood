@@ -1,0 +1,106 @@
+/// What else can be done with the selected tracks, above all where they can go.
+namespace fooyin
+
+pub enum SendMsg {
+    /// Adds them to the playlist that's playing.
+    ToPlaying
+    /// Puts them in place of what a playlist has.
+    Replace(u64)
+    /// Makes a playlist of them that's called what they have in common.
+    ToNamed
+    ReplaceQueue
+    /// Takes them out of the queue.
+    Unqueue
+    /// Has playback stop once the first of them has played, or not after all.
+    StopAfter
+    Love(bool)
+}
+
+/// What some tracks have in common to call a playlist by, or nothing.
+pub fn common_name(tracks: Vec<fycore.Track>) -> str {
+    if tracks.is_empty() { return "" }
+    let t = tracks[0]
+    let album = !t.album.is_empty()
+    let artist = !t.album_artist().is_empty()
+    let by = !t.artist().is_empty()
+    let genre = !t.genres.is_empty()
+    for x in tracks {
+        if x.album != t.album { album = false }
+        if x.album_artist() != t.album_artist() { artist = false }
+        if x.artist() != t.artist() { by = false }
+        if x.genres != t.genres { genre = false }
+    }
+    if tracks.len() == 1 && !t.title.is_empty() { return if by { "${t.artist()} - ${t.title}" } else { t.title.clone() } }
+    if album { return if artist { "${t.album_artist()} - ${t.album}" } else { t.album.clone() } }
+    if artist { return t.album_artist() }
+    if by { return t.artist() }
+    if genre { return std.text.join(t.genres, ", ") }
+    ""
+}
+
+/// Whether playback is to end with the track that's playing.
+priv fn stops_here(p: Player) -> bool {
+    if p.stop_after { return true }
+    let .Some(play) = p.playing else { return false }
+    p.stop_at == .Some(play.place)
+}
+
+/// Notes that playback has ended where it was to.
+priv fn has_stopped(mut p: Player) {
+    if p.habits.stop_once { p.stop_after = false }
+    p.stop_at = .None
+}
+
+pub fn Player.update_send(mut p: Player, msg: SendMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if msg is .Love(on) {
+        mark(mut p, .None, .Some(on), mut jobs)
+        return
+    }
+    let tracks = selected_tracks(p)
+    if tracks.is_empty() { return }
+    match msg {
+        .ToPlaying => {
+            if p.active == LIBRARY || p.is_fixed(p.active) {
+                p.message = p.look.say("What's playing can't be added to")
+                return
+            }
+            p.update(.AddTo(p.active), mut out, mut jobs)
+        }
+        .Replace(id) => {
+            let .Some(at) = p.list_at(id) else { return }
+            if id == LIBRARY || p.is_fixed(id) { return }
+            p.remember_list(at)
+            p.lists[at].remove([e.id for e in p.lists[at].entries])
+            p.lists[at].append(tracks)
+            p.message = if tracks.len() == 1 { p.look.fill("%1 has 1 track now", ["${p.lists[at].name}"]) } else { p.look.fill("%1 has %2 tracks now", ["${p.lists[at].name}", "${tracks.len()}"]) }
+            edited(mut p, mut out)
+        }
+        .ToNamed => {
+            let name = common_name(tracks)
+            let id = add_list(mut p, if name.is_empty() { new_name(p) } else { name }, tracks)
+            open_tab(mut p, .List { id })
+            edited(mut p, mut out)
+        }
+        .ReplaceQueue => {
+            p.queue.remove([e.id for e in p.queue.items])
+            p.queue.add(tracks)
+            p.upcoming = .None
+            edited(mut p, mut out)
+        }
+        .Unqueue => {
+            let keys: Set<str> = Set.new()
+            for t in tracks { let _ = keys.insert(t.key()) }
+            p.queue.remove([e.id for e in p.queue.items if keys.contains(e.track.key())])
+            edited(mut p, mut out)
+        }
+        .StopAfter => {
+            let first: Option<u64> = .None
+            for i in 0..p.shown.len() { if first is .None && p.selected.contains(p.row_id(p.shown[i])) { first = .Some(i) } }
+            let .Some(at) = first else { return }
+            let place = place_at(p, at)
+            p.stop_at = if p.stop_at == place { .None } else { place }
+            prepare_next(mut p, mut out)
+        }
+        .Love(_) => {}
+    }
+}

@@ -36,6 +36,29 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Přejmenovat</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopírovat</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Uložit</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Smazat</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušit</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -48,14 +71,6 @@
     <message>
         <source>Create</source>
         <translation>Vytvořit</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Uložit</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Zrušit</translation>
     </message>
     <message>
         <source>Name</source>
@@ -302,10 +317,6 @@
     <message>
         <source>Devices</source>
         <translation>Zařízení</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Přejmenovat</translation>
     </message>
 </context>
 <context>
@@ -558,10 +569,6 @@
         <translation>Karta</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Smazat</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Vlevo</translation>
     </message>
@@ -618,6 +625,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>Převést…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Sloupce…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nový dynamický seznam skladeb…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Upravit dynamický seznam skladeb…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Přejmenovat…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Přední přebal</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -636,10 +670,6 @@
     <message>
         <source>Move</source>
         <translation>Přesunout</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopírovat</translation>
     </message>
     <message>
         <source>Preview</source>

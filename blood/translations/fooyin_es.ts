@@ -20,6 +20,25 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Renombrar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished">Guardar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished">Borrar</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -32,10 +51,6 @@
     <message>
         <source>Create</source>
         <translation type="unfinished">Crear</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation type="unfinished">Guardar</translation>
     </message>
     <message>
         <source>Name</source>
@@ -178,13 +193,6 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Renombrar</translation>
-    </message>
-</context>
-<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -316,10 +324,6 @@
         <translation>Pestaña</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation type="unfinished">Borrar</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Izquierda</translation>
     </message>
@@ -350,14 +354,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Columnas…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nueva lista de reproducción automática…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Editar lista de reproducción automática…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Renombrar…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Portada</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Mover</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copiar</translation>
     </message>
     <message>
         <source>Preview</source>

@@ -39,6 +39,8 @@ pub struct Habits {
     pub told_curve: u64 = EVEN_LEVEL
     /// Whether it's always at full volume, such as for an amplifier with a knob of its own.
     pub fixed_volume: bool = false
+    /// Whether playback stops at a track that can't be played, and doesn't go on with the next.
+    pub stops_at_bad: bool = false
     /// Which of `TIME_UNITS` listening time is in.
     pub unit: u64 = 0
 }
@@ -90,16 +92,16 @@ priv const FAR_STEPS: [u64; 9] = [10, 15, 20, 30, 45, 60, 120, 300, 600]
 /// The settings on one line, and back.
 pub fn Habits.text(h: Habits) -> str {
     let bits = std.text.join([if on { "1" } else { "0" } for on in [h.stop_once, h.cursor_follows, h.follows_cursor, h.stop_if_deleted, h.ends_with_queue, h.empty_queue, h.history]], " ")
-    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches} ${h.curve} ${h.told_curve} ${if h.fixed_volume { "1" } else { "0" }} ${h.unit} ${if h.only_sums { "1" } else { "0" }}"
+    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches} ${h.curve} ${h.told_curve} ${if h.fixed_volume { "1" } else { "0" }} ${h.unit} ${if h.only_sums { "1" } else { "0" }} ${if h.stops_at_bad { "1" } else { "0" }}"
 }
 
 pub fn read_habits(text: str) -> Habits {
     let n = [fycore.leading_number(x) for x in text.split(" ")]
-    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 && n.len() != 19 && n.len() != 21 && n.len() != 22 { return Habits {} }
+    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 && n.len() != 19 && n.len() != 21 && n.len() != 22 && n.len() != 23 { return Habits {} }
     let first = Habits { stop_once: n[0] == 1, cursor_follows: n[1] == 1, follows_cursor: n[2] == 1, stop_if_deleted: n[3] == 1, ends_with_queue: n[4] == 1, empty_queue: n[5] == 1, history: n[6] == 1, step: std.num.clamp(n[7], 1, 600), far_step: std.num.clamp(n[8], 1, 3600) }
     // The others came later.
     if n.len() == 9 { return first }
-    Habits { only_sums: n.len() > 21 && n[21] == 1, percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, fixed_volume: n.len() > 20 && n[19] == 1, unit: if n.len() > 20 { std.num.min(n[20], 3) } else { 0 }, curve: if n.len() > 18 { std.num.min(n[17], 4) } else { USUAL_CURVE }, told_curve: if n.len() > 18 { std.num.min(n[18], 4) } else { EVEN_LEVEL }, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
+    Habits { stops_at_bad: n.len() > 22 && n[22] == 1, only_sums: n.len() > 21 && n[21] == 1, percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, fixed_volume: n.len() > 20 && n[19] == 1, unit: if n.len() > 20 { std.num.min(n[20], 3) } else { 0 }, curve: if n.len() > 18 { std.num.min(n[17], 4) } else { USUAL_CURVE }, told_curve: if n.len() > 18 { std.num.min(n[18], 4) } else { EVEN_LEVEL }, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
 }
 
 fn Habits.takes_at(h: Habits) -> u64 {
@@ -147,6 +149,7 @@ priv fn habit_choices(p: Player) -> Vec<Choice> {
         Choice { key: "follows-cursor", title: "Play what's selected next", about: "Selecting a track while another plays has it come next, before the queue. Not while the queue is what plays.", on: h.follows_cursor, msg: with_habits(Habits { follows_cursor: !h.follows_cursor, ..h }) }
         Choice { key: "stop-deleted", title: "Stop when the playlist that plays is deleted", about: "Otherwise the track plays on, and the library comes after it.", on: h.stop_if_deleted, msg: with_habits(Habits { stop_if_deleted: !h.stop_if_deleted, ..h }) }
         Choice { key: "ends-with-queue", title: "Stop when the queue has run out", about: "Otherwise the playlist goes on where it was.", on: h.ends_with_queue, msg: with_habits(Habits { ends_with_queue: !h.ends_with_queue, ..h }) }
+        Choice { key: "stops-at-bad", title: "Stop at a track that can't be played", about: "Otherwise the next one plays, and the message at the bottom says which it was.", on: h.stops_at_bad, msg: with_habits(Habits { stops_at_bad: !h.stops_at_bad, ..h }) }
         Choice { key: "from-queue", title: "Go on from tracks in the queue", about: "After one, its own playlist goes on from there, and not from where it was.", on: h.from_queue, msg: with_habits(Habits { from_queue: !h.from_queue, ..h }) }
         Choice { key: "empty-queue", title: "Start with an empty queue", about: "What's in the queue when the player closes isn't there the next time.", on: h.empty_queue, msg: with_habits(Habits { empty_queue: !h.empty_queue, ..h }) }
         Choice { key: "history", title: "Keep a history of what you play", about: "For the statistics. Without it, only how many times each track has played is counted. What's there already stays.", on: h.history, msg: with_habits(Habits { history: !h.history, ..h }) }

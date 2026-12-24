@@ -13,6 +13,13 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopírovať</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>Name</source>
@@ -180,14 +187,21 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Stĺpce…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Predný obal</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Presunúť</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopírovať</translation>
     </message>
 </context>
 <context>

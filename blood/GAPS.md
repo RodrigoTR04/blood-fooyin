@@ -21,12 +21,6 @@ lists that were used for that.
 - Build: Show those songs under the listen they belong to.
 - Depends on: Nothing.
 
-### 10. Files that can't be played
-- C++: Asks whether to continue or stop, with an "always continue" box (src/gui/guiapplication.cpp:2338; SkipUnavailable is off by default).
-- Port: Goes on with the next track, and says "Can't play" at the bottom. A lost sound device is waited for.
-- Build: A choice of stopping there instead.
-- Depends on: Nothing.
-
 ### 12. Tag reading and writing that differs: text, ratings, counts
 - C++: APE tag schemes for MP3 (ID3v2+ID3v1 default, ID3v2, APE+ID3v1, APE); ID3v2.3 values split on ";" by a switch (default on); a preferred fallback encoding (auto or Windows-1251); choosable tag names for text ratings and counts (FMPS_RATING/RATING, FMPS_PLAYCOUNT/PLAYCOUNT by default); a POPM owner kept on rewrite; Opus header modes track, album (default), leave null (src/core/engine/input/taglibparser.cpp, ratingtagpolicy.cpp, tagpolicy.cpp).
 - Port: ID3 only for MP3, always splits, encodings are guessed but never Greek, Hebrew, Arabic, Turkish or KOI8-R ones, and no choice of one for when that is wrong, fixed tag names, no POPM owner, POPM written in addition to text rather than instead (blood/app/tagging.blood:103-120, blood/audio/id3.blood:9-22). 
@@ -35,16 +29,10 @@ lists that were used for that.
 
 ## 2. Noticed at once
 
-### 13. No right-click menus
-- C++: Menus on tracks, playlists, the tree, filters, folder browser, queue, radio stations and layout parts; every entry can be hidden or reordered on settings pages (src/gui/trackselectioncontroller.cpp:136, src/gui/settings/context).
-- Port: Only left clicks are handled (blood/app/window.blood:154); commands are buttons above the list, pages and keys.
-- Build: A context menu primitive, then one menu per view built from the existing action table; the configuration pages come last.
-- Depends on: Track commands below, so the menus have them.
-
-### 14. One action on a selection: stop after it, replace, append, queue next, love
-- C++: On any selection from any view: add/replace/send to current, active (playing) or new playlist and to the queue (replace, next, add); stop after this track; separate Love and Unlove; "append and play if stopped"; playlist named from the selection's tags; playing actions from tree, folders and queue (src/gui/trackselectioncontroller.cpp:136).
-- Port: Add to a chosen list, new list, queue and play-next exist (blood/app/arrange.blood, blood/app/window.blood:294-309). No replace, no "playing list" target, no stop-after-chosen, love is a toggle, no queue actions on tree nodes.
-- Build: The missing commands in the action table with keys; then expose them in every view and in the menus.
+### 13. Right-click menus: choosing what's in them
+- C++: Every entry of a menu can be hidden or put in another order on settings pages (src/gui/settings/context).
+- Port: Menus on tracks, tabs, the tree, filters, columns, the queue and the artwork (blood/app/menu.blood). What's in them is fixed. None on parts of a layout, folders on the page for looking around, or controls.
+- Build: The page for choosing entries, and menus in the remaining places.
 - Depends on: Nothing.
 
 ### 15. No file or folder choosers
@@ -171,7 +159,7 @@ lists that were used for that.
 
 ### 36. Playback controls, A-B repeat, seek and volume
 - C++: Choose which transport buttons show and vertical layout; selectors for device, ReplayGain mode and DSP preset in the bar; repeat and shuffle modes set directly (menu); A-B: set A, set B, enable, clear, markers with colour and width, seek on change, from the seek bar; seek steps free (4 s and 30 s), volume step 1% with small 1 and large 5 on the control; mouse wheel over volume and seek bar; rating keys on the stars; "Live" on streams (src/gui/controls, src/gui/widgets/abrepeatcontrols.cpp).
-- Port: Buttons for play, stop, next, previous; cycling repeat and shuffle; one A-B button; steps from fixed lists (5% volume); no wheel (NEW0021) (blood/app/icons.blood:99-105, blood/app/habits.blood:164-181).
+- Port: Buttons for play, stop, next, previous; cycling repeat and shuffle; one A-B button; steps from fixed lists (5% volume); the wheel works over the volume and seek bar (blood/app/icons.blood:99-105, blood/app/habits.blood:164-181).
 - Build: Wheel on volume and seek; separate A-B actions and markers; direct mode actions; device and gain drop-downs; free step values.
 - Depends on: Nothing.
 
@@ -189,7 +177,7 @@ lists that were used for that.
 
 ### 39. Keys, global shortcuts and mouse buttons
 - C++: Every action can have keys, including the ones listed here as buttons only; shortcuts can target the playing track; a filter for the list and an id column; X11 grab backend and portal with preferred trigger; back/forward mouse buttons; show/hide window action (src/gui/settings/shortcuts, src/plugins/globalhotkeys).
-- Port: An action table with keys and portal shortcuts (blood/app/keys.blood:52-136, blood/desktop/global.blood). No X11 backend, no mouse buttons (NEW0020).
+- Port: An action table with keys and portal shortcuts (blood/app/keys.blood:52-136, blood/desktop/global.blood). No X11 backend. The back and forward mouse buttons are fixed to the track before and after.
 - Build: Add the unbindable actions (NEW0023), mouse buttons, preferred triggers; X11 only if wanted.
 - Depends on: Track commands.
 

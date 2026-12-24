@@ -9,6 +9,25 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">Ubah nama</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Salin</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Simpan</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Hapus</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>Edit autoplaylist</source>
@@ -17,10 +36,6 @@
     <message>
         <source>Create</source>
         <translation type="unfinished">Buat</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Simpan</translation>
     </message>
     <message>
         <source>Name</source>
@@ -69,13 +84,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Rincian</translation>
-    </message>
-</context>
-<context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation type="unfinished">Ubah nama</translation>
     </message>
 </context>
 <context>
@@ -128,10 +136,6 @@
 <context>
     <name>keys</name>
     <message>
-        <source>Delete</source>
-        <translation>Hapus</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Kiri</translation>
     </message>
@@ -155,14 +159,25 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation type="unfinished">Sunting Autoplaylist…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished">Ubah nama…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Sampul Depan</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Pindahkan</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Salin</translation>
     </message>
 </context>
 <context>

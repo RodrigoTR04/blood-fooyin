@@ -20,6 +20,25 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Перейменувати</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Копіювати</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Зберегти</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Видалити</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -32,10 +51,6 @@
     <message>
         <source>Create</source>
         <translation>Створити</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Зберегти</translation>
     </message>
     <message>
         <source>Name</source>
@@ -187,13 +202,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Деталі</translation>
-    </message>
-</context>
-<context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Перейменувати</translation>
     </message>
 </context>
 <context>
@@ -360,10 +368,6 @@
         <translation>Вкладка</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Видалити</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Ліворуч</translation>
     </message>
@@ -401,6 +405,29 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Колонки…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Новий автоматичний список відтворення…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Редагувати автоматичний список відтворення…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Перейменувати…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Передня обкладинка</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -412,10 +439,6 @@
     <message>
         <source>Move</source>
         <translation type="unfinished">Перемістити</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Копіювати</translation>
     </message>
 </context>
 <context>

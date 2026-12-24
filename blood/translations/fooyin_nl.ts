@@ -20,14 +20,29 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>ask</name>
     <message>
-        <source>Edit autoplaylist</source>
-        <translation>Bewerk automatische afspeellijst</translation>
+        <source>Rename</source>
+        <translation type="unfinished">Naam wijzigen</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopiëren</translation>
     </message>
     <message>
         <source>Save</source>
         <translation>Opslaan</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Verwijder</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Bewerk automatische afspeellijst</translation>
     </message>
     <message>
         <source>Name</source>
@@ -152,13 +167,6 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation type="unfinished">Naam wijzigen</translation>
-    </message>
-</context>
-<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -243,10 +251,6 @@
         <translation type="unfinished">Omlaag verplaatsen</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Verwijder</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Links</translation>
     </message>
@@ -284,6 +288,25 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Kolommen…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Bewerk automatische afspeellijst…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished">Naam wijzigen…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Voorblad</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -295,10 +318,6 @@
     <message>
         <source>Move</source>
         <translation>Verplaatsen</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopiëren</translation>
     </message>
 </context>
 <context>

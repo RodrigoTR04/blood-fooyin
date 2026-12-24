@@ -16,6 +16,21 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Nimeä uudelleen</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopioi</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Poista</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>Create</source>
@@ -94,13 +109,6 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Nimeä uudelleen</translation>
-    </message>
-</context>
-<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -165,10 +173,6 @@
         <translation>Asetukset</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Poista</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Vasemmalla</translation>
     </message>
@@ -185,6 +189,17 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Rename…</source>
+        <translation>Nimeä uudelleen…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Etukansi</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -196,10 +211,6 @@
     <message>
         <source>Move</source>
         <translation>Siirrä</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopioi</translation>
     </message>
 </context>
 <context>

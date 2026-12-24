@@ -1,0 +1,113 @@
+/// Small questions over the window, such as for a playlist's new name.
+namespace fooyin
+
+@derive(Copy, Eq)
+pub enum AskFor {
+    Rename(u64)
+    Group(u64)
+    /// A copy of a playlist, and what that's called.
+    Double(u64)
+    Export(u64)
+    Delete(u64)
+}
+
+pub enum AskMsg {
+    Open(AskFor)
+    Type(str)
+    Done
+    Close
+}
+
+pub struct Ask {
+    pub what: AskFor
+    pub text: str = ""
+}
+
+/// Whether there's something to type.
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) }
+
+pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Open(what) => {
+            let id = match what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id }
+            let .Some(at) = p.list_at(id) else { return }
+            let name = p.lists[at].name.clone()
+            // One with nothing in it can simply go.
+            if (what is .Delete(_)) && (!p.list_page.ask_first || p.lists[at].entries.is_empty()) {
+                p.ask = .Some(Ask { what })
+                p.update_ask(.Done, mut out, mut jobs)
+                return
+            }
+            p.ask = .Some(Ask { what, text: match what { .Rename(_) => name, .Group(_) => p.lists[at].group.clone(), .Double(_) => p.look.fill("%1 (copy)", ["$name"]), .Export(_) => "~/${name.replace("/", "-")}.m3u8", .Delete(_) => "" } })
+            p.focus_ask = true
+        }
+        .Type(text) => { if move std.mem.take(mut p.ask) is .Some(a) {
+            a.text = text.clone()
+            p.ask = .Some(a)
+        } }
+        .Close => { p.ask = .None }
+        .Done => {
+            let .Some(a) = move std.mem.take(mut p.ask) else { return }
+            let text = fycore.text.trimmed(a.text)
+            if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
+            match a.what {
+                .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
+                .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
+                .Double(id) => {
+                    let .Some(at) = p.list_at(id) else { return }
+                    let new = add_list(mut p, text, [e.track.clone() for e in p.lists[at].entries])
+                    open_tab(mut p, .List { id: new })
+                }
+                .Export(id) => {
+                    let .Some(at) = p.list_at(id) else { return }
+                    jobs.push(.Export { path: text, tracks: [e.track.clone() for e in p.lists[at].entries] })
+                }
+                .Delete(id) => {
+                    if p.list_at(id) is .None { return }
+                    if p.tab != (Tab.List { id }) { open_tab(mut p, .List { id }) }
+                    p.list_page.deleting = id
+                    p.update(.DeletePlaylist, mut out, mut jobs)
+                }
+            }
+            p.unsaved = true
+            refresh(mut p)
+        }
+    }
+}
+
+pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
+    let .Some(a) = p.ask else { return }
+    let c = p.look.colours.clone()
+    let id = match a.what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id }
+    let name = if p.list_at(id) is .Some(at) { p.lists[at].name.clone() } else { "" }
+    let title = match a.what {
+        .Rename(_) => p.look.fill("A new name for %1", [name])
+        .Group(_) => p.look.fill("The group %1 is in. Groups can be in others, as in Mine/Old", [name])
+        .Double(_) => p.look.fill("What the copy of %1 is called", [name])
+        .Export(_) => p.look.fill("Where to save %1, as .m3u8 or .pls", [name])
+        .Delete(_) => p.look.fill("Delete %1?", [name])
+    }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete" }
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let field = field_spec(mut v, p.look)
+    v.stack("ask", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Ask(.Close))
+        v.key(.Enter, ui.Mods {}, .Ask(.Done))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Ask(.Close)), .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 440.0 }, h: .Hug, gap: 12.0, style: panel }) { mut v =>
+                v.text_box("title", title, .Fill, .Hug, strong)
+                if a.what.has_text() { v.field("text", title, a.text, field) { move text => Msg.Ask(.Type(text)) } }
+                v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    v.space()
+                    button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close))
+                    button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
+                }
+            }
+            v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }
+        }
+    }
+}

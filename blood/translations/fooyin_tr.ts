@@ -13,6 +13,25 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>İsmini değiştir</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopyala</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Sil</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -25,10 +44,6 @@
     <message>
         <source>Create</source>
         <translation>Yarat</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Kaydet</translation>
     </message>
     <message>
         <source>Name</source>
@@ -107,13 +122,6 @@
     <message>
         <source>Search</source>
         <translation>Ara</translation>
-    </message>
-</context>
-<context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>İsmini değiştir</translation>
     </message>
 </context>
 <context>
@@ -198,10 +206,6 @@
         <translation>Sekme</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Sil</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Sol</translation>
     </message>
@@ -225,14 +229,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Sütunlar…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Yeni otomatik oynatma listesi…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Otomatik oynatma listesini düzenle…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>İsmini değiştir…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Albüm kapağı (ön)</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Taşı</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopyala</translation>
     </message>
 </context>
 <context>

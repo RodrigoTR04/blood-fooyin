@@ -118,6 +118,9 @@ pub enum Msg {
     Records(RecordsMsg)
     /// Something about the list that's shown.
     Arrange(ListEdit)
+    Send(SendMsg)
+    Menu(MenuMsg)
+    Ask(AskMsg)
     Places(PlacesMsg)
     Switcher(SwitcherMsg)
     Scripts(ScriptsMsg)
@@ -402,6 +405,12 @@ pub struct Player {
     /// Whether playback stops at the end of each track, `Previous` can start a track again, and the player goes on where it
     /// was the next time it opens.
     pub stop_after: bool = false
+    /// The one track that playback stops after.
+    pub stop_at: Option<Place> = .None
+    /// The menu and the question that are open over the window, and whether the question should get the keyboard.
+    pub menu: Option<Menu> = .None
+    pub ask: Option<Ask> = .None
+    pub focus_ask: bool = false
     pub rewind: bool = false
     pub resume: bool = false
     /// Whether it waits for being told to play then.
@@ -782,7 +791,7 @@ priv fn prepare_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
 }
 
 priv fn choose_next(mut p: Player, mut out: Vec<fyaudio.Command>) {
-    let place: Option<Place> = if p.playing is .None || p.stop_after || !p.habits.gapless { .None } else if still_fits(p) { return } else { decide(mut p, true) }
+    let place: Option<Place> = if p.playing is .None || stops_here(p) || !p.habits.gapless { .None } else if still_fits(p) { return } else { decide(mut p, true) }
     // Connecting to a station takes a while, and most never end, so it isn't done ahead.
     if place is .Some(to) { if track_at(p, to) is .Some(t) { if is_remote(t) { place = .None } } }
     let before: Option<Place> = if p.upcoming is .Some(next) { .Some(next.place) } else { .None }
@@ -976,7 +985,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
     if is_current {
         if p.playing is .Some(play) { p.message = p.look.fill("Can't play %1", ["${play.track.path}"]) }
         p.upcoming = .None
-        if give_up || !go_next(mut p, mut out) {
+        if give_up || p.habits.stops_at_bad || !go_next(mut p, mut out) {
             stopped(mut p)
             out.push(.Stop)
         }
@@ -994,7 +1003,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
             .Station { .. } => {}
         }
     }
-    if !give_up { prepare_next(mut p, mut out) }
+    if !give_up && !p.habits.stops_at_bad { prepare_next(mut p, mut out) }
 }
 
 /// Gives every copy of some tracks new statistics. `changed` has them by the tracks' `identity`.
@@ -1142,8 +1151,8 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
         p.last_ended = h.ended
         if h.ended == serial {
             // What comes next wasn't ready if it's on the internet.
-            if p.stop_after || !go_next(mut p, mut out) {
-                if p.habits.stop_once { p.stop_after = false }
+            if stops_here(p) || !go_next(mut p, mut out) {
+                has_stopped(mut p)
                 stopped(mut p)
             }
             return
@@ -1831,6 +1840,9 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if !tracks.is_empty() { jobs.push(.ExtractCovers { tracks, cover: p.cover }) }
         }
         .Enlarge => { p.enlarged = !p.enlarged }
+        .Send(m) => p.update_send(m, mut out, mut jobs)
+        .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .Ask(m) => p.update_ask(m, mut out, mut jobs)
         .Back => close_pages(mut p)
         // The music goes on if there's a way to get the window back.
         .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }

@@ -13,14 +13,29 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>ask</name>
     <message>
-        <source>Create</source>
-        <translation>Sukurti</translation>
+        <source>Rename</source>
+        <translation>Pervadinti</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopijuoti</translation>
     </message>
     <message>
         <source>Save</source>
         <translation type="unfinished">Išsaugoti</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished">Pašalinti</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>Create</source>
+        <translation>Sukurti</translation>
     </message>
     <message>
         <source>Name</source>
@@ -122,13 +137,6 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation>Pervadinti</translation>
-    </message>
-</context>
-<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -217,10 +225,6 @@
         <translation type="unfinished">Pajudinti į apačią</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation type="unfinished">Pašalinti</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Kairė</translation>
     </message>
@@ -244,14 +248,25 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Stulpeliai…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Pervadinti…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Priekinis viršelis</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Perkelti</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopijuoti</translation>
     </message>
 </context>
 <context>

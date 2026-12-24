@@ -20,11 +20,26 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">Renominar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copiar</translation>
+    </message>
     <message>
         <source>Save</source>
         <translation type="unfinished">Gardar</translation>
     </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished">Remover</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
     <message>
         <source>Name</source>
         <translation type="unfinished">Nómine</translation>
@@ -128,13 +143,6 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Rename</source>
-        <translation type="unfinished">Renominar</translation>
-    </message>
-</context>
-<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -211,10 +219,6 @@
         <source>Tab</source>
         <translation>Carte</translation>
     </message>
-    <message>
-        <source>Delete</source>
-        <translation type="unfinished">Remover</translation>
-    </message>
 </context>
 <context>
     <name>language</name>
@@ -245,6 +249,17 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Columnes…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished">Renominar…</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -256,10 +271,6 @@
     <message>
         <source>Move</source>
         <translation>Mover</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Copiar</translation>
     </message>
 </context>
 <context>

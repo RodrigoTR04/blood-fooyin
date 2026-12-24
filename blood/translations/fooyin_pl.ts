@@ -32,6 +32,29 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Rename</source>
+        <translation>Zmień nazwę</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiuj</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Zapisz</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Usuń</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+</context>
+<context>
     <name>auto</name>
     <message>
         <source>New autoplaylist</source>
@@ -44,14 +67,6 @@
     <message>
         <source>Create</source>
         <translation>Utwórz</translation>
-    </message>
-    <message>
-        <source>Save</source>
-        <translation>Zapisz</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Anuluj</translation>
     </message>
     <message>
         <source>Name</source>
@@ -258,10 +273,6 @@
     <message>
         <source>Devices</source>
         <translation>Urządzenia</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Zmień nazwę</translation>
     </message>
 </context>
 <context>
@@ -506,10 +517,6 @@
         <translation>Karta</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Usuń</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Do lewej</translation>
     </message>
@@ -555,6 +562,33 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>Convert…</source>
+        <translation>Konwertuj…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Kolumny…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nowa automatyczna lista odtwarzania…</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist…</source>
+        <translation>Edytuj automatyczną listę odtwarzania…</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Zmień nazwę…</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Okładka przednia</translation>
+    </message>
+</context>
+<context>
     <name>messages</name>
     <message>
         <source>Clear</source>
@@ -573,10 +607,6 @@
     <message>
         <source>Move</source>
         <translation>Przenieś</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopiuj</translation>
     </message>
     <message>
         <source>Preview</source>
