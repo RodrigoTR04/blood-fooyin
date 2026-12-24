@@ -45,6 +45,8 @@ pub enum Msg {
     SelectAlbum { at: u64, toggle: bool }
     /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
     Select { at: u64, toggle: bool, extend: bool }
+    /// The same with where the pointer is, from where it can be dragged.
+    Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32 }
     PlayAt(u64)
     PlaySelected
     MoveCursor(i64)
@@ -123,6 +125,7 @@ pub enum Msg {
     Arrange(ListEdit)
     Send(SendMsg)
     Menu(MenuMsg)
+    Drag(DragMsg)
     Ask(AskMsg)
     /// Opens the desktop's window for choosing files.
     Choose(ChooseFor)
@@ -414,6 +417,7 @@ pub struct Player {
     pub stop_at: Option<Place> = .None
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    pub drag: Drag = Drag {}
     pub menu_bar: bool = false
     pub ask: Option<Ask> = .None
     /// What the desktop was asked to have the user choose last, and what that's for.
@@ -1854,9 +1858,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Enlarge => { p.enlarged = !p.enlarged }
         .Send(m) => p.update_send(m, mut out, mut jobs)
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
         .Ask(m) => p.update_ask(m, mut out, mut jobs)
-        .Back => close_pages(mut p)
+        .Back => { if p.drag.on { p.drag = Drag {} } else { close_pages(mut p) } }
         // The music goes on if there's a way to get the window back.
         .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
         .Devices(m) => p.update_devices(m, mut jobs)
@@ -1923,6 +1928,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             close_pages(mut p)
             p.wanted_list = .None
             open_tab(mut p, tab)
+        }
+        .Press { at, toggle, extend, x, y } => {
+            let waits = p.take_row(at) && !toggle && !extend
+            if !waits { p.update(.Select { at, toggle, extend }, mut out, mut jobs) }
+            p.update_drag(.Take { x, y }, mut out, mut jobs)
         }
         .Select { at, toggle, extend } => {
             select(mut p, at, toggle, extend)

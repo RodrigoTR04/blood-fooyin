@@ -112,6 +112,11 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: f.bold() })
     // One that can't be played.
     let gone = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), clip_children: true })
+    let rows_end: f32 = 0.0
+    for i in at.first..at.end { rows_end += p.row_height(i) }
+    let dragging = p.drag.on
+    let held = p.drag.held
+    let drop_mark = v.style(ui.Style { bg: .Some(theme.accent) })
     v.list("tracks", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
         for i in at.first..at.end {
             let row = p.shown[i]
@@ -122,10 +127,12 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let is_chosen = p.selected.contains(id)
             let main = if p.broken.contains(t.key()) { gone } else if !is_playing { text } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { heard_chosen } else { heard }
             let row_style = if is_chosen { chosen } else if is_playing { lit } else { plain }
+            let mark: Option<bool> = if p.drag.over is .Some(.Row { id: over, after }) { if over == id && p.drag.on { .Some(after) } else { .None } } else { .None }
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
             if !(p.list_style is .None) { draw_heads(p, mut v, i, width) } else if p.has_head(i) { draw_album(p, mut v, i) }
-            v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: high }, align: .Center, style: row_style }) { mut v =>
+            if mark == .Some(false) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
+            v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: if mark is .None { high } else { high - 2.0 } }, align: .Center, style: row_style }) { mut v =>
                 if p.tab is .Radio { draw_icon(p, mut v, t) }
                 for n in 0..columns.len() {
                     // Stars and hearts can be pressed.
@@ -150,14 +157,21 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     cell(mut v, "column-$n", value, widths[n], ROW_HEIGHT * z, main)
                 }
             }
+            if mark == .Some(true) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
             v.on_input { move e =>
                 match e.kind {
                     .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Row { at: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                     .Down { button, clicks } if button is .Left => {
                         let toggle = e.mods.cmd || e.mods.ctrl
                         if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PlayAt(i)) }
-                        ui.Reply.Send(Msg.Select { at: i, toggle, extend: e.mods.shift })
+                        ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y })
                     }
+                    .Move => {
+                        let x = e.rect.x + e.x
+                        let y = e.rect.y + e.y
+                        if dragging { ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.Row { id, after: e.y > e.rect.h / 2.0 }), x, y })) } else if held { ui.Reply.Send(Msg.Drag(.Move { x, y })) } else { .Pass }
+                    }
+                    .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
                     _ => .Pass
                 }
             }
@@ -167,6 +181,8 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.on_input { move e =>
         match e.kind {
             .Wheel { dy, .. } => ui.Reply.Send(Msg.Scroll(dy))
+            // Rows say so themselves.
+            .Move if dragging && e.y > rows_end => ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.End), x: e.rect.x + e.x, y: e.rect.y + e.y }))
             .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Space, x: e.rect.x + e.x, y: e.rect.y + e.y }))
             _ => .Pass
         }
@@ -241,10 +257,11 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
             let list = p.lists[i]
             let kind: ui.kit.ButtonKind = if (p.tab == Tab.List { id: list.id }) { .Primary } else { .Ghost }
             button(mut v, p.look, "list-${list.id}", p.list_title(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
-            opens_menu(mut v, .Tab { list: list.id })
+            tab_input(p, mut v, list.id)
         }
         if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", p.look.fill("All (%1)", ["${p.lists.len() - 1}"]), ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
         button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
+        takes_drops(p, mut v, .NewList)
         button(mut v, p.look, "new-auto", p.look.say("+ Auto"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
         v.space()
         if p.free.layout is .None {
@@ -255,6 +272,7 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
         }
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         button(mut v, p.look, "queue", p.look.fill("Queue (%1)", ["${p.queue.items.len()}"]), ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
+        takes_drops(p, mut v, .Queue)
         let radio: ui.kit.ButtonKind = if p.tab is .Radio { .Primary } else { .Secondary }
         button(mut v, p.look, "radio-tab", p.look.say("Radio"), ui.kit.ButtonStyle { kind: radio, size: .Sm }, .Show(.Radio))
         let lyrics: ui.kit.ButtonKind = if p.tab is .Lyrics { .Primary } else { .Secondary }
@@ -397,6 +415,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             if usual && p.wanted_look.controls_below { draw_controls(p, mut v, width) }
             draw_control_bars(p, mut v, false)
         }
+        draw_drag(p, mut v)
         draw_open_menu(p, mut v)
         draw_ask(p, mut v)
     }

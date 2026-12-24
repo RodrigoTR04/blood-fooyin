@@ -1,0 +1,51 @@
+namespace fooyin
+
+/// Drags the selected tracks from a row to somewhere.
+priv fn dragging(mut p: Player, from: u64, to: Option<DropAt>) {
+    let _ = doing(mut p, .Press { at: from, toggle: false, extend: false, x: 50.0, y: 200.0 })
+    let _ = doing(mut p, .Drag(.Move { x: 52.0, y: 201.0 }))
+    assert !p.drag.on
+    let _ = doing(mut p, .Drag(.Move { x: 52.0, y: 230.0 }))
+    assert p.drag.on && p.drag.lets_go
+    let _ = doing(mut p, .Drag(.Over { at: to, x: 52.0, y: 240.0 }))
+    let _ = doing(mut p, .Drag(.Drop))
+    assert !p.drag.on
+}
+
+test "tracks are dragged in lists and to others" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    assert titles(p) == "One Two Ten"
+    dragging(mut p, 0, .Some(DropAt.Row { id: p.lists[1].entries[1].id, after: true }))
+    assert titles(p) == "Two One Ten" && p.selected.len() == 1
+    dragging(mut p, 0, .Some(DropAt.End))
+    assert titles(p) == "One Ten Two"
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert titles(p) == "Two One Ten"
+    // Several stay selected while they're dragged, and a click without that selects one.
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Press { at: 1, toggle: false, extend: false, x: 5.0, y: 5.0 })
+    assert p.selected.len() == 3
+    let _ = doing(mut p, .Drag(.Release))
+    assert p.selected.len() == 1
+    // The library stays in its order, but its tracks go to lists, the queue and new lists.
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let before = titles(p)
+    dragging(mut p, 0, .Some(DropAt.End))
+    assert titles(p) == before && p.message.contains("can't be changed")
+    dragging(mut p, 0, .Some(DropAt.List(id)))
+    dragging(mut p, 1, .Some(DropAt.Queue))
+    assert p.lists[1].entries.len() == 4 && p.queue.items.len() == 1
+    dragging(mut p, 1, .None)
+    let _ = doing(mut p, .Enqueue)
+    let _ = doing(mut p, .Show(.Queue))
+    dragging(mut p, 1, .Some(DropAt.Row { id: p.queue.items[0].id, after: false }))
+    assert p.queue.items.len() == 2
+    // Escape leaves everything as it was.
+    let _ = doing(mut p, .Press { at: 0, toggle: false, extend: false, x: 5.0, y: 5.0 })
+    let _ = doing(mut p, .Drag(.Move { x: 5.0, y: 50.0 }))
+    let _ = doing(mut p, .Back)
+    assert !p.drag.on
+}

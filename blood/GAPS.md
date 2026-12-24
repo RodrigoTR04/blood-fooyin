@@ -35,11 +35,11 @@ lists that were used for that.
 - Build: Only if wanted, since a layout can have rows of buttons already.
 - Depends on: Nothing.
 
-### 19. No drag and drop
-- C++: Drag rows to reorder, between views and playlists, from and to other programs, onto tabs; rubber-band selection (src/gui/playlist/playlistview.cpp).
-- Port: Rows move by Up/Down and keys; only edges are dragged (blood/app/free.blood:101).
-- Build: Row dragging within a list and queue first, then onto lists and tabs, then from a file manager.
-- Depends on: Window toolkit drag support.
+### 19. Dragging from and to other programs
+- C++: Files from a file manager can be dropped on lists and tabs, and tracks dragged out of them; dragging tabs, tree nodes and filters; rubber-band selection (src/gui/playlist/playlistview.cpp).
+- Port: Tracks are dragged in a list, and to tabs, new playlists and the queue (blood/app/drag.blood). Nothing comes from or goes to other programs, since Blood's window doesn't tell about that.
+- Build: The two drag protocols, of X11 and Wayland, next to blood/desktop/pointer.c. Then the rest as rows do it.
+- Depends on: Nothing.
 
 ### 20. Playlist view: headers, columns and presets
 - C++: Named presets with header, sub-header and row scripts, "Albums grouped by disc", sticky headers, header artwork and reflections, per-column alignment, a Playing column, custom column registry, header menu, per-playlist scroll and selection, sort presets; click actions choosable (src/gui/playlist/playlistwidget.cpp:1113, presetregistry.cpp).

@@ -487,7 +487,17 @@ priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std
         let x: i32 = 0
         let y: i32 = 0
         let button = fydesktop.Pointer.take(width, mut x, mut y)
-        if button == 0 { return }
+        if button == 0 { break }
+        if button == 1 {
+            if !p.drag.on { continue }
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.update(.Drag(.Drop), mut out, mut work)
+            for job in move work { let _ = jobs.send(move job) }
+            send_commands(move out, commands, st)
+            r.invalidate(.Main)
+            continue
+        }
         if button > 3 {
             let out: Vec<fyaudio.Command> = []
             let work: Vec<fylibrary.Job> = []
@@ -501,6 +511,11 @@ priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std
         let handle = r.window_handle(.Main)
         let _ = Waker.post(handle, PRESSED, which, x.to_i64(), y.to_i64())
         let _ = Waker.post(handle, LET_GO, which, x.to_i64(), y.to_i64())
+    }
+    // While the button is held, a window tells only the row that it was pressed on. What's under the pointer matters here.
+    if p.drag.lets_go {
+        p.drag.lets_go = false
+        let _ = Waker.post(r.window_handle(.Main), LET_GO, 0, (p.drag.place.0 * 16.0).to_i64(), (p.drag.place.1 * 16.0).to_i64())
     }
 }
 

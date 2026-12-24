@@ -9,7 +9,7 @@
 enum { WAITING = 32, WAKE = 0x4f01 };
 
 struct press {
-    // As X counts them: 2 is the middle one, 3 the right one, and 8 and 9 go back and forward.
+    // As X counts them: 1 is the left one, which only counts when it's let go, 2 is the middle one, 3 the right one, and 8 and 9 go back and forward.
     int32_t button;
     int32_t x, y;
 };
@@ -76,6 +76,11 @@ xcb_event *xcb_poll_for_event(void *connection)
             memcpy(at, bytes + 24, sizeof at);
             note(button, at[0] * 16, at[1] * 16);
         }
+        else if(type == 5 && button == 1) {
+            int16_t at[2];
+            memcpy(at, bytes + 24, sizeof at);
+            note(button, at[0] * 16, at[1] * 16);
+        }
         else if(type == 22) {
             uint16_t width;
             memcpy(&width, bytes + 20, sizeof width);
@@ -118,6 +123,9 @@ static void button(void *data, void *pointer, uint32_t serial, uint32_t time, ui
 {
     ((button_function)usual[BUTTON])(data, pointer, serial, time, which, state);
     if(state != 1) {
+        if(which == 0x110) {
+            note(1, at_x / 16, at_y / 16);
+        }
         return;
     }
     // Names from linux/input-event-codes.h: right, middle, side, extra, forward and back.
