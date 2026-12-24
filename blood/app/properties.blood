@@ -17,6 +17,11 @@ pub enum PropertyMsg {
     Fill
     Apply
     Ok
+    /// Shows the list of tracks beside the tabs, or not.
+    Sidebar
+    /// Has the window be about one of them, about another as well, or about all.
+    Only { at: u64, too: bool }
+    Everything
 }
 
 /// Whether that window is open.
@@ -39,7 +44,7 @@ fn Player.fill_tag_part(mut p: Player) {
     if p.editor_here && p.asks_first(.Refill) { return }
     let tracks = [with_waiting(p, t) for t in p.rated_tracks()]
     p.editor_here = !tracks.is_empty()
-    p.editor = if tracks.is_empty() { .None } else { .Some(Editor.new(tracks)) }
+    p.editor = if tracks.is_empty() { .None } else { .Some(Editor.new(tracks, p.fields_of(EDITOR_FIELDS))) }
     p.details.row = 0
 }
 
@@ -48,7 +53,7 @@ fn Player.ready_editor(mut p: Player) {
     if p.free.layout is .None || (!(p.editor is .None) && !p.editor_here) { return }
     p.editor_here = false
     let tracks = [with_waiting(p, t) for t in p.rated_tracks()]
-    if !tracks.is_empty() { p.editor = .Some(Editor.new(tracks)) }
+    if !tracks.is_empty() { p.editor = .Some(Editor.new(tracks, p.fields_of(EDITOR_FIELDS))) }
 }
 
 pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
@@ -87,6 +92,21 @@ pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fy
             p.ready_editor()
             if p.details.tab == 2 { p.update_edit_more(.AddGain) }
         }
+        .Sidebar => {
+            p.set_option("PropertiesDialog/SidebarVisible", if p.flag("PropertiesDialog/SidebarVisible") { "false" } else { "true" })
+            p.settle_options()
+        }
+        .Only { at, too } => {
+            if at >= p.details.all.len() || p.asks_first(.Close) { return }
+            if !too { p.details.some = Set.new() }
+            if !p.details.some.remove(at) { let _ = p.details.some.insert(at) }
+            p.use_scope()
+        }
+        .Everything => {
+            if p.asks_first(.Close) { return }
+            p.details.some = Set.new()
+            p.use_scope()
+        }
         .Ok => {
             p.save_edits()
             p.update(.CloseDialog, mut out, mut jobs)
@@ -94,15 +114,68 @@ pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fy
     }
 }
 
+/// Remembers which tracks the window is for, to go back to those it was opened with.
+fn Player.open_scope(mut p: Player) {
+    if p.free.layout is .None { return }
+    p.details.picked = p.picked.clone()
+    p.details.all = p.rated_tracks()
+    p.details.some = Set.new()
+}
+fn Player.use_scope(mut p: Player) {
+    let some: Vec<fycore.Track> = [p.details.all[i].clone() for i in 0..p.details.all.len() if p.details.some.contains(i)]
+    p.picked = if some.is_empty() { p.details.all.clone() } else { some }
+    p.editor = .None
+    p.ready_editor()
+    if p.details.tab == 2 && !(p.editor is .None) { provide { std.sys.Clock.Fixed } { p.update_edit_more(.AddGain) } }
+    p.details.seen = ""
+    p.details.asked = ""
+    p.show_details()
+}
+/// Goes back to what was picked, once the window is closed.
+fn Player.close_scope(mut p: Player) {
+    if p.details.all.is_empty() { return }
+    p.picked = p.details.picked.clone()
+    p.details.all = []
+    p.details.picked = []
+}
+
+/// How wide the list of tracks beside the tabs is.
+pub const SCOPE_WIDTH: f32 = 220.0
+
+priv fn draw_scope(p: Player, mut v: ui.View<Msg>, height: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let bare = ui.Style { radius: 5.0, clip_children: true, pad: ui.Insets.xy(6.0, 0.0) }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), ..bare })
+    let on = v.style(ui.Style { bg: .Some(l.chosen_dim), ..bare })
+    let script = p.opt("Interface/PropertiesSidebarTrackScript%20")
+    v.col("scope", ui.Box { w: .Fixed { pt: SCOPE_WIDTH - 8.0 }, h: .Fixed { pt: height }, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        v.scroll("tracks", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.row("all", ui.Box { w: .Fixed { pt: SCOPE_WIDTH - 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if p.details.some.is_empty() { on } else { plain } }) { mut v => v.text_box("name", "${l.say("All tracks")} (${p.details.all.len()})", .Fill, .Fixed { pt: 20.0 }, text) }
+            v.on_click(.Property(.Everything))
+            for i in 0..std.num.min(p.details.all.len(), 2000) {
+                let t = p.details.all[i]
+                let said = p.scripted(script, t, fycore.script.Context {})
+                v.row("track-$i", ui.Box { w: .Fixed { pt: SCOPE_WIDTH - 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: if p.details.some.contains(i) { on } else { plain } }) { mut v => v.text_box("name", if said.is_empty() { t.display_title() } else { said }, .Fill, .Fixed { pt: 20.0 }, text) }
+                v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Property(.Only { at: i, too: e.mods.ctrl || e.mods.cmd })), _ => .Pass } }
+            }
+        }
+    }
+}
+
 fn is_gain_field(name: str) -> bool { name.starts_with("REPLAYGAIN_") }
 
-pub fn draw_properties(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+pub fn draw_properties(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32) {
     let l = p.look
+    let beside = p.shows_scope()
+    let width = if beside { whole - SCOPE_WIDTH } else { whole }
     let field = field_spec(mut v, l)
     let now = p.details.tab
     let frame = v.style(ui.Style { bg: .Some(l.window), border: .Some(l.line), border_w: 1.0, radii: .Some(ui.CornerRadii.new(0.0, 5.0, 5.0, 5.0)), clip_children: true })
     let high = height - TAB_HEIGHT - BUTTON_HEIGHT - 8.0
-    v.col("tabbed", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + high } }) { mut v =>
+    v.row("with-scope", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + high }, gap: 8.0 }) { mut v =>
+    v.col("tabbed", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
     v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v =>
         for i in 0..6 { tab_button(mut v, l, "tab-$i", l.say(PROPERTY_TABS[i]), i == now, .Ghost, .Property(.Tab(i))) }
     }
@@ -117,9 +190,12 @@ pub fn draw_properties(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) 
         }
     }
     }
+    if beside { draw_scope(p, mut v, TAB_HEIGHT + high) }
+    }
     v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
         button(mut v, l, "before", "‹", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(false)))
         button(mut v, l, "after", "›", ui.kit.ButtonStyle { size: .Sm }, .EditMore(.Beside(true)))
+        sign_button(p, mut v, "sidebar", "sidebar-right", l.say("Toggle Sidebar"), false, .Property(.Sidebar))
         v.space()
         button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Property(.Ok))
         if now == 0 || now == 2 { button(mut v, l, "apply", l.say("Apply"), ui.kit.ButtonStyle { size: .Sm }, .Property(.Apply)) }
@@ -170,6 +246,9 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
             }
             if gain { return }
             for love in [true, false] {
+                let wanted = false
+                for f in p.fields_of(EDITOR_FIELDS) { if f.on && f.field == (if love { "love_editor" } else { "rating_editor" }) { wanted = true } }
+                if !wanted { continue }
                 v.row(if love { "love-row" } else { "rating-row" }, ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: TAG_ROW }, align: .Center }) { mut v =>
                     v.row("name", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text_box("said", l.say(if love { "Love" } else { "Rating" }), .Fill, .Fixed { pt: 20.0 }, name) }
                     v.rect("edge", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: edge })
@@ -186,10 +265,6 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
     if p.details.adding { v.row("adding", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
         v.field("new-name", l.say("Name, such as MOOD"), e.new_name, field) { move text => Msg.NewFieldName(text) }
         button(mut v, l, "add-field", l.say("Add"), ui.kit.ButtonStyle { size: .Sm }, .AddField)
-    } }
-    if p.details.filling { v.row("filling", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
-        v.field("pattern", "%artist%/%album%/%track% - %title%", e.pattern, field) { move text => Msg.EditorPattern(text) }
-        button(mut v, l, "fill", l.say("Fill in"), ui.kit.ButtonStyle { size: .Sm }, .FillTags)
     } }
     v.row("tag-tools", ui.Box { w: .Fill, h: .Fixed { pt: 46.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
         sign_button(p, mut v, "add", "list-add", l.say("Add"), false, .Property(.Add))
@@ -303,3 +378,7 @@ fn Player.properties_title(p: Player) -> str {
     let about = if n == 1 { if p.first_rated() is .Some(t) { t.display_title() } else { "" } } else { p.look.fill("%1 tracks", ["$n"]) }
     "${p.look.say("Properties")} - $about - ${p.look.say(PROPERTY_TABS[std.num.min(p.details.tab, 5)])}"
 }
+fn Player.shows_scope(p: Player) -> bool { p.flag("PropertiesDialog/SidebarVisible") && !p.details.all.is_empty() }
+
+/// Whether the window for filling in tags is open.
+fn Player.fills(p: Player) -> bool { p.details.filling && !(p.editor is .None) && !(p.free.layout is .None) }

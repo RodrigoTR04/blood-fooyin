@@ -152,6 +152,7 @@ pub enum Msg {
     Bars(BarMsg)
     Chart(ChartMsg)
     Property(PropertyMsg)
+    Fill(FillMsg)
     Drag(DragMsg)
     Ask(AskMsg)
     /// Shows what a search finds in the library.
@@ -1599,6 +1600,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.message = message.clone()
                 p.outdated = true
             }
+            .Jpeg { key, data } => { if data.is_empty() { p.discord_pictures.insert(key.clone(), NO_PICTURE.clone()) } else { p.scrobble.to_do.push(.Upload { key: key.clone(), data: data.clone(), hours: std.num.clamp(p.num("Discord/ArtworkRetentionHours"), 1, 72).to_u64() }) } }
             .Extracted { message } => {
                 p.message = message.clone()
                 // There may be a file for the picture now.
@@ -1873,6 +1875,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .EditTags => {
             p.start_editing()
+            p.open_scope()
             p.details.tab = 0
         }
         .EditorPattern(text) => {
@@ -1970,6 +1973,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
         .CloseDialog => {
+            p.close_scope()
             p.prefs.changed = Map.new()
             close_pages(mut p)
             if !p.editor_here { p.editor = .None }
@@ -2109,6 +2113,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Zoom(by) => p.zoom_by(by)
         .Send(m) => p.update_send(m, mut out, mut jobs)
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .Fill(m) => p.update_fill(m)
         .Property(m) => p.update_properties(m, mut out, mut jobs)
         .Chart(m) => p.update_charts(m)
         .Bars(m) => p.update_bars(m, mut out, mut jobs)

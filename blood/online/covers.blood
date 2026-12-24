@@ -233,3 +233,27 @@ pub fn fetch_cover(address: str) -> Vec<u8> needs { http.Client } {
     }
     []
 }
+
+/// Where the C++ version puts pictures for Discord too.
+priv const PICTURE_HOST: str = "https://litterbox.catbox.moe/resources/internals/api.php"
+
+/// The parts of a form with a picture in it.
+fn picture_form(data: Vec<u8>, hours: u64, name: str, edge: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let text = "--$edge\r\nContent-Disposition: form-data; name=\"reqtype\"\r\n\r\nfileupload\r\n--$edge\r\nContent-Disposition: form-data; name=\"time\"\r\n\r\n${hours}h\r\n--$edge\r\nContent-Type: image/jpeg\r\nContent-Disposition: form-data; name=\"fileToUpload\"; filename=\"$name.jpg\"\r\n\r\n"
+    for b in std.bytes.of_str(text) { out.push(b) }
+    for b in data { out.push(b) }
+    for b in std.bytes.of_str("\r\n--$edge--\r\n") { out.push(b) }
+    out
+}
+
+/// Puts a picture on the internet for some hours. Gives its address and when it goes, or nothing.
+priv fn put_picture(data: Vec<u8>, hours: u64) -> str needs { http.Client, std.sys.Clock } {
+    if data.is_empty() || !(hours == 1 || hours == 12 || hours == 24 || hours == 72) { return "" }
+    let edge = "----${fycore.md5.hex("${data.len()} ${fycore.date.now_ms()}")}"
+    let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 30_000, total_ms: 30_000, idle_ms: 20_000 }
+    let options = http.RequestOptions { headers: [("User-Agent", AGENT), ("Content-Type", "multipart/form-data; boundary=$edge")], timeout: .Some(timeout), max_response_bytes: .Some(4096) }
+    let Some(reply) = (try http.Client.post(PICTURE_HOST, .Bytes { data: picture_form(data, hours, fycore.md5.hex("${data.len()}"), edge) }, options)).ok() else { return "" }
+    let address = fycore.text.trimmed((try reply.text()).ok() ?? "")
+    if reply.status < 200 || reply.status >= 300 || !address.starts_with("https://") || address.contains(" ") { "" } else { "$address ${fycore.date.now_ms() + hours.to_i64() * 3_600_000}" }
+}

@@ -64,17 +64,17 @@ priv fn shares_of(some: u64, all: u64) -> str { if some == 0 { "No" } else if so
 priv fn db_text(v: Option<f64>) -> str { if v is .Some(x) { "${std.text.fmt_f64_fixed(x, 2)} dB" } else { "" } }
 priv fn peak_text(v: Option<f64>) -> str { if v is .Some(x) { std.text.fmt_f64_fixed(x, 6) } else { "" } }
 
-priv const DETAIL_TAGS: [(str, str); 13] = [
-    ("ARTIST", "Artist"), ("TITLE", "Title"), ("ALBUM", "Album"), ("DATE", "Date"), ("GENRE", "Genre"), ("ALBUMARTIST", "Album Artist"), ("TRACKNUMBER", "Track Number"),
-    ("TRACKTOTAL", "Track Total"), ("DISCNUMBER", "Disc Number"), ("DISCTOTAL", "Disc Total"), ("COMPOSER", "Composer"), ("PERFORMER", "Performer"), ("COMMENT", "Comment"),
-]
+/// The tags that have names of their own, unless others are chosen.
+pub fn usual_detail_tags() -> Vec<(str, str)> { [("ARTIST", "Artist"), ("TITLE", "Title"), ("ALBUM", "Album"), ("DATE", "Date"), ("GENRE", "Genre"), ("ALBUMARTIST", "Album Artist"), ("TRACKNUMBER", "Track Number")] }
+/// Others that aren't kept with the rest.
+priv const EXTRA_TAGS: [str; 13] = ["ARTIST", "TITLE", "ALBUM", "DATE", "GENRE", "ALBUMARTIST", "TRACKNUMBER", "TRACKTOTAL", "DISCNUMBER", "DISCTOTAL", "COMPOSER", "PERFORMER", "COMMENT"]
 
 /// What's shown about `tracks`, in sections. Sections without anything aren't there. `folders` are the library's, with
-/// what they're called.
-pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
+/// what they're called. `fields` are the tags that have names, in their order, and the others are there as `<TAG>`.
+pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>, fields: Vec<(str, str)> = usual_detail_tags()) -> Vec<Section> {
     let several = tracks.len() > 1
     let tags = Section { title: "Metadata" }
-    for f in DETAIL_TAGS {
+    for f in fields {
         let all = Together {}
         for t in tracks { for value in t.tag(f.0) { all.add(value) } }
         push_line(mut tags, f.1, all.text())
@@ -82,7 +82,15 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
     // The others, by their names.
     let others: Map<str, Together> = Map.new()
     let names: Vec<str> = []
+    let known: Set<str> = Set.new()
+    for f in fields { let _ = known.insert(f.0.clone()) }
+    for name in EXTRA_TAGS { if !known.contains(name) {
+        let all = Together {}
+        for t in tracks { for value in t.tag(name) { all.add(value) } }
+        push_line(mut tags, "<$name>", all.text())
+    } }
     for t in tracks { for x in t.extra {
+        if known.contains(x.name) { continue }
         let Some(all) = others.remove(x.name) else {
             names.push(x.name.clone())
             let new = Together {}
@@ -94,7 +102,7 @@ pub fn details(tracks: Vec<Track>, folders: Vec<(str, str)>) -> Vec<Section> {
         others.insert(x.name.clone(), move all)
     } }
     names.sort()
-    for name in names { if others.remove(name) is .Some(all) { push_line(mut tags, name, all.text()) } }
+    for name in names { if others.remove(name) is .Some(all) { push_line(mut tags, "<$name>", all.text()) } }
 
     let place = Section { title: "Location" }
     let files = Together {}

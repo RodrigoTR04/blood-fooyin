@@ -33,7 +33,8 @@ priv fn place_of_name(names: Vec<str>, name: str) -> Option<u64> {
 /// How large the dialog is that's open.
 priv fn dialog_size(p: Player, width: f32, height: f32) -> (f32, f32) {
     if p.free.quick { return (620.0, 440.0) }
-    if p.shows_properties() { return (std.num.min(width - 20.0, 640.0), std.num.min(height - 20.0, 600.0)) }
+    if p.fills() { return (std.num.min(width - 20.0, 960.0), std.num.min(height - 20.0, 492.0)) }
+    if p.shows_properties() { return (std.num.min(width - 20.0, 640.0 + if p.shows_scope() { SCOPE_WIDTH } else { 0.0 }), std.num.min(height - 20.0, 600.0)) }
     if p.bars.open is .Quick { return (460.0, TITLE_BAR + BUTTON_HEIGHT + MARGIN * 2.0 + 2.0) }
     if !(p.bars.open is .Nothing) { return (std.num.min(width - 20.0, 800.0), std.num.min(height - 20.0, 510.0)) }
     if p.switcher.open && !p.switcher.adding { return (std.num.min(width - 20.0, 740.0), std.num.min(height - 20.0, 450.0)) }
@@ -49,6 +50,7 @@ priv const TITLE_BAR: f32 = 30.0
 
 fn Player.dialog_title(p: Player) -> str {
     if p.free.quick { return p.look.say("Quick Setup") }
+    if p.fills() { return p.look.say("Automatically Fill Values") }
     if p.shows_properties() { return p.properties_title() }
     if !(p.bars.open is .Nothing) { return p.found_title() }
     if !p.free.floating.is_empty() { return p.look.say(part_name(p.free.floating)) }
@@ -83,7 +85,7 @@ priv fn draw_dialog(p: Player, mut v: ui.View<Msg>) {
                 }
             }
             v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(MARGIN) }) { mut v =>
-                if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
+                if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
             }
         }
     }

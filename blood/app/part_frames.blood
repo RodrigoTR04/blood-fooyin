@@ -45,7 +45,10 @@ pub fn choice_button(p: Player, mut v: ui.View<Msg>, key: str, text: str, about:
 }
 
 /// What's selected or plays, as a table with a title for each section.
-pub fn draw_info_part(p: Player, mut v: ui.View<Msg>, width: f32) {
+pub fn draw_info_part(p: Player, mut v: ui.View<Msg>, width: f32, at: Option<u64> = .None) {
+    let shows = if at is .Some(n) { p.num_of(n, "SelectionInfo/Options").to_u64() } else { 87 }
+    let striped = if at is .Some(n) { p.flag_of(n, "SelectionInfo/AlternatingRows") } else { true }
+    let headed = if at is .Some(n) { p.flag_of(n, "SelectionInfo/ShowHeader") } else { true }
     let f = p.part_font("SelectionInfo")
     let z = f.times()
     let l = p.look
@@ -57,7 +60,7 @@ pub fn draw_info_part(p: Player, mut v: ui.View<Msg>, width: f32) {
     let plain = v.style(ui.Style { pad: ui.Insets { left: 6.0, top: 0.0, right: 0.0, bottom: 0.0 } })
     let line = v.style(ui.Style { bg: .Some(l.line) })
     let high = 24.0 * z
-    draw_heads_row(p, mut v, [HeadCell { name: p.look.say("Name"), width: names }, HeadCell { name: p.look.say("Value"), width: width - names }]) { _ => Option<Msg>.None }
+    if headed { draw_heads_row(p, mut v, [HeadCell { name: p.look.say("Name"), width: names }, HeadCell { name: p.look.say("Value"), width: width - names }]) { _ => Option<Msg>.None } }
     if p.details.sections.is_empty() {
         draw_note(p, mut v, p.look.say("No Selection"))
         return
@@ -65,13 +68,15 @@ pub fn draw_info_part(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.scroll("details", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         for i in 0..p.details.sections.len() {
             let s = p.details.sections[i]
+            if !info_shows(shows, s.title) { continue }
             let title = p.look.say(s.title)
             v.row("title-$i", ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: high + 4.0 }, align: .Center, gap: 2.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 10.0, bottom: 0.0 } }) { mut v =>
                 v.text("name", title, strong)
                 v.rect("line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: line })
             }
             for n in 0..s.lines.len() {
-                v.row("line-$i-$n", ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: high }, align: .Center, style: if n % 2 == 0 { other } else { plain } }) { mut v =>
+                if s.lines[n].0.starts_with("<") && !info_shows(shows, "Extended metadata") { continue }
+                v.row("line-$i-$n", ui.Box { w: .Fixed { pt: inner }, h: .Fixed { pt: high }, align: .Center, style: if striped && n % 2 == 0 { other } else { plain } }) { mut v =>
                     v.text_box("name", cut_to(mut v, p.look.say(s.lines[n].0), f.plain(), names - 10.0), .Fixed { pt: names - 6.0 }, .Fixed { pt: 20.0 * z }, text)
                     v.text_box("value", cut_to(mut v, s.lines[n].1.replace("\n", " "), f.plain(), std.num.max(inner - names - 12.0, 20.0)), .Fixed { pt: std.num.max(inner - names - 4.0, 20.0) }, .Fixed { pt: 20.0 * z }, text)
                 }

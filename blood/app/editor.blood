@@ -21,6 +21,9 @@ pub struct Field {
     pub mixed: bool = false
     /// Whether the user has typed in it, which is the only way to tell for one that's mixed.
     pub touched: bool = false
+    /// Whether it can have several values, and whether it's typed on several lines.
+    pub several: bool = false
+    pub lines: bool = false
     /// What each track gets, if a tool has set that. Typing in the field takes its place.
     pub own: Vec<str> = []
 }
@@ -52,7 +55,8 @@ pub fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
     let changed = false
     for i in 0..values.len() { if values[i] != joined(name, e.tracks[i].tag(name)) { changed = true } }
     let label = e.fields[at].label.clone()
-    e.fields[at] = field_of(e.tracks, name, label)
+    let (several, lines) = (e.fields[at].several, e.fields[at].lines)
+    e.fields[at] = Field { several, lines, ..field_of(e.tracks, name, label) }
     if !changed { return }
     if same {
         e.fields[at].text = values[0].clone()
@@ -65,7 +69,7 @@ pub fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
 }
 
 /// What a field has for a track now.
-priv fn Editor.value_of(e: Editor, f: Field, i: u64) -> str { if !f.own.is_empty() { f.own[i].clone() } else if f.is_changed() || !f.mixed { f.text.clone() } else { joined(f.name, e.tracks[i].tag(f.name)) } }
+fn Editor.value_of(e: Editor, f: Field, i: u64) -> str { if !f.own.is_empty() { f.own[i].clone() } else if f.is_changed() || !f.mixed { f.text.clone() } else { joined(f.name, e.tracks[i].tag(f.name)) } }
 
 /// Fills in tags from the names of the files. Gives what to tell the user.
 pub fn Editor.fill(mut e: Editor) -> str {
@@ -110,8 +114,9 @@ pub fn Editor.capitalise(mut e: Editor, at: u64) {
 priv fn joined(name: str, values: Vec<str>) -> str { if fycore.has_several(name) { std.text.join(values, "$BETWEEN ") } else if values.is_empty() { "" } else { values[0].clone() } }
 
 /// The values that `text` stands for.
-pub fn split_values(name: str, text: str) -> Vec<str> {
-    if !fycore.has_several(name) { return if text.is_empty() { [] } else { [text.clone()] } }
+pub fn split_values(name: str, text: str) -> Vec<str> { split_some(fycore.has_several(name), text) }
+priv fn split_some(several: bool, text: str) -> Vec<str> {
+    if !several { return if text.is_empty() { [] } else { [text.clone()] } }
     let out: Vec<str> = []
     for part in text.split(BETWEEN) {
         let value = fycore.text.trimmed(part)
@@ -130,13 +135,30 @@ priv fn field_of(tracks: Vec<fycore.Track>, name: str, label: str) -> Field {
 }
 
 /// An editor for `tracks`, of which there has to be at least one.
-pub fn Editor.new(tracks: Vec<fycore.Track>) -> Editor {
-    let fields = [field_of(tracks, f.0, f.1) for f in FIELDS]
+pub fn Editor.new(tracks: Vec<fycore.Track>, wanted: Vec<FieldRow> = usual_fields(EDITOR_FIELDS)) -> Editor {
+    let fields: Vec<Field> = []
+    for f in wanted {
+        let name = tag_of_field(f.field)
+        if f.on && !name.is_empty() && !name.ends_with("_EDITOR") && !is_rating(name) { fields.push(Field { several: f.several, lines: f.lines, ..field_of(tracks, name, f.name) }) }
+    }
+    // Those that aren't wanted are only there if they have something.
+    for f in FIELDS {
+        let there = false
+        for x in fields { if x.name == f.0 { there = true } }
+        for x in wanted { if tag_of_field(x.field) == f.0 { there = true } }
+        if there { continue }
+        let one = field_of(tracks, f.0, "<${f.0}>")
+        if one.mixed || !one.text.is_empty() { fields.push(one) }
+    }
     let others: Set<str> = Set.new()
     for t in tracks { for e in t.extra { if !is_rating(e.name) { let _ = others.insert(e.name.clone()) } } }
     let names = [name.clone() for name in others.items_view()]
     names.sort()
-    for name in names { fields.push(field_of(tracks, name, name)) }
+    for name in names {
+        let there = false
+        for x in fields { if x.name == name { there = true } }
+        if !there { fields.push(field_of(tracks, name, "<$name>")) }
+    }
     Editor { tracks: tracks.clone(), fields, lookup: lookup_for(tracks) }
 }
 
@@ -167,7 +189,7 @@ pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
     let out: Vec<fylibrary.TagEdit> = []
     for i in 0..e.tracks.len() {
         let track = e.tracks[i].clone()
-        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_values(f.name, if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() })) } }
+        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_some(f.several || fycore.has_several(f.name), if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() })) } }
         // A tool can leave some of them as they were.
         let same = true
         for name in names { if track.tag(name) != e.tracks[i].tag(name) { same = false } }
@@ -240,7 +262,7 @@ pub fn Player.start_editing(mut p: Player) {
     if tracks.is_empty() { return }
     close_pages(mut p)
     p.editor_here = false
-    p.editor = .Some(Editor.new(tracks))
+    p.editor = .Some(Editor.new(tracks, p.fields_of(EDITOR_FIELDS)))
 }
 
 /// Saves what was changed, and closes the editor.

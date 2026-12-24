@@ -11,8 +11,8 @@ pub struct ViewRow {
 
 pub enum ViewMsg {
     Row(u64)
-    /// Its box was pressed, or it was pressed twice.
-    Tick(u64)
+    /// The box in one of its cells was pressed, or it was pressed twice.
+    Tick { row: u64, cell: u64 }
     Twice(u64)
     Add
     Remove
@@ -101,6 +101,7 @@ fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
         "Playlist/Columns" => {
             for r in READY_COLUMNS { out.push(ViewRow { cells: ["[x]", p.look.say(r.0), r.1.clone(), p.look.say("Use display script"), ""] }) }
         }
+        "Interface/Selection Info" | "Tagging/Tag Editor" => return field_rows(p, fields_on(path))
         _ => return fixed_rows(c.usual)
     }
     out
@@ -139,12 +140,21 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
             if path == "Interface/Theme" { for i in 0..p.wanted_look.names().len() { if p.wanted_look.names()[i] == r.id { p.update(.Look(.Use(i)), mut out, mut jobs) } } }
             if path == "Interface/Layout" { p.free.chosen = fycore.leading_number(r.id) }
         }
-        .Tick(n) | .Twice(n) => {
+        .Tick { .. } | .Twice(_) => {
+            let (n, cell) = match msg { .Tick { row, cell } => (row, cell), .Twice(row) => (row, 0u64), _ => (0u64, 0u64) }
             p.prefs.row = .Some(n)
             let .Some(r) = p.chosen_row() else { return }
             if r.id.is_empty() { return }
             let at = fycore.leading_number(r.id)
             let twice = msg is .Twice(_)
+            let table = fields_on(path)
+            if !table.is_empty() {
+                let all = p.fields_of(table)
+                if at >= all.len() { return }
+                if cell == 0 { all[at].on = !all[at].on } else if cell == 3 { all[at].lines = !all[at].lines } else if cell == 4 { all[at].several = !all[at].several }
+                p.set_fields(table, all)
+                return
+            }
             let wanted: Option<Msg> = match path.clone() {
                 "Interface/Context Menu" => .Some(.MenuPage(.Toggle(r.id.clone())))
                 "Integrations/Run Services" => .Some(.Quick(.Switch(at)))
@@ -173,6 +183,12 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
                 "Tagging/Quick Tagger" => p.update(.Quick(.AddTag), mut out, mut jobs)
                 "Integrations/Run Services" => p.update(.Quick(.AddService), mut out, mut jobs)
                 "Playlist/Columns" => p.update(.Columns(.Open), mut out, mut jobs)
+                "Interface/Selection Info" | "Tagging/Tag Editor" => {
+                    let all = p.fields_of(fields_on(path))
+                    all.push(FieldRow { name: p.look.say("New field"), field: "" })
+                    p.set_fields(fields_on(path), all)
+                    p.prefs.row = .Some(all.len() - 1)
+                }
                 _ => {}
             }
             if p.presets.len() > kept || path == "Tagging/Quick Tagger" || path == "Integrations/Run Services" { if p.main_view() is .Some(c) { p.prefs.row = .Some(std.num.max(p.view_rows(path, c).len(), 1) - 1) } }
@@ -185,6 +201,11 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
                 // It asks once more before a folder goes.
                 "Library" => p.update(.Folders(.Remove(r.id.clone())), mut out, mut jobs)
                 "Library/Filters" | "Library/Sorting" => p.update(.Presets(.Remove(at)), mut out, mut jobs)
+                "Interface/Selection Info" | "Tagging/Tag Editor" => {
+                    let all = p.fields_of(fields_on(path))
+                    if at < all.len() { let _ = (try all.remove(at)).ok() }
+                    p.set_fields(fields_on(path), all)
+                }
                 "Tagging/Quick Tagger" => p.update(.Quick(.DropTag(at)), mut out, mut jobs)
                 "Integrations/Run Services" => p.update(.Quick(.DropService(at)), mut out, mut jobs)
                 _ => {}
@@ -198,13 +219,21 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
             let by: i64 = if msg is .Up { -1 } else { 1 }
             let to = at.to_i64() + by
             if to < 0 { return }
+            if !fields_on(path).is_empty() {
+                let all = p.fields_of(fields_on(path))
+                if to.to_u64() >= all.len() || at >= all.len() { return }
+                all.swap(at, to.to_u64())
+                p.set_fields(fields_on(path), all)
+                p.prefs.row = .Some(to.to_u64())
+                return
+            }
             if path == "Tagging/Quick Tagger" && to.to_u64() < p.quick.tags.len() { p.quick.tags.swap(at, to.to_u64()) } else if path == "Integrations/Run Services" && to.to_u64() < p.quick.services.len() { p.quick.services.swap(at, to.to_u64()) } else { return }
             if p.prefs.row is .Some(now) { p.prefs.row = .Some((now.to_i64() + by).to_u64()) }
         }
         .Edit { row, cell, now } => {
             p.prefs.row = .Some(row)
             let .Some(r) = p.chosen_row() else { return }
-            if r.id.is_empty() || !is_among(["Library/Filters", "Library/Sorting", "Tagging/Quick Tagger"], path) { return }
+            if r.id.is_empty() || !is_among(TYPED_PAGES.to_vec(), path) { return }
             p.prefs.cell = .Some((row, cell, now.clone()))
         }
         .Type(text) => {
@@ -214,16 +243,25 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
         }
         .Done => { p.prefs.cell = .None }
         .TwiceIn { row, cell, now } => {
-            let edits = is_among(["Library/Filters", "Library/Sorting", "Tagging/Quick Tagger"], path)
+            let edits = is_among(TYPED_PAGES.to_vec(), path)
             p.update_view(id, if edits { ViewMsg.Edit { row, cell, now: now.clone() } } else { ViewMsg.Twice(row) }, mut out, mut jobs)
         }
     }
 }
 
+priv const TYPED_PAGES: [str; 5] = ["Library/Filters", "Library/Sorting", "Tagging/Quick Tagger", "Interface/Selection Info", "Tagging/Tag Editor"]
+
 /// Changes what a cell is for.
 fn Player.set_cell(mut p: Player, path: str, cell: u64, text: str) {
     let .Some(r) = p.chosen_row() else { return }
     let at = fycore.leading_number(r.id)
+    if !fields_on(path).is_empty() {
+        let all = p.fields_of(fields_on(path))
+        if at >= all.len() { return }
+        if cell == 1 { all[at].name = text.clone() } else if cell == 2 { all[at].field = text.clone() }
+        p.set_fields(fields_on(path), all)
+        return
+    }
     if path == "Tagging/Quick Tagger" {
         if at >= p.quick.tags.len() { return }
         match cell { 0 => { p.quick.tags[at].name = text.clone() }, 1 => { p.quick.tags[at].field = text.clone() }, _ => { p.quick.tags[at].values = text.clone() } }
@@ -287,7 +325,7 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                         v.row("cell-$i", ui.Box { w: .Fixed { pt: widths[i] }, h: .Fill, align: .Center, gap: 6.0, justify: if boxed && rest.is_empty() { .Center } else { .Start }, pad: ui.Insets { left: if boxed && rest.is_empty() { 0.0 } else { before }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
                             if boxed {
                                 draw_indicator(mut v, l, on, false, r.id.is_empty())
-                                if !r.id.is_empty() { v.on_click(.Prefs(.View { id, does: .Tick(n) })) }
+                                if !r.id.is_empty() { v.on_click(.Prefs(.View { id, does: .Tick { row: n, cell: i } })) }
                                 if rest.is_empty() { return }
                             }
                             if p.prefs.cell is .Some(e) { if e.0 == n && e.1 == i && is_now {
@@ -312,12 +350,13 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
         if tools {
             let has = !(chosen is .None)
             v.row("tools", ui.Box { w: .Fill, h: .Fixed { pt: VIEW_TOOLS }, gap: 6.0, align: .Center, pad: ui.Insets.xy(8.0, 0.0), style: v.style(ui.Style { bg: .Some(l.window) }) }) { mut v =>
-                let adds = is_among(["Library", "Library/Filters", "Library/Sorting", "Tagging/Quick Tagger", "Playlist/Columns"], path)
+                let adds = is_among(["Library", "Library/Filters", "Library/Sorting", "Tagging/Quick Tagger", "Playlist/Columns"], path) || !fields_on(path).is_empty()
+                let moves = path == "Tagging/Quick Tagger" || !fields_on(path).is_empty()
                 sign_button(p, mut v, "add", "list-add", l.say("Add"), !adds, .Prefs(.View { id, does: .Add }))
                 sign_button(p, mut v, "remove", "window-close", l.say("Remove"), !adds || !has, .Prefs(.View { id, does: .Remove }))
                 if c.hint.contains("move") {
-                    sign_button(p, mut v, "up", "go-up", l.say("Move up"), !has || path != "Tagging/Quick Tagger", .Prefs(.View { id, does: .Up }))
-                    sign_button(p, mut v, "down", "go-down", l.say("Move down"), !has || path != "Tagging/Quick Tagger", .Prefs(.View { id, does: .Down }))
+                    sign_button(p, mut v, "up", "go-up", l.say("Move up"), !has || !moves, .Prefs(.View { id, does: .Up }))
+                    sign_button(p, mut v, "down", "go-down", l.say("Move down"), !has || !moves, .Prefs(.View { id, does: .Down }))
                 }
             }
         }

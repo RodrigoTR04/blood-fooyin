@@ -27,6 +27,8 @@ pub enum ScrobbleJob {
     Ask { key: str, love: Love }
     /// Finds out where there's a picture for others to see. That's here since this thread has time.
     Picture { addresses: Vec<str> }
+    /// Puts a picture where anyone with its address can see it for some hours, since the user wants that.
+    Upload { key: str, data: Vec<u8>, hours: u64 }
     /// How long a track that was heard waits before it's sent, in seconds.
     Wait { seconds: u64 }
     /// Opens the page of a service where the user can allow the player in, and later sees whether they did.
@@ -213,7 +215,8 @@ pub fn run_scrobbler(jobs: std.sync.Channel<ScrobbleJob>, found: std.sync.Channe
                     changed = true
                 }
                 .Playing { scrobble } => { if !quitting { for a in k.accounts { if a.on && !a.key.is_empty() { send_playing(a, scrobble) } } } }
-                .Picture { addresses } => { if !quitting { if first_picture(addresses) is .Some(address) { let _ = found.send(.Picture { addresses: addresses.clone(), address }) } } }
+                .Picture { addresses } => { if !quitting { let _ = found.send(.Picture { addresses: addresses.clone(), address: first_picture(addresses) ?? "" }) } }
+                .Upload { key, data, hours } => { if !quitting { let _ = found.send(.Picture { addresses: [key.clone()], address: put_picture(data, hours) }) } }
                 .Wait { seconds } => {
                     delay = std.num.min(seconds, 600).to_i64() * 1000
                     ready = std.num.min(ready, now + delay)
