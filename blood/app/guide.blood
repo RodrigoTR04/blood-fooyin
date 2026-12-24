@@ -16,6 +16,7 @@ pub struct GuideRow {
     pub what: str = ""
     /// How many stations there are, if that's known.
     pub count: u64 = 0
+    pub icon: str = ""
 }
 
 pub struct Guide {
@@ -29,24 +30,32 @@ pub struct Guide {
 }
 
 priv const COUNTRIES: str = "Countries"
-priv const KEPT: str = "Kept searches"
+/// The user's own stations and searches.
+priv const OWN_STATIONS: str = "Library"
 
 /// The headings that are open at first.
 priv fn first_headings() -> Set<str> {
     let out: Set<str> = Set.new()
     let _ = out.insert("Selections")
-    let _ = out.insert("Genres")
+    let _ = out.insert(OWN_STATIONS.clone())
     out
 }
 
 /// The C++ version's. Those without anything after the `=` are looked for by their name.
 priv const GUIDE: [(str, str); 5] = [
-    ("Selections", "Popular=popular|Trending=order clicktrend|Now listening=order clicktimestamp|Newest=order changetimestamp|Random=order random")
+    ("Selections", "Popular=popular|Trending=order clicktrend|Now Listening=order clicktimestamp|Newest=order changetimestamp|Random=order random")
     ("Genres", "Blues|Classical|Country|Dance|Disco|Easy=tag easy listening|Folk|Hits|Jazz|Oldies|Pop|Rap|Rock|Soul")
-    ("More genres", "Alternative|Ambient|Club|Electronic|Funk|Hip Hop=tag hiphop|House|Indie|Latino|Metal|Punk|Reggae|Salsa|World Music")
+    ("More Genres", "Alternative|Ambient|Club|Electronic|Funk|Hip Hop=tag hiphop|House|Indie|Latino|Metal|Punk|Reggae|Salsa|World Music")
     ("Eras", "40s|50s|60s|70s|80s|90s|2000s|2010s")
     ("Talk", "College Radio|Community Radio|Culture|News|Public Radio|Religion=tag religious|Sport=tag sports|Talk")
 ]
+
+/// What's drawn before the ready-made choices.
+priv const GUIDE_ICONS: [(str, str); 7] = [("Popular", "favorite-favorited"), ("Trending", "rss-symbolic"), ("Now Listening", "view-process-users"), ("Newest", "media-playlist-play"), ("Random", "media-playlist-shuffle"), ("My Stations", "user-bookmarks"), ("Latest Search", "edit-find")]
+priv fn guide_icon(title: str) -> str {
+    for x in GUIDE_ICONS { if x.0 == title { return x.1.clone() } }
+    ""
+}
 
 /// Everything that can be seen, headings included.
 pub fn RadioPage.guide_rows(r: RadioPage) -> Vec<GuideRow> {
@@ -57,12 +66,16 @@ pub fn RadioPage.guide_rows(r: RadioPage) -> Vec<GuideRow> {
         if r.guide.unfolded.contains(heading) {
             for one in GUIDE[i].1.split("|") {
                 let parts = one.split("=")
-                out.push(GuideRow { title: parts[0].clone(), what: if parts.len() > 1 { parts[1].clone() } else { "tag ${std.text.lower(parts[0])}" } })
+                out.push(GuideRow { title: parts[0].clone(), what: if parts.len() > 1 { parts[1].clone() } else { "tag ${std.text.lower(parts[0])}" }, icon: if i == 0 { guide_icon(parts[0]) } else { "" } })
             }
         }
-        if i == 0 && !r.searches.is_empty() {
-            out.push(GuideRow { title: KEPT })
-            if r.guide.unfolded.contains(KEPT) { for s in r.searches { out.push(GuideRow { title: s.clone(), what: "search $s" }) } }
+        if i == 0 {
+            out.push(GuideRow { title: OWN_STATIONS })
+            if r.guide.unfolded.contains(OWN_STATIONS) {
+                out.push(GuideRow { title: "My Stations", what: "saved", icon: guide_icon("My Stations") })
+                out.push(GuideRow { title: "Latest Search", what: "latest", icon: guide_icon("Latest Search") })
+                for s in r.searches { out.push(GuideRow { title: s.clone(), what: "search $s", icon: "favorite" }) }
+            }
         }
     }
     out.push(GuideRow { title: COUNTRIES, count: r.guide.countries.len() })
@@ -102,6 +115,15 @@ pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Co
                 }
                 return
             }
+            if row.what == "saved" {
+                if !p.radio.showing_saved { p.update_radio(.ShowSaved, mut out) }
+                return
+            }
+            if row.what == "latest" {
+                if !p.radio.latest.is_empty() { p.update_radio(.Again(p.radio.latest.clone()), mut out) }
+                p.radio.guide.chosen = "latest"
+                return
+            }
             p.radio.guide.chosen = row.what.clone()
             // What's typed is about something else now.
             p.radio.searched = ""
@@ -125,24 +147,32 @@ pub fn Player.countries_found(mut p: Player, all: Vec<fyonline.Country>) {
 pub fn draw_guide(p: Player, mut v: ui.View<Msg>, width: f32) {
     let g = p.radio.guide
     let theme = p.look.colours.clone()
-    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0 })
-    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0 })
+    let bare = ui.Style { radius: 5.0, border_w: 1.0, border: .Some(ui.Color.clear()), clip_children: true, pad: ui.Insets { left: 5.0, top: 0.0, right: 4.0, bottom: 0.0 } }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
+    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen_dim), ..bare })
     let text = v.style(ui.Style { color: .Some(theme.text), clip_children: true })
     let strong = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
     let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
     let rows = p.radio.guide_rows()
     let at = g.view.shown()
-    v.col("guide", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
+    v.col("guide", ui.Box { w: .Fixed { pt: width }, h: .Fill, style: v.style(ui.Style { bg: .Some(theme.bg), clip_children: true }) }) { mut v =>
         v.list("guide-rows", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
             for i in at.first..std.num.min(at.end, rows.len()) {
                 let row = rows[i].clone()
                 let heading = row.what.is_empty()
-                let mark = if !heading { "" } else if g.unfolded.contains(row.title) { "−" } else { "+" }
-                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: GUIDE_ROW }, align: .Center, style: if !heading && row.what == g.chosen && !p.radio.showing_saved { chosen } else { plain } }) { mut v =>
+                let last = i + 1 >= rows.len() || rows[i + 1].what.is_empty()
+                let more = i + 1 < rows.len() && heading && rows[rows.len() - 1].title != row.title
+                // Which of the levels go on below this row.
+                let after: u64 = (if row.title == COUNTRIES || (!heading && !more && p.radio.in_countries(rows, i)) { 0u64 } else { 1u64 }) | (if !heading && !last { 2u64 } else { 0u64 })
+                let on = if p.radio.showing_saved { row.what == "saved" } else { !heading && row.what == g.chosen }
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: GUIDE_ROW }, align: .Center }) { mut v =>
                     v.on_click(.Radio(.Guide(.Choose(i))))
-                    v.text_box("mark", mark, .Fixed { pt: 20.0 }, .Fixed { pt: 20.0 }, quiet)
-                    v.text_box("title", row.title, .Fixed { pt: std.num.max(width - 24.0 - 44.0, 30.0) }, .Fixed { pt: 20.0 }, if heading { strong } else { text })
-                    if row.count > 0 { v.text_box("count", "${row.count}", .Fixed { pt: 44.0 }, .Fixed { pt: 20.0 }, quiet) }
+                    draw_branches(p, mut v, if heading { 0 } else { 1 }, after, heading && (row.title != COUNTRIES || row.count > 0), g.unfolded.contains(row.title), i == 0, GUIDE_ROW)
+                    v.row("item", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, style: if on { chosen } else { plain } }) { mut v =>
+                        if !row.icon.is_empty() { sign(p, mut v, "icon", row.icon, SMALL_SIGN, false) }
+                        v.text_box("title", if heading { p.look.say(row.title) } else if row.icon.is_empty() || row.what.starts_with("search ") { row.title } else { p.look.say(row.title) }, .Fill, .Fixed { pt: 20.0 }, if heading { strong } else { text })
+                        if row.count > 0 { v.text_box("count", "${row.count}", .Fixed { pt: 44.0 }, .Fixed { pt: 20.0 }, quiet) }
+                    }
                 }
             }
         }

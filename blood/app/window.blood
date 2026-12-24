@@ -498,7 +498,12 @@ priv fn field_spec(mut v: ui.View<Msg>, look: Look) -> ui.FieldSpec { field_like
 priv fn field_like(mut v: ui.View<Msg>, look: Look, control: str) -> ui.FieldSpec { field_sized(mut v, look, control, std.num.clamp(look.size_of(control, "", "minimumHeight", 30.0), 20.0, 40.0)) }
 
 /// One that's this high, with its text in the middle.
-pub fn field_sized(mut v: ui.View<Msg>, look: Look, control: str, high: f32) -> ui.FieldSpec {
+pub fn field_sized(mut v: ui.View<Msg>, look: Look, control: str, high: f32) -> ui.FieldSpec { field_inked(mut v, look, control, high, look.colours.text) }
+
+/// One for a text that can be empty, when what it's for is quieter.
+pub fn field_for(mut v: ui.View<Msg>, look: Look, text: str) -> ui.FieldSpec { field_inked(mut v, look, "lineEdit", 30.0, if text.is_empty() { look.colours.muted } else { look.colours.text }) }
+
+fn field_inked(mut v: ui.View<Msg>, look: Look, control: str, high: f32, ink: ui.Color) -> ui.FieldSpec {
     let theme = look.colours.clone()
     let bg = if look.on_of(control, "normal", "backgroundVisible", true) { look.ink_of(control, "normal", "backgroundColour", theme.bg) } else { ui.Color.clear() }
     let edge = look.ink_of(control, "normal", "borderColour", look.line)
@@ -506,7 +511,7 @@ pub fn field_sized(mut v: ui.View<Msg>, look: Look, control: str, high: f32) -> 
         bg: .Some(bg)
         hover_bg: .Some(look.ink_of(control, "hovered", "backgroundColour", bg))
         pressed_bg: .Some(look.ink_of(control, "focused", "backgroundColour", bg))
-        color: .Some(theme.text)
+        color: .Some(ink)
         border: .Some(edge)
         hover_border: .Some(look.ink_of(control, "hovered", "borderColour", theme.accent))
         pressed_border: .Some(look.ink_of(control, "focused", "borderColour", theme.accent))

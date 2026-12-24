@@ -33,6 +33,8 @@ priv const SLICE_MS: i32 = 200
 pub struct Presence {
     /// Without it, Discord isn't told anything, and isn't connected to.
     pub on: bool = false
+    /// The application that Discord says is used, by its number there. Without one it's fooyin.
+    pub client: str = ""
     /// Whether there's anything to show.
     pub shown: bool = false
     pub title: str = ""
@@ -141,7 +143,8 @@ priv fn Line.hear(mut l: Line, states: std.sync.Channel<Presence>) -> Option<str
     .None
 }
 
-priv fn Line.call(mut l: Line, places: Vec<str>, states: std.sync.Channel<Presence>) needs { Socket, std.sys.Clock, std.sys.Fs } {
+priv fn Line.call(mut l: Line, places: Vec<str>, states: std.sync.Channel<Presence>, client: str) needs { Socket, std.sys.Clock, std.sys.Fs } {
+    let id = if client.is_empty() || !plain_number(client) { CLIENT.clone() } else { client.clone() }
     for path in discord_places(places) {
         let name = std.bytes.of_str(path)
         // That's all that fits in an address.
@@ -151,7 +154,7 @@ priv fn Line.call(mut l: Line, places: Vec<str>, states: std.sync.Channel<Presen
         let address: Vec<u8> = [1u8, 0u8]
         for b in name { address.push(b) }
         address.push(0)
-        if Socket.connect(l.socket, address.view_of(), address.len().to_u32()) == 0 && l.say(HELLO, "{\"v\":1,\"client_id\":\"$CLIENT\"}") {
+        if Socket.connect(l.socket, address.view_of(), address.len().to_u32()) == 0 && l.say(HELLO, "{\"v\":1,\"client_id\":\"$id\"}") {
             if l.hear(states) is .Some(answer) { if answer.contains("\"READY\"") { return } }
         }
         l.hang_up()
@@ -184,7 +187,7 @@ pub fn run_discord(states: std.sync.Channel<Presence>, number: i32, places: Vec<
         if l.socket < 0 {
             if !now.shown || fycore.date.now_ms() - tried < AGAIN_MS { continue }
             tried = fycore.date.now_ms()
-            l.call(places, states)
+            l.call(places, states, now.client)
             if l.socket < 0 { continue }
         }
         turn += 1
@@ -192,4 +195,9 @@ pub fn run_discord(states: std.sync.Channel<Presence>, number: i32, places: Vec<
         if !told { l.hang_up() }
     }
     l.hang_up()
+}
+
+priv fn plain_number(text: str) -> bool {
+    for i in 0..text.len() { if !std.text.is_ascii_digit(text.byte(i)) { return false } }
+    !text.is_empty()
 }

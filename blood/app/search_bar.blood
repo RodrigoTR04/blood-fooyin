@@ -418,7 +418,7 @@ priv fn draw_line_edit(p: Player, mut v: ui.View<Msg>, label: str, text: str, wi
     let l = p.look
     let c = l.colours.clone()
     let bg = if failed { p.tint("Searching/ErrorBgColour") ?? c.bg } else { c.bg }
-    let ink = if failed { p.tint("Searching/ErrorFgColour") ?? c.text } else { c.text }
+    let ink = if text.is_empty() { c.muted } else if failed { p.tint("Searching/ErrorFgColour") ?? c.text } else { c.text }
     let frame = v.style(ui.Style { bg: .Some(bg), border: .Some(l.line), hover_border: .Some(c.accent), border_w: 1.0, radius: 5.0, clip_children: true, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } })
     let bare = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ink), pad: ui.Insets.xy(6.0, 4.0) })
     v.row("edit", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center, style: frame }) { mut v =>
@@ -508,7 +508,7 @@ pub fn draw_found(p: Player, mut v: ui.View<Msg>, width: f32) {
 /// The search below the playlist.
 pub fn draw_below(p: Player, mut v: ui.View<Msg>, width: f32) {
     let n = p.bars.matches.len()
-    let field = field_spec(mut v, p.look)
+    let field = field_for(mut v, p.look, p.bars.below_text)
     v.row("below", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: SEARCH_ROOM }, gap: 6.0, align: .Center, style: v.style(ui.Style { bg: .Some(p.look.window) }) }) { mut v =>
         v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", p.look.say("Search playlist"), p.bars.below_text, field) { move x => Msg.Bars(.Below(x)) } }
         sign_button(p, mut v, "before", "go-up", p.look.say("Previous match"), false, .Bars(.Match(-1)))

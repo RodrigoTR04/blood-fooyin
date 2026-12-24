@@ -21,11 +21,13 @@ pub struct ScrobbleSettings {
     pub title: str = "%title%"
     pub artist: str = "%artist%"
     pub album: str = "%album%"
+    pub band: str = USUAL_BAND
 }
+pub const USUAL_BAND: str = "$$meta(albumartist)"
 
 /// The settings on one line, and back.
 pub fn ScrobbleSettings.text(s: ScrobbleSettings) -> str {
-    std.text.join(["-${if s.now { "" } else { "n" }}${if s.loves { "l" } else { "" }}${if s.album_artist { "a" } else { "" }}${if s.ask { "q" } else { "" }}${if s.off { "o" } else { "" }}${s.wait}", "${s.radio}", s.left_out.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
+    std.text.join(["-${if s.now { "" } else { "n" }}${if s.loves { "l" } else { "" }}${if s.album_artist { "a" } else { "" }}${if s.ask { "q" } else { "" }}${if s.off { "o" } else { "" }}${s.wait}", "${s.radio}", s.left_out.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " "), s.band.replace("\t", " ")], "\t")
 }
 
 /// How long to wait can be.
@@ -39,8 +41,8 @@ priv fn wait_in(text: str) -> u64 {
 
 pub fn read_scrobble(text: str) -> ScrobbleSettings {
     let a = text.split("\t")
-    if a.len() != 6 { return ScrobbleSettings {} }
-    ScrobbleSettings { now: !a[0].contains("n"), loves: a[0].contains("l"), album_artist: a[0].contains("a"), ask: a[0].contains("q"), off: a[0].contains("o"), wait: wait_in(a[0]), radio: std.num.min(fycore.leading_number(a[1]), 2), left_out: a[2].clone(), title: a[3].clone(), artist: a[4].clone(), album: a[5].clone() }
+    if a.len() < 6 { return ScrobbleSettings {} }
+    ScrobbleSettings { now: !a[0].contains("n"), loves: a[0].contains("l"), album_artist: a[0].contains("a"), ask: a[0].contains("q"), off: a[0].contains("o"), wait: wait_in(a[0]), radio: std.num.min(fycore.leading_number(a[1]), 2), left_out: a[2].clone(), title: a[3].clone(), artist: a[4].clone(), album: a[5].clone(), band: if a.len() > 6 { a[6].clone() } else { USUAL_BAND.clone() } }
 }
 
 pub struct ScrobblePage {
@@ -112,7 +114,7 @@ priv fn scrobble_of(p: Player, t: fycore.Track, at: i64) -> Option<fyonline.Scro
     if s.title != "%title%" { out.title = script_text(s.title, t) }
     if s.artist != "%artist%" { out.artist = script_text(s.artist, t) }
     if s.album != "%album%" { out.album = script_text(s.album, t) }
-    if !s.album_artist { out.album_artist = "" }
+    if !s.album_artist { out.album_artist = "" } else if s.band != USUAL_BAND { out.album_artist = script_text(s.band, t) }
     if fycore.text.trimmed(out.title).is_empty() || fycore.text.trimmed(out.artist).is_empty() { return .None }
     .Some(out)
 }

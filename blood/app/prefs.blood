@@ -7,8 +7,28 @@ priv fn bit(on: bool, n: u64) -> u64 { if on { n } else { 0 } }
 /// `; ` in between here, and spaces or commas there.
 priv fn types_there(text: str) -> str { std.text.join([fycore.text.trimmed(x) for x in text.replace(",", ";").split(";") if !fycore.text.trimmed(x).is_empty()], ";") }
 
+/// Where the C++ version's numbered controls for what's behind the window are kept.
+priv fn kept_as(key: str) -> str {
+    match key.clone() {
+        "Interface/Background#1" => "Interface/Background/ImageMode"
+        "Interface/Background#2" => "Interface/Background/Scaling"
+        "Interface/Background#3" => "Interface/Background/Position"
+        "Interface/Background#4" => "Interface/Background/MaxSize"
+        "Interface/Background#5" => "Interface/Background/Blur"
+        "Interface/Background#6" => "Interface/Background/Opacity"
+        "Interface/Background#7" => "Interface/Background/FadeDuration"
+        _ => key.clone()
+    }
+}
+priv const SERVICE_KEYS: [(str, str); 3] = [("LastFM/IsEnabled", "lastfm"), ("LibreFM/IsEnabled", "librefm"), ("ListenBrainz/IsEnabled", "listenbrainz")]
+
 /// What a setting is now, or `.None` for one that this player doesn't have.
-pub fn Player.pref(p: Player, key: str) -> Option<str> {
+pub fn Player.pref(p: Player, named: str) -> Option<str> {
+    let key = kept_as(named)
+    for x in SERVICE_KEYS { if x.0 == key {
+        for a in p.scrobble.accounts { if a.service == x.1 { return .Some(yes(a.on)) } }
+        return .None
+    } }
     // Those two are kept as a part of the whole, and in thousandths of a second.
     if key == "Playback/PlayedThreshold" { return .Some(part_text(p.habits.percent)) }
     if key == "Playback/PlayedThresholdTime" { return .Some("${p.habits.longest * 1000}") }
@@ -52,6 +72,10 @@ pub fn Player.pref(p: Player, key: str) -> Option<str> {
         "Rating/ReadScale" => match r.scale { 1 => "Normalized01", 5 => "OneToFive", 10 => "OneToTen", 100 => "OneToHundred", _ => "Automatic" }
         "Rating/ReadId3Popm" => yes(r.popm)
         "Rating/WriteId3Popm" => yes(p.tag_style.popm)
+        "Rating/WriteTag" => if p.tag_style.scale == 0 { "FMPS_RATING" } else { "RATING" }
+        "Rating/WriteScale" => match p.tag_style.scale { 5 => "OneToFive", 10 => "OneToTen", 100 => "OneToHundred", _ => "Normalized01" }
+        "Playcount/WriteTag" => if p.tag_style.plain_plays { "PLAYCOUNT" } else { "FMPS_PLAYCOUNT" }
+        "Scrobbling/AlbumArtistField" => s.band.clone()
         "Rating/PopmMapping" => match r.steps { .Usual => "Default", .WholeStars => "CommonFiveStar", .Even => "LinearByte" }
         "Rating/ReadAsfSharedRating" => yes(r.shared)
         "Rating/WriteAsfSharedRating" => yes(p.tag_style.shared)
@@ -223,9 +247,14 @@ priv fn set_fades(e: fyaudio.Effects, key: str, value: str) -> fyaudio.Effects {
 }
 
 /// Changes a setting, as pressing its control in this player would.
-pub fn Player.set_pref(mut p: Player, key: str, value: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let key = kept_as(named)
     let .Some(now) = p.pref(key) else { return }
     if now == value { return }
+    for x in SERVICE_KEYS { if x.0 == key {
+        p.update_scrobble(.Toggle(x.1.clone()))
+        return
+    } }
     if key == "Playback/PlayedThreshold" {
         p.update(.Option(.Set { at: .None, key: key.clone(), value: "${std.f64.round((fycore.number.to_double(value) ?? 0.5) * 100.0).to_i64()}" }), mut out, mut jobs)
         return
@@ -294,6 +323,10 @@ pub fn Player.set_pref(mut p: Player, key: str, value: str, mut out: Vec<fyaudio
         "Rating/ReadId3Popm" => .ReadRatings(fycore.RatingRead { popm: on, ..read })
         "Rating/ReadAsfSharedRating" => .ReadRatings(fycore.RatingRead { shared: on, ..read })
         "Rating/PopmMapping" => .ReadRatings(fycore.RatingRead { steps: if value == "Default" { .Usual } else if value == "LinearByte" { .Even } else { .WholeStars }, ..read })
+        "Rating/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { scale: if value == "RATING" { 5 } else { 0 }, ..p.tag_style }))
+        "Rating/WriteScale" => .Setting(.Tags(fyaudio.TagStyle { scale: match value.clone() { "OneToFive" => 5, "OneToTen" => 10, "OneToHundred" => 100, _ => 0 }, ..p.tag_style }))
+        "Playcount/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { plain_plays: value == "PLAYCOUNT", ..p.tag_style }))
+        "Scrobbling/AlbumArtistField" => { p.scrobble.settings.band = value.clone(); return }
         "Rating/WriteId3Popm" => .Setting(.Tags(fyaudio.TagStyle { popm: on, ..p.tag_style }))
         "Rating/WriteAsfSharedRating" => .Setting(.Tags(fyaudio.TagStyle { shared: on, ..p.tag_style }))
         "Searching/SearchMode" => .Setting(.SearchRules(fycore.script.SearchRules { starts: value == "0", ..p.search_rules.clone() }))

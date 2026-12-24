@@ -5,7 +5,7 @@ namespace fooyin
 priv const RADIO: u64 = 0xffff_ffff
 
 /// The columns that stations have.
-priv const STATION_COLUMNS: str = "Station 8 = %title% | Country 4 = %artist% | Plays 7 = %album% | Sound 3 = %comment%[ %bitrate%]"
+priv const STATION_COLUMNS: str = "Station 8 = %title% | Country 3 = %artist% | Codec 2 = %comment% | Bitrate 2 = [%bitrate% kbps]"
 
 pub enum RadioMsg {
     Type(str)
@@ -60,6 +60,8 @@ pub struct RadioFound {
 pub struct RadioPage {
     pub text: str = ""
     pub searched: str = ""
+    /// The last search that was asked for.
+    pub latest: str = ""
     pub list: fycore.playlist.Playlist = fycore.playlist.Playlist.new(RADIO, "Radio")
     pub columns: Vec<Column> = []
     pub saved: Vec<fycore.Track> = []
@@ -182,6 +184,7 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
         .Search => {
             let text = fycore.text.trimmed(p.radio.text)
             p.radio.searched = text.clone()
+            p.radio.latest = text.clone()
             if text.starts_with("http://") || text.starts_with("https://") {
                 p.radio.turn += 1
                 p.radio.loading = true
@@ -353,6 +356,10 @@ pub fn Player.radio_space(p: Player) -> f32 { if (p.tab is .Radio) && (!p.radio.
 
 /// What can be done with stations.
 pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    if !(p.free.layout is .None) {
+        draw_station_bar(p, mut v)
+        return
+    }
     let r = p.radio
     let small = ui.kit.ButtonStyle { size: .Sm }
     let none = ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }
@@ -387,3 +394,45 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 pub fn Player.radio_hint(p: Player) -> str {
     if p.radio.loading { p.look.say("Asking the directory…") } else if p.radio.showing_saved { p.look.say("You have no saved stations yet. Search for some, or see which are popular.") } else { p.look.say("No stations were found.") }
 }
+
+/// The field for stations with its buttons, as the C++ version has them.
+fn draw_station_bar(p: Player, mut v: ui.View<Msg>) {
+    let l = p.look
+    let r = p.radio
+    let typed = !r.text.is_empty() || !r.searched.is_empty()
+    v.row("radio-head", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+        v.col("field", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("radio-search", l.say("Search stations"), r.text, field_for(mut v, l, r.text)) { move text => Msg.Radio(.Type(text)) } }
+        v.row("filters", ui.Box { w: .Hug, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 5.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 5.0, hover_bg: .Some(l.colours.accent.with_alpha(0.2)) }) }) { mut v =>
+            sign(p, mut v, "icon", "view-filter", SMALL_SIGN, false)
+            v.text("name", l.say("Filters"), v.style(ui.Style { color: .Some(l.colours.text) }))
+        }
+        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Menu(.Open { about: .Stations, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
+        flat_sign(p, mut v, "keep", if r.searches.contains(r.searched) && !r.searched.is_empty() { "favorite" } else { "favorite" }, l.say("Save search"), !can_keep(p), .Radio(.KeepSearch))
+        flat_sign(p, mut v, "clear", "edit-clear", l.say("Clear"), !typed, .Radio(.Type("")))
+    }
+}
+
+/// A sign that can be pressed, with nothing around it.
+fn flat_sign(p: Player, mut v: ui.View<Msg>, key: str, icon: str, label: str, off: bool, move msg: Msg) {
+    v.stack(key, ui.Box { w: .Fixed { pt: 28.0 }, h: .Fixed { pt: BUTTON_HEIGHT } }) { mut v =>
+        v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", icon, SMALL_SIGN, off) }
+        if off { let _ = move msg } else { v.button_box("press", label, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), hover_bg: .Some(p.look.colours.accent.with_alpha(0.2)), radius: 5.0, pad: ui.Insets.zero() }), move msg) }
+    }
+}
+
+/// How stations are found, and what can be done with those that are selected.
+fn station_items(p: Player) -> Vec<MenuItem> {
+    let r = p.radio
+    let none = p.selected.is_empty()
+    let out: Vec<MenuItem> = [
+        worded(p, "Search", .Radio(.Search)).off_if(fycore.text.trimmed(r.text).is_empty()), worded(p, "Search by tag", .Radio(.Type("tag:"))), worded(p, "Search by country", .Radio(.Type("country:"))), line()
+        worded(p, "Popular", .Radio(.Popular)), worded(p, "Top voted", .Radio(.TopVoted)), worded(p, "Load more", .Radio(.More)).off_if(!r.more || r.loading), line()
+        worded(p, if all_saved(p) && !none { "Remove from My Stations" } else { "Add to My Stations" }, .Radio(.Save)).off_if(none)
+    ]
+    for list in p.lists { if list.id != LIBRARY && !p.is_fixed(list.id) { out.push(entry(p.look.fill("Add to %1", ["${list.name}"]), .AddTo(list.id)).off_if(none)) } }
+    out
+}
+
+/// Whether a row of the guide is one of the countries, below which there's nothing.
+fn RadioPage.in_countries(r: RadioPage, rows: Vec<GuideRow>, i: u64) -> bool { r.countries_from(rows) < i }
+priv fn RadioPage.countries_from(r: RadioPage, rows: Vec<GuideRow>) -> u64 { let _ = r; for i in 0..rows.len() { if rows[i].title == COUNTRIES && rows[i].what.is_empty() { return i } }; rows.len() }
