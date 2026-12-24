@@ -23,7 +23,7 @@ pub enum FilterMsg {
     Preset(u64)
 }
 
-priv struct FilterColumn {
+pub struct FilterColumn {
     /// What it's called, by column, and how much of the room it gets.
     names: Vec<str>
     width: f32
@@ -37,6 +37,9 @@ priv struct FilterColumn {
     /// The row that was clicked last.
     last: u64 = 0
     descending: bool = false
+    /// How large its covers are if it's a grid of those, and how many are next to each other.
+    tile: f32 = 0.0
+    across: u64 = 1
     view: ui.VList
 }
 
@@ -173,7 +176,7 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
         left = fycore.filter.narrowed(c.rows, left, mut chosen)
         c.chosen = move chosen
         if c.last > c.rows.len() { c.last = 0 }
-        c.view = filter_view(c.rows.len() + 1, ui.engine.points(c.view.view), c.view.offset(), high)
+        c.refit(ui.engine.points(c.view.view), high)
     }
     left
 }
@@ -186,7 +189,7 @@ pub fn Player.fit_filters(mut p: Player, window_height: f32) {
 /// Fits the rows of one of the filters to `height`.
 fn Player.fit_filter(mut p: Player, n: u64, height: f32) {
     let row = p.filter_row()
-    if p.filters.columns[n].view.view != ui.engine.height_units(height) { p.filters.columns[n].view = filter_view(p.filters.columns[n].rows.len() + 1, height, p.filters.columns[n].view.offset(), row) }
+    if p.filters.columns[n].view.view != ui.engine.height_units(height) { p.filters.columns[n].refit(height, row) }
 }
 
 priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
@@ -293,6 +296,10 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
                 v.text_box("head-$i", "$title${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
                 v.on_click(.Filter(.Flip { filter: n, column: i }))
             }
+        }
+        if c.is_tiled() {
+            draw_tiles(p, mut v, n, wide)
+            return
         }
         v.list("values", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
             for row in at.first..at.end {

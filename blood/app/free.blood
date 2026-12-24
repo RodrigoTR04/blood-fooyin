@@ -34,6 +34,8 @@ pub enum FreeMsg {
     Title(str)
     Script(str)
     Column(str)
+    /// How large the covers of the selected filter are, or 0 for a list of names.
+    Tiles(u64)
     Name(str)
     Keep
     Forget(u64)
@@ -437,6 +439,12 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             l.nodes[at].set_text("Column", text)
             at
         })
+        .Tiles(size) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("Display", if size == 0 { 0 } else { 1 })
+            if size > 0 { l.nodes[at].set_number("IconWidth", size) }
+            if size > 0 { l.nodes[at].set_number("IconHeight", size) }
+            at
+        })
         .Name(text) => { p.free.name = text.clone() }
         .Keep => {
             let name = fycore.text.trimmed(p.free.name)
@@ -532,7 +540,10 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
     if p.shown_part("LibraryTree") is .Some(x) { p.fit_browser(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     if p.shown_part("RadioGuide") is .Some(x) { p.fit_guide(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     let filters = filter_nodes(l)
-    for n in 0..std.num.min(filters.len(), p.filters.columns.len()) { p.fit_filter(n, std.num.max(p.free.places[filters[n]].h.to_f32() - FILTER_HEAD, 0.0)) }
+    for n in 0..std.num.min(filters.len(), p.filters.columns.len()) {
+        p.tile_filter(n, tile_of(l.nodes[filters[n]]), p.free.places[filters[n]].w.to_f32())
+        p.fit_filter(n, std.num.max(p.free.places[filters[n]].h.to_f32() - FILTER_HEAD, 0.0))
+    }
     if p.shown_part("PlaybackQueue") is .Some(x) {
         let count = p.queue.items.len()
         let high = std.num.max(x.1.h.to_f32(), QUEUE_ROW)

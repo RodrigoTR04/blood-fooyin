@@ -53,15 +53,17 @@ pub fn Node.text_of(n: Node, name: str) -> str {
     for c in n.config { if c.0 == name { return (try std.json.decode<str>(c.1)).ok() ?? "" } }
     ""
 }
-pub fn Node.set_text(mut n: Node, name: str, value: str) {
-    let text = std.json.encode(value)
+pub fn Node.set_text(mut n: Node, name: str, value: str) { set_config(mut n, name, std.json.encode(value)) }
+pub fn Node.set_number(mut n: Node, name: str, value: u64) { set_config(mut n, name, "$value") }
+
+priv fn set_config(mut n: Node, name: str, text: str) {
     for i in 0..n.config.len() {
         if n.config[i].0 == name {
-            n.config[i] = (name.clone(), text)
+            n.config[i] = (name.clone(), text.clone())
             return
         }
     }
-    n.config.push((name.clone(), text))
+    n.config.push((name.clone(), text.clone()))
 }
 
 // Files.

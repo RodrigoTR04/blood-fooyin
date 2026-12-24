@@ -17,7 +17,7 @@ fn Player.toggle_list_pictures(mut p: Player) {
     let height = ui.engine.points(p.browse.view.view)
     browse_rows(mut p, height)
     let row = p.filter_row()
-    for c in mut p.filters.columns { c.view = filter_view(c.rows.len() + 1, ui.engine.points(c.view.view), 0, row) }
+    for c in mut p.filters.columns { c.refit(ui.engine.points(c.view.view), row) }
 }
 
 /// The tracks whose covers stand for the rows that can be seen: the first of each.
@@ -96,11 +96,13 @@ pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.C
     let out: Vec<fylibrary.CoverRequest> = []
     let rows = pictured_rows(p)
     let kinds = column_pictures(p)
-    if rows.is_empty() && kinds.is_empty() { return out }
+    let tiled = p.is_free() && has_tiles(p)
+    if rows.is_empty() && kinds.is_empty() && !tiled { return out }
     p.thumb_turn += 1
     // As large as those of albums, so that they can share them.
     let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
     want_columns(mut p, kinds, room, mut out)
+    p.want_tiles(scale, mut out)
     for at in rows {
         if at >= p.lists[0].entries.len() { continue }
         let t = p.lists[0].entries[at].track.clone()

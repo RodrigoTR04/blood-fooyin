@@ -1,0 +1,129 @@
+/// Filters as a grid of covers, each with its names below.
+namespace fooyin
+
+/// How large covers can be, and what's between them and below them for the names.
+priv const LEAST_TILE: f32 = 60.0
+priv const MOST_TILE: f32 = 400.0
+pub const USUAL_TILE: f32 = 130.0
+priv const TILE_GAP: f32 = 12.0
+priv const NAME_LINE: f32 = 18.0
+
+/// How large the covers of a layout's filter are, or 0 if it's a list of names. The C++ version has numbers for this.
+priv fn tile_of(n: fycore.layout.Node) -> f32 {
+    let shows: u64 = 0
+    let size = USUAL_TILE
+    for c in n.config {
+        if c.0 == "Display" { shows = fycore.leading_number(c.1) }
+        if c.0 == "IconWidth" { size = fycore.leading_number(c.1).to_f32() }
+    }
+    if shows == 0 { 0.0 } else { std.num.clamp(size, LEAST_TILE, MOST_TILE) }
+}
+
+/// How many are next to each other in `width`, and how much room each has.
+pub fn tiles_across(tile: f32, width: f32) -> (u64, f32) {
+    let count = std.num.max(((width + TILE_GAP) / (tile + TILE_GAP)).to_u64(), 1)
+    (count, (width + TILE_GAP) / count.to_f32())
+}
+
+fn FilterColumn.is_tiled(c: FilterColumn) -> bool { c.tile > 0.0 }
+
+/// How high a row of the filter is, which is one of covers or of names.
+fn FilterColumn.high(c: FilterColumn, usual: f32) -> f32 { if c.is_tiled() { c.tile + NAME_LINE * c.scripts.count.to_f32() + TILE_GAP } else { usual } }
+
+/// Shows the filter's rows in `height`, keeping its place.
+fn FilterColumn.refit(mut c: FilterColumn, height: f32, usual: f32) {
+    let count = if c.is_tiled() { (c.rows.len() + c.across) / c.across } else { c.rows.len() + 1 }
+    c.view = filter_view(count, height, c.view.offset(), c.high(usual))
+}
+
+/// Makes a filter a grid with covers of this size in `width`, or a list if `tile` is 0.
+fn Player.tile_filter(mut p: Player, n: u64, tile: f32, width: f32) {
+    let across = if tile > 0.0 { tiles_across(tile, width).0 } else { 1 }
+    if p.filters.columns[n].tile == tile && p.filters.columns[n].across == across { return }
+    p.filters.columns[n].tile = tile
+    p.filters.columns[n].across = across
+    let height = ui.engine.points(p.filters.columns[n].view.view)
+    let usual = p.filter_row()
+    p.filters.columns[n].refit(height, usual)
+}
+
+/// Large covers are kept apart from the small ones.
+priv fn tile_key(p: Player, t: fycore.Track) -> str { "large ${thumb_key(p, t)}" }
+
+/// Asks for the covers of those that can be seen.
+fn Player.want_tiles(mut p: Player, scale: f32, mut out: Vec<fylibrary.CoverRequest>) {
+    if !p.filters.open || !p.is_free() { return }
+    let firsts: Vec<(u64, f32)> = []
+    for c in p.filters.columns {
+        if !c.is_tiled() { continue }
+        let at = c.view.shown()
+        for i in at.first * c.across..std.num.min(at.end * c.across, c.rows.len() + 1) { if i > 0 { if !c.rows[i - 1].tracks.is_empty() { firsts.push((c.rows[i - 1].tracks[0], c.tile)) } } }
+    }
+    for x in firsts {
+        if x.0 >= p.lists[0].entries.len() { continue }
+        let t = p.lists[0].entries[x.0].track.clone()
+        let key = tile_key(p, t)
+        if p.thumbs.remove(key) is .Some(old) {
+            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+            continue
+        }
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room: (x.1 * std.num.max(scale, 1.0)).to_u64(), places: p.places.clone() })
+    }
+}
+
+priv fn has_tiles(p: Player) -> bool {
+    for c in p.filters.columns { if c.is_tiled() { return true } }
+    false
+}
+
+/// Draws the covers of filter `n` in `width`.
+priv fn draw_tiles(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
+    let c = p.filters.columns[n]
+    let theme = p.look.colours.clone()
+    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 6.0 })
+    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 6.0 })
+    let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: 4.0 })
+    let clear = v.style(ui.Style {})
+    let name = v.style(ui.Style { color: .Some(theme.text), text_align: .Some(.Center), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
+    let at = c.view.shown()
+    let room = tiles_across(c.tile, width).1
+    let high = c.high(0.0)
+    v.list("tiles", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+        for line in at.first..at.end {
+            v.row_ix(line, ui.Box { w: .Fill, h: .Fixed { pt: high } }) { mut v =>
+                for i in line * c.across..std.num.min((line + 1) * c.across, c.rows.len() + 1) {
+                    let is_chosen = if i == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[i - 1].key) }
+                    let names: Vec<str> = if i == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[i - 1].columns.clone() }
+                    let art: Option<Artwork> = if i == 0 { .None } else if c.rows[i - 1].tracks.is_empty() { .None } else if p.thumbs.lookup(tile_key(p, p.lists[0].entries[c.rows[i - 1].tracks[0]].track)) is .Some(thumb) { thumb.art } else { .None }
+                    v.col_ix(i, ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: high - 4.0 }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                        v.col("cover", ui.Box { w: .Fixed { pt: c.tile }, h: .Fixed { pt: c.tile }, align: .Center, justify: .Center, style: if art is .None { empty } else { clear } }) { mut v =>
+                            if art is .Some(a) {
+                                let part = (c.tile - 8.0) / std.num.max(a.width, a.height).to_f32()
+                                v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+                            }
+                        }
+                        for k in 0..names.len() { v.text_box("name-$k", names[k], .Fixed { pt: room - 8.0 }, .Fixed { pt: NAME_LINE }, if k == 0 { name } else { quiet }) }
+                    }
+                    v.on_input { move e =>
+                        match e.kind {
+                            .Down { button, clicks } if button is .Left => {
+                                let toggle = e.mods.cmd || e.mods.ctrl
+                                if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row: i })) }
+                                ui.Reply.Send(Msg.Filter(.Choose { filter: n, row: i, toggle, extend: e.mods.shift }))
+                            }
+                            _ => .Pass
+                        }
+                    }
+                }
+            }
+        }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
+            _ => .Pass
+        }
+    }
+}
