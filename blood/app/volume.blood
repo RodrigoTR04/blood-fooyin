@@ -42,3 +42,10 @@ pub fn Player.volume_place(p: Player) -> f32 { volume_to_place(p.volume.to_f64()
 
 /// Moves the slider.
 pub fn Player.place_volume(mut p: Player, place: f32) { p.volume = if p.habits.fixed_volume { 1.0 } else { volume_at_place(place.to_f64(), p.habits.curve).to_f32() } }
+
+/// Makes it louder or quieter by so many decibels.
+pub fn Player.change_volume(mut p: Player, by: f64) {
+    if p.habits.fixed_volume || by == 0.0 || (p.volume <= 0.0 && by < 0.0) { return }
+    let now = if p.volume > 0.0 { 20.0 * std.f64.log10(p.volume.to_f64()) } else { -60.0 }
+    p.volume = if by < 0.0 && now + by <= -60.0 { 0.0 } else { level_of(now + by).to_f32() }
+}

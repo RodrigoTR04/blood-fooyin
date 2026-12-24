@@ -91,10 +91,16 @@ pub struct WaveDrawing {
     pub played: Vec<u8> = []
 }
 
+/// How high the sound is drawn. As a part of the window it fills its place.
+pub fn Player.wave_height(p: Player) -> f32 {
+    if !p.free.apart { return WAVE_HEIGHT }
+    if p.shown_part("SeekBar") is .Some(x) { std.num.max(x.1.h.to_f32(), 20.0) } else { WAVE_HEIGHT }
+}
+
 pub fn Player.draw_wave(mut p: Player, bar_width: f32, scale: f32) -> Option<WaveDrawing> {
     let sharp = std.num.max(scale, 1.0)
     let width = std.num.clamp((bar_width * sharp).to_u64(), 1, MOST_WAVE_PIXELS)
-    let height = (WAVE_HEIGHT * sharp).to_u64()
+    let height = (p.wave_height() * sharp).to_u64()
     let c = p.look.raw.clone()
     c.accent = p.wanted_look.visual_colour(2, c.accent)
     let wanted = if p.wave.wave is .None { "" } else { "$width $height ${c.bg} ${c.text} ${c.accent} ${p.wave.text()} ${p.wave.key}" }
@@ -117,7 +123,7 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
     let done = v.style(ui.Style { bg: .Some(t.accent) })
     let cursor = v.style(ui.Style { bg: .Some(t.text) })
     let at = std.f32.round(width * ratio)
-    v.stack("seekbar", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: WAVE_HEIGHT }, style: clipped }) { mut v =>
+    v.stack("seekbar", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: p.wave_height() }, style: clipped }) { mut v =>
         if !idle {
             v.button_box("action", p.look.say("Position"), .Fill, .Fill, nothing, Msg.Seek(ratio))
             v.describe_u64(0u8, (ratio * 100.0).to_u64())
@@ -133,11 +139,11 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
         }
         v.stack("shape", ui.Box.fill()) { mut v =>
             v.decorative()
-            let size = ui.Size { w: width, h: WAVE_HEIGHT }
+            let size = ui.Size { w: width, h: p.wave_height() }
             if p.wave.pictures is .Some(both) {
                 v.image("unplayed", size, both.unplayed)
                 // The part that's been played covers the rest from the left.
-                v.row("played", ui.Box { w: .Fixed { pt: at }, h: .Fixed { pt: WAVE_HEIGHT }, style: clipped }) { mut v => v.image("picture", size, both.played) }
+                v.row("played", ui.Box { w: .Fixed { pt: at }, h: .Fixed { pt: p.wave_height() }, style: clipped }) { mut v => v.image("picture", size, both.played) }
             } else {
                 v.row("line-row", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
                     v.col("line-done", ui.Box { w: .Fixed { pt: at }, h: .Fixed { pt: 2.0 }, style: done }) { mut _v => {} }

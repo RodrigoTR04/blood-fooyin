@@ -87,7 +87,7 @@ priv fn layout_value(kind: str, value: str) -> str {
     let first = kind.split(" ")[0].clone()
     if first == "brush" { return if value.is_empty() { "null" } else { "{\"colour\":${std.json.encode(value)}}" } }
     if first == "word" && fycore.number.to_int(value) is .Some(_) { return value.clone() }
-    if first == "flag" || first == "number" || first == "pick" { if value.is_empty() { "0" } else { value.clone() } } else { std.json.encode(value) }
+    if first == "flag" || first == "number" || first == "real" || first == "pick" { if value.is_empty() { "0" } else { value.clone() } } else { std.json.encode(value) }
 }
 
 fn node_value(n: fycore.layout.Node, name: str) -> Option<str> {
@@ -146,6 +146,16 @@ pub fn Player.scripted(p: Player, text: str, t: fycore.Track, cx: fycore.script.
 pub fn Player.opt(p: Player, key: str) -> str { p.options.now.lookup(key) ?? "" }
 pub fn Player.flag(p: Player, key: str) -> bool { p.opt(key) == "true" }
 pub fn Player.num(p: Player, key: str) -> i64 { as_number(p, key, p.opt(key)) }
+/// One with digits after the point.
+pub fn Player.real(p: Player, key: str) -> f64 { as_real(p, key, p.opt(key)) }
+fn as_real(p: Player, key: str, text: str) -> f64 {
+    let n = fycore.number.to_double(fycore.text.trimmed(text)) ?? 0.0
+    let .Some(r) = p.options.rows.lookup(key) else { return n }
+    let words = r.2.split(" ")
+    if words[0] == "real" && words.len() > 2 { std.num.clamp(n, fycore.number.to_double(words[1]) ?? 0.0, fycore.number.to_double(words[2]) ?? 0.0) } else { n }
+}
+/// As it's written: without the digits that say nothing.
+pub fn short_real(n: f64) -> str { if std.f64.abs(n - std.f64.round(n)) < 0.0000001 { "${std.f64.round(n).to_i64()}" } else { std.text.fmt_f64_fixed(n, 1) } }
 pub fn Player.size(p: Player, key: str) -> f32 { p.num(key).to_f32() }
 /// A colour, unless none is set.
 pub fn Player.tint(p: Player, key: str) -> Option<ui.Color> { as_colour(p.opt(key)) }
@@ -301,6 +311,17 @@ pub fn draw_options(p: Player, mut v: ui.View<Msg>, group: str, at: Option<u64>,
         }
         v.row(key, ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
             v.text_box("label", label, .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, plain)
+            if kind == "real" {
+                let now = as_real(p, key, value)
+                let step = if words.len() > 3 { fycore.number.to_double(words[3]) ?? 1.0 } else { 1.0 }
+                let less = short_real(as_real(p, key, "${now - step}"))
+                let more = short_real(as_real(p, key, "${now + step}"))
+                button(mut v, p.look, "less", "−", ui.kit.ButtonStyle { size: .Sm, disabled: less == short_real(now) }, .Option(.Set { at, key: key.clone(), value: less }))
+                v.col("typed", ui.Box { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 } }) { mut v => v.field("value", "", value, numbers) { move text => Msg.Option(.Set { at, key: key.clone(), value: text }) } }
+                button(mut v, p.look, "more", "+", ui.kit.ButtonStyle { size: .Sm, disabled: more == short_real(now) }, .Option(.Set { at, key: key.clone(), value: more }))
+                if words.len() > 4 { v.text("unit", words[4], muted) }
+                return
+            }
             if kind == "number" {
                 let now = as_number(p, key, value)
                 let step = if words.len() > 3 { fycore.number.to_int(words[3]) ?? 1 } else { 1 }

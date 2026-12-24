@@ -2,7 +2,7 @@
 namespace fooyin
 
 priv const FILTER_ROW: f32 = 24.0
-priv const FILTER_HEAD: f32 = 28.0
+priv const FILTER_HEAD: f32 = 30.0
 priv const FILTER_GAP: f32 = 8.0
 
 pub enum FilterMsg {
@@ -44,8 +44,9 @@ pub struct FilterColumn {
     by: u64 = 0
     rows: Vec<fycore.filter.Row> = []
     chosen: Set<str> = Set.new()
-    /// The row that was clicked last.
+    /// The row that was clicked last, and whether any was.
     last: u64 = 0
+    touched: bool = false
     descending: bool = false
     /// How it looks, how large its covers are if it's a grid of those, and where they are.
     look: FilterLook = FilterLook {}
@@ -192,6 +193,8 @@ pub fn Player.use_filters(mut p: Player, text: str) -> str needs { std.sys.Clock
 pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
     if !p.filters.open { return among.clone() }
     let cx = p.context()
+    // The library can have changed while something else was shown.
+    for c in p.filters.columns { if c.values.len() != p.lists[0].entries.len() { p.filters.stale = true } }
     if p.filters.stale {
         for c in mut p.filters.columns { c.values = fycore.filter.values_of(c.scripts, p.lists[0].entries, cx) }
         p.filters.stale = false
@@ -309,6 +312,7 @@ priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
         let _ = c.chosen.insert(c.rows[row - 1].key.clone())
     }
     c.last = row
+    c.touched = true
 }
 
 /// Filters are about the library, but in a layout they can be there when something else is shown.
@@ -412,31 +416,26 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
     let z = own.times()
     let f = p.filters
     let theme = p.look.colours.clone()
-    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), radius: 5.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 5.0, pad: ui.Insets.xy(6.0, 0.0) })
     let text = v.style(ui.Style { font: own.plain(), color: .Some(theme.text), clip_children: true })
-    let quiet = v.style(ui.Style { font: own.plain(), color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
-    let quiet_left = v.style(ui.Style { font: own.plain(), color: .Some(theme.muted), clip_children: true })
-    let head = v.style(ui.Style { font: own.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), clip_children: true })
+    let lit = v.style(ui.Style { font: own.plain(), color: .Some(p.look.on_accent), clip_children: true })
     let c = f.columns[n]
     let at = c.view.shown()
     let count = c.scripts.count
     let k = c.look
     let bar = k.scrollbar && has_more(c.view)
     let inner = if bar { wide - SCROLLBAR } else { wide }
-    let each = std.num.max((inner - 12.0 - 44.0 - p.picture_space()) / count.to_f32(), 20.0)
-    let other = v.style(ui.Style { bg: .Some(theme.text.with_alpha(0.009)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let each = std.num.max((inner - 12.0 - p.picture_space()) / count.to_f32(), 20.0)
+    let other = v.style(ui.Style { bg: .Some(p.look.other), hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), radius: 5.0, pad: ui.Insets.xy(6.0, 0.0) })
     let high = p.filter_row_of(k)
     v.col("filter-$n", ui.Box { w: .Fixed { pt: wide }, h: .Fill }) { mut v =>
-        if k.header { v.row("heads", ui.Box { w: .Fill, h: .Fixed { pt: FILTER_HEAD - 4.0 } }) { mut v =>
-            for i in 0..count {
-                // Those that only have one name can still be put in the order of the others.
-                let title = if c.names[i].is_empty() { "–" } else { c.names[i].clone() }
-                v.text_box("head-$i", "${p.look.say(title)}${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
-                v.on_click(.Filter(.Flip { filter: n, column: i }))
-                opens_menu(mut v, .FilterHeading { filter: n })
-            }
-        } }
+        if k.header {
+            // Those that only have one name can still be put in the order of the others.
+            let cells = [HeadCell { name: p.look.say(if c.names[i].is_empty() { "–" } else { c.names[i].clone() }), width: wide / count.to_f32(), order: if c.by != i { 0 } else if c.descending { -1 } else { 1 } } for i in 0..count]
+            draw_heads_row(p, mut v, cells) { i => Option<Msg>.Some(.Filter(.Flip { filter: n, column: i })) }
+            opens_menu(mut v, .FilterHeading { filter: n })
+        }
         if c.is_tiled() {
             draw_tiles(p, mut v, n, wide)
             return
@@ -452,15 +451,14 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
                     v.row_ix(0, ui.Box { w: .Fill, h: .Fixed { pt: 0.0 } }) { _ => }
                     continue
                 }
-                let is_chosen = if row == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[row - 1].key) }
+                let is_chosen = if row == 0 { c.chosen.len() == 0 && c.touched } else { c.chosen.contains(c.rows[row - 1].key) }
                 let names: Vec<str> = if row == 0 { [p.look.fill("All (%1)", [grouped(c.rows.len())])] } else { c.rows[row - 1].columns.clone() }
                 v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: high }, align: .Center, style: if is_chosen { chosen } else if k.striped && row % 2 == 1 { other } else { plain } }) { mut v =>
                     if p.list_pictures {
                         if p.first_of(c, row) is .Some(t) { draw_small_picture(p, mut v, t, PICTURE_SIDE, PICTURE_SIDE, k.radius) } else { v.spacer("no-picture", .Fixed { pt: PICTURE_SIDE }, .Fixed { pt: 1.0 }) }
                         v.spacer("after-picture", .Fixed { pt: PICTURE_ROOM - PICTURE_SIDE }, .Fixed { pt: 1.0 })
                     }
-                    for i in 0..names.len() { v.text_box("name-$i", p.look.say(names[i]), .Fixed { pt: if names.len() == 1 { std.num.max(inner - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 * z }, if i == 0 { text } else { quiet_left }) }
-                    v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 * z }, quiet)
+                    for i in 0..names.len() { v.text_box("name-$i", p.look.say(names[i]), .Fixed { pt: if names.len() == 1 { std.num.max(inner - 12.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 * z }, if is_chosen { lit } else { text }) }
                 }
                 filter_presses(mut v, n, row)
             }

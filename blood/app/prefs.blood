@@ -9,6 +9,9 @@ priv fn types_there(text: str) -> str { std.text.join([fycore.text.trimmed(x) fo
 
 /// What a setting is now, or `.None` for one that this player doesn't have.
 pub fn Player.pref(p: Player, key: str) -> Option<str> {
+    // Those two are kept as a part of the whole, and in thousandths of a second.
+    if key == "Playback/PlayedThreshold" { return .Some(part_text(p.habits.percent)) }
+    if key == "Playback/PlayedThresholdTime" { return .Some("${p.habits.longest * 1000}") }
     if !(p.options.rows.lookup(key) is .None) { return .Some(p.shared(key)) }
     let h = p.habits
     let e = p.sound.effects
@@ -139,6 +142,14 @@ pub fn Player.pref(p: Player, key: str) -> Option<str> {
         "Scrobbling/SendAlbumArtist" => yes(s.album_artist)
         "ListenBrainz/SubmitLoved" => yes(s.loves)
         _ => {
+            if key.starts_with("Palette/") { return .Some(p.look.skin.said.lookup(skin_key("palette", "", key[8..].clone())) ?? "") }
+            if key.starts_with("RunServices/Services#") {
+                let .Some(r) = p.chosen_row() else { return .None }
+                let at = fycore.leading_number(r.id)
+                if p.prefs.at != "Integrations/Run Services" || at >= p.quick.services.len() { return .None }
+                let one = p.quick.services[at]
+                return .Some(if key.ends_with("1") { one.name.clone() } else if key.ends_with("2") { one.script.clone() } else { "${one.most}" })
+            }
             if key.starts_with("Engine/") { return fade_pref(e, key) }
             return .None
         }
@@ -215,6 +226,14 @@ priv fn set_fades(e: fyaudio.Effects, key: str, value: str) -> fyaudio.Effects {
 pub fn Player.set_pref(mut p: Player, key: str, value: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let .Some(now) = p.pref(key) else { return }
     if now == value { return }
+    if key == "Playback/PlayedThreshold" {
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: "${std.f64.round((fycore.number.to_double(value) ?? 0.5) * 100.0).to_i64()}" }), mut out, mut jobs)
+        return
+    }
+    if key == "Playback/PlayedThresholdTime" {
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: "${fycore.leading_number(value) / 1000}" }), mut out, mut jobs)
+        return
+    }
     if !(p.options.rows.lookup(key) is .None) {
         p.update(.Option(.Set { at: .None, key: key.clone(), value: value.clone() }), mut out, mut jobs)
         return
@@ -368,6 +387,19 @@ pub fn Player.set_pref(mut p: Player, key: str, value: str, mut out: Vec<fyaudio
         "Scrobbling/SendAlbumArtist" => .Scrobble(.ToggleAlbumArtist)
         "ListenBrainz/SubmitLoved" => .Scrobble(.ToggleLoves)
         _ => {
+            if key.starts_with("Palette/") {
+                let one = skin_key("palette", "", key[8..].clone())
+                if value.is_empty() { let _ = p.look.skin.said.remove(one) } else { p.look.skin.said.insert(one, value.clone()) }
+                p.dress()
+                return
+            }
+            if key.starts_with("RunServices/Services#") {
+                if p.chosen_row() is .Some(r) {
+                    let at = fycore.leading_number(r.id)
+                    if at < p.quick.services.len() { if key.ends_with("1") { p.quick.services[at].name = value.clone() } else if key.ends_with("2") { p.quick.services[at].script = value.clone() } else { p.quick.services[at].most = std.num.max(n, 1) } }
+                }
+                return
+            }
             if key.starts_with("Engine/") {
                 p.sound.effects = set_fades(p.sound.effects, key, value)
                 out.push(.SetEffects { effects: p.sound.effects })
@@ -380,3 +412,10 @@ pub fn Player.set_pref(mut p: Player, key: str, value: str, mut out: Vec<fyaudio
 
 /// From -20 to 20 dB as a place on the slider for it.
 priv fn gain_ratio(value: str) -> f32 { (std.num.clamp(((fycore.number.to_double(value) ?? 0.0) + 20.0) / 40.0, 0.0, 1.0)).to_f32() }
+
+/// So many percent as a part of one, such as 0.5 or 0.33.
+priv fn part_text(percent: u64) -> str {
+    if percent % 100 == 0 { return "${percent / 100}" }
+    if percent % 10 == 0 { return "0.${percent / 10}" }
+    if percent < 10 { "0.0$percent" } else { "0.$percent" }
+}

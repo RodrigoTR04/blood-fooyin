@@ -102,6 +102,8 @@ pub struct UsualWindow {
 }
 
 pub struct FreePage {
+    /// The columns that the layout has for the list, or nothing for the usual ones.
+    pub columns: str = ""
     /// Whether the library is only in its tree and filters, and not a list among the others.
     pub apart: bool = false
     /// Whether the last layout was only for the radio.
@@ -180,10 +182,10 @@ priv const PARTS: [Part; 39] = [
     Part { widget: "Lyrics", name: "Lyrics", min_w: 100, min_h: 60 }
     Part { widget: "SelectionInfo", name: "Selection Info", min_w: 120, min_h: 60 }
     Part { widget: "ScriptDisplay", name: "Script Display", min_w: 40, min_h: 20 }
-    Part { widget: "PlayerControls", name: "Player Controls", min_w: 130, max_w: 130 }
+    Part { widget: "PlayerControls", name: "Player Controls", min_w: 130 }
     Part { widget: "SeekBar", name: "Seekbar", min_w: 200 }
-    Part { widget: "PlaylistControls", name: "Playlist Controls", min_w: 56, max_w: 56 }
-    Part { widget: "VolumeControls", name: "Volume Controls", min_w: 28, max_w: 104 }
+    Part { widget: "PlaylistControls", name: "Playlist Controls", min_w: 56 }
+    Part { widget: "VolumeControls", name: "Volume Controls", min_w: 28 }
     Part { widget: "RatingControl", name: "Rating", min_w: 40, max_w: 180 }
     Part { widget: "LoveControl", name: "Love", min_w: 80, max_w: 90 }
     Part { widget: "StatusBar", name: "Status Bar", min_w: 100, min_h: 23, max_h: 23 }
@@ -249,7 +251,6 @@ fn Player.layout_limits(p: Player, l: fycore.layout.Layout) -> Vec<fycore.layout
                 let count: i64 = 0
                 for key in ["ShowStop", "ShowPrevious", "ShowPause", "ShowPlay", "ShowPlayPause", "ShowNext", "ShowRandomTrack"] { if p.flag("PlayerControls/$key") { count += 1 } }
                 one.min_w = std.num.max(count * 65 / 2, 28)
-                one.max_w = one.min_w
             }
         }
         // A row has room for the whole slider, while a column can be as narrow as the icon.
@@ -319,9 +320,45 @@ priv fn filter_text(n: fycore.layout.Node) -> str {
     "${std.text.join(names, ", ")} = ${std.text.join(scripts, " then ")}"
 }
 
+/// The numbers that the C++ version has for its columns, and which of `READY_COLUMNS` each is.
+priv const COLUMN_NUMBERS: [(u64, str); 23] = [
+    (0, "Track"), (1, "Title"), (2, "Artist"), (3, "Artist/Album"), (4, "Album Artist"), (5, "Album"), (6, "Playcount"), (7, "Duration"), (8, "Playing"), (9, "Codec"), (10, "Extension"), (11, "Bitrate"), (12, "Sample Rate"), (13, "Front Cover"), (14, "Back Cover")
+    (15, "Artist Picture"), (16, "Channels"), (17, "Last Modified"), (18, "Bit Depth"), (19, "First Played"), (20, "Last Played"), (21, "Rating"), (22, "Love")
+]
+
+/// The columns of the layout's list as they're written here, such as from `8:132|0:2|1`, or nothing if it has none.
+pub fn layout_columns(l: fycore.layout.Layout) -> str {
+    for n in l.nodes {
+        if n.widget != "Playlist" { continue }
+        let text = n.text_of("Columns")
+        if text.is_empty() { return "" }
+        let one: Vec<ColumnDraft> = []
+        for x in text.split("|") {
+            let parts = x.split(":")
+            let id = fycore.leading_number(parts[0])
+            let flags = if parts.len() > 1 { fycore.leading_number(parts[1]) } else { 1 }
+            for c in COLUMN_NUMBERS { if c.0 == id { for r in READY_COLUMNS { if r.0 == c.1 {
+                one.push(ColumnDraft { name: r.0.clone(), script: r.1.clone(), width: if r.0 == "Title" { 38 } else { std.num.max(r.2 * 2, 6) }, side: if flags & 2 != 0 { .Right } else if flags & 4 != 0 { .Middle } else { .Left } })
+            } } } }
+        }
+        let order = fycore.layout.read_header(n.text_of("HeaderState"))
+        if order.len() != one.len() { return columns_text(one) }
+        let out: Vec<ColumnDraft> = []
+        for x in order {
+            let c = one[x.0].clone()
+            if x.1 > 0.0 { c.width = std.num.clamp((x.1 * 100.0 + 0.5).to_u64(), 1, 100) }
+            out.push(c)
+        }
+        return columns_text(out)
+    }
+    ""
+}
+
 /// Has the library show what the layout's parts choose in it.
 priv fn follow_layout(mut p: Player) needs { std.sys.Clock } {
     let .Some(l) = p.free.layout else { return }
+    p.free.columns = layout_columns(l)
+    p.read_columns(p.free.columns.clone())
     if p.free.apart { p.wave.on = [n.widget.clone() for n in l.nodes].contains("WaveBar") }
     let tree = p.has_part("LibraryTree")
     if p.browse.open != tree {

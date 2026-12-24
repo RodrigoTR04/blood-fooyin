@@ -1,0 +1,325 @@
+/// The lists and tables on the pages of the settings: what's in them, and what pressing, ticking and typing in them does.
+namespace fooyin
+
+/// A row: how far in it is, whether it's ticked, and its texts.
+pub struct ViewRow {
+    pub level: u64 = 0
+    pub cells: Vec<str> = []
+    /// What it's called where it matters which one it is, or empty if nothing can be done with it.
+    pub id: str = ""
+}
+
+pub enum ViewMsg {
+    Row(u64)
+    /// Its box was pressed, or it was pressed twice.
+    Tick(u64)
+    Twice(u64)
+    Add
+    Remove
+    Up
+    Down
+    /// Changing a cell.
+    Edit { row: u64, cell: u64, now: str }
+    Type(str)
+    Done
+    /// Pressed twice in a cell, which changes it or does what the row is for.
+    TwiceIn { row: u64, cell: u64, now: str }
+}
+
+/// What a table has from the start, as it's in the pages' own table.
+priv fn fixed_rows(text: str) -> Vec<ViewRow> {
+    let out: Vec<ViewRow> = []
+    if text.is_empty() { return out }
+    for line in text.split("¶") {
+        let x = line.split("¦")
+        out.push(ViewRow { level: fycore.leading_number(x[0]), cells: [x[i].clone() for i in 1..x.len()] })
+    }
+    out
+}
+
+priv fn tick(on: bool) -> str { if on { "[x]" } else { "[ ]" } }
+
+/// The rows of the table with number `id` on a page.
+fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
+    let out: Vec<ViewRow> = []
+    match path.clone() {
+        "Interface/Context Menu" => {
+            if p.prefs.tab > 0 { return out }
+            let all: Vec<MenuItem> = [worded(p, "Play", .Stop), worded(p, "Stop after this", .Stop), act_as(p, "remove", "Remove"), worded(p, "Crop", .Stop), order_items(p, true), act_as(p, "cut", "Cut"), act_as(p, "copy", "Copy"), act_as(p, "paste", "Paste")]
+            for m in queue_items(p) { all.push(m.clone()) }
+            for m in track_items(p) { all.push(m.clone()) }
+            for m in all {
+                if m.is_line() { continue }
+                out.push(ViewRow { cells: ["${tick(!p.menu_hides.contains(m.id))}${m.label}"], id: m.id.clone() })
+                for x in m.more { if !x.is_line() && !x.id.is_empty() { out.push(ViewRow { level: 1, cells: ["${tick(!p.menu_hides.contains(x.id))}${x.label}"], id: x.id.clone() }) } }
+            }
+        }
+        "Interface/Layout" => { if p.free.layout is .Some(l) { layout_rows(p, l, l.root, 0, mut out) } }
+        "Interface/Theme" => {
+            let all = p.wanted_look.names()
+            for i in 0..all.len() { out.push(ViewRow { cells: [p.look.say(all[i])], id: all[i].clone() }) }
+        }
+        "Library" => { for f in p.folders { out.push(ViewRow { cells: [f.name.clone(), f.path.clone(), if !f.present { p.look.say("Not found") } else if p.scanning || p.to_look > 0 { p.look.say("Scanning") } else { p.look.say("Idle") }], id: f.path.clone() }) } }
+        "Library/Filters" => { for i in p.kept_searches() { out.push(ViewRow { cells: ["[x]", p.presets[i].name.clone(), p.presets[i].text.clone()], id: "$i" }) } }
+        "Library/Sorting" => {
+            for x in READY_ORDERS { out.push(ViewRow { cells: ["[x]", p.look.say(x.0), x.1.clone()] }) }
+            for i in 0..p.presets.len() { if p.presets[i].kind == "sort" { out.push(ViewRow { cells: ["[x]", p.presets[i].name.clone(), p.presets[i].text.clone()], id: "$i" }) } }
+        }
+        "Playback/DSP Manager" => {
+            let e = p.sound.effects
+            // The second box has what's on, in its order, and the third everything there is.
+            let on: Vec<(str, bool)> = [("Convert mono to stereo", e.stereo), ("Downmix to mono", e.mono), ("Equaliser", p.equaliser.on), ("Playback Rate Shift", e.speed != 1.0), ("Pitch Shift", e.pitch != 0.0), ("Resampler", e.fixed_rate > 0), ("Reverse stereo channels", e.swapped), ("Skip Silence", e.skip_silence)]
+            if c.place.0 > 200.0 { for x in on { out.push(ViewRow { cells: [p.look.say(x.0)], id: x.0.clone() }) } } else if c.place.1 > 200.0 { for x in on { if x.1 { out.push(ViewRow { cells: [p.look.say(x.0)], id: x.0.clone() }) } } }
+        }
+        "Playback/Output/Devices" => { let some = p.offered_devices(); for i in 0..p.devices.len() { out.push(ViewRow { cells: ["${tick(some.contains(i))}${p.devices[i].title}", p.look.say("<not set>"), p.look.say("Automatic")], id: p.devices[i].name.clone() }) } }
+        "Keyboard Shortcuts" => {
+            let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
+            let groups: Vec<str> = []
+            for a in ACTIONS { let g = action_group(a.0); if !groups.contains(g) { groups.push(g) } }
+            groups.sort()
+            let last = ""
+            for g in groups {
+                let some: Vec<ViewRow> = []
+                for i in 0..ACTIONS.len() {
+                    if action_group(ACTIONS[i].0) != g { continue }
+                    let name = p.look.say(ACTIONS[i].1)
+                    if !wanted.is_empty() && !fycore.text.lower("$name ${p.keys.chords[i]}").contains(wanted) { continue }
+                    some.push(ViewRow { level: g.split("/").len(), cells: [name, if p.keys.changing == .Some(i) { p.look.say("Press the new keys…") } else { p.keys.chords[i].replace("|", " | ") }], id: "$i" })
+                }
+                if some.is_empty() { continue }
+                let parts = g.split("/")
+                if parts.len() > 1 && !(last == parts[0] || last.starts_with("${parts[0]}/")) { out.push(ViewRow { cells: [p.look.say(parts[0]), ""] }) }
+                out.push(ViewRow { level: parts.len() - 1, cells: [p.look.say(parts[parts.len() - 1]), ""] })
+                for r in some { out.push(r.clone()) }
+                last = g.clone()
+            }
+        }
+        "Tagging/Quick Tagger" => { for i in 0..p.quick.tags.len() { let t = p.quick.tags[i]; out.push(ViewRow { cells: [t.name.clone(), t.field.clone(), t.values.clone()], id: "$i" }) } }
+        "Integrations/Run Services" => { for i in 0..p.quick.services.len() { let s = p.quick.services[i]; out.push(ViewRow { cells: ["${tick(s.on)}${s.name}"], id: "$i" }) } }
+        "Interface/Artwork" => { for x in fyonline.COVER_SITES { out.push(ViewRow { cells: ["${tick(p.covers.sites.contains(x.0))}${x.1}"], id: x.0.clone() }) } }
+        "Lyrics/Sources" => { for x in fyonline.SITES { out.push(ViewRow { cells: ["${tick(p.lyrics.sites.contains(x.0))}${x.1}"], id: x.0.clone() }) } }
+        "Playlist/Columns" => {
+            for r in READY_COLUMNS { out.push(ViewRow { cells: ["[x]", p.look.say(r.0), r.1.clone(), p.look.say("Use display script"), ""] }) }
+        }
+        _ => return fixed_rows(c.usual)
+    }
+    out
+}
+
+priv fn layout_rows(p: Player, l: fycore.layout.Layout, at: u64, level: u64, mut out: Vec<ViewRow>) {
+    if level > 12 { return }
+    out.push(ViewRow { level, cells: [p.look.say(part_name(l.nodes[at].widget))], id: "$at" })
+    for c in l.nodes[at].children { layout_rows(p, l, c, level + 1, mut out) }
+}
+
+/// The table that rows are chosen in on this page.
+fn Player.main_view(p: Player) -> Option<PageControl> {
+    let pages = p.prefs.pages()
+    if pages.is_empty() { return .None }
+    for c in p.prefs.book[pages[std.num.min(p.prefs.tab, pages.len() - 1)]].controls { if c.kind == "view" && (p.prefs.view == c.id || p.prefs.view < 0) { return .Some(c.clone()) } }
+    .None
+}
+
+fn Player.chosen_row(p: Player) -> Option<ViewRow> {
+    let c = p.main_view()?
+    let rows = p.view_rows(p.prefs.at, c)
+    let at = p.prefs.row?
+    if at < rows.len() { .Some(rows[at].clone()) } else { .None }
+}
+
+pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if p.prefs.view != id { p.prefs.row = .None }
+    p.prefs.view = id
+    let path = p.prefs.at.clone()
+    match msg {
+        .Row(n) => {
+            p.prefs.row = .Some(n)
+            p.prefs.cell = .None
+            let .Some(r) = p.chosen_row() else { return }
+            if path == "Interface/Theme" { for i in 0..p.wanted_look.names().len() { if p.wanted_look.names()[i] == r.id { p.update(.Look(.Use(i)), mut out, mut jobs) } } }
+            if path == "Interface/Layout" { p.free.chosen = fycore.leading_number(r.id) }
+        }
+        .Tick(n) | .Twice(n) => {
+            p.prefs.row = .Some(n)
+            let .Some(r) = p.chosen_row() else { return }
+            if r.id.is_empty() { return }
+            let at = fycore.leading_number(r.id)
+            let twice = msg is .Twice(_)
+            let wanted: Option<Msg> = match path.clone() {
+                "Interface/Context Menu" => .Some(.MenuPage(.Toggle(r.id.clone())))
+                "Integrations/Run Services" => .Some(.Quick(.Switch(at)))
+                "Interface/Artwork" => { let all = fyonline.COVER_SITES.to_vec(); let found: Option<Msg> = .None; for i in 0..all.len() { if all[i].0 == r.id { found = .Some(.Covers(.Site(i))) } }; found }
+                "Lyrics/Sources" => { let all = fyonline.SITES.to_vec(); let found: Option<Msg> = .None; for i in 0..all.len() { if all[i].0 == r.id { found = .Some(.Lyrics(.Site(i))) } }; found }
+                "Playback/Output/Devices" => { let found: Option<Msg> = .None; for i in 0..p.devices.len() { if p.devices[i].name == r.id { found = .Some(.Equaliser(.HideDevice(i))) } }; found }
+                "Keyboard Shortcuts" => if twice { .Some(.Keys(.Change(at))) } else { .None }
+                "Playback/DSP Manager" => match r.id.clone() {
+                    "Convert mono to stereo" => .Some(.Equaliser(.ToggleStereo))
+                    "Downmix to mono" => .Some(.Equaliser(.ToggleMono))
+                    "Equaliser" => .Some(.Equaliser(.Toggle))
+                    "Reverse stereo channels" => .Some(.Equaliser(.ToggleSwapped))
+                    "Skip Silence" => .Some(.Equaliser(.ToggleSilence))
+                    _ => .Some(.Equaliser(.Open))
+                }
+                _ => .None
+            }
+            if wanted is .Some(m) { p.update(m.clone(), mut out, mut jobs) }
+        }
+        .Add => {
+            let kept = p.presets.len()
+            match path.clone() {
+                "Library" => p.choose(.AddFolder)
+                "Library/Filters" => p.presets.push(Preset { kind: "search", name: p.look.say("New filter"), text: "artist IS " })
+                "Library/Sorting" => p.presets.push(Preset { kind: "sort", name: p.look.say("New sort"), text: "%title%" })
+                "Tagging/Quick Tagger" => p.update(.Quick(.AddTag), mut out, mut jobs)
+                "Integrations/Run Services" => p.update(.Quick(.AddService), mut out, mut jobs)
+                "Playlist/Columns" => p.update(.Columns(.Open), mut out, mut jobs)
+                _ => {}
+            }
+            if p.presets.len() > kept || path == "Tagging/Quick Tagger" || path == "Integrations/Run Services" { if p.main_view() is .Some(c) { p.prefs.row = .Some(std.num.max(p.view_rows(path, c).len(), 1) - 1) } }
+        }
+        .Remove => {
+            let .Some(r) = p.chosen_row() else { return }
+            if r.id.is_empty() { return }
+            let at = fycore.leading_number(r.id)
+            match path.clone() {
+                // It asks once more before a folder goes.
+                "Library" => p.update(.Folders(.Remove(r.id.clone())), mut out, mut jobs)
+                "Library/Filters" | "Library/Sorting" => p.update(.Presets(.Remove(at)), mut out, mut jobs)
+                "Tagging/Quick Tagger" => p.update(.Quick(.DropTag(at)), mut out, mut jobs)
+                "Integrations/Run Services" => p.update(.Quick(.DropService(at)), mut out, mut jobs)
+                _ => {}
+            }
+            p.prefs.cell = .None
+        }
+        .Up | .Down => {
+            let .Some(r) = p.chosen_row() else { return }
+            if r.id.is_empty() { return }
+            let at = fycore.leading_number(r.id)
+            let by: i64 = if msg is .Up { -1 } else { 1 }
+            let to = at.to_i64() + by
+            if to < 0 { return }
+            if path == "Tagging/Quick Tagger" && to.to_u64() < p.quick.tags.len() { p.quick.tags.swap(at, to.to_u64()) } else if path == "Integrations/Run Services" && to.to_u64() < p.quick.services.len() { p.quick.services.swap(at, to.to_u64()) } else { return }
+            if p.prefs.row is .Some(now) { p.prefs.row = .Some((now.to_i64() + by).to_u64()) }
+        }
+        .Edit { row, cell, now } => {
+            p.prefs.row = .Some(row)
+            let .Some(r) = p.chosen_row() else { return }
+            if r.id.is_empty() || !is_among(["Library/Filters", "Library/Sorting", "Tagging/Quick Tagger"], path) { return }
+            p.prefs.cell = .Some((row, cell, now.clone()))
+        }
+        .Type(text) => {
+            let .Some(c) = p.prefs.cell.clone() else { return }
+            p.prefs.cell = .Some((c.0, c.1, text.clone()))
+            p.set_cell(path, c.1, text)
+        }
+        .Done => { p.prefs.cell = .None }
+        .TwiceIn { row, cell, now } => {
+            let edits = is_among(["Library/Filters", "Library/Sorting", "Tagging/Quick Tagger"], path)
+            p.update_view(id, if edits { ViewMsg.Edit { row, cell, now: now.clone() } } else { ViewMsg.Twice(row) }, mut out, mut jobs)
+        }
+    }
+}
+
+/// Changes what a cell is for.
+fn Player.set_cell(mut p: Player, path: str, cell: u64, text: str) {
+    let .Some(r) = p.chosen_row() else { return }
+    let at = fycore.leading_number(r.id)
+    if path == "Tagging/Quick Tagger" {
+        if at >= p.quick.tags.len() { return }
+        match cell { 0 => { p.quick.tags[at].name = text.clone() }, 1 => { p.quick.tags[at].field = text.clone() }, _ => { p.quick.tags[at].values = text.clone() } }
+        return
+    }
+    if at >= p.presets.len() { return }
+    if cell == 1 { p.presets[at].name = text.clone() } else if cell == 2 { p.presets[at].text = text.clone() }
+}
+
+/// How wide each column of a table is, when it's `width` wide.
+priv fn view_widths(heads: Vec<str>, width: f32) -> Vec<f32> {
+    let parts: Vec<f32> = [match h.clone() { "Enabled" | "Load" | "Multi-line" | "Multi-value" => 0.0, "Name" | "Field" | "Status" | "Author" | "Version" | "Write Field" | "Bitdepth" | "DSP" => 1.0, "Shortcut" => 1.6, "" => 1.0, _ => 2.4 } for h in heads]
+    let fixed: f32 = 0.0
+    let shares: f32 = 0.0
+    for x in parts { if x == 0.0 { fixed += 74.0 } else { shares += x } }
+    [if x == 0.0 { 74.0 } else { (width - fixed) * x / std.num.max(shares, 1.0) } for x in parts]
+}
+
+priv const VIEW_ROW: f32 = 24.0
+priv const VIEW_TOOLS: f32 = 42.0
+
+pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f32, h: f32) {
+    let l = p.look
+    let t = l.colours.clone()
+    let heads = c.spec.split("|")
+    let headed = false
+    for x in heads { if !x.is_empty() { headed = true } }
+    let rows = p.view_rows(path, c)
+    let tools = c.hint.contains("tools")
+    let high = h - if tools { VIEW_TOOLS } else { 0.0 }
+    let inner = w - 4.0
+    let widths = view_widths(heads, inner - 14.0)
+    let id = c.id
+    let text = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(t.bg, t.accent, 0.13)), radius: 5.0 })
+    let other = v.style(ui.Style { bg: .Some(l.other), hover_bg: .Some(ui.Color.over_srgb(t.bg, t.accent, 0.13)) })
+    let picked = v.style(ui.Style { bg: .Some(t.accent), radius: 5.0 })
+    let deep = false
+    for r in rows { if r.level > 0 { deep = true } }
+    let chosen: Option<u64> = if p.prefs.view == id || p.prefs.view < 0 { p.prefs.row } else { .None }
+    v.col("view", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: v.style(l.frame(false)), pad: ui.Insets.all(2.0) }) { mut v =>
+        if headed {
+            let cells = [HeadCell { name: l.say(heads[i]), width: widths[i] + if i + 1 == heads.len() { 14.0 } else { 0.0 } } for i in 0..heads.len()]
+            draw_heads_row(p, mut v, cells) { _ => Option<Msg>.None }
+        }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fixed { pt: std.num.max(high - 4.0 - if headed { HEADER_HEIGHT } else { 0.0 }, 20.0) } }) { mut v =>
+            for n in 0..rows.len() {
+                let r = rows[n]
+                let is_now = chosen == .Some(n)
+                let ink = if is_now { lit } else { text }
+                v.row_ix(n, ui.Box { w: .Fixed { pt: inner - 14.0 }, h: .Fixed { pt: VIEW_ROW }, align: .Center, style: if is_now { picked } else if headed && !deep && n % 2 == 1 { other } else { plain } }) { mut v =>
+                    for i in 0..r.cells.len() {
+                        if i >= widths.len() { break }
+                        let said = r.cells[i]
+                        let boxed = said.starts_with("[x]") || said.starts_with("[ ]")
+                        let on = said.starts_with("[x]")
+                        let rest = if boxed { said[3..].clone() } else { said.clone() }
+                        let before: f32 = if i == 0 { 6.0 + INDENT * r.level.to_f32() } else { 6.0 }
+                        v.row("cell-$i", ui.Box { w: .Fixed { pt: widths[i] }, h: .Fill, align: .Center, gap: 6.0, justify: if boxed && rest.is_empty() { .Center } else { .Start }, pad: ui.Insets { left: if boxed && rest.is_empty() { 0.0 } else { before }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                            if boxed {
+                                draw_indicator(mut v, l, on, false, r.id.is_empty())
+                                if !r.id.is_empty() { v.on_click(.Prefs(.View { id, does: .Tick(n) })) }
+                                if rest.is_empty() { return }
+                            }
+                            if p.prefs.cell is .Some(e) { if e.0 == n && e.1 == i && is_now {
+                                v.field("edit", l.say(heads[i]), e.2, field_sized(mut v, l, "lineEdit", 22.0)) { move x => Msg.Prefs(.View { id, does: .Type(x) }) }
+                                v.on_key(.Enter, ui.Mods {}, .Prefs(.View { id, does: .Done }))
+                                return
+                            } }
+                            let room = std.num.max(widths[i] - before - if boxed { 24.0 } else { 0.0 }, 8.0)
+                            v.text_box("text", rest, .Fixed { pt: room }, .Fixed { pt: 20.0 }, if is_now { ink } else if rest == l.say("Use display script") { quiet } else { text })
+                        }
+                        v.on_input { move e =>
+                            match e.kind {
+                                .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(if boxed { Msg.Prefs(.View { id, does: .Twice(n) }) } else { Msg.Prefs(.View { id, does: .TwiceIn { row: n, cell: i, now: said.clone() } }) })
+                                .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Prefs(.View { id, does: .Row(n) }))
+                                _ => .Pass
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if tools {
+            let has = !(chosen is .None)
+            v.row("tools", ui.Box { w: .Fill, h: .Fixed { pt: VIEW_TOOLS }, gap: 6.0, align: .Center, pad: ui.Insets.xy(8.0, 0.0), style: v.style(ui.Style { bg: .Some(l.window) }) }) { mut v =>
+                let adds = is_among(["Library", "Library/Filters", "Library/Sorting", "Tagging/Quick Tagger", "Playlist/Columns"], path)
+                sign_button(p, mut v, "add", "list-add", l.say("Add"), !adds, .Prefs(.View { id, does: .Add }))
+                sign_button(p, mut v, "remove", "window-close", l.say("Remove"), !adds || !has, .Prefs(.View { id, does: .Remove }))
+                if c.hint.contains("move") {
+                    sign_button(p, mut v, "up", "go-up", l.say("Move up"), !has || path != "Tagging/Quick Tagger", .Prefs(.View { id, does: .Up }))
+                    sign_button(p, mut v, "down", "go-down", l.say("Move down"), !has || path != "Tagging/Quick Tagger", .Prefs(.View { id, does: .Down }))
+                }
+            }
+        }
+    }
+}

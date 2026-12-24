@@ -514,6 +514,9 @@ pub struct Player {
     pub menu_bar: bool = true
     /// The C++ version's icons, as the window has them.
     pub signs: Signs = Signs {}
+    /// The file of the window's font, for text at its sides, and how large pictures of that are.
+    pub font_file: Option<FontFile> = .None
+    pub turned_sizes: Map<str, (f32, f32)> = Map.new()
     pub ask: Option<Ask> = .None
     /// What waits for the question about changed tags, and the fields that were copied in the editor.
     pub after_edits: AfterEdits = .Close
@@ -726,7 +729,10 @@ priv fn row_count(p: Player) -> u64 {
 pub fn Player.shown_columns(p: Player) -> Vec<Column> {
     if p.tab is .Radio { return p.radio.columns.clone() }
     let own = p.own_columns()
-    if own.is_empty() { return p.columns.clone() }
+    if own.is_empty() {
+        if !p.free.columns.is_empty() { return p.column_sets.lookup(p.free.columns) ?? p.columns.clone() }
+        return p.columns.clone()
+    }
     p.column_sets.lookup(own) ?? p.columns.clone()
 }
 
@@ -735,9 +741,14 @@ pub fn Player.own_columns(p: Player) -> str { if tab_list(p) is .Some(at) { p.li
 
 /// Gets the columns of the current tab ready.
 priv fn read_own_columns(mut p: Player) needs { std.sys.Clock } {
-    let own = p.own_columns()
+    p.read_columns(p.free.columns.clone())
+    p.read_columns(p.own_columns())
+}
+
+/// Gets columns ready to be used by how they're written.
+fn Player.read_columns(mut p: Player, own: str) needs { std.sys.Clock } {
     if own.is_empty() || !(p.column_sets.lookup(own) is .None) { return }
-    if move parse_columns(own) is .Ok(some) { p.column_sets.insert(own, some) }
+    if move parse_columns(own) is .Ok(some) { p.column_sets.insert(own.clone(), some) }
 }
 
 pub fn Player.row_id(p: Player, row: u64) -> u64 {

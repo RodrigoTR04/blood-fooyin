@@ -13,7 +13,6 @@ pub fn Icon.name(i: Icon) -> str { match i { .Previous => "media-skip-backward",
 pub const TOOL_WIDTH: f32 = 32.5
 pub const ORDER_WIDTH: f32 = 28.0
 pub const TOOL_HEIGHT: f32 = 27.0
-fn Player.tool_width(_p: Player) -> f32 { TOOL_WIDTH }
 
 priv const ICON: f32 = 14.0
 
@@ -66,9 +65,9 @@ priv fn paint_icon(mut c: ui.canvas.Ctx, icon: Icon, ink: ui.Color) {
 
 /// One of those buttons. `label` is all that it does, and `brief` what still has to be there next to an icon. Whoever can't
 /// see it hears the label either way.
-priv fn face_button(p: Player, mut v: ui.View<Msg>, key: str, icon: Icon, label: str, brief: str, spec: ui.kit.ButtonStyle, move msg: Msg) {
+priv fn face_button(p: Player, mut v: ui.View<Msg>, key: str, icon: Icon, label: str, brief: str, each: f32, spec: ui.kit.ButtonStyle, move msg: Msg) {
     if p.wanted_look.face == 0 {
-        tool(p, mut v, key, icon.name(), label, p.tool_width(), TOOL_HEIGHT, spec.disabled, move msg)
+        tool(p, mut v, key, icon.name(), label, each, TOOL_HEIGHT, spec.disabled, move msg)
         return
     }
     if p.wanted_look.face == 1 {
@@ -97,7 +96,11 @@ priv fn face_button(p: Player, mut v: ui.View<Msg>, key: str, icon: Icon, label:
 }
 
 /// Previous, play or pause, stop and next.
-pub fn draw_playing_buttons(p: Player, mut v: ui.View<Msg>) {
+pub fn draw_playing_buttons(p: Player, mut v: ui.View<Msg>, wide: f32) {
+    let count: f32 = 0.0
+    for key in ["ShowStop", "ShowPrevious", "ShowPause", "ShowPlay", "ShowPlayPause", "ShowNext", "ShowRandomTrack"] { if p.flag("PlayerControls/$key") { count += 1.0 } }
+    // They share the room there is, if that's wanted.
+    let each = if wide > 0.0 && p.num("Interface/ToolButtonStyle") & 2 != 0 { std.num.max(wide / std.num.max(count, 1.0), 20.0) } else { TOOL_WIDTH }
     let small = ui.kit.ButtonStyle { size: .Sm }
     let plays = p.state == fyaudio.PLAYING
     let main = ui.kit.ButtonStyle { kind: .Primary, size: .Sm }
@@ -105,26 +108,28 @@ pub fn draw_playing_buttons(p: Player, mut v: ui.View<Msg>) {
         draw_usual_buttons(p, mut v)
         return
     }
-    if p.flag("PlayerControls/ShowStop") { face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", small, .Stop) }
-    if p.flag("PlayerControls/ShowPrevious") { face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", small, .Previous) }
-    if p.flag("PlayerControls/ShowPause") { face_button(p, mut v, "pause", .Pause, p.look.say("Pause"), "", ui.kit.ButtonStyle { size: .Sm, disabled: !plays }, .TogglePlay) }
-    if p.flag("PlayerControls/ShowPlay") { face_button(p, mut v, "only-play", .Play, p.look.say("Play"), "", ui.kit.ButtonStyle { size: .Sm, disabled: plays }, .TogglePlay) }
-    if p.flag("PlayerControls/ShowPlayPause") { face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", main, .TogglePlay) }
-    if p.flag("PlayerControls/ShowNext") { face_button(p, mut v, "next", .Next, p.look.say("Next"), "", small, .Next) }
-    if p.flag("PlayerControls/ShowRandomTrack") { tool(p, mut v, "any", "media-playlist-random-play", p.look.say("Random Track"), TOOL_WIDTH, TOOL_HEIGHT, false, if message_of("any-track") is .Some(m) { m.clone() } else { .Next }) }
+    if p.flag("PlayerControls/ShowStop") { face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", each, small, .Stop) }
+    if p.flag("PlayerControls/ShowPrevious") { face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", each, small, .Previous) }
+    if p.flag("PlayerControls/ShowPause") { face_button(p, mut v, "pause", .Pause, p.look.say("Pause"), "", each, ui.kit.ButtonStyle { size: .Sm, disabled: !plays }, .TogglePlay) }
+    if p.flag("PlayerControls/ShowPlay") { face_button(p, mut v, "only-play", .Play, p.look.say("Play"), "", each, ui.kit.ButtonStyle { size: .Sm, disabled: plays }, .TogglePlay) }
+    if p.flag("PlayerControls/ShowPlayPause") { face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", each, main, .TogglePlay) }
+    if p.flag("PlayerControls/ShowNext") { face_button(p, mut v, "next", .Next, p.look.say("Next"), "", each, small, .Next) }
+    if p.flag("PlayerControls/ShowRandomTrack") { tool(p, mut v, "any", "media-playlist-random-play", p.look.say("Random Track"), each, TOOL_HEIGHT, false, if message_of("any-track") is .Some(m) { m.clone() } else { .Next }) }
 }
 
 priv fn draw_usual_buttons(p: Player, mut v: ui.View<Msg>) {
+    let each = TOOL_WIDTH
     let small = ui.kit.ButtonStyle { size: .Sm }
     let plays = p.state == fyaudio.PLAYING
-    face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", small, .Previous)
-    face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
-    face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", small, .Stop)
-    face_button(p, mut v, "next", .Next, p.look.say("Next"), "", small, .Next)
+    face_button(p, mut v, "previous", .Previous, p.look.say("Previous"), "", each, small, .Previous)
+    face_button(p, mut v, "play", if plays { .Pause } else { .Play }, if plays { p.look.say("Pause") } else { p.look.say("Play") }, "", each, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
+    face_button(p, mut v, "stop", .Stop, p.look.say("Stop"), "", each, small, .Stop)
+    face_button(p, mut v, "next", .Next, p.look.say("Next"), "", each, small, .Next)
 }
 
 /// How it goes on after a track. With icons, those say how unless it's off.
-pub fn draw_order_buttons(p: Player, mut v: ui.View<Msg>) {
+pub fn draw_order_buttons(p: Player, mut v: ui.View<Msg>, wide: f32) {
+    let each = if wide > 0.0 && p.num("Interface/ToolButtonStyle") & 2 != 0 { std.num.max(wide / 2.0, 20.0) } else { ORDER_WIDTH }
     let repeat = p.look.say(repeat_name(p.mode))
     let shuffle = p.look.say(shuffle_name(p.mode))
     let repeats = repeat_name(p.mode) != "off"
@@ -134,15 +139,15 @@ pub fn draw_order_buttons(p: Player, mut v: ui.View<Msg>) {
         // On ones are in the accent colour, as the C++ version's.
         for one in [("repeat", if p.mode.repeat_track { "media-playlist-repeat-song" } else { "media-playlist-repeat" }, p.look.fill("Repeat: %1", [repeat.clone()]), repeats), ("shuffle", "media-playlist-shuffle", p.look.fill("Shuffle: %1", [shuffle.clone()]), shuffles)] {
             let style = v.style(ui.Style { bg: .Some(if one.3 { p.look.colours.accent.with_alpha(0.3) } else { ui.Color.clear() }), radius: 5.0 })
-            v.row("${one.0}-around", ui.Box { w: .Fixed { pt: ORDER_WIDTH }, h: .Fixed { pt: TOOL_HEIGHT }, style }) { mut v =>
-                tool(p, mut v, one.0, one.1, one.2, ORDER_WIDTH, TOOL_HEIGHT, false, if one.0 == "repeat" { .CycleRepeat } else { .CycleShuffle })
+            v.row("${one.0}-around", ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: TOOL_HEIGHT }, style }) { mut v =>
+                tool(p, mut v, one.0, one.1, one.2, each, TOOL_HEIGHT, false, if one.0 == "repeat" { .CycleRepeat } else { .CycleShuffle })
             }
             opens_menu(mut v, if one.0 == "repeat" { .Repeats } else { .Shuffles })
         }
         return
     }
-    face_button(p, mut v, "repeat", .Repeat, p.look.fill("Repeat: %1", [repeat.clone()]), if repeats { repeat } else { "" }, ui.kit.ButtonStyle { kind: if icons && repeats { .Primary } else { .Secondary }, size: .Sm }, .CycleRepeat)
+    face_button(p, mut v, "repeat", .Repeat, p.look.fill("Repeat: %1", [repeat.clone()]), if repeats { repeat } else { "" }, each, ui.kit.ButtonStyle { kind: if icons && repeats { .Primary } else { .Secondary }, size: .Sm }, .CycleRepeat)
     opens_menu(mut v, .Repeats)
-    face_button(p, mut v, "shuffle", .Shuffle, p.look.fill("Shuffle: %1", [shuffle.clone()]), if shuffles { shuffle } else { "" }, ui.kit.ButtonStyle { kind: if icons && shuffles { .Primary } else { .Secondary }, size: .Sm }, .CycleShuffle)
+    face_button(p, mut v, "shuffle", .Shuffle, p.look.fill("Shuffle: %1", [shuffle.clone()]), if shuffles { shuffle } else { "" }, each, ui.kit.ButtonStyle { kind: if icons && shuffles { .Primary } else { .Secondary }, size: .Sm }, .CycleShuffle)
     opens_menu(mut v, .Shuffles)
 }

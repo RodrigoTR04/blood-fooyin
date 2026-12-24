@@ -69,6 +69,21 @@ priv struct Uploaded {
     disc: Option<fyaudio.Image> = .None
 }
 
+/// The file of a font, or of the desktop's usual one, if it's of a kind that can be read here.
+priv fn usual_font_file(family: str) -> Option<FontFile> needs { std.sys.Fs, std.sys.Process } {
+    let c = std.sys.command("fc-match")
+    for a in ["-f", "%{file}", if fycore.text.trimmed(family).is_empty() { "sans-serif" } else { family.clone() }] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    let .Some(o) = out else { return .None }
+    let path = fycore.text.trimmed(std.text.from_utf8_lossy(o.stdout))
+    if !path.starts_with("/") { return .None }
+    let .Some(data) = (try std.sys.Fs.read(path)).ok() else { return .None }
+    read_font_file(move data)
+}
+
 /// The colours of the desktop, from KDE's settings.
 priv fn desktop_colours(home: str) -> Option<Colours> needs { std.sys.Fs, std.sys.Env } {
     let folder = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
@@ -81,7 +96,20 @@ priv fn desktop_colours(home: str) -> Option<Colours> needs { std.sys.Fs, std.sy
 priv fn show_signs(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost } {
     let Some(info) = r.window(.Main) else { return }
     let wanted = p.missing_signs(info.scale)
-    if wanted.is_empty() { return }
+    if wanted.is_empty() {
+        let sharp = std.num.max(info.scale, 1.0)
+        for x in p.missing_turned() {
+            let .Some(f) = p.font_file else { return }
+            let t = f.turned(x.0, 13.3 * sharp.to_f64(), p.look.raw.text, x.1)
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(t.rgba.view_of(), t.width, t.height) }
+            if id.is_none() { return }
+            p.turned_sizes.insert(turned_key(x.0, x.1), (t.width.to_f32() / sharp, t.height.to_f32() / sharp))
+            p.signs.pictures.insert(turned_key(x.0, x.1), id)
+            r.invalidate(.Main)
+        }
+        return
+    }
     let all: Map<str, ui.ImageId> = Map.new()
     for id in p.signs.pictures.values_view() { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
     for w in wanted {
@@ -308,7 +336,7 @@ priv fn show_wave(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.s
     let _ = found.drain(mut ready)
     for f in ready { p.wave_found(f) }
     let Some(info) = r.window(.Main) else { return }
-    let .Some(d) = p.draw_wave(seek_width(if p.shown_part("SeekBar") is .Some(x) { x.1.w.to_f32() } else { info.w - MARGIN * 2.0 }), info.scale) else { return }
+    let .Some(d) = p.draw_wave(if p.shown_part("SeekBar") is .Some(x) { x.1.w.to_f32() - 2.0 } else { seek_width(info.w - MARGIN * 2.0) }, info.scale) else { return }
     let old = p.wave.pictures
     p.wave.pictures = .None
     let played = ui.ImageId.none()
@@ -776,6 +804,7 @@ priv fn show(
     // The size from last time is only used if it's to be remembered.
     if p.shared("Interface/StartupBehaviour") == "0" { now_size = (1280.0, 800.0) }
     p.places_page.home = home.clone()
+    p.font_file = usual_font_file(p.wanted_look.font)
     // The session is in the player's own folder in there.
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }

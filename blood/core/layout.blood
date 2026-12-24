@@ -18,6 +18,9 @@ pub const GAP: i64 = 1
 pub const TABS_HEIGHT: i64 = 32
 /// How wide they are next to it.
 pub const SIDE_TABS: i64 = 130
+/// The same for those whose names are turned.
+pub const TURNED_TABS: i64 = 32
+pub fn Node.side_room(n: Node) -> i64 { if n.widget == TABS { TURNED_TABS } else { SIDE_TABS } }
 
 /// Where the tabs of something are.
 @derive(Copy, Eq)
@@ -62,8 +65,8 @@ priv fn Node.below_tabs(n: Node, room: Place) -> Place {
     match n.tabs_side() {
         .Above => Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), ..room }
         .Below => Place { h: std.num.max(room.h - TABS_HEIGHT, 0), ..room }
-        .Left => Place { x: room.x + SIDE_TABS, w: std.num.max(room.w - SIDE_TABS, 0), ..room }
-        .Right => Place { w: std.num.max(room.w - SIDE_TABS, 0), ..room }
+        .Left => Place { x: room.x + n.side_room(), w: std.num.max(room.w - n.side_room(), 0), ..room }
+        .Right => Place { w: std.num.max(room.w - n.side_room(), 0), ..room }
     }
 }
 
@@ -152,6 +155,32 @@ pub fn read_sizes(state: str) -> Vec<i64> {
 }
 
 priv const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+/// The order of a list's columns and how much of the room each has, from what the C++ version keeps of their header.
+pub fn read_header(state: str) -> Vec<(u64, f64)> {
+    let b = fycore.inflate.from_base64(state)
+    if b.len() < 10 { return [] }
+    // The size comes first, and then zlib's two bytes.
+    let .Some(d) = fycore.inflate.unpack(b[4..].to_vec()) else { return [] }
+    if d.len() < 4 { return [] }
+    let count = bytes_as_number(d, 0)
+    if count <= 0 || count > 200 { return [] }
+    let n = count.to_u64()
+    let order_at = 4 + n * 4
+    let widths_at = order_at + 4 + n * 4
+    if d.len() < widths_at + 4 + n * 8 { return [] }
+    let out: Vec<(u64, f64)> = []
+    for i in 0..n {
+        let which = bytes_as_number(d, order_at + 4 + i * 4)
+        if which < 0 || which >= count { return [] }
+        let at = widths_at + 4 + which.to_u64() * 8
+        let bits: u64 = 0
+        for k in 0..8 { bits = bits << 8 | d[at + k].to_u64() }
+        let x = std.f64.from_bits(bits)
+        out.push((which.to_u64(), if x >= 0.0 && x <= 1.0 { x } else { 0.0 }))
+    }
+    out
+}
 
 fn to_base64(b: Vec<u8>) -> str {
     let out = ""
@@ -329,8 +358,8 @@ priv fn limit(l: Layout, at: u64, mut all: Vec<Limits>) {
     } else {
         let side = n.tabs_side()
         if side == .Left || side == .Right {
-            out.min_w += SIDE_TABS
-            out.max_w += SIDE_TABS
+            out.min_w += n.side_room()
+            out.max_w += n.side_room()
         } else {
             out.min_h += TABS_HEIGHT
             out.max_h += TABS_HEIGHT

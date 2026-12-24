@@ -22,7 +22,7 @@ priv fn play_option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
             ("SeekBar/ShowPlayedThreshold", "ShowPlayedThreshold", "flag", "false", "Show played threshold", "A mark where the track counts as played")
             ("SeekBar/Orientation", "Orientation", TURNED, "0", "Orientation", "")
             ("Interface/ABRepeat", "", "title", "", "A–B repeat settings for all seekbars", "")
-            ("Interface/ABRepeatMarkerWidth", "", "number 1 10 1 px", "2", "Line width", "")
+            ("Interface/ABRepeatMarkerWidth", "", "real 0.5 10 0.5 px", "1.5", "Line width", "")
             ("Interface/ABRepeatMarkerColourA", "", "colour", "", "A colour", "Override the default colour for the A marker")
             ("Interface/ABRepeatMarkerColourB", "", "colour", "", "B colour", "Override the default colour for the B marker")
             ("Playback/ABRepeatSeekOnAChange", "", "flag", "true", "Seek to A after adjusting the A marker", "Middle-click sets A there, and B with Shift. Dragging a marker moves it.")
@@ -73,9 +73,9 @@ priv fn play_option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
         "Steps" => [
             ("Interface/SeekIncrement", "", "number 100 600000 500 ms", "4000", "Seek step (small)", "")
             ("Interface/SeekIncrementLarge", "", "number 100 3600000 1000 ms", "30000", "Seek step (large)", "")
-            ("Controls/VolumeStep", "", "number 1 50 1 %", "5", "Volume step", "For the keys and the mouse wheel")
-            ("Controls/VolumeControlStepSmall", "", "number 1 50 1 %", "5", "Volume control step (small)", "For the arrow keys on the slider")
-            ("Controls/VolumeControlStepLarge", "", "number 1 50 1 %", "50", "Volume control step (large)", "")
+            ("Controls/VolumeStep", "", "real 1 5 1 dB", "1", "Volume step", "For the keys and the mouse wheel")
+            ("Controls/VolumeControlStepSmall", "", "real 0.1 100 0.5 %", "1", "Volume control step (small)", "For the arrow keys on the slider")
+            ("Controls/VolumeControlStepLarge", "", "real 0.1 100 0.5 %", "5", "Volume control step (large)", "")
             ("Playback/PlayedThreshold", "", "number 0 100 1 %", "50", "A track counts as played after", "")
             ("Playback/PlayedThresholdTime", "", "number 1 3600 5 s", "240", "Or, if that comes first, after", "")
         ]
@@ -92,7 +92,6 @@ fn Player.use_steps(mut p: Player) {
     let c = p.options.changed.clone()
     if c.contains("Interface/SeekIncrement") { p.habits.step_ms = p.num("Interface/SeekIncrement").to_u64() }
     if c.contains("Interface/SeekIncrementLarge") { p.habits.far_step_ms = p.num("Interface/SeekIncrementLarge").to_u64() }
-    if c.contains("Controls/VolumeStep") { p.habits.loudness = p.num("Controls/VolumeStep").to_u64() }
     if c.contains("Playback/PlayedThreshold") { p.habits.percent = p.num("Playback/PlayedThreshold").to_u64() }
     if c.contains("Playback/PlayedThresholdTime") { p.habits.longest = p.num("Playback/PlayedThresholdTime").to_u64() }
     if c.contains("Playback/LimitHistory") { p.habits.played = if p.flag("Playback/LimitHistory") { p.num("Playback/PlaybackQueueHistoryLimit").to_u64() } else { ALL_PLAYED } }
@@ -104,7 +103,6 @@ fn Player.take_steps(mut p: Player) {
     let usual = Habits {}
     if h.step != usual.step { p.set_option("Interface/SeekIncrement", "${h.step * 1000}") }
     if h.far_step != usual.far_step { p.set_option("Interface/SeekIncrementLarge", "${h.far_step * 1000}") }
-    if h.loudness != usual.loudness { p.set_option("Controls/VolumeStep", "${h.loudness}") }
     if h.percent != usual.percent { p.set_option("Playback/PlayedThreshold", "${h.percent}") }
     if h.longest != usual.longest { p.set_option("Playback/PlayedThresholdTime", "${h.longest}") }
     if h.played != usual.played {
@@ -160,7 +158,7 @@ fn Player.section_at(mut p: Player, end: bool, part: f32, mut out: Vec<fyaudio.C
 /// The marks over the seek bar: the ends of the section, and where the track counts as played.
 fn draw_seek_marks(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let t = p.look.colours.clone()
-    let wide = p.size("Interface/ABRepeatMarkerWidth")
+    let wide = p.real("Interface/ABRepeatMarkerWidth").to_f32()
     let all = std.num.max(p.duration_ms(), 1).to_f32()
     let marks: Vec<(str, f32, ui.Color, f32)> = []
     if p.played_from() is .Some(x) { marks.push(("played", x, t.muted, 1.0)) }

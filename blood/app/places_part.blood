@@ -94,14 +94,13 @@ pub fn draw_place_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let c = p.look.colours.clone()
     let f = p.part_font("DirectoryBrowser")
     let z = f.times()
-    let strong = v.style(ui.Style { color: .Some(c.text), font: f.bold(), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(c.text), font: f.plain(), clip_children: true })
     let plain = v.style(ui.Style { color: .Some(c.text), font: f.plain(), clip_children: true })
     let own_font = !p.opt("DirectoryBrowser/PlayingRowFont").is_empty()
-    let heard = v.style(ui.Style { color: .Some(c.accent), font: if own_font { p.font_of("DirectoryBrowser/PlayingRowFont").plain() } else { f.bold() }, clip_children: true })
+    let heard = v.style(ui.Style { color: .Some(c.text), font: if own_font { p.font_of("DirectoryBrowser/PlayingRowFont").plain() } else { f.plain() }, clip_children: true })
     let muted = v.style(ui.Style { color: .Some(c.muted), font: f.plain(), clip_children: true })
     let right = v.style(ui.Style { color: .Some(c.muted), font: f.plain(), text_align: .Some(.Right), clip_children: true })
-    let head = v.style(ui.Style { color: .Some(c.subtle), hover_color: .Some(c.text), font: f.plain(), clip_children: true })
-    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let row = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), radius: 5.0, pad: ui.Insets.xy(6.0, 0.0) })
     let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
     let lit: Option<ui.StyleId> = if p.tint("DirectoryBrowser/PlayingRowColour") is .Some(bg) { .Some(v.style(ui.Style { bg: .Some(bg), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })) } else { .None }
     // Narrow ones only have names.
@@ -110,20 +109,17 @@ pub fn draw_place_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     for i in extras { taken += if i == 3 { 130.0 } else { 80.0 } }
     let name = std.num.max(width - 26.0 - taken, 60.0)
     if p.flag("DirectoryBrowser/ShowHeader") {
-        v.row("places-names", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
-            let shown: Vec<u64> = [0]
-            for i in extras { shown.push(i) }
-            for i in shown {
-                v.text_box("by-$i", "${p.look.say(PLACE_ORDERS[i])}${if q.by == i { if q.down { " (Z–A)" } else { " (A–Z)" } } else { "" }}", .Fixed { pt: if i == 0 { name } else if i == 3 { 130.0 } else { 80.0 } }, .Fixed { pt: 20.0 }, head)
-                v.on_click(.Places(.By(i)))
-            }
-        }
+        let cells: Vec<HeadCell> = [HeadCell { name: p.look.say("Name"), width: width - taken, order: if q.by != 0 { 0 } else if q.down { -1 } else { 1 } }]
+        for i in extras { cells.push(HeadCell { name: p.look.say(PLACE_ORDERS[i]), width: if i == 3 { 130.0 } else { 80.0 }, order: if q.by != i { 0 } else if q.down { -1 } else { 1 } }) }
+        let which: Vec<u64> = [0]
+        for i in extras { which.push(i) }
+        draw_heads_row(p, mut v, cells) { i => Option<Msg>.Some(.Places(.By(which[i]))) }
     }
     let rows = p.place_rows()
     let playing = if p.playing is .Some(play) { play.track.path.clone() } else { "" }
     let icons = p.flag("DirectoryBrowser/Icons")
     let tree = p.num("DirectoryBrowser/Mode") == 0
-    let step: f32 = if p.flag("DirectoryBrowser/IndentList") || tree { 14.0 } else { 0.0 }
+    let step: f32 = if p.flag("DirectoryBrowser/IndentList") || tree { INDENT } else { 0.0 }
     v.scroll("places", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
         if rows.is_empty() { v.text("nothing", if q.waiting { p.look.say("Looking…") } else { p.look.say("There's no music right in here.") }, muted) }
         for i in 0..rows.len() {
@@ -136,7 +132,7 @@ pub fn draw_place_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     v.spacer("inside", .Fixed { pt: inside - 14.0 }, .Fixed { pt: 1.0 })
                     v.text_box("mark", if !one.is_folder { "" } else if q.unfolded.contains(x.path) { "−" } else { "+" }, .Fixed { pt: 14.0 }, .Fixed { pt: 20.0 * z }, muted)
                 }
-                if icons { draw_place_icon(mut v, one.is_folder, if here { c.accent } else { c.muted }) }
+                if icons { draw_place_icon(mut v, one.is_folder, c.text) }
                 v.text_box("name", if one.is_folder && !icons { "${one.name}/" } else { one.name.clone() }, .Fixed { pt: std.num.max(name - inside - if icons { 20.0 } else { 0.0 }, 30.0) }, .Fixed { pt: 20.0 * z }, if here { heard } else if one.is_folder { strong } else { plain })
                 for k in extras { v.text_box("more-$k", match k { 1 => if one.is_folder { "" } else { fycore.script.size_text(one.bytes) }, 2 => place_type(one), _ => one.date.clone() }, .Fixed { pt: if k == 3 { 130.0 } else { 80.0 } }, .Fixed { pt: 20.0 * z }, if k == 1 { right } else { muted }) }
             }

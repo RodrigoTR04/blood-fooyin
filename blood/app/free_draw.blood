@@ -14,17 +14,17 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32, waves: bool) 
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
     let time = v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Center) })
-    let labels = p.flag("SeekBar/ShowLabels")
+    let labels = p.flag("SeekBar/ShowLabels") && !waves
     let now = fycore.format_duration(p.position_ms)
     let end = if duration == 0 && p.is_live() { p.look.say("Live") } else if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }
     // Each has room for its own numbers, which are all as wide as each other.
     let first = std.f32.ceil(v.measure_text(now, ui.Font.sized(13.0, 0u8))) + 2.0
     let last = std.f32.ceil(v.measure_text(end, ui.Font.sized(13.0, 0u8))) + 2.0
     if labels { v.text_box("position", now, .Fixed { pt: first }, .Hug, time) }
-    let spec = ui.kit.SliderSpec { width: if labels { std.num.max(width - first - last - SEEK_GAP * 2.0 - 2.0, 40.0) } else { width - 8.0 }, step: 0.05, disabled: p.playing is .None }
+    let spec = ui.kit.SliderSpec { width: if labels { std.num.max(width - first - last - SEEK_GAP * 2.0 - 2.0, 40.0) } else if waves { width - 2.0 } else { width - 8.0 }, step: 0.05, disabled: p.playing is .None }
     v.stack("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v =>
         if waves { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
-        draw_seek_marks(p, mut v, spec.width, if waves { WAVE_HEIGHT } else { SLIDER_HEIGHT })
+        draw_seek_marks(p, mut v, spec.width, if waves { p.wave_height() } else { SLIDER_HEIGHT })
     }
     section_input(mut v)
     wheel_does(mut v, "forward", "back")
@@ -36,75 +36,11 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32, waves: bool) 
 /// Between the seek bar and the times next to it.
 priv const SEEK_GAP: f32 = 6.0
 
-/// The playlists by name, where pressing one opens it.
-priv fn draw_free_lists(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let f = p.part_font("PlaylistOrganiser")
-    let z = f.times()
-    let c = p.look.colours.clone()
-    let strong = v.style(ui.Style { color: .Some(c.text), font: f.bold(), clip_children: true })
-    let plain = v.style(ui.Style { font: f.plain(), color: .Some(c.text), clip_children: true })
-    let playing = v.style(ui.Style { color: .Some(p.tint("PlaylistOrganiser/PlayingTextColour") ?? c.accent), font: f.bold(), clip_children: true })
-    let script = p.opt("PlaylistOrganiser/DisplayScript")
-    let lit: Option<ui.StyleId> = if p.tint("PlaylistOrganiser/PlayingBackgroundColour") is .Some(bg) { .Some(v.style(ui.Style { bg: .Some(bg), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })) } else { .None }
-    let muted = v.style(ui.Style { font: f.plain(), color: .Some(c.muted), text_align: .Some(.Right), clip_children: true })
-    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let name = std.num.max(width - 14.0 - 12.0 - 48.0, 30.0)
-    v.scroll("lists", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
-        let groups = p.lists_by_group()
-        for g in 0..groups.len() {
-            let group = groups[g].clone()
-            if p.is_shut(group.0, false) { continue }
-            let shut = p.switcher.folded.contains(group.0)
-            if !group.0.is_empty() {
-                let label = group.0.clone()
-                v.row("group-$label", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: row }) { mut v =>
-                    v.on_click(.Switcher(.Fold(label.clone())))
-                    opens_menu(mut v, .Group { at: g })
-                    holds_lists(mut v, 0, label, true)
-                    let inside = group_level(label).to_f32() * 12.0
-                    v.spacer("inside", .Fixed { pt: inside }, .Fixed { pt: 1.0 })
-                    if !script.is_empty() {
-                        let own: Map<str, str> = Map.new()
-                        for x in [("NODE_NAME", group_name(label)), ("IS_GROUP", "1"), ("COUNT", "${group.1.len()}")] { own.insert(x.0.clone(), x.1.clone()) }
-                        v.text_box("mark", if shut { "+" } else { "−" }, .Fixed { pt: 14.0 }, .Fixed { pt: 20.0 * z }, strong)
-                        draw_head_lines(p, mut v, "said", p.scripted(script, fycore.Track { path: "" }, fycore.script.Context { own, ..p.context() }), std.num.max(width - 40.0 - inside, 30.0))
-                        return
-                    }
-                    v.text_box("name", "${if shut { "+" } else { "−" }} ${group_name(label)}", .Fixed { pt: std.num.max(name - inside, 20.0) }, .Fixed { pt: 20.0 * z }, strong)
-                    v.text_box("count", "${group.1.len()}", .Fixed { pt: 48.0 }, .Fixed { pt: 20.0 * z }, muted)
-                }
-            }
-            if shut { continue }
-            for i in group.1 {
-                let list = p.lists[i]
-                let id = list.id
-                v.row("list-$id", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: if p.tab == (Tab.List { id }) || p.switcher.chosen.contains(id) { picked } else if p.active == id && !(p.playing is .None) { lit ?? row } else { row } }) { mut v =>
-                    tab_input(p, mut v, id, true)
-                    v.on_input { move e => match e.kind { .Down { button, .. } if button is .Left => ui.Reply.Send(if e.mods.cmd || e.mods.ctrl { Msg.Switcher(.Choose(id)) } else { Msg.Switcher(.Go(id)) }), _ => .Pass } }
-                    holds_lists(mut v, id, "", false)
-                    if !script.is_empty() {
-                        draw_head_lines(p, mut v, "said", p.scripted(script, fycore.Track { path: "" }, fycore.script.Context { own: list_variables(list, script), ..p.context() }), std.num.max(width - 26.0, 30.0))
-                        return
-                    }
-                    v.text_box("name", p.list_title(list), .Fixed { pt: name }, .Fixed { pt: 20.0 * z }, if p.active != id || p.playing is .None { plain } else if p.tab == (Tab.List { id }) { strong } else { playing })
-                    v.text_box("count", grouped(list.entries.len()), .Fixed { pt: 48.0 }, .Fixed { pt: 20.0 * z }, muted)
-                }
-            }
-        }
-        v.row("more", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
-            button(mut v, p.look, "new", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
-            button(mut v, p.look, "auto", p.look.say("+ Auto"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
-            button(mut v, p.look, "group", p.look.say("+ Group"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Ask(.Open(.NewGroup)))
-        }
-    }
-}
-
 /// Looking around in folders, with less around it than on the page for that.
 priv fn draw_free_places(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let below = p.num("DirectoryBrowser/ControlsPosition") == 1
     if !below { draw_place_controls(p, mut v, width, field) }
-    draw_place_rows(p, mut v, width)
+    v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(1.0), style: v.style(p.look.frame(false)) }) { mut v => draw_place_rows(p, mut v, width - 2.0) }
     if below { draw_place_controls(p, mut v, width, field) }
 }
 
@@ -115,13 +51,13 @@ priv fn draw_place_controls(p: Player, mut v: ui.View<Msg>, width: f32, field: u
     if !controls && !location { return }
     v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
         if controls {
-            button(mut v, p.look, "back", if width > 380.0 { p.look.say("Back") } else { "‹" }, ui.kit.ButtonStyle { size: .Sm, disabled: q.before.is_empty() }, .Places(.Back))
-            button(mut v, p.look, "forward", if width > 380.0 { p.look.say("Forward") } else { "›" }, ui.kit.ButtonStyle { size: .Sm, disabled: q.after.is_empty() }, .Places(.Forward))
-            button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: q.folder == p.places_root() || q.folder.is_empty() }, .Places(.Up))
+            for x in [("back", "go-previous", "Go back", q.before.is_empty()), ("forward", "go-next", "Go forwards", q.after.is_empty()), ("up", "go-up", "Go up", q.folder == p.places_root() || q.folder.is_empty())] {
+                sign_button(p, mut v, x.0, x.1, p.look.say(x.2), x.3, .Places(if x.0 == "back" { .Back } else if x.0 == "forward" { .Forward } else { .Up }))
+            }
         }
         if location {
             v.field("path", p.look.say("Path of a folder"), q.typed, field) { move text => Msg.Places(.Type(text)) }
-            button(mut v, p.look, "go", p.look.say("Go"), ui.kit.ButtonStyle { size: .Sm }, .Places(.GoTyped))
+            v.on_key(.Enter, ui.Mods {}, .Places(.GoTyped))
         }
     }
 }
@@ -159,10 +95,11 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
     let line = ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, gap: 8.0, align: .Center }
     let whole = ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
-    // Those with a place of their own to scroll to are only there once.
+    // Lists are on their own colour.
+    let based = ui.Box { style: v.style(ui.Style { bg: .Some(p.look.colours.bg), clip_children: true }), ..whole }
+    // As in the C++ version, those are only there once. Others that are there again show the same as the first.
     let first = if p.shown_part(part) is .Some(x) { x.0 == at } else { false }
-    let several = is_among(["LibraryFilter", "ScriptDisplay", "Spacer", "ArtworkPanel", "SelectionInfo", "PlayerControls", "RatingControl", "LoveControl", "StatusBar", "MainMenuButton"], part)
-    if !first && !several && visual_of(part) == .Off {
+    if !first && is_among(["Playlist", "StatusBar", "RadioBrowser", "RadioSearch", "RadioGuide"], part) {
         draw_note(p, mut v, "${part_name(part)} can only be shown once")
         return
     }
@@ -177,25 +114,25 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             }
             draw_track_list(p, mut v, width)
         }
-        "PlaylistOrganiser" => v.col("part", whole) { mut v => draw_free_lists(p, mut v, width) }
+        "PlaylistOrganiser" => v.col("part", based) { mut v => draw_organiser(p, mut v, width) }
         "PlaybackQueue" => v.col("part", whole) { mut v => draw_free_queue(p, mut v, width) }
         "LibraryTree" => v.col("part", whole) { mut v => draw_browser(p, mut v, width, field) }
-        "LibraryFilter" => v.col("part", whole) { mut v =>
+        "LibraryFilter" => v.col("part", based) { mut v =>
             let all = filter_nodes(l)
             for n in 0..all.len() { if all[n] == at && n < p.filters.columns.len() { draw_filter(p, mut v, n, width) } }
         }
         "DirectoryBrowser" => v.col("part", whole) { mut v => draw_free_places(p, mut v, width, field) }
-        "SearchBar" => v.row("part", line) { mut v => v.field("search", p.look.say("Search"), p.search, field) { move text => Msg.Search(text) } }
+        "SearchBar" => v.row("part", line) { mut v => v.field("search", p.look.say("Search library…"), p.search, field) { move text => Msg.Search(text) } }
         "SavedFilterSelector" => v.row("part", line) { mut v => draw_searches(p, mut v, width, field) }
         "TrackActions" => v.row("part", line) { mut v => draw_actions(p, mut v) }
         "ArtworkPanel" => v.col("part", whole) { mut v => draw_art_part(p, mut v, at, width, height) }
         "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
-        "SelectionInfo" => v.col("part", whole) { mut v => if p.details.sections.is_empty() { draw_note(p, mut v, "Nothing is selected") } else { draw_sections(p, mut v, width) } }
+        "SelectionInfo" => v.col("part", based) { mut v => draw_info_part(p, mut v, width) }
         "ScriptDisplay" => draw_free_text(p, mut v, l, at, width, height)
-        "PlayerControls" => if p.stands(.Some(at), "PlayerControls", width, height) { v.col("part", ui.Box { gap: 0.0, ..whole }) { mut v => draw_playing_buttons(p, mut v) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_playing_buttons(p, mut v) } }
+        "PlayerControls" => if p.stands(.Some(at), "PlayerControls", width, height) { v.col("part", ui.Box { gap: 0.0, ..whole }) { mut v => draw_playing_buttons(p, mut v, width) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_playing_buttons(p, mut v, width) } }
         "SeekBar" => v.row("part", ui.Box { gap: SEEK_GAP, pad: ui.Insets { left: 1.0, top: 0.0, right: 1.0, bottom: 0.0 }, ..line }) { mut v => draw_free_seek(p, mut v, width, p.draws_wave(l.nodes[at].widget)) }
-        "PlaylistControls" if p.stands(.Some(at), "PlaylistControls", width, height) => v.col("part", ui.Box { gap: 6.0, ..whole }) { mut v => draw_order_buttons(p, mut v) }
-        "PlaylistControls" => v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_order_buttons(p, mut v) }
+        "PlaylistControls" if p.stands(.Some(at), "PlaylistControls", width, height) => v.col("part", ui.Box { gap: 6.0, ..whole }) { mut v => draw_order_buttons(p, mut v, width) }
+        "PlaylistControls" => v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_order_buttons(p, mut v, width) }
         "VolumeControls" => v.row("part", ui.Box { gap: 0.0, justify: .End, ..line }) { mut v =>
             if p.habits.fixed_volume {
                 v.text_box("none", p.look.say("Volume control disabled"), .Fill, .Fixed { pt: 20.0 }, muted)
@@ -209,7 +146,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             let icon = mode & 1 != 0
             if mode & 2 != 0 {
                 let room = std.num.max(width - if icon { ORDER_WIDTH } else { 0.0 }, 40.0)
-                v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: room, step: p.size("Controls/VolumeControlStepSmall") / 100.0 }) { x => Msg.Volume(x) } }
+                v.row("volume-place", ui.Box { w: .Hug, h: .Hug }) { mut v => slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: room, step: p.real("Controls/VolumeControlStepSmall").to_f32() / 100.0 }) { x => Msg.Volume(x) } }
                 wheel_does(mut v, "louder", "quieter")
             }
             if icon {
@@ -253,19 +190,19 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "PlaylistSwitcher" => v.row("part", line) { mut v => button(mut v, p.look, "lists", if tab_list(p) is .Some(i) { p.lists[i].name.clone() } else { p.look.say("Playlists") }, small, .Switcher(.Open)) }
         "OutputSelector" => v.row("part", line) { mut v =>
             if window_part_raw(l, at) == "DspSelector" {
-                menu_button(p, mut v, "chain", p.look.say("DSP"), .Chains, width)
+                choice_button(p, mut v, "chain", p.look.say("DSP"), .Chains, width, std.num.min(height, BUTTON_HEIGHT))
                 return
             }
-            let shows = p.flag_of(at, "OutputSelector/ShowLabel") && width > 150.0
+            let shows = p.flag_of(at, "OutputSelector/ShowLabel") && width > 220.0
             if shows { v.text("label", p.look.say("Output"), muted) }
             let name = p.look.say("The usual device")
             for d in p.devices { if d.name == p.sound.device { name = d.title.clone() } }
-            menu_button(p, mut v, "device", name, .Outputs, width - if shows { 60.0 } else { 0.0 })
+            choice_button(p, mut v, "device", name, .Outputs, width - if shows { 60.0 } else { 0.0 }, std.num.min(height, BUTTON_HEIGHT))
         }
         "ReplayGainMode" => v.row("part", line) { mut v =>
             let shows = p.flag_of(at, "ReplayGainMode/ShowLabel") && width > 190.0
             if shows { v.text("label", p.look.say("ReplayGain"), muted) }
-            menu_button(p, mut v, "gain", if shows || p.gain.apply { p.look.say(p.gain_name()) } else { p.look.say("ReplayGain disabled") }, .GainModes, width - if shows { 80.0 } else { 0.0 })
+            choice_button(p, mut v, "gain", if shows || p.gain.apply { p.look.say(p.gain_name()) } else { p.look.say("ReplayGain disabled") }, .GainModes, width - if shows { 80.0 } else { 0.0 }, std.num.min(height, BUTTON_HEIGHT))
         }
         "ScrobbleToggle" => v.row("part", line) { mut v => button(mut v, p.look, "scrobble", p.look.say("Scrobbling"), small, .Scrobble(.Open)) }
         "TagEditor" => v.row("part", line) { mut v => button(mut v, p.look, "edit", p.look.say("Edit tags"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags) }
@@ -369,7 +306,7 @@ priv fn draw_holder_tabs(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout
     let side = l.nodes[at].tabs_side()
     let clip = v.style(ui.Style { clip_children: true })
     if side == .Left || side == .Right {
-        v.col("tabs", ui.Box { w: .Fixed { pt: fycore.layout.SIDE_TABS.to_f32() }, h: .Fixed { pt: h }, gap: 4.0, style: clip }) { mut v => draw_tab_row(p, mut v, l, at, w, true, field) }
+        v.col("tabs", ui.Box { w: .Fixed { pt: l.nodes[at].side_room().to_f32() }, h: .Fixed { pt: h }, style: clip }) { mut v => if l.nodes[at].widget == fycore.layout.TABS && !(p.font_file is .None) { draw_side_tabs(p, mut v, l, at) } else { draw_tab_row(p, mut v, l, at, w, true, field) } }
     } else {
         v.stack("tabs", ui.Box { w: .Fill, h: .Fixed { pt: fycore.layout.TABS_HEIGHT.to_f32() } }) { mut v =>
             // The line that the chosen one is open to.
@@ -483,7 +420,6 @@ priv fn written_about(l: fycore.layout.Layout, at: u64) -> Vec<(str, str, str)> 
         out.push(("Does", if known is .Some(k) { ACTIONS[k].1.clone() } else { id }, "As under Shortcuts, such as Mix the list"))
         out.push(("Label", n.text_of("Text"), "Its own if empty"))
     }
-    if n.widget == "ArtworkPanel" { out.push(("Shown as", "", "")) }
     if n.widget == "LibraryFilter" { out.push(("Column", filter_text(n), "Such as Album, Year = %album% then %year%")) }
     if !out.is_empty() && !n.holds() && n.widget != fycore.layout.NOTHING && window_part(n.widget) != "Spacer" { out.push(("Font", n.text_of("Font").replace(",", ", "), "Such as Noto Sans, 12")) }
     if l.parent(at) is .Some(up) { if l.nodes[up.0].widget == fycore.layout.TABS { out.push(("Tab", n.title.clone(), part_name(n.widget))) } }
