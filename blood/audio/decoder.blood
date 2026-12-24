@@ -35,6 +35,8 @@ pub struct Decoder {
     priv song: Option<SongPlayer> = .None
     pub rate: u64 = 0
     pub channels: u64 = 0
+    /// Which speakers those are for, as FFmpeg's bits, or 0 if that isn't known.
+    pub speakers: u64 = 0
     /// Roughly how long the file is, or 0 if it doesn't say.
     pub duration_ms: u64 = 0
 }
@@ -206,6 +208,8 @@ priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
     if layout.count <= 0 { return false }
     d.rate = rate.to_u64()
     d.channels = layout.count.to_u64()
+    // In the order of the bits. Anything else about them isn't used by music.
+    d.speakers = if layout.order == 1 { layout.mask } else { 0 }
     let hz = rate.to_i32()
     let format = field<i32>(d.frame, FRAME_FORMAT)
     if d.exact { d.kind_out = packed(format) }

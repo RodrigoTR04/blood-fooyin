@@ -371,14 +371,14 @@ priv fn start(mut e: Engine, move p: Playing, follows: bool, st: Status) needs {
     let rate = p.decoder.rate
     let channels = p.decoder.channels
     if e.output is .Some(o) {
-        if o.rate != device_rate(e, rate) || o.channels != channels {
+        if o.rate != device_rate(e, rate) || o.channels != channels || o.speakers != p.decoder.speakers {
             empty_chain(mut e, st)
             close_chain(mut e)
             o.drain()
             close_output(mut e)
         }
     }
-    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, e.device, e.bits, e.effects.ready_ms) }
+    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, p.decoder.speakers, e.device, e.bits, e.effects.ready_ms) }
     if e.output is .None {
         st.failed.store(p.serial, .Release)
         p.decoder.close()
@@ -495,7 +495,7 @@ priv fn frames_left(p: Playing, at: u64) -> Option<u64> {
 }
 
 /// Whether the current track can overlap one of this format.
-priv fn fits(e: Engine, p: Playing) -> bool { if e.current is .Some(old) { p.live.is_empty() && old.decoder.rate == p.decoder.rate && old.decoder.channels == p.decoder.channels } else { false } }
+priv fn fits(e: Engine, p: Playing) -> bool { if e.current is .Some(old) { p.live.is_empty() && old.decoder.rate == p.decoder.rate && old.decoder.channels == p.decoder.channels && old.decoder.speakers == p.decoder.speakers } else { false } }
 
 /// Lets the current track fade out below `p`, which counts as the current one from now on. That takes as long as `fade`
 /// says, unless there's less of either. Gives `p` back if it isn't possible.
@@ -645,7 +645,7 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     old.flush()
     close_output(mut e)
     move_to(mut e, heard, st)
-    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, e.device, e.bits, e.effects.ready_ms)
+    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, old.speakers, e.device, e.bits, e.effects.ready_ms)
     if e.output is .None { stop(mut e, st) }
     tell_output(e, st)
 }

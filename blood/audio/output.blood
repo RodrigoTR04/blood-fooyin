@@ -3,13 +3,17 @@ namespace fyaudio
 @repr(C) @derive(Copy)
 pub struct PaSpec { pub format: i32, pub rate: u32, pub channels: u8 }
 
+/// Which speaker each channel is for.
+@repr(C) @derive(Copy)
+pub struct PaMap { pub channels: u8, pub map: [i32; 32] }
+
 @repr(C) @derive(Copy)
 pub struct PaBuffer { pub max: u32, pub target: u32, pub prebuf: u32, pub min_request: u32, pub fragment: u32 }
 
 pub shareable extern service Pulse {
-    fn open(server: u64, name: std.ffi.CStr, direction: i32, device: std.ffi.CStr, stream: std.ffi.CStr, spec: PaSpec, map: u64, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
+    fn open(server: u64, name: std.ffi.CStr, direction: i32, device: std.ffi.CStr, stream: std.ffi.CStr, spec: PaSpec, map: PaMap, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
     /// The same for the usual device, where `device` is a null pointer.
-    fn open_usual(server: u64, name: std.ffi.CStr, direction: i32, device: u64, stream: std.ffi.CStr, spec: PaSpec, map: u64, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
+    fn open_usual(server: u64, name: std.ffi.CStr, direction: i32, device: u64, stream: std.ffi.CStr, spec: PaSpec, map: PaMap, buffer: PaBuffer, error: u64) -> u64 = "pa_simple_new";
     fn write(stream: u64, @ptr data: [f32], bytes: u64, error: u64) -> i32 = "pa_simple_write";
     fn write_bytes(stream: u64, @ptr data: [u8], bytes: u64, error: u64) -> i32 = "pa_simple_write";
     fn latency(stream: u64, error: u64) -> u64 = "pa_simple_get_latency";
@@ -83,25 +87,51 @@ pub struct Output {
     priv stream: u64
     pub rate: u64
     pub channels: u64
+    pub speakers: u64
     priv bits: Bits
 }
 
+/// PulseAudio's numbers for the speakers, by FFmpeg's bits: the front, the low one, the back, those between, and those above.
+priv const SPEAKERS: [i32; 18] = [1, 2, 3, 7, 5, 6, 8, 9, 4, 10, 11, 44, 45, 47, 46, 48, 50, 49]
+
+/// Which speakers so many channels are for when a file doesn't say.
+priv fn usual_speakers(channels: u64) -> u64 {
+    match channels { 2 => 0x3, 3 => 0x7, 4 => 0x33, 5 => 0x37, 6 => 0x3f, 7 => 0x637, 8 => 0x63f, _ => 0 }
+}
+
+/// Without this, PulseAudio takes 4 and 6 channels for others than they are, and doesn't play 7 or 8.
+pub fn pulse_map(channels: u64, speakers: u64) -> PaMap {
+    let out = PaMap { channels: channels.to_u8(), map: [0; 32] }
+    if channels == 1 { return out }
+    let places: Vec<i32> = []
+    for mask in [speakers, usual_speakers(channels)] {
+        places.clear()
+        for bit in 0..SPEAKERS.len() { if mask >> bit & 1 == 1 { places.push(SPEAKERS[bit]) } }
+        if places.len() == channels { break }
+    }
+    // The rest are for no speaker in particular, which are the numbers from 12 on.
+    for i in 0..std.num.min(channels, 32) { out.map[i] = if places.len() == channels { places[i] } else { 12 + i.to_i32() } }
+    out
+}
+
 /// Opens the device with that name, or the usual one if it's empty or isn't there. It keeps `ready_ms` of sound queued.
-pub fn Output.open(rate: u64, channels: u64, device: str, bits: Bits, ready_ms: u64) -> Option<Output> needs { Pulse } {
+/// `speakers` is as in `Decoder`.
+pub fn Output.open(rate: u64, channels: u64, speakers: u64, device: str, bits: Bits, ready_ms: u64) -> Option<Output> needs { Pulse } {
     if channels > 32 { return .None }
     let kind = bits.kind()
     let spec = PaSpec { format: kind.0, rate: rate.to_u32(), channels: channels.to_u8() }
+    let map = pulse_map(channels, speakers)
     let target = (rate * channels * kind.1 * ready_ms / 1000).to_u32()
     let buffer = PaBuffer { max: DEFAULT, target, prebuf: DEFAULT, min_request: DEFAULT, fragment: DEFAULT }
     let stream: u64 = 0
     if !device.is_empty() {
         provide { std.mem.Arena } {
-            stream = try { Pulse.open(0, c"fooyin", PLAYBACK, std.ffi.CStr.from_str(device)?, c"Music", spec, 0, buffer, 0) } catch { std.Malformed { .. } => 0 }
+            stream = try { Pulse.open(0, c"fooyin", PLAYBACK, std.ffi.CStr.from_str(device)?, c"Music", spec, map, buffer, 0) } catch { std.Malformed { .. } => 0 }
         }
     }
-    if stream == 0 { stream = Pulse.open_usual(0, c"fooyin", PLAYBACK, 0, c"Music", spec, 0, buffer, 0) }
+    if stream == 0 { stream = Pulse.open_usual(0, c"fooyin", PLAYBACK, 0, c"Music", spec, map, buffer, 0) }
     if stream == 0 { return .None }
-    .Some(Output { stream, rate, channels, bits })
+    .Some(Output { stream, rate, channels, speakers, bits })
 }
 
 /// Queues samples, waiting for room. Returns whether the server took them. `state` is for noise, and anything but 0.
