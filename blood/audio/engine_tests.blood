@@ -1,14 +1,16 @@
 namespace fyaudio
 
 /// A second or so at 8000 Hz that's just as loud all the time, so that what's heard says how loud it was made.
-priv fn still_wav(level: i64, frames: u64) -> Vec<u8> {
+priv fn still_wav(level: i64, frames: u64, channels: u64 = 2) -> Vec<u8> {
+    let bytes = (frames * channels * 2).to_u32()
+    let wide = channels.to_u32() * 2
     let out = std.bytes.of_str("RIFF")
-    put_number(mut out, (36 + frames * 4).to_u32(), 4)
+    put_number(mut out, 36 + bytes, 4)
     for b in std.bytes.of_str("WAVEfmt ") { out.push(b) }
-    for x in [(16u32, 4u32), (1, 2), (2, 2), (8000, 4), (32000, 4), (4, 2), (16, 2)] { put_number(mut out, x.0, x.1) }
+    for x in [(16u32, 4u32), (1, 2), (channels.to_u32(), 2), (8000, 4), (8000 * wide, 4), (wide, 2), (16, 2)] { put_number(mut out, x.0, x.1) }
     for b in std.bytes.of_str("data") { out.push(b) }
-    put_number(mut out, (frames * 4).to_u32(), 4)
-    for _ in 0..frames * 2 { put_number(mut out, (level + 65536).to_u32() & 0xffff, 2) }
+    put_number(mut out, bytes, 4)
+    for _ in 0..frames * channels { put_number(mut out, (level + 65536).to_u32() & 0xffff, 2) }
     out
 }
 
@@ -216,5 +218,24 @@ test "both scanners say about the same" {
             assert std.f64.abs((a.gain() ?? 90.0) + 1.3) < 0.3
             a.close()
         }
+    }
+}
+
+test "surround can be mixed down while it plays" {
+    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let a = std.path.join(dir.path(), "a.wav")
+        let b = std.path.join(dir.path(), "b.wav")
+        std.sys.Fs.write(a, still_wav(16384, 8000, 6))?
+        std.sys.Fs.write(b, still_wav(16384, 4000, 6))?
+        // It's switched on and off again with a track playing and another ready. All channels are the same, and so is the mix.
+        let on = Effects { stereo: true }
+        let all = played(Effects {}, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 }), (200, .SetEffects { effects: on }), (200, .SetEffects { effects: Effects {} }), (200, .SetEffects { effects: on })], 2)
+        if all.is_empty() { return }
+        assert all.len() >= 12_000
+        for x in all { assert is_near(x, 0.5) }
+        // From the start, there are two channels all along.
+        assert played(on, [(0, .Load { path: b.clone(), serial: 1, gain: 1.0 })], 1).len() == 4000
     }
 }
