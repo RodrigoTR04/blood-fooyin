@@ -53,19 +53,19 @@ test "library finds music and remembers it" {
 priv fn events(db: str, move jobs: Vec<Job>) -> Vec<Found> needs { std.sys.Clock, std.sys.Fs, std.sys.Random, std.tasks.Tasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let todo = std.sync.Channel.new<Job>(0)
     let found = std.sync.Channel.new<Found>(0)
-    // Closing the channel stops a scan, so this waits for the answer to a last job.
+    // Closing the channel stops a scan, so this waits for the answer to a last job, one that isn't done during scans.
     let reports: u64 = 1
     for job in move jobs {
-        if job is .Report { .. } { reports += 1 }
+        if job is .Plan { .. } { reports += 1 }
         let _ = todo.send(move job)
     }
-    let _ = todo.send(.Report { days: 1 })
+    let _ = todo.send(.Plan { organising: Organising { operation: .Move, tracks: [], folder: "", pattern: "" } })
     let out: Vec<Found> = []
     scope {
         let worker = fork { run(db, todo, found) }
         while reports > 0 {
             let Some(event) = (try found.recv()).ok() else { break }
-            if event is .Report { .. } { reports -= 1 }
+            if event is .Planned { .. } { reports -= 1 }
             // A folder that can't be read isn't the end.
             let failed = if event is .Failed { message } { !message.starts_with("Can't read") } else { false }
             if reports > 0 { out.push(move event) }
@@ -208,11 +208,12 @@ test "tags are read again though nothing seems to have changed" {
         let times: Vec<u64> = [0, 0]
         let known = fyaudio.read_tags(file)
         known.path = file.clone()
+        let _ = events(db, [.Open { path: music.clone() }])
         for n in 0..2 {
-            let jobs: Vec<Job> = if n == 0 { [.Open { path: music.clone() }, .ReadAgain { tracks: [known.clone()] }, .Tidy] } else { [.ReadAgain { tracks: [] }] }
+            let jobs: Vec<Job> = if n == 0 { [.ReadAgain { tracks: [known.clone()] }, .Tidy] } else { [.ReadAgain { tracks: [] }] }
             for e in events(db, jobs) { if e is .Tracks { tracks } { for t in tracks { if t.title == "MP3 Test" { times[n] += 1 } } } }
         }
-        // Once when it's found and once again; then once as it's remembered and once again.
+        // Once as it's remembered and once again.
         assert times == [2, 2]
     }
 }

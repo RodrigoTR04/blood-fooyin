@@ -68,10 +68,11 @@ priv fn load_elsewhere(mut s: Store, mut x: Index) needs { std.sys.Clock, std.sy
 }
 
 /// Reads the ones whose files have changed since again, out of those with some keys.
-priv fn check_elsewhere(mut s: Store, mut x: Index, keys: Vec<str>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn check_elsewhere(mut s: Store, mut x: Index, keys: Vec<str>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let changed: Vec<fycore.Track> = []
     for key in keys {
-        if jobs.is_closed() { break }
+        if has_work(mut x, jobs) { attend(mut s, mut x, true, jobs, found)? }
+        if is_stopped(x, jobs) { break }
         let Some(before) = x.elsewhere.lookup(key) else { continue }
         let modified = modified_of(fycore.key_path(key))
         if modified == 0 || modified == before.modified.ms || (!before.cue.is_empty() && before.cue != fycore.cue.EMBEDDED && before.modified.ms == std.num.max(modified, modified_of(before.cue))) { continue }

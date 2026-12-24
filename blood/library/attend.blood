@@ -1,0 +1,73 @@
+/// Doing what the user asks for while the library's folders are being looked through, which can take long, and stopping
+/// that.
+namespace fylibrary
+
+/// How often the window is told how far it is, in milliseconds.
+priv const TELL: i64 = 300
+
+/// How far it is with looking through files.
+priv struct Looking {
+    done: u64 = 0
+    total: u64 = 0
+    told: i64 = 0
+}
+
+/// Whether to end it here: the player quits, or the user doesn't want to wait for it.
+priv fn is_stopped(x: Index, jobs: std.sync.Channel<Job>) -> bool { x.stopping || jobs.is_closed() }
+
+/// Whether something can be done between two files. If it isn't `calm`, files that were moved still have to be saved in
+/// their new places, so nothing may change what's known about files.
+priv fn fits_between(job: Job, calm: bool) -> bool needs { std.sys.Fs } {
+    match job {
+        // A folder has to be looked through itself, and a listening history is matched to all that's in the library.
+        .Open { path, .. } => fycore.playlist.is_remote(path) || (!leads_to_folder(path) && !is_history(path))
+        .Export { .. } | .Gather { .. } | .SaveReport { .. } | .Set { .. } => true
+        .ExtractCovers { .. } | .SaveCover { .. } | .SaveLyrics { .. } => true
+        .Played { .. } | .Rate { .. } | .Love { .. } | .Handle { .. } | .ForgetPlays { .. } | .CountPlays { .. } => calm
+        // What asks about these comes after what changes them, so they have to wait for the same.
+        .Report { .. } | .Listens { .. } | .ClearHistory { .. } | .RenameDevice { .. } | .MergeDevice { .. } | .RemoveDevice { .. } => calm
+        .Sitting { .. } | .Sittings { .. } | .StationSong { .. } | .ClearSittings => true
+        .SavePlaylists { .. } | .SaveStations { .. } | .StopLooking => true
+        .WriteTags { .. } | .DropUnavailable { .. } => calm
+        .ReadAgain { tracks } => calm && !tracks.is_empty()
+        _ => false
+    }
+}
+
+/// Whether anything came in to do, which it keeps for `attend` and for afterwards.
+priv fn has_work(mut x: Index, jobs: std.sync.Channel<Job>) -> bool {
+    if x.attending { return false }
+    let new: Vec<Job> = []
+    if jobs.drain(mut new) == 0 { return false }
+    for job in move new { x.later.push(move job) }
+    true
+}
+
+/// Does what can be done between two files. The rest waits, in its order.
+priv fn attend(mut store: Store, mut x: Index, calm: bool, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+    x.attending = true
+    let unused = Watcher {}
+    let rest: Vec<Job> = []
+    for job in move std.mem.take(mut x.later) {
+        if !fits_between(job, calm) {
+            rest.push(move job)
+            continue
+        }
+        try { do_job(mut store, mut x, mut unused, "", job, jobs, found)? } catch {
+            std.sys.IoError { path, .. } => { let _ = found.send(.Failed { message: "Can't read or write $path" }) }
+            e => { store.give_up(e, found) }
+        }
+    }
+    x.later = rest
+    x.attending = false
+}
+
+/// Says how far it is now and then, and at the end that it's over.
+priv fn tell_progress(mut l: Looking, found: std.sync.Channel<Found>) needs { std.sys.Clock } {
+    l.done += 1
+    let now = fycore.date.now_ms()
+    if l.told == 0 { l.told = now }
+    if now - l.told < TELL { return }
+    l.told = now
+    let _ = found.send(.Looking { done: l.done, total: l.total })
+}

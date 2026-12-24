@@ -21,12 +21,6 @@ lists that were used for that.
 - Build: Show those songs under the listen they belong to.
 - Depends on: Nothing.
 
-### 9. Writes collide with playback and wait behind scans
-- C++: Tag, rating, play count and cover writes to the playing file are held until another file plays (src/core/library/librarythreadhandler.cpp:1451); a scan is paused for urgent work (:366, :393) and can be cancelled.
-- Port: Writes go at once (NEW0015); one job at a time, so opening, rating and saving wait for a scan to end (NEW0016). Scans cannot be cancelled.
-- Build: A pending-writes queue for the playing path, flushed on track change and quit; make the scanner yield between files to a priority queue, and accept a cancel.
-- Depends on: Nothing.
-
 ### 10. Files that can't be played
 - C++: Asks whether to continue or stop, with an "always continue" box (src/gui/guiapplication.cpp:2338; SkipUnavailable is off by default).
 - Port: Goes on with the next track, and says "Can't play" at the bottom. A lost sound device is waited for.

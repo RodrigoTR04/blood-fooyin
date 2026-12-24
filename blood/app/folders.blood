@@ -39,6 +39,7 @@ pub enum FolderMsg {
     TakeBack(str)
     SaveTypes
     LookAgain
+    StopLooking
     ReadAgain
     Tidy
     /// What goes first, and where changes go.
@@ -145,6 +146,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             p.message = p.look.say("Looking for changes…")
             jobs.push(.LookAgain)
         }
+        .StopLooking => jobs.push(.StopLooking)
         .ReadAgain => {
             p.message = p.look.say("Reading all tags again…")
             jobs.push(.ReadAgain { tracks: [] })
@@ -187,7 +189,7 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         v.text("folders-title", p.look.say("Library folders"), strong)
         v.space()
         button(mut v, p.look, "watching", p.look.fill("Notice changes: %1", ["${if p.watching { p.look.say("on") } else { p.look.say("off") }}"]), small, .ToggleWatching)
-        button(mut v, p.look, "again", p.look.say("Look for changes now"), small, .Folders(.LookAgain))
+        if p.to_look > 0 { button(mut v, p.look, "again", p.look.say("Stop looking for changes"), small, .Folders(.StopLooking)) } else { button(mut v, p.look, "again", p.look.say("Look for changes now"), small, .Folders(.LookAgain)) }
         button(mut v, p.look, "close", p.look.say("Close"), small, .Folders(.Close))
     }
     v.scroll("folders", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>

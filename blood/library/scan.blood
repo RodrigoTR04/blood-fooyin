@@ -54,6 +54,8 @@ pub enum Job {
     ReadRatings { how: fycore.RatingRead }
     /// Looks through every folder for changes.
     LookAgain
+    /// Ends that where it is, or any other looking through folders. What was found stays.
+    StopLooking
     /// Reads the tags of some tracks again, or of everything in the library if there are none, even where nothing seems
     /// to have changed.
     ReadAgain { tracks: Vec<fycore.Track> }
@@ -185,6 +187,8 @@ pub enum Found {
     Organised { result: Organised }
     /// Something worth telling the user.
     Note { message: str }
+    /// How far it is with looking through files, both 0 when that's over.
+    Looking { done: u64, total: u64 }
     /// Everything has been checked. `folders` is how many are in the library.
     Finished { folders: u64 }
     Failed { message: str }
@@ -329,7 +333,7 @@ priv fn scan_folder(
     mut w: Watcher,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     // Fails here if it can't be read. What changes from now on is noticed.
     let _ = std.sys.Fs.list(root)?
     if w.is_on() { watch_tree(mut w, root, x.left_out) }
@@ -456,7 +460,7 @@ priv fn take_in(
     gone: Vec<str>,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let n = Intake {}
     let sheets: Vec<str> = []
     let music: Vec<str> = []
@@ -491,8 +495,14 @@ priv fn take_in(
 
     let covered: Set<str> = Set.new()
     let done: Set<str> = Set.new()
+    let l = Looking { total: sheets.len() + music.len() }
     for sheet in sheets {
-        if jobs.is_closed() { break }
+        tell_progress(mut l, found)
+        if has_work(mut x, jobs) {
+            if n.moves.is_empty() { save_batch(mut store, mut x, mut n.batch, mut n.changes, found)? }
+            attend(mut store, mut x, n.moves.is_empty(), jobs, found)?
+        }
+        if is_stopped(x, jobs) { break }
         if !done.insert(sheet.clone()) || x.left_out.has(sheet) || gone.contains(sheet) { continue }
         let modified = modified_of(sheet)
         if modified == 0 { continue }
@@ -511,7 +521,12 @@ priv fn take_in(
     }
     let seen: Set<str> = Set.new()
     for path in music {
-        if jobs.is_closed() { break }
+        tell_progress(mut l, found)
+        if has_work(mut x, jobs) {
+            if n.moves.is_empty() { save_batch(mut store, mut x, mut n.batch, mut n.changes, found)? }
+            attend(mut store, mut x, n.moves.is_empty(), jobs, found)?
+        }
+        if is_stopped(x, jobs) { break }
         if !seen.insert(path.clone()) || covered.contains(path) || gone.contains(path) || x.left_out.has(path) || !(sheet_over(x, n, path) is .None) { continue }
         let modified = modified_of(path)
         let old = [key.clone() for key in keys_in(x, path) if !n.dropped.contains(key)]
@@ -532,8 +547,9 @@ priv fn take_in(
         put_in(mut store, mut x, mut n, old, read_whole(x, path, fycore.date.now_ms()), found)?
     }
 
+    if l.told != 0 { let _ = found.send(.Looking { done: 0, total: 0 }) }
     let moves = std.mem.take(mut n.moves)
-    let removed: Vec<str> = if jobs.is_closed() { [] } else { [key.clone() for key in n.dropped.items_view() if !n.moved.contains(key)] }
+    let removed: Vec<str> = if is_stopped(x, jobs) { [] } else { [key.clone() for key in n.dropped.items_view() if !n.moved.contains(key)] }
     if !moves.is_empty() || !removed.is_empty() {
         store.begin()?
         for m in moves { forget(mut x, m.from) }
@@ -577,9 +593,11 @@ priv fn scan_all(
     mut w: Watcher,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let folders = store.folders()?
+    x.stopping = false
     for folder in folders {
+        if is_stopped(x, jobs) { break }
         // The tracks of a folder that can't be read are kept, since its drive may only be unplugged.
         try { scan_folder(mut store, folder, mut x, mut w, jobs, found)? } catch {
             std.sys.IoError { .. } => {
@@ -605,7 +623,7 @@ priv fn catch_up(
     mut w: Watcher,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let now = fycore.date.now_ms()
     w.poll(now)
     if w.pictures {
@@ -649,7 +667,7 @@ priv fn look_for_lost(
     mut w: Watcher,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let folders = store.folders()?
     w.lost.retain({ folder => folders.contains(folder) })
     for root in w.lost.clone() {
@@ -668,7 +686,7 @@ priv fn look_for_lost(
 /// Looks for the files of tracks in playlists and the queue that aren't in the library. What is in the library has been
 /// looked through already. Nothing is said about files in its folders that can't be read now, as their drive may only be
 /// unplugged.
-priv fn check_listed(mut store: Store, mut x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn check_listed(mut store: Store, mut x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let away = [folder.clone() for folder in store.folders()? if !is_there(folder)]
     let keys = store.queue()?
     for list in store.playlists()? { for key in list.paths { keys.push(key.clone()) } }
@@ -678,7 +696,7 @@ priv fn check_listed(mut store: Store, mut x: Index, jobs: std.sync.Channel<Job>
     let gone: Vec<str> = []
     let there: Vec<str> = []
     for key in keys {
-        if jobs.is_closed() { return }
+        if is_stopped(x, jobs) { return }
         let path = fycore.key_path(key)
         if !seen.insert(key.clone()) || x.files.contains(key) || fycore.playlist.is_remote(path) { continue }
         let unsure = false
@@ -754,7 +772,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     try {
         scan_all(mut store, mut x, mut w, jobs, found)?
         check_listed(mut store, mut x, jobs, found)?
-        if !jobs.is_closed() { store.set_setting("TagsRead", TAGS_READ)? }
+        if !is_stopped(x, jobs) { store.set_setting("TagsRead", TAGS_READ)? }
     } catch {
         std.sys.IoError { .. } => {}
         e => { store.give_up(e, found) }
@@ -774,6 +792,19 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 std.sys.IoError { .. } => {}
                 e => { store.give_up(e, found) }
             }
+        }
+        x.stopping = false
+        // What came in while folders were looked through goes first.
+        if !x.later.is_empty() {
+            let waiting = std.mem.take(mut x.later)
+            for job in move waiting {
+                x.stopping = false
+                try { do_job(mut store, mut x, mut w, db_path, job, jobs, found)? } catch {
+                    std.sys.IoError { path, .. } => { let _ = found.send(.Failed { message: "Can't read or write $path" }) }
+                    e => { store.give_up(e, found) }
+                }
+            }
+            continue
         }
         // While folders are watched, it goes to see about them twice a second.
         let next: Option<Job> = if w.is_on() {
@@ -907,15 +938,17 @@ priv fn do_job(
         .LookAgain => {
             scan_all(mut store, mut x, mut w, jobs, found)?
             check_listed(mut store, mut x, jobs, found)?
-            let _ = found.send(.Note { message: "Everything is up to date" })
+            let _ = found.send(.Note { message: if x.stopping { "Stopped looking. The rest is looked through the next time" } else { "Everything is up to date" } })
         }
         .ReadAgain { tracks } => {
             if tracks.is_empty() {
+                let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1")?
                 x.files.for_each_mut { _, mut k => k.modified = -1 }
                 scan_all(mut store, mut x, mut w, jobs, found)?
-                let _ = found.send(.Note { message: "All tags were read again" })
+                let _ = found.send(.Note { message: if x.stopping { "Stopped reading tags. The rest are read the next time" } else { "All tags were read again" } })
             } else { read_again(mut store, mut x, tracks, jobs, found)? }
         }
+        .StopLooking => { x.stopping = true }
         .Tidy => {
             let before = size_of_file(db_path)
             store.tidy()?
@@ -1005,7 +1038,7 @@ priv fn do_job(
 }
 
 /// Changes the tags of some files and reads them again, so that what's shown is what's in them.
-priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let batch: Vec<fycore.Track> = []
     let changes: Vec<Change> = []
     let outside: Vec<fycore.Track> = []
@@ -1078,7 +1111,7 @@ priv fn doubt(mut x: Index, units: Vec<str>) {
 }
 
 /// Reads the tags of some tracks again, which may not all be in the library.
-priv fn read_again(mut store: Store, mut x: Index, tracks: Vec<fycore.Track>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn read_again(mut store: Store, mut x: Index, tracks: Vec<fycore.Track>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let units: Vec<str> = []
     let seen: Set<str> = Set.new()
     let outside: Vec<fycore.Track> = []

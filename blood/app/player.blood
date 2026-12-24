@@ -481,6 +481,9 @@ pub struct Player {
     /// Whether the desktop asked to quit.
     pub quitting: bool = false
     pub scanning: bool = true
+    /// How many files the library has looked through and how many there are, or 0 if it isn't doing that.
+    pub looked: u64 = 0
+    pub to_look: u64 = 0
     pub message: str = ""
     /// Whether playlists or the queue have changed since they were last saved.
     priv unsaved: bool = false
@@ -1422,6 +1425,13 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.lyrics.version += 1
             }
             .Note { message } => { p.message = message.clone() }
+            .Looking { done, total } => {
+                p.looked = done
+                p.to_look = total
+                if total == 0 { p.outdated = true }
+                // What was said when it began is over.
+                if total > 0 && p.message.ends_with("…") { p.message = "" }
+            }
             .Finished { .. } => { p.scanning = false }
             .Failed { message } => {
                 p.message = message.clone()
