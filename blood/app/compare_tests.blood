@@ -1,0 +1,18 @@
+namespace fooyin
+
+test "statistics are compared with the time before" {
+    assert change_in(112, 100) == "+12%" && change_in(50, 100) == "−50%" && change_in(7, 7) == "±0%" && change_in(5, 0) == ""
+    assert tag_search("title", "A \"b\" \\c") == "title IS \"A \\\"b\\\" \\\\c\""
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Statistics))
+    let _ = doing(mut p, .LookFor(tag_search("title", "Ten")))
+    assert p.tab == (Tab.List { id: LIBRARY }) && titles(p) == "Ten"
+}
+
+test "scrobbling can wait" {
+    let p = with_songs()
+    let _ = run_action(mut p, "Scrobbler.Toggle")
+    assert p.scrobble.settings.off && read_scrobble(p.scrobble.settings.text()).off
+    let _ = run_action(mut p, "scrobble")
+    assert !p.scrobble.settings.off
+}

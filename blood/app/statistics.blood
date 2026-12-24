@@ -18,6 +18,8 @@ priv fn range_name(days: u64) -> str {
 pub struct Bar {
     pub label: str
     pub count: u64 = 0
+    /// What finds it in the library, if it can be pressed.
+    pub search: str = ""
 }
 
 priv const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -99,7 +101,9 @@ priv fn clock(minute: i64) -> str { "${minute / 60}:${if minute % 60 < 10 { "0" 
 
 pub fn song_name(t: fycore.history.RankedTrack) -> str { if t.artist.is_empty() { t.title.clone() } else { "${t.title} – ${t.artist}" } }
 
-priv fn song_bars(all: Vec<fycore.history.RankedTrack>) -> Vec<Bar> { [Bar { label: song_name(t), count: t.count } for t in all] }
+priv fn song_search(t: fycore.history.RankedTrack) -> str { if t.artist.is_empty() { tag_search("title", t.title) } else { "${tag_search("title", t.title)} AND ${tag_search("artist", t.artist)}" } }
+
+priv fn song_bars(all: Vec<fycore.history.RankedTrack>) -> Vec<Bar> { [Bar { label: song_name(t), count: t.count, search: song_search(t) } for t in all] }
 
 /// How full a square for an hour of the week is, from 0 for nothing to 4 for the busiest.
 pub fn heat(count: u64, most: u64) -> u64 { if count == 0 || most == 0 { 0 } else { std.num.min((count * 4 + most - 1) / most, 4) } }
@@ -188,13 +192,16 @@ priv fn draw_ranks(mut v: ui.View<Msg>, look: Look, key: str, title: str, ranks:
     let name = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
     let number = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right) })
     let fill = v.style(ui.Style { bg: .Some(theme.accent), radii: .Some(ui.CornerRadii { tl: 0.0, tr: 2.0, br: 2.0, bl: 0.0 }) })
+    let still = v.style(ui.Style {})
+    let pressed = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 3.0 })
     v.col(key, ui.Box { w: .Fixed { pt: width }, gap: 6.0 }) { mut v =>
         v.text("title", title, bold)
         if ranks.is_empty() { v.text("none", look.say("Nothing yet"), muted) }
         let most: u64 = 1
         for r in ranks { most = std.num.max(most, r.count) }
         for i in 0..std.num.min(ranks.len(), 10) {
-            v.col_ix(i, ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+            v.col_ix(i, ui.Box { w: .Fill, gap: 2.0, style: if ranks[i].search.is_empty() { still } else { pressed } }) { mut v =>
+                if !ranks[i].search.is_empty() { v.on_click(.LookFor(ranks[i].search.clone())) }
                 v.row("words", ui.Box { w: .Fill }) { mut v =>
                     v.text_box("name", ranks[i].label, .Fixed { pt: width - 48.0 }, .Fixed { pt: 20.0 }, name)
                     v.text_box("count", grouped(ranks[i].count), .Fixed { pt: 48.0 }, .Fixed { pt: 20.0 }, number)
@@ -236,9 +243,19 @@ priv fn draw_week(mut v: ui.View<Msg>, look: Look, counts: Vec<u64>, width: f32)
     }
 }
 
-priv fn as_bars(ranks: Vec<fycore.history.Rank>) -> Vec<Bar> { [Bar { label: r.name.clone(), count: r.count } for r in ranks] }
+priv fn as_bars(ranks: Vec<fycore.history.Rank>, field: str = "") -> Vec<Bar> { [Bar { label: r.name.clone(), count: r.count, search: if field.is_empty() { "" } else { tag_search(field, r.name) } } for r in ranks] }
 
-priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, width: f32, unit: u64) {
+/// The search that finds what has just this in a tag.
+pub fn tag_search(field: str, value: str) -> str { "$field IS \"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
+
+/// How much more or less it is than before, such as `+12%`, or empty if there's nothing to compare with.
+pub fn change_in(now: u64, before: u64) -> str {
+    if before == 0 { return "" }
+    let part = std.f64.round((now.to_f64() / before.to_f64() - 1.0) * 100.0).to_i64()
+    if part > 0 { "+$part%" } else if part == 0 { "±0%" } else { "−${-part}%" }
+}
+
+priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, before: Option<fycore.history.Report>, width: f32, unit: u64) {
     let theme = look.colours.clone()
     let tile = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0, pad: ui.Insets.all(10.0) })
     let big = v.style(ui.Style { color: .Some(look.colours.text), font: ui.Font { size_pt: 22.0, face: ui.FACE_SEMIBOLD } })
@@ -250,6 +267,9 @@ priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, 
         ("Artists", grouped(r.artists.unique))
         ("Days with music", "${grouped(r.active_days)} of ${grouped(r.per_day.len())}")
     ]
+    // The same as they were in the time before.
+    let old = before ?? fycore.history.Report {}
+    let changes: Vec<str> = [change_in(r.total, old.total), change_in(std.num.max(r.seconds, 0).to_u64(), std.num.max(old.seconds, 0).to_u64()), change_in(r.tracks, old.tracks), change_in(r.artists.unique, old.artists.unique), change_in(r.active_days, old.active_days)]
     let gap: f32 = 8.0
     let each = (width - gap * (numbers.len() - 1).to_f32()) / numbers.len().to_f32()
     v.row("numbers", ui.Box { w: .Fill, gap }) { mut v =>
@@ -257,6 +277,7 @@ priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, 
             v.col_ix(i, ui.Box { w: .Fixed { pt: each }, gap: 2.0, style: tile }) { mut v =>
                 v.text("label", look.say(numbers[i].0), muted)
                 v.text("value", numbers[i].1, big)
+                if !changes[i].is_empty() { v.text("change", look.fill("%1 since the time before", [changes[i].clone()]), muted) }
             }
         }
     }
@@ -313,7 +334,7 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     let third = (room - gap * 2.0) / 3.0
     v.scroll("statistics", ui.Box { w: .Fill, h: .Fill, gap }) { mut v =>
         if p.year > 0 { draw_year(p, mut v, r, room) }
-        draw_numbers(mut v, p.look, r, room, p.habits.unit)
+        draw_numbers(mut v, p.look, r, if p.days == 0 && p.year == 0 { .None } else { p.year_before }, room, p.habits.unit)
         draw_bars(mut v, p.look, "time", p.look.say("Listens over time"), over_time(r), room, day_name(r.first_day), day_name(r.last_day))
         v.row("habits", ui.Box { w: .Fill, gap }) { mut v =>
             draw_bars(mut v, p.look, "hours", p.look.say("Time of day"), [Bar { label: "from ${clock(i.to_i64() * 60)}", count: r.hours[i] } for i in 0..r.hours.len()], half, "0:00", "23:00")
@@ -321,14 +342,14 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
             draw_bars(mut v, p.look, "weekdays", p.look.say("Day of the week"), [Bar { label: WEEKDAYS[(i + 1) % 7].clone(), count: r.weekdays[(i + 1) % 7] } for i in 0..r.weekdays.len()], half, "Monday", "Sunday")
         }
         v.row("top", ui.Box { w: .Fill, gap }) { mut v =>
-            let tracks = [Bar { label: if t.artist.is_empty() { t.title.clone() } else { "${t.title} – ${t.artist}" }, count: t.count } for t in r.top_tracks]
+            let tracks = [Bar { label: if t.artist.is_empty() { t.title.clone() } else { "${t.title} – ${t.artist}" }, count: t.count, search: song_search(t) } for t in r.top_tracks]
             draw_ranks(mut v, p.look, "tracks", p.look.say("Top tracks"), tracks, third)
-            draw_ranks(mut v, p.look, "artists", p.look.say("Top artists"), as_bars(r.artists.top), third)
-            draw_ranks(mut v, p.look, "albums", p.look.say("Top albums"), as_bars(r.albums.top), third)
+            draw_ranks(mut v, p.look, "artists", p.look.say("Top artists"), as_bars(r.artists.top, "artist"), third)
+            draw_ranks(mut v, p.look, "albums", p.look.say("Top albums"), as_bars(r.albums.top, "album"), third)
         }
         v.row("other-people", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_ranks(mut v, p.look, "album-artists", p.look.say("Top album artists"), as_bars(r.album_artists.top), third)
-            draw_ranks(mut v, p.look, "composers", p.look.say("Top composers"), as_bars(r.composers.top), third)
+            draw_ranks(mut v, p.look, "album-artists", p.look.say("Top album artists"), as_bars(r.album_artists.top, "albumartist"), third)
+            draw_ranks(mut v, p.look, "composers", p.look.say("Top composers"), as_bars(r.composers.top, "composer"), third)
             let last = r.decades.len()
             draw_bars(mut v, p.look, "decades", p.look.say("Decades"), [Bar { label: "the ${d.name}s", count: d.count } for d in r.decades], third, if last == 0 { "" } else { "${r.decades[0].name}s" }, if last < 2 { "" } else { "${r.decades[last - 1].name}s" })
         }
@@ -343,7 +364,7 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
             draw_bars(mut v, p.look, "bitrates", p.look.say("Bitrate"), [Bar { label: ["below 128 kbps", "128 to 255 kbps", "256 to 319 kbps", "320 kbps and up"][i].clone(), count: r.bitrates[i] } for i in 0..r.bitrates.len()], half, "Low", "High")
         }
         v.row("more", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_ranks(mut v, p.look, "genres", p.look.say("Top genres"), as_bars(r.genres.top), third)
+            draw_ranks(mut v, p.look, "genres", p.look.say("Top genres"), as_bars(r.genres.top, "genre"), third)
             v.col("highlights", ui.Box { w: .Fixed { pt: third * 2.0 + gap }, gap: 6.0 }) { mut v =>
                 v.text("title", p.look.say("Highlights"), v.style(heading(p.look)))
                 let lines = highlights(r)

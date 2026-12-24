@@ -60,6 +60,7 @@ test "plays, ratings and love stay with a track when its tags change" {
         assert last.stats.loved
         let r = reported(later)
         assert r.total == 2
+        for e in later { if e is .Report { before, .. } { assert (if before is .Some(b) { b.total == 0 } else { false }) } }
         assert r.library_tracks == 1
         assert r.top_tracks[0].title == "OGG Test"
 
@@ -190,5 +191,19 @@ test "how long things were heard is kept and forgotten by itself" {
             if e is .Sittings { sittings, total, heard, .. } { says.push("${std.text.join(["${s.title} ${s.heard_ms} ${s.counted}" for s in sittings], ",")} $total ${heard.files_ms} ${heard.radio_ms}") }
         }
         assert says == ["One 45000 true 1 45000 5000", " 0 45000 5000", "One 45000 true 1 45000 5000", " 0 0 0"]
+    }
+}
+
+test "a report has the time before it to compare with" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let t = fycore.Track { path: "/a.flac", title: "A", duration_ms: 100_000 }
+        let now = fycore.date.now_ms()
+        let jobs: Vec<Job> = [.Played { listen: fycore.history.Listen.of(t, now - 20 * 86_400_000) }, .Played { listen: fycore.history.Listen.of(t, now - 10 * 86_400_000) }, .Played { listen: fycore.history.Listen.of(t, now) }, .Report { days: 7 }, .Report { days: 0 }]
+        let found: Vec<str> = []
+        for e in events(db, jobs) { if e is .Report { report, before, .. } { found.push("${report.total} ${if before is .Some(b) { "${b.total}" } else { "-" }}") } }
+        assert found == ["1 1", "3 -"]
     }
 }

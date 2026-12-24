@@ -176,7 +176,7 @@ pub enum Found {
     Sittings { sittings: Vec<Sitting>, total: u64, heard: Heard, find: str }
     /// If it `plays`, the one at `at` starts. `outside` and `more` are as for `Open`, but a playlist is never from outside.
     Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0, outside: bool = false, more: bool = false }
-    /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`.
+    /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`, or of as many days before those.
     Report { days: u64, report: fycore.history.Report, year: i64 = 0, first_year: i64 = 0, before: Option<fycore.history.Report> = .None }
     Devices { devices: Vec<DeviceInfo> }
     /// The history has changed, and what to tell the user about it.
@@ -995,7 +995,7 @@ priv fn do_job(
         .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
         .Report { days, year } => {
             let now = report(mut store, mut x, days, year)?
-            let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else { .None }
+            let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else if days > 0 { .Some(report(mut store, mut x, days, 0, days)?) } else { .None }
             let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
         }
         .StationSong { at, station, artist, title } => store.add_station_song(at, station, artist, title)?

@@ -140,6 +140,8 @@ pub enum Msg {
     Menu(MenuMsg)
     Drag(DragMsg)
     Ask(AskMsg)
+    /// Shows what a search finds in the library.
+    LookFor(str)
     /// Shows the folder with the player's own files.
     OpenData
     /// How many days the statistics are for, as it's typed.
@@ -1696,6 +1698,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.tell_free()
             read_own_columns(mut p)
             p.measure_selected()
+            p.want_cover()
+            for job in move std.mem.take(mut p.covers.to_save) { jobs.push(move job) }
             p.ripen_tip(fycore.date.now_ms())
             p.show_details()
             p.try_script()
@@ -1937,6 +1941,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
+        .LookFor(search) => p.look_for(search)
         .OpenData => { if !p.organise.data.is_empty() { p.quick.to_run.push("${p.organise.data}/fooyin-blood") } }
         .TypeDays(text) => {
             p.typed_days = text.clone()

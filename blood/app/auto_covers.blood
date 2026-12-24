@@ -1,0 +1,27 @@
+/// Looking for the cover of what plays by itself, if there's none.
+namespace fooyin
+
+/// What tells the answers to these searches from those of the page.
+pub const BY_ITSELF: u64 = 1_000_000_000
+
+/// Asks for the cover of what's playing if it has none, once for each album. It's off unless the user wants it.
+fn Player.want_cover(mut p: Player) {
+    if !p.covers.by_itself || p.covers.open || p.loading_art || !(p.art is .None) || p.cover != fyaudio.Cover.Front { return }
+    // One at a time.
+    if !(p.covers.missing is .None) { return }
+    let .Some(play) = p.playing else { return }
+    let t = play.track.clone()
+    // Where the artwork isn't shown, nobody has looked whether there is one.
+    if is_remote(t) || t.album.is_empty() || p.position_ms < 3000 || !p.art_key.ends_with(" ${t.path}") { return }
+    let artist = if t.album_artist().is_empty() { t.artist() } else { t.album_artist() }
+    if artist.is_empty() || !p.covers.tried.insert(fycore.history.album_key(t.album, t.album_artists)) { return }
+    p.covers.missing = .Some(t.clone())
+    p.covers.to_ask.push(CoverAsk { artist, album: t.album.clone(), kind: .Front, turn: BY_ITSELF, sites: p.covers.sites.clone(), kind_out: p.covers.kind_out, quality: p.covers.quality })
+}
+
+/// Takes in an answer to that. The first picture is the one that fits the best.
+pub fn Player.cover_came(mut p: Player, data: Vec<u8>, done: bool) {
+    let .Some(t) = p.covers.missing else { return }
+    if !data.is_empty() { p.covers.to_save.push(.SaveCover { tracks: [t.clone()], cover: .Front, data: data.clone() }) }
+    if done || !data.is_empty() { p.covers.missing = .None }
+}

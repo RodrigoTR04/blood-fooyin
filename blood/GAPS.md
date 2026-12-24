@@ -84,9 +84,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 27. Artwork: searching, saving, viewing, copying
-- C++: Automatic search for missing artwork (off by default; title/artist/album scripts; match threshold 40), Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
-- Port: Manual search at four sites, embed or save by button, attach by path, extract, remove one kind or all, enlarge (blood/app/covers.blood:149-230, blood/app/artwork.blood:99-120).
-- Build: Auto-search; save-method settings; copy/paste; viewer zoom; source order.
+- C++: Scripts for what is searched, a match threshold to choose, Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
+- Port: Search at four sites by hand, or by itself for what plays without a cover (off by default), embed or save by button, attach by path, extract, remove one kind or all, enlarge (blood/app/covers.blood:149-230, blood/app/artwork.blood:99-120).
+- Build: Save-method settings; copy/paste; viewer zoom; source order.
 - Depends on: Choosers for export.
 
 ## 3. Noticed in regular use
@@ -218,9 +218,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 50. Listening statistics and year in review
-- C++: Comparison with the period before, clickable charts, lossless share, library reach, "not listened since", longest session, image export of charts and year review, show more and less, art in cards, saved breakdown scripts (src/gui/statistics/chartsdialog.cpp:681, dialog/statisticsdialog.cpp).
+- C++: Lossless share, library reach, "not listened since", longest session, image export of charts and year review, show more and less, art in cards, saved breakdown scripts (src/gui/statistics/chartsdialog.cpp:681, dialog/statisticsdialog.cpp).
 - Port: Any number of days and every year, highlights as sentences, hover descriptions, show more, breakdown by a typed script (blood/app/statistics.blood:108-126, blood/app/records.blood:141-189).
-- Build: Missing figures and highlights, comparison, saved breakdowns, image export.
+- Build: Missing figures and highlights, saved breakdowns, image export.
 - Depends on: Every-play history for some figures.
 
 ### 51. Listening history devices
@@ -328,9 +328,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 69. Scrobbling
-- C++: Global on/off and toggle action, any number of named ListenBrainz servers with test button, delay 0-600 s, album artist as a script, per-service loves, import plays and loves including removals, browser callback login, pending entries keep radio flag (src/plugins/scrobbler/).
+- C++: Any number of named ListenBrainz servers with test button, delay 0-600 s, album artist as a script, per-service loves, import plays and loves including removals, browser callback login, pending entries keep radio flag (src/plugins/scrobbler/).
 - Port: Accounts switched one by one, one extra server, delay from 0/1/5/10 min, "I've allowed it" login (blood/app/scrobble.blood:270-328).
-- Build: Toggle action, free delay, more servers, radio flag.
+- Build: Free delay, more servers, radio flag.
 - Depends on: Nothing.
 
 ### 70. Discord

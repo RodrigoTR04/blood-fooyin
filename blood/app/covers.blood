@@ -7,6 +7,7 @@ pub enum CoversMsg {
     Artist(str)
     Album(str)
     Search
+    ToggleByItself
     /// Whether to ask one of `fyonline.COVER_SITES`.
     Site(u64)
     /// Chooses a picture.
@@ -85,6 +86,12 @@ pub struct CoversPage {
     pub found: Vec<FoundCover> = []
     pub chosen: Option<u64> = .None
     pub to_ask: Vec<CoverAsk> = []
+    /// Whether the cover of what plays is looked for if there's none, the albums that was done for, the track that one is
+    /// being looked for, and what came of it.
+    pub by_itself: bool = false
+    pub tried: Set<str> = Set.new()
+    pub missing: Option<fycore.Track> = .None
+    pub to_save: Vec<fylibrary.Job> = []
     /// Pictures that aren't shown any more.
     pub to_release: Vec<ui.ImageId> = []
 }
@@ -140,9 +147,15 @@ pub fn Player.update_covers(mut p: Player, msg: CoversMsg, mut jobs: Vec<fylibra
             p.covers.searched = true
             p.covers.to_ask.push(CoverAsk { artist: fycore.text.trimmed(p.covers.artist), album: fycore.text.trimmed(p.covers.album), kind: kind_wanted(p), turn: p.covers.turn, sites: p.covers.sites.clone(), kind_out: p.covers.kind_out, quality: p.covers.quality })
         }
+        .ToggleByItself => {
+            p.covers.by_itself = !p.covers.by_itself
+            p.covers.tried = Set.new()
+            p.covers.missing = .None
+        }
         .Site(i) => {
             let name = fyonline.COVER_SITES[i].0
             p.covers.sites = [s.0.clone() for s in fyonline.COVER_SITES if p.covers.sites.contains(s.0) != (s.0 == name)]
+            p.covers.tried = Set.new()
         }
         .Choose(n) => { p.covers.chosen = if n < p.covers.found.len() { .Some(n) } else { .None } }
         .Kind(n) => { p.covers.kind_out = PICTURE_KINDS[std.num.min(n, 3)].2 }

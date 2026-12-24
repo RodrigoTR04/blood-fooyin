@@ -10,6 +10,8 @@ pub struct ScrobbleSettings {
     pub ask: bool = false
     /// How long to wait before a track that was heard is sent, in seconds.
     pub wait: u64 = 0
+    /// Whether nothing is sent for now.
+    pub off: bool = false
     /// 0 for nothing from the radio, 1 for what's playing, and 2 for songs that were heard too.
     pub radio: u64 = 0
     pub album_artist: bool = false
@@ -23,7 +25,7 @@ pub struct ScrobbleSettings {
 
 /// The settings on one line, and back.
 pub fn ScrobbleSettings.text(s: ScrobbleSettings) -> str {
-    std.text.join(["-${if s.now { "" } else { "n" }}${if s.loves { "l" } else { "" }}${if s.album_artist { "a" } else { "" }}${if s.ask { "q" } else { "" }}${s.wait}", "${s.radio}", s.left_out.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
+    std.text.join(["-${if s.now { "" } else { "n" }}${if s.loves { "l" } else { "" }}${if s.album_artist { "a" } else { "" }}${if s.ask { "q" } else { "" }}${if s.off { "o" } else { "" }}${s.wait}", "${s.radio}", s.left_out.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
 }
 
 /// How long to wait can be.
@@ -38,7 +40,7 @@ priv fn wait_in(text: str) -> u64 {
 pub fn read_scrobble(text: str) -> ScrobbleSettings {
     let a = text.split("\t")
     if a.len() != 6 { return ScrobbleSettings {} }
-    ScrobbleSettings { now: !a[0].contains("n"), loves: a[0].contains("l"), album_artist: a[0].contains("a"), ask: a[0].contains("q"), wait: wait_in(a[0]), radio: std.num.min(fycore.leading_number(a[1]), 2), left_out: a[2].clone(), title: a[3].clone(), artist: a[4].clone(), album: a[5].clone() }
+    ScrobbleSettings { now: !a[0].contains("n"), loves: a[0].contains("l"), album_artist: a[0].contains("a"), ask: a[0].contains("q"), off: a[0].contains("o"), wait: wait_in(a[0]), radio: std.num.min(fycore.leading_number(a[1]), 2), left_out: a[2].clone(), title: a[3].clone(), artist: a[4].clone(), album: a[5].clone() }
 }
 
 pub struct ScrobblePage {
@@ -74,6 +76,8 @@ pub enum ScrobbleMsg {
     Token(str)
     Server(str)
     UseToken
+    /// Tells nobody for now, or goes on with it.
+    Pause
     ToggleNow
     ToggleLoves
     ToggleAlbumArtist
@@ -93,6 +97,7 @@ priv fn account_of(p: Player, service: str) -> Option<fyonline.Account> {
 
 /// Whether anyone wants to know what's played.
 priv fn is_scrobbling(p: Player) -> bool {
+    if p.scrobble.settings.off { return false }
     for a in p.scrobble.accounts { if a.on && !a.user.is_empty() { return true } }
     false
 }
@@ -205,6 +210,10 @@ pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
             p.scrobble.accounts = [a.clone() for a in p.scrobble.accounts if a.service != service]
             p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
         }
+        .Pause => {
+            p.scrobble.settings.off = !p.scrobble.settings.off
+            p.message = if p.scrobble.settings.off { p.look.say("What you play isn't scrobbled now") } else { p.look.say("What you play is scrobbled again") }
+        }
         .ToggleNow => { p.scrobble.settings.now = !p.scrobble.settings.now }
         .ToggleLoves => { p.scrobble.settings.loves = !p.scrobble.settings.loves }
         .ToggleAsk => { p.scrobble.settings.ask = !p.scrobble.settings.ask }
@@ -269,6 +278,7 @@ pub fn draw_scrobble(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }
     v.row("scrobble-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("scrobble-title", p.look.say("Scrobbling"), strong)
+        button(mut v, p.look, "scrobble-pause", if p.scrobble.settings.off { p.look.say("Not for now") } else { p.look.say("On") }, ui.kit.ButtonStyle { kind: if p.scrobble.settings.off { .Secondary } else { .Primary }, size: .Sm }, .Scrobble(.Pause))
         v.space()
         button(mut v, p.look, "scrobble-close", p.look.say("Close"), small, .Scrobble(.Close))
     }
