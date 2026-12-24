@@ -671,8 +671,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Skladby</translation>
+        <source>Played</source>
+        <translation>Přehráno</translation>
     </message>
 </context>
 <context>

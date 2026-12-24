@@ -175,3 +175,20 @@ priv fn listens_in(all: Vec<Found>) -> str {
     for e in all { if e is .Listens { listens, total, .. } { out.push("${listens.len()} of $total") } }
     std.text.join(out, ", ")
 }
+
+test "how long things were heard is kept and forgotten by itself" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let one = Sitting { at: 1_700_000_000_000, heard_ms: 30_000, title: "One", artist: "A" }
+        let on = Sitting { heard_ms: 45_000, counted: true, ..one.clone() }
+        let live = Sitting { at: 1_700_000_100_000, heard_ms: 5000, radio: true, title: "Some Radio" }
+        let _ = events(db, [.Sitting { sitting: one, new_ms: 30_000, whole: true }, .Sitting { sitting: on, new_ms: 15_000, whole: true }, .Sitting { sitting: live, new_ms: 5000, whole: false }])
+        let says: Vec<str> = []
+        for e in events(db, [.Sittings { find: "", most: 10 }, .Sittings { find: "zz", most: 10 }, .ClearHistory {}, .Sittings { find: "one", most: 10 }, .ClearSittings, .Sittings { find: "", most: 10 }]) {
+            if e is .Sittings { sittings, total, heard, .. } { says.push("${std.text.join(["${s.title} ${s.heard_ms} ${s.counted}" for s in sittings], ",")} $total ${heard.files_ms} ${heard.radio_ms}") }
+        }
+        assert says == ["One 45000 true 1 45000 5000", " 0 45000 5000", "One 45000 true 1 45000 5000", " 0 0 0"]
+    }
+}

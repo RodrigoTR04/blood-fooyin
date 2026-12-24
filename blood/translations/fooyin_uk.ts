@@ -428,8 +428,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Доріжки</translation>
+        <source>Played</source>
+        <translation type="unfinished">Грається</translation>
     </message>
 </context>
 <context>

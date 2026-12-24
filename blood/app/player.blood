@@ -492,6 +492,9 @@ pub struct Player {
     priv last_ended: u64 = 0
     /// Whether the playlists from last time are there, and what's to be done once they are.
     has_lists: bool = false
+    /// What's being heard, for keeping how long that was, and when the last one started.
+    listening: Listening = Listening {}
+    last_start: i64 = 0
     waiting_orders: Vec<str> = []
     priv last_failed: u64 = 0
     priv last_lost: u64 = 0
@@ -1019,7 +1022,9 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
     p.tell_playing(h.at)
     p.follow_station(h.at)
     p.note_station_song(h.at, mut jobs)
-    if !p.tracker.heard(h.position_ms) { return }
+    let enough = p.tracker.heard(h.position_ms)
+    p.follow_listening(h.at, mut jobs)
+    if !enough { return }
     // There's no telling what was heard on the radio.
     if p.playing is .Some(play) { if is_remote(play.track) { return } }
     let .Some(play) = p.playing else { return }
@@ -1152,7 +1157,7 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
             if p.broken.len() > 0 { if p.playing is .Some(play) { let _ = p.broken.remove(play.track.key()) } }
         }
         follow_play(mut p, h, mut jobs)
-    }
+    } else { p.end_listening(mut jobs) }
     p.last_heard = h.at
     if p.seeking is .Some(ms) {
         p.seeking = .None
@@ -1382,9 +1387,18 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 }
             }
             .Listens { listens, total, find, stations } => {
-                if find == p.records.find && stations == p.records.stations {
+                if find == p.records.find && stations == p.records.stations && !p.records.every {
                     p.records.found = listens.clone()
                     p.records.times = [fylibrary.moment(l.at).text.clone() for l in listens]
+                    p.records.total = total
+                    p.records.waiting = false
+                }
+            }
+            .Sittings { sittings, total, heard, find } => {
+                if find == p.records.find && p.records.every {
+                    p.records.sittings = sittings.clone()
+                    p.records.times = [fylibrary.moment(s.at).text.clone() for s in sittings]
+                    p.records.heard = heard
                     p.records.total = total
                     p.records.waiting = false
                 }

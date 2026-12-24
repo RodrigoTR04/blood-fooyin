@@ -272,8 +272,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation type="unfinished">Tracks</translation>
+        <source>Played</source>
+        <translation type="unfinished">Reproductet</translation>
     </message>
 </context>
 <context>

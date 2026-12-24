@@ -671,8 +671,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Треки</translation>
+        <source>Played</source>
+        <translation>Проигранное</translation>
     </message>
 </context>
 <context>

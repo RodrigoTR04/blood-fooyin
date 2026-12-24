@@ -29,7 +29,7 @@ test "listens are asked for, and clearing them takes two presses" {
 priv fn recorded(mut p: Player, move msg: RecordsMsg) -> str {
     let jobs: Vec<fylibrary.Job> = []
     p.update_records(msg, mut jobs)
-    std.text.join([match j { .Listens { find, most, .. } => "listens $find $most", .ClearHistory => "clear", _ => "other" } for j in jobs], ", ")
+    std.text.join([match j { .Listens { find, most, .. } => "listens $find $most", .ClearHistory { stations } => if stations { "clear stations" } else { "clear" }, .Sittings { find, most } => "sittings $find $most", .ClearSittings => "clear sittings", _ => "other" } for j in jobs], ", ")
 }
 
 test "songs of stations are remembered once they've played for a moment" {
@@ -50,4 +50,39 @@ priv fn noted_at(mut p: Player, serial: u64, position_ms: u64) -> str {
     let jobs: Vec<fylibrary.Job> = []
     provide { std.sys.Clock.Fixed } { p.heard(Heard { position_ms, at: position_ms.to_i64(), ..on(serial) }, mut out, mut jobs) }
     std.text.join([match j { .StationSong { station, artist, title, .. } => "$station: $artist, $title", _ => "" } for j in jobs], "")
+}
+
+test "what's heard is kept, also if it's skipped or a station" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    assert sat(mut p, 1000) == "" && sat(mut p, 2000) == ""
+    // The next one ends it.
+    let _ = doing(mut p, .PlayAt(1))
+    assert sat(mut p, 500) == "One 2000+2000 "
+    // A long one is told from time to time.
+    let told = ""
+    for i in 1..70 { told.push(sat(mut p, i * 1000)) }
+    assert told == "Two 30000+30000 Two 60000+30000 "
+    let jobs: Vec<fylibrary.Job> = []
+    p.finish_listening(mut jobs)
+    assert jobs.len() == 1
+    p.habits.history = false
+    let _ = doing(mut p, .PlayAt(2))
+    for i in 1..5 { assert sat(mut p, i * 1000) == "" }
+    let none: Vec<fylibrary.Job> = []
+    p.finish_listening(mut none)
+    assert none.is_empty()
+    // Each kind is asked for and cleared by itself.
+    p.records.listens = true
+    assert recorded(mut p, .Show(1)) == "sittings  100" && recorded(mut p, .Clear) == "" && recorded(mut p, .Clear) == "clear sittings, sittings  100"
+    assert recorded(mut p, .Show(2)) == "listens  100" && recorded(mut p, .Clear) == "" && recorded(mut p, .Clear).starts_with("clear stations")
+}
+
+priv fn sat(mut p: Player, position_ms: u64) -> str {
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    let at = p.last_heard + 1000
+    provide { std.sys.Clock.Fixed } { p.heard(Heard { position_ms, at, duration_ms: 200_000, ..on(serial) }, mut out, mut jobs) }
+    std.text.join([match j { .Sitting { sitting, new_ms, whole } => "${sitting.title} ${sitting.heard_ms}+$new_ms ", _ => "" } for j in jobs], "")
 }

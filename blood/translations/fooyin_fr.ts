@@ -494,8 +494,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Pistes</translation>
+        <source>Played</source>
+        <translation type="unfinished">Lu</translation>
     </message>
 </context>
 <context>

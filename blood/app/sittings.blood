@@ -1,0 +1,47 @@
+/// Keeping how long each thing was heard.
+namespace fooyin
+
+/// What's being heard, by its play, and how much of that the library knows already.
+struct Listening {
+    serial: u64 = 0
+    now: fylibrary.Sitting = fylibrary.Sitting {}
+    told_ms: u64 = 0
+}
+
+/// How often the library is told while something goes on, so that little is lost if the player ends all of a sudden.
+priv const TELL_EVERY: u64 = 30_000
+
+/// Follows what's heard. Call it after the tracker knows.
+fn Player.follow_listening(mut p: Player, at: i64, mut jobs: Vec<fylibrary.Job>) {
+    let .Some(play) = p.playing else { return }
+    if p.listening.serial != play.serial {
+        p.end_listening(mut jobs)
+        let radio = is_remote(play.track)
+        let start = if p.last_start >= at { p.last_start + 1 } else { at }
+        p.last_start = start
+        p.listening = Listening { serial: play.serial, now: fylibrary.Sitting { at: start, radio, title: if radio && !play.station.is_empty() { play.station.clone() } else { play.track.display_title() }, artist: if radio { "" } else { play.track.artist() }, album: if radio { "" } else { play.track.album.clone() } } }
+    }
+    p.listening.now.heard_ms = p.tracker.listened_ms
+    p.listening.now.counted = p.tracker.has_counted() && !p.listening.now.radio
+    if p.listening.now.heard_ms >= p.listening.told_ms + TELL_EVERY { p.tell_listening(mut jobs) }
+}
+
+priv fn Player.tell_listening(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+    let l = p.listening.now.clone()
+    if l.heard_ms <= p.listening.told_ms || (!p.habits.history && !p.habits.only_sums) { return }
+    jobs.push(.Sitting { sitting: l, new_ms: l.heard_ms - p.listening.told_ms, whole: p.habits.history })
+    p.listening.told_ms = p.listening.now.heard_ms
+}
+
+/// Tells the rest of what was heard, if that's over.
+fn Player.end_listening(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+    if p.listening.serial == 0 { return }
+    if p.playing is .Some(play) { if play.serial == p.listening.serial { return } }
+    p.finish_listening(mut jobs)
+}
+
+/// The same though it isn't over, for when the player ends.
+fn Player.finish_listening(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+    p.tell_listening(mut jobs)
+    p.listening = Listening {}
+}

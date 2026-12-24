@@ -608,8 +608,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Utwory</translation>
+        <source>Played</source>
+        <translation type="unfinished">Odtworzone</translation>
     </message>
 </context>
 <context>

@@ -15,6 +15,8 @@ pub struct Habits {
     pub empty_queue: bool = false
     /// Whether each listen is kept, and not only how many there were.
     pub history: bool = true
+    /// Whether only the time that was listened is kept then, without what that was.
+    pub only_sums: bool = false
     /// How far seeking with the keys goes, in seconds.
     pub step: u64 = 4
     pub far_step: u64 = 30
@@ -88,16 +90,16 @@ priv const FAR_STEPS: [u64; 9] = [10, 15, 20, 30, 45, 60, 120, 300, 600]
 /// The settings on one line, and back.
 pub fn Habits.text(h: Habits) -> str {
     let bits = std.text.join([if on { "1" } else { "0" } for on in [h.stop_once, h.cursor_follows, h.follows_cursor, h.stop_if_deleted, h.ends_with_queue, h.empty_queue, h.history]], " ")
-    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches} ${h.curve} ${h.told_curve} ${if h.fixed_volume { "1" } else { "0" }} ${h.unit}"
+    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches} ${h.curve} ${h.told_curve} ${if h.fixed_volume { "1" } else { "0" }} ${h.unit} ${if h.only_sums { "1" } else { "0" }}"
 }
 
 pub fn read_habits(text: str) -> Habits {
     let n = [fycore.leading_number(x) for x in text.split(" ")]
-    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 && n.len() != 19 && n.len() != 21 { return Habits {} }
+    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 && n.len() != 19 && n.len() != 21 && n.len() != 22 { return Habits {} }
     let first = Habits { stop_once: n[0] == 1, cursor_follows: n[1] == 1, follows_cursor: n[2] == 1, stop_if_deleted: n[3] == 1, ends_with_queue: n[4] == 1, empty_queue: n[5] == 1, history: n[6] == 1, step: std.num.clamp(n[7], 1, 600), far_step: std.num.clamp(n[8], 1, 3600) }
     // The others came later.
     if n.len() == 9 { return first }
-    Habits { percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, fixed_volume: n.len() > 20 && n[19] == 1, unit: if n.len() > 20 { std.num.min(n[20], 3) } else { 0 }, curve: if n.len() > 18 { std.num.min(n[17], 4) } else { USUAL_CURVE }, told_curve: if n.len() > 18 { std.num.min(n[18], 4) } else { EVEN_LEVEL }, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
+    Habits { only_sums: n.len() > 21 && n[21] == 1, percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, fixed_volume: n.len() > 20 && n[19] == 1, unit: if n.len() > 20 { std.num.min(n[20], 3) } else { 0 }, curve: if n.len() > 18 { std.num.min(n[17], 4) } else { USUAL_CURVE }, told_curve: if n.len() > 18 { std.num.min(n[18], 4) } else { EVEN_LEVEL }, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
 }
 
 fn Habits.takes_at(h: Habits) -> u64 {
@@ -148,6 +150,7 @@ priv fn habit_choices(p: Player) -> Vec<Choice> {
         Choice { key: "from-queue", title: "Go on from tracks in the queue", about: "After one, its own playlist goes on from there, and not from where it was.", on: h.from_queue, msg: with_habits(Habits { from_queue: !h.from_queue, ..h }) }
         Choice { key: "empty-queue", title: "Start with an empty queue", about: "What's in the queue when the player closes isn't there the next time.", on: h.empty_queue, msg: with_habits(Habits { empty_queue: !h.empty_queue, ..h }) }
         Choice { key: "history", title: "Keep a history of what you play", about: "For the statistics. Without it, only how many times each track has played is counted. What's there already stays.", on: h.history, msg: with_habits(Habits { history: !h.history, ..h }) }
+        Choice { key: "only-sums", title: "Still add up how long you listen", about: "When there's no history, without what it was.", on: h.only_sums, msg: with_habits(Habits { only_sums: !h.only_sums, ..h }) }
     ]
 }
 

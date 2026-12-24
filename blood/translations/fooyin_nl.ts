@@ -311,8 +311,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation type="unfinished">Nummers</translation>
+        <source>Played</source>
+        <translation type="unfinished">Beluisterd</translation>
     </message>
 </context>
 <context>

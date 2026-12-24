@@ -243,13 +243,6 @@
     </message>
 </context>
 <context>
-    <name>records</name>
-    <message>
-        <source>Tracks</source>
-        <translation>Parçalar</translation>
-    </message>
-</context>
-<context>
     <name>texts</name>
     <message>
         <source>File</source>

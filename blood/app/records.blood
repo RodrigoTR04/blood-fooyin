@@ -9,8 +9,8 @@ pub enum RecordsMsg {
     Script(str)
     UseScript
     Find(str)
-    /// Shows songs that stations played, or listens again.
-    Stations
+    /// Shows the plays that count, everything that was heard, or songs that stations played.
+    Show(u64)
     More
     /// Takes two presses.
     Clear
@@ -25,6 +25,9 @@ pub struct RecordsPage {
     pub parts: Vec<fycore.Share> = []
     pub find: str = ""
     pub stations: bool = false
+    pub every: bool = false
+    pub sittings: Vec<fylibrary.Sitting> = []
+    pub heard: fylibrary.Heard = fylibrary.Heard {}
     pub most: u64 = FIRST_LISTENS
     pub found: Vec<fycore.history.Listen> = []
     /// When each was.
@@ -69,9 +72,12 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
             p.records.most = FIRST_LISTENS
             p.ask_listens(mut jobs)
         }
-        .Stations => {
-            p.records.stations = !p.records.stations
+        .Show(n) => {
+            p.records.every = n == 1
+            p.records.stations = n == 2
             p.records.found = []
+            p.records.sittings = []
+            p.records.total = 0
             p.records.most = FIRST_LISTENS
             p.ask_listens(mut jobs)
         }
@@ -84,7 +90,7 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
                 p.records.clearing = true
                 return
             }
-            jobs.push(.ClearHistory)
+            jobs.push(if p.records.every { fylibrary.Job.ClearSittings } else { fylibrary.Job.ClearHistory { stations: p.records.stations } })
             p.outdated = true
             p.ask_listens(mut jobs)
         }
@@ -94,7 +100,7 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
 priv fn Player.ask_listens(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
     if !p.records.listens { return }
     p.records.waiting = true
-    jobs.push(.Listens { find: p.records.find.clone(), most: p.records.most, stations: p.records.stations })
+    jobs.push(if p.records.every { fylibrary.Job.Sittings { find: p.records.find.clone(), most: p.records.most } } else { fylibrary.Job.Listens { find: p.records.find.clone(), most: p.records.most, stations: p.records.stations } })
 }
 
 /// Remembers what a station plays, once a song has been heard for a moment.
@@ -171,10 +177,14 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("listens-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.field("find", p.look.say("Find in titles, artists and albums"), r.find, field) { move text => Msg.Records(.Find(text)) }
-        button(mut v, p.look, "stations", if r.stations { p.look.say("From stations") } else { p.look.say("Tracks") }, small, .Records(.Stations))
-        button(mut v, p.look, "clear", if r.clearing { p.look.say("Really forget every listen?") } else { p.look.say("Clear the history") }, ui.kit.ButtonStyle { kind: if r.clearing { .Danger } else { .Secondary }, size: .Sm }, .Records(.Clear))
+        let shown: u64 = if r.every { 1 } else if r.stations { 2 } else { 0 }
+        let kinds: Vec<str> = ["Played", "Everything heard", "Songs of stations"]
+        for i in 0..kinds.len() { button(mut v, p.look, "kind-$i", p.look.say(kinds[i]), ui.kit.ButtonStyle { kind: if shown == i { .Secondary } else { .Ghost }, size: .Sm }, .Records(.Show(i))) }
+        button(mut v, p.look, "clear", if r.clearing { p.look.say("Really forget all of these?") } else { p.look.say("Clear the history") }, ui.kit.ButtonStyle { kind: if r.clearing { .Danger } else { .Secondary }, size: .Sm }, .Records(.Clear))
     }
-    v.text("listens-count", if r.waiting && r.found.is_empty() { p.look.say("Looking…") } else if r.total == 0 { p.look.say("There are none.") } else if r.clearing { p.look.say("How often each track has played stays, and so do ratings. This can't be undone.") } else { p.look.fill("%1 of %2, the latest first", ["${grouped(r.found.len())}", "${grouped(r.total)}"]) }, muted)
+    let count = r.found.len() + r.sittings.len()
+    if r.every && r.heard.files_ms + r.heard.radio_ms > 0 { v.text("heard-in-all", p.look.fill("Heard %1 of music and %2 of radio in all", [long_time((r.heard.files_ms / 1000).to_i64()), long_time((r.heard.radio_ms / 1000).to_i64())]), plain) }
+    v.text("listens-count", if r.waiting && count == 0 { p.look.say("Looking…") } else if r.total == 0 { p.look.say("There are none.") } else if r.clearing { p.look.say(if r.every { "The time that was listened goes too. The statistics of what you played stay. This can't be undone." } else if r.stations { "Only the songs of stations go. This can't be undone." } else { "The statistics about these go too, with those from other devices. How often each track has played stays, and so do ratings. This can't be undone." }) } else { p.look.fill("%1 of %2, the latest first", ["${grouped(count)}", "${grouped(r.total)}"]) }, muted)
     v.scroll("listens", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
         let room = std.num.max(width - 14.0 - 170.0 - 24.0, 150.0)
         for i in 0..r.found.len() {
@@ -186,6 +196,17 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 v.text_box("album", l.album, .Fixed { pt: room * 0.3 }, .Hug, muted)
             }
         }
-        if r.found.len() < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", p.look.say("Show more"), small, .Records(.More)) } }
+        for i in 0..r.sittings.len() {
+            let s = r.sittings[i]
+            let space = std.num.max(room - 78.0, 100.0)
+            v.row("sitting-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("when", r.times[i], .Fixed { pt: 170.0 }, .Hug, muted)
+                v.text_box("heard", fycore.format_duration(s.heard_ms), .Fixed { pt: 70.0 }, .Hug, if s.counted { plain } else { muted })
+                v.text_box("title", s.title, .Fixed { pt: space * 0.4 }, .Hug, plain)
+                v.text_box("artist", if s.radio { p.look.say("Radio") } else { s.artist.clone() }, .Fixed { pt: space * 0.3 }, .Hug, if s.radio { muted } else { plain })
+                v.text_box("album", s.album, .Fixed { pt: space * 0.3 }, .Hug, muted)
+            }
+        }
+        if count < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", p.look.say("Show more"), small, .Records(.More)) } }
     }
 }

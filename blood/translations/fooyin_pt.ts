@@ -470,8 +470,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Faixas</translation>
+        <source>Played</source>
+        <translation type="unfinished">Reproduzido</translation>
     </message>
 </context>
 <context>

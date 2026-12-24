@@ -9,17 +9,17 @@ lists that were used for that.
 
 ## 1. Anything that loses or hides music or data
 
-### 5. "Clear the history" deletes more than in C++
-- C++: Clears only PlaybackSources and the listening-time summary; PlayHistory, including imported devices, stays (src/core/database/playbackhistorydatabase.cpp:347).
-- Port: Deletes PlayHistory (blood/library/scan.blood:911). Play counts and ratings stay.
-- Build: Decide what the command means before porting anything on top of it: keep the listens (as C++) or say in the confirmation exactly what goes, with the count. Also resetting chosen statistics (counts, dates, ratings, loved) for a selection or the library, each chosen separately, which C++ has and the port does not.
-- Depends on: Listening history of every play (next item).
+### 5. Resetting chosen statistics
+- C++: Resets counts, dates, ratings or loves of a selection or the whole library, each chosen separately.
+- Port: Forgets plays of the selected tracks, all at once.
+- Build: The choice of what to reset, and doing it for the library.
+- Depends on: Nothing.
 
-### 6. Listening time of skipped plays and radio is not recorded
-- C++: Records listening time for every play, partial ones and radio included, with stream titles kept as expandable sessions (src/core/database/playbackhistorydatabase.cpp:359, src/gui/dialog/listeninghistorymodel.cpp).
-- Port: One row per listen that passes the threshold (blood/core/history/tracker.blood:47); history can be switched off but has no "totals only" (C++ default: full).
-- Build: A table of play sessions with start, seconds heard, source and stream title; show sessions in the list; the three history modes. Cannot be reconstructed later, so do it early.
-- Depends on: Database migration.
+### 6. What stations played during one listen
+- C++: A listen to a station opens to show the titles it had meanwhile (src/gui/dialog/listeninghistorymodel.cpp).
+- Port: Keeps how long stations were heard, and the songs they played in a list of their own.
+- Build: Show those songs under the listen they belong to.
+- Depends on: Nothing.
 
 ### 7. Data kept for files that are not there
 - C++: Playlist and queue entries are stored whole and vanished library tracks are only marked unavailable, so tags, date added and statistics survive (src/core/database/playlistdatabase.cpp:116). A step "remove unavailable tracks" is the user's choice.

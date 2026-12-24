@@ -663,8 +663,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>音轨</translation>
+        <source>Played</source>
+        <translation>已播放</translation>
     </message>
 </context>
 <context>

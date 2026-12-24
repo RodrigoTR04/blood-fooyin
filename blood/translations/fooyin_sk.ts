@@ -193,8 +193,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation type="unfinished">Skladby</translation>
+        <source>Played</source>
+        <translation type="unfinished">Prehrané</translation>
     </message>
 </context>
 <context>

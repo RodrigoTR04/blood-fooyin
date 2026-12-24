@@ -631,8 +631,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Titel</translation>
+        <source>Played</source>
+        <translation type="unfinished">Gespielt</translation>
     </message>
 </context>
 <context>

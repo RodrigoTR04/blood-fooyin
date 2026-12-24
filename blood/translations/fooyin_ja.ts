@@ -671,8 +671,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>トラック</translation>
+        <source>Played</source>
+        <translation>再生済み</translation>
     </message>
 </context>
 <context>

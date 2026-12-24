@@ -47,7 +47,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. A whole ripped CD can be compared with what others got, through AccurateRip (`core/rip.blood`, `app/rip.blood`), also for other pressings. Its sums are the C++ version's, but the site itself hasn't been asked yet |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Parts of a layout can have fonts and sizes of their own (`app/part_looks.blood`). The artwork can be behind everything, sharp or blurred (`app/behind.blood`) |
-| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 36 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`). Rows of controls stay while a page is open, like the C++ version's toolbars (`app/bars.blood`) |
+| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 39 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`). Rows of controls stay while a page is open, like the C++ version's toolbars (`app/bars.blood`) |
 | Audio CDs (`core/disc.blood`, `audio/cd.blood`, `app/cds.blood`) | Playing them without gaps, and copying them through the converter, with exactly the samples that are on them. Names come from the CD itself or from MusicBrainz, which knows CDs by where their tracks are. A drive that reads too early or late is corrected, by hand or by what AccurateRip knows of it, its speed can be limited, and damaged CDs are read with libcdio's paranoia library. CDs and files can be compared with what others got. Sheets for a CD in one file have the gaps between tracks. Only tried with images of CDs, see "Audio CDs" |
 | Other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
@@ -190,8 +190,6 @@ interface" below for why.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
 - An archive only goes in the trash after extracting if everything in it is there. The C++ version doesn't mind files whose
   names it finds unsafe.
-- When the queue is what plays, playing something always puts its whole list there. The C++ version can also take only the
-  selected tracks or their album.
 - Everything in a list is selected with Ctrl+Shift+A, since Ctrl+A is for text here. For the same reason, tracks are copied, cut and
   pasted with Ctrl+Alt, which only works inside the player.
 - A shortcut needs Ctrl or Alt or one of F1 to F12, since it comes before typing. So play and pause is Ctrl+P and not the
@@ -253,6 +251,8 @@ interface" below for why.
 - Chapters need FFmpeg 7 or newer, and titles of Matroska files FFmpeg 8. The tags of a chapter can't be changed.
 - DTS in FLAC files is written to a temporary file while it plays. The C++ version decodes it as it goes.
 - Music in a library folder twice, once through a link, is known by where it really is. The C++ version takes the first by name.
+- Clearing the listening history only clears what's shown: plays that count, everything that was heard, or songs of stations.
+  The C++ version's command is about the second of these.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing
   changes to the files themselves is a second setting.
 - A file that's moved or renamed keeps its place in playlists and the queue, whether or not the player was running.

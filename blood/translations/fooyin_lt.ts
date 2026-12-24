@@ -262,13 +262,6 @@
     </message>
 </context>
 <context>
-    <name>records</name>
-    <message>
-        <source>Tracks</source>
-        <translation>Dainos</translation>
-    </message>
-</context>
-<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>

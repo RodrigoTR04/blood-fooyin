@@ -398,13 +398,6 @@
     </message>
 </context>
 <context>
-    <name>records</name>
-    <message>
-        <source>Tracks</source>
-        <translation>Tracce</translation>
-    </message>
-</context>
-<context>
     <name>sharing</name>
     <message>
         <source>Loved</source>

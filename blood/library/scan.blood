@@ -90,7 +90,12 @@ pub enum Job {
     /// Asks for the latest `most` listens that have `find` in them, and forgets all of them.
     /// The same for songs that `stations` played.
     Listens { find: str, most: u64, stations: bool = false }
-    ClearHistory
+    /// Forgets the listens that count, or the songs of stations.
+    ClearHistory { stations: bool = false }
+    /// Remembers how long something has been heard so far, asks for those, and forgets all of them.
+    Sitting { sitting: Sitting, new_ms: u64, whole: bool }
+    Sittings { find: str, most: u64 }
+    ClearSittings
     /// Remembers a song that a station played.
     StationSong { at: i64, station: str, artist: str, title: str }
     /// Asks for the devices in the history, or changes them.
@@ -158,6 +163,8 @@ pub enum Found {
     /// Some listens, and how many there are.
     Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str, stations: bool = false }
     Gathered { tracks: Vec<fycore.Track>, into: Into }
+    /// What was heard, the latest first, how many of those there are and how long that was in all.
+    Sittings { sittings: Vec<Sitting>, total: u64, heard: Heard, find: str }
     /// If it `plays`, the one at `at` starts. `outside` and `more` are as for `Open`, but a playlist is never from outside.
     Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0, outside: bool = false, more: bool = false }
     /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`.
@@ -926,11 +933,21 @@ priv fn do_job(
             let total = all.len()
             let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone(), stations })
         }
-        .ClearHistory => {
-            let _ = store.db.exec("DELETE FROM PlayHistory")?
-            let _ = store.db.exec("DELETE FROM StationSongs")?
-            x.listens = .None
-            x.heard = Set.new()
+        .Sitting { sitting, new_ms, whole } => store.save_sitting(sitting, new_ms, whole)?
+        .Sittings { find, most } => {
+            let all = store.sittings(find)?
+            let total = all.len()
+            let _ = found.send(.Sittings { sittings: [all[i].clone() for i in 0..std.num.min(most, total)], total, heard: store.heard_in_all()?, find: find.clone() })
+        }
+        .ClearSittings => store.forget_sittings()?
+        .ClearHistory { stations } => {
+            if stations {
+                let _ = store.db.exec("DELETE FROM StationSongs")?
+            } else {
+                let _ = store.db.exec("DELETE FROM PlayHistory")?
+                x.listens = .None
+                x.heard = Set.new()
+            }
         }
         .Devices => send_devices(mut store, found)?
         .RenameDevice { id, name } => {

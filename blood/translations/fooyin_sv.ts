@@ -663,8 +663,8 @@
 <context>
     <name>records</name>
     <message>
-        <source>Tracks</source>
-        <translation>Spår</translation>
+        <source>Played</source>
+        <translation>Spelad</translation>
     </message>
 </context>
 <context>
