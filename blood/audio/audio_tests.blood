@@ -114,3 +114,63 @@ test "seeking lands on the exact frame" {
         }
     }
 }
+
+test "TAK files have their tags and length" {
+    provide { TagLib, std.Unsafe, std.sys.Host } {
+        let t = read_tags("../tests/data/audio/audiotest.tak")
+        assert "${t.title}|${t.artist()}|${t.album}|${t.date}" == "TAK Test|Fooyin|Fooyin Audio Tests|2026"
+        assert "${t.track_number}/${t.track_total} ${t.disc_number}/${t.disc_total}" == "8/8 1/1"
+        assert t.genres == ["Rock", "Pop", "Punk", "Classical Music"] && t.extra_tag("REPLAYGAIN_TRACK_PEAK") == ["0.000000"]
+        assert t.duration_ms == 1000 && t.sample_rate == 44100 && t.channels == 2 && t.bit_depth == 16 && t.format() == "TAK"
+        assert t.tag_types == ["APEv2"]
+        assert read_tags("/nowhere.tak").title.is_empty()
+    }
+}
+
+test "DTS is found in samples" {
+    let bytes: Vec<u8> = [(i % 251).to_u8() for i in 0..9000]
+    assert !is_dts(bytes)
+    for i in 0..3 { for k in 0..4 { bytes[100 + i * 2048 + k] = DTS_STARTS[2][k] } }
+    assert is_dts(bytes)
+    // Two could be chance.
+    bytes[100 + 2 * 2048] = 0
+    assert !is_dts(bytes)
+}
+
+test "FFmpeg's tags are given their names here" {
+    let t = fycore.Track { path: "" }
+    for x in [("album_artist", "Someone"), ("part_number", "3/9"), ("DATE_RELEASED", "2001"), ("encoder", "Lavf"), ("DURATION", "0:01"), ("Mood", "Wild")] { give_tag(mut t, x.0, x.1) }
+    assert t.album_artists == ["Someone"] && t.track_number == "3" && t.track_total == "9" && t.date == "2001" && t.tool == "Lavf"
+    assert t.extra_tag("MOOD") == ["Wild"] && t.extra_tag("DURATION").is_empty()
+}
+
+priv fn atom(name: str, inner: Vec<u8>) -> Vec<u8> {
+    let size = inner.len() + 8
+    let out: Vec<u8> = [0, 0, (size / 256).to_u8(), (size % 256).to_u8()]
+    for i in 0..4 { out.push(name.byte(i)) }
+    for b in inner { out.push(b) }
+    out
+}
+
+test "the rating in an MP4 file is found" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.m4a")
+        for kind in [21u8, 1u8] {
+            let value: Vec<u8> = [0, 0, 0, kind, 0, 0, 0, 0]
+            for b in (if kind == 1 { [56u8, 48u8] } else { [0u8, 80u8] }) { value.push(b) }
+            let list = atom("cprt", [1, 2, 3])
+            for b in atom("rate", atom("data", value)) { list.push(b) }
+            let meta: Vec<u8> = [0, 0, 0, 0]
+            for b in atom("ilst", list) { meta.push(b) }
+            let all = atom("ftyp", [7])
+            for b in atom("moov", atom("udta", atom("meta", meta))) { all.push(b) }
+            std.sys.Fs.write(path, all)?
+            assert read_mp4_rate(path) == "80"
+        }
+        std.sys.Fs.write(path, atom("moov", [0, 0, 0, 3, 1]))?
+        assert read_mp4_rate(path).is_empty()
+        assert read_mp4_rate("../tests/data/audio/audiotest.m4a").is_empty()
+    }
+}

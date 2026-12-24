@@ -1,0 +1,117 @@
+/// TAK files, which TagLib doesn't know. They have APE tags.
+namespace fyaudio
+
+priv const APE_MARK: str = "APETAGEX"
+/// More than any tag without pictures takes, and most of those with them.
+priv const MOST_APE: u64 = 1 << 26
+
+fn is_tak(path: str) -> bool { ends_with_any(path, [".tak"]) }
+
+/// `count` bits of a part of a file as a number, from the lowest bit of its first byte on.
+priv fn bits_at(b: std.bytes.Bytes, from: u64, count: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..count {
+        let at = from + i
+        if b.byte(at / 8) >> (at % 8).to_u8() & 1 != 0 { n += 1 << i }
+    }
+    n
+}
+
+priv fn has_mark(b: std.bytes.Bytes, at: u64) -> bool {
+    if at + 32 > b.len() { return false }
+    for i in 0..8 { if b.byte(at + i) != APE_MARK.byte(i) { return false } }
+    true
+}
+
+/// The texts in an APE tag, as they're in the file. `size` is without the tag's own head, if it has one.
+priv fn read_ape_items(b: std.bytes.Bytes, count: u64) -> Vec<fycore.Tag> {
+    let out: Vec<fycore.Tag> = []
+    let at: u64 = 0
+    for _ in 0..count {
+        if at + 9 > b.len() { return out }
+        let size = low_first(b, at, 4)
+        // What isn't text is a picture or an address.
+        let is_text = low_first(b, at + 4, 4) >> 1 & 3 == 0
+        let name = at + 8
+        let end = name
+        while end < b.len() && b.byte(end) != 0 { end += 1 }
+        let value = end + 1
+        if value > b.len() || size > b.len() - value { return out }
+        if is_text {
+            let key: Vec<u8> = [b.byte(i) for i in name..end]
+            let bytes: Vec<u8> = [b.byte(i) for i in value..value + size]
+            let text = std.text.from_utf8_lossy(bytes)
+            out.push(fycore.Tag { name: fycore.text.upper(std.text.from_utf8_lossy(key)), values: [v.clone() for v in text.split("\0") if !v.is_empty()] })
+        }
+        at = value + size
+    }
+    out
+}
+
+/// The texts in the APE tag at the end of a file. One with ID3v1 tags after it is found too.
+priv fn read_ape(fd: std.os.Fd, size: u64) -> Vec<fycore.Tag> needs { std.sys.Fs } fails { std.sys.IoError } {
+    for after in [0u64, 128] {
+        if size < after + 32 { continue }
+        let foot = bytes_at(fd, size - after - 32, 32)?
+        if foot.len() < 32 || !has_mark(foot, 0) { continue }
+        // This has the items and the foot.
+        let whole = low_first(foot, 12, 4)
+        if whole < 32 || whole > MOST_APE || whole > size - after { continue }
+        return read_ape_items(bytes_at(fd, size - after - whole, whole - 32)?, low_first(foot, 16, 4))
+    }
+    []
+}
+
+/// Fills in the rate and length of the sound, from the first part of the file that says them.
+priv fn read_tak_format(mut t: fycore.Track, fd: std.os.Fd, size: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let b = bytes_at(fd, 0, 4096)?
+    if b.len() < 8 || b.byte(0) != 't' || b.byte(1) != 'B' || b.byte(2) != 'a' || b.byte(3) != 'K' { return }
+    let at: u64 = 4
+    while at + 4 <= b.len() {
+        let kind = b.byte(at) & 0x7f
+        let room = low_first(b, at + 1, 3)
+        at += 4
+        if kind == 0 || room > b.len() - at { return }
+        if kind == 1 && room >= 10 {
+            // The codec, its profile and the size of a piece come first.
+            let from = at * 8 + 14
+            let frames = bits_at(b, from, 35)
+            t.sample_rate = bits_at(b, from + 38, 18) + 6000
+            t.bit_depth = bits_at(b, from + 56, 5) + 8
+            t.channels = bits_at(b, from + 61, 4) + 1
+            t.duration_ms = frames * 1000 / t.sample_rate
+            if t.duration_ms > 0 { t.bitrate = size * 8 / t.duration_ms }
+            t.codec = "TAK"
+            t.encoding = "Lossless"
+            return
+        }
+        at += room
+    }
+}
+
+/// What APE tags are called elsewhere.
+priv const APE_NAMES: [(str, str); 8] = [("YEAR", "DATE"), ("ALBUM ARTIST", "ALBUMARTIST"), ("ALBUM_ARTIST", "ALBUMARTIST"), ("TOTALTRACKS", "TRACKTOTAL"), ("TOTALDISCS", "DISCTOTAL"), ("MIXARTIST", "REMIXER"), ("TRACK", "TRACKNUMBER"), ("DISC", "DISCNUMBER")]
+
+/// The tags of a TAK file. One that can't be read gives a track with only its path.
+fn read_tak(path: str) -> fycore.Track needs { std.sys.Fs } {
+    let t = fycore.Track { path: path.clone() }
+    try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
+        let size = std.sys.Fs.stat_fd(fd)?.len
+        read_tak_format(mut t, fd, size)?
+        let tags = read_ape(fd, size)?
+        if !tags.is_empty() { t.tag_types = ["APEv2"] }
+        for tag in tags {
+            if tag.values.is_empty() { continue }
+            let name = tag.name.clone()
+            for n in APE_NAMES { if n.0 == name { name = n.1.clone() } }
+            match name {
+                "TRACKNUMBER" => t.set_number(tag.values[0])
+                "DISCNUMBER" => t.set_disc(tag.values[0])
+                _ => t.set_tag(name, tag.values)
+            }
+        }
+    } catch { std.sys.IoError { .. } => {} }
+    t
+}

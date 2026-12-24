@@ -31,6 +31,8 @@ pub struct Decoder {
     /// Whether anything that's damaged is an error, and the address of the first one.
     priv strict: bool = false
     priv wrong: u64 = 0
+    /// Whether its samples are taken for what they are, without looking for other sound in them.
+    priv plain: bool = false
     /// What plays it, for a file with songs, and room for what comes out of that.
     priv song: Option<SongPlayer> = .None
     /// The same for a CD.
@@ -89,6 +91,9 @@ priv fn note(d: Decoder, error: i32) -> bool needs { std.Unsafe } {
     true
 }
 
+/// Opens a file for its samples, whatever they are.
+fn open_plain(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, Part {}, 0, Decoder { plain: true }) }
+
 priv const FILE_END: i32 = -541478725
 
 priv fn open_as(path: str, part: Part, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
@@ -102,6 +107,14 @@ priv fn open_as(path: str, part: Part, flag: u64, move how: Decoder) -> Option<D
     if fycore.songs.is_song_file(path) { return open_song_file(path, path, part, move how) }
     if fycore.disc.is_disc(path) { return open_whole_disc(path, part, move how) }
     Ffmpeg.set_log_level(LOG_FATAL)
+    if !how.plain && !how.strict && ends_with_any(path, [".flac"]) && !fycore.playlist.is_remote(path) {
+        if move unwrap_dts(path) is .Some(t) {
+            how.plain = true
+            let d = open_as(t.path, part, 0, move how)
+            t.remove()
+            return move d
+        }
+    }
     let d = move how
     if d.strict { d.wrong = Ffmpeg.zeroed(8) }
     if fycore.playlist.is_remote(path) {
@@ -181,7 +194,17 @@ priv fn open_whole_disc(path: str, part: Part, move how: Decoder) -> Option<Deco
 priv fn open_stream(mut d: Decoder, path: str) -> bool needs { Ffmpeg, std.Unsafe } {
     let opened = provide { std.mem.Arena } {
         // `file:` keeps a name such as `a:b.mp3` from being read as a protocol.
-        try { Ffmpeg.open_input(mut d.format, std.ffi.CStr.from_str(if d.source_of_bytes == 0 { "file:$path" } else { path.clone() })?, 0, 0) } catch { std.Malformed { .. } => -1 }
+        try {
+            let name = std.ffi.CStr.from_str(if d.source_of_bytes == 0 { "file:$path" } else { path.clone() })?
+            if d.source_of_bytes == 0 && is_raw(path) {
+                let options: u64 = 0
+                let _ = Ffmpeg.set_entry(mut options, c"sample_rate", c"44100", 0)
+                let _ = Ffmpeg.set_entry(mut options, c"ch_layout", c"stereo", 0)
+                let done = Ffmpeg.open_raw(mut d.format, name, Ffmpeg.find_input(c"s16le"), mut options)
+                Ffmpeg.free_entries(mut options)
+                done
+            } else { Ffmpeg.open_input(mut d.format, name, 0, 0) }
+        } catch { std.Malformed { .. } => -1 }
     }
     if opened < 0 || Ffmpeg.find_stream_info(d.format, 0) < 0 { return false }
 

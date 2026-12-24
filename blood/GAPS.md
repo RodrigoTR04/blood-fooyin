@@ -9,24 +9,6 @@ lists that were used for that.
 
 ## 1. Anything that loses or hides music or data
 
-### 2. Files that are not recognised at all
-- C++: Also scans raw CD images (.bin, 16-bit 44.1 kHz stereo) and libsndfile types .snd .sph .voc .w64 .wavex .wve (src/plugins/rawaudio/rawaudioinput.cpp, src/plugins/sndfile/sndfileinput.cpp).
-- Port: Not in the extension list (blood/library/scan.blood:190-192). TAK is listed but may show without tags (NEW0013, unsure).
-- Build: Add the extensions, check FFmpeg opens each, add a raw-PCM input for .bin with a .cue. Settle NEW0013 first.
-- Depends on: Nothing.
-
-### 3. Chaptered files are one track
-- C++: M4B audiobooks and chaptered Matroska/Ogg become one track per chapter with title, number and times (src/core/engine/input/ffmpeg/ffmpeginput.cpp:2026, :2122).
-- Port: One track per file.
-- Build: Read chapters in the FFmpeg reader, make virtual tracks (the port already has them for CUE sheets and module subsongs), and play the window.
-- Depends on: The subsong handling in playlist files (see "M3U loses the subsong").
-
-### 4. DTS inside 16-bit stereo plays as noise
-- C++: Detects a DTS stream in WAV/FLAC and decodes it (src/core/engine/input/carrierdecoder.cpp:47, wrapped at audioloader.cpp:550).
-- Port: No detection.
-- Build: Probe the first frames for the DTS sync words and route through FFmpeg's dca decoder.
-- Depends on: Nothing.
-
 ### 5. "Clear the history" deletes more than in C++
 - C++: Clears only PlaybackSources and the listening-time summary; PlayHistory, including imported devices, stays (src/core/database/playbackhistorydatabase.cpp:347).
 - Port: Deletes PlayHistory (blood/library/scan.blood:911). Play counts and ratings stay.
@@ -71,9 +53,9 @@ lists that were used for that.
 
 ### 12. Tag reading and writing that differs: text, ratings, counts
 - C++: APE tag schemes for MP3 (ID3v2+ID3v1 default, ID3v2, APE+ID3v1, APE); ID3v2.3 values split on ";" by a switch (default on); a preferred fallback encoding (auto or Windows-1251); choosable tag names for text ratings and counts (FMPS_RATING/RATING, FMPS_PLAYCOUNT/PLAYCOUNT by default); a POPM owner kept on rewrite; Opus header modes track, album (default), leave null (src/core/engine/input/taglibparser.cpp, ratingtagpolicy.cpp, tagpolicy.cpp).
-- Port: ID3 only for MP3, always splits, UTF-8/UTF-16/Windows-1252 only, fixed tag names, no POPM owner, POPM written in addition to text rather than instead (blood/app/tagging.blood:103-120, blood/audio/id3.blood:9-22). MP4 "rate" may not be read (NEW0014, unsure).
-- Build: The owner field and keeping the existing owner; the fallback-encoding choice; tag-name choices; APE schemes; ratings in the MP4 rate atom if the experiment confirms it. Timed ID3 titles in streams.
-- Depends on: Settle NEW0014.
+- Port: ID3 only for MP3, always splits, UTF-8/UTF-16/Windows-1252 only, fixed tag names, no POPM owner, POPM written in addition to text rather than instead (blood/app/tagging.blood:103-120, blood/audio/id3.blood:9-22). 
+- Build: The owner field and keeping the existing owner; the fallback-encoding choice; tag-name choices; APE schemes. Timed ID3 titles in streams.
+- Depends on: Nothing.
 
 ## 2. Noticed at once
 

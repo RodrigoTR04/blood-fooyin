@@ -51,7 +51,7 @@ priv fn all_files(folder: str) -> Option<Vec<str>> needs { std.sys.Fs } {
 }
 
 /// What would be done with the files, without doing it. `known` has the library's tracks by their files.
-pub fn plan(o: Organising, known: Map<str, fycore.Track>, roots: Vec<str>) -> Vec<Step> needs { std.sys.Clock, std.sys.Fs, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+pub fn plan(o: Organising, known: Map<str, fycore.Track>, roots: Vec<str>) -> Vec<Step> needs { std.sys.Clock, std.sys.Fs, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let out: Vec<Step> = []
     let done: Set<str> = Set.new()
     let folders: Set<str> = Set.new()
@@ -124,7 +124,7 @@ fn leads_out(inner: str) -> bool {
 }
 
 /// What would be taken out of archives.
-priv fn plan_extracting(o: Organising, known: Map<str, fycore.Track>, mut out: Vec<Step>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn plan_extracting(o: Organising, known: Map<str, fycore.Track>, mut out: Vec<Step>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let done: Set<str> = Set.new()
     let taken: Set<str> = Set.new()
     for t in o.tracks {
@@ -163,7 +163,7 @@ priv fn plan_extracting(o: Organising, known: Map<str, fycore.Track>, mut out: V
 }
 
 /// Takes files out of the archive at `path`, going through it once. Gives the steps that didn't work.
-priv fn extract(path: str, steps: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<Step> needs { std.sys.Fs, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn extract(path: str, steps: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<Step> needs { std.sys.Fs, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let failed: Vec<Step> = []
     let wanted: Map<str, Step> = Map.new()
     for s in steps { wanted.insert(s.from.clone(), s.clone()) }
@@ -184,7 +184,7 @@ priv fn extract(path: str, steps: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec
 }
 
 /// Takes what was planned out of archives. Those go in the trash if that's wanted and nothing is missing.
-priv fn extract_all(o: Organising, steps: Vec<Step>, mut done: Vec<Step>, mut failed: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn extract_all(o: Organising, steps: Vec<Step>, mut done: Vec<Step>, mut failed: Vec<Step>, jobs: std.sync.Channel<Job>) -> Vec<str> needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let archives: Map<str, Vec<Step>> = Map.new()
     let order: Vec<str> = []
     let spoiled: Set<str> = Set.new()
@@ -280,7 +280,7 @@ pub struct Organised {
 /// Does what was planned, and has the library follow.
 priv fn organise(
     mut store: Store, mut x: Index, o: Organising, steps: Vec<Step>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let roots = store.folders()?
     let failed: Vec<Step> = []
     let done: Vec<Step> = []
@@ -312,7 +312,7 @@ priv fn organise(
 /// Has the library know files that were moved by where they are now, and any new ones.
 priv fn follow_moves(
     mut store: Store, mut x: Index, moved: Vec<Step>, fresh: Vec<str>, roots: Vec<str>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>,
-) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let here: Vec<str> = []
     for path in fresh {
         if !is_music(path) && !is_sheet(path) && !fycore.archive.is_archive(path) { continue }
@@ -390,7 +390,7 @@ priv fn trash_file(path: str, data: str) -> str needs { std.sys.Clock, std.sys.F
 
 /// Puts files in the trash, or deletes them if it's `forever`, and takes them out of the library. `data` is the folder with
 /// the user's data.
-priv fn throw_away(mut store: Store, mut x: Index, paths: Vec<str>, data: str, forever: bool, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+priv fn throw_away(mut store: Store, mut x: Index, paths: Vec<str>, data: str, forever: bool, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let failed: Vec<Step> = []
     let gone: Vec<str> = []
     let once: Set<str> = Set.new()

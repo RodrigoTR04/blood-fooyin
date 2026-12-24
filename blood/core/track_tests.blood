@@ -29,3 +29,15 @@ test "ratings are read as it's wanted" {
     let own = RatingRead { tag: "MY STARS", scale: 100, popm: false, steps: .Even }
     assert read_rating_read(own.text()).text() == own.text() && read_rating_read("").text() == RatingRead {}.text() && read_rating_read(own.text()).tag == "MY STARS"
 }
+
+test "the number in MP4 files is a rating too" {
+    let t = Track { path: "/a.m4a" }
+    let out: Vec<f64> = []
+    for n in ["19", "20", "79", "80", "99", "100"] {
+        t.set_tag("RATE", [n.clone()])
+        out.push(rating_in_tags(t, RatingRead {}))
+    }
+    assert out == [0.0, 0.2, 0.6, 0.8, 0.8, 1.0]
+    t.set_tag("FMPS_RATING", ["0.5"])
+    assert rating_in_tags(t, RatingRead {}) == 0.5
+}

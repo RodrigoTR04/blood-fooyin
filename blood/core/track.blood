@@ -182,6 +182,12 @@ priv fn text_rating(t: Track, name: str, scale: u64, any: bool) -> f64 {
     if r <= 5.0 { r / 5.0 } else if r <= 10.0 { r / 10.0 } else { r / 100.0 }
 }
 
+/// The rating by the number that some programs put in MP4 files, in whole stars.
+priv fn mp4_rating(t: Track) -> f64 {
+    let rate = t.extra_tag("RATE")
+    if rate.is_empty() { 0.0 } else { [0.0f64, 0.2, 0.4, 0.6, 0.8, 1.0][std.num.min(leading_number(rate[0]), 100) / 20] }
+}
+
 /// The rating a file's tags give it, from 0 to 1, or 0 if there isn't one.
 pub fn rating_in_tags(t: Track, how: RatingRead) -> f64 {
     let tag = fycore.text.upper(fycore.text.trimmed(how.tag))
@@ -192,9 +198,8 @@ pub fn rating_in_tags(t: Track, how: RatingRead) -> f64 {
         let shared = t.extra_tag(SHARED_RATING)
         if !shared.is_empty() { return shared_rating(leading_number(shared[0])) }
     }
-    if !how.popm { return 0.0 }
-    let popm = t.extra_tag("POPM")
-    if popm.is_empty() { 0.0 } else { popm_rating(std.num.min(leading_number(popm_part(popm[0], 1)), 255).to_u8(), how.steps) }
+    let popm = if how.popm { t.extra_tag("POPM") } else { [] }
+    if popm.is_empty() { mp4_rating(t) } else { popm_rating(std.num.min(leading_number(popm_part(popm[0], 1)), 255).to_u8(), how.steps) }
 }
 
 /// How often it's been played by what its file says, or 0.

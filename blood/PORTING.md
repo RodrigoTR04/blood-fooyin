@@ -250,6 +250,8 @@ interface" below for why.
 - The desktop is told that the window can't be raised, since Blood's `ui` package can't do that on Linux.
 - A second player, such as the C++ version, gets a name of its own from the desktop. In the C++ version it gets none.
 - What's left out applies to the whole library, not to one folder of it.
+- Chapters need FFmpeg 7 or newer, and titles of Matroska files FFmpeg 8. The tags of a chapter can't be changed.
+- DTS in FLAC files is written to a temporary file while it plays. The C++ version decodes it as it goes.
 - Music in a library folder twice, once through a link, is known by where it really is. The C++ version takes the first by name.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing
   changes to the files themselves is a second setting.

@@ -62,7 +62,7 @@ priv fn add_from_files(mut out: Vec<TrackLyrics>, t: fycore.Track, places: Lyric
 }
 
 /// The lyrics in files next to a track and in its tags, in the order that's wanted.
-pub fn lyrics_nearby(t: fycore.Track, places: LyricsPlaces) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+pub fn lyrics_nearby(t: fycore.Track, places: LyricsPlaces) -> Vec<TrackLyrics> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let out: Vec<TrackLyrics> = []
     if !places.tags_first { add_from_files(mut out, t, places) }
     let before = out.len()
@@ -101,7 +101,7 @@ pub struct LyricsFound {
 }
 
 /// Finds the lyrics for each of `requests` until that closes. When there are several, only the last one matters.
-pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Channel<LyricsFound>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     while (try requests.recv()).ok() is .Some(first) {
         let waiting: Vec<LyricsRequest> = [first]
         let _ = requests.drain(mut waiting)

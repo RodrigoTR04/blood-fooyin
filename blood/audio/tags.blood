@@ -188,12 +188,15 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
 
 /// Reads a file's tags. A file TagLib can't read gives a track with only its path.
 pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
+    if is_tak(path) { return read_tak(path) }
     let file = provide { std.mem.Arena } {
         try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
     }
     if file == 0 { return fycore.Track { path: path.clone() } }
     let track = if TagLib.is_valid(file) != 0 { read_open(file, path) } else { fycore.Track { path: path.clone() } }
     TagLib.free(file)
+    let rate = read_mp4_rate(path)
+    if !rate.is_empty() { track.set_tag("RATE", [rate]) }
     let popm = read_popm(path)
     if popm.value > 0 || popm.plays > 0 { track.extra.push(fycore.Tag { name: "POPM", values: ["${popm.owner}|${popm.value}|${popm.plays}"] }) }
     track
