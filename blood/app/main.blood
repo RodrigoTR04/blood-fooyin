@@ -610,6 +610,20 @@ priv fn do_theme_wish(mut p: Player, home: str) needs { std.sys.Fs } {
     }
 }
 
+/// Reads or writes a file with the equaliser's bands. Says whether there are other ones now.
+priv fn do_bands_wish(mut p: Player) -> bool needs { std.sys.Fs } {
+    let .Some(wish) = std.mem.take(mut p.bands_wish) else { return false }
+    if wish.1 {
+        // The desktop has asked already if there's one.
+        p.message = if (try std.sys.Fs.write(wish.0, std.bytes.of_str(p.equaliser.bands_text()))).is_ok() { p.look.fill("Saved the equaliser in %1", [wish.0.clone()]) } else { p.look.fill("%1 can't be written", [wish.0.clone()]) }
+        return false
+    }
+    let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(wish.0))).ok() is .Some(st) { st.len } else { 0 }
+    let text = if size > 65_536 { "" } else { (try std.sys.Fs.read_text(wish.0)).ok() ?? "" }
+    p.message = p.take_bands(text)
+    true
+}
+
 /// Reads or writes a layout file, if that's wanted.
 priv fn do_layout_wish(mut p: Player, home: str) needs { std.sys.Fs, std.sys.Clock } {
     let .Some(wish) = move std.mem.take(mut p.free.wish) else { return }
@@ -834,6 +848,7 @@ priv fn show(
             r.invalidate(.Main)
         }
         do_theme_wish(mut p, home)
+        if do_bands_wish(mut p) { send_commands([fyaudio.Command.SetEqualiser { curve: p.equaliser.curve() }], commands, st) }
         if do_language_wish(mut p) { r.invalidate(.Main) }
         do_layout_wish(mut p, home)
         if move std.mem.take(mut p.free.wants_size) is .Some(s) { resize_window(mut r, s.0, s.1) }

@@ -210,6 +210,10 @@
         <source>Themes</source>
         <translation>Motywy</translation>
     </message>
+    <message>
+        <source>Equaliser</source>
+        <translation>Korektor</translation>
+    </message>
 </context>
 <context>
     <name>columns</name>

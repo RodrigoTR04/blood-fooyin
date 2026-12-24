@@ -15,6 +15,8 @@ pub struct LeftOut {
     pub paths: Vec<str> = []
     /// Endings, such as `.wma`.
     pub types: Vec<str> = []
+    /// The only endings that aren't left out, if there are any.
+    pub only: Vec<str> = []
 }
 
 /// Whether `path` is `folder` or in it.
@@ -24,8 +26,13 @@ pub fn is_in(path: str, folder: str) -> bool {
 
 pub fn LeftOut.has(l: LeftOut, path: str) -> bool {
     for p in l.paths { if is_in(path, p) { return true } }
-    if l.types.is_empty() { return false }
+    if l.types.is_empty() && l.only.is_empty() { return false }
     let lower = std.text.lower(path)
+    if !l.only.is_empty() && is_music(path) {
+        let some = false
+        for t in l.only { if lower.ends_with(t) { some = true } }
+        if !some { return true }
+    }
     for t in l.types { if lower.ends_with(t) { return true } }
     false
 }
@@ -64,7 +71,7 @@ priv fn create_folders(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bs
 
 priv fn read_left_out(mut s: Store) -> LeftOut needs { std.sys.Fs } fails { bsqlite.Error } {
     let rows = s.db.query("SELECT Path FROM LibraryExclusions ORDER BY Path")?
-    LeftOut { paths: [text_at(rows, i, 0) for i in 0..rows.len()], types: read_types(s.setting("LeftOutTypes")?) }
+    LeftOut { paths: [text_at(rows, i, 0) for i in 0..rows.len()], types: read_types(s.setting("LeftOutTypes")?), only: read_types(s.setting("OnlyTypes")?) }
 }
 
 /// Tells the window about the folders.
@@ -78,7 +85,7 @@ priv fn send_folders(mut s: Store, x: Index, found: std.sync.Channel<Found>) nee
         for file in x.files.keys_view() { if is_in(fycore.key_path(file), path) { tracks += 1 } }
         folders.push(Folder { path: path.clone(), name: names.lookup(path) ?? own_name(path), tracks, present: is_there(path) })
     }
-    let _ = found.send(.Folders { folders, left_out: x.left_out.paths.clone(), types: std.text.join([t[1..].clone() for t in x.left_out.types], "; ") })
+    let _ = found.send(.Folders { folders, left_out: x.left_out.paths.clone(), types: std.text.join([t[1..].clone() for t in x.left_out.types], "; "), only: std.text.join([t[1..].clone() for t in x.left_out.only], "; "), at_start: s.setting("LooksAtStart")? != "off" })
 }
 
 priv fn rename_folder(mut s: Store, path: str, name: str) needs { std.sys.Fs } fails { bsqlite.Error } {

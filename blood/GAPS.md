@@ -189,8 +189,8 @@ lists that were used for that.
 
 ### 45. Internet radio: stations and lists
 - C++: Add and edit own stations with validation, details view, copy address, homepage and directory page, sortable and hideable columns including language, votes, clicks, icon grid with captions, filter bar with country, language, tag, codec and bit-rate lists, hide broken, click and middle-click actions, reorder saved stations, import options (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
-- Port: Search typed as name, tag:, country:, language:, codec:; add by address; save, remove, popular, top voted (blood/app/radio.blood:296-325). Listening is always reported to the directory, where C++ has a switch (default on).
-- Build: The station dialog and details; copy and open links; the click-report switch; filter lists; rename of kept searches.
+- Port: Search typed as name, tag:, country:, language:, codec:; add by address; save, remove, popular, top voted (blood/app/radio.blood:296-325).
+- Build: The station dialog and details; copy and open links; filter lists; rename of kept searches.
 - Depends on: Nothing.
 
 ### 46. Fonts, appearance and adaptive colours of themes
@@ -304,9 +304,9 @@ lists that were used for that.
 - Depends on: Per-part settings.
 
 ### 64. Library folders and scanning options
-- C++: Refresh at startup (off), watch folders (off) and files separately, restrict to listed types, a separate exclude list for opened files, scan counts, exclude from a selection, exclusions per library, reread only changed, choosable scan statuses (src/gui/settings/library/librarygeneralpage.cpp).
-- Port: Watching on by default, excluded types and paths, rescan and tidy (blood/app/folders.blood:189-262).
-- Build: Startup-refresh and restrict-to settings, default of watching, scan summary.
+- C++: Changes to files watched apart from folders, how many files a scan found, exclusions for one library, reading only what changed (src/gui/settings/library/librarygeneralpage.cpp).
+- Port: Watching, looking at the start, and types to take in or leave out, for all folders together (blood/app/folders.blood).
+- Build: What a scan came to, exclusions for each folder.
 - Depends on: Nothing.
 
 ### 65. Audio output and decoding settings
@@ -316,15 +316,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 66. DSP chains
-- C++: Any DSP any number of times, separate per-track and master chains, named chain presets, a DSP list selector, effect panels as layout parts, ReplayGain processing remembered; rate filtering with a typed list and any target rate; skip silence with duration and threshold; SoundTouch ranges 0.25-4x and 24 semitones (src/core/engine/dsp/dspchainstore.cpp:123).
-- Port: Six effects, once each, orderable, sound presets; 0.5-2x, 12 semitones, five fixed rates (blood/app/equaliser.blood:495-553).
-- Build: Wider ranges, any target rate and typed rate list, skip-silence options (cheap); chains only if wanted.
-- Depends on: Nothing.
-
-### 67. Equaliser presets
-- C++: Import and export .feq files, auto level, restore built-ins (src/plugins/equaliser/equalisersettingswidget.cpp).
-- Port: Built-in and own presets (blood/audio/equaliser.blood:270-277).
-- Build: The .feq import/export and auto level.
+- C++: Any DSP any number of times, separate per-track and master chains, a DSP list selector, effect panels as layout parts, silence skipping with its length and level, conversion of some rates only by a typed list (src/core/engine/dsp/dspchainstore.cpp:123).
+- Port: Six effects, once each, orderable, with sound presets; the same ranges for speed and pitch (blood/app/equaliser.blood).
+- Build: Length and level for skipping silence; chains only if wanted.
 - Depends on: Nothing.
 
 ### 68. Network: proxy and streams

@@ -239,6 +239,10 @@
         <translation>テーマ</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>イコライザー</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>選択…</translation>
     </message>

@@ -223,6 +223,10 @@
         <translation>Themen</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>Equalizer</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Wähle…</translation>
     </message>

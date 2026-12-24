@@ -235,6 +235,10 @@
         <translation>Teman</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>Equalizer</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Välj…</translation>
     </message>

@@ -239,6 +239,10 @@
         <translation>Motivy</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>Ekvalizér</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Vybrat…</translation>
     </message>

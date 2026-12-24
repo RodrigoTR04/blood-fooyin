@@ -210,6 +210,10 @@
         <source>Themes</source>
         <translation>Themes</translation>
     </message>
+    <message>
+        <source>Equaliser</source>
+        <translation>Equalizer</translation>
+    </message>
 </context>
 <context>
     <name>columns</name>

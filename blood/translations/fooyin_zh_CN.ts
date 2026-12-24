@@ -235,6 +235,10 @@
         <translation>主题</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>均衡器</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>选择…</translation>
     </message>

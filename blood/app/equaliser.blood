@@ -19,7 +19,12 @@ pub enum EqualiserMsg {
     /// From 0 to 1, for half to twice as fast.
     Speed(f32)
     ToggleKeepPitch
-    /// From 0 to 1, for an octave lower to one higher.
+    /// Has no band be louder than it was, by making all of them quieter.
+    AutoLevel
+    /// Reads or writes the bands in a file of the C++ version.
+    OpenFile
+    SaveFile
+    /// From 0 to 1, for two octaves lower to two higher.
     Pitch(f32)
     /// Which of `FIXED_RATES`.
     Rate(u64)
@@ -217,7 +222,7 @@ pub struct Device {
 priv const PRECISIONS: [(str, u64); 6] = [("Very high", 28), ("High", 20), ("Medium", 18), ("Low", 16), ("Quick", 15), ("FFmpeg's own", 0)]
 /// How much sound can be kept ready, in milliseconds.
 priv const READIES: [u64; 7] = [50, 100, 150, 300, 500, 1000, 2000]
-priv const FIXED_RATES: [u64; 5] = [0, 44100, 48000, 96000, 192000]
+priv const FIXED_RATES: [u64; 9] = [0, 44100, 48000, 96000, 192000, 88200, 176400, 32000, 22050]
 
 /// Words between spaces. What came later is at the end, so that settings from before are still understood.
 pub fn SoundSettings.text(s: SoundSettings) -> str {
@@ -226,7 +231,7 @@ pub fn SoundSettings.text(s: SoundSettings) -> str {
     let phase = ""
     for x in PHASES { if x.1 == e.soxr.phase { phase = x.0.clone() } }
     let fades = std.text.join([fade_text(fade_of(e, f.1)) for f in FADES], " ")
-    let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 24.5).to_u64()} ${e.precision} ${e.kept} ${e.ready_ms}"
+    let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 48.5).to_u64()}w ${e.precision} ${e.kept} ${e.ready_ms}"
     "$old $fades ${order_text(e)} ${e.soxr.band},$phase,${if e.soxr.images { "images" } else { "" }} ${bits_name(s.bits)}"
 }
 
@@ -257,12 +262,13 @@ pub fn read_sound(text: str) -> SoundSettings {
         s.effects.seek = fyaudio.Fade { in_ms: seek, out_ms: seek, curve }
     }
     if a.len() > 8 {
-        s.effects.speed = std.num.clamp(fycore.leading_number(a[7]), 50, 200).to_f64() / 100.0
+        s.effects.speed = std.num.clamp(fycore.leading_number(a[7]), 25, 400).to_f64() / 100.0
         s.effects.keep_pitch = !a[7].ends_with("p")
         let rate = fycore.leading_number(a[8])
         for r in FIXED_RATES { if r == rate { s.effects.fixed_rate = rate } }
     }
-    if a.len() > 9 { s.effects.pitch = std.num.min(fycore.leading_number(a[9]), 48).to_f64() / 2.0 - 12.0 }
+    // It only went an octave either way before.
+    if a.len() > 9 { s.effects.pitch = if a[9].ends_with("w") { std.num.min(fycore.leading_number(a[9]), 96).to_f64() / 2.0 - 24.0 } else { std.num.min(fycore.leading_number(a[9]), 48).to_f64() / 2.0 - 12.0 } }
     if a.len() > 11 {
         let bits = fycore.leading_number(a[10])
         for x in PRECISIONS { if x.1 == bits { s.effects.precision = bits } }
@@ -330,6 +336,26 @@ pub fn read_equaliser(text: str) -> EqualiserSettings {
     EqualiserSettings { on: parts[0] == "on", preamp: numbers[0], bands: [numbers[i] for i in 1..numbers.len()] }
 }
 
+/// What a file of the C++ version has, which is a whole number of decibels for each band on a line of its own, and back.
+pub fn read_bands(text: str) -> Option<Vec<f64>> {
+    let out: Vec<f64> = []
+    for one in text.split("\n") {
+        let clean = fycore.text.trimmed(one)
+        if clean.is_empty() || out.len() == fyaudio.BANDS { continue }
+        out.push(std.num.clamp((fycore.number.to_int(clean)?).to_f64(), -20.0, 20.0))
+    }
+    if out.len() == fyaudio.BANDS { .Some(out) } else { .None }
+}
+
+pub fn EqualiserSettings.bands_text(s: EqualiserSettings) -> str { std.text.join(["${std.f64.round(s.band(i)).to_i64()}\n" for i in 0..fyaudio.BANDS], "") }
+
+/// Uses the bands from a file. Gives what to tell the user.
+pub fn Player.take_bands(mut p: Player, text: str) -> str {
+    let .Some(bands) = read_bands(text) else { return p.look.say("That isn't an equaliser file") }
+    p.equaliser = EqualiserSettings { on: true, preamp: p.equaliser.preamp, bands }
+    p.look.say("Using the equaliser from that file")
+}
+
 pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fyaudio.Command>) {
     let before = p.equaliser.curve()
     let effects = p.sound.effects
@@ -380,9 +406,17 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         }
         .Order { at, later } => p.sound.effects.move_effect(at, later)
         // In steps of 5 hundredths.
-        .Speed(x) => { p.sound.effects.speed = std.f64.round((0.5 + std.num.clamp(x, 0.0, 1.0).to_f64() * 1.5) * 20.0) / 20.0 }
+        // From a quarter to four times, with the usual in the middle.
+        .Speed(x) => { p.sound.effects.speed = std.f64.round(0.25 * std.f64.pow(16.0, std.num.clamp(x, 0.0, 1.0).to_f64()) * 20.0) / 20.0 }
         // In half semitones.
-        .Pitch(x) => { p.sound.effects.pitch = std.f64.round((std.num.clamp(x, 0.0, 1.0).to_f64() * 24.0 - 12.0) * 2.0) / 2.0 }
+        .Pitch(x) => { p.sound.effects.pitch = std.f64.round((std.num.clamp(x, 0.0, 1.0).to_f64() * 48.0 - 24.0) * 2.0) / 2.0 }
+        .AutoLevel => {
+            let most: f64 = 0.0
+            for b in p.equaliser.bands { most = std.num.max(most, b) }
+            if most > 0.0 { p.equaliser.bands = [std.num.max(p.equaliser.band(i) - most, -20.0) for i in 0..fyaudio.BANDS] }
+        }
+        .OpenFile => p.choose(.Bands)
+        .SaveFile => p.choose(.SaveBands)
         .ToggleKeepPitch => { p.sound.effects.keep_pitch = !p.sound.effects.keep_pitch }
         .Ready(n) => { p.sound.effects.ready_ms = READIES[std.num.min(n, READIES.len() - 1)] }
         .Rate(n) => { p.sound.effects.fixed_rate = FIXED_RATES[std.num.min(n, FIXED_RATES.len() - 1)] }
@@ -513,13 +547,13 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     v.row("speed", line) { mut v =>
         v.text_box("label", p.look.say("Speed"), .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
-        slider(mut v, p.look, "slider", p.look.say("Speed"), ((e.speed - 0.5) / 1.5).to_f32(), spec) { x => Msg.Equaliser(.Speed(x)) }
+        slider(mut v, p.look, "slider", p.look.say("Speed"), (std.f64.log2(e.speed * 4.0) / 4.0).to_f32(), spec) { x => Msg.Equaliser(.Speed(x)) }
         v.text_box("times", "${std.text.fmt_f64_fixed(e.speed, 2)} ×", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
         if e.speed != 1.0 { sound_switch(mut v, p.look, "pitch", p.look.say("Keep the pitch"), e.keep_pitch, .ToggleKeepPitch) }
     }
     v.row("pitch", line) { mut v =>
         v.text_box("label", p.look.say("Pitch"), .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
-        slider(mut v, p.look, "slider", p.look.say("Pitch"), ((e.pitch + 12.0) / 24.0).to_f32(), spec) { x => Msg.Equaliser(.Pitch(x)) }
+        slider(mut v, p.look, "slider", p.look.say("Pitch"), ((e.pitch + 24.0) / 48.0).to_f32(), spec) { x => Msg.Equaliser(.Pitch(x)) }
         v.text_box("steps", if e.pitch == 0.0 { p.look.say("as it is") } else { p.look.fill("%1%2 semitones", ["${if e.pitch > 0.0 { "+" } else { "" }}", "${std.text.fmt_f64_fixed(e.pitch, 1)}"]) }, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted)
     }
     v.row("rate", line) { mut v =>
@@ -655,6 +689,9 @@ pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fiel
         let kind: ui.kit.ButtonKind = if p.equaliser.on { .Primary } else { .Secondary }
         button(mut v, p.look, "equaliser-on", if p.equaliser.on { p.look.say("Equaliser: on") } else { p.look.say("Equaliser: off") }, ui.kit.ButtonStyle { kind, size: .Sm }, .Equaliser(.Toggle))
         v.space()
+        button(mut v, p.look, "equaliser-level", p.look.say("Nothing louder than before"), small, .Equaliser(.AutoLevel))
+        button(mut v, p.look, "equaliser-open", p.look.say("Open"), small, .Equaliser(.OpenFile))
+        button(mut v, p.look, "equaliser-save", p.look.say("Save as"), small, .Equaliser(.SaveFile))
         button(mut v, p.look, "equaliser-reset", p.look.say("Set all to zero"), small, .Equaliser(.Reset))
         button(mut v, p.look, "equaliser-close", p.look.say("Close"), small, .Equaliser(.Close))
     }

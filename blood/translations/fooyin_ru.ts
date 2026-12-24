@@ -239,6 +239,10 @@
         <translation>Темы</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>Эквалайзер</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Выбрать…</translation>
     </message>

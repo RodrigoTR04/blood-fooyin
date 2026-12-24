@@ -435,6 +435,12 @@ pub struct Player {
     priv ran_out: bool = false
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    /// A file with bands to read, or to write if it's true.
+    pub bands_wish: Option<(str, bool)> = .None
+    /// The only types of files that go in the library, as they were last said, and whether its folders are looked through at
+    /// the start.
+    pub only_types: str = ""
+    pub looks_at_start: bool = true
     pub paint: PaintPage = PaintPage {}
     pub drag: Drag = Drag {}
     /// Where each list was when another one was opened.
@@ -875,7 +881,7 @@ priv fn begin(mut p: Player, move play: Play) {
     }
     if is_remote(play.track) {
         let id = play.track.extra_tag(fyonline.STATION_ID)
-        if !id.is_empty() { p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, listening: id[0].clone() }) }
+        if !id.is_empty() && p.radio.counts { p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, listening: id[0].clone() }) }
     }
     p.tracker = fycore.history.Tracker.start(play.track.duration_ms, p.habits.enough())
     p.playing = .Some(move play)
@@ -1359,7 +1365,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             .Planned { steps } => p.planned(steps)
             .Organised { result } => p.organised(result)
             .Stations { stations } => p.stations_loaded(stations)
-            .Folders { folders, left_out, types } => {
+            .Folders { folders, left_out, types, only, at_start } => {
+                if p.page.only == p.only_types { p.page.only = only.clone() }
+                p.only_types = only.clone()
+                p.looks_at_start = at_start
                 p.folders = folders.clone()
                 p.left_out = left_out.clone()
                 // What's being typed isn't replaced.

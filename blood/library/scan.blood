@@ -42,8 +42,9 @@ pub enum Job {
     /// Leaves files and folders out of the library, and takes one back in.
     LeaveOut { paths: Vec<str> }
     TakeBack { path: str }
-    /// Leaves out every file of some types, such as `wma; ogg`, and no others.
-    LeaveOutTypes { types: str }
+    /// Leaves out every file of some types, such as `wma; ogg`, and no others. If there are any in `only`, everything else is
+    /// left out too.
+    LeaveOutTypes { types: str, only: str = "" }
     /// How CUE sheets are used from now on.
     UseSheets { rules: fycore.cue.Rules }
     /// The same for playlist files.
@@ -164,7 +165,7 @@ pub enum Found {
     /// What was last `Set`. Each is empty if it never was.
     Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules, songs: fycore.songs.SongStyle, rating_read: fycore.RatingRead, lists: ListRules, sharing: fycore.regroup.Rules }
     /// The library's folders, and what's left out of them.
-    Folders { folders: Vec<Folder>, left_out: Vec<str>, types: str }
+    Folders { folders: Vec<Folder>, left_out: Vec<str>, types: str, only: str = "", at_start: bool = true }
     /// The playlists and queue from last time.
     Playlists { playlists: Vec<LoadedPlaylist>, queue: Vec<fycore.Track> }
     /// A playlist file that was opened. `name` is empty for a single music file.
@@ -775,7 +776,11 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     defer w.turn_off()
     if store.setting("Watching")? != "off" { w.turn_on() }
     try {
-        scan_all(mut store, mut x, mut w, jobs, found)?
+        // Files that were read before this version have to be read again either way.
+        if store.setting("LooksAtStart")? != "off" || store.setting("TagsRead")? != TAGS_READ { scan_all(mut store, mut x, mut w, jobs, found)? } else {
+            if w.is_on() { for folder in store.folders()? { watch_tree(mut w, folder, x.left_out) } }
+            let _ = found.send(.Finished { folders: store.folders()?.len() })
+        }
         check_listed(mut store, mut x, jobs, found)?
         if !is_stopped(x, jobs) { store.set_setting("TagsRead", TAGS_READ)? }
     } catch {
@@ -894,8 +899,9 @@ priv fn do_job(
             if fycore.archive.is_inside(path) { doubt_archives(mut x, path) }
             scan_all(mut store, mut x, mut w, jobs, found)?
         }
-        .LeaveOutTypes { types } => {
+        .LeaveOutTypes { types, only } => {
             store.set_setting("LeftOutTypes", types)?
+            store.set_setting("OnlyTypes", only)?
             x.left_out = read_left_out(mut store)?
             drop_left_out(mut store, mut x, found)?
             // Types that aren't in the list any more come back.

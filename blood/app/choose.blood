@@ -27,6 +27,8 @@ pub enum ChooseFor {
     SaveLayout
     Settings
     SaveSettings
+    Bands
+    SaveBands
     Messages
     TextFile
 }
@@ -68,6 +70,8 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
         .SaveTheme => { c.choice = .Save; c.title = p.look.say("Save the theme"); c.name = "theme.fyt" }
         .Layout => { c.title = p.look.say("Open a layout"); c.kinds = [(p.look.say("Layouts"), [".fyl"])] }
         .SaveLayout => { c.choice = .Save; c.title = p.look.say("Save the layout"); c.name = "layout.fyl" }
+        .Bands => { c.title = p.look.say("Open an equaliser file"); c.kinds = [(p.look.say("Equaliser"), [".feq"])] }
+        .SaveBands => { c.choice = .Save; c.title = p.look.say("Save the equaliser"); c.name = "preset.feq" }
         .Settings => { c.title = p.look.say("Open settings") }
         .SaveSettings => { c.choice = .Save; c.title = p.look.say("Save the settings"); c.name = "fooyin-settings" }
         .Messages => { c.choice = .Save; c.title = p.look.say("Save the messages"); c.name = "fooyin-messages.txt" }
@@ -142,6 +146,8 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
             p.update(.Free(.File(path)), mut out, mut jobs)
             .Free(.SaveFile)
         }
+        .Bands => { p.bands_wish = .Some((path, false)); return }
+        .SaveBands => { p.bands_wish = .Some((if std.text.lower(path).ends_with(".feq") { path } else { "$path.feq" }, true)); return }
         .Settings => {
             p.update(.SettingsFile(.Path(path)), mut out, mut jobs)
             .SettingsFile(.Open)

@@ -235,6 +235,10 @@
         <translation>風格</translation>
     </message>
     <message>
+        <source>Equaliser</source>
+        <translation>等化器</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>選擇…</translation>
     </message>

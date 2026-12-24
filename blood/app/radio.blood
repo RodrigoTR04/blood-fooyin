@@ -24,6 +24,8 @@ pub enum RadioMsg {
     Again(str)
     Guide(GuideMsg)
     TogglePictures
+    /// Whether the directory is told which of its stations are played.
+    ToggleCounts
 }
 
 pub struct RadioRequest {
@@ -60,6 +62,7 @@ pub struct RadioPage {
     pub guide: Guide = Guide {}
     /// Whether stations' pictures are shown, which come from wherever the stations have them.
     pub pictures: bool = true
+    pub counts: bool = true
     pub showing_saved: bool = true
     pub loading: bool = false
     /// What to ask for more of, if there may be more.
@@ -219,6 +222,7 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             if p.radio.searches.contains(text) { p.radio.searches = [s.clone() for s in p.radio.searches if s != text] } else { p.radio.searches.push(text) }
         }
         .Guide(m) => p.update_guide(m, mut out)
+        .ToggleCounts => { p.radio.counts = !p.radio.counts }
         .TogglePictures => { 
             p.radio.pictures = !p.radio.pictures
             p.art_version += 1

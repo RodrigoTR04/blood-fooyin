@@ -7,6 +7,7 @@ pub struct FolderPage {
     pub new_name: str = ""
     pub leave_out: str = ""
     pub types: str = ""
+    pub only: str = ""
     /// The fields of CUE sheets that belong to the album, and those that may.
     pub album_fields: str = ""
     pub shared_fields: str = ""
@@ -38,6 +39,9 @@ pub enum FolderMsg {
     LeaveOutSelected
     TakeBack(str)
     SaveTypes
+    TypeOnly(str)
+    /// Whether the folders are looked through when the player starts.
+    AtStart
     LookAgain
     StopLooking
     ReadAgain
@@ -64,7 +68,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             p.folders_open = true
             p.editor = .None
             p.enlarged = false
-            p.page = FolderPage { types: p.left_types.clone() }
+            p.page = FolderPage { types: p.left_types.clone(), only: p.only_types.clone() }
             show_fields(mut p)
         }
         .Close => { p.folders_open = false }
@@ -111,7 +115,12 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             if !paths.is_empty() { jobs.push(.LeaveOut { paths }) }
         }
         .TakeBack(path) => jobs.push(.TakeBack { path: path.clone() })
-        .SaveTypes => jobs.push(.LeaveOutTypes { types: p.page.types.clone() })
+        .SaveTypes => jobs.push(.LeaveOutTypes { types: p.page.types.clone(), only: p.page.only.clone() })
+        .TypeOnly(text) => { p.page.only = text.clone() }
+        .AtStart => {
+            p.looks_at_start = !p.looks_at_start
+            jobs.push(.Set { name: "LooksAtStart", value: if p.looks_at_start { "on" } else { "off" } })
+        }
         .SheetFirst(side) => {
             if side == p.cue_rules.first { return }
             p.cue_rules.first = side
@@ -246,7 +255,8 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         }
         v.row("types", line) { mut v =>
             v.field("types-field", p.look.say("File types to leave out, such as wma; ogg"), p.page.types, field) { move text => Msg.Folders(.TypeTypes(text)) }
-            button(mut v, p.look, "save-types", p.look.say("Leave out these types"), ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types }, .Folders(.SaveTypes))
+            v.field("only-field", p.look.say("The only types to take in, or all"), p.page.only, field) { move text => Msg.Folders(.TypeOnly(text)) }
+            button(mut v, p.look, "save-types", p.look.say("Use these types"), ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types && p.page.only == p.only_types }, .Folders(.SaveTypes))
         }
         let r = p.cue_rules
         v.text("sheets-title", p.look.say("CUE sheets"), strong)
