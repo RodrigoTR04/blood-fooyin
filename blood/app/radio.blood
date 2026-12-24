@@ -32,6 +32,7 @@ pub enum RadioMsg {
     TogglePictures
     /// Whether the directory is told which of its stations are played.
     ToggleCounts
+    Filters(StationFilterMsg)
 }
 
 pub struct RadioRequest {
@@ -43,8 +44,10 @@ pub struct RadioRequest {
     pub address: str = ""
     /// A station that's being listened to.
     pub listening: str = ""
-    /// Whether it's about which countries there are.
-    pub countries: bool = false
+    /// If it's about which countries, languages, tags or codecs there are, which of those.
+    pub category: str = ""
+    /// Whether those that don't work are wanted too.
+    pub broken: bool = false
 }
 
 pub struct RadioFound {
@@ -55,6 +58,7 @@ pub struct RadioFound {
     pub stations: Option<Vec<fycore.Track>>
     /// These instead, if they were asked for.
     pub countries: Option<Vec<fyonline.Country>> = .None
+    pub category: str = ""
 }
 
 pub struct RadioPage {
@@ -84,6 +88,19 @@ pub struct RadioPage {
     /// What to ask, for whoever has the thread for that.
     pub to_ask: Vec<RadioRequest> = []
     priv unsaved_stations: bool = false
+    /// The filters, their panel, and what they can be as far as that's been asked for.
+    pub want: StationWant = StationWant {}
+    pub panel: FilterPanel = FilterPanel {}
+    pub languages: Vec<fyonline.Country> = []
+    pub tags: Vec<fyonline.Country> = []
+    pub codecs: Vec<fyonline.Country> = []
+    pub asked_for: Set<str> = Set.new()
+    /// Whether stations that don't work are shown too.
+    pub broken: bool = false
+    /// The rows of pictures, and how high each is.
+    pub grid: ui.VList = rows_view(0, 0.0)
+    pub grid_high: f32 = 0.0
+    pub grid_width: f32 = 0.0
 }
 
 priv fn show_stations(mut p: Player, stations: Vec<fycore.Track>) {
@@ -128,13 +145,20 @@ priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
     p.radio.more = false
     p.radio.asked = 0
     p.message = ""
-    p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: .Some(q.clone()) })
+    p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: .Some(q.clone()), broken: p.radio.broken })
 }
 
 /// Takes in what the directory answered, unless something else has been asked since.
 pub fn Player.radio_found(mut p: Player, f: RadioFound) {
     if f.countries is .Some(all) {
-        p.countries_found(all)
+        match f.category.clone() {
+            "language" => { p.radio.languages = all.clone() }
+            "tag" => { p.radio.tags = all.clone() }
+            "codec" => { p.radio.codecs = all.clone() }
+            _ => p.countries_found(all)
+        }
+        // Without an answer it can be asked for again.
+        if all.is_empty() { let _ = p.radio.asked_for.remove(if f.category.is_empty() { "country" } else { f.category.clone() }) }
         return
     }
     if f.turn != p.radio.turn { return }
@@ -178,11 +202,12 @@ priv fn all_saved(p: Player) -> bool {
     !chosen.is_empty()
 }
 
-pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Command>) {
+pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
         .Type(text) => { p.radio.text = text.clone() }
         .Search => {
             let text = fycore.text.trimmed(p.radio.text)
+            if !text.starts_with("http") { text = fycore.text.trimmed("$text ${p.radio.want.text()}") }
             p.radio.searched = text.clone()
             p.radio.latest = text.clone()
             if text.starts_with("http://") || text.starts_with("https://") {
@@ -207,7 +232,7 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             if !p.radio.more || p.radio.loading { return }
             p.radio.loading = true
             p.radio.asked += fyonline.AT_ONCE
-            p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: p.radio.query.clone(), start: p.radio.asked })
+            p.radio.to_ask.push(RadioRequest { turn: p.radio.turn, query: p.radio.query.clone(), start: p.radio.asked, broken: p.radio.broken })
         }
         .Save => {
             let chosen = selected_tracks(p)
@@ -258,17 +283,20 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             if p.radio.searches.contains(text) { p.radio.searches = [s.clone() for s in p.radio.searches if s != text] } else { p.radio.searches.push(text) }
         }
         .Guide(m) => p.update_guide(m, mut out)
+        .Filters(m) => p.update_station_filters(m, mut out)
         .ToggleCounts => { p.radio.counts = !p.radio.counts }
         .TogglePictures => { 
             p.radio.pictures = !p.radio.pictures
             p.art_version += 1
         }
         .Again(text) => {
-            p.radio.text = text.clone()
+            let parts = split_search(text)
+            p.radio.text = parts.0.clone()
+            p.radio.want = parts.1.clone()
             p.update_radio(.Search, mut out)
         }
         .Enter => {
-            if fycore.text.trimmed(p.radio.text) != p.radio.searched { p.update_radio(.Search, mut out) } else { let _ = play_selected(mut p, mut out) }
+            if fycore.text.trimmed("${fycore.text.trimmed(p.radio.text)} ${p.radio.want.text()}") != p.radio.searched { p.update_radio(.Search, mut out) } else { let _ = play_selected(mut p, mut out) }
         }
     }
 }
@@ -337,10 +365,10 @@ pub fn find_radio(requests: std.sync.Channel<RadioRequest>, found: std.sync.Chan
         server += 1
         if !r.listening.is_empty() {
             fyonline.count_listener(r.listening, server)
-        } else if r.countries {
-            let _ = found.send(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some(fyonline.find_countries(server)) })
+        } else if !r.category.is_empty() {
+            let _ = found.send(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some(fyonline.find_categories(r.category, server)), category: r.category.clone() })
         } else if r.query is .Some(q) {
-            let _ = found.send(RadioFound { turn: r.turn, start: r.start, is_address: false, stations: fyonline.find_stations(q, r.start, server) })
+            let _ = found.send(RadioFound { turn: r.turn, start: r.start, is_address: false, stations: fyonline.find_stations(q, r.start, server, r.broken) })
         } else {
             let _ = found.send(RadioFound { turn: r.turn, start: 0, is_address: true, stations: .Some(fyonline.open_address(r.address)) })
         }
@@ -392,23 +420,19 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 
 /// What to say when there are no stations.
 pub fn Player.radio_hint(p: Player) -> str {
-    if p.radio.loading { p.look.say("Asking the directory…") } else if p.radio.showing_saved { p.look.say("You have no saved stations yet. Search for some, or see which are popular.") } else { p.look.say("No stations were found.") }
+    if p.radio.loading { p.look.say("Loading stations…") } else if p.radio.showing_saved { p.look.say("No saved stations") } else { p.look.say("No stations found") }
 }
 
 /// The field for stations with its buttons, as the C++ version has them.
 fn draw_station_bar(p: Player, mut v: ui.View<Msg>) {
     let l = p.look
     let r = p.radio
-    let typed = !r.text.is_empty() || !r.searched.is_empty()
+    let typed = !r.text.is_empty() || !r.searched.is_empty() || r.want.count() > 0
     v.row("radio-head", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
         v.col("field", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("radio-search", l.say("Search stations"), r.text, field_for(mut v, l, r.text)) { move text => Msg.Radio(.Type(text)) } }
-        v.row("filters", ui.Box { w: .Hug, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 5.0, align: .Center, pad: ui.Insets.xy(6.0, 0.0), style: v.style(ui.Style { radius: 5.0, hover_bg: .Some(l.colours.accent.with_alpha(0.2)) }) }) { mut v =>
-            sign(p, mut v, "icon", "view-filter", SMALL_SIGN, false)
-            v.text("name", l.say("Filters"), v.style(ui.Style { color: .Some(l.colours.text) }))
-        }
-        v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Menu(.Open { about: .Stations, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
+        draw_filter_buttons(p, mut v)
         flat_sign(p, mut v, "keep", if r.searches.contains(r.searched) && !r.searched.is_empty() { "favorite" } else { "favorite" }, l.say("Save search"), !can_keep(p), .Radio(.KeepSearch))
-        flat_sign(p, mut v, "clear", "edit-clear", l.say("Clear"), !typed, .Radio(.Type("")))
+        flat_sign(p, mut v, "clear", "edit-clear", l.say("Reset filters"), !typed, .Radio(.Filters(.Reset)))
     }
 }
 

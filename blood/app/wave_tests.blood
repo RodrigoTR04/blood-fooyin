@@ -26,8 +26,14 @@ test "the shape of what's playing is asked for once" {
 
 test "how the shape is drawn is remembered" {
     let p = with_songs()
-    for m in [WaveMsg.Mixed, WaveMsg.Bars, WaveMsg.Decibels, WaveMsg.Remaining] { let _ = doing(mut p, .WaveStyle(m.clone())) }
+    let _ = doing(mut p, .PlayAt(0))
+    p.set_option("WaveBar/BarWidth", "3")
+    p.set_option("WaveBar/MaxScale", "2")
+    p.set_option("WaveBar/Mode", "5")
+    let _ = doing(mut p, .WaveStyle(.Remaining))
     let q = with_songs()
     q.restore(read_session(p.session(900.0, 600.0).text()))
-    assert q.wave.style == p.wave.style && q.wave.style.bar == 3 && q.wave.remaining && !q.wave.style.filled
+    let s = q.wave_style(.None)
+    assert s.bar == 3 && s.most == 2.0 && s.peaks && !s.body && s.silence && q.flag_at(.None, "WaveBar/ShowRemainingTime")
+    assert q.wave_colours(.None, false).max.at(0.0) == 0xff8c8c8c && q.wave_colours(.None, true).max.at(0.5) == fyaudio.solid(q.look.role("Highlight") ?? 0)
 }

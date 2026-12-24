@@ -73,6 +73,10 @@ pub enum MenuAbout {
     OrderRow { at: Option<u64>, line: bool }
     /// The part with everything about tracks.
     Info { at: u64 }
+    /// A part that moves with the music.
+    Visual { at: Option<u64> }
+    /// The lyrics.
+    Words
     Stations
     /// A menu of the bar over the window.
     Bar { menu: u64 }
@@ -228,7 +232,7 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
     let convert = worded_group(p, "Convert", [worded(p, "Custom conversion…", .Convert(.Open))])
     let words = worded_group(p, "Lyrics", [act_as(p, "edit-lyrics", "Edit lyrics"), act_as(p, "find-lyrics", "Search for lyrics…")])
     let moving = worded_group(p, "File operations", [worded(p, "Copy to…", .Organise(.Open)), worded(p, "Move to…", .Organise(.Open)), worded(p, "Rename…", .Organise(.Open)), line(), act_as(p, "copy-paths", "Copy file paths"), act_as(p, "copy-folders", "Copy folder paths")])
-    let checks = worded_group(p, "Utilities", [worded(p, "Verify file integrity", .Check(.Start)), worded(p, "Exclude from library", .Folders(.LeaveOutSelected))])
+    let checks = worded_group(p, "Utilities", [worded(p, "Verify file integrity", .Check(.Start)), worded(p, "Exclude from library", .Folders(.LeaveOutSelected)), worded(p, "Regenerate waveform data", .WaveStyle(.Make { again: true })), worded(p, "Generate missing waveform data", .WaveStyle(.Make { again: false })), worded(p, "Remove waveform data", .WaveStyle(.Remove))])
     let out: Vec<MenuItem> = [act_as(p, "show-folder", "Open containing folder").off_if(!files || !one_folder), art.off_if(!files), tags.off_if(!files), convert.off_if(!files), words, moving.off_if(!files), checks.off_if(!files), gain.off_if(!can_tag), line(), act_as(p, "details", "Properties")]
     out
 }
@@ -480,6 +484,8 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Stations => station_items(p)
                 .OrderRow { at, line } => order_items_of(p, at, line)
                 .Info { at } => info_items(p, at)
+                .Visual { at } => visual_items(p, at)
+                .Words => lyrics_items(p)
                 .FillSource => fill_source_items(p)
                 .FillPast { scripts } => fill_past_items(p, scripts)
                 .Skips => skip_items(p)

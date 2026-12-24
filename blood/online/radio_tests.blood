@@ -13,8 +13,11 @@ test "stations are read, and only those on the internet" {
 }
 
 test "searches can be for more than names" {
-    assert station_address(.Named { text: "radio tag:smooth jazz country:New Zealand" }, 100) == "/json/stations/search?tag=smooth%20jazz&country=New%20Zealand&name=radio&hidebroken=true&limit=100&offset=100&reverse=true&order=clickcount"
+    assert station_address(.Named { text: "radio tag:smooth jazz country:New Zealand" }, 100) == "/json/stations/search?country=New%20Zealand&name=radio&tag=smooth%20jazz&hidebroken=true&limit=100&offset=100&reverse=true&order=clickcount"
     assert station_address(.Named { text: "AC/DC: live" }, 0).starts_with("/json/stations/search?name=AC%2FDC%3A%20live&")
+    assert station_address(.Named { text: "tag:live genre:jazz countrycode:DE bitrateMin:128" }, 0, true).starts_with("/json/stations/search?countrycode=DE&bitrateMin=128&tagList=live%2Cjazz&hidebroken=false")
+    let tags = read_categories("[{\"name\":\"jazz\",\"stationcount\":4},{\"name\":\"rock\",\"stationcount\":9}]", "tag") ?? []
+    assert [t.code.clone() for t in tags] == ["rock", "jazz"]
     assert station_address(.Popular, 0) == "/json/stations/topclick/100?offset=0&hidebroken=true"
 }
 

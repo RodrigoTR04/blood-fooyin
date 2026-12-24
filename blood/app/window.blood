@@ -132,7 +132,7 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         section_input(mut v)
         wheel_does(mut v, "forward", "back")
         if !labels { return }
-        v.text_box("duration", if duration == 0 && p.is_live() { p.look.say("Live") } else if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
+        v.text_box("duration", if duration == 0 && p.is_live() { p.look.say("Live") } else if (if p.wave.on { p.flag_at(.None, "WaveBar/ShowRemainingTime") } else { p.wave.remaining }) && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
         v.on_click(.WaveStyle(.Remaining))
     }
 }
@@ -149,7 +149,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let row_looks = p.look.rows(ROW_PAD)
     let plain = v.style(row_looks.plain)
     let chosen = v.style(row_looks.chosen)
-    let striped = p.flag("PlaylistWidget/AlternatingColours")
+    let striped = p.flag(p.list_key("AlternatingColours"))
     let other = v.style(row_looks.other)
     let own_font = !p.opt("PlaylistWidget/PlayingRowFont").is_empty()
     let playing_font = if own_font { p.font_of("PlaylistWidget/PlayingRowFont").plain() } else { f.plain() }
@@ -568,6 +568,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             draw_open_menu(p, mut v)
             draw_ask(p, mut v)
             draw_picker(p, mut v)
+            draw_filter_panel(p, mut v)
             return
         }
         v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
@@ -580,7 +581,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             let usual = !p.bars_play()
             if usual && !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
             v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v => draw_body(p, mut v, width) }
-            if p.free.layout is .None { draw_strip(p, mut v, width) }
+            if p.free.layout is .None { draw_strip(p, mut v, .None) }
             if usual && p.wanted_look.controls_below { draw_controls(p, mut v, width) }
             draw_control_bars(p, mut v, false)
         }
@@ -589,6 +590,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         draw_open_menu(p, mut v)
         draw_ask(p, mut v)
         draw_picker(p, mut v)
+        draw_filter_panel(p, mut v)
     }
 }
 
@@ -730,11 +732,6 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
         draw_bottom(p, mut v, width)
         return
     }
-    if p.visual.meters_open {
-        draw_meters_page(p, mut v)
-        draw_bottom(p, mut v, width)
-        return
-    }
     if p.cds.open {
         draw_cds(p, mut v, width)
         draw_bottom(p, mut v, width)
@@ -742,16 +739,6 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     if p.scenes.open {
         draw_scenes_page(p, mut v, width, field)
-        draw_bottom(p, mut v, width)
-        return
-    }
-    if p.visual.gram_open {
-        draw_gram_page(p, mut v)
-        draw_bottom(p, mut v, width)
-        return
-    }
-    if p.visual.page_open {
-        draw_spectrum_page(p, mut v)
         draw_bottom(p, mut v, width)
         return
     }

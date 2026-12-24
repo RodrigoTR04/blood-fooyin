@@ -830,6 +830,21 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation>Margini</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>In basso</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatico</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -883,10 +898,6 @@
         <source>Back cover</source>
         <translation>Copertina Posteriore</translation>
     </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatico</translation>
-    </message>
 </context>
 <context>
     <name>menu_order</name>
@@ -922,6 +933,10 @@
         <translation>Ricerca in corso</translation>
     </message>
     <message>
+        <source>Disk cache usage</source>
+        <translation>Utilizzo cache disco</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Salva come predefinito</translation>
     </message>
@@ -951,10 +966,6 @@
     <message>
         <source>Top</source>
         <translation>In alto</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>In basso</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -1186,6 +1197,10 @@
         <translation>Imposta B qui</translation>
     </message>
     <message>
+        <source>Display</source>
+        <translation>Visualizzazione</translation>
+    </message>
+    <message>
         <source>Disabled</source>
         <translation>Disabilitato</translation>
     </message>
@@ -1368,10 +1383,6 @@
         <translation>Gli elementi deselezionati verranno nascosti dal menu contestuale del browser radio.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation>Margini</translation>
-    </message>
-    <message>
         <source>Left:</source>
         <translation>Sinistra:</translation>
     </message>
@@ -1386,10 +1397,6 @@
     <message>
         <source>Bottom:</source>
         <translation>In basso:</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Visualizzazione</translation>
     </message>
     <message>
         <source>Double-click:</source>

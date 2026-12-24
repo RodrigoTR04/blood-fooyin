@@ -24,7 +24,7 @@ priv fn answer_online(mut p: Player, found: Vec<fylibrary.TrackLyrics>, failed: 
 priv fn measure(mut p: Player, room: f32, height: f32) {
     let texts = p.lyrics.unmeasured()
     if !texts.is_empty() { p.lyrics.measure([(fycore.text.utf16_len(t) * 10).to_f32() for t in texts]) }
-    let _ = p.lyrics.fit(room + LYRICS_MARGIN * 2.0, height)
+    let _ = p.lyrics.fit(room + 40.0 + SCROLLBAR, height)
 }
 
 priv fn rows_text(p: Player) -> str { std.text.join([std.text.join([piece.text.clone() for piece in row.pieces], "") for row in p.lyrics.rows], "/") }
@@ -65,7 +65,7 @@ test "the line being sung goes to the middle and the last one can too" {
     assert p.lyrics.follow(10_000, 5000)
     assert p.lyrics.view.offset() == 0 && p.lyrics.pace() == 16
     let end = middle(p.lyrics)
-    assert end == ui.engine.height_units(9.0 * 36.0 + 14.0 - 100.0)
+    assert end == ui.engine.height_units(138.0)
     assert p.lyrics.follow(10_100, 5250)
     assert p.lyrics.view.offset() > end * 8 / 10 && p.lyrics.view.offset() < end
     assert p.lyrics.follow(10_200, 5600)
@@ -76,7 +76,7 @@ test "the line being sung goes to the middle and the last one can too" {
     assert !p.lyrics.follow(10_400, 5800) && p.lyrics.view.offset() < end
     let _ = p.lyrics.follow(20_000, 6000)
     let _ = p.lyrics.follow(20_000, 7000)
-    assert p.lyrics.view.offset() == ui.engine.height_units(19.0 * 36.0 + 14.0 - 100.0)
+    assert p.lyrics.view.offset() == ui.engine.height_units(368.0)
 }
 
 test "clicking a line plays from there" {
@@ -208,18 +208,19 @@ test "lyrics can be searched for and picked" {
     let _ = jobs_for(mut p, .Lyrics(.Pick(1)))
     assert shown_text(p) == "b" && !p.lyrics.find.open && p.on_list()
     let _ = jobs_for(mut p, .Lyrics(.Size(200)))
+    assert p.opt("Lyrics/BaseFont") == "Noto Sans,72"
     let again = LyricsPage { view: rows_view(0, 0.0) }
     again.read(p.lyrics.text())
-    assert again.size == 48 && again.saving == 0
+    assert again.saving == 0
 }
 
 test "the sites that are asked can be chosen" {
     let l = LyricsPage { view: rows_view(0, 0.0) }
     assert l.site_names() == "LRCLIB and lyrics.ovh"
     l.read("20 1")
-    assert l.size == 20 && l.sites == usual_sites()
+    assert l.saving == 1 && l.sites == usual_sites()
     l.read("20 1 2 qq,kugou,what")
-    assert l.align == 2 && l.sites == ["qq", "kugou"] && l.text() == "20 1 2 qq,kugou"
+    assert l.sites == ["qq", "kugou"] && l.text() == "18 1 0 qq,kugou"
     l.read("20 1 0 ")
     assert l.sites.is_empty()
     let p = with_songs()
@@ -261,10 +262,9 @@ test "where lyrics are is remembered, and sites keep their order" {
 
 test "how lyrics look and move can be changed" {
     let p = with_songs()
-    let own = LyricsLooks { gap: 20, glide_ms: 0, follows: false, seeks: false, none: "No words: %title%" }
-    let _ = doing(mut p, .Lyrics(.Looks(own.clone())))
-    assert read_lyrics_looks(own.text()).text() == own.text() && read_lyrics_looks("").text() == LyricsLooks {}.text()
-    assert read_session(p.session(900.0, 600.0).text()).lyrics_looks.none == "No words: %title%"
+    for x in [("LineSpacing", "20"), ("ScrollDuration", "0"), ("ScrollMode", "0"), ("NoLyricsScript", "No words: %title%"), ("BaseFont", "Noto Sans,20"), ("CurrentLineColour", "#ff0000")] { let _ = doing(mut p, .Option(.Set { at: .None, key: "Lyrics/${x.0}", value: x.1.clone() })) }
+    let l = p.lyrics.looks
+    assert l.gap == 20 && l.glide_ms == 0 && !l.follows && l.colours[2] == "#ff0000" && l.fonts[0].size == 26.0 && std.f32.abs(l.fonts[3].size - 31.2) < 0.01
     let _ = doing(mut p, .PlayAt(0))
     open_tab(mut p, .Lyrics)
     let .Some(r) = p.next_lyrics() else { assert false; return }
@@ -272,14 +272,14 @@ test "how lyrics look and move can be changed" {
     assert no_lyrics_text(p) == "No words: One"
 }
 
-test "lyrics can fade at the edges and have colours of their own" {
-    let l = LyricsLooks { fade: 20, fades_all: true, colours: ["#ff0000", "", "#00ff10", ""] }
-    let back = LyricsLooks {}
-    back.read_more(l.more())
-    assert back.fade == 20 && back.fades_all && back.colours == l.colours
-    back.read_more("nothing")
-    assert back.fade == 20
+test "lyrics fade at the edges, and without times they go along with the track" {
     // In the middle everything's there, and less towards an edge that there's more behind.
     assert edge_part(100.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 1.0 && edge_part(20.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 0.5
     assert edge_part(0.0, 20.0, 300.0, 60.0, 0.0, 500.0) == 1.0 && edge_part(290.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 0.0
+    let p = with_lyrics([lyrics_from(.Tag { name: "LYRICS" }, std.text.join(["Line $i" for i in 0..40], "\n"))])
+    let _ = doing(mut p, .Option(.Set { at: .None, key: "Lyrics/ScrollMode", value: "2" }))
+    p.lyrics.long_ms = 100_000
+    measure(mut p, 500.0, 200.0)
+    let most = p.lyrics.view.rows.total() - p.lyrics.view.view
+    assert p.lyrics.follow(50_000, 9_000_000_000_000) && p.lyrics.view.offset() * 2 - most <= 2 && most - p.lyrics.view.offset() * 2 <= 2
 }

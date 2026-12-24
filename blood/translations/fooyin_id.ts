@@ -395,6 +395,13 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Penggunaan diska tembolok</translation>
+    </message>
+</context>
+<context>
     <name>options_filters</name>
     <message>
         <source>View mode</source>
@@ -422,6 +429,10 @@
 </context>
 <context>
     <name>options_play</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Tampilan</translation>
+    </message>
     <message>
         <source>Disabled</source>
         <translation type="unfinished">Nonaktif</translation>
@@ -488,10 +499,6 @@
     <message>
         <source>Right:</source>
         <translation>Kanan:</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Tampilan</translation>
     </message>
     <message>
         <source>Metadata</source>

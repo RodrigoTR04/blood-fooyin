@@ -316,6 +316,10 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Dole</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Farby</translation>
     </message>
@@ -374,10 +378,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Navrchu</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Dole</translation>
     </message>
 </context>
 <context>
@@ -443,6 +443,10 @@
     <message>
         <source>Dark</source>
         <translation type="unfinished">Tmavá</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Zobrazenie</translation>
     </message>
 </context>
 <context>
@@ -514,10 +518,6 @@
     <message>
         <source>Status Bar</source>
         <translation type="unfinished">Stavový riadok</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Zobrazenie</translation>
     </message>
     <message>
         <source>Double-click:</source>

@@ -388,16 +388,20 @@ priv fn show_visual(
     let ready: Vec<fylibrary.SpectrumFound> = []
     let _ = found.drain(mut ready)
     for f in ready { p.spectrogram_found(f) }
-    st.watched.store(p.visual.kind != .Off && p.visual.kind != .Whole, .Relaxed)
+    for id in std.mem.take(mut p.visual.to_release) { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+    st.watched.store(p.visual_listens(), .Relaxed)
     let pieces: Vec<fyaudio.HeardPiece> = []
     let _ = heard.drain(mut pieces)
     for piece in pieces { p.visual.heard.take(piece) }
     let Some(info) = r.window(.Main) else { return }
-    let .Some(c) = p.draw_visual(fycore.date.now_ms(), p.visual_width(info.w - MARGIN * 2.0), info.scale) else { return }
-    let id = p.visual.picture
-    let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, c.pixels.view_of(), c.width, c.height) }
-    p.visual.picture = id
-    r.invalidate(.Main)
+    p.arrange_shows(info.w - MARGIN * 2.0)
+    for i in 0..p.visual.shows.len() {
+        let .Some(c) = p.draw_visual(i, fycore.date.now_ms(), info.scale) else { continue }
+        let id = p.visual.shows[i].picture
+        let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, c.pixels.view_of(), c.width, c.height) }
+        p.visual.shows[i].picture = id
+        r.invalidate(.Main)
+    }
 }
 
 /// Asks for projectM's scenes and shows those that have come.
@@ -407,11 +411,12 @@ priv fn show_scenes(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.syn
     for one in move ready {
         match move one {
             .Picture { width, height, count, at, path, bytes, from } => {
-                if p.visual.kind != .Scenes || !p.scenes.running { continue }
+                let .Some(n) = p.scene_show() else { continue }
+                if !p.scenes.running { continue }
                 p.scenes.shown(count, at, path)
-                let id = p.visual.picture
+                let id = p.visual.shows[n].picture
                 let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, bytes.view_range(from, from + width * height * 4), width, height) }
-                p.visual.picture = id
+                p.visual.shows[n].picture = id
             }
             .All { paths } => p.scenes.take_all(paths)
             .Problem(problem) => p.scenes.failed(problem)
@@ -420,7 +425,7 @@ priv fn show_scenes(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.syn
     }
     let Some(info) = r.window(.Main) else { return }
     let sharp = std.num.max(info.scale, 1.0).to_f64()
-    let wants = p.next_scene_asks(fycore.date.now_ms(), p.visual_width(info.w - MARGIN * 2.0).to_f64() * sharp, p.visual.height().to_f64() * sharp)
+    let wants = p.next_scene_asks(fycore.date.now_ms(), (if p.scene_show() is .Some(n) { p.visual.shows[n].w } else { 0.0 }).to_f64() * sharp, (if p.scene_show() is .Some(n) { p.visual.shows[n].h } else { 0.0 }).to_f64() * sharp)
     for ask in move wants { let _ = asks.send(move ask) }
 }
 
@@ -509,7 +514,7 @@ priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: 
     let Some(info) = r.window(.Main) else { return }
     let texts = p.lyrics.unmeasured()
     let widths: Vec<f32> = []
-    let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, p.lyrics.size.to_f32(), p.lyrics_face(), "")) } }
+    let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, p.lyrics.looks.fonts[0].size, p.lyrics.looks.fonts[0].face, "")) } }
     if widths.len() == texts.len() && !texts.is_empty() { p.lyrics.measure(widths) }
     let part = p.shown_part("Lyrics")
     let room: (f32, f32) = if part is .Some(x) { (x.1.w.to_f32(), x.1.h.to_f32()) } else { (p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) }
@@ -772,6 +777,9 @@ priv fn show(
     waves: std.sync.Channel<fylibrary.WaveRequest>,
     waves_found: std.sync.Channel<fylibrary.WaveFound>,
     wave_turn: Atomic<u64>,
+    wave_chores: std.sync.Channel<fylibrary.WaveChore>,
+    wave_stops: Atomic<u64>,
+    waves_said: std.sync.Channel<fylibrary.WaveChoreSaid>,
     spectra: std.sync.Channel<fylibrary.WaveRequest>,
     spectra_found: std.sync.Channel<fylibrary.SpectrumFound>,
     spectra_turn: Atomic<u64>,
@@ -972,7 +980,10 @@ priv fn show(
         if !is_free {
             p.fit_browser(list_space(p, height))
             p.fit_guide(list_space(p, height))
+            let width = (if r.window(.Main) is .Some(info) { info.w } else { 1000.0 }) - MARGIN * 2.0
+            p.fit_stations(width - (if p.has_guide(width) { BROWSE_WIDTH + PANEL_GAP } else { 0.0 }) - (if p.has_panel(width) { PANEL_WIDTH + PANEL_GAP } else { 0.0 }), list_space(p, height))
         }
+        p.radio.broken = !p.flag("RadioBrowser/HideBroken")
         window.store(r.window_handle(.Main), .Release)
         fydesktop.Pointer.follow(r.window_handle(.Main))
         pass_on_buttons(mut r, mut p, jobs, commands, st)
@@ -1043,6 +1054,13 @@ priv fn show(
             r.invalidate(.Main)
         }
         show_wave(mut r, mut p, waves, wave_turn, waves_found)
+        wave_stops.store(p.wave.stops, .Relaxed)
+        for chore in move std.mem.take(mut p.wave.chores) { let _ = wave_chores.send(move chore) }
+        let shaped: Vec<fylibrary.WaveChoreSaid> = []
+        if waves_said.drain(mut shaped) > 0 {
+            for s in shaped { p.wave_chore_said(s) }
+            r.invalidate(.Main)
+        }
         follow_covers(mut r, mut p, cover_asks, cover_answers)
         show_visual(mut r, mut p, heard, st, spectra, spectra_turn, spectra_found)
         show_scenes(mut r, mut p, scene_asks, scenes_found)
@@ -1147,6 +1165,9 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
         let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
         let wave_turn = Atomic.new<u64>(0)
+        let wave_chores = std.sync.Channel.new<fylibrary.WaveChore>(0)
+        let wave_stops = Atomic.new<u64>(0)
+        let waves_said = std.sync.Channel.new<fylibrary.WaveChoreSaid>(0)
         let spectra = std.sync.Channel.new<fylibrary.WaveRequest>(0)
         let spectra_found = std.sync.Channel.new<fylibrary.SpectrumFound>(0)
         let spectra_turn = Atomic.new<u64>(0)
@@ -1197,6 +1218,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
             let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
+            let shaper = fork { fylibrary.run_wave_chores(wave_chores, wave_stops, waves_said, "$cache/waves") }
             let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
             let scenes = fork { run_scenes(scene_asks, scenes_found, scene_program) }
             let discs = fork { run_cds(cd_asks, looking, cds_found) }
@@ -1214,7 +1236,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
             let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
-            let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
+            let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
             closing.store(true, .Release)
             // It's only noticed when somebody comes.
             if !wishes.another { let _ = knock(door, "") }
@@ -1243,6 +1265,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             lookups.close()
             cover_asks.close()
             waves.close()
+            wave_chores.close()
+            let _ = wave_stops.fetch_add(1_000_000, .Relaxed)
             spectra.close()
             scene_asks.close()
             cd_asks.close()
@@ -1262,6 +1286,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             checks.join_ok()
             comparisons.join_ok()
             shapes.join_ok()
+            shaper.join_ok()
             spectrograms.join_ok()
             scenes.join_ok()
             discs.join_ok()
@@ -1308,6 +1333,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move cover_asks)
         std.sync.Channel.release(move cover_answers)
         std.sync.Channel.release(move waves)
+        std.sync.Channel.release(move wave_chores)
+        std.sync.Channel.release(move waves_said)
         std.sync.Channel.release(move spectra)
         std.sync.Channel.release(move scene_asks)
         std.sync.Channel.release(move cd_asks)

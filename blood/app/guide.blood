@@ -98,7 +98,7 @@ pub fn Player.fit_guide(mut p: Player, list_height: f32) {
     let _ = p.radio.guide.view.scroll_to(offset)
 }
 
-pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Command>) {
+pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
         .Toggle => { p.radio.guide.open = !p.radio.guide.open }
         .Scroll(dy) => { let _ = p.radio.guide.view.scroll_by(dy) }
@@ -111,7 +111,7 @@ pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Co
                 if row.title == COUNTRIES && p.radio.guide.countries.is_empty() && !p.radio.guide.asked {
                     p.radio.guide.asked = true
                     p.message = p.look.say("Asking the directory…")
-                    p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, countries: true })
+                    p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, category: "country" })
                 }
                 return
             }
@@ -128,6 +128,7 @@ pub fn Player.update_guide(mut p: Player, msg: GuideMsg, mut out: Vec<fyaudio.Co
             // What's typed is about something else now.
             p.radio.searched = ""
             p.radio.text = ""
+            p.radio.want = StationWant {}
             if row.what == "popular" { ask_for(mut p, .Popular) } else if row.what.starts_with("order ") { ask_for(mut p, .Ordered { by: row.what[6..].clone() }) } else if row.what.starts_with("tag ") { ask_for(mut p, .Tagged { tag: row.what[4..].clone() }) } else if row.what.starts_with("country ") { ask_for(mut p, .From { country: row.what[8..].clone() }) } else {
                 p.update_radio(.Again(row.what[7..].clone()), mut out)
             }
@@ -210,12 +211,21 @@ pub fn Player.wanted_icons(mut p: Player, scale: f32) -> Vec<IconRequest> {
     let out: Vec<IconRequest> = []
     if !(p.tab is .Radio) || !p.radio.pictures || p.shown.is_empty() { return out }
     p.thumb_turn += 1
-    let room = (ICON_SIDE * std.num.max(scale, 1.0)).to_u64()
+    let large = p.shows_stations_large()
+    let side = if large { p.size("RadioBrowser/IconSize") } else { ICON_SIDE }
+    let room = (side * std.num.max(scale, 1.0)).to_u64()
     let at = p.view.shown()
-    for i in at.first..std.num.min(at.end, p.shown.len()) {
+    let (first, end) = (at.first, at.end)
+    if large {
+        let rows = p.radio.grid.shown()
+        let each = std.num.max((p.shown.len() + p.radio.grid.rows.len() - 1) / std.num.max(p.radio.grid.rows.len(), 1), 1)
+        first = rows.first * each
+        end = rows.end * each
+    }
+    for i in first..std.num.min(end, p.shown.len()) {
         let address = p.station_picture(p.row_track(p.shown[i]))
         if address.is_empty() { continue }
-        let key = "station $address"
+        let key = if large { "station ${side.to_u64()} $address" } else { "station $address" }
         if p.thumbs.remove(key) is .Some(old) {
             p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
             continue
@@ -261,6 +271,7 @@ pub fn station_colour(address: str) -> u32 {
 
 /// A station's picture, or its initials.
 priv fn draw_icon(p: Player, mut v: ui.View<Msg>, t: fycore.Track) {
+    if !p.flag("RadioBrowser/ShowIcons") { return }
     let address = p.station_picture(t)
     let art: Option<Artwork> = if address.is_empty() { .None } else if p.thumbs.lookup("station $address") is .Some(thumb) { thumb.art } else { .None }
     let box_style = if art is .None { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(station_colour(t.path), 1.0)), radius: 3.0 }) } else { v.style(ui.Style {}) }

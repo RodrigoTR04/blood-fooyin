@@ -524,6 +524,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Dip</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Artwork</source>
@@ -599,6 +606,10 @@
         <source>Background</source>
         <translation type="unfinished">Arkaplan</translation>
     </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Kullanılan disk önbelleği</translation>
+    </message>
 </context>
 <context>
     <name>options_filters</name>
@@ -637,10 +648,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Tepe</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Dip</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -762,6 +769,17 @@
     <message>
         <source>Client ID</source>
         <translation>Kullanıcı kimliği</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Göster</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Vurgula</translation>
     </message>
 </context>
 <context>
@@ -914,10 +932,6 @@
         <translation type="unfinished">Dip:</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Göster</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Çift tıklama:</translation>
     </message>
@@ -948,10 +962,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Zemin (Alternatif)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Vurgula</translation>
     </message>
     <message>
         <source>Highlighted text</source>

@@ -16,53 +16,69 @@ pub struct WavePictures {
 
 pub struct WavePage {
     pub on: bool = true
-    pub style: fyaudio.WaveStyle = fyaudio.WaveStyle {}
     /// Whether how much is left is shown in place of how long it is.
     pub remaining: bool = false
     /// What the shape is of, or is being worked out of.
     priv key: str = ""
     priv wave: Option<fyaudio.Waveform> = .None
     pub turn: u64 = 0
+    /// What's to be done with many of them, how far that is, how often it was stopped, and how much room all take.
+    pub chores: Vec<fylibrary.WaveChore> = []
+    pub making: Option<(u64, u64)> = .None
+    pub stops: u64 = 0
+    pub room: u64 = 0
     /// What the pictures were drawn of.
     priv drawn: str = ""
     pub pictures: Option<WavePictures> = .None
 }
 
-/// The choices for it on one line, and back.
-pub fn WavePage.text(w: WavePage) -> str { "-${if w.style.mixed { "m" } else { "" }}${if w.style.bar > 0 { "b" } else { "" }}${if w.style.filled { "f" } else { "" }}${if w.style.decibels { "d" } else { "" }}${if w.style.average { "a" } else { "" }}${if w.style.smooth { "s" } else { "" }}${if w.remaining { "r" } else { "" }}" }
+pub fn WavePage.text(w: WavePage) -> str { if w.remaining { "-r" } else { "-" } }
+pub fn WavePage.read(mut w: WavePage, text: str) { w.remaining = text.contains("r") }
 
-pub fn WavePage.read(mut w: WavePage, text: str) {
-    w.style = fyaudio.WaveStyle { mixed: text.contains("m"), bar: if text.contains("b") { 3 } else { 0 }, filled: text.contains("f"), decibels: text.contains("d"), average: text.contains("a"), smooth: text.contains("s") }
-    w.remaining = text.contains("r")
+pub enum WaveMsg {
+    Remaining
+    /// Works out the shapes of the selected tracks, all or only those that aren't there, or removes them.
+    Make { again: bool }
+    Remove
+    /// Removes all shapes, and stops working them out.
+    Clear
+    Stop
 }
 
-pub enum WaveMsg { Mixed, Bars, Filled, Decibels, Height, Remaining }
+/// How a shape is asked for, with what it's kept as.
+priv fn Player.wave_request(p: Player, t: fycore.Track, turn: u64) -> fylibrary.WaveRequest {
+    let usual = fycore.songs.SongStyle {}
+    let key = "${t.key()} ${t.modified.ms}${if fycore.songs.is_song_file(t.path) && p.songs != usual { " ${p.songs.text()}" } else { "" }}"
+    fylibrary.WaveRequest { key, track: t.clone(), songs: p.songs, turn, pieces: p.num("WaveBar/NumSamples").to_u64() }
+}
 
-pub fn Player.update_wave(mut p: Player, msg: WaveMsg) {
-    let s = p.wave.style
+/// How far working out many shapes is.
+pub fn Player.wave_chore_said(mut p: Player, s: fylibrary.WaveChoreSaid) {
+    if s.bytes is .Some(n) { p.wave.room = n }
+    p.wave.making = if s.done < s.total { .Some((s.done, s.total)) } else { .None }
+    // The one that's shown is read again.
+    if p.wave.making is .None && s.total > 0 { p.wave.key = "" }
+}
+
+pub fn Player.update_wave(mut p: Player, msg: WaveMsg) needs { std.sys.Clock } {
+    let chosen: Vec<fylibrary.WaveRequest> = if msg is .Remaining { [] } else { [p.wave_request(t, 0) for t in selected_tracks(p) if !is_remote(t)] }
     match msg {
-        .Mixed => { p.wave.style.mixed = !s.mixed }
-        .Bars => { p.wave.style.bar = if s.bar > 0 { 0 } else { 3 } }
-        .Filled => { p.wave.style.filled = !s.filled }
-        .Decibels => { p.wave.style.decibels = !s.decibels }
-        // The loudest, the average, and that smoothed.
-        .Height => {
-            p.wave.style.average = !s.average && !s.smooth
-            p.wave.style.smooth = s.average
-        }
-        .Remaining => { p.wave.remaining = !p.wave.remaining }
+        .Make { again } => { if !chosen.is_empty() { p.wave.chores.push(fylibrary.WaveChore.Make { tracks: chosen, again }) } }
+        .Remove => { if !chosen.is_empty() { p.wave.chores.push(fylibrary.WaveChore.Remove { tracks: chosen }); p.wave.key = "" } }
+        .Clear => { p.wave.chores.push(fylibrary.WaveChore.Clear); p.wave.key = "" }
+        .Stop => { p.wave.stops += 1 }
+        .Remaining => {}
+    }
+    if msg is .Remaining {
+        if !p.wave.on { p.wave.remaining = !p.wave.remaining; return }
+        let at = p.wave_part()
+        p.update_options(.Set { at, key: "WaveBar/ShowRemainingTime", value: if p.flag_at(at, "WaveBar/ShowRemainingTime") { "false" } else { "true" } })
     }
 }
 
-/// The choices for the shape, below its switch.
+/// The way to its settings, below its switch.
 pub fn draw_wave_choices(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let s = p.wave.style
-    v.row("wave-choices", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-        for one in [("mixed", "One shape for all channels", s.mixed, WaveMsg.Mixed), ("bars", "Bars", s.bar > 0, WaveMsg.Bars), ("filled", "Full height", s.filled, WaveMsg.Filled), ("decibels", "Decibels", s.decibels, WaveMsg.Decibels)] {
-            button(mut v, p.look, one.0, "${one.1}: ${if one.2 { p.look.say("yes") } else { p.look.say("no") }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .WaveStyle(one.3.clone()))
-        }
-        button(mut v, p.look, "height", p.look.fill("Each piece: %1", ["${if s.smooth { p.look.say("smoothed average") } else if s.average { p.look.say("average") } else { p.look.say("the loudest") }}"]), ui.kit.ButtonStyle { size: .Sm }, .WaveStyle(.Height))
-    }
+    v.row("wave-choices", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v => button(mut v, p.look, "configure", p.look.say("Configure…"), ui.kit.ButtonStyle { size: .Sm }, .Option(.Open { group: "WaveBar", at: p.wave_part() })) }
 }
 
 /// How much less room there is for everything else.
@@ -70,17 +86,18 @@ pub fn Player.wave_space(p: Player) -> f32 { if p.wave.on { WAVE_MORE } else { 0
 
 /// Asks for the shape of what's playing, if that's something else than before.
 pub fn Player.next_wave(mut p: Player) -> Option<fylibrary.WaveRequest> {
-    let track: Option<fycore.Track> = if !p.wave.on { .None } else if p.playing is .Some(play) { if is_remote(play.track) { .None } else { .Some(play.track.clone()) } } else { .None }
-    let usual = fycore.songs.SongStyle {}
-    let key = if track is .Some(t) { "${t.key()} ${t.modified.ms}${if fycore.songs.is_song_file(t.path) && p.songs != usual { " ${p.songs.text()}" } else { "" }}" } else { "" }
+    let track: Option<fycore.Track> = if !p.wave.on { .None } else if p.track_for(p.num_at(p.wave_part(), "WaveBar/TrackPreference")) is .Some(t) { if is_remote(t) { .None } else { .Some(t) } } else { .None }
+    let r: Option<fylibrary.WaveRequest> = if track is .Some(t) { .Some(p.wave_request(t, p.wave.turn + 1)) } else { .None }
+    let key = if r is .Some(x) { if x.pieces == fyaudio.WAVE_PIECES { x.key.clone() } else { "${x.key} ${x.pieces}" } } else { "" }
     if key == p.wave.key { return .None }
     p.wave.key = key.clone()
     p.wave.wave = .None
     p.wave.turn += 1
-    .Some(fylibrary.WaveRequest { key, track: track?, songs: p.songs, turn: p.wave.turn })
+    let .Some(some) = r else { return .None }
+    .Some(some)
 }
 
-pub fn Player.wave_found(mut p: Player, f: fylibrary.WaveFound) { if f.key == p.wave.key { p.wave.wave = f.wave.clone() } }
+pub fn Player.wave_found(mut p: Player, f: fylibrary.WaveFound) { if p.wave.key.starts_with(f.key) { p.wave.wave = f.wave.clone() } }
 
 /// The pictures to draw when they aren't right any more: how large, and what's unplayed and played. Without a shape they're
 /// empty.
@@ -101,28 +118,36 @@ pub fn Player.draw_wave(mut p: Player, bar_width: f32, scale: f32) -> Option<Wav
     let sharp = std.num.max(scale, 1.0)
     let width = std.num.clamp((bar_width * sharp).to_u64(), 1, MOST_WAVE_PIXELS)
     let height = (p.wave_height() * sharp).to_u64()
-    let c = p.look.raw.clone()
-    c.accent = p.wanted_look.visual_colour(2, c.accent)
-    let wanted = if p.wave.wave is .None { "" } else { "$width $height ${c.bg} ${c.text} ${c.accent} ${p.wave.text()} ${p.wave.key}" }
+    let at = p.wave_part()
+    let wanted = if p.wave.wave is .None { "" } else { "$width $height ${p.look.role("Window") ?? 0} ${p.look.role("Highlight") ?? 0} ${p.options.turn} ${p.wave.key}" }
     if wanted == p.wave.drawn { return .None }
     p.wave.drawn = wanted
     let .Some(w) = p.wave.wave else { return .Some(WaveDrawing { width: 0, height: 0 }) }
-    let style = p.wave.style
-    if style.bar > 0 { style.bar = (3.0 * sharp).to_u64() }
-    .Some(WaveDrawing { width, height, unplayed: w.draw(width, height, blend(c.bg, c.text, 26), blend(c.bg, c.text, 46), style), played: w.draw(width, height, blend(c.bg, c.accent, 62), c.accent, style) })
+    let style = p.wave_style(at)
+    let sides: Vec<Vec<u8>> = []
+    for played in [false, true] {
+        let c = fyaudio.Canvas.new(width, height)
+        let colours = p.wave_colours(at, played)
+        if !colours.ground.stops.is_empty() { c.wash(0, 0, width, height, c.area(), colours.ground.along(c.area(), true), colours.ground.goes_right(true)) }
+        w.draw(mut c, colours, style, sharp)
+        sides.push(c.pixels.clone())
+    }
+    .Some(WaveDrawing { width, height, unplayed: sides[0].clone(), played: sides[1].clone() })
 }
 
 /// The seek bar. It works like a slider, but goes to right where it's pressed.
 pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
-    let idle = p.playing is .None
+    // Another track than what plays has no place in it.
+    let idle = if p.playing is .Some(play) { !p.wave.key.starts_with(play.track.key()) && !p.wave.key.is_empty() } else { true }
     let t = p.look.colours.clone()
     let spec = ui.kit.SliderSpec { width, step: 0.0 }
     let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
     let clipped = v.style(ui.Style { clip_children: true })
-    let line = v.style(ui.Style { bg: .Some(t.subtle.with_alpha(0.4)) })
-    let done = v.style(ui.Style { bg: .Some(t.accent) })
-    let cursor = v.style(ui.Style { bg: .Some(t.text) })
-    let at = std.f32.round(width * ratio)
+    let part = p.wave_part()
+    let line = v.style(ui.Style { bg: .Some(as_colour(p.opt_at(part, "WaveBar/MaxUnplayedColour")) ?? rgb(0x8c8c8c)) })
+    let cursor = v.style(ui.Style { bg: .Some(as_colour(p.opt_at(part, "WaveBar/CursorColour")) ?? t.accent) })
+    let thick = p.num_at(part, "WaveBar/CursorWidth").to_f32()
+    let at = if idle { 0.0 } else { std.f32.round(width * ratio) }
     v.stack("seekbar", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: p.wave_height() }, style: clipped }) { mut v =>
         if !idle {
             v.button_box("action", p.look.say("Position"), .Fill, .Fill, nothing, Msg.Seek(ratio))
@@ -146,8 +171,7 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
                 v.row("played", ui.Box { w: .Fixed { pt: at }, h: .Fixed { pt: p.wave_height() }, style: clipped }) { mut v => v.image("picture", size, both.played) }
             } else {
                 v.row("line-row", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
-                    v.col("line-done", ui.Box { w: .Fixed { pt: at }, h: .Fixed { pt: 2.0 }, style: done }) { mut _v => {} }
-                    v.col("line", ui.Box { w: .Fixed { pt: width - at }, h: .Fixed { pt: 2.0 }, style: line }) { mut _v => {} }
+                    v.col("line", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 1.0 }, style: line }) { mut _v => {} }
                 }
             }
             if p.section_now() is .Some(s) {
@@ -160,10 +184,10 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
                     v.col("section", ui.Box { w: .Fixed { pt: std.num.max(to - from, 2.0) }, h: .Fill, style: marked }) { mut _v => {} }
                 }
             }
-            if !idle {
+            if !idle && p.flag_at(part, "WaveBar/ShowCursor") {
                 v.row("cursor-row", ui.Box.fill()) { mut v =>
-                    v.spacer("before", .Fixed { pt: std.num.max(at - 1.0, 0.0) }, .Fixed { pt: 1.0 })
-                    v.col("cursor", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: cursor }) { mut _v => {} }
+                    v.spacer("before", .Fixed { pt: std.num.max(at - std.f32.floor(thick / 2.0), 0.0) }, .Fixed { pt: 1.0 })
+                    v.col("cursor", ui.Box { w: .Fixed { pt: thick }, h: .Fill, style: cursor }) { mut _v => {} }
                 }
             }
         }

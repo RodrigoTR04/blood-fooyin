@@ -5,7 +5,7 @@ pub const SCROLLBAR: f32 = 21.0
 
 /// Lists that have a bar to scroll with.
 @derive(Copy, Eq)
-pub enum Scrolls { Tracks, Tree, Queue, Filter { at: u64 } }
+pub enum Scrolls { Tracks, Tree, Queue, Filter { at: u64 }, Words }
 
 /// Whether there's more in a list than fits.
 pub fn has_more(l: ui.VList) -> bool { l.rows.total() > l.view }
@@ -51,18 +51,23 @@ pub fn Player.scroll_part_of(mut p: Player, what: Scrolls, part: f32) {
         .Tracks => scroll_part(mut p.view, part)
         .Tree => scroll_part(mut p.browse.view, part)
         .Queue => scroll_part(mut p.free.queue, part)
+        .Words => {
+            p.lyrics.since = .None
+            scroll_part(mut p.lyrics.view, part)
+        }
         .Filter { at } => { if at < p.filters.columns.len() { scroll_part(mut p.filters.columns[at].view, part) } }
     }
 }
 
 /// Draws the list of tracks with everything around it.
 pub fn draw_track_list(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let bar = p.flag("PlaylistWidget/Scrollbar") && has_more(p.view)
+    let bar = p.flag(p.list_key("Scrollbar")) && has_more(p.view) && !p.shows_stations_large()
     let inner = if bar { width - SCROLLBAR } else { width }
     v.row("list-across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
     v.col("list-main", ui.Box { w: .Fixed { pt: inner }, h: .Fill }) { mut v =>
     if p.shows_header() { draw_header(p, mut v, inner) }
-    if (p.tab is .Radio) && p.shown.is_empty() { v.text("radio-hint", p.radio_hint(), v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
+    if (p.tab is .Radio) && p.shown.is_empty() { draw_note(p, mut v, p.radio_hint()); return }
+    if p.shows_stations_large() { draw_stations_large(p, mut v); return }
     v.stack("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             v.col("tracks-side", ui.Box { w: .Fixed { pt: inner }, h: .Fill }) { mut v => draw_rows(p, mut v, inner) }
@@ -75,7 +80,7 @@ pub fn draw_track_list(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
 }
 
-pub fn Player.shows_header(p: Player) -> bool { p.flag("PlaylistWidget/Header") || p.tab is .Radio }
+pub fn Player.shows_header(p: Player) -> bool { p.flag(p.list_key("Header")) && !p.shows_stations_large() }
 
 /// The headers of what's at the top, once they'd be out of view.
 priv fn draw_staying(p: Player, mut v: ui.View<Msg>, width: f32) {

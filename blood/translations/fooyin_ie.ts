@@ -567,6 +567,14 @@
         <source>Slider</source>
         <translation>Glissator</translation>
     </message>
+    <message>
+        <source>Min/Max</source>
+        <translation type="unfinished">Minimum/maximum</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation type="unfinished">Silentie</translation>
+    </message>
 </context>
 <context>
     <name>pages</name>
@@ -747,6 +755,17 @@
     <message>
         <source>Select Colour</source>
         <translation>Selecter un color</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Minimum</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Maximum</translation>
     </message>
 </context>
 <context>

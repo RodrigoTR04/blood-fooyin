@@ -153,6 +153,13 @@
     </message>
 </context>
 <context>
+    <name>options_play</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">แสดง</translation>
+    </message>
+</context>
+<context>
     <name>pages_table</name>
     <message>
         <source>Interface</source>
@@ -177,10 +184,6 @@
     <message>
         <source>Right:</source>
         <translation>%ขวา:</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">แสดง</translation>
     </message>
     <message>
         <source>Double-click:</source>

@@ -4,7 +4,7 @@ namespace fooyin
 priv fn is_among(all: Vec<str>, name: str) -> bool { all.contains(name) }
 
 /// Where the list of playlists, the queue and others say that there's nothing.
-priv fn draw_note(p: Player, mut v: ui.View<Msg>, text: str) {
+fn draw_note(p: Player, mut v: ui.View<Msg>, text: str) {
     v.col("note", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         v.text_box("text", text, .Fill, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Center) }))
     }
@@ -14,9 +14,10 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32, waves: bool) 
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
     let time = v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Center) })
-    let labels = p.flag("SeekBar/ShowLabels") && !waves
+    let labels = if waves { p.flag_at(p.wave_part(), "WaveBar/ShowLabels") } else { p.flag("SeekBar/ShowLabels") }
+    let left = if waves { p.flag_at(p.wave_part(), "WaveBar/ShowRemainingTime") } else { p.wave.remaining }
     let now = fycore.format_duration(p.position_ms)
-    let end = if duration == 0 && p.is_live() { p.look.say("Live") } else if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }
+    let end = if duration == 0 && p.is_live() { p.look.say("Live") } else if left && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }
     // Each has room for its own numbers, which are all as wide as each other.
     let first = std.f32.ceil(v.measure_text(now, ui.Font.sized(13.0, 0u8))) + 2.0
     let last = std.f32.ceil(v.measure_text(end, ui.Font.sized(13.0, 0u8))) + 2.0
@@ -181,10 +182,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         }
         "MainMenuButton" => v.row("part", line) { mut v => button(mut v, p.look, "menu", p.look.say("Menu"), ui.kit.ButtonStyle { kind: if p.free.menu { .Primary } else { .Secondary }, size: .Sm }, .Free(.Menu)) }
         "Spectrum" | "VUMeter" | "PeakMeter" | "Oscilloscope" | "Spectrogram" | "WholeSpectrogram" | "ProjectM" => {
-            // One of them moves at a time.
-            let moving: Option<u64> = .None
-            for i in l.all() { if moving is .None && visual_of(l.nodes[i].widget) != .Off && p.free.places[i].shown { moving = .Some(i) } }
-            if moving == .Some(at) { draw_strip(p, mut v, width) } else { draw_note(p, mut v, "Only one of the visuals moves at a time") }
+            if p.show_of(.Some(at)) is .None && !(p.scene_show() is .None) { draw_note(p, mut v, p.look.say("There can only be one projectM")) } else { draw_strip(p, mut v, .Some(at)) }
         }
         "RadioGuide" => v.col("part", whole) { mut v => draw_guide(p, mut v, width) }
         "RadioSearch" => v.row("part", line) { mut v => draw_radio_head(p, mut v, field) }

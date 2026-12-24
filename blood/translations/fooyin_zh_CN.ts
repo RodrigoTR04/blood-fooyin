@@ -1917,13 +1917,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>窗口</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -2154,10 +2147,81 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>歌词设置…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation>边距</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>底部</translation>
+    </message>
+    <message>
+        <source>Centre last line</source>
+        <translation>中心最后一行</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>边缘淡变大小</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>当前行的字体</translation>
+    </message>
+    <message>
+        <source>Progress highlighting</source>
+        <translation>进度高亮显示</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation>颜色</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>未播放行的颜色</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>点击定位</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>只对有时间信息的歌词生效。.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">正在滚动</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>滚动模式</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>带时间信息的歌词会被滚动</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手动</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>同步</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>选择歌词</translation>
     </message>
 </context>
 <context>
@@ -2303,10 +2367,6 @@
         <translation>背面</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>自动</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation type="unfinished">水平</translation>
     </message>
@@ -2363,6 +2423,14 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">背景</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>窗口</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>磁盘缓存使用情况</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2442,10 +2510,6 @@
     <message>
         <source>Top</source>
         <translation>顶部</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>底部</translation>
     </message>
     <message>
         <source>Below</source>
@@ -2529,10 +2593,6 @@
     <message>
         <source>Show queue indexes in playlists</source>
         <translation>在播放列表中显示队列索引</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">正在滚动</translation>
     </message>
     <message>
         <source>Keep group headers in view</source>
@@ -3181,6 +3241,18 @@
         <translation>在此设置 B 点</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>最小/最大</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>静默</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>显示</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>配置已列出的设备…</translation>
     </message>
@@ -3207,6 +3279,29 @@
     <message>
         <source>No presets</source>
         <translation>无预设</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation>顶部标签</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation>底部标签</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation>左侧标签</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation>右侧标签</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>高亮</translation>
     </message>
 </context>
 <context>
@@ -3674,10 +3769,6 @@
         <translation>未选中的项目将从单选按钮浏览器上下文菜单中隐藏。.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation>边距</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>使用自定义边距</translation>
     </message>
@@ -3734,10 +3825,6 @@
         <translation>状态栏</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>显示</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>双击:</translation>
     </message>
@@ -3784,10 +3871,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>基础（另一种）</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>高亮</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -5223,12 +5306,75 @@
         <translation>得票最高</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>正在加载电台…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>没有保存的电台</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>未找到电台</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>搜索电台</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>保存搜索</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation>国家</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>任何国家</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>任何语言</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>任何类型</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>标签</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>任何标签</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>任何编解码器</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>筛选 (%1)</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>最小</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>最大</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>清除筛选</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>固定筛选器到栏</translation>
     </message>
 </context>
 <context>
@@ -5431,13 +5577,6 @@
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>频段</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -5463,18 +5602,22 @@
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>小节</translation>
+        <source>Sample rate based (%1 ms)</source>
+        <translation>基于采样率（%1 ms）</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>平滑平均</translation>
+        <source>Gridlines</source>
+        <translation>网格线</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>平均</translation>
+        <source>Curve duration</source>
+        <translation>曲线持续时间</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>缩放</translation>
     </message>
 </context>
 <context>

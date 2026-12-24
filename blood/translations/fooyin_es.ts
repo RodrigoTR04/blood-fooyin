@@ -901,8 +901,16 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Abajo</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Colores</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automático</translation>
     </message>
 </context>
 <context>
@@ -967,10 +975,6 @@
         <source>Back cover</source>
         <translation type="unfinished">Contraportada</translation>
     </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automático</translation>
-    </message>
 </context>
 <context>
     <name>menu_order</name>
@@ -1000,6 +1004,10 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Fondo</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Uso de caché del disco</translation>
     </message>
 </context>
 <context>
@@ -1047,10 +1055,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Arriba</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Abajo</translation>
     </message>
     <message>
         <source>Below</source>
@@ -1212,6 +1216,17 @@
     <message>
         <source>Filename</source>
         <translation type="unfinished">Nombre del archivo</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visualización</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Resaltado</translation>
     </message>
 </context>
 <context>
@@ -1428,10 +1443,6 @@
         <translation>Barra de estado</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Visualización</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Doble clic:</translation>
     </message>
@@ -1478,10 +1489,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Base (Alternativo)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Resaltado</translation>
     </message>
     <message>
         <source>Highlighted text</source>

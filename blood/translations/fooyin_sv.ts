@@ -1909,13 +1909,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>Fönster</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -2146,10 +2139,81 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>Låttextinställningar…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation>Marginaler</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Botten</translation>
+    </message>
+    <message>
+        <source>Centre last line</source>
+        <translation>Centrera sista rad</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>Kant-toningsstorlek</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>Aktuell rad-typsnitt</translation>
+    </message>
+    <message>
+        <source>Progress highlighting</source>
+        <translation>Förloppsmarkering</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation>Färger</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>Ospelad rad-färg</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>Leta vid klick</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>Detta kommer bara fungera med synkade låttexter.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation>Skrollning</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>Skrolläge</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>Synkad låttext kommer skrollas</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuell</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Synkad</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatisk</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Välj låttext</translation>
     </message>
 </context>
 <context>
@@ -2291,10 +2355,6 @@
         <translation>Baksidsomslag</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>Automatisk</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation>Horisontell</translation>
     </message>
@@ -2351,6 +2411,14 @@
     <message>
         <source>Background</source>
         <translation>Bakgrund</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Fönster</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Diskcacheanvändning</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2430,10 +2498,6 @@
     <message>
         <source>Top</source>
         <translation>Topp</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>Botten</translation>
     </message>
     <message>
         <source>Expand selected group</source>
@@ -2593,10 +2657,6 @@
     <message>
         <source>Show queue indexes in playlists</source>
         <translation>Visa köindex i spellistor</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation>Skrollning</translation>
     </message>
     <message>
         <source>Keep group headers in view</source>
@@ -3205,6 +3265,18 @@
         <translation>Sätt B här</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>Min/Max</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Tystnad</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visning</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>Konfigurera listade enheter…</translation>
     </message>
@@ -3231,6 +3303,29 @@
     <message>
         <source>No presets</source>
         <translation>Inga förinställningar</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation>Toppetiketter</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation>Bottenetiketter</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation>Vänsteretiketter</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation>Högeretiketter</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Markerat</translation>
     </message>
 </context>
 <context>
@@ -3698,10 +3793,6 @@
         <translation>Obockade saker kommer vara dolda från radiobläddrarens snabbmeny.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation>Marginaler</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>Använd egna marginaler</translation>
     </message>
@@ -3758,10 +3849,6 @@
         <translation>Statusfält</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Visning</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Dubbelklick:</translation>
     </message>
@@ -3808,10 +3895,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Bas (alternativ)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Markerat</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -5199,12 +5282,75 @@
         <translation>Toppröstade</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>Läser in stationer…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>Inga sparade stationer</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>Inga stationer hittade</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>Sök stationer</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>Spara sökning</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>Vilket land som helst</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>Vilket språk som helst</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>Vilken genre som helst</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tagg</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>Vilken tagg som helst</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>Vilken kodek som helst</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>Filter (%1)</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Max</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>Rensa filter</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>Fäst filter till fält</translation>
     </message>
 </context>
 <context>
@@ -5407,13 +5553,6 @@
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>Band</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -5439,18 +5578,22 @@
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>Stolpar</translation>
+        <source>Sample rate based (%1 ms)</source>
+        <translation>Samplingsfrekvensbaserat (%1 ms)</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>utjämnat medelvärde</translation>
+        <source>Gridlines</source>
+        <translation>Rutnätslinjer</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>medelvärde</translation>
+        <source>Curve duration</source>
+        <translation>Kurvlängd</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
     </message>
 </context>
 <context>

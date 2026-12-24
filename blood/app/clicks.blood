@@ -107,9 +107,24 @@ fn Player.do_with(mut p: Player, does: i64, plays: bool, results: str, mut out: 
 
 /// Does what's wanted when the row `at` of the list is pressed twice, or with the middle button.
 fn Player.press_row(mut p: Player, at: u64, twice: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if p.tab is .Radio {
+        match p.num(if twice { "RadioBrowser/DoubleClickAction" } else { "RadioBrowser/MiddleClickAction" }) {
+            0 => {}
+            5 => p.update(.PlayAt(at), mut out, mut jobs)
+            100 => {
+                p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs)
+                p.update(.Radio(.Save), mut out, mut jobs)
+            }
+            n => {
+                p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs)
+                p.do_with(n, p.flag("RadioBrowser/PlaybackOnSend"), "", mut out, mut jobs)
+            }
+        }
+        return
+    }
     let does = p.num(if twice { "PlaylistWidget/DoubleClickBehaviour" } else { "PlaylistWidget/MiddleClickBehaviour" })
     if does == 0 { return }
-    if does == 5 || p.tab is .Radio {
+    if does == 5 {
         p.update(.PlayAt(at), mut out, mut jobs)
         return
     }

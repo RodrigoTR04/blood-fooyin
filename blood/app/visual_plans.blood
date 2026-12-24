@@ -1,0 +1,352 @@
+/// Where labels and lines go around what moves with the music, worked out as the C++ version does.
+namespace fooyin
+
+/// How high a line of text of this size is.
+fn line_of(size: f32) -> f32 { std.f32.ceil(size * 1.362) }
+priv fn above_line(size: f32) -> f32 { size * 1.069 }
+
+/// About how wide a short label is, in the usual font.
+priv fn label_width(text: str, size: f32) -> f32 {
+    let w: f32 = 0.0
+    for c in text.chars() {
+        w += match c {
+            x if x >= '0' && x <= '9' => 0.572, '.' | ':' => 0.268, '-' => 0.322, ' ' => 0.26, 'k' => 0.534, 'H' | 'D' => 0.735, 'z' => 0.47, 'd' => 0.615, 'B' => 0.65, 'T' | 'L' | 'F' | 'E' => 0.54, 'R' | 'S' | 'C' => 0.61, '#' => 0.646, 'M' => 0.9, _ => 0.6
+        }
+    }
+    w * size
+}
+
+pub struct VisualPlan {
+    /// Where the picture itself is, in pixels.
+    pub plot: fyaudio.Area = fyaudio.Area {}
+    pub words: Vec<VisualWord> = []
+    /// The lines between it and them, in pixels: how far right or down each is, or its whole place.
+    pub uprights: Vec<u64> = []
+    pub ticks: Vec<fyaudio.Area> = []
+}
+
+priv const NOTE_NAMES: [str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+pub fn note_name(n: u64) -> str { "${NOTE_NAMES[n % 12]}${n / 12}" }
+
+/// A frequency as it's written below a band.
+pub fn band_label(hz: f64) -> str {
+    if hz < 1000.0 { return "${std.f64.round(hz).to_u64()}" }
+    if hz >= 10_000.0 { "${std.f64.round(hz / 1000.0).to_u64()}k" } else { "${std.text.fmt_f64_fixed(hz / 1000.0, 1)}k" }
+}
+
+/// Whether labels, each with its middle, fit next to each other in `wide` if it's every `step`th of them from `first` on.
+priv fn labels_fit(all: Vec<(str, f32)>, first: u64, step: u64, wide: f32, size: f32) -> bool {
+    let end: f32 = -1.0
+    let i = first
+    while i < all.len() {
+        let w = label_width(all[i].0, size)
+        if w > wide { return false }
+        let left = std.num.clamp(all[i].1 - w / 2.0, 0.0, wide - w)
+        if left <= end + (if end < 0.0 { 0.0 } else { LABEL_PAD }) { return false }
+        end = left + w - 1.0
+        i += step
+    }
+    true
+}
+priv const LABEL_PAD: f32 = 6.0
+
+priv fn every(all: Vec<(str, f32)>, first: u64, step: u64) -> Vec<(str, f32)> { [all[i].clone() for i in first..all.len() if (i - first) % step == 0] }
+
+/// Which of the bands or notes are written, and the middle of each, for a picture that's `wide`.
+pub fn spectrum_labels(s: fyaudio.SpectrumStyle, wide: f32, size: f32, sharp: f32) -> Vec<(str, f32)> {
+    if s.notes {
+        let each = wide / s.count().to_f32()
+        // All keys, or only the white ones, or only the Cs.
+        for least in 0..3 {
+            let some: Vec<(str, f32)> = []
+            for n in s.lowest_note..s.highest_note + 1 {
+                let first = n == s.lowest_note || n % 12 == 0
+                if first || (least == 0) || (least == 1 && !fyaudio.is_black(n)) { some.push((if first { note_name(n) } else { NOTE_NAMES[n % 12].clone() }, ((n - s.lowest_note).to_f32() + 0.5) * each)) }
+            }
+            if labels_fit(some, 0, 1, wide, size) { return some }
+            if least == 2 { for step in 2..some.len() + 1 { if labels_fit(some, 0, step, wide, size) { return every(some, 0, step) } } }
+        }
+        return []
+    }
+    let all = [(band_label(s.hertz(x.band)), (x.x.to_f32() + x.w.to_f32() / 2.0) / sharp) for x in s.bar_places((wide * sharp).to_u64(), sharp)]
+    for step in 1..all.len() + 1 { for first in 0..step { if labels_fit(all, first, step, wide, size) { return every(all, first, step) } } }
+    []
+}
+
+/// The decibels at the seven lines, each with how far down it is. There are none if they don't fit.
+priv fn decibel_labels(s: fyaudio.SpectrumStyle, top: f32, high: f32, whole: f32, size: f32) -> Vec<(str, f32)> {
+    let out: Vec<(str, f32)> = []
+    let line = size * 1.362
+    let before: f32 = -1.0
+    for x in s.levels() {
+        let y = std.num.clamp(top + (high - 1.0) * x.1.to_f32() - line / 2.0, 0.0, std.num.max(whole - line, 0.0))
+        if y <= before || y + line > whole + 0.5 { return [] }
+        out.push(("${x.0} dB", y))
+        before = y + line - 1.0
+    }
+    out
+}
+
+priv fn pixels(x: f32, y: f32, w: f32, h: f32, sharp: f32) -> fyaudio.Area {
+    let (l, t) = ((std.num.max(x, 0.0) * sharp).to_u64(), (std.num.max(y, 0.0) * sharp).to_u64())
+    fyaudio.Area { x: l, y: t, w: (std.num.max(x + w, 0.0) * sharp).to_u64() - l, h: (std.num.max(y + h, 0.0) * sharp).to_u64() - t }
+}
+
+pub fn plan_spectrum(s: fyaudio.SpectrumStyle, w: f32, h: f32, size: f32, sharp: f32) -> VisualPlan {
+    let out = VisualPlan {}
+    let line = line_of(size)
+    let row = line + LABEL_PAD
+    let side = label_width("-120 dB", size) + LABEL_PAD
+    let beside = s.left || s.right
+    let along = s.top || s.bottom
+    let x: f32 = 0.0
+    let y: f32 = 0.0
+    let wide = w
+    let high = h
+    let levels: Vec<(str, f32)> = []
+    // What's beside it needs height, and what's along it needs width, so each can make the other not fit.
+    for _ in 0..3 {
+        x = if beside && s.left { side } else { 0.0 }
+        wide = w - x - if beside && s.right { side } else { 0.0 }
+        y = if along && s.top { row } else { 0.0 }
+        high = h - y - if along && s.bottom { row } else { 0.0 }
+        if wide < 1.0 || high < 1.0 { beside = false; along = false; continue }
+        let plot = s.plot(pixels(x, y, wide, high, sharp), sharp)
+        levels = decibel_labels(s, plot.y.to_f32() / sharp, plot.h.to_f32() / sharp, h, size)
+        let next_beside = (s.left || s.right) && !levels.is_empty()
+        let next_along = (s.top || s.bottom) && h - (if s.top { row } else { 0.0 }) - (if s.bottom { row } else { 0.0 }) >= row * 2.0 && !spectrum_labels(s, wide, size, sharp).is_empty()
+        if next_beside == beside && next_along == along { break }
+        beside = next_beside
+        along = next_along
+    }
+    if wide < 1.0 || high < 1.0 { return out }
+    out.plot = s.plot(pixels(x, y, wide, high, sharp), sharp)
+    let labels: Vec<(str, f32)> = if along || (s.upright_lines && !s.notes) { spectrum_labels(s, wide, size, sharp) } else { [] }
+    if along {
+        for l in labels {
+            let room = label_width(l.0, size) + 6.0
+            let at = std.num.clamp(x + l.1 - room / 2.0, x - 3.0, std.num.max(x + wide - room + 3.0, x - 3.0))
+            if s.top { out.words.push(VisualWord { text: l.0.clone(), x: at, y: y - line, w: room }) }
+            if s.bottom { out.words.push(VisualWord { text: l.0.clone(), x: at, y: y + high + LABEL_PAD - 1.0, w: room }) }
+        }
+    }
+    if beside { for l in levels {
+        if s.left { out.words.push(VisualWord { text: l.0.clone(), x: 0.0, y: l.1, w: side, side: .Left }) }
+        if s.right { out.words.push(VisualWord { text: l.0.clone(), x: x + wide + LABEL_PAD - 1.0, y: l.1, w: side, side: .Left }) }
+    } }
+    if s.upright_lines {
+        if s.notes {
+            for n in s.lowest_note..s.highest_note + 1 { if n == s.lowest_note || n % 12 == 0 { out.uprights.push(out.plot.x + ((n - s.lowest_note) * 2 + 1) * out.plot.w / (s.count() * 2)) } }
+        } else { for l in labels { out.uprights.push(out.plot.x + std.f32.round(l.1 * sharp).to_u64()) } }
+    }
+    out
+}
+
+priv const CHANNEL_NAMES: [str; 18] = ["FL", "FR", "FC", "LFE", "SL", "SR", "BL", "BR", "BC", "TFL", "TFR", "TBC", "TML", "TMR", "TFLR", "TFRL", "TBR", "TBL"]
+
+priv fn how_many(a: bool, b: bool) -> f32 { (if a { 1.0f32 } else { 0.0 }) + if b { 1.0f32 } else { 0.0 } }
+
+/// For the meters, with labels at the top, the bottom, the left and the right if they're wanted.
+pub fn plan_meters(on: Vec<bool>, at_end: bool, channels: u64, lies: bool, gap: f32, w: f32, h: f32, size: f32, sharp: f32) -> VisualPlan {
+    let out = VisualPlan {}
+    let line = line_of(size)
+    let scale = label_width("-60dB", size)
+    let name = std.num.max(label_width("TFLR", size), label_width("Unknown", size))
+    let count = channels.to_f32()
+    // The room for a line of labels above, and for a column of them.
+    let row = if lies { size + 10.0 } else { size + 5.0 }
+    let column = if lies { name + 5.0 } else { scale + 10.0 }
+    let rows = row * how_many(on[0], on[1])
+    let columns = column * how_many(on[2], on[3])
+    // Decibels go along the bars, and the channels' names across them.
+    let along = if lies { on[0] || on[1] } else { on[2] || on[3] }
+    let across = if lies { on[2] || on[3] } else { on[0] || on[1] }
+    let decibels = along
+    let names = across
+    for _ in 0..2 {
+        if lies {
+            decibels = along && h > rows && w - (if names { columns } else { 0.0 }) >= 6.0 * (scale + 10.0)
+            names = across && w > columns && h - (if decibels { rows } else { 0.0 }) >= count * line + gap * (count - 1.0)
+        } else {
+            decibels = along && w > columns && h - (if names { rows } else { 0.0 }) >= 6.0 * (line + 2.0)
+            names = across && h > rows && w - (if decibels { columns } else { 0.0 }) >= count * name + gap * (count - 1.0)
+        }
+    }
+    let shows_rows = if lies { decibels } else { names }
+    let shows_columns = if lies { names } else { decibels }
+    let x = if shows_columns && on[2] { column } else { 0.0 }
+    let y = if shows_rows && on[0] { row } else { 0.0 }
+    let wide = std.num.max(w - x - if shows_columns && on[3] { column } else { 0.0 }, 1.0)
+    let high = std.num.max(h - y - if shows_rows && on[1] { row } else { 0.0 }, 1.0)
+    out.plot = pixels(x, y, wide, high, sharp)
+    if decibels { for db in [-60i64, -50, -40, -30, -20, -10, 0] {
+        let place = fyaudio.meter_place(db.to_f32())
+        let text = "${db}dB"
+        let room = label_width(text, size) + 6.0
+        if lies {
+            let middle = x + wide * place
+            let left = std.num.clamp(middle - room / 2.0, -3.0, std.num.max(w - room + 3.0, -3.0))
+            if on[0] { out.words.push(VisualWord { text: text.clone(), x: left, y: y - 5.0 - above_line(size), w: room }) }
+            if on[1] { out.words.push(VisualWord { text: text.clone(), x: left, y: y + high + 5.0, w: room }) }
+            out.uprights.push(std.num.min((middle * sharp).to_u64(), out.plot.x + out.plot.w - 1))
+        } else {
+            let middle = y + high * (1.0 - place)
+            let top = std.num.clamp(middle + line / 4.0 - above_line(size), 0.0, std.num.max(h - line, 0.0))
+            if on[2] { out.words.push(VisualWord { text: text.clone(), x: x - 5.0 - room, y: top, w: room, side: .Right }) }
+            if on[3] { out.words.push(VisualWord { text: text.clone(), x: if at_end { w - 5.0 - room } else { x + wide + 5.0 }, y: top, w: room, side: if at_end { .Right } else { .Left } }) }
+            out.uprights.push(std.num.min((middle * sharp).to_u64(), out.plot.y + out.plot.h - 1))
+        }
+    } }
+    if names {
+        let each = ((if lies { high } else { wide }) - gap * (count - 1.0)) / count
+        for i in 0..channels {
+            let middle = (if lies { y } else { x }) + i.to_f32() * (each + gap) + each / 2.0
+            let text = if i < CHANNEL_NAMES.len() { CHANNEL_NAMES[i].clone() } else { "Unknown" }
+            if lies {
+                if on[2] { out.words.push(VisualWord { text: text.clone(), x: 0.0, y: middle - line / 2.0, w: x - 5.0, side: .Right }) }
+                if on[3] { out.words.push(VisualWord { text: text.clone(), x: x + wide + 5.0, y: middle - line / 2.0, w: name, side: .Left }) }
+            } else {
+                if on[0] { out.words.push(VisualWord { text: text.clone(), x: middle - name / 2.0, y: y - 5.0 - above_line(size), w: name }) }
+                if on[1] { out.words.push(VisualWord { text: text.clone(), x: middle - name / 2.0, y: y + high + row - 5.0 - above_line(size), w: name }) }
+            }
+        }
+    }
+    out
+}
+
+priv const TIME_STEPS: [i64; 17] = [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 18000, 36000, 86400]
+
+priv fn hertz_y(s: fyaudio.GramStyle, hz: f64, least: f64, most: f64, high: f32) -> f32 {
+    let ratio = if s.octaves && most > least { std.f64.ln(hz / least) / std.f64.ln(most / least) } else { hz / most }
+    high - 1.0 - std.f64.round(ratio * (high - 1.0).to_f64()).to_f32()
+}
+priv fn hertz_name(hz: f64, most: f64) -> str {
+    if hz < 1000.0 { return "${std.f64.round(hz).to_u64()} Hz" }
+    "${short_real(if hz == most { std.f64.floor(hz / 1000.0) } else { hz / 1000.0 })} kHz"
+}
+
+/// The frequencies next to one channel that's `high`, each with how far from its top it is.
+pub fn gram_marks(s: fyaudio.GramStyle, rate: u64, high: f32, line: f32) -> Vec<(str, f32)> {
+    let most = rate.to_f64() / 2.0
+    let least = if s.octaves { std.num.min(most, std.num.max(25.0, rate.to_f64() / s.size.to_f64())) } else { 0.0 }
+    let out: Vec<(str, f32)> = [(hertz_name(least, most), hertz_y(s, least, least, most, high))]
+    if high < line * 2.0 { return out }
+    out.push((hertz_name(most, most), hertz_y(s, most, least, most, high)))
+    let steps: Vec<f64> = []
+    if s.octaves {
+        let base = 1.0
+        while base < most { for by in [1.0f64, 2.0, 5.0] { if base * by > least && base * by < most { steps.push(base * by) } }; base *= 10.0 }
+    } else {
+        for step in [10.0f64, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0, 20_000.0, 50_000.0, 100_000.0] {
+            if (high - 1.0).to_f64() / most * step < line.to_f64() * 3.0 { continue }
+            let at = step
+            while at < most { steps.push(at); at += step }
+            break
+        }
+    }
+    let last = high - 1.0
+    for hz in steps {
+        let y = hertz_y(s, hz, least, most, high)
+        if last - y >= line * (if s.octaves { 3.0 } else { 2.0 }) && y >= line * 1.5 {
+            out.push((hertz_name(hz, most), y))
+            last = y
+        }
+    }
+    out
+}
+
+/// For the spectrogram of a whole track that lasts `long` milliseconds.
+pub fn plan_gram(s: fyaudio.GramStyle, on: Vec<bool>, rate: u64, parts: u64, long: i64, w: f32, h: f32, size: f32, sharp: f32) -> VisualPlan {
+    let out = VisualPlan {}
+    let line = line_of(size)
+    if w < 200.0 || h < 80.0 {
+        out.plot = pixels(0.0, 0.0, w, h, sharp)
+        return out
+    }
+    let side = label_width("999.9 kHz", size) + 8.0
+    let row = line + 6.0
+    let x = if on[2] { side } else { 0.0 }
+    let y = if on[0] { row } else { 0.0 }
+    let wide = w - x - if on[3] { side } else { 0.0 }
+    let high = h - y - if on[1] { row } else { 0.0 }
+    out.plot = pixels(x, y, wide, high, sharp)
+    let thin = std.num.max(sharp.to_u64(), 1)
+    let reach = (3.0 * sharp).to_u64()
+    if long > 0 && (on[0] || on[1]) {
+        let last_text = fycore.format_duration(long.to_u64())
+        let end = label_width(last_text, size)
+        let room = std.num.max(label_width(fycore.format_duration(0), size), end)
+        let step: i64 = 0
+        for one in TIME_STEPS { if step == 0 && (wide - 1.0).to_f64() / (long.to_f64() / 1000.0) * one.to_f64() >= (room * 1.5).to_f64() { step = one } }
+        let times: Vec<i64> = [0]
+        if step > 0 { let t = step * 1000; while t < long { times.push(t); t += step * 1000 } }
+        if end <= wide { times.push(long) }
+        let before = -8.0f32
+        for t in times {
+            let text = fycore.format_duration(t.to_u64())
+            let own = label_width(text, size)
+            if own > wide { continue }
+            let middle = ((wide - 1.0).to_f64() * t.to_f64() / long.to_f64()).to_f32()
+            let left = std.num.clamp(middle - own / 2.0, 0.0, wide - own)
+            if !(t == long && end <= wide) && (left < before + 8.0 || (end <= wide && left + own + 8.0 > wide - end)) { continue }
+            if on[0] { out.words.push(VisualWord { text: text.clone(), x: x + left - 3.0, y: y - line - 6.0, w: own + 6.0 }) }
+            if on[1] { out.words.push(VisualWord { text: text.clone(), x: x + left - 3.0, y: y + high + 4.0, w: own + 6.0 }) }
+            let at = out.plot.x + (middle * sharp).to_u64()
+            if on[0] { out.ticks.push(fyaudio.Area { x: at, y: out.plot.y - std.num.min(reach, out.plot.y), w: thin, h: reach }) }
+            if on[1] { out.ticks.push(fyaudio.Area { x: at, y: out.plot.y + out.plot.h, w: thin, h: reach }) }
+            before = left + own
+        }
+    }
+    if rate == 0 || !(on[2] || on[3]) { return out }
+    let (each, gap) = s.rooms(parts, out.plot.h, sharp)
+    for part in 0..parts {
+        let top = y + (part * (each + gap)).to_f32() / sharp
+        let tall = each.to_f32() / sharp
+        for m in gram_marks(s, rate, tall, line) {
+            let label = std.num.clamp(top + m.1 - line / 2.0, top, std.num.max(top + tall - line, top))
+            let at = ((top + m.1) * sharp).to_u64()
+            if on[2] {
+                out.words.push(VisualWord { text: m.0.clone(), x: 0.0, y: label, w: x - 6.0, side: .Right })
+                out.ticks.push(fyaudio.Area { x: out.plot.x - reach, y: at, w: reach, h: thin })
+            }
+            if on[3] {
+                out.words.push(VisualWord { text: m.0.clone(), x: x + wide + 5.0, y: label, w: side, side: .Left })
+                out.ticks.push(fyaudio.Area { x: out.plot.x + out.plot.w, y: at, w: reach, h: thin })
+            }
+        }
+    }
+    out
+}
+
+/// Says which band the pointer is on, and how loud that is.
+pub fn draw_spectrum_tip(p: Player, mut v: ui.View<Msg>, s: Show) {
+    let at = s.at
+    v.stack("points", ui.Box.fill()) { mut _v => {} }
+    v.on_input { move e => match e.kind {
+        .Move => ui.Reply.Send(Msg.Visual(.Point { at, x: e.x, y: e.y }))
+        .Leave => ui.Reply.Send(Msg.Visual(.Leave))
+        _ => .Pass
+    } }
+    let .Some(place) = s.pointer else { return }
+    if p.state == fyaudio.STOPPED { return }
+    let style = s.bars.style
+    let bars = style.bar_places(s.plot.2.to_u64(), 1.0)
+    let x = place.0 - s.plot.0
+    if bars.is_empty() || x < 0.0 || x > s.plot.2 { return }
+    let band = bars[0].band
+    for b in bars { if b.x.to_f32() <= x { band = b.band } }
+    if band >= s.bars.levels.len() { return }
+    let db = std.f32.round(style.min_db.to_f32() + (style.max_db - style.min_db).to_f32() * std.num.clamp(s.bars.levels[band], 0.0, 1.0)).to_i64()
+    let hz = "${std.f64.round(style.hertz(band)).to_u64()} Hz"
+    let first = if style.notes { "$hz (${note_name(style.lowest_note + band)})" } else { hz }
+    let wide = std.f32.ceil(v.measure_text(first, ui.Font.sized(DRAWN, 0u8))) + 22.0
+    let left = if place.0 + 8.0 + wide > s.w { std.num.max(place.0 - 8.0 - wide, 0.0) } else { place.0 + 8.0 }
+    let ink = v.style(ui.Style { color: .Some(p.look.ink_of("toolTip", "", "foregroundColour", p.look.colours.text)), font: ui.Font.sized(DRAWN, 0u8), text_align: .Some(.Center) })
+    v.col("tip-place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left, top: std.num.clamp(place.1 - 20.0, 0.0, std.num.max(s.h - 46.0, 0.0)), right: 0.0, bottom: 0.0 } }) { mut v =>
+        v.decorative()
+        v.col("tip", ui.Box { w: .Fixed { pt: wide }, h: .Hug, style: v.style(p.look.tip_style()) }) { mut v =>
+            v.text_box("band", first, .Fill, .Hug, ink)
+            v.text_box("level", "$db.00 dB", .Fill, .Hug, ink)
+        }
+    }
+}

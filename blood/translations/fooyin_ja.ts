@@ -1945,13 +1945,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>窓関数</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -2190,10 +2183,81 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>歌詞の設定…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation>余白</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>下</translation>
+    </message>
+    <message>
+        <source>Centre last line</source>
+        <translation>中央の 1行目</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>端のフェードサイズ</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>現在の行のフォント</translation>
+    </message>
+    <message>
+        <source>Progress highlighting</source>
+        <translation>進行状況のハイライト</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation>色</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>未再生行の色</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>クリックでシーク</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>これは同期歌詞でのみ機能します。.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation>スクロール</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>スクロールモード</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>同期歌詞がスクロールされます</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手動</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>同期</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>歌詞を選択</translation>
     </message>
 </context>
 <context>
@@ -2339,10 +2403,6 @@
         <translation>裏カバー</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>自動</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation>水平</translation>
     </message>
@@ -2399,6 +2459,14 @@
     <message>
         <source>Background</source>
         <translation>背景</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>窓関数</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>ディスクキャッシュの使用量</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2506,10 +2574,6 @@
     <message>
         <source>Top</source>
         <translation>上</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>下</translation>
     </message>
     <message>
         <source>Expansion</source>
@@ -2804,10 +2868,6 @@
     <message>
         <source>Show queue indexes in playlists</source>
         <translation>プレイリストにキュー番号を表示する</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation>スクロール</translation>
     </message>
     <message>
         <source>Keep group headers in view</source>
@@ -3472,6 +3532,18 @@
         <translation>ここで B を設定</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>最小/最大</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>無音</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>表示</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>一覧のデバイスを構成…</translation>
     </message>
@@ -3498,6 +3570,29 @@
     <message>
         <source>No presets</source>
         <translation>プリセットがありません</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation>上部ラベル</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation>下部ラベル</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation>左側ラベル</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation>右側ラベル</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>ハイライト</translation>
     </message>
 </context>
 <context>
@@ -4037,10 +4132,6 @@
         <translation>チェックを外した項目は、ラジオブラウザのコンテキストメニューから非表示になります。.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation>余白</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>カスタム余白を使用</translation>
     </message>
@@ -4097,10 +4188,6 @@
         <translation>ステータスバー</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>表示</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>ダブルクリック:</translation>
     </message>
@@ -4147,10 +4234,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>ベース (代替)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>ハイライト</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -5610,12 +5693,75 @@
         <translation>投票数上位</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>局を読み込んでいます…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>保存済みの局はありません</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>局が見つかりません</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>局を検索</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>検索を保存</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>すべての国</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>すべての言語</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>すべてのジャンル</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>タグ</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>すべてのタグ</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>すべてのコーデック</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>フィルター (%1)</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>最小</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>最大</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>フィルターをクリア</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>フィルターをバーに固定</translation>
     </message>
 </context>
 <context>
@@ -5822,13 +5968,6 @@
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>バンド</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -5854,18 +5993,22 @@
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>バー</translation>
+        <source>Sample rate based (%1 ms)</source>
+        <translation>サンプルレート基準 (%1 ms)</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>平滑化平均</translation>
+        <source>Gridlines</source>
+        <translation>グリッド線</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>平均</translation>
+        <source>Curve duration</source>
+        <translation>カーブの長さ</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>ズーム</translation>
     </message>
 </context>
 <context>

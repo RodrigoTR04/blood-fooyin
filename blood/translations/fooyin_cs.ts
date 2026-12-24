@@ -1945,13 +1945,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>Okno</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -2190,10 +2183,81 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>Nastavení textů písní…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation>Okraje</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Dole</translation>
+    </message>
+    <message>
+        <source>Centre last line</source>
+        <translation>Vycentrovat poslední řádek</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>Rozsah prolínání</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>Písmo aktuálního řádku</translation>
+    </message>
+    <message>
+        <source>Progress highlighting</source>
+        <translation>Zvýraznění průběhu</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation>Barvy</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>Barva nepřehraného řádku</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>Kliknutím přejít na</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>Funkční pouze pro synchronizované texty písní.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation>Rolování</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>Režim rolování</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>Rolovány budou synchronizované texty písní</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuální</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Synchronizovaný</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automaticky</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Vybrat text písně</translation>
     </message>
 </context>
 <context>
@@ -2339,10 +2403,6 @@
         <translation>Zadní přebal</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>Automaticky</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation>Horizontální</translation>
     </message>
@@ -2399,6 +2459,14 @@
     <message>
         <source>Background</source>
         <translation>Pozadí</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Okno</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Využití mezipaměti na disku</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2506,10 +2574,6 @@
     <message>
         <source>Top</source>
         <translation>Nahoře</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>Dole</translation>
     </message>
     <message>
         <source>Expansion</source>
@@ -2804,10 +2868,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Show queue indexes in playlists</source>
         <translation>V seznamu skladeb zobrazit pořadí ve frontě</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation>Rolování</translation>
     </message>
     <message>
         <source>Keep group headers in view</source>
@@ -3472,6 +3532,18 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Zde nastavit B</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>Min/Max</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Ticho</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Zobrazení</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>Nastavit uvedená zařízení…</translation>
     </message>
@@ -3498,6 +3570,29 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>No presets</source>
         <translation>Žádné předvolby</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation>Horní popisky</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation>Dolní popisky</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation>Levé popisky</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation>Pravé popisky</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Zvýraznění</translation>
     </message>
 </context>
 <context>
@@ -4037,10 +4132,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Nezaškrtnuté položky se nebudou zobrazovat v místní nabídce průzkumníka rádií.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation>Okraje</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>Přizpůsobit okraje</translation>
     </message>
@@ -4097,10 +4188,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Stavový řádek</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Zobrazení</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Dvojklik:</translation>
     </message>
@@ -4147,10 +4234,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Base (Alternate)</source>
         <translation>Základní (střídavá)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Zvýraznění</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -5610,12 +5693,75 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Nejvíce hlasů</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>Načítání stanic…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>Žádné uložené stanice</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>Žádné stanice</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>Vyhledat stanice</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>Uložit hledání</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation>Země</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>Jakákoliv země</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>Libovolný jazyk</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>Jakýkoliv žánr</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>Libovolný tag</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>Jakýkoliv kodek</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>Filtry ( %1 )</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Max</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>Zrušit filtr</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>Připnout na panel</translation>
     </message>
 </context>
 <context>
@@ -5822,13 +5968,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>Pásma</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -5854,18 +5993,22 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>Sloupce</translation>
+        <source>Sample rate based (%1 ms)</source>
+        <translation>Podle vzorkovací frekvence (%1 ms)</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>vyrovnaný průměr</translation>
+        <source>Gridlines</source>
+        <translation>Mřížka</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>průměr</translation>
+        <source>Curve duration</source>
+        <translation>Délka křivky</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Velikost</translation>
     </message>
 </context>
 <context>

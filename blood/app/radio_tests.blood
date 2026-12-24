@@ -118,7 +118,7 @@ test "the guide leads to stations" {
     guide_to(mut p, "Countries")
     guide_to(mut p, "Countries")
     guide_to(mut p, "Countries")
-    assert p.radio.to_ask.len() == 3 && p.radio.to_ask[2].countries
+    assert p.radio.to_ask.len() == 3 && p.radio.to_ask[2].category == "country"
     p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some([fyonline.Country { name: "Iceland", code: "IS", stations: 40 }]) })
     guide_to(mut p, "Iceland")
     if p.radio.to_ask[3].query is .Some(q) { assert fyonline.station_address(q, 0).contains("countrycode=IS") } else { assert false }
@@ -144,4 +144,39 @@ test "stations have pictures or initials" {
     assert p.station_picture(one) == "" && !read_session(p.session(900.0, 600.0).text()).station_pictures
     assert station_initials("BBC Radio 1") == "BR" && station_initials("  90's hits") == "9S" && station_initials("--") == "R" && station_initials("éire") == "É"
     assert station_colour("http://a") != station_colour("http://b")
+}
+
+test "filters go together with what's typed" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Radio(.Filters(.Open { x: 5.0, y: 5.0, which: "language" })))
+    assert p.radio.panel.open && p.radio.panel.list == "language" && p.radio.to_ask.len() == 1 && p.radio.to_ask[0].category == "language"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some([fyonline.Country { name: "german", code: "german", stations: 40 }]), category: "language" })
+    assert p.radio.categories("language").len() == 1 && p.radio.categories("genre").len() > 30
+    let _ = doing(mut p, .Radio(.Type("night")))
+    let _ = doing(mut p, .Radio(.Filters(.Set { which: "language", value: "german" })))
+    let _ = doing(mut p, .Radio(.Filters(.Set { which: "least", value: "128" })))
+    assert p.radio.searched == "night language:german bitrateMin:128" && p.radio.want.count() == 2 && p.radio.panel.list.is_empty()
+    let _ = doing(mut p, .Radio(.KeepSearch))
+    let _ = doing(mut p, .Radio(.Filters(.Reset)))
+    assert p.radio.want == StationWant {} && p.radio.text.is_empty()
+    // Kept ones have their filters.
+    let _ = doing(mut p, .Radio(.Again(p.radio.searches[0].clone())))
+    assert p.radio.text == "night" && p.radio.want.language == "german" && p.radio.want.least == 128
+    let _ = doing(mut p, .Radio(.Filters(.Pin("Country"))))
+    assert p.flag("RadioSearch/CountryFilterPinned")
+}
+
+test "stations can be shown as pictures" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    p.stations_loaded([station("s$i") for i in 0..10])
+    p.set_option("RadioBrowser/Display", "1")
+    p.settle_options()
+    p.fit_stations(500.0, 300.0)
+    assert p.shows_stations_large() && !p.shows_header() && p.radio.grid.rows.len() == 5
+    p.set_option("RadioBrowser/MiddleClickAction", "100")
+    p.settle_options()
+    let _ = doing(mut p, .PressRow { at: 3, twice: false })
+    assert p.radio.saved.len() == 9
 }

@@ -413,6 +413,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Automatic</source>
+        <translation>Automaattinen</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -466,10 +473,6 @@
         <source>Back cover</source>
         <translation>Takakansi</translation>
     </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automaattinen</translation>
-    </message>
 </context>
 <context>
     <name>menu_order</name>
@@ -491,6 +494,10 @@
     <message>
         <source>Searching</source>
         <translation>Haetaan</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Levyn välimuistin käyttö</translation>
     </message>
 </context>
 <context>
@@ -575,6 +582,10 @@
     <message>
         <source>Filename</source>
         <translation>Tiedostonimi</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Näytä</translation>
     </message>
 </context>
 <context>
@@ -741,10 +752,6 @@
     <message>
         <source>Right:</source>
         <translation>Oikealla:</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Näytä</translation>
     </message>
     <message>
         <source>Double-click:</source>

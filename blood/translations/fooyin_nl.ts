@@ -584,6 +584,10 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Onderkant</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Kleuren</translation>
     </message>
@@ -664,6 +668,10 @@
         <source>Background</source>
         <translation type="unfinished">Achtergrond</translation>
     </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Schijfcache-gebruik</translation>
+    </message>
 </context>
 <context>
     <name>options_filters</name>
@@ -706,10 +714,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Bovenkant</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Onderkant</translation>
     </message>
     <message>
         <source>Header</source>
@@ -852,6 +856,18 @@
         <source>Directory</source>
         <translation type="unfinished">Map</translation>
     </message>
+    <message>
+        <source>Min/Max</source>
+        <translation type="unfinished">Min./Max</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation type="unfinished">Stilte</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Weergave</translation>
+    </message>
 </context>
 <context>
     <name>pages</name>
@@ -993,10 +1009,6 @@
     <message>
         <source>Status Bar</source>
         <translation>Statusbalk</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Weergave</translation>
     </message>
     <message>
         <source>Double-click:</source>
@@ -1205,6 +1217,17 @@
     <message>
         <source>No artwork present</source>
         <translation>Geen albumhoes aanwezig</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Max</translation>
     </message>
 </context>
 <context>

@@ -1411,8 +1411,60 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Margins</source>
+        <translation type="unfinished">Marges</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Tout en Bas</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation type="unfinished">Police de la ligne en cours</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Couleurs</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation type="unfinished">Couleur de la ligne non jouée</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation type="unfinished">Déplacer la lecture en cliquant</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation type="unfinished">Cela ne fonctionnera que si les paroles sont synchronisées.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">Défilement</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation type="unfinished">Mode de Défilement</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation type="unfinished">Les paroles synchronisées défileront</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Manuel</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation type="unfinished">Synchronisé</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automatique</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Sélectionner les paroles</translation>
     </message>
 </context>
 <context>
@@ -1514,10 +1566,6 @@
         <translation>Pochette Arrière</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Automatique</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation type="unfinished">Horizontale</translation>
     </message>
@@ -1558,6 +1606,10 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Arrière-Plan</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Taille du cache</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -1611,10 +1663,6 @@
         <translation type="unfinished">Hauteur</translation>
     </message>
     <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Tout en Bas</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation type="unfinished">Ajouter au début de la file d'attente</translation>
     </message>
@@ -1640,10 +1688,6 @@
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Apparence</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">Défilement</translation>
     </message>
     <message>
         <source>Click Behaviour</source>
@@ -1884,8 +1928,27 @@
         <translation>Saut de balayage (long)</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation type="unfinished">Min/Max</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation type="unfinished">Silence</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
         <source>Disabled</source>
         <translation type="unfinished">Désactivé</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Sélection</translation>
     </message>
 </context>
 <context>
@@ -2086,10 +2149,6 @@
         <translation>Les éléments décochés ne seront pas affichés dans le menu contextuel de filtre de bibliothèque.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation type="unfinished">Marges</translation>
-    </message>
-    <message>
         <source>Left:</source>
         <translation>Gauche:</translation>
     </message>
@@ -2112,10 +2171,6 @@
     <message>
         <source>Status Bar</source>
         <translation>Barre d'État</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Affichage</translation>
     </message>
     <message>
         <source>Double-click:</source>
@@ -2156,10 +2211,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Base (alternatif)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Sélection</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -2782,6 +2833,17 @@
     <message>
         <source>Empty Queue</source>
         <translation>File d'attente vide</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Max</translation>
     </message>
 </context>
 <context>

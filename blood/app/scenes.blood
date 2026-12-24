@@ -204,7 +204,7 @@ pub fn Scenes.start_over(mut s: Scenes) {
 
 /// What to ask for now, if scenes are what moves. `width` and `height` are in pixels.
 pub fn Player.next_scene_asks(mut p: Player, now: i64, width: f64, height: f64) -> Vec<SceneAsk> {
-    if p.visual.kind != .Scenes {
+    if p.scene_show() is .None {
         if p.scenes.running { p.scenes.start_over() }
         return std.mem.take(mut p.scenes.to_ask)
     }
@@ -410,7 +410,7 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
             v.field("scenes-folder", look.say("The folder with projectM's presets"), p.scenes.typed, field) { move text => Msg.Scenes(.Folder(text)) }
             button(mut v, look, "use", look.say("Use"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Scenes(.Use))
         }
-        let words = if !p.scenes.problem.is_empty() { look.say(p.scenes.problem) } else if p.visual.kind != .Scenes { look.say("Choose projectM under \"Moving with the music\" in the settings to see them.") } else if p.scenes.count == 0 { look.say("Play something to see them.") } else { look.fill("%1 of %2: %3", ["${p.scenes.at + 1}", "${p.scenes.count}", p.scenes.name()]) }
+        let words = if !p.scenes.problem.is_empty() { look.say(p.scenes.problem) } else if p.scene_show() is .None { look.say("Choose projectM under \"Moving with the music\" in the settings to see them.") } else if p.scenes.count == 0 { look.say("Play something to see them.") } else { look.fill("%1 of %2: %3", ["${p.scenes.at + 1}", "${p.scenes.count}", p.scenes.name()]) }
         v.text_box("words", words, .Fixed { pt: std.num.min(width - 14.0, 820.0) }, .Fixed { pt: 20.0 }, muted)
         if p.scenes.running && p.scenes.count > 0 {
             v.row("moves", line) { mut v =>

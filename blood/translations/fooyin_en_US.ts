@@ -1758,13 +1758,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>Window</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -1975,10 +1968,81 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>Lyrics settings…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation type="unfinished">Margins</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Bottom</translation>
+    </message>
+    <message>
+        <source>Centre last line</source>
+        <translation>Center last line</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>Edge fade size</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>Current line font</translation>
+    </message>
+    <message>
+        <source>Progress highlighting</source>
+        <translation>Progress highlighting</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation>Colors</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>Unplayed line color</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>Seek on click</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>This will only function with synced lyrics.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">Scrolling</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>Scroll Mode</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>Synced lyrics will be scrolled</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Synced</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatic</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Select lyrics</translation>
     </message>
 </context>
 <context>
@@ -2112,10 +2176,6 @@
         <translation>Back Cover</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>Automatic</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation type="unfinished">Horizontal</translation>
     </message>
@@ -2172,6 +2232,14 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Background</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Window</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Disk cache usage</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2257,10 +2325,6 @@
         <translation type="unfinished">Top</translation>
     </message>
     <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Bottom</translation>
-    </message>
-    <message>
         <source>Below</source>
         <translation>Below</translation>
     </message>
@@ -2336,10 +2400,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Appearance</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">Scrolling</translation>
     </message>
     <message>
         <source>Click Behaviour</source>
@@ -2792,6 +2852,18 @@ Higher values make side artwork fainter.</translation>
         <translation>Show remaining time</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>Min/Max</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Silence</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Display</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>Configure listed devices…</translation>
     </message>
@@ -2814,6 +2886,29 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>No presets</source>
         <translation>No presets</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation type="unfinished">Top labels</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation type="unfinished">Bottom labels</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation type="unfinished">Left labels</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation type="unfinished">Right labels</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Highlight</translation>
     </message>
 </context>
 <context>
@@ -3197,10 +3292,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Unchecked items will be hidden from the radio browser context menu.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation type="unfinished">Margins</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>Use custom margins</translation>
     </message>
@@ -3253,10 +3344,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Status Bar</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Display</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Double-click:</translation>
     </message>
@@ -3303,10 +3390,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Base (Alternate)</source>
         <translation>Base (Alternate)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Highlight</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -4538,12 +4621,75 @@ Higher values make side artwork fainter.</translation>
         <translation>Top voted</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>Loading stations…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>No saved stations</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>No stations found</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>Search stations</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>Save search</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation type="unfinished">Country</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>Any country</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>Any language</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>Any genre</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished">Tag</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>Any tag</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>Any codec</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>Filters (%1)</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Max</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>Clear filter</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>Pin filter to bar</translation>
     </message>
 </context>
 <context>
@@ -4742,13 +4888,6 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>Bands</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -4770,18 +4909,22 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>Bars</translation>
+        <source>Sample rate based (%1 ms)</source>
+        <translation>Sample rate based (%1 ms)</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>smoothed average</translation>
+        <source>Gridlines</source>
+        <translation>Gridlines</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>average</translation>
+        <source>Curve duration</source>
+        <translation>Curve duration</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
     </message>
 </context>
 <context>

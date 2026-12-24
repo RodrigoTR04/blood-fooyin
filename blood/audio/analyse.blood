@@ -467,35 +467,3 @@ pub fn Canvas.fill(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, colour: u32) {
         }
     }
 }
-
-/// Draws the shape of samples, with up to two channels above each other.
-pub fn draw_shape(samples: Vec<f32>, channels: u64, mut c: Canvas, line: u32, middle: u32, s: ShapeStyle) {
-    if channels == 0 { return }
-    let lanes = if s.mixed { 1 } else { std.num.min(channels, 2) }
-    let zoom = s.zoom.to_f32() / 100.0
-    let frames = samples.len() / channels
-    let thin = std.num.max(c.height / 90, 1)
-    let points = std.num.min(frames, c.width)
-    for lane in 0..lanes {
-        let tall = c.height.to_f32() / lanes.to_f32()
-        let centre = tall * (lane.to_f32() + 0.5)
-        let reach = tall * 0.46
-        if s.middle { c.fill(0, centre.to_u64(), c.width, 1, middle) }
-        let before = centre
-        for x in 0..points {
-            let sum = 0.0
-            let from = x * frames / points
-            let to = std.num.max((x + 1) * frames / points, from + 1)
-            for f in from..to {
-                if s.mixed { for k in 0..channels { sum += samples[f * channels + k].to_f64() / channels.to_f64() } } else { sum += samples[f * channels + lane].to_f64() }
-            }
-            let y = centre - std.num.clamp((sum / (to - from).to_f64()).to_f32() * zoom, -1.0, 1.0) * reach
-            if x == 0 { before = y }
-            // From where the last one was, so that it's one line.
-            let top = std.num.min(y, before)
-            let bottom = std.num.max(y, before)
-            c.fill(x * c.width / points, top.to_u64(), std.num.max(c.width / points, 1), (bottom - top).to_u64() + thin, line)
-            before = y
-        }
-    }
-}

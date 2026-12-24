@@ -1324,8 +1324,60 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Margins</source>
+        <translation type="unfinished">Поля</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Знизу</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation type="unfinished">Шрифт поточного рядка</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Кольори</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation type="unfinished">Колір невідтвореної лінії</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation type="unfinished">Пошук при кліці</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation type="unfinished">Це працюватиме лише із синхронізованими текстами пісень.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">Прокручування</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation type="unfinished">Режим прокручування</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation type="unfinished">Синхронізовані тексти пісень будуть прокручені</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Ручний</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation type="unfinished">Синхронізовано</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Автоматичний</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Виберіть текст пісні</translation>
     </message>
 </context>
 <context>
@@ -1419,10 +1471,6 @@
         <translation>Задня обкладинка</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Автоматичний</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation type="unfinished">Горизонтальний</translation>
     </message>
@@ -1459,6 +1507,10 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Тло</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Використання кешу диска</translation>
     </message>
 </context>
 <context>
@@ -1504,10 +1556,6 @@
         <translation type="unfinished">Зверху</translation>
     </message>
     <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Знизу</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation type="unfinished">Додати до початку черги відтворення</translation>
     </message>
@@ -1529,10 +1577,6 @@
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Зовнішній вигляд</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">Прокручування</translation>
     </message>
     <message>
         <source>Click Behaviour</source>
@@ -1769,8 +1813,27 @@
         <translation>Крок пошуку (великий)</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation type="unfinished">Мін/Макс</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation type="unfinished">Тиша</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Відображення</translation>
+    </message>
+    <message>
         <source>Disabled</source>
         <translation type="unfinished">Вимкнено</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Виділення</translation>
     </message>
 </context>
 <context>
@@ -1951,10 +2014,6 @@
         <translation>Ім'я файлу:</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation type="unfinished">Поля</translation>
-    </message>
-    <message>
         <source>Left:</source>
         <translation>Ліворуч:</translation>
     </message>
@@ -1981,10 +2040,6 @@
     <message>
         <source>Status Bar</source>
         <translation>Рядок стану</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Відображення</translation>
     </message>
     <message>
         <source>Middle-click:</source>
@@ -2021,10 +2076,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Основний (альтернативний)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Виділення</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -2624,6 +2675,17 @@
     <message>
         <source>Empty Queue</source>
         <translation>Порожня черга</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Хв</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Макс</translation>
     </message>
 </context>
 <context>

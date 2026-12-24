@@ -1714,13 +1714,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>Okno</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -1927,10 +1920,73 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>Ustawienia tekstu…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation type="unfinished">Marginesy</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Na sam dół</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>Rozmiar zanikania krawędzi</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>Font bieżącej linii</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation type="unfinished">Kolory</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>Kolor linii nieodtworzonych</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>Przewiń po kliknięciu</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>Działa tylko ze zsynchronizowanymi tekstami.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">Przewijanie</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>Tryb przewijania</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>Zsynchronizowane teksty będą przewijane</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Ręcznie</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Zsynchronizowane</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatycznie</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Wybierz tekst</translation>
     </message>
 </context>
 <context>
@@ -2056,10 +2112,6 @@
         <translation>Okładka tylna</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>Automatycznie</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation>Poziomo</translation>
     </message>
@@ -2116,6 +2168,14 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Tło</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Okno</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Rozmiar pamięci podręcznej na dysku</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2189,10 +2249,6 @@
         <translation>Na samą górę</translation>
     </message>
     <message>
-        <source>Bottom</source>
-        <translation>Na sam dół</translation>
-    </message>
-    <message>
         <source>Below</source>
         <translation>Poniżej</translation>
     </message>
@@ -2242,10 +2298,6 @@
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Wygląd</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">Przewijanie</translation>
     </message>
     <message>
         <source>Click Behaviour</source>
@@ -2626,12 +2678,47 @@
         <translation>Pokaż pozostały czas</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>Min./Maks</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Cisza</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Wyświetlanie</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>Skonfiguruj wymienione urządzenia…</translation>
     </message>
     <message>
         <source>Disabled</source>
         <translation type="unfinished">Wyłączone</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation type="unfinished">Górne etykiety</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation type="unfinished">Dolne etykiety</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation type="unfinished">Lewe etykiety</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation type="unfinished">Prawe etykiety</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Podświetlenie</translation>
     </message>
 </context>
 <context>
@@ -2991,10 +3078,6 @@
         <translation>Niezaznaczone elementy będą ukryte w menu kontekstowym przeglądarki stacji radiowych.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation type="unfinished">Marginesy</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>Użyj własnych marginesów</translation>
     </message>
@@ -3047,10 +3130,6 @@
         <translation>Pasek stanu</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Wyświetlanie</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Podwójne kliknięcie:</translation>
     </message>
@@ -3097,10 +3176,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Podstawa (Alternatywna)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Podświetlenie</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -4232,12 +4307,75 @@
         <translation>Najwięcej głosów</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>Ładowanie stacji…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>Nie zapisano żadnych stacji</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>Nie znaleziono stacji</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>Szukaj stacji</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>Zapisz wyszukiwanie</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation type="unfinished">Kraj</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>Dowolny kraj</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>Dowolny język</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>Dowolny gatunek</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished">Tag</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>Dowolny tag</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>Dowolny kodek</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>Filtry (%1)</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Maks</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>Wyczyść filtr</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>Przypnij filtr do paska</translation>
     </message>
 </context>
 <context>
@@ -4436,13 +4574,6 @@
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>Pasma</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -4464,18 +4595,18 @@
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>Słupki</translation>
+        <source>Gridlines</source>
+        <translation>Linie siatki</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>wygładzona średnia</translation>
+        <source>Curve duration</source>
+        <translation>Czas trwania krzywej</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>średnia</translation>
+        <source>Zoom</source>
+        <translation>Powiększenie</translation>
     </message>
 </context>
 <context>

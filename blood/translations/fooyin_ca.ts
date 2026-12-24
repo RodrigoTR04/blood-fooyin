@@ -1272,8 +1272,60 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Margins</source>
+        <translation type="unfinished">Marges</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Avall de tot</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation type="unfinished">Font de la línia actual</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Colors</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation type="unfinished">Color de línia no reproduïda</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation type="unfinished">Cerca en fer clic</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation type="unfinished">Això només funcionarà amb lletres sincronitzades.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">Desplaçament</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation type="unfinished">Mode de desplaçament</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation type="unfinished">Les lletres sincronitzades es desplaçaran</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Manual</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation type="unfinished">Sincronitzat</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automàtic</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Selecciona la lletra</translation>
     </message>
 </context>
 <context>
@@ -1367,10 +1419,6 @@
         <translation type="unfinished">Contraportada</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Automàtic</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation type="unfinished">Horitzontal</translation>
     </message>
@@ -1407,6 +1455,10 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Fons</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Ús de la memòria cau del disc</translation>
     </message>
 </context>
 <context>
@@ -1452,10 +1504,6 @@
         <translation type="unfinished">Alçada</translation>
     </message>
     <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Avall de tot</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation type="unfinished">Afegeix al principi de la cua de reproducció</translation>
     </message>
@@ -1477,10 +1525,6 @@
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Aspecte</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">Desplaçament</translation>
     </message>
     <message>
         <source>Click Behaviour</source>
@@ -1701,8 +1745,27 @@
         <translation>Control lliscant</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation type="unfinished">Mínim/Màxim</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation type="unfinished">Silenci</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Visualització</translation>
+    </message>
+    <message>
         <source>Disabled</source>
         <translation type="unfinished">Desactivat</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Destacat</translation>
     </message>
 </context>
 <context>
@@ -1879,10 +1942,6 @@
         <translation type="unfinished">Nom del fitxer:</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation type="unfinished">Marges</translation>
-    </message>
-    <message>
         <source>Left:</source>
         <translation>Esquerra:</translation>
     </message>
@@ -1905,10 +1964,6 @@
     <message>
         <source>Status Bar</source>
         <translation>Barra d'estat</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Visualització</translation>
     </message>
     <message>
         <source>Double-click:</source>
@@ -1949,10 +2004,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Base (Alterna)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Destacat</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -2480,6 +2531,17 @@
     <message>
         <source>Empty Queue</source>
         <translation>Cua de reproducció buida</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Mínim</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Màxim</translation>
     </message>
 </context>
 <context>

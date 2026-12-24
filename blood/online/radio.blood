@@ -66,6 +66,10 @@ pub fn station_fields(text: str) -> Vec<(str, str)> {
         let colon = (try word.find(":")).ok() ?? 0
         let known: Option<str> = match std.text.lower(word[0..colon].clone()) {
             "tag" => .Some("tag")
+            "genre" => .Some("genre")
+            "countrycode" => .Some("countrycode")
+            "bitratemin" => .Some("bitrateMin")
+            "bitratemax" => .Some("bitrateMax")
             "country" => .Some("country")
             "language" => .Some("language")
             "codec" => .Some("codec")
@@ -86,7 +90,12 @@ pub fn station_fields(text: str) -> Vec<(str, str)> {
 }
 
 /// The part of the address after the server.
-pub fn station_address(q: StationQuery, start: u64) -> str {
+pub fn station_address(q: StationQuery, start: u64, broken: bool = false) -> str {
+    let all = address_of(q, start)
+    if broken { all.replace("hidebroken=true", "hidebroken=false") } else { all }
+}
+
+priv fn address_of(q: StationQuery, start: u64) -> str {
     match q {
         .Popular => "/json/stations/topclick/$AT_ONCE?offset=$start&hidebroken=true"
         .TopVoted => "/json/stations/topvote/$AT_ONCE?offset=$start&hidebroken=true"
@@ -95,7 +104,11 @@ pub fn station_address(q: StationQuery, start: u64) -> str {
         .From { country } => "/json/stations/search?countrycode=${encoded(country)}&hidebroken=true&limit=$AT_ONCE&offset=$start&reverse=true&order=clickcount"
         .Named { text } => {
             let out = "/json/stations/search?"
-            for f in station_fields(text) { out.push("${f.0}=${encoded(f.1)}&") }
+            let fields = station_fields(text)
+            // A kind of music is a tag too, and two of them go together.
+            let tags = [f.1.clone() for f in fields if f.0 == "tag" || f.0 == "genre"]
+            for f in fields { if f.0 != "tag" && f.0 != "genre" { out.push("${f.0}=${encoded(f.1)}&") } }
+            if tags.len() > 1 { out.push("tagList=${encoded(std.text.join(tags, ","))}&") } else if tags.len() == 1 { out.push("tag=${encoded(tags[0])}&") }
             "${out}hidebroken=true&limit=$AT_ONCE&offset=$start&reverse=true&order=clickcount"
         }
     }
@@ -135,21 +148,21 @@ pub fn read_stations(body: str) -> Option<Vec<fycore.Track>> {
 }
 
 /// Asks the directory, starting with the server that `turn` says. It's `.None` if none of them answers.
-pub fn find_stations(q: StationQuery, start: u64, turn: u64) -> Option<Vec<fycore.Track>> needs { http.Client } {
-    let path = station_address(q, start)
+pub fn find_stations(q: StationQuery, start: u64, turn: u64, broken: bool = false) -> Option<Vec<fycore.Track>> needs { http.Client } {
+    let path = station_address(q, start, broken)
     for i in 0..SERVERS.len() {
         if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}$path") is .Text { body } { if read_stations(body) is .Some(all) { return .Some(all) } }
     }
     .None
 }
 
-/// The countries with stations, those with the most first.
-pub fn read_countries(body: str) -> Option<Vec<Country>> {
+/// The countries, languages, tags or codecs with stations, those with the most first. Only countries have a code of their own.
+pub fn read_categories(body: str, which: str) -> Option<Vec<Country>> {
     let all = (try std.json.decode<Vec<CountryReply>>(body)).ok()?
     let out: Vec<Country> = []
     for c in all {
         let name = fycore.text.trimmed(c.name.clone() ?? "")
-        let code = fycore.text.trimmed(c.iso_3166_1.clone() ?? "")
+        let code = if which == "country" { fycore.text.trimmed(c.iso_3166_1.clone() ?? "") } else { name.clone() }
         let stations = std.num.clamp(c.stationcount ?? 0.0, 0.0, 1e9).to_u64()
         if !name.is_empty() && !code.is_empty() && stations > 0 { out.push(Country { name, code, stations }) }
     }
@@ -157,9 +170,12 @@ pub fn read_countries(body: str) -> Option<Vec<Country>> {
     .Some(out)
 }
 
-pub fn find_countries(turn: u64) -> Vec<Country> needs { http.Client } {
+pub fn read_countries(body: str) -> Option<Vec<Country>> { read_categories(body, "country") }
+
+pub fn find_categories(which: str, turn: u64) -> Vec<Country> needs { http.Client } {
+    let path = match which { "language" => "languages", "tag" => "tags?limit=20000&order=stationcount&reverse=true", "codec" => "codecs", _ => "countries" }
     for i in 0..SERVERS.len() {
-        if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}/json/countries") is .Text { body } { if read_countries(body) is .Some(all) { return all } }
+        if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}/json/$path") is .Text { body } { if read_categories(body, which) is .Some(all) { return all } }
     }
     []
 }

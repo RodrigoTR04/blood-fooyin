@@ -971,8 +971,32 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Margins</source>
+        <translation type="unfinished">Margens</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Inferior</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Cores</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation type="unfinished">Rolando</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation type="unfinished">Modo de rolagem</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Manual</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Selecionar letras</translation>
     </message>
 </context>
 <context>
@@ -1083,6 +1107,10 @@
         <source>Background</source>
         <translation type="unfinished">Plano de fundo</translation>
     </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Uso de disco do cache</translation>
+    </message>
 </context>
 <context>
     <name>options_filters</name>
@@ -1135,10 +1163,6 @@
         <translation type="unfinished">Topo</translation>
     </message>
     <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Inferior</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation type="unfinished">Adicionar ao início da fila de reprodução</translation>
     </message>
@@ -1160,10 +1184,6 @@
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Aparência</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation type="unfinished">Rolando</translation>
     </message>
     <message>
         <source>Click Behaviour</source>
@@ -1342,6 +1362,25 @@
     <message>
         <source>Slider</source>
         <translation>Controle deslizante</translation>
+    </message>
+    <message>
+        <source>Min/Max</source>
+        <translation type="unfinished">Mín/Máx</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation type="unfinished">Silêncio</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Exibição</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Destaque</translation>
     </message>
 </context>
 <context>
@@ -1534,10 +1573,6 @@
         <translation>Itens não selecionados serão escondidos do menu de contexto do filtro da biblioteca.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation type="unfinished">Margens</translation>
-    </message>
-    <message>
         <source>Left:</source>
         <translation>Esquerda:</translation>
     </message>
@@ -1564,10 +1599,6 @@
     <message>
         <source>Status Bar</source>
         <translation>Barra de status</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Exibição</translation>
     </message>
     <message>
         <source>Middle-click:</source>
@@ -1604,10 +1635,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Base (Alternativo)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Destaque</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -1895,6 +1922,17 @@
     <message>
         <source>Empty Queue</source>
         <translation>Fila vazia</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Máx</translation>
     </message>
 </context>
 <context>

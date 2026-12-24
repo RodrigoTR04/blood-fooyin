@@ -1,0 +1,86 @@
+/// Colours that run into each other, and areas of a picture that are filled with them. A colour is `0xaarrggbb` here.
+namespace fyaudio
+
+/// Which way the colours go: along the part they're in or across it, or always to the right or downwards.
+@derive(Copy, Eq)
+pub enum BlendWay { Along, Across, Level, Upright }
+
+/// One colour, or several with their places from 0 to 1.
+@derive(Eq)
+pub struct Blend {
+    pub stops: Vec<(f64, u32)> = []
+    pub way: BlendWay = .Along
+}
+
+pub fn solid(rgb: u32) -> u32 { rgb | 0xff000000 }
+/// A colour of which `part` of 255 is seen.
+pub fn see_through(rgb: u32, part: u32) -> u32 { rgb & 0xffffff | part << 24 }
+pub fn one_colour(argb: u32) -> Blend { Blend { stops: [(0.0, argb)] } }
+
+/// Between two colours, `part` of the way from 0 to 1.
+pub fn mix(from: u32, to: u32, part: f64) -> u32 {
+    let c: u32 = 0
+    for shift in [24u32, 16, 8, 0] {
+        let a = (from >> shift & 0xff).to_f64()
+        let b = (to >> shift & 0xff).to_f64()
+        c = c << 8 | std.f64.round(a + (b - a) * part).to_u32()
+    }
+    c
+}
+
+pub fn Blend.at(b: Blend, place: f64) -> u32 {
+    if b.stops.is_empty() { return 0 }
+    if place <= b.stops[0].0 { return b.stops[0].1 }
+    for i in 1..b.stops.len() {
+        let (from, to) = (b.stops[i - 1], b.stops[i])
+        if place < to.0 { return mix(from.1, to.1, (place - from.0) / std.num.max(to.0 - from.0, 0.000001)) }
+    }
+    b.stops[b.stops.len() - 1].1
+}
+
+/// Whether the colours go to the right, in a part that lies or stands.
+pub fn Blend.goes_right(b: Blend, lies: bool) -> bool { b.way == .Level || (b.way == .Along && lies) || (b.way == .Across && !lies) }
+
+/// The colours of `count` places next to each other.
+pub fn Blend.table(b: Blend, count: u64) -> Vec<u32> { [b.at((i.to_f64() + 0.5) / std.num.max(count, 1).to_f64()) for i in 0..count] }
+
+/// A part of a picture, in pixels.
+@derive(Copy, Eq)
+pub struct Area {
+    pub x: u64 = 0
+    pub y: u64 = 0
+    pub w: u64 = 0
+    pub h: u64 = 0
+}
+
+pub fn Canvas.area(c: Canvas) -> Area { Area { w: c.width, h: c.height } }
+
+/// Puts a colour over what's there.
+fn Canvas.over(mut c: Canvas, x: u64, y: u64, argb: u32) {
+    let a = argb >> 24
+    if a == 255 { c.dot(x, y, argb & 0xffffff); return }
+    if a == 0 { return }
+    let at = (y * c.width + x) * 4
+    let below = c.pixels[at + 3].to_u32() * (255 - a) / 255
+    let all = a + below
+    for i in 0u64..3u64 {
+        let new = argb >> (16 - i.to_u32() * 8) & 0xff
+        c.pixels[at + i] = ((new * a + c.pixels[at + i].to_u32() * below) / all).to_u8()
+    }
+    c.pixels[at + 3] = all.to_u8()
+}
+
+pub fn Canvas.ink(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, argb: u32) { for row in y..std.num.min(y + h, c.height) { for column in x..std.num.min(x + w, c.width) { c.over(column, row, argb) } } }
+
+/// Fills a part of `whole` with its colours, which are `table`, from left to right or else from the top down.
+pub fn Canvas.wash(mut c: Canvas, x: u64, y: u64, w: u64, h: u64, whole: Area, table: Vec<u32>, right: bool) {
+    if table.is_empty() { return }
+    let last = table.len() - 1
+    for row in y..std.num.min(y + h, c.height) { for column in x..std.num.min(x + w, c.width) {
+        let place = if right { if column > whole.x { column - whole.x } else { 0 } } else { if row > whole.y { row - whole.y } else { 0 } }
+        c.over(column, row, table[std.num.min(place, last)])
+    } }
+}
+
+/// The colours of a part, one for each pixel in the direction they go.
+pub fn Blend.along(b: Blend, whole: Area, lies: bool) -> Vec<u32> { b.table(if b.goes_right(lies) { whole.w } else { whole.h }) }

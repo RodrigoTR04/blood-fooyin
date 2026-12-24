@@ -28,7 +28,9 @@ test "waveforms are kept, and drawn" {
         assert back.bytes().len() == w.bytes().len()
         for i in 0..WAVE_PIECES { assert std.f32.abs(back.channels[1].min[i] - w.channels[1].min[i]) < 0.0001 }
         assert read_wave_bytes([1, 2, 3]) is .None && read_wave_bytes([]) is .None
-        let picture = w.draw(10, 8, 0x112233, 0x445566, WaveStyle {})
+        let canvas = Canvas.new(10, 8)
+        w.draw(mut canvas, two_colours(), WaveStyle { part: 1.0, silence: true }, 1.0)
+        let picture = canvas.pixels.clone()
         assert picture.len() == 320
         // Silence is a line, so every column has something.
         for x in 0..10 {
@@ -48,8 +50,13 @@ test "the shape can be mixed, filled, in decibels and in bars" {
     let d = w.styled(2, WaveStyle { decibels: true })
     assert std.f32.abs(d.channels[0].max[1] - 2.0 / 3.0) < 0.001 && std.f32.abs(d.channels[0].min[1] + 2.0 / 3.0) < 0.001 && d.channels[1].min[1] == 0.0
     // Bars of 3 with 1 between them.
-    let picture = w.draw(11, 4, 1, 2, WaveStyle { mixed: true, bar: 3 })
+    let canvas = Canvas.new(11, 4)
+    w.draw(mut canvas, two_colours(), WaveStyle { mixed: true, bar: 3, gap: 1, part: 1.0 }, 1.0)
+    let picture = canvas.pixels.clone()
     let row = ""
     for x in 0..11 { row.push(if picture[(2 * 11 + x) * 4 + 3] == 255 { "#" } else { "." }) }
-    assert row == "###.###.###"
+    // The last one is too quiet to see.
+    assert row == "###.###...."
 }
+
+priv fn two_colours() -> WaveColours { WaveColours { max: one_colour(0xff112233), min: one_colour(0xff112233), body_max: one_colour(0xff445566), body_min: one_colour(0xff445566) } }

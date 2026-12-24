@@ -21,7 +21,8 @@ pub struct GramStyle {
     pub still: bool = false
     /// Whether another track starts with nothing.
     pub fresh: bool = false
-    pub labels: bool = true
+    /// How many points are between two channels.
+    pub apart: u64 = 0
 }
 
 pub const GRAM_SIZES: [u64; 7] = [256, 512, 1024, 2048, 4096, 8192, 16_384]
@@ -33,7 +34,7 @@ pub const GRAM_ROWS: u64 = 240
 pub fn GramStyle.text(s: GramStyle) -> str {
     let channels = match s.channels { .Both => 0u64, .Mixed => 1, .Left => 2, .Right => 3 }
     let window = match s.window { .BlackmanHarris => 0u64, .Hann => 1, .None => 2 }
-    let bits = std.text.join([if on { "1" } else { "0" } for on in [s.octaves, s.still, s.fresh, s.labels]], " ")
+    let bits = std.text.join([if on { "1" } else { "0" } for on in [s.octaves, s.still, s.fresh, true]], " ")
     "$bits $channels ${s.size} ${s.columns} ${s.min_db + 120} ${s.max_db + 120} $window"
 }
 
@@ -47,7 +48,6 @@ pub fn read_gram_style(text: str) -> GramStyle {
         octaves: n[0] == 1
         still: n[1] == 1
         fresh: n[2] == 1
-        labels: n[3] == 1
         channels: if n[4] == 1 { .Mixed } else if n[4] == 2 { .Left } else if n[4] == 3 { .Right } else { .Both }
         size
         columns: std.num.clamp(n[6], 256, 8192)
@@ -108,39 +108,6 @@ pub fn GramStyle.levels(s: GramStyle, strengths: Vec<f32>, rate: u64, rows: u64,
         out.push(if db < s.min_db.to_f64() { 0 } else { (1.5 + std.num.min((db - s.min_db.to_f64()) / range, 1.0) * 254.0).to_u8() })
         top = bottom
     }
-}
-
-/// How far from the top a frequency is, from 0 to 1.
-pub fn GramStyle.height_of(s: GramStyle, hz: f64, rate: u64) -> f64 {
-    let half = rate.to_f64() / 2.0
-    if !s.octaves { return 1.0 - hz / half }
-    let lowest = std.num.max(GRAM_LOWEST_HZ, rate.to_f64() / s.size.to_f64())
-    1.0 - std.f64.ln(std.num.max(hz / lowest, 1.0)) / std.f64.ln(half / lowest)
-}
-
-/// What's written next to it: each frequency and how far from the top it is, for `height` with text of `line`.
-pub fn GramStyle.marks(s: GramStyle, rate: u64, height: f64, line: f64) -> Vec<(str, f64)> {
-    let out: Vec<(str, f64)> = []
-    if rate == 0 { return out }
-    let half = rate.to_f64() / 2.0
-    let below = height + line
-    let steps: Vec<f64> = []
-    if s.octaves {
-        for base in [10.0f64, 100.0, 1000.0, 10_000.0, 100_000.0] { for by in [1.0f64, 2.0, 5.0] { steps.push(base * by) } }
-    } else {
-        let step = 100.0
-        for x in [200.0f64, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0, 20_000.0, 50_000.0] { if step * height / half < line * 1.4 { step = x } }
-        let at = 0.0
-        while at < half { steps.push(at); at += step }
-    }
-    for hz in steps {
-        if hz >= half || (s.octaves && hz < GRAM_LOWEST_HZ) { continue }
-        let y = s.height_of(hz, rate) * height
-        if below - y < line * 1.2 || y < line * 0.5 || y > height - line * 0.5 && hz > 0.0 { continue }
-        out.push((if hz >= 1000.0 { "${(hz / 1000.0).to_u64()}k" } else { "${hz.to_u64()}" }, y))
-        below = y
-    }
-    out
 }
 
 /// Works it out for part of a file that lasts `ms`, or as long as the file says if that's 0. It's `.None` if it can't be
@@ -210,32 +177,35 @@ pub fn read_spectrogram(path: str, part: Part, ms: u64, style: GramStyle, turn: 
     .Some(out)
 }
 
-/// The colours of all levels, from `none` over `some` to `most`, as `0xrrggbb`.
-priv fn gram_colours(none: u32, some: u32, most: u32) -> Vec<u32> {
-    let out: Vec<u32> = []
-    for level in 0u32..256u32 {
-        let (from, to, part) = if level < 160 { (none, some, level * 100 / 160) } else { (some, most, (level - 160) * 100 / 95) }
-        let c: u32 = 0
-        for shift in [16u32, 8, 0] { c = c << 8 | ((from >> shift & 0xff) * (100 - part) + (to >> shift & 0xff) * part) / 100 }
-        out.push(c)
-    }
-    out
+/// The C++ version's colours, from silence to the loudest.
+pub fn gram_blend() -> Blend { Blend { stops: [(0.0, 0xff000000u32), (1.0 / 6.0, 0xff002064), (2.0 / 6.0, 0xff0094a0), (0.5, 0xff80ff78), (4.0 / 6.0, 0xffffff00), (5.0 / 6.0, 0xffff8000), (1.0, 0xffff0000)] } }
+
+/// The colours of all levels. What's too weak to show has the first.
+priv fn gram_colours(b: Blend) -> Vec<u32> { [if level == 0 { b.at(0.0) } else { b.at((level - 1).to_f64() / 254.0) } for level in 0u64..256u64] }
+
+/// How high each channel is, and what's between two, in a picture that's `high` pixels high.
+pub fn GramStyle.rooms(s: GramStyle, parts: u64, high: u64, sharp: f32) -> (u64, u64) {
+    let gap = if parts == 2 && high > 2 { std.num.min((s.apart.to_f32() * sharp).to_u64(), high - 2) } else { 0 }
+    ((high - gap) / parts, gap)
 }
 
-pub fn Spectrogram.draw(s: Spectrogram, mut c: Canvas, none: u32, some: u32, most: u32) {
+/// Draws it in a part of a picture.
+pub fn Spectrogram.draw(s: Spectrogram, mut c: Canvas, plot: Area, blend: Blend, style: GramStyle, sharp: f32) {
     if s.columns == 0 { return }
-    let colours = gram_colours(none, some, most)
+    let colours = gram_colours(blend)
+    let (each, gap) = style.rooms(s.parts, plot.h, sharp)
+    if each == 0 { return }
     let rows = s.parts * GRAM_ROWS
-    for x in 0..c.width {
-        let left = x * s.columns / c.width
-        let right = std.num.max((x + 1) * s.columns / c.width, left + 1)
-        for y in 0..c.height {
+    for x in 0..plot.w {
+        let left = x * s.columns / plot.w
+        let right = std.num.max((x + 1) * s.columns / plot.w, left + 1)
+        for part in 0..s.parts { for y in 0..each {
             // The strongest of everything that ends up in this place, so that thin lines stay whole.
-            let top = y * rows / c.height
+            let top = part * GRAM_ROWS + y * GRAM_ROWS / each
             let level: u8 = 0
-            for column in left..right { for row in top..std.num.max((y + 1) * rows / c.height, top + 1) { level = std.num.max(level, s.levels[column * rows + row]) } }
-            c.dot(x, y, colours[level.to_u64()])
-        }
+            for column in left..right { for row in top..std.num.max(part * GRAM_ROWS + (y + 1) * GRAM_ROWS / each, top + 1) { level = std.num.max(level, s.levels[column * rows + row]) } }
+            c.over(plot.x + x, plot.y + part * (each + gap) + y, colours[level.to_u64()])
+        } }
     }
 }
 
@@ -300,8 +270,10 @@ pub fn Roll.follow(mut r: Roll, heard: Listener, now_ms: i64, sharp: f32) -> boo
         let strengths = a.pair(sounds.0, sounds.1)
         let column: Vec<u8> = []
         if s.parts(channels) == 2 && r.height >= 2 {
-            s.levels(strengths.0, rate, r.height / 2, mut column)
-            s.levels(strengths.1, rate, r.height - r.height / 2, mut column)
+            let (each, _) = s.rooms(2, r.height, sharp)
+            s.levels(strengths.0, rate, each, mut column)
+            while column.len() < r.height - each { column.push(0) }
+            s.levels(strengths.1, rate, each, mut column)
         } else {
             s.levels(strengths.0, rate, r.height, mut column)
         }
@@ -317,12 +289,12 @@ pub fn Roll.follow(mut r: Roll, heard: Listener, now_ms: i64, sharp: f32) -> boo
     any
 }
 
-pub fn Roll.draw(r: Roll, mut c: Canvas, none: u32, some: u32, most: u32) {
+pub fn Roll.draw(r: Roll, mut c: Canvas, blend: Blend) {
     if r.width != c.width || r.height != c.height { return }
-    let colours = gram_colours(none, some, most)
+    let colours = gram_colours(blend)
     let from = if r.style.still { 0 } else { r.head }
     for x in 0..c.width {
         let column = (from + x) % r.width * r.height
-        for y in 0..c.height { c.dot(x, y, colours[r.levels[column + y].to_u64()]) }
+        for y in 0..c.height { c.over(x, y, colours[r.levels[column + y].to_u64()]) }
     }
 }

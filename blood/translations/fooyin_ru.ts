@@ -1945,13 +1945,6 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
-    <message>
-        <source>Window</source>
-        <translation>Окно</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
@@ -2190,10 +2183,81 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Lyrics settings…</source>
+        <translation>Настройки текстов песен…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
+    <message>
+        <source>Margins</source>
+        <translation>Поля</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Снизу</translation>
+    </message>
+    <message>
+        <source>Centre last line</source>
+        <translation>Центрировать последнюю строку</translation>
+    </message>
+    <message>
+        <source>Edge fade size</source>
+        <translation>Размер затухания по краям</translation>
+    </message>
+    <message>
+        <source>Current line font</source>
+        <translation>Шрифт текущей строки</translation>
+    </message>
+    <message>
+        <source>Progress highlighting</source>
+        <translation>Подсветка прогресса</translation>
+    </message>
     <message>
         <source>Colours</source>
         <translation>Цвета</translation>
+    </message>
+    <message>
+        <source>Unplayed line colour</source>
+        <translation>Цвет непроигрываемой строки</translation>
+    </message>
+    <message>
+        <source>Seek on click</source>
+        <translation>Перемотка по щелчку</translation>
+    </message>
+    <message>
+        <source>This will only function with synced lyrics.</source>
+        <translation>Будет работать только в том случае, если тексты песен синхронизированы.</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation>Прокрутка</translation>
+    </message>
+    <message>
+        <source>Scroll Mode</source>
+        <translation>Режим прокрутки</translation>
+    </message>
+    <message>
+        <source>Synced lyrics will be scrolled</source>
+        <translation>Синхронные тексты песен будут прокручиваться</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Синхронно</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Выберите текст</translation>
     </message>
 </context>
 <context>
@@ -2339,10 +2403,6 @@
         <translation>Задняя обложка</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation>Автоматически</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation>Горизонтальный</translation>
     </message>
@@ -2399,6 +2459,14 @@
     <message>
         <source>Background</source>
         <translation>Фон</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Окно</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Размер дискового кэша</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -2506,10 +2574,6 @@
     <message>
         <source>Top</source>
         <translation>Сверху</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>Снизу</translation>
     </message>
     <message>
         <source>Expansion</source>
@@ -2804,10 +2868,6 @@
     <message>
         <source>Show queue indexes in playlists</source>
         <translation>Показывать индексы очереди в плейлистах</translation>
-    </message>
-    <message>
-        <source>Scrolling</source>
-        <translation>Прокрутка</translation>
     </message>
     <message>
         <source>Keep group headers in view</source>
@@ -3472,6 +3532,18 @@
         <translation>Задать B здесь</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>Мин/макс</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Тишина</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Отображение</translation>
+    </message>
+    <message>
         <source>Configure listed devices…</source>
         <translation>Настроить перечисленные устройства…</translation>
     </message>
@@ -3498,6 +3570,29 @@
     <message>
         <source>No presets</source>
         <translation>Нет предустановок</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Top labels</source>
+        <translation>Верхние подписи</translation>
+    </message>
+    <message>
+        <source>Bottom labels</source>
+        <translation>Нижние подписи</translation>
+    </message>
+    <message>
+        <source>Left labels</source>
+        <translation>Левые подписи</translation>
+    </message>
+    <message>
+        <source>Right labels</source>
+        <translation>Правые подписи</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
     </message>
 </context>
 <context>
@@ -4037,10 +4132,6 @@
         <translation>Элементы без отметок будут скрыты из контекстного меню обозревателя радиостанций.</translation>
     </message>
     <message>
-        <source>Margins</source>
-        <translation>Поля</translation>
-    </message>
-    <message>
         <source>Use custom margins</source>
         <translation>Использовать собственные поля</translation>
     </message>
@@ -4097,10 +4188,6 @@
         <translation>Строка состояния</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Отображение</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Двойной щелчок:</translation>
     </message>
@@ -4147,10 +4234,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Основной (альтернативный)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Выделение</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -5610,12 +5693,75 @@
         <translation>Самые оцениваемые</translation>
     </message>
     <message>
+        <source>Loading stations…</source>
+        <translation>Загружаются станции…</translation>
+    </message>
+    <message>
+        <source>No saved stations</source>
+        <translation>Нет сохранённых станций</translation>
+    </message>
+    <message>
+        <source>No stations found</source>
+        <translation>Станции не найдены</translation>
+    </message>
+    <message>
         <source>Search stations</source>
         <translation>Поиск станций</translation>
     </message>
     <message>
         <source>Save search</source>
         <translation>Сохранить поиск</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Any country</source>
+        <translation>Любая страна</translation>
+    </message>
+    <message>
+        <source>Any language</source>
+        <translation>Любой язык</translation>
+    </message>
+    <message>
+        <source>Any genre</source>
+        <translation>Любой жанр</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Тег</translation>
+    </message>
+    <message>
+        <source>Any tag</source>
+        <translation>Любой тег</translation>
+    </message>
+    <message>
+        <source>Any codec</source>
+        <translation>Любой кодек</translation>
+    </message>
+    <message>
+        <source>Filters (%1)</source>
+        <translation>Фильтры (%1)</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Мин</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Макс</translation>
+    </message>
+    <message>
+        <source>Clear filter</source>
+        <translation>Очистить фильтр</translation>
+    </message>
+    <message>
+        <source>Pin filter to bar</source>
+        <translation>Закрепить фильтр на панели</translation>
     </message>
 </context>
 <context>
@@ -5822,13 +5968,6 @@
     </message>
 </context>
 <context>
-    <name>spectrum</name>
-    <message>
-        <source>Bands</source>
-        <translation>Полосы</translation>
-    </message>
-</context>
-<context>
     <name>spots</name>
     <message>
         <source>Track number</source>
@@ -5854,18 +5993,22 @@
     </message>
 </context>
 <context>
-    <name>wave</name>
+    <name>visual</name>
     <message>
-        <source>Bars</source>
-        <translation>Полосы</translation>
+        <source>Sample rate based (%1 ms)</source>
+        <translation>На основе частоты дискретизации (%1 мс)</translation>
     </message>
     <message>
-        <source>smoothed average</source>
-        <translation>сглаженное среднее</translation>
+        <source>Gridlines</source>
+        <translation>Линии сетки</translation>
     </message>
     <message>
-        <source>average</source>
-        <translation>среднее</translation>
+        <source>Curve duration</source>
+        <translation>Длительность кривой</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Масштаб</translation>
     </message>
 </context>
 <context>

@@ -1,7 +1,6 @@
 /// The page with the lyrics of what's playing, which follows along if they have times.
 namespace fooyin
 
-priv const LYRICS_MARGIN: f32 = 20.0
 /// Longer words can be split.
 priv const LONG_WORD: u64 = 24
 
@@ -23,10 +22,8 @@ pub enum LyricsMsg {
     Size(i64)
     /// Goes on to the next way of saving what's found.
     CycleSaving
-    Looks(LyricsLooks)
-    NoneText(str)
-    /// One of the colours in `LyricsLooks`.
-    Colour { at: u64, text: str }
+    /// Shows one of several.
+    Choice(u64)
     /// Where they are, in files and tags.
     Files(str)
     Tags(str)
@@ -71,23 +68,30 @@ pub struct LyricsRow {
 }
 
 /// How large the text can be.
-priv const SMALLEST_LYRICS: u64 = 12
-priv const LARGEST_LYRICS: u64 = 48
+priv const SMALLEST_LYRICS: i64 = 6
+priv const LARGEST_LYRICS: i64 = 72
 /// The sites that are asked unless others are chosen.
 priv fn usual_sites() -> Vec<str> { ["lrclib", "ovh"] }
 
-pub fn LyricsPage.line_height(l: LyricsPage) -> f32 { std.f32.round(l.size.to_f32() * 14.0 / 9.0) }
+pub fn LyricsPage.line_height(l: LyricsPage) -> f32 { line_of(l.looks.fonts[0].size) }
 
-/// The size of the text and how lyrics are saved, on one line and back.
-pub fn LyricsPage.text(l: LyricsPage) -> str { "${l.size} ${l.saving} ${l.align} ${std.text.join(l.sites, ",")}" }
+/// The kind of font that a line has now: 0 for the usual one, 1 for what's sung, and 2 if its words are sung one by one.
+priv fn LyricsPage.font_kind(l: LyricsPage, line: u64) -> u64 { if !is_synced(l) || line < l.now.0 || line >= l.now.1 { 0 } else if l.choices[l.at].lyrics.kind == .Words { 2 } else { 1 } }
+
+/// How much wider a line's text is than it was measured.
+pub fn LyricsPage.growth(l: LyricsPage, line: u64) -> f32 {
+    let f = l.looks.fonts
+    match l.font_kind(line) { 0 => 1.0, 1 => f[1].size / f[0].size, _ => std.num.max(f[2].size, f[3].size) / f[0].size }
+}
+
+/// How lyrics are saved and where they're looked for, on one line and back. Its first and third number were for how they look.
+pub fn LyricsPage.text(l: LyricsPage) -> str { "18 ${l.saving} 0 ${std.text.join(l.sites, ",")}" }
 
 pub fn LyricsPage.read(mut l: LyricsPage, text: str) {
     let parts = text.split(" ")
     if parts.len() != 2 && parts.len() != 4 { return }
-    l.size = std.num.clamp(fycore.leading_number(parts[0]), SMALLEST_LYRICS, LARGEST_LYRICS)
     l.saving = std.num.min(fycore.leading_number(parts[1]), 2)
     if parts.len() == 2 { return }
-    l.align = std.num.min(fycore.leading_number(parts[2]), 2)
     l.sites = []
     for name in parts[3].split(",") { for s in fyonline.SITES { if s.0 == name && !l.sites.contains(s.0) { l.sites.push(s.0.clone()) } } }
 }
@@ -141,9 +145,11 @@ pub struct LyricsPage {
     pub to_save: Option<fylibrary.Job> = .None
     /// Those that are saved once the track has been heard for a while, and where to look.
     pub kept_back: Option<(fycore.Track, fylibrary.TrackLyrics)> = .None
-    pub size: u64 = 18
-    /// Where lines are: in the middle, on the left or on the right.
-    pub align: u64 = 0
+    /// How much room is above the first line, and until when someone looks around in them.
+    pub above: f32 = 0.0
+    priv held_until: i64 = 0
+    /// How long the track is.
+    pub long_ms: u64 = 0
     pub looks: LyricsLooks = LyricsLooks {}
     /// What's shown for the track that's playing if it has none.
     pub none_shown: str = ""
@@ -189,18 +195,20 @@ priv fn pieces_of(line: fycore.lyrics.Line) -> Vec<LyricsPiece> {
 }
 
 /// Puts the pieces of each line into rows of up to `room` points.
-priv fn wrapped(lines: Vec<Vec<LyricsPiece>>, room: f32) -> Vec<LyricsRow> {
+priv fn LyricsPage.wrapped(l: LyricsPage, room: f32) -> Vec<LyricsRow> {
+    let lines = l.pieces
     let out: Vec<LyricsRow> = []
     for n in 0..lines.len() {
         let row = LyricsRow { line: n, pieces: [] }
         let used: f32 = 0.0
+        let grown = l.growth(n)
         for piece in lines[n] {
-            if used + piece.width > room && !row.pieces.is_empty() {
+            if used + piece.width * grown > room && !row.pieces.is_empty() {
                 out.push(row)
                 row = LyricsRow { line: n, pieces: [] }
                 used = 0.0
             }
-            used += piece.width
+            used += piece.width * grown
             row.pieces.push(piece.clone())
         }
         out.push(row)
@@ -209,7 +217,9 @@ priv fn wrapped(lines: Vec<Vec<LyricsPiece>>, room: f32) -> Vec<LyricsRow> {
 }
 
 priv fn row_height(l: LyricsPage, at: u64) -> f32 {
-    if at + 1 < l.rows.len() && l.rows[at + 1].line == l.rows[at].line { l.line_height() } else { l.line_height() + l.looks.gap.to_f32() }
+    let kind = l.font_kind(l.rows[at].line)
+    let size = if kind == 2 { std.num.max(l.looks.fonts[2].size, l.looks.fonts[3].size) } else { l.looks.fonts[kind].size }
+    line_of(size) + l.looks.gap.to_f32() + if at == 0 { l.above } else { 0.0 }
 }
 
 /// Shows the lyrics at `at`, from the top.
@@ -246,24 +256,32 @@ pub fn LyricsPage.measure(mut l: LyricsPage, widths: Vec<f32>) {
 
 /// Fits the lyrics in `room` by `height` points, keeping its place. Gives whether anything changed.
 pub fn LyricsPage.fit(mut l: LyricsPage, room: f32, height: f32) -> bool {
-    let inner = std.num.max(room - LYRICS_MARGIN * 2.0, 60.0)
+    let bar = if l.looks.scrollbar { SCROLLBAR } else { 0.0 }
+    let inner = std.num.max(room - l.looks.margins[0] - l.looks.margins[2] - bar, 60.0)
     if !l.measured || (inner == l.room && l.view.view == ui.engine.height_units(height)) { return false }
-    if inner != l.room { l.rows = wrapped(l.pieces, inner) }
     l.room = inner
     let offset = l.view.offset()
-    let heights = [ui.engine.height_units(row_height(l, i)) for i in 0..l.rows.len()]
-    // The last line can be in the middle too.
-    if is_synced(l) { heights.push(ui.engine.height_units(std.num.max((height - l.line_height()) / 2.0, 0.0))) }
-    l.view = ui.VList.from(heights.len(), 0, heights, [false for _ in heights], height, l.line_height() * 4.0)
+    l.lay_out(height)
     let _ = l.view.scroll_to(if l.now.1 > 0 && l.looks.follows { middle(l) } else { offset })
     l.since = .None
     true
 }
 
+/// Puts everything into rows for a view that's `height` high.
+priv fn LyricsPage.lay_out(mut l: LyricsPage, height: f32) {
+    l.rows = l.wrapped(l.room)
+    let moves = (is_synced(l) || l.looks.follows_all) && l.rows.len() > 0
+    let centred = std.num.max((height - l.line_height()) / 2.0, 0.0)
+    l.above = if moves && l.looks.first_centred { centred } else { l.looks.margins[1] }
+    let heights = [ui.engine.height_units(row_height(l, i)) for i in 0..l.rows.len()]
+    if !l.rows.is_empty() { heights.push(ui.engine.height_units(if moves && l.looks.last_centred { centred } else { l.looks.margins[3] })) }
+    l.view = ui.VList.from(heights.len(), 0, heights, [false for _ in heights], height, l.line_height() * 4.0)
+}
+
 /// How far to scroll for the lines being sung to be in the middle.
 priv fn middle(l: LyricsPage) -> i64 {
     let top: i64 = 0
-    let start: i64 = 0
+    let start = ui.engine.height_units(l.above)
     let end: i64 = 0
     for i in 0..l.rows.len() {
         let height = ui.engine.height_units(row_height(l, i))
@@ -277,12 +295,26 @@ priv fn middle(l: LyricsPage) -> i64 {
 
 /// Follows the playing track, which is at `position_ms` when the time is `at`. Gives whether anything moved.
 pub fn LyricsPage.follow(mut l: LyricsPage, position_ms: u64, at: i64) -> bool {
-    if !is_synced(l) || l.rows.is_empty() { return false }
+    if l.rows.is_empty() { return false }
+    if !is_synced(l) {
+        // Those without times go from the start to the end with the track.
+        if !l.looks.follows_all || l.long_ms == 0 || at < l.held_until { return false }
+        let most = std.num.max(l.view.rows.total() - l.view.view, 0).to_f64()
+        let to = (most * std.num.min(position_ms.to_f64() / l.long_ms.to_f64(), 1.0)).to_i64()
+        if to == l.view.offset() { return false }
+        let _ = l.view.scroll_to(to)
+        return true
+    }
     let changed = false
     let now = l.choices[l.at].lyrics.lines_at(position_ms)
     if now != l.now {
         l.now = now
         l.from = l.view.offset()
+        // The line that's sung can have a larger font.
+        if l.looks.fonts[0] != l.looks.fonts[1] || l.looks.fonts[0] != l.looks.fonts[2] {
+            l.lay_out(ui.engine.points(l.view.view))
+            let _ = l.view.scroll_to(l.from)
+        }
         // Lines light up either way.
         l.to = if !l.looks.follows { l.from } else if now.1 == 0 { 0 } else { middle(l) }
         l.since = if l.from == l.to { .None } else { .Some(at) }
@@ -509,7 +541,10 @@ priv fn is_taken(l: LyricsPage, file: str, tag: str) -> bool {
 /// Whether saving again to `place` is what replaces what's there.
 pub fn LyricsPage.is_replacing(l: LyricsPage, place: str) -> bool { l.replacing == place }
 
-pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibrary.Job>) {
+/// Changes how they look, in the layout if they're a part of it.
+priv fn Player.lyrics_option(mut p: Player, key: str, value: str) needs { std.sys.Clock } { p.update_options(.Set { at: if p.shown_part("Lyrics") is .Some(x) { .Some(x.0) } else { .None }, key: key.clone(), value: value.clone() }) }
+
+pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let replacing = std.mem.take(mut p.lyrics.replacing)
     match msg {
         .Other => { if !p.lyrics.choices.is_empty() { show_lyrics(mut p.lyrics, (p.lyrics.at + 1) % p.lyrics.choices.len()) } }
@@ -524,9 +559,9 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             search_for(mut p, t)
         }
         .Size(by) => {
-            p.lyrics.size = std.num.clamp(p.lyrics.size.to_i64() + by, SMALLEST_LYRICS.to_i64(), LARGEST_LYRICS.to_i64()).to_u64()
-            let at = p.lyrics.at
-            show_lyrics(mut p.lyrics, at)
+            let font = read_qt_font(p.opt("Lyrics/BaseFont"))
+            let size = std.num.clamp((if font.1 == 0 { POINTS } else { font.1.to_i64() }) + by, SMALLEST_LYRICS, LARGEST_LYRICS)
+            p.lyrics_option("Lyrics/BaseFont", "${if font.0.is_empty() { "Noto Sans" } else { font.0 }},$size")
         }
         .Site(i) => {
             let name = fyonline.SITES[i].0
@@ -535,14 +570,8 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             // Another site may have what others don't.
             p.lyrics.missing = Set.new()
         }
-        .Align(n) => { p.lyrics.align = n }
-        .Looks(l) => {
-            p.lyrics.looks = l.clone()
-            // The rows are laid out again.
-            p.lyrics.room = 0.0
-        }
-        .Colour { at, text } => { if at < 4 { p.lyrics.looks.colours[at] = text.clone() } }
-        .NoneText(text) => { p.lyrics.looks.none = text.clone() }
+        .Align(n) => p.lyrics_option("Lyrics/Alignment", ["132", "1", "2"][std.num.min(n, 2)])
+        .Choice(n) => { if n < p.lyrics.choices.len() { show_lyrics(mut p.lyrics, n) } }
         .Files(text) => {
             p.lyrics.places.files = text.clone()
             p.lyrics.version += 1
@@ -636,6 +665,7 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
         .Scroll(dy) => {
             // It moves on with the next line.
             p.lyrics.since = .None
+            p.lyrics.held_until = fycore.date.now_ms() + 3000
             let _ = p.lyrics.view.scroll_by(dy)
         }
     }
@@ -691,6 +721,7 @@ priv fn origin(p: Player) -> str {
         .Online { site } => "From $site, not saved"
     }
 }
+fn place_name(t: fylibrary.TrackLyrics) -> str { match t.place { .File { path } => path[((try path.rfind("/")).ok() ?? 0) + 1..].clone(), .Tag { name } => name.clone(), .Online { site } => site.clone() } }
 
 /// What can be done with the lyrics.
 pub fn draw_lyrics_head(p: Player, mut v: ui.View<Msg>, width: f32) {
@@ -732,11 +763,10 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         button(mut v, p.look, "lyrics-saving", p.look.fill("Save what's found: %1", ["${if l.saving == 1 { p.look.say("in a file") } else if l.saving == 2 { p.look.say("in tags") } else { p.look.say("no") }}"]), small, .Lyrics(.CycleSaving))
         v.text("size-label", p.look.say("Size of the text"), muted)
         button(mut v, p.look, "smaller", "−", small, .Lyrics(.Size(-2)))
-        v.text("size", "${l.size}", plain)
         button(mut v, p.look, "larger", "+", small, .Lyrics(.Size(2)))
-        for i in 0..3 { button(mut v, p.look, "align-$i", ["In the middle", "Left", "Right"][i], ui.kit.ButtonStyle { kind: if l.align == i { .Secondary } else { .Ghost }, size: .Sm }, .Lyrics(.Align(i))) }
+        for i in 0..3 { button(mut v, p.look, "align-$i", ["In the middle", "Left", "Right"][i], ui.kit.ButtonStyle { kind: if l.looks.align == i { .Secondary } else { .Ghost }, size: .Sm }, .Lyrics(.Align(i))) }
     }
-    draw_lyrics_looks(p, mut v, field, room)
+    v.row("looks", line) { mut v => button(mut v, p.look, "looks", p.look.say("Lyrics settings…"), small, .Option(.Open { group: "Lyrics", at: if p.shown_part("Lyrics") is .Some(x) { .Some(x.0) } else { .None } })) }
     v.row("find-sites", line) { mut v =>
         v.text("sites-label", p.look.say("Ask"), muted)
         for i in 0..fyonline.SITES.len() {
@@ -761,70 +791,6 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
                 v.text_box("kind", if r.lyrics.kind == .Words { p.look.say("By word") } else if r.lyrics.is_synced() { p.look.say("Timed") } else { p.look.say("Plain") }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
                 v.text_box("about", if r.place is .Online { site } { "${site}: ${r.about}" } else { r.about.clone() }, .Fixed { pt: std.num.max(room - 130.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
             }
-        }
-    }
-}
-
-/// The lyrics, with what's being sung standing out.
-pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let l = p.lyrics
-    let theme = p.look.colours.clone()
-    let side: ui.TextAlign = if l.align == 1 { .Left } else if l.align == 2 { .Right } else { .Center }
-    let font = ui.Font { ..ui.Font.sized(l.size.to_f32(), p.lyrics_face()) }
-    let bright = v.style(ui.Style { color: .Some(theme.text), font, text_align: .Some(side) })
-    let dim = v.style(ui.Style { color: .Some(theme.text.with_alpha(0.5)), hover_color: .Some(theme.text.with_alpha(0.8)), font, text_align: .Some(side) })
-    let .Some(shown) = l.shown() else {
-        let hint = no_lyrics_text(p)
-        v.col("no-lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
-            v.text("lyrics-hint", p.look.say(hint), v.style(ui.Style { color: .Some(theme.muted) }))
-        }
-        return
-    }
-    let lines = shown.lyrics.lines.clone()
-    let synced = shown.lyrics.is_synced()
-    let by_word = shown.lyrics.kind == .Words
-    let own: Vec<Option<ui.Color>> = [if read_colour(c) is .Some(x) { .Some(ui.Color.from_rgb(x, 1.0)) } else { .None } for c in l.looks.colours]
-    let fade = if l.looks.fade > 0 && (synced || l.looks.fades_all) { ui.engine.points(l.view.view) * l.looks.fade.to_f32() / 100.0 } else { 0.0 }
-    let room = ui.engine.points(l.view.view)
-    let above = ui.engine.points(l.view.offset())
-    let below = ui.engine.points(l.view.rows.total()) - above - room
-    let at = l.view.shown()
-    v.list("lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill }, at) { mut v =>
-        for i in at.first..at.end {
-            // The space after the last line is a row too.
-            let height = if i < l.rows.len() { row_height(l, i) } else { ui.engine.points(l.view.rows.height(i)) }
-            v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: height }, justify: if l.align == 1 { .Start } else if l.align == 2 { .End } else { .Center } }) { mut v =>
-                if i >= l.rows.len() { return }
-                let row = l.rows[i].clone()
-                let line = lines[row.line].clone()
-                let current = row.line >= l.now.0 && row.line < l.now.1
-                let there = if fade <= 0.0 { 1.0 } else { edge_part(ui.engine.points(l.view.rows.top(i)) - above, height, room, fade, above, below) }
-                // Only what differs from the theme or fades needs a look of its own.
-                let bright = if own[0] is .None && there >= 1.0 { bright } else { v.style(ui.Style { color: .Some((own[0] ?? theme.text)), font, text_align: .Some(side), opacity: there }) }
-                let kind = if current { 3 } else if row.line < l.now.0 { 1 } else { 2 }
-                let dim = if own[kind] is .None && there >= 1.0 { dim } else {
-                    let colour = own[kind] ?? theme.text.with_alpha(0.5)
-                    v.style(ui.Style { color: .Some(colour), hover_color: .Some(if own[kind] is .None { theme.text.with_alpha(0.8) } else { colour }), font, text_align: .Some(side), opacity: there })
-                }
-                if by_word {
-                    for n in 0..row.pieces.len() {
-                        let word = line.words[row.pieces[n].word].clone()
-                        let sung = current && word.is_current(p.position_ms)
-                        v.text_box("piece-$n", row.pieces[n].text, .Fixed { pt: row.pieces[n].width }, .Fixed { pt: l.line_height() }, if sung { bright } else { dim })
-                        if l.looks.seeks { v.on_click(.Lyrics(.Seek(word.at_ms))) }
-                    }
-                } else {
-                    let text = fycore.text.trimmed(std.text.join([piece.text.clone() for piece in row.pieces], ""))
-                    v.text_box("line", text, .Fill, .Fixed { pt: l.line_height() }, if current || !synced { bright } else { dim })
-                    if synced && l.looks.seeks { v.on_click(.Lyrics(.Seek(line.at_ms))) }
-                }
-            }
-        }
-    }
-    v.on_input { move e =>
-        match e.kind {
-            .Wheel { dy, .. } => ui.Reply.Send(Msg.Lyrics(.Scroll(dy)))
-            _ => .Pass
         }
     }
 }

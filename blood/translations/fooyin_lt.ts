@@ -598,6 +598,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Žemiau</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Artwork</source>
@@ -696,10 +703,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Viršus</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Žemiau</translation>
     </message>
     <message>
         <source>Style</source>
@@ -821,6 +824,17 @@
     <message>
         <source>Filename</source>
         <translation type="unfinished">Failo pavadinimas</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Demonstracija</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Paryškinimas</translation>
     </message>
 </context>
 <context>
@@ -953,10 +967,6 @@
         <translation>Pasirinkimo info</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Demonstracija</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Dvigubas paspaudimas:</translation>
     </message>
@@ -987,10 +997,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Bazė (Alternatyva)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Paryškinimas</translation>
     </message>
     <message>
         <source>Highlighted text</source>

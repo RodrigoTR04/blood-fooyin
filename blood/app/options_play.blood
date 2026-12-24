@@ -171,7 +171,7 @@ fn Player.stands(p: Player, at: Option<u64>, key: str, width: f32, height: f32) 
 /// Where in a track it counts as played, from 0 to 1.
 fn Player.played_from(p: Player) -> Option<f32> {
     let all = p.duration_ms()
-    if all == 0 || !p.flag("SeekBar/ShowPlayedThreshold") { return .None }
+    if all == 0 || !(if p.wave.on { p.flag_at(p.wave_part(), "WaveBar/ShowPlayedThreshold") } else { p.flag("SeekBar/ShowPlayedThreshold") }) { return .None }
     let ms = std.num.min(all * p.habits.percent / 100, p.habits.longest * 1000)
     .Some(ms.to_f32() / all.to_f32())
 }
@@ -210,7 +210,7 @@ fn draw_seek_marks(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let wide = p.real("Interface/ABRepeatMarkerWidth").to_f32()
     let all = std.num.max(p.duration_ms(), 1).to_f32()
     let marks: Vec<(str, f32, ui.Color, f32)> = []
-    if p.played_from() is .Some(x) { marks.push(("played", x, t.muted, 1.0)) }
+    if p.played_from() is .Some(x) { marks.push(("played", x, if p.wave.on { as_colour(p.opt_at(p.wave_part(), "WaveBar/PlayedThresholdColour")) ?? t.text } else { t.muted }, if p.wave.on { 2.0 } else { 1.0 })) }
     if p.section_now() is .Some(s) {
         if s.start is .Some(a) { marks.push(("a", a.to_f32() / all, p.tint("Interface/ABRepeatMarkerColourA") ?? t.text, wide)) }
         if s.end is .Some(b) { marks.push(("b", b.to_f32() / all, p.tint("Interface/ABRepeatMarkerColourB") ?? t.text, wide)) }
@@ -234,12 +234,13 @@ fn section_input(mut v: ui.View<Msg>) {
     }
 }
 
-priv fn seek_items(p: Player, thousandth: u64) -> Vec<MenuItem> {
+fn seek_items(p: Player, thousandth: u64) -> Vec<MenuItem> {
     let at = thousandth.to_f32() / 1000.0
     let whole = Option<u64>.None
     let group = if p.wave.on { "WaveBar" } else { "SeekBar" }
     let remaining = worded(p, "Show remaining time", .WaveStyle(.Remaining))
-    remaining.on = p.wave.remaining
+    let on = p.wave_part()
+    remaining = remaining.boxed(if p.wave.on { p.flag_at(on, "WaveBar/ShowRemainingTime") } else { p.wave.remaining })
     let wave = worded(p, "Show the sound in the seek bar", .Setting(.Wave))
     wave.on = p.wave.on
     let off = p.playing is .None || p.duration_ms() == 0
@@ -252,6 +253,16 @@ priv fn seek_items(p: Player, thousandth: u64) -> Vec<MenuItem> {
     a.keys = p.look.say("Middle-click")
     b.keys = p.look.say("Shift+Middle-click")
     let _ = whole
+    if p.wave.on {
+        let out: Vec<MenuItem> = [a, b, clear, line(), option_flag(p, on, "Show cursor", "WaveBar/ShowCursor"), option_flag(p, on, "Show labels", "WaveBar/ShowLabels"), remaining, option_flag(p, on, "Show played threshold", "WaveBar/ShowPlayedThreshold"), option_flag(p, on, "Normalise waveform", "WaveBar/NormaliseToPeak"), option_flag(p, on, "dB scale", "WaveBar/DecibelScale"), line()]
+        let mode = p.num_at(on, "WaveBar/Mode").to_u64()
+        let bits = [("Min/Max", 1u64), ("RMS", 2u64), ("Silence", 4u64)]
+        out.push(worded_group(p, "Display", [worded(p, x.0, set_here(on, "WaveBar/Mode", "${if mode & x.1 == x.1 { mode - x.1 } else { mode + x.1 }}")).boxed(mode & x.1 == x.1) for x in bits]))
+        out.push(option_choices(p, on, "Peak display", "WaveBar/PeakDisplayMode"))
+        out.push(option_choices(p, on, "Downmix", "WaveBar/Downmix"))
+        for m in [line(), wave, configure_at(p, "WaveBar", on)] { out.push(m.clone()) }
+        return out
+    }
     [a, b, clear, line(), remaining, wave, line(), worded(p, "Settings…", .Option(.Open { group, at: if p.is_free() { if p.shown_part("SeekBar") is .Some(x) { .Some(x.0) } else { .None } } else { .None } }))]
 }
 

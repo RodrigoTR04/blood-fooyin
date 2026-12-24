@@ -98,6 +98,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Onder</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Artwork</source>
@@ -113,10 +120,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Top</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Onder</translation>
     </message>
 </context>
 <context>

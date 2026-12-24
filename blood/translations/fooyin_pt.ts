@@ -1075,8 +1075,20 @@
 <context>
     <name>lyrics_looks</name>
     <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Inferior</translation>
+    </message>
+    <message>
         <source>Colours</source>
         <translation type="unfinished">Cores</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automático</translation>
+    </message>
+    <message>
+        <source>Select lyrics</source>
+        <translation>Selecionar letras</translation>
     </message>
 </context>
 <context>
@@ -1150,10 +1162,6 @@
         <translation>Contracapa</translation>
     </message>
     <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Automático</translation>
-    </message>
-    <message>
         <source>Horizontal</source>
         <translation type="unfinished">Horizontal</translation>
     </message>
@@ -1190,6 +1198,10 @@
     <message>
         <source>Background</source>
         <translation type="unfinished">Plano de fundo</translation>
+    </message>
+    <message>
+        <source>Disk cache usage</source>
+        <translation>Uso de disco do cache</translation>
     </message>
 </context>
 <context>
@@ -1245,10 +1257,6 @@
     <message>
         <source>Top</source>
         <translation type="unfinished">Topo</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Inferior</translation>
     </message>
     <message>
         <source>Above</source>
@@ -1484,8 +1492,27 @@
         <translation>Controle deslizante</translation>
     </message>
     <message>
+        <source>Min/Max</source>
+        <translation>Mín/Máx</translation>
+    </message>
+    <message>
+        <source>Silence</source>
+        <translation>Silêncio</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Exibição</translation>
+    </message>
+    <message>
         <source>Disabled</source>
         <translation type="unfinished">Desativado</translation>
+    </message>
+</context>
+<context>
+    <name>options_visuals</name>
+    <message>
+        <source>Highlight</source>
+        <translation>Destaque</translation>
     </message>
 </context>
 <context>
@@ -1722,10 +1749,6 @@
         <translation>Barra de estado</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Exibição</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Clique duplo:</translation>
     </message>
@@ -1768,10 +1791,6 @@
     <message>
         <source>Base (Alternate)</source>
         <translation>Base (Alternativo)</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Destaque</translation>
     </message>
     <message>
         <source>Highlighted text</source>
@@ -2175,6 +2194,17 @@
     <message>
         <source>Empty Queue</source>
         <translation>Fila vazia</translation>
+    </message>
+</context>
+<context>
+    <name>radio_filters</name>
+    <message>
+        <source>Min</source>
+        <translation type="unfinished">Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation type="unfinished">Máx</translation>
     </message>
 </context>
 <context>
