@@ -122,6 +122,14 @@ static void motion(void *data, void *pointer, uint32_t time, int32_t x, int32_t 
 static void button(void *data, void *pointer, uint32_t serial, uint32_t time, uint32_t which, uint32_t state)
 {
     ((button_function)usual[BUTTON])(data, pointer, serial, time, which, state);
+    // There can be a second pointer that says the same.
+    static uint32_t last;
+    static int any;
+    if(any && serial == last) {
+        return;
+    }
+    any  = 1;
+    last = serial;
     if(state != 1) {
         if(which == 0x110) {
             note(1, at_x / 16, at_y / 16);
