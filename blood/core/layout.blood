@@ -7,6 +7,8 @@ pub const COLUMNS: str = "SplitterHorizontal"
 pub const TABS: str = "TabStack"
 /// Tabs for the playlists, with whatever shows the one that's open below them.
 pub const LISTS: str = "PlaylistTabs"
+/// Tabs for searches that are kept, which can have something below them too.
+pub const SEARCHES: str = "SavedFilterTabs"
 /// A place for a part that hasn't been chosen yet.
 pub const NOTHING: str = "Dummy"
 
@@ -36,7 +38,7 @@ pub struct Node {
 
 pub fn Node.is_split(n: Node) -> bool { n.widget == ROWS || n.widget == COLUMNS }
 /// Whether others go in it.
-pub fn Node.holds(n: Node) -> bool { n.is_split() || n.widget == TABS || n.widget == LISTS }
+pub fn Node.holds(n: Node) -> bool { n.is_split() || n.widget == TABS || n.widget == LISTS || n.widget == SEARCHES }
 
 pub struct Layout {
     pub name: str = ""
@@ -288,7 +290,7 @@ priv fn put(l: Layout, at: u64, room: Place, limits: Vec<Limits>, mut out: Vec<P
         }
     } else if n.holds() {
         for i in 0..n.children.len() {
-            put(l, n.children[i], Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), shown: room.shown && (n.widget == LISTS || i == n.open), ..room }, limits, mut out)
+            put(l, n.children[i], Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), shown: room.shown && (n.widget != TABS || i == n.open), ..room }, limits, mut out)
         }
     }
 }
@@ -448,7 +450,7 @@ pub fn Layout.remove(mut l: Layout, at: u64) -> u64 {
         l.nodes[holder].config = []
         return tidy(mut l, holder)
     }
-    if left.len() == 1 && l.nodes[holder].widget != LISTS {
+    if left.len() == 1 && l.nodes[holder].widget != LISTS && l.nodes[holder].widget != SEARCHES {
         put_in_place(mut l, holder, left[0])
         return tidy(mut l, left[0])
     }

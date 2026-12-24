@@ -176,7 +176,8 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
     }
     match part {
         "Playlist" => v.col("part", whole) { mut v =>
-            if p.list_head() > 0.0 { draw_radio_head(p, mut v, field) }
+            if (p.tab is .Radio) && p.list_head() > 0.0 { draw_radio_head(p, mut v, field) }
+            if p.shows_searches() { v.col("kept", ui.Box { w: .Fill, h: .Fixed { pt: TOOLS_HEIGHT } }) { mut v => draw_searches(p, mut v, width, field) } }
             if p.shown.is_empty() && !p.scanning && !(p.tab is .Radio) {
                 draw_note(p, mut v, p.empty_hint())
                 return
@@ -194,6 +195,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         }
         "DirectoryBrowser" => v.col("part", whole) { mut v => draw_free_places(p, mut v, width, field) }
         "SearchBar" => v.row("part", line) { mut v => v.field("search", "Search", p.search, field) { move text => Msg.Search(text) } }
+        "SavedFilterSelector" => v.row("part", line) { mut v => draw_searches(p, mut v, width, field) }
         "TrackActions" => v.row("part", line) { mut v => draw_actions(p, mut v) }
         "ArtworkPanel" => v.col("part", whole) { mut v => draw_picture(p, mut v, width, height) }
         "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
@@ -308,9 +310,13 @@ priv fn draw_node(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
                     draw_list_tabs(p, mut v, w)
                     return
                 }
+                if n.widget == fycore.layout.SEARCHES {
+                    draw_searches(p, mut v, w, field)
+                    return
+                }
                 for i in 0..n.children.len() { button(mut v, p.look, "tab-$i", tab_title(l, n.children[i]), ui.kit.ButtonStyle { kind: if i == n.open { .Secondary } else { .Ghost }, size: .Sm }, .Free(.Tab { at, open: i })) }
             }
-            for i in 0..n.children.len() { if n.widget == fycore.layout.LISTS || i == n.open { draw_node(p, mut v, l, n.children[i], field) } }
+            for i in 0..n.children.len() { if n.widget != fycore.layout.TABS || i == n.open { draw_node(p, mut v, l, n.children[i], field) } }
         }
     } else {
         v.stack(node_key(at), size) { mut v =>

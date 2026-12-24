@@ -114,6 +114,8 @@ pub enum Msg {
     Columns(ColumnsMsg)
     /// Which tracks share their statistics.
     Sharing(SharingMsg)
+    /// Something about the searches that are kept.
+    Searches(SearchesMsg)
     /// Arranging the window.
     Free(FreeMsg)
     /// Something on the tab for radio.
@@ -341,6 +343,7 @@ pub struct Player {
     pub section: Section = Section {}
     pub words: WordsPage = WordsPage {}
     pub presets: Vec<Preset> = []
+    pub kept: KeptSearches = KeptSearches {}
     pub preset_name: str = ""
     /// Whether albums have headers, where they are among the rows, and their covers.
     pub show_albums: bool = false
@@ -571,9 +574,11 @@ priv fn Player.row_length(p: Player, row: u64) -> u64 {
 priv fn refresh(mut p: Player) {
     let cx = p.context()
     let all = p.search.is_empty()
+    let part = (p.tab == Tab.List { id: LIBRARY }) && !p.kept.on.is_empty()
     let browsing = (p.tab == Tab.List { id: LIBRARY }) && p.browse.open && !(p.browse.chosen is .None)
-    let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (all || p.query.matches(p.row_track(row), cx))]
+    let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (!part || p.kept.query.matches(p.row_track(row), cx)) && (all || p.query.matches(p.row_track(row), cx))]
     if (p.tab == Tab.List { id: LIBRARY }) { shown = p.narrow(shown) }
+    if part && p.kept.query.arranges() { shown = [shown[i] for i in p.kept.query.arrange([p.row_track(row) for row in shown], cx)] }
     if !all && p.query.arranges() {
         shown = [shown[i] for i in p.query.arrange([p.row_track(row) for row in shown], cx)]
     }
@@ -1598,6 +1603,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Columns(m) => p.update_columns(m, mut jobs)
         .Scripts(m) => p.update_scripts(m)
         .Free(m) => p.update_free(m, mut out)
+        .Searches(m) => p.update_searches(m)
         .Sharing(m) => p.update_sharing(m, mut jobs)
         .Switcher(m) => p.update_switcher(m)
         .Places(m) => p.update_places(m, mut jobs)

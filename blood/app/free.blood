@@ -100,7 +100,7 @@ priv struct Part {
     min_h: i64 = 28
 }
 
-priv const PARTS: [Part; 36] = [
+priv const PARTS: [Part; 37] = [
     Part { widget: "Playlist", name: "List of tracks", min_w: 200, min_h: 60 }
     Part { widget: "PlaylistTabs", name: "Playlist tabs with the list", min_w: 200, min_h: 90 }
     Part { widget: "PlaylistOrganiser", name: "Playlists", min_w: 100, min_h: 60 }
@@ -109,6 +109,7 @@ priv const PARTS: [Part; 36] = [
     Part { widget: "LibraryFilter", name: "Filter", min_w: 80, min_h: 80 }
     Part { widget: "DirectoryBrowser", name: "Folders", min_w: 200, min_h: 90 }
     Part { widget: "SearchBar", name: "Search", min_w: 100 }
+    Part { widget: "SavedFilterSelector", name: "Kept searches", min_w: 200 }
     Part { widget: "TrackActions", name: "Buttons for selected tracks", min_w: 200 }
     Part { widget: "ArtworkPanel", name: "Artwork", min_w: 40, min_h: 40 }
     Part { widget: "Lyrics", name: "Lyrics", min_w: 100, min_h: 60 }
@@ -149,7 +150,7 @@ pub fn window_part(widget: str) -> str {
 }
 
 /// What holds other parts, and a place that's still empty.
-priv const HOLDERS: [(str, str); 4] = [("SplitterVertical", "Things below each other"), ("SplitterHorizontal", "Things next to each other"), ("TabStack", "Tabs"), ("Dummy", "Nothing yet")]
+priv const HOLDERS: [(str, str); 5] = [("SavedFilterTabs", "Kept searches as tabs"), ("SplitterVertical", "Things below each other"), ("SplitterHorizontal", "Things next to each other"), ("TabStack", "Tabs"), ("Dummy", "Nothing yet")]
 
 pub fn part_name(widget: str) -> str {
     for x in HOLDERS { if x.0 == widget { return x.1.clone() } }
@@ -544,7 +545,10 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
 priv const QUEUE_ROW: f32 = 24.0
 
 /// What's above the header of the list.
-pub fn Player.list_head(p: Player) -> f32 { if (p.tab is .Radio) && !p.has_part("RadioSearch") { MENU_ROW + p.radio_space() } else { 0.0 } }
+pub fn Player.list_head(p: Player) -> f32 { (if (p.tab is .Radio) && !p.has_part("RadioSearch") { MENU_ROW + p.radio_space() } else { 0.0 }) + if p.shows_searches() { TOOLS_HEIGHT } else { 0.0 } }
+
+/// Whether the kept searches are above the list, since the layout has no part for them.
+pub fn Player.shows_searches(p: Player) -> bool { p.has_searches() && !p.has_part("SavedFilterSelector") && !p.has_part(fycore.layout.SEARCHES) }
 
 /// Whether the lyrics are somewhere in the window.
 pub fn Player.sees_lyrics(p: Player) -> bool { (p.tab is .Lyrics) || !(p.shown_part("Lyrics") is .None) }

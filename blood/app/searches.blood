@@ -1,0 +1,100 @@
+/// Searches that are kept, as tabs above the library. While one's open, the library is only what it finds.
+namespace fooyin
+
+pub enum SearchesMsg {
+    /// Keeps what's searched for now.
+    Keep
+    /// Opens one of the presets, or the whole library.
+    Go(u64)
+    All
+    /// Changes what the open one is called.
+    Rename(str)
+    Remove
+}
+
+pub struct KeptSearches {
+    /// The name of the one that's open, or empty for the whole library.
+    pub on: str = ""
+    pub query: fycore.script.Query = fycore.script.Query.all()
+}
+
+priv const SEARCH_KIND: str = "search"
+
+/// Where they are among the presets.
+pub fn Player.kept_searches(p: Player) -> Vec<u64> { [i for i in 0..p.presets.len() if p.presets[i].kind == SEARCH_KIND] }
+
+pub fn Player.has_searches(p: Player) -> bool { (p.tab == Tab.List { id: LIBRARY }) && (!p.search.is_empty() || !p.kept_searches().is_empty()) }
+
+/// How much room they take above the list.
+pub fn Player.searches_space(p: Player) -> f32 { if p.has_searches() { TOOLS_HEIGHT } else { 0.0 } }
+
+priv fn use_search(mut p: Player, name: str, text: str) needs { std.sys.Clock } {
+    p.kept.on = name.clone()
+    p.kept.query = if text.is_empty() { fycore.script.Query.all() } else { fycore.script.Query.parse(text) }
+}
+
+pub fn Player.update_searches(mut p: Player, msg: SearchesMsg) needs { std.sys.Clock } {
+    let open: Option<u64> = .None
+    for i in p.kept_searches() { if p.presets[i].name == p.kept.on { open = .Some(i) } }
+    match msg {
+        .Keep => {
+            let text = fycore.text.trimmed(p.search)
+            if text.is_empty() { return }
+            // Its name can be changed once it's open.
+            let name = text.replace("\t", " ")
+            p.presets.retain({ x => x.kind != SEARCH_KIND || x.name != name })
+            p.presets.push(Preset { kind: SEARCH_KIND, name: name.clone(), text: text.clone() })
+            use_search(mut p, name, text)
+            p.search = ""
+            p.query = fycore.script.Query.all()
+        }
+        .Go(n) => {
+            if n >= p.presets.len() || p.presets[n].kind != SEARCH_KIND { return }
+            let one = p.presets[n].clone()
+            use_search(mut p, one.name, one.text)
+        }
+        .All => use_search(mut p, "", "")
+        .Rename(text) => {
+            let Some(n) = open else { return }
+            let name = text.replace("\t", " ")
+            // Two with one name couldn't be told apart, and one without a name couldn't be pressed.
+            for i in p.kept_searches() { if p.presets[i].name == name { return } }
+            if name.is_empty() { return }
+            p.presets[n].name = name.clone()
+            p.kept.on = name
+            return
+        }
+        .Remove => {
+            let Some(n) = open else { return }
+            let _ = (try p.presets.remove(n)).ok()
+            use_search(mut p, "", "")
+        }
+    }
+    if p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } else {
+        refresh(mut p)
+        let _ = p.view.scroll_to(0)
+    }
+}
+
+/// The tabs, in a row that's `width` wide.
+pub fn draw_searches(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    v.row("searches", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: TOOLS_HEIGHT - 8.0 }, gap: 6.0, align: .Center }) { mut v =>
+        let open = !p.kept.on.is_empty()
+        let all = p.kept_searches()
+        button(mut v, p.look, "whole", "Everything", ui.kit.ButtonStyle { kind: if open { .Ghost } else { .Secondary }, size: .Sm }, .Searches(.All))
+        let left = width - 110.0 - (if open { 260.0 } else { 0.0 }) - if p.search.is_empty() { 0.0 } else { 130.0 }
+        for i in all {
+            let on = p.presets[i].name == p.kept.on
+            left -= tab_width(p.presets[i].name) + 6.0
+            // The open one is always there.
+            if left < 0.0 && !on { continue }
+            button(mut v, p.look, "search-$i", p.presets[i].name, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Ghost }, size: .Sm }, .Searches(.Go(i)))
+        }
+        if !p.search.is_empty() { button(mut v, p.look, "keep", "Keep this search", ui.kit.ButtonStyle { size: .Sm }, .Searches(.Keep)) }
+        v.space()
+        if open {
+            v.col("name-box", ui.Box { w: .Fixed { pt: 170.0 }, h: .Hug }) { mut v => v.field("name", "Name", p.kept.on, field) { move text => Msg.Searches(.Rename(text)) } }
+            button(mut v, p.look, "remove", "Remove", ui.kit.ButtonStyle { size: .Sm }, .Searches(.Remove))
+        }
+    }
+}
