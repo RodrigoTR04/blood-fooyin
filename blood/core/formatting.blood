@@ -263,6 +263,23 @@ pub fn read(text: str, usual: Format) -> (Vec<Piece>, Vec<str>) {
     (r.out, r.problems)
 }
 
+/// The same by line, where a line across is in the line it was written in.
+pub fn read_rows(text: str, usual: Format) -> Vec<Vec<Piece>> {
+    let out: Vec<Vec<Piece>> = [[]]
+    for p in read(text, usual).0 {
+        if p.is_line {
+            out[out.len() - 1].push(p.clone())
+            continue
+        }
+        let parts = p.text.split("\n")
+        for i in 0..parts.len() {
+            if i > 0 { out.push([]) }
+            if !parts[i].is_empty() { out[out.len() - 1].push(Piece { text: parts[i].clone(), format: p.format.clone() }) }
+        }
+    }
+    out
+}
+
 /// The same, by line. A line across is by itself.
 pub fn read_lines(text: str, usual: Format) -> Vec<Vec<Piece>> {
     let out: Vec<Vec<Piece>> = [[]]

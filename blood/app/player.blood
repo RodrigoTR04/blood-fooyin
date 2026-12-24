@@ -20,6 +20,9 @@ pub enum Msg {
     Tick
     Scenes(SceneMsg)
     Cds(CdMsg)
+    Heads(HeadMsg)
+    /// Selects some tracks that follow each other.
+    SelectRun { at: u64, count: u64, toggle: bool }
     SettingsFile(SettingsFileMsg)
     /// Which of the languages, or English past them.
     Language(u64)
@@ -433,6 +436,10 @@ pub struct Player {
     /// Whether the window fills the screen, as far as the player had it do that.
     pub full_screen: bool = false
     pub scenes: Scenes = Scenes {}
+    /// The headers in lists if they aren't the usual ones, their scripts, and the smaller ones above each row.
+    pub list_style: Option<ListStyle> = .None
+    pub ready_style: ReadyStyle = ReadyStyle {}
+    pub sub_heads: Vec<Vec<SubRun>> = []
     /// How plain words are searched for, and the fields that are typed for that.
     pub search_rules: fycore.script.SearchRules = fycore.script.usual_rules()
     pub cds: CdPage = CdPage {}
@@ -625,7 +632,9 @@ priv fn refresh(mut p: Player) {
     }
     p.shown = shown
     p.selected = kept
+    p.sub_heads = []
     p.albums = find_albums(p)
+    if !p.albums.is_empty() && !(p.list_style is .None) { if tab_list(p) is .Some(list) { find_heads(mut p, list) } }
     p.shown_ms = 0
     for row in p.shown { p.shown_ms += p.row_length(row) }
     let height = ui.engine.points(p.view.view)
@@ -1659,6 +1668,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Gram(m) => p.update_gram(m)
         .Scenes(m) => p.update_scenes(m)
         .Cds(m) => p.update_cds(m, mut out, mut jobs)
+        .Heads(m) => p.update_heads(m)
+        .SelectRun { at, count, toggle } => p.select_run(at, count, toggle)
         .SettingsFile(m) => p.update_settings_file(m)
         .Spectrum(m) => p.update_spectrum(m)
         .RatingTag(text) => { p.rating_tag = text.clone() }

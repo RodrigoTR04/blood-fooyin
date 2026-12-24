@@ -62,13 +62,13 @@ pub fn Player.track_height(p: Player) -> f32 { track_height_of(lines_of(p.shown_
 priv fn track_height_of(lines: u64) -> f32 { if lines == 1 { ROW_HEIGHT } else { lines.to_f32() * LINE_HEIGHT + 8.0 } }
 
 /// How high a row is.
-pub fn Player.row_height(p: Player, at: u64) -> f32 { p.track_height() + if p.has_head(at) { ALBUM_HEAD } else { 0.0 } }
+pub fn Player.row_height(p: Player, at: u64) -> f32 { p.track_height() + p.head_height(at) }
 
 /// The rows of the list, `height` points of which are shown.
 priv fn list_view(p: Player, height: f32) -> ui.VList {
     let high = p.track_height()
     if p.albums.is_empty() && high == ROW_HEIGHT { return rows_view(p.shown.len(), height) }
-    ui.VList.from(p.shown.len(), 0, [ui.engine.height_units(high + if p.has_head(i) { ALBUM_HEAD } else { 0.0 }) for i in 0..p.shown.len()], [false for _ in p.shown], height, (high + ALBUM_HEAD) * 2.0)
+    ui.VList.from(p.shown.len(), 0, [ui.engine.height_units(high + p.head_height(i)) for i in 0..p.shown.len()], [false for _ in p.shown], height, (high + std.num.max(ALBUM_HEAD, p.ready_style.high)) * 2.0)
 }
 
 /// Which small cover a row's album has.
@@ -79,7 +79,8 @@ pub fn Player.wanted_thumbs(mut p: Player, scale: f32) -> Vec<fylibrary.CoverReq
     let out: Vec<fylibrary.CoverRequest> = []
     if p.albums.is_empty() || p.shown.is_empty() { return out }
     p.thumb_turn += 1
-    let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
+    if p.list_style is .Some(s) { if !s.cover { return out } }
+    let room = (std.num.max(COVER_SIDE, p.ready_style.high) * std.num.max(scale, 1.0)).to_u64()
     let at = p.view.shown()
     for i in at.first..std.num.min(at.end, p.shown.len()) {
         if !p.has_head(i) { continue }
@@ -119,6 +120,18 @@ pub fn Player.select_album(mut p: Player, at: u64, toggle: bool) {
     p.cursor = .Some(p.row_id(p.shown[at]))
 }
 
+/// The cover in a header, `side` wide and high.
+priv fn draw_head_cover(p: Player, mut v: ui.View<Msg>, t: fycore.Track, side: f32) {
+    let art: Option<Artwork> = if p.thumbs.lookup(thumb_key(p, t)) is .Some(thumb) { thumb.art } else { .None }
+    let empty = v.style(ui.Style { bg: .Some(p.look.colours.surface), radius: 4.0 })
+    v.col("cover", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: if art is .None { empty } else { v.style(ui.Style {}) } }) { mut v =>
+        if art is .Some(a) {
+            let part = side / std.num.max(a.width, a.height).to_f32()
+            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+        }
+    }
+}
+
 priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64) {
     let t = p.row_track(p.shown[at])
     let run = p.albums[at]
@@ -126,9 +139,6 @@ priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64) {
     let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
     let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
     let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
-    let empty = v.style(ui.Style { bg: .Some(c.surface), radius: 4.0 })
-    let clear = v.style(ui.Style {})
-    let art: Option<Artwork> = if p.thumbs.lookup(thumb_key(p, t)) is .Some(thumb) { thumb.art } else { .None }
     let who = if t.album_artists.is_empty() && p.various && t.is_compilation() { "Various Artists" } else if t.album_artists.is_empty() { t.artist() } else { t.album_artist() }
     let details: Vec<str> = []
     if t.date.len() >= 4 { details.push(t.date[0..4].clone()) }
@@ -136,12 +146,7 @@ priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64) {
     details.push(if run.count == 1 { "1 track" } else { "${run.count} tracks" })
     details.push(fycore.format_duration(run.total_ms))
     v.row("album", ui.Box { w: .Fill, h: .Fixed { pt: ALBUM_HEAD }, gap: 10.0, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
-        v.col("cover", ui.Box { w: .Fixed { pt: COVER_SIDE }, h: .Fixed { pt: COVER_SIDE }, align: .Center, justify: .Center, style: if art is .None { empty } else { clear } }) { mut v =>
-            if art is .Some(a) {
-                let part = COVER_SIDE / std.num.max(a.width, a.height).to_f32()
-                v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
-            }
-        }
+        draw_head_cover(p, mut v, t, COVER_SIDE)
         v.col("about", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
             v.text_box("title", if t.album.is_empty() { p.look.say("Unknown album") } else { t.album.clone() }, .Fill, .Fixed { pt: 19.0 }, strong)
             v.text_box("who", if who.is_empty() { p.look.say("Unknown artist") } else { who }, .Fill, .Fixed { pt: 18.0 }, plain)

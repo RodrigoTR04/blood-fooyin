@@ -1,0 +1,323 @@
+/// Headers above groups of tracks in the list, as scripts say: which tracks belong together and what's written above them.
+/// There can be smaller ones below those, such as for each disc.
+namespace fooyin
+
+/// One kind of header. `group` tells groups apart, or `text` does if that's empty.
+@derive(Eq)
+pub struct HeadPart {
+    pub group: str = ""
+    pub text: str = ""
+    /// How high it is, or 0 for as high as its text.
+    pub height: u64 = 0
+}
+
+@derive(Eq)
+pub struct ListStyle {
+    pub head: HeadPart = HeadPart {}
+    pub cover: bool = true
+    pub subs: Vec<HeadPart> = []
+}
+
+/// Where a smaller header is, and how many tracks are below it.
+@derive(Copy, Eq)
+pub struct SubRun {
+    pub level: u64
+    pub count: u64
+}
+
+/// The scripts of a style, ready to use, and how high its headers are.
+pub struct ReadyStyle {
+    priv group: Option<fycore.script.Script> = .None
+    priv text: Option<fycore.script.Script> = .None
+    priv subs: Vec<(Option<fycore.script.Script>, fycore.script.Script)> = []
+    pub high: f32 = 0.0
+    pub sub_high: Vec<f32> = []
+    priv made_of: str = ""
+}
+
+priv const MOST_SUBS: u64 = 4
+priv const HEAD_PAD: f32 = 6.0
+priv const RULE_HEIGHT: f32 = 9.0
+
+priv fn album_text(album: str) -> str { "<b><sized=2>$$if2(%albumartist%,Unknown Artist)</sized></b>$$crlf()<sized=1>$album</sized><hr/><right><b><sized=2>%year%</sized></b></right>$$crlf()<sized=-1>[%genres% | ]%trackcount% $$ifgreater(%trackcount%,1,Tracks,Track) | %playtime%</sized>$$crlf()<hr/>" }
+
+/// The C++ version's styles that have headers, under short names.
+pub fn list_styles() -> Vec<(str, ListStyle)> {
+    [
+        ("By disc", ListStyle { head: HeadPart { group: "%albumartist%|%album%", text: album_text("$$if2(%album%,Unknown Album)") }, subs: [HeadPart { group: "%disc%", text: "$$ifgreater(%disctotal%,1,Disc #%disc%)<hr/><right>$$ifgreater(%disctotal%,1,%playtime%)" }] })
+        ("Discs apart", ListStyle { head: HeadPart { group: "%albumartist%|%album%|%disc%", text: album_text("$$if2(%album%,Unknown Album)$$ifgreater(%disctotal%,1, ▪ Disc #%disc%)") } })
+        ("Compact", ListStyle { head: HeadPart { group: "%albumartist%|%album%", text: "<b><sized=2>$$if2(%albumartist%,Unknown Artist) ▪ $$if2(%album%,Unknown Album)</sized></b><hr/><right><b><sized=2>%year%</sized></b>" }, cover: false })
+    ]
+}
+
+priv fn one_line(s: str) -> str { s.replace("\t", " ").replace("\r", "").replace("\n", " ") }
+
+/// A style on one line, and back.
+pub fn ListStyle.text(s: ListStyle) -> str {
+    let out: Vec<str> = [if s.cover { "cover" } else { "plain" }, "${s.head.height}", one_line(s.head.group), one_line(s.head.text)]
+    for x in s.subs { for part in ["${x.height}", one_line(x.group), one_line(x.text)] { out.push(part.clone()) } }
+    std.text.join(out, "\t")
+}
+
+pub fn read_list_style(text: str) -> Option<ListStyle> {
+    let a = text.split("\t")
+    if a.len() < 4 || (a.len() - 4) % 3 != 0 || (a[0] != "cover" && a[0] != "plain") { return .None }
+    let s = ListStyle { cover: a[0] == "cover", head: HeadPart { height: std.num.min(fycore.leading_number(a[1]), 400), group: a[2].clone(), text: a[3].clone() } }
+    let at: u64 = 4
+    while at < a.len() && s.subs.len() < MOST_SUBS {
+        s.subs.push(HeadPart { height: std.num.min(fycore.leading_number(a[at]), 200), group: a[at + 1].clone(), text: a[at + 2].clone() })
+        at += 3
+    }
+    .Some(s)
+}
+
+priv fn script_of(text: str) -> Option<fycore.script.Script> needs { std.sys.Clock } { if fycore.text.trimmed(text).is_empty() { .None } else { .Some(fycore.script.parse(text, .IgnoreLayout)) } }
+
+/// What a header says about its tracks.
+priv fn group_text(s: fycore.script.Script, tracks: Vec<fycore.Track>, cx: fycore.script.Context) -> str {
+    if tracks.is_empty() { return "" }
+    let here = cx.clone()
+    here.totals = .Some(fycore.script.Totals.of(tracks))
+    s.evaluate(tracks[0], here).replace(fycore.script.SEPARATOR, ", ")
+}
+
+/// Whether anything is written there, apart from lines across.
+priv fn says_nothing(text: str) -> bool { fycore.text.trimmed(without_marks(text).replace("\n", "")).is_empty() }
+
+priv fn rows_in(text: str) -> Vec<Vec<fycore.formatting.Piece>> { fycore.formatting.read_rows(text, fycore.formatting.Format {}) }
+
+/// How high a line is whose text can have a line across next to it.
+priv fn high_with_rule(row: Vec<fycore.formatting.Piece>) -> f32 {
+    let words = [x.clone() for x in row if !x.is_line]
+    if words.is_empty() && !row.is_empty() { RULE_HEIGHT } else { line_height_of(words) }
+}
+
+priv fn height_of_lines(text: str) -> f32 {
+    let sum: f32 = 0.0
+    for row in rows_in(text) { sum += high_with_rule(row) }
+    sum
+}
+
+/// Gets the scripts ready if they aren't.
+fn Player.prepare_style(mut p: Player) needs { std.sys.Clock } {
+    let s = p.list_style ?? return
+    let text = s.text()
+    if p.ready_style.made_of == text { return }
+    p.ready_style = ReadyStyle { group: script_of(s.head.group), text: script_of(s.head.text), made_of: text }
+    for x in s.subs { if script_of(x.text) is .Some(t) { p.ready_style.subs.push((script_of(x.group), t)) } else { p.ready_style.subs.push((.None, fycore.script.parse("", .IgnoreLayout))) } }
+}
+
+/// Finds the groups among the tracks that are shown, as the style has them. The first of each knows how many there are.
+priv fn find_heads(mut p: Player, list: u64) {
+    let s = p.list_style ?? return
+    let cx = p.context()
+    let n = p.shown.len()
+    let runs: Vec<AlbumRun> = [AlbumRun {} for _ in 0..n]
+    let subs: Vec<Vec<SubRun>> = [[] for _ in 0..n]
+    let levels = p.ready_style.subs.len()
+    let first: u64 = 0
+    let last_key = ""
+    // Which row each smaller header that goes on started at, and what it's of.
+    let open: Vec<Option<(u64, str)>> = [.None for _ in 0..levels]
+    let has_head = !(p.ready_style.text is .None)
+    for i in 0..n {
+        let t = p.lists[list].entries[p.shown[i]].track.clone()
+        if has_head {
+            let key = if p.ready_style.group is .Some(g) { g.evaluate(t, cx) } else if p.ready_style.text is .Some(x) { x.evaluate(t, cx) } else { "" }
+            if i == 0 || key != last_key {
+                first = i
+                for k in 0..levels { open[k] = .None }
+            }
+            last_key = key
+            runs[first].count += 1
+            runs[first].total_ms += t.duration_ms
+        }
+        for k in 0..levels {
+            let text = p.ready_style.subs[k].1.evaluate(t, cx)
+            if says_nothing(text) {
+                open[k] = .None
+                continue
+            }
+            let key = if p.ready_style.subs[k].0 is .Some(g) { g.evaluate(t, cx) } else { text }
+            if open[k] is .Some(o) { if o.1 == key {
+                for r in mut subs[o.0] { if r.level == k { r.count += 1 } }
+                continue
+            } }
+            open[k] = .Some((i, key))
+            subs[i].push(SubRun { level: k, count: 1 })
+            // What's below it starts anew.
+            for deeper in k + 1..levels { open[deeper] = .None }
+        }
+    }
+    p.albums = runs
+    p.sub_heads = if levels == 0 { [] } else { subs }
+    // All are as high as the first of their kind.
+    let high = s.head.height.to_f32()
+    if has_head && high == 0.0 && n > 0 { if p.ready_style.text is .Some(x) {
+        let tracks = [p.row_track(p.shown[i]) for i in 0..p.albums[0].count]
+        high = std.num.max(height_of_lines(group_text(x, tracks, cx)) + HEAD_PAD * 2.0, if s.cover { 48.0 } else { 0.0 })
+    } }
+    p.ready_style.high = high
+    p.ready_style.sub_high = [x.height.to_f32() for x in s.subs]
+    for k in 0..levels {
+        if p.ready_style.sub_high[k] > 0.0 { continue }
+        let found = false
+        for i in 0..n {
+            if found { break }
+            for r in p.sub_heads[i] { if r.level == k {
+                found = true
+                p.ready_style.sub_high[k] = height_of_lines(group_text(p.ready_style.subs[k].1, [p.row_track(p.shown[j]) for j in i..i + r.count], cx)) + 6.0
+            } }
+        }
+    }
+}
+
+/// How high what's above a row is.
+pub fn Player.head_height(p: Player, at: u64) -> f32 {
+    if p.list_style is .None { return if p.has_head(at) { ALBUM_HEAD } else { 0.0 } }
+    let sum: f32 = if p.has_head(at) && !(p.ready_style.text is .None) { p.ready_style.high } else { 0.0 }
+    if at < p.sub_heads.len() { for r in p.sub_heads[at] { if r.level < p.ready_style.sub_high.len() { sum += p.ready_style.sub_high[r.level] } } }
+    sum
+}
+
+/// Selects `count` tracks from a row on.
+pub fn Player.select_run(mut p: Player, at: u64, count: u64, toggle: bool) {
+    if at >= p.shown.len() { return }
+    if !toggle { p.selected = Set.new() }
+    for i in at..std.num.min(at + count, p.shown.len()) { let _ = p.selected.insert(p.row_id(p.shown[i])) }
+    p.cursor = .Some(p.row_id(p.shown[at]))
+}
+
+priv fn draw_head_lines(p: Player, mut v: ui.View<Msg>, key: str, text: str, width: f32) {
+    v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Hug }) { mut v =>
+        let rows = rows_in(text)
+        let rule = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.16)) })
+        for i in 0..rows.len() {
+            let ruled = false
+            for x in rows[i] { if x.is_line { ruled = true } }
+            // What's left of the line, the line itself, and what's at the other end.
+            v.row_at("line", i, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high_with_rule(rows[i]) }, gap: if ruled { 6.0 } else { 0.0 }, align: .Center }) { mut v =>
+                for side in 0..2 {
+                    v.row(if side == 0 { "left" } else { "right" }, ui.Box { w: .Hug, h: .Hug, align: .Center }) { mut v =>
+                        for k in 0..rows[i].len() { let x = rows[i][k].clone(); if !x.is_line && (x.format.side == .Right) == (side == 1) { draw_piece(mut v, "piece-$k", x, p.look.colours.text, 0u8) } }
+                    }
+                    if side == 0 { v.col("between", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: if ruled { rule } else { v.style(ui.Style {}) } }) { _ => } }
+                }
+            }
+        }
+    }
+}
+
+/// Has pressing what's declared around this select a group, and pressing twice play it.
+priv fn press_run(mut v: ui.View<Msg>, at: u64, count: u64) {
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, clicks } if button is .Left => if clicks == 2 { ui.Reply.Send(Msg.PlayAt(at)) } else { ui.Reply.Send(Msg.SelectRun { at, count, toggle: e.mods.cmd || e.mods.ctrl }) }
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws all that's above a row.
+pub fn draw_heads(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
+    let s = p.list_style ?? return
+    let cx = p.context()
+    let room = std.num.max(width - MARGIN * 2.0, 60.0)
+    if p.has_head(at) { if p.ready_style.text is .Some(script) {
+        let count = p.albums[at].count
+        let tracks = [p.row_track(p.shown[i]) for i in at..at + count]
+        let high = p.ready_style.high
+        let side = if s.cover { std.num.max(high - HEAD_PAD * 2.0, 16.0) } else { 0.0 }
+        v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 10.0, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0), style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            if s.cover { draw_head_cover(p, mut v, tracks[0], side) }
+            draw_head_lines(p, mut v, "text", group_text(script, tracks, cx), room - if s.cover { side + 10.0 } else { 0.0 })
+        }
+        press_run(mut v, at, count)
+    } }
+    if at >= p.sub_heads.len() { return }
+    for r in p.sub_heads[at] {
+        if r.level >= p.ready_style.sub_high.len() { continue }
+        let text = group_text(p.ready_style.subs[r.level].1, [p.row_track(p.shown[i]) for i in at..at + r.count], cx)
+        let inset = r.level.to_f32() * 14.0
+        v.row("sub-${r.level}", ui.Box { w: .Fill, h: .Fixed { pt: p.ready_style.sub_high[r.level] }, align: .Center, pad: ui.Insets { left: MARGIN + inset, top: 0.0, right: MARGIN, bottom: 0.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v => draw_head_lines(p, mut v, "text", text, room - inset) }
+        press_run(mut v, at, r.count)
+    }
+}
+
+pub enum HeadMsg {
+    /// The usual headers, or one of `list_styles`.
+    Usual
+    Use(u64)
+    Group(str)
+    Text(str)
+    Height(u64)
+    Cover
+    SubGroup { at: u64, text: str }
+    SubText { at: u64, text: str }
+    AddSub
+    DropSub(u64)
+}
+
+pub fn Player.update_heads(mut p: Player, msg: HeadMsg) needs { std.sys.Clock } {
+    let s = if p.list_style is .Some(now) { now.clone() } else { ListStyle {} }
+    match msg {
+        .Usual => {
+            p.list_style = .None
+            p.show_albums = true
+            refresh(mut p)
+            return
+        }
+        .Use(n) => { s = list_styles()[std.num.min(n, 2)].1.clone() }
+        .Group(text) => { s.head.group = text.clone() }
+        .Text(text) => { s.head.text = text.clone() }
+        .Height(n) => { s.head.height = std.num.min(n, 400) }
+        .Cover => { s.cover = !s.cover }
+        .SubGroup { at, text } => { if at < s.subs.len() { s.subs[at].group = text.clone() } }
+        .SubText { at, text } => { if at < s.subs.len() { s.subs[at].text = text.clone() } }
+        .AddSub => { if s.subs.len() < MOST_SUBS { s.subs.push(HeadPart { group: "%disc%", text: "Disc %disc%<hr/>" }) } }
+        .DropSub(n) => { if n < s.subs.len() { let _ = (try s.subs.remove(n)).ok() } }
+    }
+    p.list_style = .Some(s)
+    p.prepare_style()
+    p.show_albums = true
+    refresh(mut p)
+}
+
+/// The choices, on the page for playlists.
+pub fn draw_head_choices(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let look = p.look
+    let plain = v.style(ui.Style { color: .Some(look.colours.text) })
+    let muted = v.style(ui.Style { color: .Some(look.colours.muted), clip_children: true })
+    let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
+    v.text("heads-title", look.say("Headers above tracks"), plain)
+    v.row("heads", line) { mut v =>
+        button(mut v, look, "none", look.say("None"), choice(!p.show_albums), .Setting(.Albums))
+        button(mut v, look, "usual", look.say("Albums"), choice(p.show_albums && p.list_style is .None), .Heads(.Usual))
+        let all = list_styles()
+        for i in 0..all.len() { button(mut v, look, "style-$i", look.say(all[i].0), choice(p.show_albums && p.list_style == .Some(all[i].1.clone())), .Heads(.Use(i))) }
+    }
+    draw_presets(p, mut v, .Heads, width - 14.0, field)
+    let s = p.list_style ?? return
+    if !p.show_albums { return }
+    v.row("head-group", line) { mut v =>
+        v.text_box("label", look.say("Together if the same"), .Fixed { pt: 150.0 }, .Hug, muted)
+        v.field("group", look.say("The header itself"), s.head.group, field) { move text => Msg.Heads(.Group(text)) }
+        button(mut v, look, "cover", if s.cover { look.say("Cover: yes") } else { look.say("Cover: no") }, ui.kit.ButtonStyle { kind: if s.cover { .Primary } else { .Secondary }, size: .Sm }, .Heads(.Cover))
+        button(mut v, look, "lower", "−", ui.kit.ButtonStyle { size: .Sm }, .Heads(.Height(s.head.height - std.num.min(s.head.height, 4))))
+        v.text("height", if s.head.height == 0 { look.say("as high as its text") } else { look.fill("%1 high", ["${s.head.height}"]) }, muted)
+        button(mut v, look, "higher", "+", ui.kit.ButtonStyle { size: .Sm }, .Heads(.Height(if s.head.height == 0 { p.ready_style.high.to_u64() + 4 } else { s.head.height + 4 })))
+    }
+    v.row("head-text", line) { mut v =>
+        v.text_box("label", look.say("The header says"), .Fixed { pt: 150.0 }, .Hug, muted)
+        v.field("text", look.say("Nothing"), s.head.text, field) { move text => Msg.Heads(.Text(text)) }
+    }
+    for i in 0..s.subs.len() {
+        v.row_at("sub", i, line) { mut v =>
+            v.text_box("label", look.fill("Below it, %1", ["${i + 1}"]), .Fixed { pt: 150.0 }, .Hug, muted)
+            v.field("group", look.say("Together if the same"), s.subs[i].group, field) { move text => Msg.Heads(.SubGroup { at: i, text }) }
+            v.field("text", look.say("What it says"), s.subs[i].text, field) { move text => Msg.Heads(.SubText { at: i, text }) }
+            button(mut v, look, "drop", look.say("Remove"), ui.kit.ButtonStyle { size: .Sm }, .Heads(.DropSub(i)))
+        }
+    }
+    if s.subs.len() < MOST_SUBS { v.row("more-heads", line) { mut v => button(mut v, look, "add", look.say("Add a smaller header"), ui.kit.ButtonStyle { size: .Sm }, .Heads(.AddSub)) } }
+}
