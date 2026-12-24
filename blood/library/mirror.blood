@@ -10,16 +10,19 @@ pub struct Mirror {
     pub paths: fycore.playlist.PathKind = .Short
     /// The folder with the user's data, which has the trash.
     pub data: str = ""
+    /// Whether the files of playlists that are gone go too. Those of `gone` are written as they were, with what's in them.
+    pub removes: bool = true
+    pub gone: Vec<(str, Vec<str>)> = []
 }
 
-/// The settings on one line, and back. `data` isn't one.
-pub fn Mirror.text(m: Mirror) -> str { "${if m.pls { "pls" } else { "m3u8" }} ${m.paths.name()} ${m.folder}" }
+/// The settings on one line, and back. `data` and `gone` aren't among them.
+pub fn Mirror.text(m: Mirror) -> str { "${if m.pls { "pls" } else { "m3u8" }}${if m.removes { "" } else { "+stay" }} ${m.paths.name()} ${m.folder}" }
 
 pub fn read_mirror(text: str) -> Mirror {
     let a = text.split(" ")
     if a.len() < 3 { return Mirror {} }
     let start = a[0].len() + a[1].len() + 2
-    Mirror { pls: a[0] == "pls", paths: fycore.playlist.path_kind(a[1]), folder: text[start..].clone() }
+    Mirror { pls: a[0].starts_with("pls"), removes: !a[0].ends_with("+stay"), paths: fycore.playlist.path_kind(a[1]), folder: text[start..].clone() }
 }
 
 /// What the file of a playlist is called, without what tells its type.
@@ -53,7 +56,10 @@ priv fn mirror_playlists(mut store: Store, x: Index, m: Mirror, found: std.sync.
     let now: Vec<(str, str)> = []
     let names: Set<str> = Set.new()
     let problem = ""
-    for p in store.playlists()? {
+    let all = [(p.name.clone(), p.paths.clone()) for p in store.playlists()?]
+    for g in m.gone { all.push(g.clone()) }
+    for one in all {
+        let p = StoredPlaylist { name: one.0.clone(), paths: one.1.clone() }
         if p.paths.is_empty() { continue }
         let plain = mirror_name(p.name)
         let name = plain.clone()
@@ -93,7 +99,7 @@ priv fn mirror_playlists(mut store: Store, x: Index, m: Mirror, found: std.sync.
     for f in now { let _ = still.insert(f.1.clone()) }
     for name in before.keys_view() {
         let path = std.path.join(m.folder, name)
-        if still.contains(name) || !((try std.sys.Fs.exists(path)).ok() ?? false) { continue }
+        if !m.removes || still.contains(name) || !((try std.sys.Fs.exists(path)).ok() ?? false) { continue }
         let wrong = trash_file(path, m.data)
         if !wrong.is_empty() {
             problem = "$path stays: $wrong"

@@ -121,6 +121,9 @@ pub struct FreePage {
     pub copied: Option<fycore.layout.Layout> = .None
     pub carried: Option<Carried> = .None
     pub palette: bool = false
+    /// When the layout was changed for another, while that still moves.
+    pub switched: i64 = 0
+    pub now_ms: i64 = 0
     pub palette_find: str = ""
     pub quick: bool = false
     /// The part that's over the window, or nothing.
@@ -391,6 +394,7 @@ pub fn Player.use_layout(mut p: Player, move layout: Option<fycore.layout.Layout
         if layout is .None { return }
         p.free.usual = UsualWindow { browsing: p.browse.open, filtering: p.filters.open, filters: p.filters.text.clone(), visual: p.visual.kind, guide: p.radio.guide.open }
     }
+    if !(p.free.layout is .None) && p.flag("Interface/LayoutTransitionEnabled") { p.free.switched = fycore.date.now_ms() }
     p.free.layout = move layout
     p.free.places = []
     p.free.chosen = 0
@@ -583,7 +587,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             let .Some(now) = p.free.layout else { return }
             let l = now.clone()
             if starts { before_change(mut p) }
-            l.drag(split, edge, std.f32.round(to).to_i64(), p.layout_limits(l), p.free.places)
+            l.drag(split, edge, std.f32.round(to).to_i64(), p.layout_limits(l), p.free.places, p.flag("Interface/ResizeLockedAdjacentOnly"))
             p.free.layout = .Some(move l)
         }
         .Tab { at, open } => {

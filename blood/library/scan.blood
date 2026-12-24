@@ -74,7 +74,8 @@ pub enum Job {
     SavePictures { files: Vec<str>, data: Vec<u8> }
     ExtractTo { path: str, cover: fyaudio.Cover, to: str }
     /// Writes lyrics to a file next to a track. One that's there already stays unless `replace` is set.
-    SaveLyrics { track: fycore.Track, text: str, replace: bool }
+    /// `path` is where, unless it's next to the track. Those in `trash` go there once that's done.
+    SaveLyrics { track: fycore.Track, text: str, replace: bool, path: str = "", trash: Vec<str> = [], data: str = "" }
     /// Remembers that a track was played.
     /// It had been played `before` times, as far as was known.
     /// If it's `uncounted`, it isn't in the history, only in the number of plays.
@@ -986,7 +987,7 @@ priv fn do_job(
             let _ = found.send(.Extracted { message: if data.is_empty() { "There's no such picture inside this file" } else { save_pictures([to.clone()], data) } })
         }
         .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
-        .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
+        .SaveLyrics { track, text, replace, path, trash, data } => if save_lyrics(track, text, replace, path, found) { for old in trash { if old != path && (try std.sys.Fs.exists(old)).ok() == .Some(true) { let _ = trash_file(old, data) } } }
         .Played { listen, counts_as, before, uncounted } => play(mut store, mut x, listen, counts_as, before, uncounted)?
         .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
         .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
@@ -1197,6 +1198,13 @@ priv fn decode_text(bytes: Vec<u8>) -> str needs { fyaudio.TagLib, std.Unsafe } 
 
 /// Reads the playlist file at `path`. Files that are gone and addresses, which can't be played yet, are left out.
 priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { std.sys.IoError } {
+    let (tracks, skipped) = playlist_tracks(x, path)?
+    let _ = found.send(.Opened { name: stem_of(path), tracks, plays })
+    if skipped > 0 { let _ = found.send(.Note { message: "Left out $skipped entries that can't be found" }) }
+}
+
+/// What a playlist file has, and how many of its entries can't be found.
+priv fn playlist_tracks(x: Index, path: str) -> (Vec<fycore.Track>, u64) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { std.sys.IoError } {
     let text = decode_text(std.sys.Fs.read(path)?)
     let dir = folder_of(path)
     let entries = if std.text.lower(path).ends_with(".pls") {
@@ -1248,8 +1256,19 @@ priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<
         if t.duration_ms == 0 { t.duration_ms = e.duration_ms }
         tracks.push(t)
     }
-    let _ = found.send(.Opened { name: stem_of(path), tracks, plays })
-    if skipped > 0 { let _ = found.send(.Note { message: "Left out $skipped entries that can't be found" }) }
+    (tracks, skipped)
+}
+
+/// The playlist files in a folder and those in it.
+priv fn lists_under(folder: str, deep: u64) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    if deep > 20 { return out }
+    for e in (try std.sys.Fs.list(folder)).ok() ?? [] {
+        let path = std.path.join(folder, e.name)
+        if e.kind is .Dir { for more in lists_under(path, deep + 1) { out.push(more.clone()) } } else if is_playlist(e.name) { out.push(path) }
+    }
+    out.sort()
+    out
 }
 
 pub fn is_playlist(name: str) -> bool {

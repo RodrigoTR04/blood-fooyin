@@ -106,10 +106,23 @@ pub fn Player.wanted_thumbs(mut p: Player, scale: f32) -> Vec<fylibrary.CoverReq
 /// Takes the covers that haven't been seen for longest away if there are too many, and gives their pictures.
 pub fn Player.old_thumbs(mut p: Player) -> Vec<ui.ImageId> {
     let out: Vec<ui.ImageId> = []
-    if p.thumbs.len() <= p.num("Artwork/PixmapCache").to_u64() { return out }
-    let ages = [t.used for t in p.thumbs.values_view()]
-    ages.sort()
-    let limit = ages[ages.len() - p.num("Artwork/PixmapCache").to_u64() * 2 / 3]
+    // Those of a flow of covers have room of their own.
+    let flows = false
+    for c in p.filters.columns { if c.flows { flows = true } }
+    let most = (p.num("Interface/PixmapCacheSize").to_u64() + if flows { p.num("Interface/CoverFlowCacheSize").to_u64() } else { 0 }) * 1_048_576
+    let sizes = [(t.used, if t.art is .Some(a) { a.width * a.height * 4 } else { 512 }) for t in p.thumbs.values_view()]
+    let all: u64 = 0
+    for x in sizes { all += x.1 }
+    if all <= most && p.thumbs.len() < 4000 { return out }
+    sizes.sort_by { a, b => a.0.cmp(b.0) }
+    let limit: u64 = 0
+    // Until there's a third of the room again.
+    for x in sizes {
+        if all <= most * 2 / 3 && p.thumbs.len() < 4000 { break }
+        limit = x.0
+        all -= std.num.min(all, x.1)
+        if all == 0 { break }
+    }
     for key in [k.clone() for k in p.thumbs.keys_view()] {
         let old = if p.thumbs.lookup(key) is .Some(t) { t.used <= limit && t.used < p.thumb_turn } else { false }
         if !old { continue }

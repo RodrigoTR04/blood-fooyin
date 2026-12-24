@@ -139,6 +139,8 @@ pub struct LyricsPage {
     /// Whether what's found online is saved without being asked: 1 is in a file and 2 in tags.
     pub saving: u64 = 0
     pub to_save: Option<fylibrary.Job> = .None
+    /// Those that are saved once the track has been heard for a while, and where to look.
+    pub kept_back: Option<(fycore.Track, fylibrary.TrackLyrics)> = .None
     pub size: u64 = 18
     /// Where lines are: in the middle, on the left or on the right.
     pub align: u64 = 0
@@ -344,7 +346,7 @@ priv fn song_key(t: fycore.Track) -> str { "${t.key()}\n${t.title}\n${t.artist()
 
 priv fn search_for(mut p: Player, t: fycore.Track) {
     p.lyrics.searching = true
-    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone(), alike: p.num("Lyrics/MatchThreshold").to_u64() })
+    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone(), alike: p.num("Lyrics/MatchThreshold").to_u64(), all: !p.flag("Lyrics/SkipRemaining") })
 }
 
 /// A track with what's looked for in place of its title, artist and album, if scripts say something else.
@@ -419,17 +421,81 @@ priv fn keep_found(mut p: Player, t: fycore.Track, new: fylibrary.TrackLyrics) {
     if is_remote(t) || fycore.archive.is_inside(t.path) { return }
     let wanted = p.opt("Lyrics/SavePrefer")
     if (wanted == "1" && !new.lyrics.is_synced()) || (wanted == "2" && new.lyrics.is_synced()) { return }
-    if p.lyrics.saving == 1 { p.lyrics.to_save = .Some(.SaveLyrics { track: t.clone(), text: new.text.clone(), replace: false }) }
-    if p.lyrics.saving == 2 && !t.is_part() && fyaudio.can_write(t.path) {
-        let track = t.clone()
-        let tag = tag_for(new.lyrics)
-        track.set_tag(tag, [new.text.clone()])
-        p.hold_edits([fylibrary.TagEdit { track, names: [tag] }])
+    if p.lyrics.saving == 0 { return }
+    if p.opt("Lyrics/SaveScheme") == "2" {
+        p.lyrics.kept_back = .Some((t.clone(), new.clone()))
+        return
     }
+    if p.save_shown(t, new, p.lyrics.saving == 2, false) is .Some(job) { p.lyrics.to_save = .Some(job) }
+}
+
+/// Saves those that waited, once the track has been heard for a minute or a third of it.
+fn Player.tick_lyrics(mut p: Player) {
+    let .Some(back) = p.lyrics.kept_back.clone() else { return }
+    let .Some(play) = p.playing else { return }
+    if play.track.key() != back.0.key() {
+        p.lyrics.kept_back = .None
+        return
+    }
+    if p.tracker.listened_ms < std.num.min(60_000, back.0.duration_ms / 3) { return }
+    p.lyrics.kept_back = .None
+    if p.save_shown(back.0, back.1, p.lyrics.saving == 2, false) is .Some(job) { p.lyrics.to_save = .Some(job) }
+}
+
+/// The file that a track's lyrics go in.
+pub fn Player.lyrics_file(p: Player, t: fycore.Track) -> str {
+    let folder = p.opt("Lyrics/SaveDir")
+    let name = p.opt("Lyrics/SaveFilename")
+    if (folder == "%path%" || folder.is_empty()) && (name == "%filename%" || name.is_empty()) { return fylibrary.lyrics_path(t) }
+    let path = provide { std.sys.Clock.Fixed } { fycore.script.parse("$folder/$name.lrc", .IgnoreLayout).evaluate(t, fycore.script.Context {}) }
+    if path.starts_with("/") { std.path.normalize(path) } else { fylibrary.lyrics_path(t) }
+}
+
+/// Lyrics in the form that's wanted for saving.
+priv fn Player.as_saved(p: Player, l: fylibrary.TrackLyrics) -> str {
+    let how = p.num("Lyrics/SaveOptions")
+    if how == 0 { l.text.clone() } else { l.lyrics.written(how & 1 == 1, how & 2 == 2) }
+}
+
+/// Saves lyrics in a tag or a file, and takes them from where they were if that's wanted. Gives what the library does for that.
+fn Player.save_shown(mut p: Player, t: fycore.Track, l: fylibrary.TrackLyrics, tag: bool, replace: bool) -> Option<fylibrary.Job> {
+    let text = p.as_saved(l)
+    let moves = p.opt("Lyrics/SaveConflicts") == "1"
+    let file = p.lyrics_file(t)
+    let name = p.lyrics_tag(l.lyrics)
+    let old_tag = if l.place is .Tag { name: x } { x.clone() } else { "" }
+    let old_file = if l.place is .File { path: x } { x.clone() } else { "" }
+    if tag {
+        if t.is_part() || !fyaudio.can_write(t.path) { return .None }
+        let track = t.clone()
+        track.set_tag(name, [text])
+        let names: Vec<str> = [name.clone()]
+        if !old_tag.is_empty() && old_tag != name {
+            track.set_tag(old_tag, [])
+            names.push(old_tag)
+        }
+        save_soon(mut p, [fylibrary.TagEdit { track, names }])
+        if !moves { return .None }
+        let trash: Vec<str> = [file]
+        if !old_file.is_empty() { trash.push(old_file) }
+        return .Some(.SaveLyrics { track: t.clone(), text: "", replace: false, trash, data: p.organise.data.clone() })
+    }
+    if moves && !t.is_part() && fyaudio.can_write(t.path) {
+        let track = t.clone()
+        let names: Vec<str> = []
+        for x in [name, old_tag] { if !x.is_empty() && !track.extra_tag(x).is_empty() && !names.contains(x) { names.push(x.clone()) } }
+        for x in names { track.set_tag(x, []) }
+        if !names.is_empty() { save_soon(mut p, [fylibrary.TagEdit { track, names }]) }
+    }
+    let trash: Vec<str> = if !old_file.is_empty() && old_file != file { [old_file] } else { [] }
+    .Some(.SaveLyrics { track: t.clone(), text, replace, path: file, trash, data: p.organise.data.clone() })
 }
 
 /// The tag that lyrics are saved in.
-priv fn tag_for(l: fycore.lyrics.Lyrics) -> str { if l.is_synced() { "LYRICS" } else { "UNSYNCED LYRICS" } }
+fn Player.lyrics_tag(p: Player, l: fycore.lyrics.Lyrics) -> str {
+    let own = fycore.text.upper(fycore.text.trimmed(p.opt(if l.is_synced() { "Lyrics/SaveSyncedTag" } else { "Lyrics/SaveUnsyncedTag" })))
+    if !own.is_empty() { own } else if l.is_synced() { "LYRICS" } else { "UNSYNCED LYRICS" }
+}
 
 /// Whether some of the lyrics are in a place already, so that saving others there replaces them.
 priv fn is_taken(l: LyricsPage, file: str, tag: str) -> bool {
@@ -450,6 +516,10 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
         .SearchOnline => {
             let .Some(play) = p.playing else { return }
             let t = play.track.clone()
+            if p.flag("Lyrics/SkipExternal") { for c in p.lyrics.choices { if !(c.place is .Online { .. }) {
+                p.message = p.look.say("There are lyrics on this computer already. The settings say whether sites are asked then too")
+                return
+            } } }
             p.message = p.look.say("Looking for lyrics online…")
             search_for(mut p, t)
         }
@@ -490,7 +560,11 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.lyrics.version += 1
         }
         .ForgetMissing => { p.lyrics.missing = Set.new() }
-        .CycleSaving => { p.lyrics.saving = (p.lyrics.saving + 1) % 3 }
+        .CycleSaving => {
+            p.lyrics.saving = (p.lyrics.saving + 1) % 3
+            p.keep_saving()
+            p.settle_options()
+        }
         .Find => {
             let open = !p.lyrics.find.open
             p.lyrics.find = LyricsFind { open }
@@ -536,24 +610,23 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             let .Some(play) = p.playing else { return }
             let .Some(shown) = p.lyrics.shown() else { return }
             let track = play.track.clone()
-            let taken = is_taken(p.lyrics, fylibrary.lyrics_path(track), "")
+            let taken = is_taken(p.lyrics, p.lyrics_file(track), "")
             if taken && replacing != "file" {
                 p.lyrics.replacing = "file"
                 return
             }
-            jobs.push(.SaveLyrics { track, text: shown.text.clone(), replace: taken })
+            if p.save_shown(track, shown, false, taken) is .Some(job) { jobs.push(job) }
         }
         .SaveTag => {
             let .Some(play) = p.playing else { return }
             let .Some(shown) = p.lyrics.shown() else { return }
             let track = play.track.clone()
-            let tag = tag_for(shown.lyrics)
+            let tag = p.lyrics_tag(shown.lyrics)
             if is_taken(p.lyrics, "", tag) && replacing != "tag" {
                 p.lyrics.replacing = "tag"
                 return
             }
-            track.set_tag(tag, [shown.text.clone()])
-            save_soon(mut p, [fylibrary.TagEdit { track, names: [tag] }])
+            if p.save_shown(track, shown, true, true) is .Some(job) { jobs.push(job) }
         }
         .Seek(ms) => {
             if p.playing is .None { return }
@@ -584,17 +657,23 @@ pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found:
             let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: results, online: true, searched: true, failed })
             continue
         }
-        let f = fyonline.find_lyrics(fyonline.Song {
+        let song = fyonline.Song {
             title: song_field(r.track, "%title%")
             artist: song_field(r.track, "%artist%")
             album: song_field(r.track, "%album%")
             seconds: r.track.duration_ms / 1000
             alike: r.alike
-        }, r.sites)
-        busy.store(false, .Release)
+        }
         let all: Vec<fylibrary.TrackLyrics> = []
-        if !f.source.is_empty() { all.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text) }) }
-        let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: all, online: true, failed: f.failed.clone() })
+        let failed: Vec<str> = []
+        let turns: Vec<Vec<str>> = if r.all { [[s.clone()] for s in r.sites] } else { [r.sites.clone()] }
+        for sites in turns {
+            let f = fyonline.find_lyrics(song, sites)
+            if !f.source.is_empty() { all.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text) }) }
+            for x in f.failed { failed.push(x.clone()) }
+        }
+        busy.store(false, .Release)
+        let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: all, online: true, failed })
     }
 }
 

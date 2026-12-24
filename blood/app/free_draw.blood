@@ -168,7 +168,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             let more = p.status_tracks()
             let room = if more.is_empty() { 0.0 } else { std.f32.ceil(v.measure_text(more, ui.Font.sized(13.0, 0u8))) + 4.0 }
             if icon { sign(p, mut v, "icon", "fooyin", SMALL_SIGN, false) }
-            v.text_box("status", p.status(), .Fixed { pt: std.num.max(width - 10.0 - room - (if icon { 24.0 } else { 0.0 }) - if room > 0.0 { 8.0 } else { 0.0 }, 40.0) }, .Hug, text)
+            v.text_box("status", p.tip_or(p.status()), .Fixed { pt: std.num.max(width - 10.0 - room - (if icon { 24.0 } else { 0.0 }) - if room > 0.0 { 8.0 } else { 0.0 }, 40.0) }, .Hug, text)
             if room > 0.0 { v.text_box("tracks", more, .Fixed { pt: room }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Right) })) }
             v.on_input { move e =>
                 match e.kind {
@@ -565,6 +565,37 @@ pub fn draw_layouts(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             v.field("layout-path", p.look.say("Path of a layout file, which ends in .fyl"), p.free.path, field) { move text => Msg.Free(.File(text)) }
             button(mut v, p.look, "open", p.look.say("Open"), ui.kit.ButtonStyle { size: .Sm }, .Free(.OpenFile))
             button(mut v, p.look, "save", p.look.say("Save the one in use"), ui.kit.ButtonStyle { size: .Sm, disabled: on.is_empty() }, .Free(.SaveFile))
+        }
+    }
+}
+
+/// What the menu line under the pointer does, in place of what the status bar has.
+fn Player.tip_or(p: Player, usual: str) -> str {
+    let .Some(m) = p.menu else { return usual.clone() }
+    if !p.flag("Interface/ShowStatusTips") { return usual.clone() }
+    let lines = m.lines(m.path.len())
+    let .Some(at) = m.at else { return usual.clone() }
+    if at >= lines.len() { return usual.clone() }
+    let name = lines[at].label
+    for x in ACTION_TIPS { if p.look.say(x.0) == name { return p.look.say(x.1) } }
+    usual.clone()
+}
+
+/// The background over the window's parts, which fades once the layout is another one. When they slide, it moves away.
+fn draw_switching(p: Player, mut v: ui.View<Msg>) {
+    if p.free.switched == 0 { return }
+    let long = std.num.max(p.num("Interface/LayoutTransitionDuration"), 1)
+    let gone = p.free.now_ms - p.free.switched
+    if gone >= long { return }
+    let left = 1.0 - std.num.clamp(gone.to_f32() / long.to_f32(), 0.0, 1.0)
+    let how = p.opt("Interface/LayoutTransitionMethod")
+    let shade = v.style(ui.Style { bg: .Some(p.look.window.with_alpha(if how == "1" { std.num.min(left * 1.6, 1.0) } else { left })) })
+    let (width, height) = (v.width(), v.height())
+    v.col("switching", over_all(mut v)) { mut v =>
+        gap_of(mut v, "above", 1.0, p.bar_space() + if how == "2" { height * 0.5 * (1.0 - left) } else { 0.0 })
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            gap_of(mut v, "before", if how == "3" { width * (1.0 - left) } else if how == "2" { width * 0.5 * (1.0 - left) } else { 0.0 }, 1.0)
+            v.rect("shade", ui.Box { w: .Fixed { pt: width * (if how == "2" || how == "3" { left } else { 1.0 }) }, h: .Fixed { pt: height * (if how == "2" { left } else { 1.0 }) }, style: shade })
         }
     }
 }

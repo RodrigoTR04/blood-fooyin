@@ -9,6 +9,8 @@ pub enum PropertyMsg {
     Tab(u64)
     /// Selects a tag, and takes it out.
     Row(u64)
+    /// Starts typing in one.
+    Edit(u64)
     Remove
     /// Opens or closes the row for another tag.
     Add
@@ -62,7 +64,15 @@ pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fy
                 p.show_details()
             }
         }
-        .Row(n) => { p.details.row = n }
+        .Row(n) => {
+            p.details.row = n
+            if p.details.edits != .Some(n) { p.details.edits = .None }
+        }
+        .Edit(n) => {
+            p.details.row = n
+            p.details.edits = .Some(n)
+            p.focus_tag = true
+        }
         .Remove => p.update(.EditField { at: p.details.row, text: "" }, mut out, mut jobs)
         .Add => { p.details.adding = !p.details.adding; p.details.filling = false }
         .Fill => { p.details.filling = !p.details.filling; p.details.adding = false }
@@ -125,6 +135,7 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
         draw_note(p, mut v, l.say("No Selection"))
         return
     }
+    let once = gain || p.flag("TagEditor/EditValuesOnSingleClick")
     let wide: f32 = if gain { std.f32.round((width - SCROLLBAR) * 0.6) } else { 130.0 }
     let rest = width - SCROLLBAR - wide
     let name = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -144,7 +155,10 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
                     v.on_click(.Property(.Row(i)))
                     v.rect("edge", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: edge })
                     let hint = if !f.own.is_empty() || (f.mixed && !f.touched) { l.say("<<multiple values>>") } else { "" }
-                    v.col("cell", ui.Box { w: .Fixed { pt: rest }, h: .Fill }) { mut v => v.field("value", hint, f.text, cell) { move text => Msg.EditField { at: i, text } } }
+                    if once || p.details.edits == .Some(i) { v.col("cell", ui.Box { w: .Fixed { pt: rest }, h: .Fill }) { mut v => v.field("value", hint, f.text, cell) { move text => Msg.EditField { at: i, text } } } } else {
+                        v.row("cell", ui.Box { w: .Fixed { pt: rest }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text_box("said", if f.text.is_empty() { hint } else { f.text }, .Fill, .Fixed { pt: 20.0 }, name) }
+                        v.on_input { move e => match e.kind { .Down { clicks, .. } => ui.Reply.Send(Msg.Property(if clicks == 2 { .Edit(i) } else { .Row(i) })), _ => .Pass } }
+                    }
                 }
                 v.rect("line-${f.name}", ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: 1.0 }, style: edge })
                 if e.offered.at == i && !e.offered.names.is_empty() {

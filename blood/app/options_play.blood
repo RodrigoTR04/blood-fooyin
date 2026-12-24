@@ -58,6 +58,33 @@ priv fn play_option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
             ("StatusWidget/PlaylistScript", "", "script", STATUS_TRACKS, "Current playlist", "")
             ("Lyrics/AutoSearchSkip", "", "script", SKIP_ONLINE, "Skip automatic searches if", "")
             ("Lyrics/MatchThreshold", "", "number 0 100 5 %", "75", "Match threshold", "")
+            ("Playlist/AutoExportSaveRemoved", "", "flag", "false", "Save last state of deleted playlists", "")
+            ("Library/MarkUnavailable", "", "flag", "false", "Mark unplayable tracks as unavailable on playback", "")
+            ("Library/MarkUnavailableOnStartup", "", "flag", "false", "Mark unavailable tracks on startup", "")
+            ("Playback/AutoCrossfadeAlbumScript", "", "script", "$$if(%album%,%albumartist%|%date%|%album%,)", "Album grouping", "Tracks with the same non-empty result are treated as part of the same album")
+            ("Interface/ResizeLockedAdjacentOnly", "", "flag", "true", "Locked widgets only resize next to the splitter", "")
+            ("Interface/LayoutTransitionEnabled", "", "flag", "false", "Layout animation", "")
+            ("Interface/LayoutTransitionMethod", "", "word 0:Crossfade|1:Fade through background|2:Scale + fade|3:Slide + fade", "0", "Method", "")
+            ("Interface/LayoutTransitionDuration", "", "number 50 3000 50 ms", "400", "Duration", "")
+            ("Interface/ShowStatusTips", "", "flag", "true", "Show action tips", "")
+            ("Interface/PixmapCacheSize", "", "number 10 1000 1 MB", "128", "Artwork cache", "")
+            ("Interface/CoverFlowCacheSize", "", "number 1 1024 1 MiB", "32", "Cover flow cache", "")
+            ("Interface/Background/UseSharedBase", "", "flag", "false", "Use a shared base colour", "")
+            ("TagEditor/EditValuesOnSingleClick", "", "flag", "false", "Edit values on single click", "")
+            ("Notify/MaxAlbumArtSize", "", "number 32 1024 1 px", "128", "Maximum artwork size", "")
+            ("Interface/ApplicationIcon", "", "word 1:Dragon|0:Typographic|2:Custom icon", "1", "Application icon", "")
+            ("Interface/CustomApplicationIcon", "", "text", "", "Custom icon", "")
+            ("Engine/Watermarks", "", "text", "", "Watermarks", "")
+            ("Lyrics/SkipRemaining", "", "flag", "true", "Skip remaining sources once lyrics are found", "")
+            ("Lyrics/SkipExternal", "", "flag", "true", "Skip external sources if local lyrics are found", "")
+            ("Lyrics/SaveScheme", "", "word 0:Manual save|1:Autosave|2:Autosave after 60 seconds or 1/3 of track duration", "0", "Save Scheme", "")
+            ("Lyrics/SaveMethod", "", "word 0:Save to metadata tag|1:Save to directory", "1", "Save Method", "")
+            ("Lyrics/SaveDir", "", "text", "%path%", "Directory", "")
+            ("Lyrics/SaveFilename", "", "script", "%filename%", "Filename", "")
+            ("Lyrics/SaveSyncedTag", "", "text", "LYRICS", "Synced lyrics tag", "")
+            ("Lyrics/SaveUnsyncedTag", "", "text", "UNSYNCED LYRICS", "Unsynced lyrics tag", "")
+            ("Lyrics/SaveOptions", "", "number 0 3 1", "0", "Save Format", "")
+            ("Lyrics/SaveConflicts", "", "word 0:Keep Original|1:Remove Original", "0", "Conflict policy", "")
             ("Lyrics/SavePrefer", "", "word 0:Save all|1:Synced only|2:Unsynced only", "0", "Prefer", "")
             ("Discord/ClientId", "", "text", "1252972125623685140", "Client ID", "")
             ("Lyrics/TitleField", "", "script", "%title%", "Title", "")
@@ -97,6 +124,14 @@ fn Player.use_steps(mut p: Player) {
     if c.contains("Interface/SeekIncrementLarge") { p.habits.far_step_ms = p.num("Interface/SeekIncrementLarge").to_u64() }
     if c.contains("Playback/PlayedThreshold") { p.habits.percent = p.num("Playback/PlayedThreshold").to_u64() }
     if c.contains("Playback/PlayedThresholdTime") { p.habits.longest = p.num("Playback/PlayedThresholdTime").to_u64() }
+    if c.contains("Engine/Watermarks") {
+        let two = p.opt("Engine/Watermarks").split(" ")
+        if two.len() == 2 {
+            p.sound.effects.low = fycore.leading_number(two[0])
+            p.sound.effects.high = fycore.leading_number(two[1])
+        }
+    }
+    if c.contains("Lyrics/SaveScheme") || c.contains("Lyrics/SaveMethod") { p.lyrics.saving = if p.opt("Lyrics/SaveScheme") == "0" { 0 } else if p.opt("Lyrics/SaveMethod") == "0" { 2 } else { 1 } }
     if c.contains("Playback/LimitHistory") { p.habits.played = if p.flag("Playback/LimitHistory") { p.num("Playback/PlaybackQueueHistoryLimit").to_u64() } else { ALL_PLAYED } }
 }
 
@@ -108,10 +143,17 @@ fn Player.take_steps(mut p: Player) {
     if h.far_step != usual.far_step { p.set_option("Interface/SeekIncrementLarge", "${h.far_step * 1000}") }
     if h.percent != usual.percent { p.set_option("Playback/PlayedThreshold", "${h.percent}") }
     if h.longest != usual.longest { p.set_option("Playback/PlayedThresholdTime", "${h.longest}") }
+    if p.lyrics.saving > 0 { p.keep_saving() }
     if h.played != usual.played {
         p.set_option("Playback/LimitHistory", "true")
         p.set_option("Playback/PlaybackQueueHistoryLimit", "${h.played}")
     }
+}
+
+/// Keeps how lyrics are saved among the settings, after that was changed on their page.
+fn Player.keep_saving(mut p: Player) {
+    if p.lyrics.saving == 0 { p.set_option("Lyrics/SaveScheme", "0") } else if p.opt("Lyrics/SaveScheme") != "2" { p.set_option("Lyrics/SaveScheme", "1") }
+    if p.lyrics.saving > 0 { p.set_option("Lyrics/SaveMethod", if p.lyrics.saving == 2 { "0" } else { "1" }) }
 }
 
 /// What the status bar says about tracks.

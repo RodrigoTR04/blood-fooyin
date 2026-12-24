@@ -274,7 +274,7 @@ pub fn read_sound(text: str) -> SoundSettings {
         for x in PRECISIONS { if x.1 == bits { s.effects.precision = bits } }
         s.effects.kept = fycore.leading_number(a[11]) & 63
     }
-    if a.len() > 12 { s.effects.ready_ms = std.num.clamp(fycore.leading_number(a[12]), 50, 2000) }
+    if a.len() > 12 { s.effects.ready_ms = std.num.clamp(fycore.leading_number(a[12]), 50, 30_000) }
     if a.len() > 21 {
         read_order(mut s.effects, a[19])
         let finer = a[20].split(",")
@@ -306,7 +306,12 @@ pub fn read_devices(text: str) -> Vec<Device> {
 /// Whether `next` may overlap `now`.
 pub fn Player.may_blend(p: Player, now: fycore.Track, next: fycore.Track) -> bool {
     if now.stats.alone || next.stats.alone { return false }
-    p.sound.blend_albums || now.album.is_empty() || fycore.history.album_key(now.album, now.album_artists) != fycore.history.album_key(next.album, next.album_artists)
+    if p.sound.blend_albums { return true }
+    let script = p.opt("Playback/AutoCrossfadeAlbumScript")
+    if script.is_empty() { return now.album.is_empty() || fycore.history.album_key(now.album, now.album_artists) != fycore.history.album_key(next.album, next.album_artists) }
+    let cx = fycore.script.Context {}
+    let one = p.scripted(script, now, cx)
+    one.is_empty() || one != p.scripted(script, next, cx)
 }
 
 pub struct EqualiserSettings {

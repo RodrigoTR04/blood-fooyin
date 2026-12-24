@@ -90,8 +90,17 @@ pub fn read_pages() -> Vec<SettingsPageText> {
             usable: x[11] == "e", needs, label: x[13].replace("\\n", "\n"), tip: x[14].replace("\\n", "\n"), key: x[15].clone(), spec: x[16].clone(), usual: x[17].replace("\\n", "\n"), hint: x[18].clone()
         })
     }
+    // The outputs and devices there are here aren't those of the C++ version.
+    for s in mut out { for c in mut s.controls { if c.key == "Engine/AudioOutput" { c.key = if c.spec.starts_with("0=") { "Engine/AudioOutput#1" } else { "Engine/AudioOutput#2" }; c.spec = "" } } }
     for c in mut out[0].controls { if c.kind == "combo" && c.key.is_empty() { c.key = LANGUAGE } }
     out
+}
+
+/// What can be chosen in a list, as in the page's description.
+fn Player.choices_of(p: Player, c: PageControl) -> str {
+    if c.key == "Engine/AudioOutput#1" { return "PulseAudio=PulseAudio" }
+    if c.key == "Engine/AudioOutput#2" { return "=${p.look.say("The usual device")};${std.text.join(["${d.name}=${d.title.replace(";", ",")}" for d in p.devices], ";")}" }
+    c.spec.clone()
 }
 
 /// Categories in the order they're listed, with those that only hold others.
@@ -241,7 +250,7 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
                     p.menu = .Some(Menu { x, y, items })
                     return
                 }
-                for one in c.spec.split(";") {
+                for one in p.choices_of(c).split(";") {
                     let .Some(eq) = (try one.find("=")).ok() else { continue }
                     items.push(entry(p.look.say(one[eq + 1..].clone()), .Prefs(.Put { key: c.key.clone(), value: one[..eq].clone() })).rounded(one[..eq] == now))
                 }
@@ -489,7 +498,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
         "combo" => {
             let now = p.pref_now(c)
             let shown = now.clone()
-            for one in c.spec.split(";") { if (try one.find("=")).ok() is .Some(eq) { if one[..eq] == now { shown = one[eq + 1..].clone() } } }
+            for one in p.choices_of(c).split(";") { if (try one.find("=")).ok() is .Some(eq) { if one[..eq] == now { shown = one[eq + 1..].clone() } } }
             if c.key == LANGUAGE {
                 shown = "Use System Default"
                 for x in p.languages { if x.code == now && !now.is_empty() { shown = x.name() } }

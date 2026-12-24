@@ -118,10 +118,20 @@ pub struct RatingRead {
     /// Whether a file that has changed takes its rating or its number of plays along, over what's known here.
     pub over_rating: bool = false
     pub over_plays: bool = false
+    /// The only tag that says how often it was played, or empty for `FMPS_PLAYCOUNT` and then `PLAYCOUNT`, and whether `POPM`
+    /// counts for that. Whose `POPM` it is, unless that doesn't matter.
+    pub plays_tag: str = ""
+    pub plays_popm: bool = true
+    pub owner: str = ""
 }
 
 /// The settings on one line, and back.
-pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }}${if r.over_rating { "+rating" } else { "" }}${if r.over_plays { "+plays" } else { "" }}${if r.shared { "" } else { "+unshared" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
+pub fn RatingRead.text(r: RatingRead) -> str { "${r.scale} ${if r.popm { "popm" } else { "-" }}${if r.over_rating { "+rating" } else { "" }}${if r.over_plays { "+plays" } else { "" }}${if r.shared { "" } else { "+unshared" }}${if r.plays_popm { "" } else { "+no-popm-plays" }}${if r.plays_tag.is_empty() { "" } else { "+from:${r.plays_tag.replace(" ", "_").replace("+", "")}" }}${if r.owner.is_empty() { "" } else { "+owner:${r.owner.replace(" ", "_").replace("+", "")}" }} ${match r.steps { .Usual => "usual", .WholeStars => "stars", .Even => "even" }} ${r.tag}" }
+
+priv fn flag_text(flags: str, name: str) -> str {
+    for f in flags.split("+") { if f.starts_with(name) { return f[name.len()..].clone() } }
+    ""
+}
 
 pub fn read_rating_read(text: str) -> RatingRead {
     let parts = text.split(" ")
@@ -133,6 +143,9 @@ pub fn read_rating_read(text: str) -> RatingRead {
         over_rating: parts[1].contains("+rating")
         over_plays: parts[1].contains("+plays")
         shared: !parts[1].contains("+unshared")
+        plays_popm: !parts[1].contains("+no-popm-plays")
+        plays_tag: flag_text(parts[1], "from:")
+        owner: flag_text(parts[1], "owner:")
         steps: if parts[2] == "stars" { .WholeStars } else if parts[2] == "even" { .Even } else { .Usual }
         tag: text[parts[0].len() + parts[1].len() + parts[2].len() + 3..].clone()
     }
@@ -201,18 +214,25 @@ pub fn rating_in_tags(t: Track, how: RatingRead) -> f64 {
         let shared = t.extra_tag(SHARED_RATING)
         if !shared.is_empty() { return shared_rating(leading_number(shared[0])) }
     }
-    let popm = if how.popm { t.extra_tag("POPM") } else { [] }
-    if popm.is_empty() { mp4_rating(t) } else { popm_rating(std.num.min(leading_number(popm_part(popm[0], 1)), 255).to_u8(), how.steps) }
+    let popm = if how.popm { own_popm(t, how.owner) } else { "" }
+    if popm.is_empty() { mp4_rating(t) } else { popm_rating(std.num.min(leading_number(popm_part(popm, 1)), 255).to_u8(), how.steps) }
+}
+
+/// The first `POPM` of an owner, or of anyone if none is wanted.
+priv fn own_popm(t: Track, owner: str) -> str {
+    for one in t.extra_tag("POPM") { if owner.is_empty() || popm_part(one, 0) == owner { return one.clone() } }
+    ""
 }
 
 /// How often it's been played by what its file says, or 0.
-pub fn plays_in_tags(t: Track) -> u64 {
-    for name in ["FMPS_PLAYCOUNT", "PLAYCOUNT"] {
+pub fn plays_in_tags(t: Track, how: RatingRead = RatingRead {}) -> u64 {
+    let names: Vec<str> = if how.plays_tag.is_empty() { ["FMPS_PLAYCOUNT", "PLAYCOUNT"] } else { [how.plays_tag.clone()] }
+    for name in names {
         let all = t.extra_tag(name)
         if !all.is_empty() { if fycore.number.to_int(fycore.text.trimmed(all[0])) is .Some(n) { if n > 0 && n < 1_000_000_000 { return n.to_u64() } } }
     }
-    let popm = t.extra_tag("POPM")
-    if popm.is_empty() { 0 } else { std.num.min(leading_number(popm_part(popm[0], 2)), 999_999_999) }
+    let popm = if how.plays_popm { own_popm(t, how.owner) } else { "" }
+    if popm.is_empty() { 0 } else { std.num.min(leading_number(popm_part(popm, 2)), 999_999_999) }
 }
 
 /// Identifies a track by what it is, so it's still known when its file moves.

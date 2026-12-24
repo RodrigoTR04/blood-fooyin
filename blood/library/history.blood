@@ -287,7 +287,7 @@ priv fn describe(x: Index, mut t: fycore.Track) needs { std.sys.Clock } {
     t.counts_as = if x.grouping is .None { "" } else { key.clone() }
     let k = x.stats.lookup(key) ?? Kept {}
     t.stats = fycore.Stats {
-        play_count: std.num.max(std.num.max(k.play_count, 0).to_u64(), fycore.plays_in_tags(t))
+        play_count: std.num.max(std.num.max(k.play_count, 0).to_u64(), fycore.plays_in_tags(t, x.ratings))
         first_played: moment(k.first_played)
         last_played: moment(k.last_played)
         rating: if k.rated { k.rating } else { fycore.rating_in_tags(t, x.ratings) }
@@ -303,7 +303,7 @@ priv fn take_stats(mut store: Store, mut x: Index, t: fycore.Track) needs { std.
     let hash = stats_key(x, t)
     let k = x.stats.lookup(hash) ?? Kept {}
     let rating = if x.ratings.over_rating { fycore.rating_in_tags(t, x.ratings) } else { 0.0 }
-    let plays = if x.ratings.over_plays { fycore.plays_in_tags(t) } else { 0 }
+    let plays = if x.ratings.over_plays { fycore.plays_in_tags(t, x.ratings) } else { 0 }
     if rating <= 0.0 && plays == 0 { return }
     if rating > 0.0 {
         k.rating = rating

@@ -417,14 +417,14 @@ pub fn Layout.places(l: Layout, limits: Vec<Limits>, width: i64, height: i64) ->
 }
 
 /// Drags the edge before child `edge` of a split to `to`, from its left or upper side.
-pub fn Layout.drag(mut l: Layout, at: u64, edge: u64, to: i64, limits: Vec<Limits>, places: Vec<Place>) {
+pub fn Layout.drag(mut l: Layout, at: u64, edge: u64, to: i64, limits: Vec<Limits>, places: Vec<Place>, adjacent: bool = true) {
     if at >= l.nodes.len() || at >= places.len() || !l.nodes[at].is_split() { return }
     let all = limits.clone()
     limit(l, l.root, mut all)
     let columns = l.nodes[at].widget == COLUMNS
     let children = l.nodes[at].children.clone()
     let now = [if columns { fycore.share.Span { at: places[c].x - places[at].x, size: places[c].w } } else { fycore.share.Span { at: places[c].y - places[at].y, size: places[c].h } } for c in children]
-    let sizes = fycore.share.drag(items_of(l, at, all), now, l.gap, if columns { places[at].w } else { places[at].h }, edge, to)
+    let sizes = fycore.share.drag(items_of(l, at, all), now, l.gap, if columns { places[at].w } else { places[at].h }, edge, to, adjacent)
     for i in 0..children.len() { l.nodes[children[i]].size = sizes[i] }
 }
 

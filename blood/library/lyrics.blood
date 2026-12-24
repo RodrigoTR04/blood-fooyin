@@ -80,6 +80,8 @@ pub fn lyrics_nearby(t: fycore.Track, places: LyricsPlaces) -> Vec<TrackLyrics> 
 pub struct LyricsRequest {
     /// How alike names have to be to what a site has, in percent.
     pub alike: u64 = 75
+    /// Whether every site is asked, and not only until one has them.
+    pub all: bool = false
     /// What `LyricsFound` is told apart by.
     pub key: str
     pub track: fycore.Track
@@ -116,16 +118,20 @@ pub fn run_lyrics(requests: std.sync.Channel<LyricsRequest>, found: std.sync.Cha
 /// The file that a track's lyrics are saved in.
 pub fn lyrics_path(t: fycore.Track) -> str { std.path.join(folder_of(t.path), "${t.base_name()}.lrc") }
 
-priv fn save_lyrics(t: fycore.Track, text: str, replace: bool, found: std.sync.Channel<Found>) needs { std.sys.Fs } {
+/// Saves lyrics in a file, or only says that they're somewhere else already if there's no text. Tells whether that worked.
+priv fn save_lyrics(t: fycore.Track, text: str, replace: bool, to: str, found: std.sync.Channel<Found>) -> bool needs { std.sys.Fs } {
+    if text.is_empty() { return true }
     if fycore.archive.is_inside(t.path) || fycore.playlist.is_remote(t.path) {
         let _ = found.send(.Note { message: "There's no folder for lyrics next to this track" })
-        return
+        return false
     }
-    let path = lyrics_path(t)
+    let path = if to.is_empty() { lyrics_path(t) } else { to.clone() }
+    let _ = (try std.sys.Fs.make_dir_all(folder_of(path))).is_ok()
     if !replace && (try std.sys.Fs.exists(path)).ok() == .Some(true) {
         let _ = found.send(.Note { message: "There's a $path already, so it stays as it is" })
-        return
+        return false
     }
     let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
     let _ = found.send(if saved { Found.SavedLyrics { message: "Saved $path" } } else { Found.Note { message: "Can't write $path" } })
+    saved
 }

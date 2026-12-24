@@ -114,15 +114,18 @@ pub fn pulse_map(channels: u64, speakers: u64) -> PaMap {
     out
 }
 
+priv fn whole_frames(bytes: u64, frame: u64) -> u32 { (std.num.max(bytes / std.num.max(frame, 1), 1) * frame).to_u32() }
+
 /// Opens the device with that name, or the usual one if it's empty or isn't there. It keeps `ready_ms` of sound queued.
 /// `speakers` is as in `Decoder`.
-pub fn Output.open(rate: u64, channels: u64, speakers: u64, device: str, bits: Bits, ready_ms: u64) -> Option<Output> needs { Pulse } {
+pub fn Output.open(rate: u64, channels: u64, speakers: u64, device: str, bits: Bits, ready_ms: u64, low: u64 = 0, high: u64 = 0) -> Option<Output> needs { Pulse } {
     if channels > 32 { return .None }
     let kind = bits.kind()
     let spec = PaSpec { format: kind.0, rate: rate.to_u32(), channels: channels.to_u8() }
     let map = pulse_map(channels, speakers)
     let target = (rate * channels * kind.1 * ready_ms / 1000).to_u32()
-    let buffer = PaBuffer { max: DEFAULT, target, prebuf: DEFAULT, min_request: DEFAULT, fragment: DEFAULT }
+    let frame = channels * kind.1
+    let buffer = if high > low { PaBuffer { max: DEFAULT, target: whole_frames(target.to_u64() * high / 100, frame), prebuf: DEFAULT, min_request: whole_frames(target.to_u64() * (high - low) / 100, frame), fragment: DEFAULT } } else { PaBuffer { max: DEFAULT, target, prebuf: DEFAULT, min_request: DEFAULT, fragment: DEFAULT } }
     let stream: u64 = 0
     if !device.is_empty() {
         provide { std.mem.Arena } {

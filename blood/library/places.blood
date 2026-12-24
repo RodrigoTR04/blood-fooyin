@@ -54,6 +54,7 @@ pub fn run_places(wanted: std.sync.Channel<(str, bool)>, found: std.sync.Channel
 /// the sheet's tracks.
 priv fn gather(x: Index, paths: Vec<str>) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     let files: Vec<str> = []
+    let lists: Vec<str> = []
     for path in paths {
         let is_folder = if (try stat_file(path)).ok() is .Some(st) { st.kind is .Dir } else { false }
         if !is_folder {
@@ -63,6 +64,9 @@ priv fn gather(x: Index, paths: Vec<str>) -> Vec<fycore.Track> needs { std.sys.C
         let some = [f.clone() for f in (try find_music(path, LeftOut {})).ok() ?? []]
         some.sort_by { a, b => fycore.text.compare_keys(fycore.text.sort_key(a), fycore.text.sort_key(b)) }
         for f in some { files.push(f.clone()) }
+        if x.list_rules.lists_too { for f in lists_under(path, 0) { lists.push(f.clone()) } }
     }
-    tracks_in(x, files)
+    let out = tracks_in(x, files)
+    for f in lists { if (try playlist_tracks(x, f)).ok() is .Some(found) { for t in found.0 { out.push(t.clone()) } } }
+    out
 }

@@ -170,8 +170,8 @@ pub fn shares(items: Vec<Item>, gap: i64, room: i64) -> Vec<Span> {
 }
 
 /// How large everything is after the edge before item `edge` is dragged to `to`, when it's all at `now`. What's locked only
-/// changes if it's right next to the edge.
-pub fn drag(items: Vec<Item>, now: Vec<Span>, gap: i64, room: i64, edge: u64, to: i64) -> Vec<i64> {
+/// changes if it's right next to the edge, unless it isn't only the `adjacent` ones that may.
+pub fn drag(items: Vec<Item>, now: Vec<Span>, gap: i64, room: i64, edge: u64, to: i64, adjacent: bool = true) -> Vec<i64> {
     let out = [s.size for s in now]
     if edge == 0 || edge >= items.len() || now.len() != items.len() { return out }
     let before: (i64, i64) = (0, 0)
@@ -180,7 +180,7 @@ pub fn drag(items: Vec<Item>, now: Vec<Span>, gap: i64, room: i64, edge: u64, to
         let x = items[i]
         let own = if i > 0 { gap } else { 0 }
         let kept = bound(x.min, now[i].size, x.max)
-        let some = if x.locked && i != edge && i + 1 != edge { (own + kept, own + kept) } else { (own + x.min, own + x.max) }
+        let some = if x.locked && adjacent && i != edge && i + 1 != edge { (own + kept, own + kept) } else { (own + x.min, own + x.max) }
         if i < edge { before = (before.0 + some.0, before.1 + some.1) } else { after = (after.0 + some.0, after.1 + some.1) }
     }
     // Nothing can give way when there's less room than everything needs.
@@ -192,7 +192,7 @@ pub fn drag(items: Vec<Item>, now: Vec<Span>, gap: i64, room: i64, edge: u64, to
     let at = place
     for i in edge..items.len() {
         let x = items[i]
-        let size = bound(x.min, if x.locked && i != edge { now[i].size } else { now[i].at + now[i].size - at - gap }, x.max)
+        let size = bound(x.min, if x.locked && adjacent && i != edge { now[i].size } else { now[i].at + now[i].size - at - gap }, x.max)
         out[i] = size
         at += gap + size
     }
@@ -200,7 +200,7 @@ pub fn drag(items: Vec<Item>, now: Vec<Span>, gap: i64, room: i64, edge: u64, to
     for n in 0..edge {
         let i = edge - 1 - n
         let x = items[i]
-        let size = bound(x.min, if x.locked && i + 1 != edge { now[i].size } else { at - now[i].at }, x.max)
+        let size = bound(x.min, if x.locked && adjacent && i + 1 != edge { now[i].size } else { at - now[i].at }, x.max)
         out[i] = size
         at -= size + if i > 0 { gap } else { 0 }
     }

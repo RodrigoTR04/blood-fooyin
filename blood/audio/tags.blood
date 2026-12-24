@@ -202,7 +202,7 @@ pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.
     TagLib.free(file)
     let rate = read_mp4_rate(path)
     if !rate.is_empty() { track.set_tag("RATE", [rate]) }
-    let popm = read_popm(path)
-    if popm.value > 0 || popm.plays > 0 { track.extra.push(fycore.Tag { name: "POPM", values: ["${popm.owner}|${popm.value}|${popm.plays}"] }) }
+    let popm = ["${x.owner}|${x.value}|${x.plays}" for x in read_popms(path) if x.value > 0 || x.plays > 0]
+    if !popm.is_empty() { track.extra.push(fycore.Tag { name: "POPM", values: popm }) }
     track
 }

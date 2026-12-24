@@ -92,35 +92,41 @@ priv fn has_newer_frames(path: str) -> bool needs { std.sys.Fs } {
     } catch { std.sys.IoError { .. } => false }
 }
 
-/// Finds the first rating in an open file.
-priv fn find_popm(fd: std.os.Fd, frames: Frames) -> Popm needs { std.sys.Fs } fails { std.sys.IoError } {
+/// Finds the ratings in an open file.
+priv fn find_popms(fd: std.os.Fd, frames: Frames) -> Vec<Popm> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<Popm> = []
     for f in frames.all {
-        if f.name != "POPM" { continue }
-        if f.packed { return Popm {} }
+        if f.name != "POPM" || f.packed { continue }
         // An address, a zero, the rating and then how often it's been played, in any number of bytes.
         let body = bytes_at(fd, f.at, std.num.min(f.size, 1024))?
         for i in 0..body.len() {
             if body.byte(i) != 0 { continue }
-            if i + 1 >= body.len() { return Popm {} }
+            if i + 1 >= body.len() { break }
             let plays: u64 = 0
             for n in i + 2..body.len() { plays = std.num.min(plays * 256 + body.byte(n).to_u64(), 1_000_000_000) }
             let owner: Vec<u8> = []
             for n in 0..i { owner.push(body.byte(n)) }
-            return Popm { owner: std.text.from_utf8_lossy(owner), value: body.byte(i + 1), plays, at: f.at + i + 1, room: body.len() - i - 2 }
+            out.push(Popm { owner: std.text.from_utf8_lossy(owner), value: body.byte(i + 1), plays, at: f.at + i + 1, room: body.len() - i - 2 })
+            break
         }
-        return Popm {}
     }
-    Popm {}
+    out
 }
 
-/// The `POPM` frame of an MP3 file. It only has zeros if there isn't one.
-pub fn read_popm(path: str) -> Popm needs { std.sys.Fs } {
-    if !is_mpeg(path) { return Popm {} }
+/// The `POPM` frames of an MP3 file.
+pub fn read_popms(path: str) -> Vec<Popm> needs { std.sys.Fs } {
+    if !is_mpeg(path) { return [] }
     try {
         let fd = std.sys.Fs.open(path, .Read)?
         defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
-        find_popm(fd, find_frames(fd)?)?
-    } catch { std.sys.IoError { .. } => Popm {} }
+        find_popms(fd, find_frames(fd)?)?
+    } catch { std.sys.IoError { .. } => [] }
+}
+
+/// The first of those. It only has zeros if there isn't one.
+pub fn read_popm(path: str) -> Popm needs { std.sys.Fs } {
+    let all = read_popms(path)
+    if all.is_empty() { Popm {} } else { all[0].clone() }
 }
 
 /// The value that means `rating`, from 0 to 1.
@@ -137,7 +143,8 @@ priv fn set_popm(path: str, rating: Option<f64>, plays: Option<u64>, style: TagS
         let fd = std.sys.Fs.open(path, .ReadWrite)?
         defer { let _ = (try std.sys.Fs.close(move fd)).is_ok() }
         let frames = find_frames(fd)?
-        let found = find_popm(fd, frames)?
+        let found = Popm {}
+        for x in find_popms(fd, frames)? { if found.at == 0 && (style.owner.is_empty() || x.owner == style.owner) { found = x.clone() } }
         let value = if rating is .Some(r) { popm_value(r, style.whole) } else { found.value }
         let count = plays ?? found.plays
         if found.at != 0 {
@@ -147,10 +154,16 @@ priv fn set_popm(path: str, rating: Option<f64>, plays: Option<u64>, style: TagS
             let _ = std.sys.Fs.write_at(fd, found.at, bytes.view_of())?
             return
         }
-        for f in frames.all { if f.name == "POPM" { return } }
-        if !style.popm || !frames.plain || (value == 0 && count == 0) || frames.used + 16 > frames.end { return }
-        // Its name, 6 bytes, no flags, no address, the rating and the plays.
-        let bytes: Vec<u8> = ['P', 'O', 'P', 'M', 0, 0, 0, 6, 0, 0, 0, value]
+        if style.owner.is_empty() { for f in frames.all { if f.name == "POPM" { return } } }
+        let owner = std.bytes.of_str(style.owner)
+        let size = 6 + owner.len()
+        if !style.popm { value = 0 }
+        if !frames.plain || (value == 0 && (count == 0 || !style.popm_plays)) || size > 120 || frames.used + 10 + size > frames.end { return }
+        // Its name, how many bytes, no flags, whose it is, the rating and the plays.
+        let bytes: Vec<u8> = ['P', 'O', 'P', 'M', 0, 0, 0, size.to_u8(), 0, 0]
+        for b in owner { bytes.push(b) }
+        bytes.push(0)
+        bytes.push(value)
         for i in 0..4 { bytes.push((count >> ((3 - i) * 8) & 0xff).to_u8()) }
         let _ = std.sys.Fs.write_at(fd, frames.used, bytes.view_of())?
     } catch { std.sys.IoError { .. } => {} }

@@ -10,6 +10,8 @@ pub fn tag_style_text(s: fyaudio.TagStyle) -> str {
     if !s.short { words.push("no-id3v1") }
     if s.scale > 0 { words.push("rating-${s.scale}") }
     if !s.popm { words.push("no-popm") }
+    if !s.popm_plays { words.push("no-popm-plays") }
+    if !s.owner.is_empty() { words.push("owner:${s.owner.replace(" ", "_")}") }
     if s.plain_plays { words.push("plain-plays") }
     if s.whole { words.push("whole-stars") }
     if !s.shared { words.push("no-shared-rating") }
@@ -21,6 +23,8 @@ pub fn tag_style_text(s: fyaudio.TagStyle) -> str {
 pub fn read_tag_style(text: str) -> fyaudio.TagStyle {
     let words = text.split(" ")
     let out = fyaudio.TagStyle { older: words.contains("id3v2.3"), short: !words.contains("no-id3v1"), popm: !words.contains("no-popm"), plain_plays: words.contains("plain-plays"), whole: words.contains("whole-stars"), shared: !words.contains("no-shared-rating"), keep_times: words.contains("keep-times") }
+    out.popm_plays = !words.contains("no-popm-plays")
+    for w in words { if w.starts_with("owner:") { out.owner = w[6..].clone() } }
     out.opus = if words.contains("opus-track") { .Track } else if words.contains("opus-album") { .Album } else if words.contains("opus-empty") { .Nothing } else { .Tags }
     for s in SCALES { if s.1 > 0 && words.contains("rating-${s.1}") { out.scale = s.1 } }
     out
@@ -50,7 +54,7 @@ priv fn read_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: 
 pub fn draw_opus_gain(p: Player, mut v: ui.View<Msg>) {
     let s = p.tag_style
     let choices: Vec<(str, fyaudio.OpusGain)> = [("Only in tags", .Tags), ("A track's in the header", .Track), ("An album's in the header", .Album), ("Taken out of the header", .Nothing)]
-    style_row(p, mut v, "opus-gain", p.look.say("Gain of Opus files, when it's saved"), [StyleChoice { label: c.0.clone(), on: s.opus == c.1, to: fyaudio.TagStyle { opus: c.1, ..s } } for c in choices])
+    style_row(p, mut v, "opus-gain", p.look.say("Gain of Opus files, when it's saved"), [StyleChoice { label: c.0.clone(), on: s.opus == c.1, to: fyaudio.TagStyle { opus: c.1, ..s.clone() } } for c in choices])
 }
 
 priv const READ_SCALES: [(str, u64); 5] = [("Find out", 0), ("Up to 1", 1), ("Up to 5", 5), ("Up to 10", 10), ("Up to 100", 100)]
@@ -92,7 +96,7 @@ priv fn style_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices:
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
         v.text_box("title", title, .Fixed { pt: 250.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..choices.len() {
-            button(mut v, p.look, "$i", p.look.say(choices[i].label), ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .Setting(.Tags(choices[i].to)))
+            button(mut v, p.look, "$i", p.look.say(choices[i].label), ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .Setting(.Tags(choices[i].to.clone())))
         }
     }
 }
@@ -102,25 +106,25 @@ pub fn draw_tag_style(p: Player, mut v: ui.View<Msg>) {
     let s = p.tag_style
     v.text("tagging-title", p.look.say("How tags are written"), v.style(ui.Style { color: .Some(p.look.colours.text) }))
     style_row(p, mut v, "tagging-version", p.look.say("Kind of tag in MP3 files"), [
-        StyleChoice { label: "ID3v2.4", on: !s.older, to: fyaudio.TagStyle { older: false, ..s } }
-        StyleChoice { label: "ID3v2.3, for older players", on: s.older, to: fyaudio.TagStyle { older: true, ..s } }
+        StyleChoice { label: "ID3v2.4", on: !s.older, to: fyaudio.TagStyle { older: false, ..s.clone() } }
+        StyleChoice { label: "ID3v2.3, for older players", on: s.older, to: fyaudio.TagStyle { older: true, ..s.clone() } }
     ])
     style_row(p, mut v, "tagging-short", p.look.say("ID3v1 in MP3 files without tags"), [
-        StyleChoice { label: "Yes", on: s.short, to: fyaudio.TagStyle { short: true, ..s } }
-        StyleChoice { label: "No", on: !s.short, to: fyaudio.TagStyle { short: false, ..s } }
+        StyleChoice { label: "Yes", on: s.short, to: fyaudio.TagStyle { short: true, ..s.clone() } }
+        StyleChoice { label: "No", on: !s.short, to: fyaudio.TagStyle { short: false, ..s.clone() } }
     ])
     style_row(p, mut v, "tagging-popm", p.look.say("Ratings and plays in POPM frames"), [
-        StyleChoice { label: "No", on: !s.popm, to: fyaudio.TagStyle { popm: false, ..s } }
-        StyleChoice { label: "Half stars", on: s.popm && !s.whole, to: fyaudio.TagStyle { popm: true, whole: false, ..s } }
-        StyleChoice { label: "Whole stars", on: s.popm && s.whole, to: fyaudio.TagStyle { popm: true, whole: true, ..s } }
+        StyleChoice { label: "No", on: !s.popm, to: fyaudio.TagStyle { popm: false, ..s.clone() } }
+        StyleChoice { label: "Half stars", on: s.popm && !s.whole, to: fyaudio.TagStyle { popm: true, whole: false, ..s.clone() } }
+        StyleChoice { label: "Whole stars", on: s.popm && s.whole, to: fyaudio.TagStyle { popm: true, whole: true, ..s.clone() } }
     ])
     style_row(p, mut v, "tagging-shared", p.look.say("Ratings for Windows in WMA files"), [
-        StyleChoice { label: "Yes", on: s.shared, to: fyaudio.TagStyle { shared: true, ..s } }
-        StyleChoice { label: "No", on: !s.shared, to: fyaudio.TagStyle { shared: false, ..s } }
+        StyleChoice { label: "Yes", on: s.shared, to: fyaudio.TagStyle { shared: true, ..s.clone() } }
+        StyleChoice { label: "No", on: !s.shared, to: fyaudio.TagStyle { shared: false, ..s.clone() } }
     ])
-    style_row(p, mut v, "tagging-scale", p.look.say("Ratings in a RATING tag as well"), [StyleChoice { label: x.0.clone(), on: s.scale == x.1, to: fyaudio.TagStyle { scale: x.1, ..s } } for x in SCALES])
+    style_row(p, mut v, "tagging-scale", p.look.say("Ratings in a RATING tag as well"), [StyleChoice { label: x.0.clone(), on: s.scale == x.1, to: fyaudio.TagStyle { scale: x.1, ..s.clone() } } for x in SCALES])
     style_row(p, mut v, "tagging-times", p.look.say("When a file was changed"), [
-        StyleChoice { label: "Is now", on: !s.keep_times, to: fyaudio.TagStyle { keep_times: false, ..s } }
-        StyleChoice { label: "Stays as it was", on: s.keep_times, to: fyaudio.TagStyle { keep_times: true, ..s } }
+        StyleChoice { label: "Is now", on: !s.keep_times, to: fyaudio.TagStyle { keep_times: false, ..s.clone() } }
+        StyleChoice { label: "Stays as it was", on: s.keep_times, to: fyaudio.TagStyle { keep_times: true, ..s.clone() } }
     ])
 }

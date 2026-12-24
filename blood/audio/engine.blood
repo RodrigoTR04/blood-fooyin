@@ -429,7 +429,7 @@ priv fn start(mut e: Engine, move p: Playing, follows: bool, st: Status) needs {
             close_output(mut e)
         }
     }
-    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, p.decoder.speakers, e.device, e.bits, e.effects.ready_ms) }
+    if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, p.decoder.speakers, e.device, e.bits, e.effects.ready_ms, e.effects.low, e.effects.high) }
     tell_output(e, st)
     e.own_rate = rate
     if follows && e.effects.blend.out_ms == 0 && e.effects.blend.in_ms > 0 && p.blend {
@@ -471,7 +471,7 @@ priv fn wait_for_device(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
 priv fn find_device(mut e: Engine, st: Status) -> bool needs { Pulse } {
     if !(e.output is .None) { return true }
     let kind = if e.current is .Some(p) { (p.decoder.channels, p.decoder.speakers) } else { return false }
-    e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms)
+    e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms, e.effects.low, e.effects.high)
     tell_output(e, st)
     !(e.output is .None)
 }
@@ -743,7 +743,7 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     old.flush()
     close_output(mut e)
     move_to(mut e, heard, st)
-    e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms)
+    e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms, e.effects.low, e.effects.high)
     if e.output is .None && !(e.current is .None) { wait_for_device(mut e, st) }
     tell_output(e, st)
 }
@@ -817,7 +817,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             }
         }
         .SetEffects { effects } => {
-            let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e)) || e.effects.ready_ms != effects.ready_ms
+            let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e)) || e.effects.ready_ms != effects.ready_ms || e.effects.low != effects.low || e.effects.high != effects.high
             let mixes = e.effects.stereo != effects.stereo
             e.effects = effects
             if mixes { mix_again(mut e) }

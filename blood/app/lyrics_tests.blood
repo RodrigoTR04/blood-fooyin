@@ -187,6 +187,9 @@ test "what's found can be saved by itself, but never over anything" {
     assert (if p.lyrics.to_save is .Some(job) { if job is .SaveLyrics { text, replace, .. } { text == "la" && !replace } else { false } } else { false })
     p = with_lyrics([lyrics_from(.File { path: "/One.lrc" }, "mine")])
     p.lyrics.saving = 1
+    p.set_option("Lyrics/SkipExternal", "false")
+    p.settle_options()
+    p.lyrics.saving = 1
     let _ = jobs_for(mut p, .Lyrics(.SearchOnline))
     answer_online(mut p, [lyrics_from(.Online { site: "X" }, "la")], [])
     assert p.lyrics.to_save is .None && shown_text(p) == "la"

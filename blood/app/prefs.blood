@@ -16,6 +16,7 @@ priv fn kept_as(key: str) -> str {
         "Interface/Background#4" => "Interface/Background/MaxSize"
         "Interface/Background#5" => "Interface/Background/Blur"
         "Interface/Background#6" => "Interface/Background/Opacity"
+        "Interface/Background#8" => "Interface/Background/UseSharedBase"
         "Interface/Background#7" => "Interface/Background/FadeDuration"
         _ => key.clone()
     }
@@ -72,6 +73,10 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Rating/ReadScale" => match r.scale { 1 => "Normalized01", 5 => "OneToFive", 10 => "OneToTen", 100 => "OneToHundred", _ => "Automatic" }
         "Rating/ReadId3Popm" => yes(r.popm)
         "Rating/WriteId3Popm" => yes(p.tag_style.popm)
+        "Playcount/ReadTag" => if r.plays_tag.is_empty() { "Automatic" } else { r.plays_tag.clone() }
+        "Playcount/ReadId3Popm" => yes(r.plays_popm)
+        "Playcount/WriteId3Popm" => yes(p.tag_style.popm_plays)
+        "Rating/PopmOwner" => r.owner.clone()
         "Rating/WriteTag" => if p.tag_style.scale == 0 { "FMPS_RATING" } else { "RATING" }
         "Rating/WriteScale" => match p.tag_style.scale { 5 => "OneToFive", 10 => "OneToTen", 100 => "OneToHundred", _ => "Normalized01" }
         "Playcount/WriteTag" => if p.tag_style.plain_plays { "PLAYCOUNT" } else { "FMPS_PLAYCOUNT" }
@@ -102,6 +107,10 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "NowPlayingOutput/Options" => if t.append { "1" } else { "0" }
         "NowPlayingOutput/AppendLineLimit" => "${t.most}"
         "Engine/GaplessPlayback" => yes(h.gapless)
+        "Engine/AudioOutput#1" => "PulseAudio"
+        "Engine/AudioOutput#2" => p.sound.device.clone()
+        "Engine/DecodeLowWatermarkRatio" => part_text(if e.high > 0 { e.low } else { 50 })
+        "Engine/DecodeHighWatermarkRatio" => part_text(if e.high > 0 { e.high } else { 95 })
         "Engine/VolumeControlEnabled" => yes(!h.fixed_volume)
         "Engine/OutputBitDepth" => match p.sound.bits { .Float => "0", .S16 => "1", .Dithered => "2", .S24 => "3", .S32 => "4" }
         "Engine/BufferLength" => "${std.num.max(e.ready_ms, 50)}"
@@ -121,6 +130,8 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "PlaylistWidget/PlayingRowColour" => p.wanted_look.playing.clone()
         "Playlist/SkipMissing" => yes(!lists.keep_missing)
         "Playlist/PreventDuplicates" => yes(p.list_page.no_duplicates)
+        "Playlist/AddFoldersIgnorePlaylists" => yes(!lists.lists_too)
+        "Playlist/AutoExportRemove" => yes(p.mirroring.mirror.removes)
         "Playlist/AutoExport" => yes(!p.mirroring.mirror.folder.is_empty())
         "Playlist/AutoExportType" => if p.mirroring.mirror.pls { "pls" } else { "m3u8" }
         "Playlist/AutoExportPath" => p.mirroring.mirror.folder.clone()
@@ -136,8 +147,6 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Lyrics/AutoSearch" => yes(p.lyrics.auto)
         "Lyrics/SearchTags" => p.lyrics.places.tags.replace("; ", ";")
         "Lyrics/Paths" => p.lyrics.places.files.replace("; ", "\n")
-        "Lyrics/SaveMethod" => if p.lyrics.saving == 2 { "0" } else { "1" }
-        "Lyrics/SaveScheme" => if p.lyrics.saving == 0 { "0" } else { "1" }
         "Discord/Enable" => yes(p.discord)
         "Discord/TitleField" => p.telling.title.clone()
         "Discord/ArtistField" => p.telling.artist.clone()
@@ -256,6 +265,12 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         p.update_scrobble(.Toggle(x.1.clone()))
         return
     } }
+    if key == "Interface/ApplicationIcon" {
+        // The box for an own one is a bit over the others.
+        let n = fycore.leading_number(value)
+        p.update(.Option(.Set { at: .None, key: key.clone(), value: if n >= 2 { "2" } else if now == "2" { "1" } else { "$n" } }), mut out, mut jobs)
+        return
+    }
     if key == "Playback/PlayedThreshold" {
         p.update(.Option(.Set { at: .None, key: key.clone(), value: "${std.f64.round((fycore.number.to_double(value) ?? 0.5) * 100.0).to_i64()}" }), mut out, mut jobs)
         return
@@ -324,12 +339,19 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "Rating/ReadId3Popm" => .ReadRatings(fycore.RatingRead { popm: on, ..read })
         "Rating/ReadAsfSharedRating" => .ReadRatings(fycore.RatingRead { shared: on, ..read })
         "Rating/PopmMapping" => .ReadRatings(fycore.RatingRead { steps: if value == "Default" { .Usual } else if value == "LinearByte" { .Even } else { .WholeStars }, ..read })
-        "Rating/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { scale: if value == "RATING" { 5 } else { 0 }, ..p.tag_style }))
-        "Rating/WriteScale" => .Setting(.Tags(fyaudio.TagStyle { scale: match value.clone() { "OneToFive" => 5, "OneToTen" => 10, "OneToHundred" => 100, _ => 0 }, ..p.tag_style }))
-        "Playcount/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { plain_plays: value == "PLAYCOUNT", ..p.tag_style }))
+        "Playcount/ReadTag" => .ReadRatings(fycore.RatingRead { plays_tag: if value == "Automatic" { "" } else { value.clone() }, ..read })
+        "Playcount/ReadId3Popm" => .ReadRatings(fycore.RatingRead { plays_popm: on, ..read })
+        "Playcount/WriteId3Popm" => .Setting(.Tags(fyaudio.TagStyle { popm_plays: on, ..p.tag_style.clone() }))
+        "Rating/PopmOwner" => {
+            p.update(.Setting(.Tags(fyaudio.TagStyle { owner: fycore.text.trimmed(value), ..p.tag_style.clone() })), mut out, mut jobs)
+            .ReadRatings(fycore.RatingRead { owner: fycore.text.trimmed(value), ..read })
+        }
+        "Rating/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { scale: if value == "RATING" { 5 } else { 0 }, ..p.tag_style.clone() }))
+        "Rating/WriteScale" => .Setting(.Tags(fyaudio.TagStyle { scale: match value.clone() { "OneToFive" => 5, "OneToTen" => 10, "OneToHundred" => 100, _ => 0 }, ..p.tag_style.clone() }))
+        "Playcount/WriteTag" => .Setting(.Tags(fyaudio.TagStyle { plain_plays: value == "PLAYCOUNT", ..p.tag_style.clone() }))
         "Scrobbling/AlbumArtistField" => { p.scrobble.settings.band = value.clone(); return }
-        "Rating/WriteId3Popm" => .Setting(.Tags(fyaudio.TagStyle { popm: on, ..p.tag_style }))
-        "Rating/WriteAsfSharedRating" => .Setting(.Tags(fyaudio.TagStyle { shared: on, ..p.tag_style }))
+        "Rating/WriteId3Popm" => .Setting(.Tags(fyaudio.TagStyle { popm: on, ..p.tag_style.clone() }))
+        "Rating/WriteAsfSharedRating" => .Setting(.Tags(fyaudio.TagStyle { shared: on, ..p.tag_style.clone() }))
         "Searching/SearchMode" => .Setting(.SearchRules(fycore.script.SearchRules { starts: value == "0", ..p.search_rules.clone() }))
         "Searching/SearchScript" => .Setting(.SearchRules(fycore.script.SearchRules { script: value.clone(), ..p.search_rules.clone() }))
         "Playlist/SaveActivePlaylistState" => .Setting(.Resume)
@@ -352,6 +374,22 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "NowPlayingOutput/OutputFilePath" => .Texts(.Path(value.clone()))
         "NowPlayingOutput/Options" => { p.texts.texts = Texts { append: n & 1 == 1, ..t }; return }
         "NowPlayingOutput/AppendLineLimit" => .Texts(.Most(n))
+        "Engine/AudioOutput#2" => {
+            let at = p.devices.len()
+            for i in 0..p.devices.len() { if p.devices[i].name == value { at = i } }
+            .Equaliser(.Device(at))
+        }
+        "Engine/DecodeLowWatermarkRatio" | "Engine/DecodeHighWatermarkRatio" => {
+            let to = std.num.clamp(std.f64.round((fycore.number.to_double(value) ?? 0.5) * 100.0).to_i64(), 1, 99).to_u64()
+            if p.sound.effects.high == 0 {
+                p.sound.effects.low = 50
+                p.sound.effects.high = 95
+            }
+            if key.contains("Low") { p.sound.effects.low = to } else { p.sound.effects.high = to }
+            p.set_option("Engine/Watermarks", "${p.sound.effects.low} ${p.sound.effects.high}")
+            out.push(.SetEffects { effects: p.sound.effects })
+            return
+        }
         "Engine/GaplessPlayback" => with_habits(Habits { gapless: on, ..h })
         "Engine/VolumeControlEnabled" => with_habits(Habits { fixed_volume: !on, ..h })
         "Engine/OutputBitDepth" => .Equaliser(.SendAs(if n < 5 { n } else { 0 }))
@@ -376,6 +414,12 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "PlaylistWidget/PlayingRowColour" => .Look(.Playing(value.clone()))
         "Playlist/SkipMissing" => with_rules(fylibrary.ListRules { keep_missing: !on, ..rules })
         "Playlist/PreventDuplicates" => .Lists(.NoDuplicates)
+        "Playlist/AddFoldersIgnorePlaylists" => with_rules(fylibrary.ListRules { lists_too: !on, ..rules })
+        "Playlist/AutoExportRemove" => {
+            p.mirroring.mirror.removes = on
+            p.mirroring.changed()
+            return
+        }
         "Playlist/AutoExport" => if on { .Mirror(.Start) } else { .Mirror(.Stop) }
         "Playlist/AutoExportType" => .Mirror(.Pls)
         "Playlist/AutoExportPath" => .Mirror(.Folder(value.clone()))
@@ -391,8 +435,6 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "Lyrics/AutoSearch" => .Lyrics(.ToggleAuto)
         "Lyrics/SearchTags" => .Lyrics(.Tags(value.replace(";", "; ")))
         "Lyrics/Paths" => .Lyrics(.Files(value.replace("\n", "; ")))
-        "Lyrics/SaveMethod" => { if p.lyrics.saving > 0 { p.lyrics.saving = if value == "0" { 2 } else { 1 } }; return }
-        "Lyrics/SaveScheme" => { p.lyrics.saving = if value == "0" { 0 } else { 1 }; return }
         "Discord/Enable" => .Setting(.Discord)
         "Discord/TitleField" => .Tell(.Title(value.clone()))
         "Discord/ArtistField" => .Tell(.Artist(value.clone()))

@@ -274,6 +274,36 @@ priv fn finish(mut l: Lyrics) {
     }
 }
 
+/// Lyrics as an LRC file has them: with lines that come again written once if they're to `collapse`, and with what's known about
+/// the song if that's to be there.
+pub fn Lyrics.written(l: Lyrics, collapse: bool, about: bool) -> str {
+    let out: str = ""
+    if l.kind == .Plain {
+        for line in l.lines { out.push("${fycore.text.trimmed(line.text())}\n") }
+        return out
+    }
+    let head = ""
+    if about { for x in [("ti", l.title.clone()), ("ar", l.artist.clone()), ("al", l.album.clone()), ("au", l.author.clone()), ("length", l.length.clone()), ("by", l.by.clone()), ("tool", l.tool.clone()), ("ve", l.version.clone())] { if !x.1.is_empty() { head.push("[${x.0}:${x.1}]\n") } } }
+    if l.offset_ms > 0 { head.push("[offset:${l.offset_ms}]\n") }
+    if !head.is_empty() { out.push("$head\n") }
+    let done: Set<str> = Set.new()
+    for line in l.lines {
+        let text = fycore.text.trimmed(line.text())
+        if l.kind == .Words {
+            out.push("[${fycore.words.clock(line.at_ms)}]")
+            for w in line.words { out.push(" <${fycore.words.clock(w.at_ms)}> ${w.text}") }
+            out.push("\n")
+            continue
+        }
+        if collapse {
+            if !done.insert(text.clone()) { continue }
+            for other in l.lines { if fycore.text.trimmed(other.text()) == text { out.push("[${fycore.words.clock(other.at_ms)}]") } }
+        } else { out.push("[${fycore.words.clock(line.at_ms)}]") }
+        out.push("$text\n")
+    }
+    out
+}
+
 /// Reads lyrics in most forms there are. Anything that isn't a time or a tag is taken as part of the lyrics.
 pub fn parse(text: str) -> Lyrics {
     let l = Lyrics {}

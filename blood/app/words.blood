@@ -166,8 +166,8 @@ pub fn Player.update_words(mut p: Player, msg: WordsMsg, mut jobs: Vec<fylibrary
             let .Some(track) = p.words.track.clone() else { return }
             let text = p.words.text()
             let lyrics = fycore.lyrics.parse(text)
-            let name = if p.words.place is .Some(place) { if place is .Tag { name: old } { old.clone() } else { tag_for(lyrics) } } else { tag_for(lyrics) }
-            let path = fylibrary.lyrics_path(track)
+            let name = if p.words.place is .Some(place) { if place is .Tag { name: old } { old.clone() } else { p.lyrics_tag(lyrics) } } else { p.lyrics_tag(lyrics) }
+            let path = p.lyrics_file(track)
             let same_song = p.is_timing()
             // Its own place may be replaced, but not another without asking.
             let own = if p.words.place is .Some(place) { match place {
@@ -184,7 +184,7 @@ pub fn Player.update_words(mut p: Player, msg: WordsMsg, mut jobs: Vec<fylibrary
                 let t = track.clone()
                 t.set_tag(name, if fycore.text.trimmed(text).is_empty() { [] } else { [text.clone()] })
                 save_soon(mut p, [fylibrary.TagEdit { track: t, names: [name.clone()] }])
-            } else { jobs.push(.SaveLyrics { track, text: text.clone(), replace: own || replacing == which || !same_song }) }
+            } else { jobs.push(.SaveLyrics { track, text: text.clone(), replace: own || replacing == which || !same_song, path: path.clone() }) }
             if same_song {
                 let place: fylibrary.LyricsPlace = if tag { .Tag { name } } else { .File { path } }
                 let new = fylibrary.TrackLyrics { place, text, lyrics }

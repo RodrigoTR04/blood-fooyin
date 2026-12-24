@@ -21,6 +21,8 @@ pub struct ListRules {
     pub only: str = ""
     pub never: str = ""
     pub adds_folders: bool = false
+    /// Whether the playlist files in a folder are opened along with its music.
+    pub lists_too: bool = false
 }
 
 @derive(Copy, Eq)
@@ -28,14 +30,14 @@ pub enum OpensIn { Named, New, Shown }
 
 /// The rules on one line, and back.
 pub fn ListRules.text(r: ListRules) -> str {
-    "${r.paths.name()} ${std.text.join([if on { "1" } else { "0" } for on in [r.titles, r.keep_missing, r.plays, r.whole_folder]], " ")}\t${match r.opens { .Named => "0", .New => "1", .Shown => "2" }}\t${r.into.replace("\t", " ")}\t${r.order.replace("\t", " ")}\t${r.only.replace("\t", " ")}\t${r.never.replace("\t", " ")}\t${if r.adds_folders { "1" } else { "0" }}"
+    "${r.paths.name()} ${std.text.join([if on { "1" } else { "0" } for on in [r.titles, r.keep_missing, r.plays, r.whole_folder]], " ")}\t${match r.opens { .Named => "0", .New => "1", .Shown => "2" }}\t${r.into.replace("\t", " ")}\t${r.order.replace("\t", " ")}\t${r.only.replace("\t", " ")}\t${r.never.replace("\t", " ")}\t${if r.adds_folders { "1" } else { "0" }}${if r.lists_too { "+" } else { "" }}"
 }
 
 pub fn read_list_rules(text: str) -> ListRules {
     let parts = text.split("\t")
     let a = parts[0].split(" ")
     if a.len() != 5 { return ListRules {} }
-    ListRules { paths: fycore.playlist.path_kind(a[0]), titles: a[1] == "1", keep_missing: a[2] == "1", plays: a[3] == "1", whole_folder: a[4] == "1", opens: if parts.len() < 4 || parts[1] == "0" { .Named } else if parts[1] == "1" { .New } else { .Shown }, into: if parts.len() < 4 { "Default" } else { parts[2].clone() }, order: if parts.len() < 4 { "" } else { parts[3].clone() }, only: if parts.len() < 7 { "" } else { parts[4].clone() }, never: if parts.len() < 7 { "" } else { parts[5].clone() }, adds_folders: parts.len() > 6 && parts[6] == "1" }
+    ListRules { paths: fycore.playlist.path_kind(a[0]), titles: a[1] == "1", keep_missing: a[2] == "1", plays: a[3] == "1", whole_folder: a[4] == "1", opens: if parts.len() < 4 || parts[1] == "0" { .Named } else if parts[1] == "1" { .New } else { .Shown }, into: if parts.len() < 4 { "Default" } else { parts[2].clone() }, order: if parts.len() < 4 { "" } else { parts[3].clone() }, only: if parts.len() < 7 { "" } else { parts[4].clone() }, never: if parts.len() < 7 { "" } else { parts[5].clone() }, adds_folders: parts.len() > 6 && parts[6].starts_with("1"), lists_too: parts.len() > 6 && parts[6].ends_with("+") }
 }
 
 /// Whether a file from another program is of a type that's wanted.
