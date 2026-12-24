@@ -1336,7 +1336,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.has_lists = true
             }
             .Gathered { tracks, into } => p.gathered(tracks, into, mut out)
-            .Opened { name, tracks: opened, plays, at: first } => {
+            .Opened { name, tracks: opened, plays, at: first, outside, more } => {
                 // A list of stations goes with the user's while those are shown.
                 if p.tab is .Radio { if p.radio.take_in(opened) is .Some(message) {
                     p.message = message
@@ -1345,7 +1345,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 } }
                 p.unsaved = true
                 let into: u64 = 0
-                if name.is_empty() {
+                if outside && p.list_page.rules.opens != .Shown {
+                    into = p.open_outside(opened, more)
+                    open_tab(mut p, .List { id: into })
+                } else if name.is_empty() {
                     // A single file goes in the playlist that's open, or in a new one from the library.
                     let open = if p.tab is .List { id } { if p.is_fixed(id) { LIBRARY } else { id } } else { LIBRARY }
                     let id = if open == LIBRARY { add_list(mut p, new_name(p), []) } else { open }
@@ -1366,7 +1369,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     let entry: Option<u64> = .None
                     if p.list_at(into) is .Some(at) {
                         let entries = p.lists[at].entries
-                        for i in 0..entries.len() { if entries[i].track.key() == opened[first].key() && (name.is_empty() || i == first) { entry = .Some(entries[i].id) } }
+                        for i in 0..entries.len() { if entries[i].track.key() == opened[first].key() && (outside || name.is_empty() || i == first) { entry = .Some(entries[i].id) } }
                     }
                     if entry is .Some(e) { start(mut p, .Entry { list: into, entry: e }, mut out) }
                 }

@@ -9,6 +9,24 @@ pub struct FileEntry {
     pub duration_ms: u64 = 0
 }
 
+/// Which song or chapter of its file a track is, from 0 on, if files can say that. Those of CUE sheets come all at once.
+priv fn song_of(t: fycore.Track) -> Option<u64> {
+    if t.cue != fycore.cue.EMBEDDED || !(fycore.songs.is_song_file(t.path) || t.is_chapter()) { return .None }
+    .Some(std.num.max(fycore.leading_number(t.cue_number), 1) - 1)
+}
+
+/// `/a.nsf#2` as the file and the number of the song in it.
+pub fn split_song(path: str) -> (str, Option<u64>) {
+    let .Some(at) = (try path.rfind("#")).ok() else { return (path.clone(), .None) }
+    let digits = path[at + 1..].clone()
+    if digits.is_empty() || digits.len() > 6 { return (path.clone(), .None) }
+    for b in std.bytes.of_str(digits) { if !std.text.is_ascii_digit(b) { return (path.clone(), .None) } }
+    (path[0..at].clone(), .Some(fycore.leading_number(digits)))
+}
+
+/// The path that a file has for a track, without what comes before it.
+priv fn with_song(t: fycore.Track, path: str) -> str { if song_of(t) is .Some(n) { "$path#$n" } else { path.clone() } }
+
 /// Whether `path` is an address such as `http://…` rather than a file.
 pub fn is_remote(path: str) -> bool { path.contains("://") && !path.starts_with("file://") && !fycore.archive.is_inside(path) }
 
@@ -133,7 +151,7 @@ pub fn write_m3u(tracks: Vec<fycore.Track>, dir: str, kind: PathKind = .Short, t
     let out = if titles { "#EXTM3U\n" } else { "" }
     let last = ""
     for t in tracks {
-        if !t.cue.is_empty() {
+        if !t.cue.is_empty() && song_of(t) is .None {
             let path = written_path(t)
             if path != last { out.push("${written(path, dir, kind)}\n") }
             last = path
@@ -141,7 +159,7 @@ pub fn write_m3u(tracks: Vec<fycore.Track>, dir: str, kind: PathKind = .Short, t
         }
         last = ""
         if titles { out.push("#EXTINF:${t.duration_ms / 1000},${t.artist()} - ${t.title}\n") }
-        out.push(written(t.path, dir, kind))
+        out.push(with_song(t, written(t.path, dir, kind)))
         out.push("\n")
     }
     out
@@ -165,11 +183,12 @@ pub fn write_pls(tracks: Vec<fycore.Track>, dir: str, kind: PathKind = .Short, t
     let last = ""
     for t in tracks {
         let path = written_path(t)
-        if !t.cue.is_empty() && path == last { continue }
-        last = if t.cue.is_empty() { "" } else { path.clone() }
+        let of_sheet = !t.cue.is_empty() && song_of(t) is .None
+        if of_sheet && path == last { continue }
+        last = if of_sheet { path.clone() } else { "" }
         n += 1
-        out.push("File$n=${written(path, dir, kind)}\n")
-        if !t.cue.is_empty() || !titles { continue }
+        out.push("File$n=${with_song(t, written(path, dir, kind))}\n")
+        if of_sheet || !titles { continue }
         if !t.title.is_empty() { out.push("Title$n=${t.title}\n") }
         if t.duration_ms > 0 { out.push("Length$n=${t.duration_ms / 1000}\n") }
     }

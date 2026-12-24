@@ -18,6 +18,8 @@ pub struct ListSettings {
     pub no_duplicates: bool = false
     /// The playlist that deleting was pressed once for.
     priv deleting: u64 = 0
+    /// The playlist that something from another program was put in last.
+    priv last_opened: u64 = 0
 }
 
 pub fn Player.update_lists(mut p: Player, msg: ListMsg, mut jobs: Vec<fylibrary.Job>) {
@@ -34,6 +36,27 @@ pub fn Player.update_lists(mut p: Player, msg: ListMsg, mut jobs: Vec<fylibrary.
             jobs.push(.UseLists { rules: rules.clone() })
         }
     }
+}
+
+/// Puts music that another program opened where it goes by the settings. Gives that playlist. `more` is whether some has
+/// just come before it.
+fn Player.open_outside(mut p: Player, tracks: Vec<fycore.Track>, more: bool) -> u64 needs { std.sys.Clock } {
+    let r = p.list_page.rules.clone()
+    let name = if fycore.text.trimmed(r.into).is_empty() { "Default" } else { fycore.text.trimmed(r.into) }
+    let found: Option<u64> = .None
+    if more { found = p.list_at(p.list_page.last_opened) } else if r.opens == .Named {
+        for i in 0..p.lists.len() { if found is .None && p.lists[i].name == name && !p.is_fixed(p.lists[i].id) { found = .Some(i) } }
+    }
+    let id = if found is .Some(at) { p.lists[at].id } else { add_list(mut p, name, []) }
+    p.list_page.last_opened = id
+    let .Some(at) = p.list_at(id) else { return id }
+    if !p.lists[at].entries.is_empty() { p.remember_list(at) }
+    if !more { p.lists[at].remove([e.id for e in p.lists[at].entries]) }
+    let new = p.new_ones(at, tracks)
+    p.lists[at].append(new)
+    let script = fycore.script.parse(r.order, .IgnoreLayout)
+    if script.errors.is_empty() && !fycore.text.trimmed(r.order).is_empty() { p.lists[at].sort_some(Set.new(), script, p.context()) }
+    id
 }
 
 /// Whether pressing the button again deletes the playlist that's shown.
@@ -93,6 +116,15 @@ pub fn draw_lists_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
         for i in 0..PATH_KINDS.len() { if PATH_KINDS[i] == r.paths { now = .Some(i) } }
         v.text("paths-title", p.look.say("Paths in files that are saved"), plain)
         draw_choices(mut v, p.look, "paths", path_words(), now) { i => Msg.Lists(.Rules(fylibrary.ListRules { paths: PATH_KINDS[i], ..r.clone() })) }
+        v.text("opens-title", p.look.say("Where music goes that's opened from another program"), plain)
+        let at = match r.opens { .Named => 0u64, .New => 1, .Shown => 2 }
+        draw_choices(mut v, p.look, "opens", ["In place of what's in a playlist", "A new playlist each time", "The playlist that's open"], .Some(at)) { i => Msg.Lists(.Rules(fylibrary.ListRules { opens: match i { 0 => .Named, 1 => .New, _ => .Shown }, ..r.clone() })) }
+        if at < 2 {
+            v.row("opens-into", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.field("into", p.look.say("Name of the playlist"), r.into, field) { move text => Msg.Lists(.Rules(fylibrary.ListRules { into: text, ..r.clone() })) }
+                v.field("order", p.look.say("Script to order it by, such as %path%"), r.order, field) { move text => Msg.Lists(.Rules(fylibrary.ListRules { order: text, ..r.clone() })) }
+            }
+        }
         draw_mirror(p, mut v, width, field)
     }
 }

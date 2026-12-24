@@ -574,6 +574,13 @@
     </message>
 </context>
 <context>
+    <name>lists</name>
+    <message>
+        <source>Name of the playlist</source>
+        <translation>播放列表名称</translation>
+    </message>
+</context>
+<context>
     <name>lyrics</name>
     <message>
         <source>Edit</source>

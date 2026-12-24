@@ -47,3 +47,21 @@ test "how playlists are handled is remembered" {
     let r = fylibrary.ListRules { paths: .Relative, titles: false, plays: false }
     assert fylibrary.read_list_rules(r.text()) == r && fylibrary.read_list_rules("") == fylibrary.ListRules {}
 }
+
+test "music from another program replaces a playlist, or goes elsewhere" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let says: Vec<str> = []
+    let rules: Vec<fylibrary.ListRules> = [fylibrary.ListRules {}, fylibrary.ListRules { order: "%title%" }, fylibrary.ListRules { opens: .New, into: "Mail" }, fylibrary.ListRules { opens: .Shown }]
+    provide { std.sys.Clock.Fixed } {
+        for r in rules {
+            p.list_page.rules = r.clone()
+            p.library([.Opened { name: "", tracks: [song("X", "C", "1")], plays: true, outside: true }, .Opened { name: "", tracks: [song("A", "C", "2")], outside: true, more: true }], mut out)
+            let at = tab_list(p) ?? 0
+            says.push("${p.lists[at].name}: ${titles(p)}, ${playing_title(p)} of ${p.lists.len()}")
+        }
+    }
+    assert says == ["Default: X A, X of 2", "Default: A X, X of 2", "Mail: X A, X of 3", "Mail: X A X A, X of 3"]
+    let r = fylibrary.ListRules { opens: .New, into: "My music", order: "%path% %title%" }
+    assert fylibrary.read_list_rules(r.text()) == r && fylibrary.read_list_rules("short 1 0 1 0") == fylibrary.ListRules {}
+}

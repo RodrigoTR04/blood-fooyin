@@ -25,7 +25,8 @@ pub struct TagEdit {
 /// What the library can be asked to do.
 pub enum Job {
     /// Adds a folder to the library, or opens a playlist or music file.
-    Open { path: str, outside: bool = false }
+    /// `more` is whether others came before it at the same time.
+    Open { path: str, outside: bool = false, more: bool = false }
     /// Writes a playlist file, as PLS if `path` ends that way and M3U otherwise.
     Export { path: str, tracks: Vec<fycore.Track> }
     /// Reads everything that can be played at some paths, without adding it to the library.
@@ -157,8 +158,8 @@ pub enum Found {
     /// Some listens, and how many there are.
     Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str, stations: bool = false }
     Gathered { tracks: Vec<fycore.Track>, into: Into }
-    /// If it `plays`, the one at `at` starts.
-    Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0 }
+    /// If it `plays`, the one at `at` starts. `outside` and `more` are as for `Open`, but a playlist is never from outside.
+    Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0, outside: bool = false, more: bool = false }
     /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`.
     Report { days: u64, report: fycore.history.Report, year: i64 = 0, first_year: i64 = 0, before: Option<fycore.history.Report> = .None }
     Devices { devices: Vec<DeviceInfo> }
@@ -778,8 +779,8 @@ priv fn do_job(
     found: std.sync.Channel<Found>,
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     match job {
-        .Open { path, outside } => {
-            try { open(mut store, path, outside, mut x, mut w, jobs, found)? } catch {
+        .Open { path, outside, more } => {
+            try { open(mut store, path, outside, more, mut x, mut w, jobs, found)? } catch {
                 std.sys.IoError { .. } => { let _ = found.send(.Failed { message: "Can't read $path" }) }
                 _ => ?
             }
@@ -1137,6 +1138,15 @@ priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<
     for e in entries {
         // Playlists made on Windows separate folders with backslashes.
         let place = if fycore.playlist.is_remote(e.path) || std.sys.Fs.exists(fycore.archive.on_disk(e.path))? { e.path.clone() } else { e.path.replace("\\", "/") }
+        // It can be one song of a file, unless that's how a file is called.
+        let song: Option<u64> = .None
+        if !fycore.playlist.is_remote(place) && !std.sys.Fs.exists(fycore.archive.on_disk(place))? {
+            let parts = fycore.playlist.split_song(place)
+            if std.sys.Fs.exists(fycore.archive.on_disk(parts.0))? {
+                place = parts.0.clone()
+                song = parts.1
+            }
+        }
         if fycore.playlist.is_remote(place) {
             tracks.push(fycore.Track { path: place.clone(), title: if e.title.is_empty() { place } else { e.title.clone() }, artists: if e.artist.is_empty() { [] } else { [e.artist.clone()] } })
             continue
@@ -1154,7 +1164,10 @@ priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<
             continue
         }
         let several = read_whole(x, place, 0)
-        if several.len() > 1 || !several[0].cue.is_empty() {
+        // Without a number it's the first song, as in the C++ version, but every chapter.
+        if song is .None && fycore.songs.is_song_file(place) { song = .Some(0) }
+        if song is .Some(n) { if n < several.len() && (fycore.songs.is_song_file(place) || several[0].is_chapter()) { several = [several[n].clone()] } }
+        if several.len() > 1 || (!several[0].cue.is_empty() && song is .None) {
             for t in several { tracks.push(t.clone()) }
             continue
         }
@@ -1183,27 +1196,28 @@ priv fn open(
     mut store: Store,
     path: str,
     outside: bool,
+    more: bool,
     mut x: Index,
     mut w: Watcher,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
-    let plays = outside && x.list_rules.plays
+    let plays = outside && !more && x.list_rules.plays
     if fycore.playlist.is_remote(path) {
-        let _ = found.send(.Opened { name: "", tracks: [fycore.Track { path: path.clone(), title: path.clone() }], plays })
+        let _ = found.send(.Opened { name: "", tracks: [fycore.Track { path: path.clone(), title: path.clone() }], plays, outside, more })
         return
     }
     let is_dir = stat_file(path)?.kind is .Dir
     if !is_dir && is_playlist(path) { return read_playlist(x, path, plays, found)? }
     if !is_dir && is_sheet(path) {
         let tracks = read_sheet(x, path, 0)
-        let _ = found.send(if tracks.is_empty() { Found.Note { message: "There's nothing in $path that can be played" } } else { Found.Opened { name: stem_of(path), tracks, plays } })
+        let _ = found.send(if tracks.is_empty() { Found.Note { message: "There's nothing in $path that can be played" } } else { Found.Opened { name: stem_of(path), tracks, plays, outside, more } })
         return
     }
     if !is_dir && fycore.archive.is_archive(path) {
         let tracks = read_archive(x, path, 0) ?? []
         if !tracks.is_empty() {
-            let _ = found.send(.Opened { name: stem_of(path), tracks, plays })
+            let _ = found.send(.Opened { name: stem_of(path), tracks, plays, outside, more })
             return
         }
         // It can still be a listening history.
@@ -1228,11 +1242,11 @@ priv fn open(
             let at: Option<u64> = .None
             for i in 0..tracks.len() { if at is .None && tracks[i].path == path { at = .Some(i) } }
             if at is .Some(first) {
-                let _ = found.send(.Opened { name: fycore.archive.last_name(folder_of(path)), tracks, plays, at: first })
+                let _ = found.send(.Opened { name: fycore.archive.last_name(folder_of(path)), tracks, plays, at: first, outside, more })
                 return
             }
         }
-        let _ = found.send(.Opened { name: "", tracks: read_whole(x, path, 0), plays })
+        let _ = found.send(.Opened { name: "", tracks: read_whole(x, path, 0), plays, outside, more })
         return
     }
     let folder = tidy(path)

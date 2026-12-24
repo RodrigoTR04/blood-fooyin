@@ -245,10 +245,27 @@ test "chapters are tracks" {
         let says = ["${t.track_number}/${t.track_total} ${t.title} ${t.album} ${t.artist()} ${t.duration_ms} ${t.cue_start}-${t.cue_end}" for t in found]
         says.sort()
         assert says == ["1/2 One The Book A Writer 400 0-30", "2/2 Two The Book A Writer 600 30-0"]
+        // A playlist file can have one of them, and a file whose name ends like that is still found.
+        std.sys.Fs.write("$music/plain#1", [])?
+        std.sys.write_text(std.path.join(dir.path(), "one.m3u"), "$music/a:b.mp3#1\n")?
+        let opened = ""
+        for e in events(db, [.Open { path: std.path.join(dir.path(), "one.m3u") }]) { if e is .Opened { tracks, .. } { opened = std.text.join([t.title.clone() for t in tracks], ",") } }
+        assert opened == "Two"
         // They're remembered, and their tags stay as they are.
         assert found_tracks(events(db, [])).len() == 2
         let changed = found[0].clone()
         changed.title = "Other"
         assert messages(events(db, [.WriteTags { edits: [TagEdit { track: changed, names: ["TITLE"] }] }])).contains("only a part of its file")
     }
+}
+
+test "playlist files keep which song or chapter it is" {
+    let chapter = fycore.Track { path: "/m/book.m4b", cue: fycore.cue.EMBEDDED, cue_number: "3c", title: "Three" }
+    let song = fycore.Track { path: "/m/game.nsf", cue: fycore.cue.EMBEDDED, cue_number: "2", cue_start: 1, title: "Two" }
+    let first = fycore.Track { path: "/m/game.nsf", title: "One" }
+    let sheet = fycore.Track { path: "/m/all.flac", cue: fycore.cue.EMBEDDED, cue_number: "2" }
+    assert fycore.playlist.write_m3u([chapter, song.clone(), first, sheet.clone(), sheet.clone()], "/m", .Short, false) == "book.m4b#2\ngame.nsf#1\ngame.nsf\nall.flac\n"
+    let pls = fycore.playlist.write_pls([song, sheet.clone(), sheet], "/m", .Short, false)
+    assert pls.contains("File1=game.nsf#1\n") && pls.contains("File2=all.flac\n") && !pls.contains("File3")
+    assert fycore.playlist.split_song("/a#b.nsf#12") == ("/a#b.nsf", .Some(12)) && fycore.playlist.split_song("/a#b").0 == "/a#b"
 }

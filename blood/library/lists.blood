@@ -11,17 +11,26 @@ pub struct ListRules {
     /// Whether what another program opens starts playing, and whether a file from there brings its whole folder.
     pub plays: bool = true
     pub whole_folder: bool = false
+    /// Where music from another program goes: a playlist with the name `into`, in place of what's there, a new one with that
+    /// name, or the one that's open. Then the script it's ordered by, if there is one.
+    pub opens: OpensIn = .Named
+    pub into: str = "Default"
+    pub order: str = ""
 }
+
+@derive(Copy, Eq)
+pub enum OpensIn { Named, New, Shown }
 
 /// The rules on one line, and back.
 pub fn ListRules.text(r: ListRules) -> str {
-    "${r.paths.name()} ${std.text.join([if on { "1" } else { "0" } for on in [r.titles, r.keep_missing, r.plays, r.whole_folder]], " ")}"
+    "${r.paths.name()} ${std.text.join([if on { "1" } else { "0" } for on in [r.titles, r.keep_missing, r.plays, r.whole_folder]], " ")}\t${match r.opens { .Named => "0", .New => "1", .Shown => "2" }}\t${r.into.replace("\t", " ")}\t${r.order.replace("\t", " ")}"
 }
 
 pub fn read_list_rules(text: str) -> ListRules {
-    let a = text.split(" ")
+    let parts = text.split("\t")
+    let a = parts[0].split(" ")
     if a.len() != 5 { return ListRules {} }
-    ListRules { paths: fycore.playlist.path_kind(a[0]), titles: a[1] == "1", keep_missing: a[2] == "1", plays: a[3] == "1", whole_folder: a[4] == "1" }
+    ListRules { paths: fycore.playlist.path_kind(a[0]), titles: a[1] == "1", keep_missing: a[2] == "1", plays: a[3] == "1", whole_folder: a[4] == "1", opens: if parts.len() < 4 || parts[1] == "0" { .Named } else if parts[1] == "1" { .New } else { .Shown }, into: if parts.len() < 4 { "Default" } else { parts[2].clone() }, order: if parts.len() < 4 { "" } else { parts[3].clone() } }
 }
 
 /// Every music file and CUE sheet right in a folder, in the order of their names.

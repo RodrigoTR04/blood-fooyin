@@ -39,10 +39,10 @@ lists that were used for that.
 - Build: A choice of stopping there instead.
 - Depends on: Nothing.
 
-### 11. M3U and PLS lose which subsong was meant
-- C++: Writes #N after the path and reads it back (src/core/playlist/parsers/m3uparser.cpp:227, playlistparserutils.cpp). Detects the text encoding of playlist files.
-- Port: Writes the bare path (NEW0003, blood/core/playlist/files.blood:130).
-- Build: Append and parse #N for module, game and embedded-CUE tracks; detect encodings as for .lrc files.
+### 11. Encodings of playlist files
+- C++: Guesses the encoding of a playlist file (src/core/playlist/playlistparserutils.cpp).
+- Port: UTF-8, UTF-16 with a mark, or else Windows-1252.
+- Build: Guess others, as for .lrc files.
 - Depends on: Nothing.
 
 ### 12. Tag reading and writing that differs: text, ratings, counts
@@ -71,11 +71,11 @@ lists that were used for that.
 - Build: A chooser: the portal (xdg-desktop-portal FileChooser) with the existing Places page as fallback. One component used by all these places.
 - Depends on: D-Bus code already in blood/desktop.
 
-### 17. Opening files from outside: target and order
-- C++: Opened files go to a playlist named "Default" (settable), replacing it by default, sorted by a script (%filepath%) (src/gui/settings/shellintegrationpage.cpp:117-120).
-- Port: Play or not and open the whole folder are switches (blood/app/lists.blood:71-72); no target, replace/append or sort choice.
-- Build: The three settings.
-- Depends on: Single instance.
+### 17. Types of files opened from outside
+- C++: "Restrict to" and "Exclude" for the types of what another program opens (src/gui/settings/shellintegrationpage.cpp:60).
+- Port: Takes everything it can play. Folders go in the library instead of a playlist.
+- Build: Both fields next to the other choices for opened music.
+- Depends on: Nothing.
 
 ### 18. No menu bar or toolbars
 - C++: File, Edit, View, Playback, Library and Help menus, hideable; movable, lockable toolbars saved with layouts (src/gui/menubar/mainmenubar.cpp:34, src/gui/toolbarmanager.cpp).

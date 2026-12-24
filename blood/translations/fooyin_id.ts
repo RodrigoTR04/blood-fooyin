@@ -141,6 +141,13 @@
     </message>
 </context>
 <context>
+    <name>lists</name>
+    <message>
+        <source>Name of the playlist</source>
+        <translation>Nama daftar putar</translation>
+    </message>
+</context>
+<context>
     <name>lyrics</name>
     <message>
         <source>Edit</source>
