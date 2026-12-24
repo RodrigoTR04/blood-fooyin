@@ -56,3 +56,18 @@ test "playlists can be in groups" {
     assert list_names(p) == "Library a d c b"
     assert (if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { playlists, .. } { playlists[1].group == "Trips" && playlists[0].group == "" } else { false } } else { false })
 }
+
+test "groups can be inside others" {
+    let p = with_songs()
+    for x in [("a", "Rock / Live"), ("b", "Jazz"), ("c", "Rock/Quiet/ "), ("d", "Rock"), ("e", "Rock/Live")] {
+        let id = add_list(mut p, x.0, [])
+        let _ = doing(mut p, .Switcher(.GroupOf(id)))
+        let _ = doing(mut p, .Switcher(.TypeGroup(x.1.clone())))
+        let _ = doing(mut p, .Switcher(.SetGroup))
+    }
+    let all = p.lists_by_group()
+    assert std.text.join(["${g.0}:${std.text.join(["$i" for i in g.1], ",")}" for g in all], " ") == ":0 Rock:4 Rock/Live:1,5 Rock/Quiet:3 Jazz:2"
+    assert group_level("Rock/Live") == 1 && group_name("Rock/Live") == "Live"
+    let _ = doing(mut p, .Switcher(.Fold("Rock")))
+    assert p.is_shut("Rock/Live", false) && !p.is_shut("Rock", false) && p.is_shut("Rock", true) && !p.is_shut("Jazz", true)
+}

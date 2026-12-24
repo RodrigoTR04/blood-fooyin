@@ -13,6 +13,8 @@ pub enum ColumnsMsg {
     Add(u64)
     AddOwn
     Usual
+    /// Gives the playlist that's open columns of its own, or takes them away.
+    ForThis(bool)
 }
 
 /// A column as it's being changed.
@@ -63,7 +65,7 @@ pub fn columns_text(drafts: Vec<ColumnDraft>) -> str { std.text.join(["${d.name}
 
 pub fn Player.open_columns(mut p: Player) {
     close_pages(mut p)
-    p.columns_page = ColumnsPage { open: true, drafts: column_drafts(p.columns_text) }
+    p.columns_page = ColumnsPage { open: true, drafts: column_drafts(if p.own_columns().is_empty() { p.columns_text.clone() } else { p.own_columns() }) }
 }
 
 pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
@@ -87,6 +89,17 @@ pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylib
         }
         .AddOwn => p.columns_page.drafts.push(ColumnDraft { name: "New", script: "%title%" })
         .Usual => { p.columns_page.drafts = column_drafts(DEFAULT_COLUMNS) }
+        .ForThis(on) => {
+            let .Some(at) = tab_list(p) else { return }
+            if on == !p.lists[at].columns.is_empty() || p.lists[at].id == LIBRARY { return }
+            // It starts out with the ones it had.
+            p.lists[at].columns = if on { p.columns_text.clone() } else { "" }
+            p.unsaved = true
+            p.sorted_by = .None
+            read_own_columns(mut p)
+            p.open_columns()
+            return
+        }
     }
     p.use_drafts(mut jobs)
 }
@@ -95,13 +108,34 @@ pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylib
 fn Player.use_drafts(mut p: Player, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let text = columns_text(p.columns_page.drafts)
     let before = p.message.clone()
-    if use_columns(mut p, text) {
-        p.columns_page.problem = ""
-        jobs.push(.Set { name: "Columns", value: text })
-    } else {
+    if p.take_columns(text, mut jobs) { p.columns_page.problem = "" } else {
         p.columns_page.problem = p.message.clone()
         p.message = before
     }
+}
+
+/// Uses columns for the playlist that's open if it has its own, or else everywhere. Gives whether they're right.
+fn Player.take_columns(mut p: Player, text: str, mut jobs: Vec<fylibrary.Job>) -> bool needs { std.sys.Clock } {
+    if p.own_columns().is_empty() {
+        if !use_columns(mut p, text) { return false }
+        jobs.push(.Set { name: "Columns", value: text.clone() })
+        return true
+    }
+    match move parse_columns(text) {
+        .Err(problem) => {
+            p.message = problem
+            return false
+        }
+        .Ok(columns) => {
+            if tab_list(p) is .Some(at) { p.lists[at].columns = text.clone() }
+            // Every step of typing makes another set, and only the one that's used matters.
+            p.column_sets = Map.new()
+            p.column_sets.insert(text.clone(), columns)
+            p.sorted_by = .None
+            p.unsaved = true
+        }
+    }
+    true
 }
 
 /// How a column's text is put in order, for what would be in the wrong one as it's shown.
@@ -128,6 +162,14 @@ pub fn draw_columns(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         button(mut v, p.look, "usual", "Use the usual ones", small, .Columns(.Usual))
         button(mut v, p.look, "close", "Close", small, .Columns(.Close))
     }
+    if tab_list(p) is .Some(at) { if p.lists[at].id != LIBRARY {
+        let own = !p.own_columns().is_empty()
+        v.row("columns-for", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text("for", "For", muted)
+            button(mut v, p.look, "for-all", "Every playlist", ui.kit.ButtonStyle { kind: if own { .Ghost } else { .Secondary }, size: .Sm }, .Columns(.ForThis(false)))
+            button(mut v, p.look, "for-this", "Only ${p.lists[at].name}", ui.kit.ButtonStyle { kind: if own { .Secondary } else { .Ghost }, size: .Sm }, .Columns(.ForThis(true)))
+        }
+    } }
     draw_presets(p, mut v, .Columns, width, field)
     v.scroll("columns-page", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         for i in 0..q.drafts.len() {

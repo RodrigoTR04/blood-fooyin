@@ -216,6 +216,8 @@ pub struct Player {
     pub search: str = ""
     priv query: fycore.script.Query = fycore.script.Query.all()
     pub columns: Vec<Column>
+    /// Those of playlists with their own, by how they're written.
+    priv column_sets: Map<str, Vec<Column>> = Map.new()
     /// The columns as they were typed, to change them again.
     pub columns_text: str = DEFAULT_COLUMNS
     pub sort_text: str = DEFAULT_SORT
@@ -525,7 +527,22 @@ priv fn row_count(p: Player) -> u64 {
 }
 
 /// The columns of the current tab.
-pub fn Player.shown_columns(p: Player) -> Vec<Column> { if p.tab is .Radio { p.radio.columns.clone() } else { p.columns.clone() } }
+pub fn Player.shown_columns(p: Player) -> Vec<Column> {
+    if p.tab is .Radio { return p.radio.columns.clone() }
+    let own = p.own_columns()
+    if own.is_empty() { return p.columns.clone() }
+    p.column_sets.lookup(own) ?? p.columns.clone()
+}
+
+/// The columns that the playlist in the current tab has for itself, as they're written, or nothing.
+pub fn Player.own_columns(p: Player) -> str { if tab_list(p) is .Some(at) { p.lists[at].columns.clone() } else { "" } }
+
+/// Gets the columns of the current tab ready.
+priv fn read_own_columns(mut p: Player) needs { std.sys.Clock } {
+    let own = p.own_columns()
+    if own.is_empty() || !(p.column_sets.lookup(own) is .None) { return }
+    if move parse_columns(own) is .Ok(some) { p.column_sets.insert(own, some) }
+}
 
 pub fn Player.row_id(p: Player, row: u64) -> u64 {
     if p.tab is .Radio { return p.radio.list.entries[row].id }
@@ -1229,7 +1246,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             .Playlists { playlists, queue } => {
                 for saved in playlists {
                     let id = add_list(mut p, saved.name, saved.tracks)
-                    if p.list_at(id) is .Some(at) { p.lists[at].auto = saved.auto.clone(); p.lists[at].locked = saved.locked; p.lists[at].group = saved.group.clone() }
+                    if p.list_at(id) is .Some(at) { p.lists[at].auto = saved.auto.clone(); p.lists[at].locked = saved.locked; p.lists[at].group = saved.group.clone(); p.lists[at].columns = saved.columns.clone() }
                 }
                 p.stale = true
                 if !p.habits.empty_queue { p.queue.add(queue) }
@@ -1333,7 +1350,7 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
     let playlists: Vec<fylibrary.StoredPlaylist> = []
     for list in p.lists {
         if list.id == LIBRARY { continue }
-        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), locked: list.locked, group: list.group.clone(), paths: [e.track.key() for e in list.entries] })
+        playlists.push(fylibrary.StoredPlaylist { name: list.name.clone(), auto: list.auto.clone(), locked: list.locked, group: list.group.clone(), columns: list.columns.clone(), paths: [e.track.key() for e in list.entries] })
     }
     // What's known about addresses can't be read from them again.
     let remote: Map<str, fycore.Track> = Map.new()
@@ -1457,6 +1474,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.show_example()
             p.tell_texts()
             p.tell_free()
+            read_own_columns(mut p)
             p.measure_selected()
             p.show_details()
             p.try_script()
@@ -1824,10 +1842,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .SetColumns => {
             if fycore.text.trimmed(p.entry).is_empty() {
                 p.open_columns()
-            } else if use_columns(mut p, p.entry.clone()) {
+            } else {
+                let text = p.entry.clone()
+                if !p.take_columns(text, mut jobs) { return }
                 p.entry = ""
                 p.message = "Changed the columns"
-                jobs.push(.Set { name: "Columns", value: p.columns_text.clone() })
             }
         }
         .Presets(m) => p.update_presets(m, mut out, mut jobs)

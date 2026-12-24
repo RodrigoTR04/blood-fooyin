@@ -49,3 +49,21 @@ test "rows can be rated and loved whatever's selected" {
     let columns = provide { std.sys.Clock.Fixed } { parse_columns("R = %Rating_Editor% | L = %love_editor% | T = %title%") }.unwrap_or([])
     assert columns[0].editor() == .Stars && columns[1].editor() == .Heart && columns[2].editor() == .Text
 }
+
+test "a playlist can have columns of its own" {
+    let p = with_list(["one", "two"])
+    let _ = doing(mut p, .Columns(.Open))
+    let _ = doing(mut p, .Columns(.ForThis(true)))
+    let _ = doing(mut p, .Columns(.Remove(0)))
+    let _ = doing(mut p, .Columns(.Name { at: 0, text: "Song" }))
+    assert p.shown_columns()[0].name == "Song" && p.columns_text == DEFAULT_COLUMNS && p.columns.len() == 5 && p.shown_columns().len() == 4
+    assert (if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { playlists, .. } { playlists[0].columns.starts_with("Song 8 = ") } else { false } } else { false })
+    // The library and other playlists keep the usual ones.
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    assert p.shown_columns().len() == 5
+    let _ = doing(mut p, .Show(.List { id: p.lists[1].id }))
+    let _ = doing(mut p, .Columns(.Open))
+    assert p.columns_page.drafts.len() == 4
+    let _ = doing(mut p, .Columns(.ForThis(false)))
+    assert p.shown_columns().len() == 5 && p.columns_page.drafts.len() == 5 && p.lists[1].columns.is_empty()
+}
