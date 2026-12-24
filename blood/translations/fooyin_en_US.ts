@@ -118,6 +118,21 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation>Playlists</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Queue</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Themes</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -271,6 +286,10 @@
         <source>Details</source>
         <translation type="unfinished">Details</translation>
     </message>
+    <message>
+        <source>Reset</source>
+        <translation>Reset</translation>
+    </message>
 </context>
 <context>
     <name>devices</name>
@@ -378,16 +397,8 @@
         <translation type="unfinished">Position</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>Queue</translation>
-    </message>
-    <message>
         <source>New playlist</source>
         <translation>New playlist</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>Playlists</translation>
     </message>
     <message>
         <source>ReplayGain</source>

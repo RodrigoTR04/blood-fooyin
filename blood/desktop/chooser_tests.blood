@@ -1,0 +1,33 @@
+namespace fydesktop
+
+priv fn chose(code: u32, addresses: Vec<str>) -> Reader {
+    let w = Writer {}
+    w.u32(code)
+    w.value(.Dict([("choices", .Texts(["x"])), ("uris", .Texts(addresses.clone())), ("writable", .Bool(true))]))
+    Reader.new(w.bytes)
+}
+
+test "files are chosen in the desktop's window" {
+    let c = Chooser {}
+    assert c.want(Choosing {}).is_empty()
+    let wanted = Choosing { id: 4, choice: .Files, title: "Open", kinds: [("Music", [".flac", ".mp3"]), ("All", [""])] }
+    let asked = c.want(wanted)
+    assert asked.len() == 2 && asked[1].header.member == "OpenFile" && c.want(wanted).is_empty()
+    let r = Reader.new(asked[1].body.bytes)
+    assert r.text() == "" && r.text() == "Open"
+    let _ = r.value("a{sv}")
+    let text = std.text.from_utf8_lossy(asked[1].body.bytes)
+    assert text.contains("fooyin_choose_4") && text.contains("multiple") && text.contains("*.[fF][lL][aA][cC]") && text.contains("*.[mM][pP]3") && !text.contains("directory")
+    let from = Header { kind: SIGNAL, serial: 1, path: "/r/1_2/fooyin_choose_4", interface: REQUEST, member: "Response", signature: "ua{sv}" }
+    // Not an answer to this.
+    assert c.heard(Header { path: "/r/1_2/fooyin_choose_3", ..from.clone() }, mut chose(0, ["file:///x"])) is .None
+    if c.heard(from, mut chose(0, ["file:///m/a%20b.flac", "file:///m/c.mp3"])) is .Some(.Chosen { id, paths }) { assert id == 4 && paths == ["/m/a b.flac", "/m/c.mp3"] } else { assert false }
+    assert c.heard(from, mut chose(0, ["file:///m/a%20b.flac"])) is .None
+
+    let save = c.want(Choosing { id: 5, choice: .Save, title: "Save", name: "List.m3u8" })
+    assert save.len() == 1 && save[0].header.member == "SaveFile" && std.text.from_utf8_lossy(save[0].body.bytes).contains("List.m3u8")
+    if c.heard(Header { path: "/r/fooyin_choose_5", ..from.clone() }, mut chose(1, [])) is .Some(.Chosen { paths, .. }) { assert paths.is_empty() } else { assert false }
+    let folder = c.want(Choosing { id: 6, choice: .Folder, title: "Where" })
+    assert std.text.from_utf8_lossy(folder[0].body.bytes).contains("directory")
+    assert c.answered(Header { kind: ERROR, serial: 1 }) is .Some(.CantChoose { .. })
+}

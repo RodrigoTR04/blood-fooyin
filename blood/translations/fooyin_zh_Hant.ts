@@ -142,6 +142,25 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation>播放清單</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>佇列</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>風格</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>選擇…</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -311,6 +330,10 @@
         <source>Details</source>
         <translation>詳細資訊</translation>
     </message>
+    <message>
+        <source>Reset</source>
+        <translation>重設</translation>
+    </message>
 </context>
 <context>
     <name>devices</name>
@@ -418,20 +441,12 @@
         <translation>位置</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>佇列</translation>
-    </message>
-    <message>
         <source>New playlist</source>
         <translation>新建播放清單</translation>
     </message>
     <message>
         <source>Menu</source>
         <translation>選單</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>播放清單</translation>
     </message>
     <message>
         <source>ReplayGain</source>

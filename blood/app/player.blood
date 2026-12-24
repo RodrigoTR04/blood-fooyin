@@ -121,6 +121,8 @@ pub enum Msg {
     Send(SendMsg)
     Menu(MenuMsg)
     Ask(AskMsg)
+    /// Opens the desktop's window for choosing files.
+    Choose(ChooseFor)
     Places(PlacesMsg)
     Switcher(SwitcherMsg)
     Scripts(ScriptsMsg)
@@ -410,6 +412,9 @@ pub struct Player {
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
     pub ask: Option<Ask> = .None
+    /// What the desktop was asked to have the user choose last, and what that's for.
+    pub choosing: fydesktop.Choosing = fydesktop.Choosing {}
+    pub choosing_for: ChooseFor = .Open
     pub focus_ask: bool = false
     pub rewind: bool = false
     pub resume: bool = false
@@ -1441,7 +1446,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 // What was said when it began is over.
                 if total > 0 && p.message.ends_with("…") { p.message = "" }
             }
-            .Finished { .. } => { p.scanning = false }
+            .Finished { .. } => {
+                p.scanning = false
+                if p.message.ends_with("…") { p.message = "" }
+            }
             .Failed { message } => {
                 p.message = message.clone()
                 p.scanning = false
@@ -1842,6 +1850,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Enlarge => { p.enlarged = !p.enlarged }
         .Send(m) => p.update_send(m, mut out, mut jobs)
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .Choose(what) => p.choose(what)
         .Ask(m) => p.update_ask(m, mut out, mut jobs)
         .Back => close_pages(mut p)
         // The music goes on if there's a way to get the window back.
@@ -2011,7 +2020,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Entry(text) => { p.entry = text.clone() }
         .OpenEntry => {
             let path = fycore.text.trimmed(p.entry)
-            if !path.is_empty() {
+            if path.is_empty() { p.choose(.Open) } else {
                 p.entry = ""
                 p.message = p.look.fill("Opening %1…", ["${path}"])
                 jobs.push(.Open { path })
@@ -2019,6 +2028,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .ExportEntry => {
             let path = fycore.text.trimmed(p.entry)
+            if path.is_empty() && !(p.tab is .Lyrics) { p.choose(.Save) }
             if !path.is_empty() && (p.tab is .Statistics) {
                 p.entry = ""
                 jobs.push(.ExportHistory { path })

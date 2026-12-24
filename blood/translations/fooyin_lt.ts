@@ -72,6 +72,13 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Themes</source>
+        <translation>Temos</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Album artist</source>

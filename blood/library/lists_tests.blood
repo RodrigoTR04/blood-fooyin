@@ -17,6 +17,16 @@ test "opening goes by the rules for playlists" {
         let rules = ListRules { keep_missing: true, whole_folder: true, plays: false, paths: .Relative, titles: false }
         let other = events(db, [.UseLists { rules }, .Open { path: "$music/2.flac", outside: true }, .Open { path: "$music/2.flac" }, .Open { path: "$at/list.m3u8" }])
         assert shown(other) == "music[1.flac 2.flac 10.flac] waits 1, [2.flac] waits 0, list[gone.flac 1.flac] waits 0"
+        // Only some types, and folders without having them in the library, unless there's nothing in that yet.
+        let types = ListRules { only: "flac, mp3", never: ".mp3" }
+        assert types.takes("/a.FLAC") && !types.takes("/a.mp3") && !types.takes("/a.ogg") && read_list_rules(types.text()) == types
+        std.sys.Fs.write("$music/x.mp3", std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?)?
+        std.sys.Fs.make_dir_all("$at/own")?
+        std.sys.Fs.write("$at/own/o.flac", std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let some = events("$at/other.db", [.UseLists { rules: types }, .Open { path: "$at/own", outside: true }, .Open { path: music.clone(), outside: true }, .Open { path: "$music/x.mp3", outside: true }])
+        assert shown(some) == "music[1.flac 2.flac 10.flac] plays 0" && found_tracks(some).len() == 1
+        let adds = events("$at/other.db", [.UseLists { rules: ListRules { adds_folders: true } }, .Open { path: music.clone(), outside: true }])
+        assert shown(adds) == "" && found_tracks(adds).len() == 1 + 4
         // They're still there the next time.
         let tracks: Vec<fycore.Track> = [fycore.Track { path: "$music/1.flac" }]
         std.sys.Fs.make_dir_all("$at/lists")?

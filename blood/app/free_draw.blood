@@ -492,6 +492,7 @@ priv fn draw_arranging(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, 
             for c in n.config { if c.0 == "BackgroundImageMode" { b = std.num.min(fycore.leading_number(c.1), 2) } }
             button(mut v, p.look, "behind", ["Behind: nothing", "Behind: artwork", "Behind: a picture"][b], ui.kit.ButtonStyle { kind: if b > 0 { .Primary } else { .Secondary }, size: .Sm }, .Free(.Behind((b + 1) % 3)))
             if b == 2 { v.field("behind-path", p.look.say("Its path"), n.text_of("BackgroundCustomImage"), field) { move text => Msg.Free(.BehindPath(text)) } }
+            if b == 2 { choose_button(p, mut v, .Behind) }
         }
         if n.widget == "LibraryFilter" {
             let size = tile_of(n).to_u64()
@@ -583,9 +584,8 @@ pub fn draw_layouts(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         }
         v.row("file", line) { mut v =>
             v.field("layout-path", p.look.say("Path of a layout file, which ends in .fyl"), p.free.path, field) { move text => Msg.Free(.File(text)) }
-            let none = fycore.text.trimmed(p.free.path).is_empty()
-            button(mut v, p.look, "open", p.look.say("Open"), ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Free(.OpenFile))
-            button(mut v, p.look, "save", p.look.say("Save the one in use"), ui.kit.ButtonStyle { size: .Sm, disabled: none || on.is_empty() }, .Free(.SaveFile))
+            button(mut v, p.look, "open", p.look.say("Open"), ui.kit.ButtonStyle { size: .Sm }, .Free(.OpenFile))
+            button(mut v, p.look, "save", p.look.say("Save the one in use"), ui.kit.ButtonStyle { size: .Sm, disabled: on.is_empty() }, .Free(.SaveFile))
         }
     }
 }

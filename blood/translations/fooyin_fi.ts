@@ -61,6 +61,13 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Queue</source>
+        <translation>Jono</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Album artist</source>
@@ -143,10 +150,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Queue</source>
-        <translation>Jono</translation>
-    </message>
     <message>
         <source>Library</source>
         <translation>Kirjasto</translation>

@@ -1,0 +1,155 @@
+/// Choosing files and folders in the desktop's own window for that, wherever a path can be typed.
+namespace fooyin
+
+/// What a path is for.
+@derive(Copy, Eq)
+pub enum ChooseFor {
+    /// Music, playlists and listening histories to open.
+    Open
+    OpenFolder
+    /// Where to save the list that's shown, one of the playlists, or the listening history.
+    Save
+    SaveList(u64)
+    AddFolder
+    LeaveOut
+    Look
+    Convert
+    Organise
+    Mirror
+    Scenes
+    Cover
+    Behind
+    Theme
+    SaveTheme
+    Layout
+    SaveLayout
+    Settings
+    SaveSettings
+    Messages
+    TextFile
+}
+
+/// Asks for a path. Only the last question's answer counts.
+pub fn Player.choose(mut p: Player, what: ChooseFor) {
+    let music: Vec<str> = fylibrary.music_endings()
+    let lists: Vec<str> = [".m3u8", ".m3u", ".pls"]
+    let pictures: Vec<str> = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"]
+    let every: Vec<str> = [""]
+    let history = p.tab is .Statistics
+    let c = fydesktop.Choosing { id: p.choosing.id + 1 }
+    match what {
+        .Open => {
+            c.choice = .Files
+            c.title = p.look.say("Open music, playlists or a listening history")
+            let all: Vec<str> = [".cue", ".zip", ".json", ".rar", ".7z"]
+            for e in music { all.push(e.clone()) }
+            for e in lists { all.push(e.clone()) }
+            c.kinds = [(p.look.say("Everything that can be opened"), all), (p.look.say("Music"), music), (p.look.say("Playlists"), lists), (p.look.say("All files"), every)]
+        }
+        .OpenFolder | .AddFolder => { c.choice = .Folder; c.title = p.look.say("Add a folder to the library") }
+        .Save | .SaveList(_) => {
+            c.choice = .Save
+            let at = if what is .SaveList(id) { p.list_at(id) } else { tab_list(p) }
+            let name = if at is .Some(n) { p.lists[n].name.clone() } else if p.tab is .Queue { p.look.say("Queue") } else { p.look.say("Stations") }
+            c.title = if history && what == .Save { p.look.say("Save the listening history") } else { p.look.fill("Save %1", ["$name"]) }
+            c.name = if history && what == .Save { "fooyin-history.json" } else { "${name.replace("/", "-")}.m3u8" }
+        }
+        .LeaveOut => { c.choice = .Folder; c.title = p.look.say("Leave a folder out of the library") }
+        .Look => { c.choice = .Folder; c.title = p.look.say("Look around in a folder") }
+        .Convert => { c.choice = .Folder; c.title = p.look.say("Where converted files go") }
+        .Organise => { c.choice = .Folder; c.title = p.look.say("Where files go") }
+        .Mirror => { c.choice = .Folder; c.title = p.look.say("Where playlists are kept") }
+        .Scenes => { c.choice = .Folder; c.title = p.look.say("The folder with projectM's presets") }
+        .Cover | .Behind => { c.title = p.look.say("Choose a picture"); c.kinds = [(p.look.say("Pictures"), pictures), (p.look.say("All files"), every)] }
+        .Theme => { c.title = p.look.say("Open a theme"); c.kinds = [(p.look.say("Themes"), [".fyt"])] }
+        .SaveTheme => { c.choice = .Save; c.title = p.look.say("Save the theme"); c.name = "theme.fyt" }
+        .Layout => { c.title = p.look.say("Open a layout"); c.kinds = [(p.look.say("Layouts"), [".fyl"])] }
+        .SaveLayout => { c.choice = .Save; c.title = p.look.say("Save the layout"); c.name = "layout.fyl" }
+        .Settings => { c.title = p.look.say("Open settings") }
+        .SaveSettings => { c.choice = .Save; c.title = p.look.say("Save the settings"); c.name = "fooyin-settings" }
+        .Messages => { c.choice = .Save; c.title = p.look.say("Save the messages"); c.name = "fooyin-messages.txt" }
+        .TextFile => { c.choice = .Save; c.title = p.look.say("A file for what's playing"); c.name = "playing.txt" }
+    }
+    p.choosing = c
+    p.choosing_for = what
+}
+
+/// Takes in what was chosen, as if it had been typed.
+pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if id != p.choosing.id || paths.is_empty() { return }
+    let path = paths[0].clone()
+    let msg: Msg = match p.choosing_for {
+        .Open => {
+            for i in 0..paths.len() { jobs.push(.Open { path: paths[i].clone() }) }
+            p.message = if paths.len() == 1 { p.look.fill("Opening %1…", ["$path"]) } else { p.look.fill("Opening %1 files…", ["${paths.len()}"]) }
+            return
+        }
+        .OpenFolder => {
+            p.message = p.look.fill("Looking through %1…", ["$path"])
+            jobs.push(.Open { path })
+            return
+        }
+        .AddFolder => {
+            p.update(.Folders(.TypeFolder(path)), mut out, mut jobs)
+            .Folders(.Add)
+        }
+        .Save => {
+            p.entry = path
+            .ExportEntry
+        }
+        .SaveList(list) => {
+            p.ask = .Some(Ask { what: .Export(list), text: path })
+            .Ask(.Done)
+        }
+        .LeaveOut => .Folders(.TypeLeaveOut(path))
+        .Look => .Places(.Go(path))
+        .Convert => .Convert(.Folder(path))
+        .Organise => .Organise(.Folder(path))
+        .Mirror => .Mirror(.Folder(path))
+        .Scenes => .Scenes(.Folder(path))
+        .Cover => .CoverPath(path)
+        .Behind => .Free(.BehindPath(path))
+        .Theme => {
+            p.update(.Look(.File(path)), mut out, mut jobs)
+            .Look(.OpenFile)
+        }
+        .SaveTheme => {
+            p.update(.Look(.File(path)), mut out, mut jobs)
+            .Look(.SaveFile)
+        }
+        .Layout => {
+            p.update(.Free(.File(path)), mut out, mut jobs)
+            .Free(.OpenFile)
+        }
+        .SaveLayout => {
+            p.update(.Free(.File(path)), mut out, mut jobs)
+            .Free(.SaveFile)
+        }
+        .Settings => {
+            p.update(.SettingsFile(.Path(path)), mut out, mut jobs)
+            .SettingsFile(.Open)
+        }
+        .SaveSettings => {
+            p.update(.SettingsFile(.Path(path)), mut out, mut jobs)
+            .SettingsFile(.Save)
+        }
+        .Messages => .Messages(.Path(path))
+        .TextFile => .Texts(.Path(path))
+    }
+    p.update(msg, mut out, mut jobs)
+    // These were only for this once, so the next press asks again.
+    match p.choosing_for {
+        .Theme | .SaveTheme => { p.theme_path = "" }
+        .Layout | .SaveLayout => { p.free.path = "" }
+        .Settings | .SaveSettings => { p.settings_path = "" }
+        _ => {}
+    }
+}
+
+/// Says what to do where the desktop has no such window.
+pub fn Player.cannot_choose(mut p: Player, id: u64) {
+    if id == p.choosing.id { p.message = p.look.say("Your desktop has no window for choosing files. Type the path instead, or use Look around") }
+}
+
+/// A small button next to a field for a path.
+pub fn choose_button(p: Player, mut v: ui.View<Msg>, what: ChooseFor) { button(mut v, p.look, "choose", p.look.say("Choose…"), ui.kit.ButtonStyle { size: .Sm }, .Choose(what)) }

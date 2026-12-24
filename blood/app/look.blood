@@ -254,7 +254,10 @@ pub fn Player.update_look(mut p: Player, msg: LookMsg) {
         .File(text) => { p.theme_path = text.clone() }
         .OpenFile | .SaveFile => {
             let path = fycore.text.trimmed(p.theme_path)
-            if path.is_empty() { return }
+            if path.is_empty() {
+                p.choose(if msg is .OpenFile { .Theme } else { .SaveTheme })
+                return
+            }
             let asked = if msg is .OpenFile { ThemeWish.Open(path) } else { ThemeWish.Save(if std.text.lower(path).ends_with(".fyt") { path } else { "$path.fyt" }) }
             p.theme_wish = .Some(asked)
         }

@@ -102,6 +102,17 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation type="unfinished">Llistes de reproducció</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Temes</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -277,10 +288,6 @@
     <message>
         <source>New playlist</source>
         <translation>Nova llista de reproducció</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation type="unfinished">Llistes de reproducció</translation>
     </message>
     <message>
         <source>ReplayGain</source>

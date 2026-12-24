@@ -86,6 +86,13 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation type="unfinished">Playlistes</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -176,10 +183,6 @@
     <message>
         <source>Position</source>
         <translation>Position</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation type="unfinished">Playlistes</translation>
     </message>
     <message>
         <source>Library</source>

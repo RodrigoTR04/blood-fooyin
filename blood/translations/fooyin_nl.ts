@@ -94,6 +94,13 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation type="unfinished">Afspeellijsten</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -207,10 +214,6 @@
     <message>
         <source>Position</source>
         <translation>Locatie</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation type="unfinished">Afspeellijsten</translation>
     </message>
     <message>
         <source>Library</source>

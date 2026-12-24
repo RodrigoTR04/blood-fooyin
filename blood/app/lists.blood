@@ -93,6 +93,7 @@ priv fn list_choices(p: Player) -> Vec<Choice> {
         Choice { key: "missing", title: "Keep entries whose files aren't there", about: "Such as those on a drive that isn't connected, when a playlist file is opened.", on: r.keep_missing, msg: with_rules(fylibrary.ListRules { keep_missing: !r.keep_missing, ..r.clone() }) }
         Choice { key: "plays", title: "Play what's opened from another program", about: "Such as a file manager. Otherwise it's only put in a playlist.", on: r.plays, msg: with_rules(fylibrary.ListRules { plays: !r.plays, ..r.clone() }) }
         Choice { key: "whole-folder", title: "Open the rest of its folder too", about: "When a music file is opened from another program.", on: r.whole_folder, msg: with_rules(fylibrary.ListRules { whole_folder: !r.whole_folder, ..r.clone() }) }
+        Choice { key: "adds-folders", title: "Folders from another program go in the library", about: "Otherwise their music goes in a playlist, except for the first one.", on: r.adds_folders, msg: with_rules(fylibrary.ListRules { adds_folders: !r.adds_folders, ..r.clone() }) }
         Choice { key: "titles", title: "Write titles and lengths in playlist files", about: "Not only where each track is.", on: r.titles, msg: with_rules(fylibrary.ListRules { titles: !r.titles, ..r.clone() }) }
     ]
 }
@@ -124,6 +125,10 @@ pub fn draw_lists_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
                 v.field("into", p.look.say("Name of the playlist"), r.into, field) { move text => Msg.Lists(.Rules(fylibrary.ListRules { into: text, ..r.clone() })) }
                 v.field("order", p.look.say("Script to order it by, such as %path%"), r.order, field) { move text => Msg.Lists(.Rules(fylibrary.ListRules { order: text, ..r.clone() })) }
             }
+        }
+        v.row("opens-types", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.field("only", p.look.say("Only these types, such as mp3; flac"), r.only, field) { move text => Msg.Lists(.Rules(fylibrary.ListRules { only: text, ..r.clone() })) }
+            v.field("never", p.look.say("Not these types"), r.never, field) { move text => Msg.Lists(.Rules(fylibrary.ListRules { never: text, ..r.clone() })) }
         }
         draw_mirror(p, mut v, width, field)
     }

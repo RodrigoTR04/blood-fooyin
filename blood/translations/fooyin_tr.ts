@@ -80,6 +80,13 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Themes</source>
+        <translation type="unfinished">Temalar</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Album artist</source>

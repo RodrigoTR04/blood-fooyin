@@ -74,7 +74,10 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
         .TypeTypes(text) => { p.page.types = text.clone() }
         .Add => {
             let path = fycore.text.trimmed(p.page.new_folder)
-            if path.is_empty() { return }
+            if path.is_empty() {
+                p.choose(.AddFolder)
+                return
+            }
             p.page.new_folder = ""
             p.message = p.look.fill("Looking through %1…", ["${path}"])
             jobs.push(.Open { path })
@@ -235,6 +238,7 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         }
         v.row("leave-out", line) { mut v =>
             v.field("leave-path", p.look.say("Path of a file or folder to leave out"), p.page.leave_out, field) { move text => Msg.Folders(.TypeLeaveOut(text)) }
+            choose_button(p, mut v, .LeaveOut)
             button(mut v, p.look, "leave", p.look.say("Leave out"), small, .Folders(.LeaveOut))
             let count = p.selected.len()
             let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }

@@ -82,6 +82,8 @@ pub enum Job {
     Handle { hashes: Vec<str>, skip: Option<fycore.Skip>, alone: Option<bool> }
     /// Has them seem never to have been played.
     ForgetPlays { hashes: Vec<str> }
+    /// Has everything in the library seem never to have been played, rated or loved, as far as it's wanted.
+    ResetAll { plays: bool, ratings: bool, loves: bool }
     /// Has other tracks share their statistics, or only finds out what that would do.
     Regroup { rules: fycore.regroup.Rules, does: bool }
     /// Another place knows of this many plays of a track. More that are known here stay.
@@ -208,6 +210,9 @@ priv const EXTENSIONS: [str; 32] = [
     ".mp3", ".mp4", ".mpc", ".oga", ".ogg", ".opus", ".tak", ".tta", ".wav", ".webm", ".wma", ".wv",
     ".bin", ".snd", ".sph", ".voc", ".w64", ".wavex", ".wve",
 ]
+
+/// What music files can end in.
+pub fn music_endings() -> Vec<str> { [e.clone() for e in EXTENSIONS] }
 
 /// Whether the player can decode files named like `name`.
 pub fn is_music(name: str) -> bool {
@@ -973,6 +978,13 @@ priv fn do_job(
         .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
         .Handle { hashes, skip, alone } => handle_tracks(mut store, mut x, hashes, skip, alone)?
         .ForgetPlays { hashes } => forget_plays(mut store, mut x, hashes)?
+        .ResetAll { plays, ratings, loves } => {
+            let count = reset_all(mut store, mut x, plays, ratings, loves)?
+            let all = store.tracks()?
+            for t in mut all { describe(x, mut t) }
+            let _ = found.send(.Tracks { tracks: all })
+            let _ = found.send(.Note { message: "Reset ${count_of(count, "track", "tracks")}" })
+        }
         .Regroup { rules, does } => regroup(mut store, mut x, rules, does, found)?
         .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
         .Report { days, year } => {
@@ -1253,6 +1265,16 @@ priv fn open(
         return
     }
     let is_dir = stat_file(path)?.kind is .Dir
+    // The first folder of all makes the library, wherever it's from.
+    if is_dir && outside && !x.list_rules.adds_folders && !store.folders()?.is_empty() {
+        let tracks = [t.clone() for t in gather(x, [path.clone()]) if x.list_rules.takes(t.path)]
+        let _ = found.send(if tracks.is_empty() { Found.Note { message: "There's nothing in $path that can be played" } } else { Found.Opened { name: fycore.archive.last_name(tidy(path)), tracks, plays, outside, more } })
+        return
+    }
+    if !is_dir && outside && is_music(path) && !x.list_rules.takes(path) {
+        let _ = found.send(.Note { message: "${fycore.archive.last_name(path)} is of a type that isn't opened from other programs, by your settings" })
+        return
+    }
     if !is_dir && is_playlist(path) { return read_playlist(x, path, plays, found)? }
     if !is_dir && is_sheet(path) {
         let tracks = read_sheet(x, path, 0)
@@ -1283,7 +1305,7 @@ priv fn open(
     }
     if !is_dir && is_music(path) {
         if outside && x.list_rules.whole_folder {
-            let tracks = tracks_beside(x, path)
+            let tracks = [t.clone() for t in tracks_beside(x, path) if x.list_rules.takes(t.path)]
             let at: Option<u64> = .None
             for i in 0..tracks.len() { if at is .None && tracks[i].path == path { at = .Some(i) } }
             if at is .Some(first) {

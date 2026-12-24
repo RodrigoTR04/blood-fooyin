@@ -7,13 +7,18 @@ pub enum DetailsMsg {
     Skip(fycore.Skip)
     Alone
     /// Takes two presses.
-    ForgetPlays
+    /// Which of the plays, ratings and loves are to be reset, and doing it for the selected tracks or everything.
+    PickReset(u64)
+    Reset { all: bool }
 }
 
 pub struct DetailsPage {
     pub open: bool = false
     pub sections: Vec<fycore.Section> = []
-    priv forgetting: bool = false
+    /// Whether it was pressed once, for the selected tracks or for everything.
+    priv forgetting: Option<bool> = .None
+    /// Whether plays, ratings and loves are reset.
+    priv resets: Vec<bool> = [true, false, false]
     /// How many tracks it's about, and what they have in common.
     pub count: u64 = 0
     priv skip: Option<fycore.Skip> = .None
@@ -31,7 +36,7 @@ priv fn Player.details_key(p: Player) -> str {
     "${p.selected.len()} $one ${p.stats_turn}"
 }
 
-pub fn Player.update_details(mut p: Player, msg: DetailsMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) {
+pub fn Player.update_details(mut p: Player, msg: DetailsMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let forgetting = std.mem.take(mut p.details.forgetting)
     match msg {
         .Open => {
@@ -54,11 +59,22 @@ pub fn Player.update_details(mut p: Player, msg: DetailsMsg, mut out: Vec<fyaudi
             jobs.push(.Handle { hashes: hashes_of(tracks), skip: .None, alone: .Some(on) })
             p.change_stats(tracks, { mut s => s.alone = on })
         }
-        .ForgetPlays => {
-            if !forgetting {
-                p.details.forgetting = true
+        .PickReset(n) => { if n < 3 { p.details.resets[n] = !p.details.resets[n] } }
+        .Reset { all } => {
+            let r = p.details.resets.clone()
+            if !r.contains(true) { return }
+            if forgetting != .Some(all) {
+                p.details.forgetting = .Some(all)
                 return
             }
+            if all {
+                p.message = p.look.say("Resetting…")
+                jobs.push(.ResetAll { plays: r[0], ratings: r[1], loves: r[2] })
+                return
+            }
+            if r[1] { mark(mut p, .Some(0), .None, mut jobs) }
+            if r[2] { mark(mut p, .None, .Some(false), mut jobs) }
+            if !r[0] { return }
             let tracks = p.rated_tracks()
             jobs.push(.ForgetPlays { hashes: hashes_of(tracks) })
             p.change_stats(tracks, { mut s =>
@@ -147,9 +163,17 @@ pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
         for i in 0..3 { button(mut v, p.look, "skip-$i", ["Yes", "Not when shuffling", "No"][i], ui.kit.ButtonStyle { kind: if now == .Some(SKIPS[i]) { .Secondary } else { .Ghost }, size: .Sm }, .Details(.Skip(SKIPS[i]))) }
         let alone = p.details.alone
         button(mut v, p.look, "alone", if alone { p.look.say("Overlaps others: no") } else { p.look.say("Overlaps others: yes") }, ui.kit.ButtonStyle { kind: if alone { .Primary } else { .Secondary }, size: .Sm }, .Details(.Alone))
-        v.space()
-        button(mut v, p.look, "forget", if p.details.forgetting { p.look.say("Really forget them?") } else { p.look.say("Forget the plays") }, ui.kit.ButtonStyle { kind: if p.details.forgetting { .Danger } else { .Secondary }, size: .Sm }, .Details(.ForgetPlays))
     } }
+    v.row("resetting", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let r = p.details.resets
+        let names = [p.look.say("Plays and dates"), p.look.say("Ratings"), p.look.say("Loves")]
+        v.text("reset-label", p.look.say("Reset"), muted)
+        for i in 0..3 { button(mut v, p.look, "reset-$i", names[i], ui.kit.ButtonStyle { kind: if r[i] { .Primary } else { .Secondary }, size: .Sm }, .Details(.PickReset(i))) }
+        for all in [false, true] {
+            let sure = p.details.forgetting == .Some(all)
+            button(mut v, p.look, if all { "reset-all" } else { "reset-these" }, if sure { p.look.say("Really reset them?") } else if all { p.look.say("Of the whole library") } else { p.look.say("Of these tracks") }, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Ghost }, size: .Sm, disabled: !r.contains(true) || (!all && p.details.count == 0) }, .Details(.Reset { all }))
+        }
+    }
     draw_sections(p, mut v, width)
 }
 

@@ -549,9 +549,13 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             if n >= ready { let _ = (try p.free.kept.remove(n - ready)).ok() }
         }
         .File(text) => { p.free.path = text.clone() }
-        .OpenFile => p.free.wish = .Some(.Open(fycore.text.trimmed(p.free.path)))
+        .OpenFile => { if fycore.text.trimmed(p.free.path).is_empty() { p.choose(.Layout) } else { p.free.wish = .Some(.Open(fycore.text.trimmed(p.free.path))) } }
         .SaveFile => {
             let path = fycore.text.trimmed(p.free.path)
+            if path.is_empty() {
+                p.choose(.SaveLayout)
+                return
+            }
             p.free.wish = .Some(.Save(if std.text.lower(path).ends_with(".fyl") { path } else { "$path.fyl" }))
         }
         .Menu => { p.free.menu = !p.free.menu }

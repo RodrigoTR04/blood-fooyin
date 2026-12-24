@@ -58,6 +58,13 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Queue</source>
+        <translation>Antrian</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Album artist</source>
@@ -106,10 +113,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Queue</source>
-        <translation>Antrian</translation>
-    </message>
     <message>
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>

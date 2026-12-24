@@ -94,6 +94,17 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Queue</source>
+        <translation>Cola</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Temas</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -246,10 +257,6 @@
     <message>
         <source>Position</source>
         <translation>Posición</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Cola</translation>
     </message>
     <message>
         <source>New playlist</source>

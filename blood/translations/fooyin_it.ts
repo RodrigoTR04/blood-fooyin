@@ -92,6 +92,17 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Queue</source>
+        <translation>Coda</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Scegli…</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -229,6 +240,10 @@
         <source>Details</source>
         <translation>Dettagli</translation>
     </message>
+    <message>
+        <source>Reset</source>
+        <translation>Reimposta</translation>
+    </message>
 </context>
 <context>
     <name>devices</name>
@@ -287,10 +302,6 @@
     <message>
         <source>Position</source>
         <translation>Posizione</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Coda</translation>
     </message>
     <message>
         <source>Text</source>

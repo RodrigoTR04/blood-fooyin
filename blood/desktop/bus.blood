@@ -137,6 +137,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
     let screen = Awake { only_screen: true }
     let notes = Notes {}
     let global = Global {}
+    let chooser = Chooser {}
     let listening = false
     while !states.is_closed() {
         let alive = Dbus.exchange(l.connection, WAIT) != 0
@@ -159,6 +160,10 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             awake.wanted = next.stay_awake && (next.always_awake || next.status == "Playing")
             awake.screen = next.screen_on
             if global.want(next.anywhere, next.choose_keys != now.choose_keys) is .Some(e) { let _ = l.send(Header { flags: 1, ..e.header }, e.body) }
+            for e in chooser.want(next.choosing) {
+                let serial = l.send(e.header, e.body)
+                if e.header.interface == FILE_CHOOSER { chooser.asked = serial }
+            }
             let changed = changes(now, art, next, next_art)
             let turned = now.full_screen != next.full_screen
             now = next
@@ -207,10 +212,14 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             if h.kind == REPLY || h.kind == ERROR {
                 if h.reply_to == awake.asked { awake.answered(h, mut r) } else if screen.asked != 0 && h.reply_to == screen.asked { screen.answered(h, mut r) } else if global.asked != 0 && h.reply_to == global.asked {
                     if global.answered(h, mut r) is .Some(a) { let _ = asks.send(a) }
-                } else { notes.answered(h, mut r) }
+                } else if chooser.asked != 0 && h.reply_to == chooser.asked { if chooser.answered(h) is .Some(a) { let _ = asks.send(a) } } else { notes.answered(h, mut r) }
                 continue
             }
             if h.kind == SIGNAL {
+                if h.interface == REQUEST { if chooser.heard(h, mut r) is .Some(a) {
+                    let _ = asks.send(a)
+                    continue
+                } }
                 if h.interface == NOTES || h.interface == PORTAL_NOTES { if notes.heard(h, mut r) is .Some(a) { let _ = asks.send(a) } } else {
                     let wanted: Vec<Ask> = []
                     if global.heard(h, mut r, fycore.date.now_ms(), mut wanted) is .Some(e) { global.asked = l.send(e.header, e.body) }

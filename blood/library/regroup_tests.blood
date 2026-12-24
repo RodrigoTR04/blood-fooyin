@@ -28,6 +28,10 @@ test "tracks can share their statistics by a script" {
         let mp3 = by_title.lookup("MP3 Test") ?? fycore.Track { path: "" }
         let now = fycore.date.now_ms()
         let _ = events(db, [.Played { listen: fycore.history.Listen.of(flac, now) }, .Played { listen: fycore.history.Listen.of(flac, now) }, .Played { listen: fycore.history.Listen.of(mp3, now) }, .Rate { hashes: [mp3.hash()], rating: 0.8 }, .Love { hashes: [flac.hash()], loved: true }])
+        let reset = "$at/reset.db"
+        std.sys.Fs.write(reset, std.sys.Fs.read(db)?)?
+        assert stats_of(events(reset, [.ResetAll { plays: true, ratings: false, loves: true }])) == "0 0, 0 8, 0 0"
+        assert stats_of(events(reset, [.ResetAll { plays: false, ratings: true, loves: false }])) == "0 0, 0 0, 0 0"
         assert stats_of(events(db, [])) == "2 0 loved, 1 8, 0 0"
 
         // All of the same artist together. Looking changes nothing.

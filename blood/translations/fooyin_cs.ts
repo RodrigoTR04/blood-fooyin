@@ -142,6 +142,25 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation>Seznamy skladeb</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Fronta</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Motivy</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Vybrat…</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -311,6 +330,10 @@
         <source>Details</source>
         <translation>Podrobnosti</translation>
     </message>
+    <message>
+        <source>Reset</source>
+        <translation>Obnovit</translation>
+    </message>
 </context>
 <context>
     <name>devices</name>
@@ -418,20 +441,12 @@
         <translation>Pozice</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>Fronta</translation>
-    </message>
-    <message>
         <source>New playlist</source>
         <translation>Nový seznam skladeb</translation>
     </message>
     <message>
         <source>Menu</source>
         <translation>Nabídka</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>Seznamy skladeb</translation>
     </message>
     <message>
         <source>ReplayGain</source>

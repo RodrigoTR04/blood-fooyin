@@ -31,6 +31,7 @@ pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
         note: p.telling.note.clone()
         anywhere: p.keys.for_desktop()
         choose_keys: p.keys.choose_keys
+        choosing: p.choosing.clone()
     }
     let about = ""
     if p.playing is .Some(play) {
@@ -40,7 +41,7 @@ pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
         about = "${play.serial} ${s.length_ms} ${t.key()} ${t.title} ${t.modified.ms} ${t.stats.play_count} ${t.stats.rating}"
     }
     // The whole track is only copied when something has changed.
-    let key = "${s.status} ${s.loop_status} ${s.full_screen} ${s.shuffle} ${s.volume} ${s.speed} ${s.can_next} ${s.can_previous} ${s.can_play} ${s.stay_awake}${s.always_awake} ${s.screen_on} ${s.notify} ${p.telling.text()} ${p.keys.anywhere_text()} ${p.keys.choose_keys} $about"
+    let key = "${s.status} ${s.loop_status} ${s.full_screen} ${s.shuffle} ${s.volume} ${s.speed} ${s.can_next} ${s.can_previous} ${s.can_play} ${s.stay_awake}${s.always_awake} ${s.screen_on} ${s.notify} ${p.telling.text()} ${p.keys.anywhere_text()} ${p.keys.choose_keys} ${p.choosing.id} $about"
     if key == p.told { return .None }
     p.told = key
     if p.playing is .Some(play) {
@@ -117,6 +118,8 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
             p.keys.anywhere_problem = ""
             for k in keys { let _ = p.keys.desktop_keys.insert(k.0.clone(), k.1.clone()) }
         }
+        .Chosen { id, paths } => p.chosen(id, paths, mut out, mut jobs)
+        .CantChoose { id } => p.cannot_choose(id)
         .AnywhereFailed { why } => {
             p.keys.desktop_keys = Map.new()
             p.keys.anywhere_problem = why.clone()

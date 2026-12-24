@@ -1,0 +1,99 @@
+/// The desktop's own window for choosing files and folders.
+namespace fydesktop
+
+const FILE_CHOOSER: str = "org.freedesktop.portal.FileChooser"
+
+@derive(Copy, Eq)
+pub enum Choice { File, Files, Folder, Save }
+
+/// What's to be chosen. Each has another number, from 1 on.
+pub struct Choosing {
+    pub id: u64 = 0
+    pub choice: Choice = .File
+    pub title: str = ""
+    /// What a file that's saved is called at first.
+    pub name: str = ""
+    /// Which files to show, by a name for them and what they end in, such as `.jpg`. All are, if there are none.
+    pub kinds: Vec<(str, Vec<str>)> = []
+}
+
+struct Chooser {
+    /// The question that's open, or 0, and the number of the last one.
+    open: u64 = 0
+    last: u64 = 0
+    /// The number of the message whose first answer isn't there yet.
+    asked: u32 = 0
+    listens: bool = false
+}
+
+priv fn token_of(id: u64) -> str { "fooyin_choose_$id" }
+
+/// Upper and lower case letters are the same for endings, which the desktop has to be told letter by letter.
+priv fn any_case(ending: str) -> str {
+    let out = "*"
+    for c in ending.chars() {
+        let low = std.text.lower(std.text.from_scalar(c))
+        let high = std.text.upper(low)
+        if low == high { out.push(low) } else { out.push("[$low$high]") }
+    }
+    out
+}
+
+/// What to ask the desktop, if there's something new to choose.
+fn Chooser.want(mut c: Chooser, w: Choosing) -> Vec<Errand> {
+    if w.id == 0 || w.id == c.last { return [] }
+    c.last = w.id
+    c.open = w.id
+    let out: Vec<Errand> = []
+    if !c.listens {
+        c.listens = true
+        let rule = Writer {}
+        rule.text("type='signal',sender='$PORTAL',interface='$REQUEST',member='Response'")
+        out.push(call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "AddMatch", "s", rule))
+    }
+    let options: Vec<(str, Value)> = [("handle_token", .Text(token_of(w.id))), ("modal", .Bool(true))]
+    if w.choice == .Files { options.push(("multiple", .Bool(true))) }
+    if w.choice == .Folder { options.push(("directory", .Bool(true))) }
+    if w.choice == .Save && !w.name.is_empty() { options.push(("current_name", .Text(w.name.clone()))) }
+    if !w.kinds.is_empty() { options.push(("filters", .Kinds([(k.0.clone(), [any_case(e) for e in k.1]) for k in w.kinds]))) }
+    let body = Writer {}
+    // There's no telling the desktop which window it's for.
+    body.text("")
+    body.text(w.title)
+    body.value(.Dict(options))
+    out.push(call(PORTAL, PORTAL_PATH, FILE_CHOOSER, if w.choice == .Save { "SaveFile" } else { "OpenFile" }, "ssa{sv}", body))
+    out
+}
+
+/// Takes in the first answer, which only matters if it's that there is no such window.
+fn Chooser.answered(mut c: Chooser, h: Header) -> Option<Ask> {
+    c.asked = 0
+    if h.kind != ERROR || c.open == 0 { return .None }
+    let id = c.open
+    c.open = 0
+    .Some(.CantChoose { id })
+}
+
+/// Takes in what was chosen, which is nothing if that was cancelled.
+fn Chooser.heard(mut c: Chooser, h: Header, mut r: Reader) -> Option<Ask> {
+    if c.open == 0 || h.interface != REQUEST || h.member != "Response" || h.signature != "ua{sv}" || !h.path.ends_with("/${token_of(c.open)}") { return .None }
+    let id = c.open
+    c.open = 0
+    let code = r.u32()
+    if code == 2 { return .Some(.CantChoose { id }) }
+    let paths: Vec<str> = []
+    let size = r.u32().to_u64()
+    r.pad(8)
+    let end = r.at + size
+    while r.at < end && !r.broken {
+        r.pad(8)
+        let name = r.text()
+        let kind = r.signature()
+        if name == "uris" && kind == "as" {
+            let long = r.u32().to_u64()
+            let stop = r.at + long
+            while r.at < stop && !r.broken { let path = path_of(r.text()); if !path.is_empty() { paths.push(path) } }
+        } else { r.skip(kind) }
+    }
+    .Some(.Chosen { id, paths: if code == 0 { paths } else { [] } })
+}

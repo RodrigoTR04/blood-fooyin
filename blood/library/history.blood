@@ -400,6 +400,37 @@ priv fn forget_plays(mut store: Store, mut x: Index, hashes: Vec<str>) needs { s
     store.commit()?
 }
 
+/// Has nothing in the library have been played, rated or loved. The history itself stays. Gives how many had any of it.
+priv fn reset_all(mut store: Store, mut x: Index, plays: bool, ratings: bool, loves: bool) -> u64 needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let seen: Set<str> = Set.new()
+    let count: u64 = 0
+    let tracks = store.tracks()?
+    store.begin()?
+    for t in mut tracks {
+        describe(x, mut t)
+        let key = stats_key(x, t)
+        let has = (plays && (t.stats.play_count > 0 || t.stats.last_played.ms > 0)) || (ratings && t.stats.rating > 0.0) || (loves && t.stats.loved)
+        if !has || !seen.insert(key.clone()) { continue }
+        let k = x.stats.lookup(key) ?? Kept {}
+        if plays {
+            k.play_count = 0
+            k.first_played = 0
+            k.last_played = 0
+        }
+        if ratings {
+            // Without this, its tags would still say what they say.
+            k.rating = 0.0
+            k.rated = true
+        }
+        if loves { k.loved = false }
+        store.save_stats(key, k)?
+        x.stats.insert(key, k)
+        count += 1
+    }
+    store.commit()?
+    count
+}
+
 /// Remembers how some tracks are played.
 priv fn handle_tracks(mut store: Store, mut x: Index, hashes: Vec<str>, skip: Option<fycore.Skip>, alone: Option<bool>) needs { std.sys.Fs } fails { bsqlite.Error } {
     store.begin()?

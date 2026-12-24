@@ -142,6 +142,25 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation>Spellistor</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Kö</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Teman</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Välj…</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -307,6 +326,10 @@
         <source>Details</source>
         <translation>Detaljer</translation>
     </message>
+    <message>
+        <source>Reset</source>
+        <translation>Återställ</translation>
+    </message>
 </context>
 <context>
     <name>devices</name>
@@ -414,20 +437,12 @@
         <translation>Position</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>Kö</translation>
-    </message>
-    <message>
         <source>New playlist</source>
         <translation>Ny spellista</translation>
     </message>
     <message>
         <source>Menu</source>
         <translation>Meny</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>Spellistor</translation>
     </message>
     <message>
         <source>ReplayGain</source>

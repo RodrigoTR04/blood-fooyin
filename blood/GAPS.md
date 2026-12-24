@@ -9,12 +9,6 @@ lists that were used for that.
 
 ## 1. Anything that loses or hides music or data
 
-### 5. Resetting chosen statistics
-- C++: Resets counts, dates, ratings or loves of a selection or the whole library, each chosen separately.
-- Port: Forgets plays of the selected tracks, all at once.
-- Build: The choice of what to reset, and doing it for the library.
-- Depends on: Nothing.
-
 ### 6. What stations played during one listen
 - C++: A listen to a station opens to show the titles it had meanwhile (src/gui/dialog/listeninghistorymodel.cpp).
 - Port: Keeps how long stations were heard, and the songs they played in a list of their own.
@@ -33,18 +27,6 @@ lists that were used for that.
 - C++: Every entry of a menu can be hidden or put in another order on settings pages (src/gui/settings/context).
 - Port: Menus on tracks, tabs, the tree, filters, columns, the queue and the artwork (blood/app/menu.blood). What's in them is fixed. None on parts of a layout, folders on the page for looking around, or controls.
 - Build: The page for choosing entries, and menus in the remaining places.
-- Depends on: Nothing.
-
-### 15. No file or folder choosers
-- C++: Every add, import, export and browse uses a chooser with type filters (src/gui/menubar/filemenu.cpp).
-- Port: Paths are typed (NEW0006, blood/app/folders.blood:216, blood/app/window.blood:318).
-- Build: A chooser: the portal (xdg-desktop-portal FileChooser) with the existing Places page as fallback. One component used by all these places.
-- Depends on: D-Bus code already in blood/desktop.
-
-### 17. Types of files opened from outside
-- C++: "Restrict to" and "Exclude" for the types of what another program opens (src/gui/settings/shellintegrationpage.cpp:60).
-- Port: Takes everything it can play. Folders go in the library instead of a playlist.
-- Build: Both fields next to the other choices for opened music.
 - Depends on: Nothing.
 
 ### 18. No menu bar or toolbars

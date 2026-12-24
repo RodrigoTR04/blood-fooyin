@@ -1,0 +1,40 @@
+namespace fooyin
+
+priv fn choosing(mut p: Player, paths: Vec<str>) -> str {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.obey(.Chosen { id: p.choosing.id, paths: paths.clone() }, mut out, mut jobs) }
+    std.text.join([match j { .Open { path, .. } => "open $path", .Export { path, tracks } => "export $path ${tracks.len()}", _ => "other" } for j in jobs], ", ")
+}
+
+test "paths can be chosen where they can be typed" {
+    let p = with_songs()
+    let _ = p.news()
+    let _ = doing(mut p, .OpenEntry)
+    assert (if p.news() is .Some(s) { s.choosing.id == 1 } else { false }) && p.news() is .None
+    assert p.choosing.id == 1 && p.choosing.choice == .Files && p.choosing.kinds.len() == 4
+    assert choosing(mut p, ["/m/a.flac", "/m/list.m3u"]) == "open /m/a.flac, open /m/list.m3u"
+    let _ = doing(mut p, .Folders(.Open))
+    let _ = doing(mut p, .Folders(.Add))
+    assert p.choosing.id == 2 && p.choosing.choice == .Folder && choosing(mut p, ["/music"]) == "open /music"
+    let _ = doing(mut p, .Folders(.Close))
+    let _ = doing(mut p, .ExportEntry)
+    assert p.choosing.name == "Library.m3u8" && choosing(mut p, ["/x/y.pls"]) == "export /x/y.pls 3"
+    // Cancelling does nothing.
+    let _ = doing(mut p, .ExportEntry)
+    assert choosing(mut p, []) == ""
+    // One for a field only fills that in.
+    let _ = doing(mut p, .Choose(.Cover))
+    assert choosing(mut p, ["/p/front.png"]) == "" && p.cover_path == "/p/front.png"
+    let _ = doing(mut p, .Look(.OpenFile))
+    let _ = choosing(mut p, ["/t/dark.fyt"])
+    assert (if p.theme_wish is .Some(.Open(path)) { path == "/t/dark.fyt" } else { false }) && p.theme_path == ""
+    // An older question doesn't count any more, and without such a window it says so.
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.obey(.Chosen { id: 1, paths: ["/late"] }, mut out, mut jobs) }
+    assert jobs.is_empty()
+    let now = p.choosing.id
+    provide { std.sys.Clock.Fixed } { p.obey(.CantChoose { id: now }, mut out, mut jobs) }
+    assert p.message.starts_with("Your desktop has no window")
+}

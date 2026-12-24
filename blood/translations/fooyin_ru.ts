@@ -142,6 +142,25 @@
     </message>
 </context>
 <context>
+    <name>choose</name>
+    <message>
+        <source>Playlists</source>
+        <translation>Плейлисты</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Очередь</translation>
+    </message>
+    <message>
+        <source>Themes</source>
+        <translation>Темы</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Выбрать…</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -311,6 +330,10 @@
         <source>Details</source>
         <translation>Подробности</translation>
     </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
 </context>
 <context>
     <name>devices</name>
@@ -418,20 +441,12 @@
         <translation>Позиция</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>Очередь</translation>
-    </message>
-    <message>
         <source>New playlist</source>
         <translation>Новый плейлист</translation>
     </message>
     <message>
         <source>Menu</source>
         <translation>Меню</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>Плейлисты</translation>
     </message>
     <message>
         <source>ReplayGain</source>
