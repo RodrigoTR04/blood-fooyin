@@ -54,6 +54,10 @@
         <translation>删除</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -103,6 +107,81 @@
     <message>
         <source>Add</source>
         <translation>添加</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>编辑</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>视图</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>媒体库</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>帮助</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>播放…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>播放列表…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>列…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>转换…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>歌曲记录…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>新建自动播放列表…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>反向</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>筛选器</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>艺术品</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>乱序音轨</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>乱序专辑</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>关于 fooyin</translation>
     </message>
 </context>
 <context>
@@ -461,16 +540,8 @@
         <translation>重做</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>媒体库</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>打开</translation>
     </message>
 </context>
 <context>
@@ -505,13 +576,6 @@
     <message>
         <source>Talk</source>
         <translation>谈话</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>播放</translation>
     </message>
 </context>
 <context>
@@ -603,13 +667,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>编辑</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -633,18 +690,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>转换…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>列…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>新建自动播放列表…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>编辑自动播放列表…</translation>
@@ -756,13 +801,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>文件</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -809,14 +847,6 @@
     <message>
         <source>Browse</source>
         <translation>浏览</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation>筛选器</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>艺术品</translation>
     </message>
 </context>
 <context>

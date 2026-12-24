@@ -54,6 +54,10 @@
         <translation>Удалить</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
@@ -103,6 +107,85 @@
     <message>
         <source>Add</source>
         <translation>Добавить</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Правка</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Вид</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Воспроизведение</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Фонотека</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Справка</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Воспроизведение…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>Плейлисты…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Столбцы…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Преобразовать…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Скробблинг…</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts…</source>
+        <translation>Сочетания клавиш…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Новый автоплейлист…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Обратить</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Фильтры</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Обложка</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Перемешать треки</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Перемешать альбомы</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>О программе</translation>
     </message>
 </context>
 <context>
@@ -465,16 +548,8 @@
         <translation>Повторить</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>Фонотека</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Откл</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Открыть</translation>
     </message>
 </context>
 <context>
@@ -509,13 +584,6 @@
     <message>
         <source>Talk</source>
         <translation>Разговорное</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Воспроизведение</translation>
     </message>
 </context>
 <context>
@@ -611,13 +679,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Правка</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -641,18 +702,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Преобразовать…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>Столбцы…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Новый автоплейлист…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Изменить автоплейлист…</translation>
@@ -764,13 +813,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Файл</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -817,14 +859,6 @@
     <message>
         <source>Browse</source>
         <translation>Обзор</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation>Фильтры</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>Обложка</translation>
     </message>
 </context>
 <context>

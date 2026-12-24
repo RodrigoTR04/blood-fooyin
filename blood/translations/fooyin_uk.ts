@@ -37,6 +37,10 @@
         <source>Delete</source>
         <translation>Видалити</translation>
     </message>
+    <message>
+        <source>Open</source>
+        <translation>Відчинено</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -71,6 +75,69 @@
     <message>
         <source>Add</source>
         <translation>Додати</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Зміни</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Огляд</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Відтворення</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Бібліотека</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Довідка</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Відтворення…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation type="unfinished">Списки відтворення…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Колонки…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Скроблінг…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Новий автоматичний список відтворення…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Фільтри</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Обкладинка</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Перемішати треки</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Перемішати альбоми</translation>
     </message>
 </context>
 <context>
@@ -306,23 +373,8 @@
         <translation>Повернути</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation type="unfinished">Бібліотека</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Вимк</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Відчинено</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Відтворення</translation>
     </message>
 </context>
 <context>
@@ -391,13 +443,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Зміни</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -413,14 +458,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Колонки…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Новий автоматичний список відтворення…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Редагувати автоматичний список відтворення…</translation>
@@ -477,13 +514,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Файл</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -511,14 +541,6 @@
     <message>
         <source>Browse</source>
         <translation>Переглянути</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Фільтри</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Обкладинка</translation>
     </message>
 </context>
 <context>

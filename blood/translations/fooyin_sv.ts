@@ -54,6 +54,10 @@
         <translation>Radera</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Öppna</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Avbryt</translation>
     </message>
@@ -103,6 +107,81 @@
     <message>
         <source>Add</source>
         <translation>Lägg till</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Arkiv</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Redigera</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Visa</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Uppspelning</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliotek</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Hjälp</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Uppspelning…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>Spellistor…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Kolumner…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Konvertera…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Skrobbling…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Ny autospellista…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Omvänd</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Konstverk</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Blanda spår</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Blanda album</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Om fooyin</translation>
     </message>
 </context>
 <context>
@@ -461,16 +540,8 @@
         <translation>Gör om</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>Bibliotek</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Av</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Öppna</translation>
     </message>
 </context>
 <context>
@@ -505,13 +576,6 @@
     <message>
         <source>Talk</source>
         <translation>Prat</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Uppspelning</translation>
     </message>
 </context>
 <context>
@@ -603,13 +667,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Redigera</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -633,18 +690,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Konvertera…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>Kolumner…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Ny autospellista…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Redigera autospellista…</translation>
@@ -756,13 +801,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Arkiv</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -809,14 +847,6 @@
     <message>
         <source>Browse</source>
         <translation>Bläddra</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation>Filter</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>Konstverk</translation>
     </message>
 </context>
 <context>

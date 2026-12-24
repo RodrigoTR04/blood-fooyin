@@ -58,6 +58,49 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Redacter</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Vise</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reproduction</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Biblioteca</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Auxilie</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Reproduction…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation type="unfinished">Playlistes…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Columnes…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtres</translation>
+    </message>
+</context>
+<context>
     <name>bars</name>
     <message>
         <source>Spacer</source>
@@ -184,17 +227,6 @@
         <source>Position</source>
         <translation>Position</translation>
     </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Biblioteca</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reproduction</translation>
-    </message>
 </context>
 <context>
     <name>keys</name>
@@ -231,13 +263,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Redacter</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -253,10 +278,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Columnes…</translation>
-    </message>
     <message>
         <source>Rename…</source>
         <translation type="unfinished">Renominar…</translation>
@@ -298,21 +319,10 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>File</translation>
-    </message>
-</context>
-<context>
     <name>window</name>
     <message>
         <source>Browse</source>
         <translation>Trovar</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtres</translation>
     </message>
 </context>
 <context>

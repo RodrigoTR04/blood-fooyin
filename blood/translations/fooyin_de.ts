@@ -54,6 +54,10 @@
         <translation>Löschen</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -91,6 +95,81 @@
     <message>
         <source>Add</source>
         <translation>Hinzufügen</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Datei</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bearbeiten</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Ansicht</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Wiedergabe</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliothek</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Hilfe</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Wiedergabe…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>Wiedergabelisten…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Spalten…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Konvertieren…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Scrobbling…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Neue automatische Wiedergabeliste…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Umkehren</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Artwork</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Mische Titel</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Mische Alben</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Über fooyin</translation>
     </message>
 </context>
 <context>
@@ -429,16 +508,8 @@
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>Bibliothek</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Aus</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Öffnen</translation>
     </message>
 </context>
 <context>
@@ -473,13 +544,6 @@
     <message>
         <source>Talk</source>
         <translation>Vortrag</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Wiedergabe</translation>
     </message>
 </context>
 <context>
@@ -571,13 +635,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Bearbeiten</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -601,18 +658,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Konvertieren…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>Spalten…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Neue automatische Wiedergabeliste…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Bearbeite automatische Wiedergabeliste…</translation>
@@ -713,13 +758,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Datei</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -766,14 +804,6 @@
     <message>
         <source>Browse</source>
         <translation>Durchsuchen</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation>Filter</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Artwork</translation>
     </message>
 </context>
 <context>

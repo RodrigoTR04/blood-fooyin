@@ -74,6 +74,57 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Modifica</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Vista</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Riproduzione</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Libreria</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Riproduzione…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Colonne…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Converti…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Inverti</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Copertina</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Informazioni su Fooyin</translation>
+    </message>
+</context>
+<context>
     <name>behind</name>
     <message>
         <source>None</source>
@@ -312,10 +363,6 @@
         <translation>Ripeti</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>Libreria</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Spento</translation>
     </message>
@@ -325,13 +372,6 @@
     <message>
         <source>Genres</source>
         <translation>Generi</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Riproduzione</translation>
     </message>
 </context>
 <context>
@@ -376,13 +416,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Modifica</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -402,14 +435,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Converti…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>Colonne…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Modifica la playlist automatica…</translation>
@@ -449,13 +474,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>File</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Button</source>
@@ -467,10 +485,6 @@
     <message>
         <source>Browse</source>
         <translation>Sfoglia</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>Copertina</translation>
     </message>
 </context>
 <context>

@@ -43,6 +43,45 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Súbor</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Upraviť</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Zobrazenie</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Prehrávanie</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Knižnica</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Pomoc</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Prehrávanie…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Stĺpce…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtre</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -119,19 +158,8 @@
 <context>
     <name>free_draw</name>
     <message>
-        <source>Library</source>
-        <translation type="unfinished">Knižnica</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Vypnutý</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Prehrávanie</translation>
     </message>
 </context>
 <context>
@@ -173,13 +201,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Upraviť</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -188,10 +209,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Stĺpce…</translation>
-    </message>
     <message>
         <source>Front cover</source>
         <translation type="unfinished">Predný obal</translation>
@@ -209,20 +226,6 @@
     <message>
         <source>Played</source>
         <translation type="unfinished">Prehrané</translation>
-    </message>
-</context>
-<context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Súbor</translation>
-    </message>
-</context>
-<context>
-    <name>window</name>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtre</translation>
     </message>
 </context>
 </TS>

@@ -74,6 +74,61 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Arquivo</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Exibir</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reprodução</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Biblioteca</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Ajuda</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Reprodução…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation type="unfinished">Listas de reprodução…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Colunas…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nova lista de reprodução automática…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtros</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Capa</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Reproduzir faixas aleatoriamente</translation>
+    </message>
+</context>
+<context>
     <name>bars</name>
     <message>
         <source>Spacer</source>
@@ -282,10 +337,6 @@
         <translation>Refazer</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation type="unfinished">Biblioteca</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Desligado</translation>
     </message>
@@ -295,13 +346,6 @@
     <message>
         <source>Genres</source>
         <translation>Generos</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reprodução</translation>
     </message>
 </context>
 <context>
@@ -366,13 +410,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Editar</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -388,14 +425,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Colunas…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Nova lista de reprodução automática…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Editar playlist automática…</translation>
@@ -452,13 +481,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Arquivo</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -486,14 +508,6 @@
     <message>
         <source>Browse</source>
         <translation>Navegar</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtros</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>Capa</translation>
     </message>
 </context>
 <context>

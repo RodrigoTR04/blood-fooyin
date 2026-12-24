@@ -54,6 +54,10 @@
         <translation>Smazat</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Otevřít</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Zrušit</translation>
     </message>
@@ -103,6 +107,85 @@
     <message>
         <source>Add</source>
         <translation>Přidat</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Soubor</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Úpravy</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Zobrazit</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Přehrávání</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Knihovna</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Nápověda</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Přehrávání…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>Seznamy skladeb…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Sloupce…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Převést…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Scrobblování…</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts…</source>
+        <translation>Klávesové zkratky…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nový dynamický seznam skladeb…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Obrátit</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Filtry</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Přebaly alb</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Promíchat skladby</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Promíchat alba</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>O aplikaci fooyin</translation>
     </message>
 </context>
 <context>
@@ -465,16 +548,8 @@
         <translation>Znovu</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>Knihovna</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Vypnuto</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Otevřít</translation>
     </message>
 </context>
 <context>
@@ -509,13 +584,6 @@
     <message>
         <source>Talk</source>
         <translation>Mluvené slovo</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Přehrávání</translation>
     </message>
 </context>
 <context>
@@ -611,13 +679,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Úpravy</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -641,18 +702,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Převést…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>Sloupce…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Nový dynamický seznam skladeb…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Upravit dynamický seznam skladeb…</translation>
@@ -764,13 +813,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Soubor</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -817,14 +859,6 @@
     <message>
         <source>Browse</source>
         <translation>Procházet</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation>Filtry</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>Přebaly alb</translation>
     </message>
 </context>
 <context>

@@ -54,6 +54,10 @@
         <translation>刪除</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>開啟</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -103,6 +107,81 @@
     <message>
         <source>Add</source>
         <translation>新增</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>檔案</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>編輯</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>檢視</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>歌曲音樂庫</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>說明</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>播放…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>播放清單…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>欄位…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>轉換…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>聆聽記錄…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>新建自動播放清單…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>反轉</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>篩選器</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>圖面</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>亂序曲目</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>亂序專輯</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>關於 fooyin</translation>
     </message>
 </context>
 <context>
@@ -465,16 +544,8 @@
         <translation>再次動作</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>歌曲音樂庫</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>關閉</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>開啟</translation>
     </message>
 </context>
 <context>
@@ -509,13 +580,6 @@
     <message>
         <source>Talk</source>
         <translation>談話</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>播放</translation>
     </message>
 </context>
 <context>
@@ -607,13 +671,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>編輯</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -637,18 +694,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>轉換…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>欄位…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>新建自動播放清單…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>編輯自動播放清單…</translation>
@@ -760,13 +805,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>檔案</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -813,14 +851,6 @@
     <message>
         <source>Browse</source>
         <translation>瀏覽</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation>篩選器</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>圖面</translation>
     </message>
 </context>
 <context>

@@ -54,6 +54,41 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Tiedosto</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Muokkaa</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Näytä</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Toisto</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Kirjasto</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Apua</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Toisto…</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Kuvamateriaali</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -149,24 +184,10 @@
     </message>
 </context>
 <context>
-    <name>free_draw</name>
-    <message>
-        <source>Library</source>
-        <translation>Kirjasto</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Genres</source>
         <translation>Genret</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Toisto</translation>
     </message>
 </context>
 <context>
@@ -182,13 +203,6 @@
     <message>
         <source>Right</source>
         <translation>Oikealla</translation>
-    </message>
-</context>
-<context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Muokkaa</translation>
     </message>
 </context>
 <context>
@@ -214,20 +228,6 @@
     <message>
         <source>Move</source>
         <translation>Siirrä</translation>
-    </message>
-</context>
-<context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Tiedosto</translation>
-    </message>
-</context>
-<context>
-    <name>window</name>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Kuvamateriaali</translation>
     </message>
 </context>
 <context>

@@ -50,6 +50,10 @@
         <translation>Delete</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
@@ -87,6 +91,81 @@
     <message>
         <source>Add</source>
         <translation>Add</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>View</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Playback</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Library</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Help</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Playback…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation>Playlists…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Columns…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Convert…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Scrobbling…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>New autoplaylist…</translation>
+    </message>
+    <message>
+        <source>Reverse</source>
+        <translation>Reverse</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filters</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Artwork</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Shuffle tracks</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Shuffle albums</translation>
+    </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>About fooyin</translation>
     </message>
 </context>
 <context>
@@ -417,16 +496,8 @@
         <translation>Redo</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation>Library</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Off</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Open</translation>
     </message>
 </context>
 <context>
@@ -461,13 +532,6 @@
     <message>
         <source>Talk</source>
         <translation>Talk</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Playback</translation>
     </message>
 </context>
 <context>
@@ -548,13 +612,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Edit</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -578,18 +635,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Convert…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation>Columns…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>New autoplaylist…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Edit Autoplaylist…</translation>
@@ -690,13 +735,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>File</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -743,14 +781,6 @@
     <message>
         <source>Browse</source>
         <translation>Browse</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filters</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation>Artwork</translation>
     </message>
 </context>
 <context>

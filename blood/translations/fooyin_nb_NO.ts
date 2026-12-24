@@ -51,6 +51,45 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Fil</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Rediger</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Vis</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Avspilling</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliotek</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Hjelp</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Avspilling…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtre</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Kunstverk</translation>
+    </message>
+</context>
+<context>
     <name>behind</name>
     <message>
         <source>None</source>
@@ -144,17 +183,6 @@
         <source>Text</source>
         <translation type="unfinished">Tekst</translation>
     </message>
-    <message>
-        <source>Library</source>
-        <translation>Bibliotek</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Avspilling</translation>
-    </message>
 </context>
 <context>
     <name>keys</name>
@@ -176,13 +204,6 @@
     <message>
         <source>Language</source>
         <translation>Språk</translation>
-    </message>
-</context>
-<context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Rediger</translation>
     </message>
 </context>
 <context>
@@ -218,28 +239,10 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Fil</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Link</source>
         <translation>Lenke</translation>
-    </message>
-</context>
-<context>
-    <name>window</name>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtre</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Kunstverk</translation>
     </message>
 </context>
 <context>

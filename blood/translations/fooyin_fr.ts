@@ -38,6 +38,10 @@
         <translation>Supprimer</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
@@ -75,6 +79,73 @@
     <message>
         <source>Add</source>
         <translation>Ajouter</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Fichier</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Édition</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Lecture en cours</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Bibliothèque</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aide</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Lecture en cours…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation type="unfinished">Listes de Lecture…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Colonnes…</translation>
+    </message>
+    <message>
+        <source>Convert…</source>
+        <translation>Convertir…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Scrobbling…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nouvelle liste de lecture automatique…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtres</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Illustration</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Lecture aléatoire</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Album aléatoire</translation>
     </message>
 </context>
 <context>
@@ -358,16 +429,8 @@
         <translation>Rétablir</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation type="unfinished">Bibliothèque</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Désactiver</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Ouvrir</translation>
     </message>
 </context>
 <context>
@@ -382,13 +445,6 @@
     <message>
         <source>Genres</source>
         <translation>Genres</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Lecture en cours</translation>
     </message>
 </context>
 <context>
@@ -457,13 +513,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Édition</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -479,18 +528,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Convert…</source>
-        <translation>Convertir…</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Colonnes…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Nouvelle liste de lecture automatique…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Modifier la liste de lecture automatique…</translation>
@@ -551,13 +588,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Fichier</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -589,14 +619,6 @@
     <message>
         <source>Browse</source>
         <translation>Naviguer</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtres</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Illustration</translation>
     </message>
 </context>
 <context>

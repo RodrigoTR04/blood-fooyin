@@ -51,6 +51,49 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Failas</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Redaguoti</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Vaizdas</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Grojimas</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Dainų kolekcija</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Pagalba</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Grojimas…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Stulpeliai…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtrai</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Iliustracija</translation>
+    </message>
+</context>
+<context>
     <name>behind</name>
     <message>
         <source>None</source>
@@ -190,17 +233,6 @@
         <source>Redo</source>
         <translation>Sugražinti į priekį</translation>
     </message>
-    <message>
-        <source>Library</source>
-        <translation>Dainų kolekcija</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Grojimas</translation>
-    </message>
 </context>
 <context>
     <name>icons</name>
@@ -248,18 +280,7 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Redaguoti</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Stulpeliai…</translation>
-    </message>
     <message>
         <source>Rename…</source>
         <translation>Pervadinti…</translation>
@@ -291,13 +312,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Failas</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -325,14 +339,6 @@
     <message>
         <source>Browse</source>
         <translation>Naršyti</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtrai</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Iliustracija</translation>
     </message>
 </context>
 </TS>

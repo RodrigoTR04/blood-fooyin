@@ -1,0 +1,132 @@
+/// The menu bar over the window, if it's wanted.
+namespace fooyin
+
+/// How tracks follow each other, chosen directly.
+@derive(Copy, Eq)
+pub enum OrderMsg { InOrder, RepeatTrack, RepeatAlbum, RepeatList, ShuffleTracks, ShuffleAlbums, Random }
+
+/// Turns one of them on or off. One kind of repeating and one of shuffling go together.
+fn Player.order_by(mut p: Player, msg: OrderMsg) {
+    let m = p.mode
+    let again = fycore.playlist.Mode { shuffle_albums: m.shuffle_albums, shuffle_tracks: m.shuffle_tracks, random: m.random }
+    let mixed = fycore.playlist.Mode { repeat_playlist: m.repeat_playlist, repeat_album: m.repeat_album, repeat_track: m.repeat_track }
+    p.mode = match msg {
+        .InOrder => fycore.playlist.Mode {}
+        .RepeatTrack => fycore.playlist.Mode { repeat_track: !m.repeat_track, ..again }
+        .RepeatAlbum => fycore.playlist.Mode { repeat_album: !m.repeat_album, ..again }
+        .RepeatList => fycore.playlist.Mode { repeat_playlist: !m.repeat_playlist, ..again }
+        .ShuffleTracks => fycore.playlist.Mode { shuffle_tracks: !m.shuffle_tracks, ..mixed }
+        .ShuffleAlbums => fycore.playlist.Mode { shuffle_albums: !m.shuffle_albums, ..mixed }
+        .Random => fycore.playlist.Mode { random: !m.random, ..mixed }
+    }
+}
+
+pub const BAR_NAMES: [str; 6] = ["File", "Edit", "View", "Playback", "Library", "Help"]
+pub const BAR_HEIGHT: f32 = 26.0
+/// How wide each name is.
+priv const BAR_WIDE: f32 = 78.0
+/// The window's edge.
+priv const BAR_EDGE: f32 = 10.0
+
+/// How much room it takes above everything else.
+pub fn Player.bar_space(p: Player) -> f32 { if p.menu_bar { BAR_HEIGHT + 8.0 } else { 0.0 } }
+
+/// Which name is at a place in the window, while a menu of the bar is open.
+pub fn bar_at(x: f32, y: f32) -> Option<u64> {
+    if y < BAR_EDGE || y > BAR_EDGE + BAR_HEIGHT || x < BAR_EDGE { return .None }
+    let n = ((x - BAR_EDGE) / BAR_WIDE).to_u64()
+    if n < BAR_NAMES.len() { .Some(n) } else { .None }
+}
+
+fn bar_place(n: u64) -> (f32, f32) { (BAR_EDGE + BAR_WIDE * n.to_f32(), BAR_EDGE + BAR_HEIGHT) }
+
+priv fn ticked(m: MenuItem, on: bool) -> MenuItem {
+    let out = m.clone()
+    out.on = on
+    out
+}
+
+priv fn pages(p: Player) -> MenuItem {
+    group(p.look.say("Pages"), [
+        entry(p.look.say("Playback…"), .Setting(.OpenPlayback)), entry(p.look.say("Playlists…"), .Lists(.Open)), entry(p.look.say("Folders…"), .Folders(.Open)), entry(p.look.say("Columns…"), .Columns(.Open))
+        entry(p.look.say("Sound…"), .Equaliser(.Open)), entry("ReplayGain…", .Gain(.Open)), entry(p.look.say("Convert…"), .Convert(.Open)), entry(p.look.say("Rename, move and copy…"), .Organise(.Open)), entry(p.look.say("Scrobbling…"), .Scrobble(.Open))
+        entry(p.look.say("What's shown while playing…"), .Texts(.Open)), entry(p.look.say("Keyboard shortcuts…"), .Keys(.Open))
+    ])
+}
+
+/// What's in one of the menus.
+fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
+    let m = p.mode
+    let list = p.has_playlist()
+    match n {
+        0 => {
+            let delete = entry(p.look.say("Delete playlist"), .DeletePlaylist)
+            if tab_list(p) is .Some(at) { delete = entry(p.look.say("Delete playlist"), .Ask(.Open(.Delete(p.lists[at].id)))) }
+            delete.off = !list
+            [
+                entry(p.look.say("Open files…"), .Choose(.Open)), entry(p.look.say("Add a folder to the library…"), .Choose(.OpenFolder)), entry(p.look.say("Open an address…"), .Ask(.Open(.Address))), act(p, "audio-cd"), act(p, "places"), line()
+                act(p, "new-playlist"), entry(p.look.say("New autoplaylist…"), .Auto(.New)), entry(p.look.say("Save this list as a file…"), .Choose(.Save)), delete, line(), act(p, "quit")
+            ]
+        }
+        1 => {
+            let paste = act_as(p, "paste", "Paste at the end")
+            paste.off = p.arrange.copied.is_empty() || !p.can_edit()
+            let some = p.selected.len() > 0
+            let out: Vec<MenuItem> = [act_as(p, "undo", "Undo"), act_as(p, "redo", "Redo"), line(), act_as(p, "cut", "Cut"), act_as(p, "copy", "Copy"), paste, act_as(p, "remove", "Remove"), line(), act(p, "select-all"), act(p, "search"), line()]
+            out[0].off = p.arrange.undo.is_empty()
+            out[1].off = p.arrange.redo.is_empty()
+            out[3].off = !some || !p.can_edit()
+            out[4].off = !some
+            out[6].off = out[3].off
+            let order = group(p.look.say("Order"), [act_as(p, "mix", "Mix"), act_as(p, "reverse", "Reverse"), line(), entry(p.look.say("By a script…"), .Arrange(.Open))])
+            order.off = !p.can_edit()
+            let take = group(p.look.say("Take out"), [act_as(p, "repeats", "What's in it twice"), act_as(p, "no-files", "What has no file"), entry(p.look.say("Everything"), .Arrange(.Clear))])
+            take.off = !p.can_edit()
+            for x in [order, take, line(), pages(p), act(p, "settings")] { out.push(x.clone()) }
+            out
+        }
+        2 => {
+            let usual = p.free.layout is .None
+            let parts = [ticked(act_as(p, "browse", "Browsing"), p.browse.open), ticked(act_as(p, "filters", "Filters"), p.filters.open), ticked(act_as(p, "artwork", "Artwork"), p.artwork), ticked(entry(p.look.say("Files and tools"), .ToggleTools), p.tools)]
+            for x in mut parts { x.off = !usual }
+            [
+                ticked(entry(p.look.say("Library"), .Show(.List { id: LIBRARY })), p.tab == (Tab.List { id: LIBRARY })), ticked(act_as(p, "queue", "Queue"), p.tab is .Queue), ticked(act_as(p, "radio", "Radio"), p.tab is .Radio), ticked(act_as(p, "lyrics", "Lyrics"), p.tab is .Lyrics)
+                act(p, "playlists"), line(), parts[0].clone(), parts[1].clone(), parts[2].clone(), parts[3].clone(), line(), act(p, "showing"), act(p, "full-screen"), line(), act(p, "layouts"), entry(p.look.say("Arrange the window"), .Free(.Edit)), line()
+                act(p, "scripts"), act(p, "messages"), act_as(p, "menu", "Hide this menu bar")
+            ]
+        }
+        3 => {
+            let playing = p.state == fyaudio.PLAYING
+            [
+                act_as(p, "play", if playing { "Pause" } else { "Play" }), act(p, "stop"), act_as(p, "previous", "Previous"), act_as(p, "next", "Next"), line(), act(p, "album-before"), act(p, "album-after"), act(p, "any-album"), act(p, "any-track"), line()
+                ticked(entry(p.look.say("In order"), .Order(.InOrder)), m == fycore.playlist.Mode {}), ticked(entry(p.look.say("Repeat the track"), .Order(.RepeatTrack)), m.repeat_track), ticked(entry(p.look.say("Repeat the album"), .Order(.RepeatAlbum)), m.repeat_album)
+                ticked(entry(p.look.say("Repeat the playlist"), .Order(.RepeatList)), m.repeat_playlist), ticked(entry(p.look.say("Shuffle tracks"), .Order(.ShuffleTracks)), m.shuffle_tracks), ticked(entry(p.look.say("Shuffle albums"), .Order(.ShuffleAlbums)), m.shuffle_albums)
+                ticked(entry(p.look.say("Any track each time"), .Order(.Random)), m.random), line(), ticked(act_as(p, "stop-after", "Stop after each track"), p.stop_after), act(p, "section")
+                ticked(entry(p.look.say("Select each track that starts"), with_habits(Habits { cursor_follows: !p.habits.cursor_follows, ..p.habits })), p.habits.cursor_follows), ticked(entry(p.look.say("Play what's selected next"), with_habits(Habits { follows_cursor: !p.habits.follows_cursor, ..p.habits })), p.habits.follows_cursor)
+            ]
+        }
+        4 => {
+            let stop = act(p, "stop-looking")
+            stop.off = p.to_look == 0
+            [
+                act(p, "look-again"), act(p, "read-all"), stop, line(), act(p, "added"), act(p, "played"), line(), entry(p.look.say("Folders…"), .Folders(.Open)), entry(p.look.say("Tidy the database"), .Folders(.Tidy)), act(p, "no-files-anywhere"), line()
+                act_as(p, "statistics", "Statistics"), entry(p.look.say("Listening history"), .Records(.Listens)), entry(p.look.say("Share statistics between tracks…"), .Sharing(.Open))
+            ]
+        }
+        _ => [entry(p.look.say("Keyboard shortcuts…"), .Keys(.Open)), act(p, "scripts"), act(p, "messages"), line(), entry(p.look.say("About fooyin"), .Ask(.Open(.About)))]
+    }
+}
+
+pub fn draw_bar(p: Player, mut v: ui.View<Msg>) {
+    if !p.menu_bar { return }
+    let c = p.look.colours.clone()
+    let plain = v.style(ui.Style { radius: 4.0, color: .Some(c.text), text_align: .Some(.Center), hover_bg: .Some(c.border) })
+    let open = v.style(ui.Style { radius: 4.0, color: .Some(c.text), text_align: .Some(.Center), bg: .Some(p.look.chosen) })
+    let now: Option<u64> = if p.menu is .Some(m) { m.bar } else { .None }
+    v.row("menu-bar", ui.Box { w: .Fill, h: .Fixed { pt: BAR_HEIGHT }, align: .Center }) { mut v =>
+        for i in 0..BAR_NAMES.len() {
+            v.row_ix(i, ui.Box { w: .Fixed { pt: BAR_WIDE }, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: if now == .Some(i) { open } else { plain } }) { mut v => v.text_box("name", p.look.say(BAR_NAMES[i]), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) })) }
+            v.on_click(.Menu(.Open { about: .Bar { menu: i }, x: 0.0, y: 0.0 }))
+        }
+    }
+}

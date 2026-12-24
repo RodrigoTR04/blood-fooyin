@@ -9,6 +9,41 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>ไฟล์</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>แก้ไข</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>ดู</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>การเล่น</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>ไลบรารี</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>ช่วย</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>การเล่น…</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">ปกอาร์ตเวิร์ค</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -23,20 +58,6 @@
     </message>
 </context>
 <context>
-    <name>free_draw</name>
-    <message>
-        <source>Library</source>
-        <translation>ไลบรารี</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>การเล่น</translation>
-    </message>
-</context>
-<context>
     <name>keys</name>
     <message>
         <source>Left</source>
@@ -48,31 +69,10 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>แก้ไข</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
     <message>
         <source>Front cover</source>
         <translation type="unfinished">หน้าปก</translation>
-    </message>
-</context>
-<context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>ไฟล์</translation>
-    </message>
-</context>
-<context>
-    <name>window</name>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">ปกอาร์ตเวิร์ค</translation>
     </message>
 </context>
 </TS>

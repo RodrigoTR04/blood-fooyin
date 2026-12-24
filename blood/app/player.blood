@@ -34,6 +34,9 @@ pub enum Msg {
     Volume(f32)
     CycleRepeat
     CycleShuffle
+    Order(OrderMsg)
+    /// Shows or hides the menu bar.
+    MenuBar
     /// Starts or ends a section to repeat here, or stops repeating it.
     RepeatSection
     Search(str)
@@ -411,6 +414,7 @@ pub struct Player {
     pub stop_at: Option<Place> = .None
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    pub menu_bar: bool = false
     pub ask: Option<Ask> = .None
     /// What the desktop was asked to have the user choose last, and what that's for.
     pub choosing: fydesktop.Choosing = fydesktop.Choosing {}
@@ -1898,6 +1902,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.mode = cycle_repeat(p.mode)
             prepare_next(mut p, mut out)
         }
+        .Order(m) => {
+            p.order_by(m)
+            prepare_next(mut p, mut out)
+        }
+        .MenuBar => { p.menu_bar = !p.menu_bar }
         .RepeatSection => p.next_section(mut out)
         .CycleShuffle => {
             p.mode = cycle_shuffle(p.mode)

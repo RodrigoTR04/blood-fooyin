@@ -59,6 +59,53 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Dosya</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Düzenle</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Görüntü</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Oynatma</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Kütüphane</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Yardım</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Oynatma…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Sütunlar…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Yeni otomatik oynatma listesi…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtreler</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Albüm kapağı</translation>
+    </message>
+</context>
+<context>
     <name>behind</name>
     <message>
         <source>None</source>
@@ -174,17 +221,6 @@
         <source>Redo</source>
         <translation>İleri al</translation>
     </message>
-    <message>
-        <source>Library</source>
-        <translation>Kütüphane</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Oynatma</translation>
-    </message>
 </context>
 <context>
     <name>keys</name>
@@ -229,22 +265,7 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Düzenle</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Sütunlar…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Yeni otomatik oynatma listesi…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Otomatik oynatma listesini düzenle…</translation>
@@ -273,13 +294,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Dosya</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -299,14 +313,6 @@
     <message>
         <source>Browse</source>
         <translation>Bul</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtreler</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Albüm kapağı</translation>
     </message>
 </context>
 </TS>

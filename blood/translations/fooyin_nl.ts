@@ -66,6 +66,53 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Bestand</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bewerk</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Beeld</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Afspelen</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Verzameling</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Hulp</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Afspelen…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation type="unfinished">Afspeellijsten…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Kolommen…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filters</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Albumhoes</translation>
+    </message>
+</context>
+<context>
     <name>bars</name>
     <message>
         <source>Spacer</source>
@@ -216,19 +263,8 @@
         <translation>Locatie</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation type="unfinished">Verzameling</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Uit</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Afspelen</translation>
     </message>
 </context>
 <context>
@@ -270,13 +306,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Bewerk</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -292,10 +321,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Kolommen…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Bewerk automatische afspeellijst…</translation>
@@ -345,25 +370,10 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Bestand</translation>
-    </message>
-</context>
-<context>
     <name>window</name>
     <message>
         <source>Browse</source>
         <translation>Bladeren</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filters</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Albumhoes</translation>
     </message>
 </context>
 </TS>

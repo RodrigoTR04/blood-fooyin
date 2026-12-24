@@ -9,6 +9,9 @@ pub enum AskFor {
     Double(u64)
     Export(u64)
     Delete(u64)
+    /// Something on the internet to open.
+    Address
+    About
 }
 
 pub enum AskMsg {
@@ -24,12 +27,17 @@ pub struct Ask {
 }
 
 /// Whether there's something to type.
-priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) }
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About }
 
 pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Open(what) => {
-            let id = match what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id }
+            if what == .Address || what == .About {
+                p.ask = .Some(Ask { what })
+                p.focus_ask = what == .Address
+                return
+            }
+            let id = match what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id, _ => 0 }
             let .Some(at) = p.list_at(id) else { return }
             let name = p.lists[at].name.clone()
             // One with nothing in it can simply go.
@@ -38,7 +46,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 p.update_ask(.Done, mut out, mut jobs)
                 return
             }
-            p.ask = .Some(Ask { what, text: match what { .Rename(_) => name, .Group(_) => p.lists[at].group.clone(), .Double(_) => p.look.fill("%1 (copy)", ["$name"]), .Export(_) => "~/${name.replace("/", "-")}.m3u8", .Delete(_) => "" } })
+            p.ask = .Some(Ask { what, text: match what { .Rename(_) => name, .Group(_) => p.lists[at].group.clone(), .Double(_) => p.look.fill("%1 (copy)", ["$name"]), .Export(_) => "~/${name.replace("/", "-")}.m3u8", _ => "" } })
             p.focus_ask = true
         }
         .Type(text) => { if move std.mem.take(mut p.ask) is .Some(a) {
@@ -50,7 +58,18 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
             let .Some(a) = move std.mem.take(mut p.ask) else { return }
             let text = fycore.text.trimmed(a.text)
             if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
+            if a.what == .About { return }
+            if a.what == .Address {
+                if text.is_empty() { return }
+                if !fycore.playlist.is_remote(text) {
+                    p.message = p.look.fill("%1 isn't an address, such as https://example.org/music.mp3", ["$text"])
+                    return
+                }
+                jobs.push(.Open { path: text })
+                return
+            }
             match a.what {
+                .Address | .About => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -78,7 +97,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
 pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
     let .Some(a) = p.ask else { return }
     let c = p.look.colours.clone()
-    let id = match a.what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id }
+    let id = match a.what { .Rename(id) | .Group(id) | .Double(id) | .Export(id) | .Delete(id) => id, _ => 0 }
     let name = if p.list_at(id) is .Some(at) { p.lists[at].name.clone() } else { "" }
     let title = match a.what {
         .Rename(_) => p.look.fill("A new name for %1", [name])
@@ -86,8 +105,10 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
         .Double(_) => p.look.fill("What the copy of %1 is called", [name])
         .Export(_) => p.look.fill("Where to save %1, as .m3u8 or .pls", [name])
         .Delete(_) => p.look.fill("Delete %1?", [name])
+        .Address => p.look.say("The address of a file, playlist or station")
+        .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -103,7 +124,7 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
                 if a.what.has_text() { v.field("text", title, a.text, field) { move text => Msg.Ask(.Type(text)) } }
                 v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                     v.space()
-                    button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close))
+                    if a.what != .About { button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
                     button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
                 }
             }

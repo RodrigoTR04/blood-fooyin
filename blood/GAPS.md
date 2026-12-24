@@ -29,11 +29,11 @@ lists that were used for that.
 - Build: The page for choosing entries, and menus in the remaining places.
 - Depends on: Nothing.
 
-### 18. No menu bar or toolbars
-- C++: File, Edit, View, Playback, Library and Help menus, hideable; movable, lockable toolbars saved with layouts (src/gui/menubar/mainmenubar.cpp:34, src/gui/toolbarmanager.cpp).
-- Port: A Menu button shows rows of buttons (blood/app/free_draw.blood:233).
-- Build: A menu bar generated from the action table; toolbars only if wanted.
-- Depends on: Context menu primitive.
+### 18. Toolbars
+- C++: Movable, lockable toolbars saved with layouts (src/gui/toolbarmanager.cpp).
+- Port: A menu bar, which F10 shows (blood/app/bar.blood), and layouts with buttons for any command.
+- Build: Only if wanted, since a layout can have rows of buttons already.
+- Depends on: Nothing.
 
 ### 19. No drag and drop
 - C++: Drag rows to reorder, between views and playlists, from and to other programs, onto tabs; rubber-band selection (src/gui/playlist/playlistview.cpp).

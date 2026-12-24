@@ -148,3 +148,41 @@ test "columns can be shown and taken out from their names" {
     let _ = pressing(mut p, "Take out this column")
     assert p.shown_columns().len() == before
 }
+
+test "the menu bar has everything that can be done" {
+    let p = with_songs()
+    assert p.bar_space() == 0.0
+    let _ = doing(mut p, .MenuBar)
+    assert p.bar_space() > 0.0 && read_session(p.session(900.0, 600.0).text()).menu_bar
+    for n in 0..BAR_NAMES.len() {
+        opening(mut p, .Bar { menu: n })
+        assert (if p.menu is .Some(m) { m.bar == .Some(n) && m.items.len() > 4 && m.y > 30.0 } else { false })
+    }
+    // Keys go from one to the next, round and round.
+    let _ = doing(mut p, .Menu(.Into(true)))
+    assert (if p.menu is .Some(m) { m.bar == .Some(0) } else { false }) && menu_lines(p).starts_with("Open files…, Add a folder to the library…, Open an address…,")
+    let _ = doing(mut p, .Menu(.Into(false)))
+    assert (if p.menu is .Some(m) { m.bar == .Some(5) } else { false })
+    assert bar_at(100.0, 20.0) == .Some(1) && bar_at(100.0, 60.0) is .None && bar_at(900.0, 20.0) is .None
+    let _ = doing(mut p, .Menu(.Close))
+    // Repeating and shuffling are chosen directly.
+    opening(mut p, .Bar { menu: 3 })
+    assert menu_lines(p).contains("✓In order")
+    let _ = pressing(mut p, "Repeat the album")
+    let _ = doing(mut p, .Order(.ShuffleTracks))
+    let _ = doing(mut p, .Order(.RepeatTrack))
+    assert p.mode.repeat_track && !p.mode.repeat_album && p.mode.shuffle_tracks
+    let _ = doing(mut p, .Order(.InOrder))
+    assert p.mode == fycore.playlist.Mode {}
+}
+
+test "addresses can be opened" {
+    let p = with_songs()
+    let _ = doing(mut p, .Ask(.Open(.Address)))
+    let _ = doing(mut p, .Ask(.Type("music.mp3")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.message.starts_with("music.mp3 isn't an address")
+    let _ = doing(mut p, .Ask(.Open(.About)))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.ask is .None
+}

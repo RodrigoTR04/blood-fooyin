@@ -51,6 +51,41 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Berkas</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Sunting</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Lihat</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Pemutaran</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Pustaka</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Bantuan</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Pemutaran…</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Karya seni</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -117,23 +152,12 @@
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>
     </message>
-    <message>
-        <source>Library</source>
-        <translation>Pustaka</translation>
-    </message>
 </context>
 <context>
     <name>guide</name>
     <message>
         <source>Genres</source>
         <translation>Genre</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Pemutaran</translation>
     </message>
 </context>
 <context>
@@ -152,13 +176,6 @@
     <message>
         <source>Name of the playlist</source>
         <translation>Nama daftar putar</translation>
-    </message>
-</context>
-<context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Sunting</translation>
     </message>
 </context>
 <context>
@@ -181,20 +198,6 @@
     <message>
         <source>Move</source>
         <translation>Pindahkan</translation>
-    </message>
-</context>
-<context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Berkas</translation>
-    </message>
-</context>
-<context>
-    <name>window</name>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Karya seni</translation>
     </message>
 </context>
 <context>

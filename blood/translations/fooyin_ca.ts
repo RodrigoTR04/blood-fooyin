@@ -37,6 +37,10 @@
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
+    <message>
+        <source>Open</source>
+        <translation>Obre</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -71,6 +75,69 @@
     <message>
         <source>Add</source>
         <translation>Afegeix</translation>
+    </message>
+</context>
+<context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Fitxer</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edita</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Veure</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reproducció</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Biblioteca</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Ajuda</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation type="unfinished">Reproducció…</translation>
+    </message>
+    <message>
+        <source>Playlists…</source>
+        <translation type="unfinished">Llistes de reproducció…</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Columna…</translation>
+    </message>
+    <message>
+        <source>Scrobbling…</source>
+        <translation>Scrobbling…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist…</source>
+        <translation>Nova llista de reproducció automàtica…</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtres</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Art gràfic</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Pistes aleatòries</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Reprodueix aleatòriament els àlbums</translation>
     </message>
 </context>
 <context>
@@ -306,23 +373,8 @@
         <translation>Refés</translation>
     </message>
     <message>
-        <source>Library</source>
-        <translation type="unfinished">Biblioteca</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Desactivat</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Obre</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reproducció</translation>
     </message>
 </context>
 <context>
@@ -391,13 +443,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Edita</translation>
-    </message>
-</context>
-<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -413,14 +458,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Columna…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Nova llista de reproducció automàtica…</translation>
-    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Edita la llista de reproducció automàtica…</translation>
@@ -477,13 +514,6 @@
     </message>
 </context>
 <context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Fitxer</translation>
-    </message>
-</context>
-<context>
     <name>theme_files</name>
     <message>
         <source>Base</source>
@@ -511,14 +541,6 @@
     <message>
         <source>Browse</source>
         <translation>Navega</translation>
-    </message>
-    <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtres</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Art gràfic</translation>
     </message>
 </context>
 <context>

@@ -16,6 +16,41 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>File</source>
+        <translation>Lêer</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Wysig</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Kyk</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Terugspeel</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteek</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Help</translation>
+    </message>
+    <message>
+        <source>Playback…</source>
+        <translation>Terugspeel…</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Kunswerk</translation>
+    </message>
+</context>
+<context>
     <name>behind</name>
     <message>
         <source>None</source>
@@ -27,20 +62,6 @@
     <message>
         <source>Dummy</source>
         <translation>Dummy</translation>
-    </message>
-</context>
-<context>
-    <name>free_draw</name>
-    <message>
-        <source>Library</source>
-        <translation>Biblioteek</translation>
-    </message>
-</context>
-<context>
-    <name>habits</name>
-    <message>
-        <source>Playback</source>
-        <translation>Terugspeel</translation>
     </message>
 </context>
 <context>
@@ -59,31 +80,10 @@
     </message>
 </context>
 <context>
-    <name>lyrics</name>
-    <message>
-        <source>Edit</source>
-        <translation>Wysig</translation>
-    </message>
-</context>
-<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Skuif</translation>
-    </message>
-</context>
-<context>
-    <name>texts</name>
-    <message>
-        <source>File</source>
-        <translation>Lêer</translation>
-    </message>
-</context>
-<context>
-    <name>window</name>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Kunswerk</translation>
     </message>
 </context>
 </TS>

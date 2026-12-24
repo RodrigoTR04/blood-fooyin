@@ -29,6 +29,8 @@ pub enum MenuAbout {
     /// One of the queue where that's a part of the window.
     Queued { item: u64 }
     Picture
+    /// A menu of the bar over the window.
+    Bar { menu: u64 }
 }
 
 pub enum MenuMsg {
@@ -52,6 +54,8 @@ pub struct Menu {
     pub next: Option<u64> = .None
     /// The one whose lines are open next to it.
     pub open: Option<u64> = .None
+    /// Which of the bar's it is.
+    pub bar: Option<u64> = .None
 }
 
 pub const MENU_WIDTH: f32 = 250.0
@@ -317,8 +321,9 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .FilterHeading { filter } => filter_heading_items(p, filter)
                 .Queued { item } => queued_items(p, item)
                 .Picture => picture_items(p)
+                .Bar { menu } => bar_items(p, menu)
             }
-            p.menu = .Some(Menu { x, y, items: tidy_items(items) })
+            p.menu = .Some(if about is .Bar { menu } { Menu { x: bar_place(menu).0, y: bar_place(menu).1, items: tidy_items(items), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items) } })
         }
         .Close => { p.menu = .None }
         .Over { more, at } => {
@@ -355,6 +360,17 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
             p.menu = .Some(move m)
         }
         .Into(deeper) => {
+            // At the edge of a menu it goes to the one beside it.
+            let beside: Option<u64> = .None
+            if p.menu is .Some(m) { if m.bar is .Some(n) {
+                let goes_in = if m.at is .Some(i) { !m.items[i].more.is_empty() && !m.items[i].off } else { false }
+                if !deeper && m.open is .None { beside = .Some((n + BAR_NAMES.len() - 1) % BAR_NAMES.len()) }
+                if deeper && (!goes_in || !(m.next is .None)) { beside = .Some((n + 1) % BAR_NAMES.len()) }
+            } }
+            if beside is .Some(n) {
+                p.update_menu(.Open { about: .Bar { menu: n }, x: 0.0, y: 0.0 }, mut out, mut jobs)
+                return
+            }
             let .Some(m) = move std.mem.take(mut p.menu) else { return }
             if !deeper {
                 if m.next is .None { m.open = .None }
@@ -434,7 +450,7 @@ priv fn draw_menu_lines(mut v: ui.View<Msg>, items: Vec<MenuItem>, at: Option<u6
                 continue
             }
             let wide = MENU_WIDTH - MENU_PAD * 2.0 - 16.0 - (if scrolls { 12.0 } else { 0.0 })
-            let end: f32 = if !m.more.is_empty() { 14.0 } else if m.keys.is_empty() { 0.0 } else { 92.0 }
+            let end: f32 = if !m.more.is_empty() { 14.0 } else if m.keys.is_empty() { 0.0 } else { m.keys.len().to_f32() * 7.5 + 8.0 }
             v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: MENU_ITEM }, align: .Center, style: if at == .Some(i) || open == .Some(i) { picked } else { plain } }) { mut v =>
                 v.text_box("mark", if m.on { "✓" } else { "" }, .Fixed { pt: 16.0 }, .Fixed { pt: 20.0 }, text)
                 v.text_box("label", m.label, .Fixed { pt: wide - 16.0 - end }, .Fixed { pt: 20.0 }, if m.off { muted } else { text })
@@ -459,7 +475,10 @@ pub fn draw_open_menu(p: Player, mut v: ui.View<Msg>) {
     let cover = v.style(ui.Style { overlay: true, blocks_input: true })
     v.stack("menu", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
         v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        let bar = m.bar
         v.on_input { move e =>
+            // The names of the bar are below this, but still open their menus.
+            if bar is .Some(now) && (e.kind is .Move || e.kind is .Down { .. }) { if bar_at(e.x, e.y) is .Some(n) { if n != now { return ui.Reply.Send(Msg.Menu(.Open { about: .Bar { menu: n }, x: 0.0, y: 0.0 })) } } }
             match e.kind {
                 .Down { .. } => ui.Reply.Send(Msg.Menu(.Close))
                 .Wheel { .. } => ui.Reply.Send(Msg.Menu(.Close))
