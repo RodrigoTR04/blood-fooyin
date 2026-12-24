@@ -136,6 +136,7 @@ priv fn choose_node(mut p: Player, row: u64) {
 pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
         .Toggle => {
+            if p.layout_decides() { return }
             p.browse.open = !p.browse.open
             p.browse.chosen = .None
             p.browse.stale = true
@@ -186,7 +187,7 @@ pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio
     }
 }
 
-pub fn draw_browser(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let b = p.browse
     let theme = p.look.colours.clone()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0 })
@@ -195,7 +196,7 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let heard = v.style(ui.Style { color: .Some(theme.accent), font: ui.Font { face: ui.FACE_SEMIBOLD }, clip_children: true })
     let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
     let at = b.view.shown()
-    v.col("browser", ui.Box { w: .Fixed { pt: BROWSE_WIDTH }, h: .Fill }) { mut v =>
+    v.col("browser", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
         v.row("groups", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
             let all = [g.name.clone() for g in fycore.tree.groupings()]
             all.push("Own")
@@ -242,7 +243,7 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
                     draw_row_picture(p, mut v, if row > 0 && !node.tracks.is_empty() { .Some(node.tracks[0]) } else { .None })
                     let title = if node.title.is_empty() { "Unknown" } else { node.title.clone() }
                     let wide = if has_more || row == 0 { 44.0 } else { 0.0 }
-                    v.text_box("title", title, .Fixed { pt: std.num.max(BROWSE_WIDTH - shift - 24.0 - wide - p.picture_space(), 30.0) }, .Fixed { pt: 20.0 }, if is_playing { heard } else { text })
+                    v.text_box("title", title, .Fixed { pt: std.num.max(width - shift - 24.0 - wide - p.picture_space(), 30.0) }, .Fixed { pt: 20.0 }, if is_playing { heard } else { text })
                     if wide > 0.0 { v.text_box("count", "$count", .Fixed { pt: wide }, .Fixed { pt: 20.0 }, quiet) }
                 }
                 v.on_input { move e =>

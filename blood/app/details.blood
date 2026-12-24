@@ -101,7 +101,7 @@ priv fn Player.change_stats(mut p: Player, tracks: Vec<fycore.Track>, change: |m
 
 /// Works the page out again if the tracks have changed.
 pub fn Player.show_details(mut p: Player) {
-    if !p.details.open { return }
+    if !p.details.open && p.shown_part("SelectionInfo") is .None { return }
     let key = p.details_key()
     if key == p.details.seen { return }
     p.details.seen = key
@@ -118,7 +118,7 @@ pub fn Player.show_details(mut p: Player) {
 
 /// Adds what looking into the file has told.
 pub fn Player.take_facts(mut p: Player, key: str, f: fyaudio.Facts) {
-    if !p.details.open || key != p.details.asked { return }
+    if (!p.details.open && p.shown_part("SelectionInfo") is .None) || key != p.details.asked { return }
     p.details.asked = ""
     // The library may know some of it.
     let known = false
@@ -135,7 +135,6 @@ priv const SKIPS: [fycore.Skip; 3] = [.Never, .Shuffled, .Always]
 pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
-    let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
     v.row("details-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("title", "Details", strong)
         v.space()
@@ -151,14 +150,23 @@ pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.space()
         button(mut v, p.look, "forget", if p.details.forgetting { "Really forget them?" } else { "Forget the plays" }, ui.kit.ButtonStyle { kind: if p.details.forgetting { .Danger } else { .Secondary }, size: .Sm }, .Details(.ForgetPlays))
     } }
+    draw_sections(p, mut v, width)
+}
+
+/// What's known about the tracks, one below the other.
+pub fn draw_sections(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
+    let names = std.num.min(190.0, width * 0.36)
     v.scroll("details", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         for i in 0..p.details.sections.len() {
             let s = p.details.sections[i]
             v.text_box("title-$i", s.title, .Fill, .Fixed { pt: 24.0 }, strong)
             for n in 0..s.lines.len() {
                 v.row("line-$i-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v =>
-                    v.text_box("name", s.lines[n].0, .Fixed { pt: 190.0 }, .Hug, muted)
-                    v.text_box("value", s.lines[n].1, .Fixed { pt: std.num.max(width - 212.0, 80.0) }, .Hug, plain)
+                    v.text_box("name", s.lines[n].0, .Fixed { pt: names }, .Hug, muted)
+                    v.text_box("value", s.lines[n].1, .Fixed { pt: std.num.max(width - names - 22.0, 40.0) }, .Hug, plain)
                 }
             }
         }

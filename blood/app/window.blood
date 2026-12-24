@@ -218,10 +218,12 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
         button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
         button(mut v, p.look, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
         v.space()
+        if p.free.layout is .None {
         let browse: ui.kit.ButtonKind = if p.browse.open { .Primary } else { .Secondary }
         button(mut v, p.look, "browse", "Browse", ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Browse(.Toggle))
         let filters: ui.kit.ButtonKind = if p.filters.open { .Primary } else { .Secondary }
         button(mut v, p.look, "filter-toggle", "Filters", ui.kit.ButtonStyle { kind: filters, size: .Sm }, .Filter(.Toggle))
+        }
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
         button(mut v, p.look, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
         let radio: ui.kit.ButtonKind = if p.tab is .Radio { .Primary } else { .Secondary }
@@ -241,18 +243,24 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
 priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
     let t = p.first_rated()
     let stats = if t is .Some(first) { first.stats.clone() } else { fycore.Stats {} }
-    let half_stars = stats.half_stars()
     let loved = stats.loved
     let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
     v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
+        draw_stars(p, mut v)
+        button(mut v, p.look, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .ToggleLove)
+    }
+}
+
+priv fn draw_stars(p: Player, mut v: ui.View<Msg>) {
+        let t = p.first_rated()
+        let half_stars = if t is .Some(first) { first.stats.half_stars() } else { 0 }
+        let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
         // Buttons need something in them.
         let look = p.texts.texts.stars
         for n in 1..6 {
             let star = if half_stars >= n * 2 { look.full.clone() } else if half_stars == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }
             button(mut v, p.look, "star-$n", star, style, .Star(n))
         }
-        button(mut v, p.look, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .ToggleLove)
-    }
 }
 
 /// What can be done with the selected tracks.
@@ -344,9 +352,13 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     if p.on_list() { draw_keys(p, mut v) }
     let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
+        if p.is_free() {
+            draw_free(p, mut v, width)
+            return
+        }
         if !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
         v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v => draw_body(p, mut v, width) }
-        draw_strip(p, mut v, width)
+        if p.free.layout is .None { draw_strip(p, mut v, width) }
         if p.wanted_look.controls_below { draw_controls(p, mut v, width) }
     }
 }
@@ -371,6 +383,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     if p.scripts.open {
         draw_scripts(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.free.open {
+        draw_layouts(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }
@@ -527,25 +544,14 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
         let height = v.height()
         draw_enlarged(p, mut v, width, list_space(p, height) + ROW_HEIGHT)
     } else if p.shown.is_empty() && !p.scanning && !p.has_browser(width) && !p.has_guide(width) && p.filter_height(v.height()) == 0.0 {
-        let hint = if empty && (p.tab == Tab.List { id: LIBRARY }) {
-            "Type the folder your music is in above and press Open."
-        } else if p.tab is .Radio {
-            p.radio_hint()
-        } else if !p.search.is_empty() {
-            "Nothing here matches the search."
-        } else if (if p.tab is .List { id } { p.is_auto(id) } else { false }) {
-            "Nothing in the library fits this playlist's search now. Tracks show up here as soon as they do."
-        } else {
-            "There's nothing here yet. Select tracks in the library to add them."
-        }
-        v.text("hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
+        v.text("hint", p.empty_hint(), v.style(ui.Style { color: .Some(theme.muted) }))
         v.spacer("rest", .Fill, .Fill)
     } else {
         v.row("content", ui.Box { w: .Fill, h: .Fill, gap: PANEL_GAP }) { mut v =>
             let room = p.list_width(width)
             let sides = p.wanted_look
-            if p.has_browser(width) && !sides.browser_right { draw_browser(p, mut v, field) }
-            if p.has_guide(width) && !sides.browser_right { draw_guide(p, mut v) }
+            if p.has_browser(width) && !sides.browser_right { draw_browser(p, mut v, BROWSE_WIDTH, field) }
+            if p.has_guide(width) && !sides.browser_right { draw_guide(p, mut v, BROWSE_WIDTH) }
             if p.has_panel(width) && sides.artwork_left { draw_panel(p, mut v, field) }
             v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
                 let filters = p.filter_height(v.height())
@@ -555,8 +561,8 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
                 draw_rows(p, mut v, room)
             }
             if p.has_panel(width) && !sides.artwork_left { draw_panel(p, mut v, field) }
-            if p.has_browser(width) && sides.browser_right { draw_browser(p, mut v, field) }
-            if p.has_guide(width) && sides.browser_right { draw_guide(p, mut v) }
+            if p.has_browser(width) && sides.browser_right { draw_browser(p, mut v, BROWSE_WIDTH, field) }
+            if p.has_guide(width) && sides.browser_right { draw_guide(p, mut v, BROWSE_WIDTH) }
         }
     }
     draw_bottom(p, mut v, width)

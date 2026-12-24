@@ -180,8 +180,13 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
 
 pub fn Player.fit_filters(mut p: Player, window_height: f32) {
     let height = std.num.max(p.filter_height(window_height) - FILTER_HEAD - FILTER_GAP - (if p.filters.editing { 70.0 } else { 0.0 }), 0.0)
+    for n in 0..p.filters.columns.len() { p.fit_filter(n, height) }
+}
+
+/// Fits the rows of one of the filters to `height`.
+fn Player.fit_filter(mut p: Player, n: u64, height: f32) {
     let row = p.filter_row()
-    for c in mut p.filters.columns { if c.view.view != ui.engine.height_units(height) { c.view = filter_view(c.rows.len() + 1, height, c.view.offset(), row) } }
+    if p.filters.columns[n].view.view != ui.engine.height_units(height) { p.filters.columns[n].view = filter_view(p.filters.columns[n].rows.len() + 1, height, p.filters.columns[n].view.offset(), row) }
 }
 
 priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
@@ -203,9 +208,13 @@ priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
     c.last = row
 }
 
+/// Filters are about the library, but in a layout they can be there when something else is shown.
+priv fn to_library(mut p: Player) { if p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } }
+
 pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
         .Toggle => {
+            if p.layout_decides() { return }
             p.filters.open = !p.filters.open
             if p.filters.open {
                 if p.filters.columns.is_empty() {
@@ -218,12 +227,14 @@ pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio
         .Choose { filter, row, toggle, extend } => {
             if filter >= p.filters.columns.len() { return }
             choose_row(mut p.filters.columns[filter], row, toggle, extend)
+            to_library(mut p)
             refresh(mut p)
             let _ = p.view.scroll_to(0)
         }
         .Play { filter, row } => {
             if filter >= p.filters.columns.len() { return }
             choose_row(mut p.filters.columns[filter], row, false, false)
+            to_library(mut p)
             refresh(mut p)
             let _ = p.view.scroll_to(0)
             if place_at(p, 0) is .Some(place) { start(mut p, place, mut out) }
@@ -260,7 +271,8 @@ pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio
     }
 }
 
-pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+/// One of the filters, which is `wide`.
+pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
     let f = p.filters
     let theme = p.look.colours.clone()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
@@ -269,6 +281,52 @@ pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
     let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
     let quiet_left = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
     let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), clip_children: true })
+    let c = f.columns[n]
+    let at = c.view.shown()
+    let count = c.scripts.count
+    let each = std.num.max((wide - 12.0 - 44.0 - p.picture_space()) / count.to_f32(), 20.0)
+    v.col("filter-$n", ui.Box { w: .Fixed { pt: wide }, h: .Fill }) { mut v =>
+        v.row("heads", ui.Box { w: .Fill, h: .Fixed { pt: FILTER_HEAD - 4.0 } }) { mut v =>
+            for i in 0..count {
+                // Those that only have one name can still be put in the order of the others.
+                let title = if c.names[i].is_empty() { "–" } else { c.names[i].clone() }
+                v.text_box("head-$i", "$title${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
+                v.on_click(.Filter(.Flip { filter: n, column: i }))
+            }
+        }
+        v.list("values", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+            for row in at.first..at.end {
+                let is_chosen = if row == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[row - 1].key) }
+                let names: Vec<str> = if row == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[row - 1].columns.clone() }
+                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.filter_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                    draw_row_picture(p, mut v, if row > 0 && !c.rows[row - 1].tracks.is_empty() { .Some(c.rows[row - 1].tracks[0]) } else { .None })
+                    for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 }, if i == 0 { text } else { quiet_left }) }
+                    v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 }, quiet)
+                }
+                v.on_input { move e =>
+                    match e.kind {
+                        .Down { button, clicks } if button is .Left => {
+                            let toggle = e.mods.cmd || e.mods.ctrl
+                            if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row })) }
+                            ui.Reply.Send(Msg.Filter(.Choose { filter: n, row, toggle, extend: e.mods.shift }))
+                        }
+                        _ => .Pass
+                    }
+                }
+            }
+        }
+        v.on_input { move e =>
+            match e.kind {
+                .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
+                _ => .Pass
+            }
+        }
+    }
+}
+
+pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    let f = p.filters
+    let theme = p.look.colours.clone()
     let total: f32 = 0.0
     for c in f.columns { total += c.width }
     let room = width - FILTER_GAP * (f.columns.len() - 1).to_f32() - 74.0
@@ -288,48 +346,7 @@ pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
         }
         v.row("filter-lists", ui.Box { w: .Fill, h: .Fill, gap: FILTER_GAP }) { mut v =>
             for n in 0..f.columns.len() {
-                let c = f.columns[n]
-                let wide = std.num.max(room * c.width / total, 60.0)
-                let at = c.view.shown()
-                let count = c.scripts.count
-                let each = std.num.max((wide - 12.0 - 44.0 - p.picture_space()) / count.to_f32(), 20.0)
-                v.col("filter-$n", ui.Box { w: .Fixed { pt: wide }, h: .Fill }) { mut v =>
-                    v.row("heads", ui.Box { w: .Fill, h: .Fixed { pt: FILTER_HEAD - 4.0 } }) { mut v =>
-                        for i in 0..count {
-                            // Those that only have one name can still be put in the order of the others.
-                            let title = if c.names[i].is_empty() { "–" } else { c.names[i].clone() }
-                            v.text_box("head-$i", "$title${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
-                            v.on_click(.Filter(.Flip { filter: n, column: i }))
-                        }
-                    }
-                    v.list("values", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
-                        for row in at.first..at.end {
-                            let is_chosen = if row == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[row - 1].key) }
-                            let names: Vec<str> = if row == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[row - 1].columns.clone() }
-                            v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.filter_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
-                                draw_row_picture(p, mut v, if row > 0 && !c.rows[row - 1].tracks.is_empty() { .Some(c.rows[row - 1].tracks[0]) } else { .None })
-                                for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 }, if i == 0 { text } else { quiet_left }) }
-                                v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 }, quiet)
-                            }
-                            v.on_input { move e =>
-                                match e.kind {
-                                    .Down { button, clicks } if button is .Left => {
-                                        let toggle = e.mods.cmd || e.mods.ctrl
-                                        if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row })) }
-                                        ui.Reply.Send(Msg.Filter(.Choose { filter: n, row, toggle, extend: e.mods.shift }))
-                                    }
-                                    _ => .Pass
-                                }
-                            }
-                        }
-                    }
-                    v.on_input { move e =>
-                        match e.kind {
-                            .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
-                            _ => .Pass
-                        }
-                    }
-                }
+                draw_filter(p, mut v, n, std.num.max(room * f.columns[n].width / total, 60.0))
             }
             button(mut v, p.look, "filter-change", if f.editing { "Done" } else { "Change" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Filter(.Edit))
         }

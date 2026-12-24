@@ -37,7 +37,8 @@ pub fn Player.list_width(p: Player, width: f32) -> f32 {
 /// that was last asked for.
 pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> Option<fylibrary.CoverRequest> {
     let inner = width - MARGIN * 2.0
-    if !p.enlarged && !p.has_panel(inner) { return .None }
+    let part: Option<(u64, fycore.layout.Place)> = if p.is_free() { p.shown_part("ArtworkPanel") } else { .None }
+    if !p.enlarged && part is .None && (p.is_free() || !p.has_panel(inner)) { return .None }
     let .Some(t) = p.pictured() else {
         let had = !(p.art is .None)
         p.art = .None
@@ -46,7 +47,7 @@ pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> 
         p.loading_art = false
         return .None
     }
-    let points = if p.enlarged { std.num.min(inner, list_space(p, height)) } else { PANEL_WIDTH }
+    let points = if p.enlarged { std.num.min(inner, list_space(p, height)) } else if part is .Some(x) { std.num.min(x.1.w, x.1.h).to_f32() } else { PANEL_WIDTH }
     // In steps, so that resizing the window doesn't load it again each time.
     let pixels = (points * std.num.max(scale, 1.0)).to_u64()
     let room = std.num.clamp((pixels + 79) / 80 * 80, 80, MOST_PIXELS)

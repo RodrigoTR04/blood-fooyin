@@ -237,7 +237,7 @@ priv fn show_wave(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.s
     let _ = found.drain(mut ready)
     for f in ready { p.wave_found(f) }
     let Some(info) = r.window(.Main) else { return }
-    let .Some(d) = p.draw_wave(seek_width(info.w - MARGIN * 2.0), info.scale) else { return }
+    let .Some(d) = p.draw_wave(seek_width(if p.shown_part("SeekBar") is .Some(x) { x.1.w.to_f32() } else { info.w - MARGIN * 2.0 }), info.scale) else { return }
     let old = p.wave.pictures
     p.wave.pictures = .None
     let played = ui.ImageId.none()
@@ -290,7 +290,7 @@ priv fn show_visual(
     let _ = heard.drain(mut pieces)
     for piece in pieces { p.visual.heard.take(piece) }
     let Some(info) = r.window(.Main) else { return }
-    let .Some(c) = p.draw_visual(fycore.date.now_ms(), info.w - MARGIN * 2.0, info.scale) else { return }
+    let .Some(c) = p.draw_visual(fycore.date.now_ms(), p.visual_width(info.w - MARGIN * 2.0), info.scale) else { return }
     let id = p.visual.picture
     let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, c.pixels.view_of(), c.width, c.height) }
     p.visual.picture = id
@@ -336,13 +336,15 @@ priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: 
         r.invalidate(.Main)
     }
     if move std.mem.take(mut p.lyrics.to_search) is .Some(request) { let _ = searches.send(move request) }
-    if !(p.tab is .Lyrics) { return }
+    if !p.sees_lyrics() { return }
     let Some(info) = r.window(.Main) else { return }
     let texts = p.lyrics.unmeasured()
     let widths: Vec<f32> = []
     let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, p.lyrics.size.to_f32(), p.lyrics_face(), "")) } }
     if widths.len() == texts.len() && !texts.is_empty() { p.lyrics.measure(widths) }
-    if p.lyrics.fit(p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) {
+    let part = p.shown_part("Lyrics")
+    let room: (f32, f32) = if part is .Some(x) { (x.1.w.to_f32(), x.1.h.to_f32()) } else { (p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) }
+    if p.lyrics.fit(room.0, room.1) {
         let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms())
         r.invalidate(.Main)
     }
@@ -401,6 +403,28 @@ priv fn do_theme_wish(mut p: Player, home: str) needs { std.sys.Fs } {
             }
             let text = theme_file_text(p.wanted_look.look().raw, p.wanted_look.font, p.wanted_look.lyrics_font)
             p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(text))).is_ok() { "Saved the theme in $path" } else { "$path can't be written" }
+        }
+    }
+}
+
+/// Reads or writes a layout file, if that's wanted.
+priv fn do_layout_wish(mut p: Player, home: str) needs { std.sys.Fs, std.sys.Clock } {
+    let .Some(wish) = move std.mem.take(mut p.free.wish) else { return }
+    match wish {
+        .Open(path) => {
+            let place = full_path(path, home)
+            let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
+            let text: Option<str> = if size > MOST_LAYOUT_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
+            p.message = if text is .Some(some) { p.take_layout(some) } else if size > MOST_LAYOUT_BYTES { "That file is too large for a layout" } else { "$path can't be read" }
+        }
+        .Save(path) => {
+            let place = full_path(path, home)
+            if (try std.sys.Fs.exists(place)).ok() ?? false {
+                p.message = "$path is there already"
+                return
+            }
+            let .Some(l) = p.free.layout else { return }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str("${l.text()}\n"))).is_ok() { "Saved the layout in $path" } else { "$path can't be written" }
         }
     }
 }
@@ -493,6 +517,7 @@ priv fn show(
     // The session is in the player's own folder in there.
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
+    p.restore_layout(session)
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
     let _ = commands.send(.SetEffects { effects: p.sound.effects })
     let _ = commands.send(.SetDevice { name: p.sound.device.clone() })
@@ -542,7 +567,9 @@ priv fn show(
             p.update(msg, mut out, mut work)
             if p.keys.wants_search {
                 p.keys.wants_search = false
-                cmds.focus(ui.Id.root().child("page").child("body").child("search-row").child("search"))
+                let id = ui.Id.root()
+                for key in p.search_path() { id = id.child(key) }
+                cmds.focus(id)
             }
             if p.words.wants_focus {
                 p.words.wants_focus = false
@@ -587,17 +614,23 @@ priv fn show(
             }
         }
         do_theme_wish(mut p, home)
+        do_layout_wish(mut p, home)
         set_fonts(mut r, mut p)
-        p.resize_list(list_space(p, height) - p.filter_height(height))
-        p.fit_filters(height)
+        let is_free = p.fit_free(if r.window(.Main) is .Some(info) { info.w } else { WIDTH }, height)
+        if !is_free {
+            p.resize_list(list_space(p, height) - p.filter_height(height))
+            p.fit_filters(height)
+        }
         p.fit_words(height)
         if p.words.wants_paste {
             p.words.wants_paste = false
             if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.paste_words(text) }
             r.invalidate(.Main)
         }
-        p.fit_browser(list_space(p, height))
-        p.fit_guide(list_space(p, height))
+        if !is_free {
+            p.fit_browser(list_space(p, height))
+            p.fit_guide(list_space(p, height))
+        }
         window.store(r.window_handle(.Main), .Release)
         let wanted: Vec<fydesktop.Ask> = []
         if asks.drain(mut wanted) > 0 {

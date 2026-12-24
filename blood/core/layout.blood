@@ -55,11 +55,11 @@ pub fn Node.set_text(mut n: Node, name: str, value: str) {
     let text = std.json.encode(value)
     for i in 0..n.config.len() {
         if n.config[i].0 == name {
-            n.config[i] = (name, text)
+            n.config[i] = (name.clone(), text)
             return
         }
     }
-    n.config.push((name, text))
+    n.config.push((name.clone(), text))
 }
 
 // Files.
@@ -332,7 +332,7 @@ pub fn Layout.all(l: Layout) -> Vec<u64> {
     // Those in something come right after it.
     while i < out.len() {
         let some = l.nodes[out[i]].children.clone()
-        for n in 0..some.len() { out.insert(i + 1 + n, some[n]) }
+        for n in 0..some.len() { let _ = (try out.insert(i + 1 + n, some[n])).is_ok() }
         i += 1
     }
     out
@@ -377,7 +377,7 @@ priv fn unlock_one(mut l: Layout, at: u64) {
 pub fn Layout.insert(mut l: Layout, at: u64, widget: str, columns: bool, before: bool) -> u64 {
     let kind = if columns { COLUMNS } else { ROWS }
     let new = l.nodes.len()
-    l.nodes.push(Node { widget })
+    l.nodes.push(Node { widget: widget.clone() })
     if l.parent(at) is .Some(p) {
         if l.nodes[p.0].widget == kind {
             // They share the room it had.
@@ -386,7 +386,7 @@ pub fn Layout.insert(mut l: Layout, at: u64, widget: str, columns: bool, before:
                 l.nodes[at].size = half
                 l.nodes[new].size = half
             }
-            l.nodes[p.0].children.insert(if before { p.1 } else { p.1 + 1 }, new)
+            let _ = (try l.nodes[p.0].children.insert(if before { p.1 } else { p.1 + 1 }, new)).is_ok()
             return tidy(mut l, new)
         }
     }
@@ -403,10 +403,10 @@ pub fn Layout.insert(mut l: Layout, at: u64, widget: str, columns: bool, before:
 /// Puts a part behind a tab next to `at`'s, and opens it. If `at` isn't behind a tab yet, it is then.
 pub fn Layout.add_tab(mut l: Layout, at: u64, widget: str, title: str, own_title: str) -> u64 {
     let new = l.nodes.len()
-    l.nodes.push(Node { widget, title })
+    l.nodes.push(Node { widget: widget.clone(), title: title.clone() })
     if l.parent(at) is .Some(p) {
         if l.nodes[p.0].widget == TABS {
-            l.nodes[p.0].children.insert(p.1 + 1, new)
+            let _ = (try l.nodes[p.0].children.insert(p.1 + 1, new)).is_ok()
             l.nodes[p.0].open = p.1 + 1
             return tidy(mut l, new)
         }
@@ -416,14 +416,14 @@ pub fn Layout.add_tab(mut l: Layout, at: u64, widget: str, title: str, own_title
     put_in_place(mut l, at, tabs)
     l.nodes[tabs].children = [at, new]
     l.nodes[tabs].open = 1
-    l.nodes[at].title = own_title
+    l.nodes[at].title = own_title.clone()
     tidy(mut l, new)
 }
 
 /// Has another part where `at` is.
 pub fn Layout.replace(mut l: Layout, at: u64, widget: str) {
     if l.nodes[at].widget == widget { return }
-    l.nodes[at].widget = widget
+    l.nodes[at].widget = widget.clone()
     l.nodes[at].config = []
     l.nodes[at].children = []
     if l.nodes[at].widget == LISTS {

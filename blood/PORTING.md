@@ -47,7 +47,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. A whole ripped CD can be compared with what others got, through AccurateRip (`core/rip.blood`, `app/rip.blood`), also for other pressings. Its sums are the C++ version's, but the site itself hasn't been asked yet |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Fonts and sizes for each part, and the finer points of how things look, aren't ported |
-| Layouts | The controls can be at the bottom, and the artwork and browser panels on either side. Arranging widgets freely and layout files aren't ported |
+| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 35 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side |
 | Audio CDs, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
@@ -55,7 +55,7 @@ The plan is a small working player first, then the remaining features and plugin
 
 Found by going through the C++ version's settings, widgets, menus and plugins. Smaller differences are under "Differences".
 
-- Arranging the window freely: layouts, widgets, splitters, docks and pictures behind them. Fonts and sizes for each part.
+- Docks and toolbars in layouts, pictures behind the parts, and fonts and sizes for each of them. Themes and window sizes in layout files, which stay in them but do nothing here.
 - projectM, the disc styles and reflections of artwork, and covers in flow.
 - Groups of playlists inside others, playlists that show their tracks in several lines, and columns of their own for each playlist.
 - Saved searches as tabs, and filters elsewhere than above the library.
@@ -83,6 +83,9 @@ interface" below for why.
 
 ## Differences from the C++ version
 
+- In a layout, the list, the queue, the library tree and others that scroll are only shown once, and one visual moves at a time.
+  Each filter is a column of the same search, and choosing something in it always shows the library. Without an icon or menu bar,
+  what a layout has no part for is behind the Menu button or F10.
 - Going online through a proxy isn't possible, since Blood's web client has no way to.
 - When the queue is what plays, selecting a track doesn't make it come next.
 - Playlists that are kept as files are written a few seconds after a change. A file with the same name that isn't from the
@@ -241,7 +244,7 @@ aren't in that file. "Save as" on the Statistics tab writes one that the C++ ver
 `libfooyin_core`, and the `compare_*.py` scripts in `parity/` generate inputs and compare the results.
 `compare_eval.py` compares evaluation, searches and sorting. `compare_history.py` compares track hashes, statistics,
 imports, exports and finding a phone's files. `compare_gain.py` compares ReplayGain, `compare_lyrics.py` reading lyrics, `compare_cue.py` reading and changing CUE
-sheets, `compare_auto.py` autoplaylists, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
+sheets, `compare_auto.py` autoplaylists, `compare_share.py` how layouts share out room and their files, `compare_tree.py` the library tree, `compare_filter.py` filter columns, `compare_wave.py` waveforms, `compare_spectrum.py` the spectrum's bars, `compare_songs.py` tracker modules and game music (against their libraries), `compare_check.py` finding damage (against `ffmpeg`), `compare_equaliser.py` the equaliser's sound,
 `compare_convert.py` converted files, and
 `compare_kinds.py` which format files are in, and
 `compare_tags.py` has each version change the same

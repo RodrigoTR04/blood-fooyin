@@ -1,0 +1,91 @@
+namespace fooyin
+
+priv fn did(mut p: Player, msg: FreeMsg) needs { std.sys.Clock } {
+    let out: Vec<fyaudio.Command> = []
+    p.update_free(msg, mut out)
+}
+priv fn parts_of(p: Player) -> str { if p.free.layout is .Some(l) { std.text.join([l.nodes[at].widget.clone() for at in l.all() if !l.nodes[at].holds()], " ") } else { "" } }
+
+test "every ready layout can be used" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        let all = p.all_layouts()
+        assert all.len() == READY_LAYOUTS.len()
+        for i in 0..all.len() {
+            did(mut p, .Use(i))
+            assert p.is_free() && p.fit_free(1000.0, 700.0) && p.free.places.len() == all[i].nodes.len()
+            // Everything in them is something here.
+            for n in all[i].nodes { assert part_name(n.widget) != n.widget }
+        }
+        assert p.filters.open && p.filters.columns.len() == 2 && p.filters.columns[1].names[1] == "Album Artist"
+        did(mut p, .Use(4))
+        assert p.filters.columns.len() == 4 && p.filters.columns[0].names[0] == "Genre" && !p.browse.open
+    }
+}
+
+test "the usual window comes back as it was" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        p.browse.open = true
+        p.visual.kind = .Spectrum
+        let filters = p.filters.text.clone()
+        did(mut p, .Use(3))
+        assert !p.browse.open && p.filters.open && p.filters.text != filters
+        let _ = p.fit_free(1000.0, 700.0)
+        assert p.visual.kind == .Off
+        // What's remembered is both.
+        let s = read_session(p.session(1000.0, 700.0).text())
+        assert s.browsing && !s.filtering && s.visual == .Spectrum && s.filters == filters && s.layout.contains("Obsidian")
+        let q = Player.new(1)
+        q.restore(s)
+        q.restore_layout(s)
+        assert q.is_free() && q.filters.columns.len() == 2
+        did(mut q, .Usual)
+        assert q.browse.open && !q.filters.open && q.visual.kind == .Spectrum && q.filters.text == filters && !q.is_free()
+    }
+}
+
+test "arranging the window" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        did(mut p, .Edit)
+        let first = parts_of(p)
+        assert p.free.editing && first.starts_with("PlayerControls SeekBar") && p.edges_move()
+        let _ = p.fit_free(1000.0, 700.0)
+        let at = if p.shown_part("StatusBar") is .Some(x) { x.0 } else { 0 }
+        did(mut p, .Choose(at))
+        did(mut p, .Pick(.Above))
+        did(mut p, .Put("Spectrum"))
+        let _ = p.fit_free(1000.0, 700.0)
+        assert parts_of(p).contains("Spectrum StatusBar") && p.visual.kind == .Spectrum && p.visual.height() == p.visual.room && p.visual.room >= 40.0
+        did(mut p, .Pick(.Tab))
+        did(mut p, .Put("LibraryFilter"))
+        assert p.filters.open && p.filters.columns.len() == 1
+        did(mut p, .Column("Year = %year%"))
+        assert p.filters.columns[0].names[0] == "Year"
+        did(mut p, .Remove)
+        assert !p.filters.open
+        did(mut p, .Pick(.Another))
+        did(mut p, .Put("ScriptDisplay"))
+        did(mut p, .Script("%title%!"))
+        p.playing = .Some(Play { serial: 1, track: fycore.Track { path: "/a", title: "A" }, place: .Station { entry: 0 } })
+        let _ = p.fit_free(1000.0, 700.0)
+        p.tell_free()
+        assert p.free.texts.lookup(p.free.chosen) == .Some("A!")
+        while !p.free.before.is_empty() { did(mut p, .Undo) }
+        assert parts_of(p) == first
+        while !p.free.after.is_empty() { did(mut p, .Redo) }
+        assert parts_of(p).contains("ScriptDisplay")
+        // It's kept by name, but never under one that's there from the start.
+        did(mut p, .Name("Simple"))
+        did(mut p, .Keep)
+        assert p.free.kept.len() == 1 && p.free.kept[0].name == "Simple (mine)" && p.all_layouts().len() == READY_LAYOUTS.len() + 1
+        did(mut p, .Forget(READY_LAYOUTS.len()))
+        assert p.free.kept.is_empty() && p.take_layout("{") == "That layout can't be used, since it isn't JSON"
+    }
+}
+
+test "marks in texts are left out" {
+    assert without_marks("<b>One</b> <size=20>two</size> <3 a <c> <rgb=1,2,3>x") == "One two <3 a <c> x"
+    assert rows_of_names(["aaaa", "bbbb", "cccc"], 130.0).len() == 2 && rows_of_names([], 100.0) == [[]]
+}

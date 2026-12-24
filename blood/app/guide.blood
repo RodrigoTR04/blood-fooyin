@@ -122,7 +122,7 @@ pub fn Player.countries_found(mut p: Player, all: Vec<fyonline.Country>) {
     if all.is_empty() { let _ = p.radio.guide.unfolded.remove(COUNTRIES) }
 }
 
-pub fn draw_guide(p: Player, mut v: ui.View<Msg>) {
+pub fn draw_guide(p: Player, mut v: ui.View<Msg>, width: f32) {
     let g = p.radio.guide
     let theme = p.look.colours.clone()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0 })
@@ -132,7 +132,7 @@ pub fn draw_guide(p: Player, mut v: ui.View<Msg>) {
     let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
     let rows = p.radio.guide_rows()
     let at = g.view.shown()
-    v.col("guide", ui.Box { w: .Fixed { pt: BROWSE_WIDTH }, h: .Fill }) { mut v =>
+    v.col("guide", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
         v.list("guide-rows", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
             for i in at.first..std.num.min(at.end, rows.len()) {
                 let row = rows[i].clone()
@@ -141,7 +141,7 @@ pub fn draw_guide(p: Player, mut v: ui.View<Msg>) {
                 v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: GUIDE_ROW }, align: .Center, style: if !heading && row.what == g.chosen && !p.radio.showing_saved { chosen } else { plain } }) { mut v =>
                     v.on_click(.Radio(.Guide(.Choose(i))))
                     v.text_box("mark", mark, .Fixed { pt: 20.0 }, .Fixed { pt: 20.0 }, quiet)
-                    v.text_box("title", row.title, .Fixed { pt: BROWSE_WIDTH - 24.0 - 44.0 }, .Fixed { pt: 20.0 }, if heading { strong } else { text })
+                    v.text_box("title", row.title, .Fixed { pt: std.num.max(width - 24.0 - 44.0, 30.0) }, .Fixed { pt: 20.0 }, if heading { strong } else { text })
                     if row.count > 0 { v.text_box("count", "${row.count}", .Fixed { pt: 44.0 }, .Fixed { pt: 20.0 }, quiet) }
                 }
             }

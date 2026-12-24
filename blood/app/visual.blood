@@ -28,6 +28,8 @@ pub struct Visual {
     pub shape_style: fyaudio.ShapeStyle = fyaudio.ShapeStyle {}
     /// Which of `VISUAL_HEIGHTS` it has.
     pub tall: u64 = 0
+    /// How high it is in a layout, or 0.
+    pub room: f32 = 0.0
     /// The spectrogram that moves, whose style counts for the other one too.
     pub roll: fyaudio.Roll = no_roll()
     /// Which play it's of.
@@ -45,7 +47,7 @@ pub struct Visual {
 
 priv fn no_bars() -> fyaudio.Bars { fyaudio.Bars.new(fyaudio.SpectrumStyle {}) }
 priv fn no_roll() -> fyaudio.Roll { fyaudio.Roll.new(fyaudio.GramStyle {}) }
-pub fn Visual.height(v: Visual) -> f32 { VISUAL_HEIGHTS[std.num.min(v.tall, 2)] }
+pub fn Visual.height(v: Visual) -> f32 { if v.room > 0.0 { return v.room }; VISUAL_HEIGHTS[std.num.min(v.tall, 2)] }
 priv fn no_picture() -> ui.ImageId { ui.ImageId.none() }
 
 pub fn visual_names() -> Vec<str> { [k.1.clone() for k in KINDS] }
@@ -60,7 +62,7 @@ pub fn read_visual(name: str) -> VisualKind {
 pub fn visual_at(n: u64) -> VisualKind { KINDS[std.num.min(n, KINDS.len() - 1)].2 }
 
 /// How much less room there is for everything else.
-pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off { 0.0 } else { p.visual.height() + VISUAL_GAP } }
+pub fn Player.visual_space(p: Player) -> f32 { if p.visual.kind == .Off || !(p.free.layout is .None) { 0.0 } else { p.visual.height() + VISUAL_GAP } }
 
 /// Whether it's moving, or still has to come to rest.
 pub fn Player.visual_moves(p: Player) -> bool {
@@ -88,7 +90,7 @@ pub fn Player.draw_visual(mut p: Player, now_ms: i64, width: f32, scale: f32) ->
     c.accent = p.wanted_look.visual_colour(0, c.accent)
     let peak = p.wanted_look.visual_colour(1, blend(c.bg, c.text, 75))
     let sharp = std.num.max(scale, 1.0)
-    let look = "${p.visual.kind.name()} ${p.visual.tall} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} $peak ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "${p.visual.meter_style.text()} ${p.visual.shape_style.text()}" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
+    let look = "${p.visual.kind.name()} ${p.visual.height()} ${p.visual.roll.style.text()} ${(width * sharp).to_u64()} ${c.bg} ${c.accent} $peak ${if p.visual.kind == .Spectrum { p.visual.style.text() } else { "${p.visual.meter_style.text()} ${p.visual.shape_style.text()}" }} ${p.state == fyaudio.STOPPED} ${if p.visual.whole is .None { "" } else { p.visual.whole_key.clone() }}"
     let passed = now_ms - p.visual.last_ms
     let moves = p.visual_moves() && passed >= VISUAL_PACE - 5
     if !moves && look == p.visual.drawn { return .None }
