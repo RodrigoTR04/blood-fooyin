@@ -287,14 +287,16 @@ pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio
 
 /// One of the filters, which is `wide`.
 pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
+    let own = p.part_font("LibraryFilter")
+    let z = own.times()
     let f = p.filters
     let theme = p.look.colours.clone()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let text = v.style(ui.Style { color: .Some(theme.text), clip_children: true })
-    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
-    let quiet_left = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
-    let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), clip_children: true })
+    let text = v.style(ui.Style { font: own.plain(), color: .Some(theme.text), clip_children: true })
+    let quiet = v.style(ui.Style { font: own.plain(), color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
+    let quiet_left = v.style(ui.Style { font: own.plain(), color: .Some(theme.muted), clip_children: true })
+    let head = v.style(ui.Style { font: own.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), clip_children: true })
     let c = f.columns[n]
     let at = c.view.shown()
     let count = c.scripts.count
@@ -322,8 +324,8 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
                 let names: Vec<str> = if row == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[row - 1].columns.clone() }
                 v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.filter_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
                     draw_row_picture(p, mut v, if row > 0 && !c.rows[row - 1].tracks.is_empty() { .Some(c.rows[row - 1].tracks[0]) } else { .None })
-                    for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 }, if i == 0 { text } else { quiet_left }) }
-                    v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 }, quiet)
+                    for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 * z }, if i == 0 { text } else { quiet_left }) }
+                    v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 * z }, quiet)
                 }
                 v.on_input { move e =>
                     match e.kind {

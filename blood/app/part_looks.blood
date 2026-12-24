@@ -1,0 +1,127 @@
+/// Fonts, sizes and pictures of their own for the parts of a layout.
+namespace fooyin
+
+/// How a part's text is drawn.
+@derive(Copy, Eq)
+pub struct PartFont {
+    pub size: f32 = DRAWN
+    /// The slots of its usual and its strong face.
+    pub face: u8 = 0u8
+    pub strong: u8 = 2u8
+}
+
+/// How much larger everything is than usual.
+pub fn PartFont.times(f: PartFont) -> f32 { f.size / DRAWN }
+pub fn PartFont.plain(f: PartFont) -> ui.Font { if f.size == DRAWN { ui.Font { face: f.face } } else { ui.Font.sized(f.size, f.face) } }
+pub fn PartFont.bold(f: PartFont) -> ui.Font { if f.size == DRAWN { ui.Font { face: f.strong } } else { ui.Font.sized(f.size, f.strong) } }
+/// Its face for text that usually has `face`.
+pub fn PartFont.face_for(f: PartFont, face: u8) -> u8 { if face == 0u8 { f.face } else if face >= 2u8 && face <= 3u8 && f.strong != 2u8 { f.strong } else { face } }
+
+/// The first of the slots for them. Each family has two.
+priv const FIRST_FACE: u64 = 20
+priv const MOST_FAMILIES: u64 = 40
+
+/// A font as Qt writes it, such as `Noto Sans,12,-1,5,400`: its family, and its size in points or 0.
+pub fn read_qt_font(text: str) -> (str, u64) {
+    let parts = text.split(",")
+    let size: u64 = 0
+    if parts.len() > 1 { size = std.num.min(fycore.leading_number(fycore.text.trimmed(parts[1])), 72) }
+    (fycore.text.trimmed(parts[0]), size)
+}
+
+/// Works out the fonts of the parts that can be seen.
+fn Player.find_part_fonts(mut p: Player) {
+    let out: Map<str, PartFont> = Map.new()
+    let families: Vec<str> = []
+    if p.free.layout is .Some(l) {
+        for at in l.all() {
+            let text = l.nodes[at].text_of("Font")
+            if text.is_empty() { continue }
+            let font = read_qt_font(text)
+            let one = PartFont {}
+            if font.1 > 0 { one.size = std.num.clamp(font.1.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 60.0) }
+            if !font.0.is_empty() && families.len() < MOST_FAMILIES {
+                let n = families.len()
+                for i in 0..families.len() { if families[i] == font.0 { n = i } }
+                if n == families.len() { families.push(font.0) }
+                one.face = (FIRST_FACE + n * 2).to_u8()
+                one.strong = (FIRST_FACE + n * 2 + 1).to_u8()
+            }
+            // Those that can be there more than once are told apart by where they are.
+            out.insert("$at", one)
+            let part = window_part(l.nodes[at].widget)
+            if !out.contains(part) { out.insert(part, one) }
+        }
+    }
+    p.free.fonts = out
+    p.free.families = families
+}
+
+/// The font of a part, by its name or by where it is in the layout.
+pub fn Player.part_font(p: Player, part: str) -> PartFont { if p.is_free() { p.free.fonts.lookup(part) ?? PartFont {} } else { PartFont {} } }
+
+/// A picture behind a part.
+@derive(Copy, Eq)
+pub enum Behind { Nothing, Artwork, Own }
+
+/// What's behind a part by its settings, which have the C++ version's names: what it is, its path, whether it's blurred and how
+/// much of it there is.
+pub fn behind_of(n: fycore.layout.Node) -> (Behind, str, bool, f32) {
+    let kind: Behind = .Nothing
+    let blur = false
+    let part: f32 = 0.4
+    for c in n.config {
+        match c.0 {
+            "BackgroundImageMode" => { kind = match fycore.leading_number(c.1) { 1 => .Artwork, 2 => .Own, _ => .Nothing } }
+            "BackgroundBlur" => { blur = fycore.leading_number(c.1) > 0 }
+            "BackgroundOpacity" => { part = std.num.min(fycore.leading_number(c.1), 100).to_f32() / 100.0 }
+            _ => {}
+        }
+    }
+    let path = n.text_of("BackgroundCustomImage")
+    (if kind == .Own && !path.starts_with("/") { .Nothing } else { kind }, path, blur, part)
+}
+
+priv fn own_picture_key(path: str) -> str { "behind $path" }
+
+/// Whether a part has the artwork behind it, so that it has to be there.
+pub fn Player.artwork_behind(p: Player) -> bool {
+    if !p.is_free() { return false }
+    let .Some(l) = p.free.layout else { return false }
+    for at in 0..l.nodes.len() { if at < p.free.places.len() && p.free.places[at].shown && behind_of(l.nodes[at]).0 == .Artwork { return true } }
+    false
+}
+
+/// Asks for the pictures from files that are behind parts.
+fn Player.want_behind(mut p: Player, mut out: Vec<fylibrary.CoverRequest>) {
+    if !p.is_free() { return }
+    let paths: Vec<str> = []
+    if p.free.layout is .Some(l) { for n in l.nodes { let b = behind_of(n); if b.0 == .Own && !paths.contains(b.1) { paths.push(b.1) } } }
+    for path in paths {
+        let key = own_picture_key(path)
+        if p.thumbs.remove(key) is .Some(old) {
+            p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+            continue
+        }
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+        // It's the picture for a track that has none.
+        out.push(fylibrary.CoverRequest { key, track: fycore.Track { path: "" }, cover: .Front, room: 1600, places: fylibrary.ArtPlaces { front: "", back: "", artist: "", no_front: path.clone() } })
+    }
+}
+
+/// Draws what's behind a part, cut off where it has another shape.
+priv fn draw_part_behind(p: Player, mut v: ui.View<Msg>, n: fycore.layout.Node, width: f32, height: f32) {
+    let b = behind_of(n)
+    if b.0 == .Nothing { return }
+    let art: Option<Artwork> = if b.0 == .Artwork { p.art } else if p.thumbs.lookup(own_picture_key(b.1)) is .Some(thumb) { thumb.art } else { .None }
+    let .Some(a) = art else { return }
+    let soft = b.2 && !a.soft.is_none()
+    let part = std.num.max(width / a.width.to_f32(), height / a.height.to_f32())
+    let size = if soft { ui.Size { w: width, h: height } } else { ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part } }
+    // Light is added up here, where the C++ version mixes the numbers of colours. This looks about the same.
+    let much = std.f32.pow(b.3, 2.2)
+    v.col("behind", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        v.decorative()
+        v.image_styled("picture", size, if soft { a.soft } else { a.image }, v.style(ui.Style { opacity: much }))
+    }
+}

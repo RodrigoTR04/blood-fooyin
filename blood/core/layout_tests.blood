@@ -84,3 +84,15 @@ test "parts are added, moved and removed" {
     l.replace(0, "A")
     assert names(l, l.root) == "A" && l.nodes.len() == 1
 }
+
+test "a layout can say how large the window is" {
+    let l = read_layout("{\"Name\":\"A\",\"WindowSize\":{\"Width\":1200,\"Height\":700},\"Options\":{\"X\":[1],\"ApplyTheme\":true},\"Widgets\":[{\"A\":{}}]}").unwrap_or(Layout {})
+    assert l.window_size() == .Some((1200i64, 700i64)) && l.option("ApplyTheme", false) && !l.option("Y", false)
+    l.set_option("ApplyWindowSize", false)
+    assert l.window_size() is .None && l.option("ApplyTheme", false) && l.text().contains("\"X\":[1]")
+    l.set_rest("WindowSize", "{\"Width\":10,\"Height\":700}")
+    l.set_option("ApplyWindowSize", true)
+    assert l.window_size() is .None
+    l.set_rest("WindowSize", "")
+    assert !l.text().contains("WindowSize\":{") && read_layout(l.text()).unwrap_or(Layout {}).option("ApplyWindowSize", false)
+}

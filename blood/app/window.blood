@@ -13,16 +13,17 @@ pub fn list_space(p: Player, window_height: f32) -> f32 {
     std.num.max(window_height - CHROME_HEIGHT - tools - p.wave_space() - p.visual_space() - p.radio_space() - p.searches_space(), ROW_HEIGHT)
 }
 
-priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, style: ui.StyleId) {
-    v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: ROW_HEIGHT }, style)
+priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, height: f32, style: ui.StyleId) {
+    v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: height }, style)
 }
 
 /// A cell with several lines or marks. The first line stands out unless there are marks, which say so themselves.
-priv fn draw_lines(mut v: ui.View<Msg>, key: str, value: str, width: f32, high: f32, marked: bool, usual: ui.Color, quiet: ui.Color, face: u8) {
+priv fn draw_lines(mut v: ui.View<Msg>, key: str, value: str, width: f32, high: f32, marked: bool, usual: ui.Color, quiet: ui.Color, face: u8, f: PartFont) {
     let lines: Vec<Vec<fycore.formatting.Piece>> = []
-    if marked { lines = marked_lines(value) } else { for x in value.split("\n") { lines.push([fycore.formatting.Piece { text: x.clone(), format: fycore.formatting.Format { size: POINTS } }]) } }
+    let size = (POINTS.to_f32() * f.times() + 0.5).to_i64()
+    if marked { lines = marked_lines(value, size) } else { for x in value.split("\n") { lines.push([fycore.formatting.Piece { text: x.clone(), format: fycore.formatting.Format { size } }]) } }
     v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high }, justify: .Center }) { mut v =>
-        for i in 0..std.num.min(lines.len(), MOST_LINES) { draw_marks(mut v, "line-$i", lines[i], width - 6.0, if high == ROW_HEIGHT { ROW_HEIGHT } else { LINE_HEIGHT }, .Left, if i > 0 && !marked { quiet } else { usual }, if i > 0 && !marked { 0u8 } else { face }) }
+        for i in 0..std.num.min(lines.len(), MOST_LINES) { draw_marks(mut v, "line-$i", lines[i], width - 6.0, if lines.len() == 1 { high } else { LINE_HEIGHT * f.times() }, .Left, if i > 0 && !marked { quiet } else { usual }, f.face_for(if i > 0 && !marked { 0u8 } else { face })) }
     }
 }
 
@@ -97,6 +98,8 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
 }
 
 priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let f = p.part_font("Playlist")
+    let z = f.times()
     let theme = p.look.colours.clone()
     let at = p.view.shown()
     let widths = column_widths(p, width)
@@ -105,12 +108,12 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let high = p.track_height()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
-    let text = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
-    let heard = v.style(ui.Style { color: .Some(theme.accent), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
+    let heard = v.style(ui.Style { color: .Some(theme.accent), font: f.bold() })
     // The accent colour can't be read on a selected row, so weight alone marks the track there.
-    let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: f.bold() })
     // One that can't be played.
-    let gone = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
+    let gone = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), clip_children: true })
     v.list("tracks", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
         for i in at.first..at.end {
             let row = p.shown[i]
@@ -142,10 +145,10 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
                     if marked[n] || value.contains("\n") {
                         let usual = if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }
-                        draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 })
+                        draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 }, f)
                         continue
                     }
-                    cell(mut v, "column-$n", value, widths[n], main)
+                    cell(mut v, "column-$n", value, widths[n], ROW_HEIGHT * z, main)
                 }
             }
             v.on_input { move e =>
@@ -178,15 +181,17 @@ pub fn Player.main_column(p: Player) -> u64 {
 }
 
 priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let f = p.part_font("Playlist")
+    let z = f.times()
     let widths = column_widths(p, width)
     let theme = p.look.colours.clone()
-    let head = v.style(ui.Style { color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
-    v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+    let head = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
+    v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT * z }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
         let columns = p.shown_columns()
         if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
         for n in 0..columns.len() {
             let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
-            cell(mut v, "head-$n", "${columns[n].name}$mark", widths[n], head)
+            cell(mut v, "head-$n", "${columns[n].name}$mark", widths[n], ROW_HEIGHT * z, head)
             v.on_click(.SortBy(n))
         }
     }

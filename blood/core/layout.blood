@@ -48,6 +48,42 @@ pub struct Layout {
     pub rest: Vec<(str, str)> = []
 }
 
+/// Something else that a file says, as JSON.
+pub fn Layout.rest_of(l: Layout, name: str) -> Option<str> {
+    for r in l.rest { if r.0 == name { return .Some(r.1.clone()) } }
+    .None
+}
+/// Changes that, or takes it out if `json` is empty.
+pub fn Layout.set_rest(mut l: Layout, name: str, json: str) {
+    l.rest = [(r.0.clone(), r.1.clone()) for r in l.rest if r.0 != name]
+    if !json.is_empty() { l.rest.push((name.clone(), json.clone())) }
+}
+
+/// Whether one of a file's `Options` is on, or `usual` if it doesn't say.
+pub fn Layout.option(l: Layout, name: str, usual: bool) -> bool {
+    let .Some(text) = l.rest_of("Options") else { return usual }
+    let Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return usual }
+    if (try v.get(name)).ok() is .Some(x) { if x is .Bool { value } { value } else { usual } } else { usual }
+}
+/// Turns one on or off. The others stay.
+pub fn Layout.set_option(mut l: Layout, name: str, on: bool) {
+    let parts: Vec<str> = []
+    if l.rest_of("Options") is .Some(text) { if (try std.json.decode<std.json.Value>(text)).ok() is .Some(v) { if v is .Object { keys, values } {
+        for i in 0..keys.len() { if keys[i] != name { parts.push("${std.json.encode(keys[i])}:${std.json.encode(values[i])}") } }
+    } } }
+    parts.push("${std.json.encode(name)}:$on")
+    l.set_rest("Options", "{${std.text.join(parts, ",")}}")
+}
+
+/// The size a window should have, if a file says.
+pub fn Layout.window_size(l: Layout) -> Option<(i64, i64)> {
+    if !l.option("ApplyWindowSize", true) { return .None }
+    let v = (try std.json.decode<std.json.Value>(l.rest_of("WindowSize")?)).ok()?
+    let sides: Vec<i64> = []
+    for name in ["Width", "Height"] { sides.push(fycore.number.to_int(std.json.encode((try v.get(name)).ok()?))?) }
+    if sides[0] < 200 || sides[1] < 150 || sides[0] > 16_000 || sides[1] > 16_000 { .None } else { .Some((sides[0], sides[1])) }
+}
+
 /// A setting of a part as text, or nothing if it's not there or no text.
 pub fn Node.text_of(n: Node, name: str) -> str {
     for c in n.config { if c.0 == name { return (try std.json.decode<str>(c.1)).ok() ?? "" } }
@@ -87,7 +123,7 @@ pub fn read_sizes(state: str) -> Vec<i64> {
 
 priv const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
-priv fn to_base64(b: Vec<u8>) -> str {
+fn to_base64(b: Vec<u8>) -> str {
     let out = ""
     let at: u64 = 0
     while at < b.len() {

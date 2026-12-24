@@ -90,3 +90,25 @@ test "marks in texts are left out" {
     assert line_height_of(marked_lines("<size=20>x")[0]) == 39.0 && marked_lines("a<hr/>b\nc").len() == 4
     assert rows_of_names(["aaaa", "bbbb", "cccc"], 130.0).len() == 2 && rows_of_names([], 100.0) == [[]]
 }
+
+test "a layout can bring a size and colours along" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        p.wanted_look.name = "Nord"
+        p.dress()
+        did(mut p, .Use(1))
+        let _ = p.fit_free(1000.0, 700.0)
+        did(mut p, .KeepSize)
+        did(mut p, .KeepColours)
+        let text = if p.free.layout is .Some(l) { l.text() } else { "" }
+        assert text.contains("\"Width\":1000") && p.free.wants_size is .None
+        let q = Player.new(1)
+        assert q.take_layout(text) == "Using Simple" && q.free.wants_size == .Some((1000.0, 700.0))
+        // Those of a built-in theme get another name, but look the same.
+        assert q.wanted_look.name == "Nord (file)" && q.look.raw.bg == p.look.raw.bg && q.look.raw.accent == p.look.raw.accent
+        did(mut p, .KeepSize)
+        did(mut p, .KeepColours)
+        let plain = if p.free.layout is .Some(l) { l.text() } else { "" }
+        assert !plain.contains("Width") && !plain.contains("Theme\":\"")
+    }
+}

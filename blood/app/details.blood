@@ -155,14 +155,16 @@ pub fn draw_details(p: Player, mut v: ui.View<Msg>, width: f32) {
 
 /// What's known about the tracks, one below the other.
 pub fn draw_sections(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
-    let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
-    let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
+    let f = p.part_font("SelectionInfo")
+    let z = f.times()
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: f.bold() })
+    let muted = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.muted), clip_children: true })
+    let plain = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text) })
     let names = std.num.min(190.0, width * 0.36)
     v.scroll("details", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         for i in 0..p.details.sections.len() {
             let s = p.details.sections[i]
-            v.text_box("title-$i", s.title, .Fill, .Fixed { pt: 24.0 }, strong)
+            v.text_box("title-$i", s.title, .Fill, .Fixed { pt: 24.0 * z }, strong)
             for n in 0..s.lines.len() {
                 v.row("line-$i-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v =>
                     v.text_box("name", s.lines[n].0, .Fixed { pt: names }, .Hug, muted)

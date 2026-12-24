@@ -7,8 +7,8 @@ priv const PICTURE_SIDE: f32 = 34.0
 /// How much of a row's width it takes.
 priv const PICTURE_ROOM: f32 = 42.0
 
-fn Player.browse_row(p: Player) -> f32 { if p.list_pictures { PICTURE_ROW } else { BROWSE_ROW } }
-fn Player.filter_row(p: Player) -> f32 { if p.list_pictures { PICTURE_ROW } else { FILTER_ROW } }
+fn Player.browse_row(p: Player) -> f32 { let own = BROWSE_ROW * p.part_font("LibraryTree").times(); if p.list_pictures { std.num.max(PICTURE_ROW, own) } else { own } }
+fn Player.filter_row(p: Player) -> f32 { let own = FILTER_ROW * p.part_font("LibraryFilter").times(); if p.list_pictures { std.num.max(PICTURE_ROW, own) } else { own } }
 fn Player.picture_space(p: Player) -> f32 { if p.list_pictures { PICTURE_ROOM } else { 0.0 } }
 
 /// Turns the pictures on or off. The rows have another height then.
@@ -98,6 +98,10 @@ pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.C
     let kinds = column_pictures(p)
     let tiled = p.is_free() && has_tiles(p)
     p.want_flow(scale, mut out)
+    if p.is_free() {
+        p.thumb_turn += 1
+        p.want_behind(mut out)
+    }
     if rows.is_empty() && kinds.is_empty() && !tiled { return out }
     p.thumb_turn += 1
     // As large as those of albums, so that they can share them.

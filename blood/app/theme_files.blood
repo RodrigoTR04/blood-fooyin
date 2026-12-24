@@ -145,15 +145,20 @@ priv fn font_json(family: str) -> str {
     "{\"families\":[${std.json.encode(family)}],\"pointSize\":10,\"weight\":400,\"style\":\"normal\",\"underline\":false,\"strikeOut\":false,\"fixedPitch\":false,\"kerning\":true,\"stretch\":0,\"capitalisation\":\"mixedCase\",\"wordSpacing\":0,\"letterSpacing\":{\"type\":\"absolute\",\"value\":0}}"
 }
 
-/// A theme as a file that the C++ version can open too.
-pub fn theme_file_text(c: Colours, font: str, lyrics_font: str) -> str {
+/// The colours here for each use in a Qt palette.
+priv fn palette_of(c: Colours) -> Vec<(str, u32)> {
     let faint = blend(c.bg, c.text, 45)
-    let colours: Vec<(str, u32)> = [
+    [
         ("all.WindowText", c.text), ("disabled.WindowText", faint), ("all.Button", blend(c.surface, c.text, 3)), ("all.Light", blend(c.border, c.text, 10)), ("all.Midlight", c.border), ("all.Dark", blend(c.bg, 0, 20)), ("all.Mid", blend(c.bg, c.surface, 50))
         ("all.Text", c.text), ("disabled.Text", faint), ("all.BrightText", 0xff0000), ("all.ButtonText", c.text), ("disabled.ButtonText", faint), ("all.Base", c.bg), ("all.Window", c.surface), ("all.Shadow", blend(c.bg, 0, 60))
         ("all.Highlight", c.accent), ("disabled.Highlight", blend(c.bg, c.text, 20)), ("all.HighlightedText", c.on_accent), ("disabled.HighlightedText", faint), ("all.Link", standing_out(c.accent, c.bg, 4.5)), ("all.LinkVisited", standing_out(blend(c.accent, c.muted, 40), c.bg, 4.5))
         ("all.AlternateBase", blend(c.bg, c.text, 5)), ("all.ToolTipBase", c.surface), ("all.ToolTipText", c.text), ("all.PlaceholderText", c.muted)
     ]
+}
+
+/// A theme as a file that the C++ version can open too.
+pub fn theme_file_text(c: Colours, font: str, lyrics_font: str) -> str {
+    let colours = palette_of(c)
     let fonts: Vec<str> = []
     if !fycore.text.trimmed(font).is_empty() { fonts.push("        \"default\": ${font_json(fycore.text.trimmed(font))}") }
     if !fycore.text.trimmed(lyrics_font).is_empty() { fonts.push("        \"$LYRICS_CLASS\": ${font_json(fycore.text.trimmed(lyrics_font))}") }
@@ -183,12 +188,42 @@ pub fn Player.take_theme(mut p: Player, text: str) -> str {
     if !t.font.is_empty() { p.wanted_look.font = t.font.clone() }
     if !t.lyrics_font.is_empty() { p.wanted_look.lyrics_font = t.lyrics_font.clone() }
     if move t.colours is .Some(c) {
-        // The built-in ones and the user's own keep their names.
-        while p.wanted_look.is_built_in(c.name) { c.name = "${c.name} (file)" }
-        p.wanted_look.kept = [k.clone() for k in p.wanted_look.kept if k.name != c.name]
-        p.wanted_look.name = c.name.clone()
-        p.wanted_look.kept.push(c)
+        p.add_theme(c)
     } else if t.font.is_empty() && t.lyrics_font.is_empty() { return "${t.name} has nothing that can be used here" }
     p.dress()
     "Using ${t.name}"
+}
+
+/// Uses colours from a file, and keeps them in the list.
+fn Player.add_theme(mut p: Player, colours: Colours) {
+    let c = colours.clone()
+    // The built-in ones and the user's own keep their names.
+    while p.wanted_look.is_built_in(c.name) { c.name = "${c.name} (file)" }
+    p.wanted_look.kept = [k.clone() for k in p.wanted_look.kept if k.name != c.name]
+    p.wanted_look.name = c.name.clone()
+    p.wanted_look.kept.push(c)
+    p.dress()
+}
+
+/// The colours of a theme inside a layout, which may have no name of its own.
+fn colours_of_theme(t: fycore.qt_theme.Theme, layout: str) -> Option<Colours> {
+    let all: Map<str, u32> = Map.new()
+    let alpha: Map<str, u32> = Map.new()
+    for c in t.colours {
+        let mark = match c.group { 0 => "!", 1 => "-", 5 => "", _ => continue }
+        all.insert("$mark${ROLES[c.role]}", c.argb & 0xff_ffff)
+        alpha.insert("$mark${ROLES[c.role]}", c.argb >> 24)
+    }
+    let name = fycore.text.trimmed(t.name)
+    made_of(if name.is_empty() { layout.clone() } else { name }, all, alpha)
+}
+
+/// The colours here as the theme of a layout.
+fn layout_theme(c: Colours) -> str {
+    let used: Vec<fycore.qt_theme.Used> = []
+    for x in palette_of(c) {
+        let parts = x.0.split(".")
+        for i in 0..ROLES.len() { if ROLES[i] == parts[1] { used.push(fycore.qt_theme.Used { role: i, group: if parts[0] == "all" { 5 } else { 1 }, argb: 0xff00_0000 | x.1 }) } }
+    }
+    fycore.qt_theme.Theme { name: c.name.clone(), colours: used }.text()
 }

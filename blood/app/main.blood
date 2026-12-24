@@ -337,10 +337,46 @@ priv fn show_visual(
     r.invalidate(.Main)
 }
 
+/// Gives the window another size, in points.
+priv fn resize_window(mut r: ui.app.Runner<Win, Msg>, width: f32, height: f32) needs { ui.WindowHost } {
+    let _ = r.with_window(.Main) { mut sh => sh.set_logical_size(std.num.max(std.f32.round(width), 200.0).to_u32(), std.num.max(std.f32.round(height), 150.0).to_u32()) }
+    r.invalidate(.Main)
+}
+
 /// Has the window use the fonts that are chosen.
 priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost } {
     let font = fycore.text.trimmed(p.wanted_look.font)
     let words = fycore.text.trimmed(p.wanted_look.lyrics_font)
+    // Those of a layout's parts have slots of their own.
+    if p.free.families != p.free.families_set && !(r.window(.Main) is .None) {
+        for i in 0..p.free.families.len() {
+            for strong in 0..2 {
+                let slot = (FIRST_FACE + i * 2 + strong).to_u8()
+                let weight = (strong * 2).to_u8()
+                let name = p.free.families[i].clone()
+                let there = false
+                let _ = r.with_window(.Main) { mut sh => there = sh.font(slot, name, weight) }
+                // One that isn't there is the usual one.
+                let usual = if font.is_empty() { "?" } else { font.clone() }
+                r.font(slot, if there { name } else { usual }, weight)
+            }
+        }
+        p.free.families_set = p.free.families.clone()
+        r.invalidate(.Main)
+    }
+    if p.scale_set != p.wanted_look.scale && !(r.window(.Main) is .None) {
+        let milli = p.wanted_look.scale * 10
+        let _ = r.with_window(.Main) { mut sh => let _ = sh.set_ui_scale(milli) }
+        // The window would grow or shrink with it. When it opens that's right, as its size was remembered without the scale.
+        if p.scale_known { if r.window(.Main) is .Some(info) {
+            let part = p.scale_set.to_f32() / p.wanted_look.scale.to_f32()
+            resize_window(mut r, info.w * part, info.h * part)
+        } }
+        p.scale_set = p.wanted_look.scale
+        p.lyrics.measure_again()
+        r.invalidate(.Main)
+    }
+    p.scale_known = true
     if p.fonts.0 == font && p.fonts.1 == words { return }
     if r.window(.Main) is .None { return }
     let found = true
@@ -655,6 +691,7 @@ priv fn show(
         }
         do_theme_wish(mut p, home)
         do_layout_wish(mut p, home)
+        if move std.mem.take(mut p.free.wants_size) is .Some(s) { resize_window(mut r, s.0, s.1) }
         set_fonts(mut r, mut p)
         let is_free = p.fit_free(if r.window(.Main) is .Some(info) { info.w } else { WIDTH }, height)
         if !is_free {

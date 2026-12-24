@@ -33,6 +33,10 @@ pub enum FreeMsg {
     /// What the selected part has: the name of its tab, its script or its column.
     Title(str)
     Script(str)
+    /// Its font, such as `Noto Sans, 12`, and what's behind it.
+    Font(str)
+    Behind(u64)
+    BehindPath(str)
     Column(str)
     /// How large the covers of the selected filter are, or 0 for a list of names.
     Tiles(u64)
@@ -42,6 +46,9 @@ pub enum FreeMsg {
     Disc(u64)
     Name(str)
     Keep
+    /// Has the layout remember how large the window is or its colours, or forget them.
+    KeepSize
+    KeepColours
     Forget(u64)
     File(str)
     OpenFile
@@ -89,6 +96,15 @@ pub struct FreePage {
     pub held: bool = false
     /// Where each part is now. It's empty while there's something else in the window.
     pub places: Vec<fycore.layout.Place> = []
+    /// The parts' own fonts, and the families those are from.
+    fonts: Map<str, PartFont> = Map.new()
+    families: Vec<str> = []
+    /// Those that the window has.
+    families_set: Vec<str> = []
+    /// The size that the window should get, if a layout has one.
+    pub wants_size: Option<(f32, f32)> = .None
+    /// How large it is.
+    pub window: (f32, f32) = no_size()
     pub queue: ui.VList
     /// What the texts say, by where they are in the layout, and what they were worked out for.
     pub texts: Map<u64, str> = Map.new()
@@ -96,6 +112,7 @@ pub struct FreePage {
 }
 
 priv const MOST_UNDONE: u64 = 100
+priv fn no_size() -> (f32, f32) { (0.0, 0.0) }
 
 /// A part as it's offered: its name in files, what it's called, and the least and most room it takes.
 priv struct Part {
@@ -260,6 +277,8 @@ priv fn follow_layout(mut p: Player) needs { std.sys.Clock } {
     p.filters.open = wanted
     p.filters.editing = false
     p.free.told = ""
+    p.find_part_fonts()
+    p.fit_rows_again()
     refresh(mut p)
 }
 
@@ -285,6 +304,7 @@ pub fn Player.use_layout(mut p: Player, move layout: Option<fycore.layout.Layout
     p.browse.open = u.browsing
     p.browse.chosen = .None
     p.browse.stale = true
+    p.free.fonts = Map.new()
     p.update_tree()
     p.radio.guide.open = u.guide
     p.filters.open = u.filtering
@@ -369,6 +389,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             if n >= all.len() { return }
             before_change(mut p)
             p.use_layout(.Some(all[n].clone()))
+            p.use_what_it_says()
         }
         .Usual => p.use_layout(.None)
         .Edit => {
@@ -439,6 +460,18 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             l.nodes[at].set_text("Script", text)
             at
         })
+        .Font(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("Font", text.replace(", ", ","))
+            at
+        })
+        .Behind(n) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("BackgroundImageMode", n)
+            at
+        })
+        .BehindPath(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("BackgroundCustomImage", text)
+            at
+        })
         .Column(text) => p.change_layout({ mut l, at =>
             l.nodes[at].set_text("Column", text)
             at
@@ -470,6 +503,26 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             p.free.name = name.clone()
             p.free.layout = .Some(move l)
             p.message = "Kept it as $name"
+        }
+        .KeepSize => {
+            let size = p.free.window
+            if p.free.layout is .Some(l) {
+                let new = l.clone()
+                let has = !(l.window_size() is .None)
+                new.set_rest("WindowSize", if has { "" } else { "{\"Width\":${size.0.to_i64()},\"Height\":${size.1.to_i64()}}" })
+                new.set_option("ApplyWindowSize", !has)
+                p.free.layout = .Some(move new)
+            }
+        }
+        .KeepColours => {
+            let theme = layout_theme(p.wanted_look.look().raw)
+            if p.free.layout is .Some(l) {
+                let new = l.clone()
+                let has = l.option("ApplyTheme", false)
+                new.set_rest("Theme", if has { "" } else { std.json.encode(theme) })
+                new.set_option("ApplyTheme", !has)
+                p.free.layout = .Some(move new)
+            }
         }
         .Forget(n) => {
             let ready = READY_LAYOUTS.len()
@@ -514,6 +567,7 @@ pub fn Player.take_layout(mut p: Player, text: str) -> str needs { std.sys.Clock
     before_change(mut p)
     let name = l.name.clone()
     p.use_layout(.Some(move l))
+    p.use_what_it_says()
     "Using $name"
 }
 
@@ -532,6 +586,7 @@ pub fn Player.needs_folder(p: Player) -> bool { p.lists[0].entries.is_empty() &&
 /// Works out where everything goes in a window of this size, and fits what's in the parts to them. Gives whether the parts
 /// are what's shown.
 pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
+    p.free.window = (width, height)
     p.free.places = []
     let .Some(l) = p.free.layout else { return false }
     // Whatever moves only does if it can be seen.
@@ -548,7 +603,7 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
             break
         }
     }
-    if p.shown_part("Playlist") is .Some(x) { p.resize_list(std.num.max(x.1.h.to_f32() - ROW_HEIGHT - p.list_head(), ROW_HEIGHT)) }
+    if p.shown_part("Playlist") is .Some(x) { p.resize_list(std.num.max(x.1.h.to_f32() - ROW_HEIGHT * p.part_font("Playlist").times() - p.list_head(), ROW_HEIGHT)) }
     if p.shown_part("LibraryTree") is .Some(x) { p.fit_browser(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     if p.shown_part("RadioGuide") is .Some(x) { p.fit_guide(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     let filters = filter_nodes(l)
@@ -563,7 +618,7 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
     if p.shown_part("PlaybackQueue") is .Some(x) {
         let count = p.queue.items.len()
         let high = std.num.max(x.1.h.to_f32(), QUEUE_ROW)
-        if p.free.queue.view != ui.engine.height_units(high) || p.free.queue.rows.len() != count { p.free.queue = filter_view(count, high, p.free.queue.offset(), QUEUE_ROW) }
+        if p.free.queue.view != ui.engine.height_units(high) || p.free.queue.rows.len() != count { p.free.queue = filter_view(count, high, p.free.queue.offset(), QUEUE_ROW * p.part_font("PlaybackQueue").times()) }
     }
     if p.shown_part("DirectoryBrowser") is .Some(_) { if p.places_page.folder.is_empty() && !p.places_page.waiting { p.look_at(p.places_page.home.clone()) } }
     true
@@ -615,4 +670,28 @@ pub fn Player.restore_layout(mut p: Player, s: Session) needs { std.sys.Clock } 
     p.free.held = s.edges_held
     if s.layout.is_empty() { return }
     if move fycore.layout.read_layout(s.layout) is .Ok(l) { p.use_layout(.Some(move l)) }
+}
+
+/// Makes the rows of the tree and the queue anew, whose text may have another size now.
+fn Player.fit_rows_again(mut p: Player) {
+    let height = ui.engine.points(p.browse.view.view)
+    browse_rows(mut p, height)
+    p.free.queue = rows_view(0, 0.0)
+    let usual = p.filter_row()
+    for c in mut p.filters.columns { c.refit(ui.engine.points(c.view.view), usual) }
+}
+
+/// Uses the size of the window and the colours that a layout says, which is only done when it's chosen.
+priv fn Player.use_what_it_says(mut p: Player) {
+    let size: Option<(i64, i64)> = if p.free.layout is .Some(l) { l.window_size() } else { .None }
+    if size is .Some(s) { p.free.wants_size = .Some((s.0.to_f32(), s.1.to_f32())) }
+    let text = ""
+    let name = ""
+    if p.free.layout is .Some(l) { if l.option("ApplyTheme", false) { if l.rest_of("Theme") is .Some(x) {
+        text = (try std.json.decode<str>(x)).ok() ?? ""
+        name = l.name.clone()
+    } } }
+    if text.is_empty() { return }
+    let .Some(theme) = fycore.qt_theme.read(text) else { return }
+    if colours_of_theme(theme, name) is .Some(c) { p.add_theme(c) }
 }
