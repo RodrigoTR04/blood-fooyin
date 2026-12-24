@@ -30,6 +30,8 @@ pub struct Habits {
     pub takes: Takes = .List
     /// Whether the playlist goes on from a track that came from the queue.
     pub from_queue: bool = false
+    /// When the window goes to the next track while two overlap: as that starts, halfway, or at its end.
+    pub switches: u64 = 0
 }
 
 /// What's used when these are empty, as in the C++ version. That's done without the scripts then.
@@ -79,22 +81,42 @@ priv const FAR_STEPS: [u64; 9] = [10, 15, 20, 30, 45, 60, 120, 300, 600]
 /// The settings on one line, and back.
 pub fn Habits.text(h: Habits) -> str {
     let bits = std.text.join([if on { "1" } else { "0" } for on in [h.stop_once, h.cursor_follows, h.follows_cursor, h.stop_if_deleted, h.ends_with_queue, h.empty_queue, h.history]], " ")
-    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }}"
+    "$bits ${h.step} ${h.far_step} ${h.percent} ${h.longest} ${if h.gapless { "1" } else { "0" }} ${h.loudness} ${h.played} ${h.takes_at()} ${if h.from_queue { "1" } else { "0" }} ${h.switches}"
 }
 
 pub fn read_habits(text: str) -> Habits {
     let n = [fycore.leading_number(x) for x in text.split(" ")]
-    if n.len() != 9 && n.len() != 15 && n.len() != 16 { return Habits {} }
+    if n.len() != 9 && n.len() != 15 && n.len() != 16 && n.len() != 17 { return Habits {} }
     let first = Habits { stop_once: n[0] == 1, cursor_follows: n[1] == 1, follows_cursor: n[2] == 1, stop_if_deleted: n[3] == 1, ends_with_queue: n[4] == 1, empty_queue: n[5] == 1, history: n[6] == 1, step: std.num.clamp(n[7], 1, 600), far_step: std.num.clamp(n[8], 1, 3600) }
     // The others came later.
     if n.len() == 9 { return first }
-    Habits { percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, ..first }
+    Habits { percent: std.num.min(n[9], 100), longest: std.num.clamp(n[10], 1, 3600), gapless: n[11] == 1, loudness: std.num.clamp(n[12], 1, 50), played: std.num.min(n[13], ALL_PLAYED), takes: TAKES[std.num.min(n[14], 3)], from_queue: n.len() > 15 && n[15] == 1, switches: if n.len() > 16 { std.num.min(n[16], 2) } else { 0 }, ..first }
 }
 
 fn Habits.takes_at(h: Habits) -> u64 {
     for i in 0..TAKES.len() { if TAKES[i] == h.takes { return i } }
     0
 }
+
+/// Whether the window stays with the track before for now, while it overlaps the one that has just started. How long they
+/// overlap shows by how much of it was left.
+priv fn stays(mut p: Player, h: Heard) -> bool {
+    if p.habits.switches == 0 || !(p.seeking is .None) || !p.sound.effects.blend.is_on() { return false }
+    if p.overlap.0 != h.serial {
+        let left = if p.duration_ms() > p.position_ms { p.duration_ms() - p.position_ms } else { 0 }
+        p.overlap = (h.serial, std.num.min(left, p.sound.effects.blend.out_ms) + h.position_ms)
+    }
+    let left = p.overlap.1
+    let until = if p.habits.switches == 1 { left / 2 } else { left }
+    if until < SHORT_OVERLAP || h.position_ms >= until { return false }
+    p.state = h.state
+    p.position_ms = p.duration_ms() - std.num.min(left - h.position_ms, p.duration_ms())
+    true
+}
+
+/// The engine is only heard from now and then, so there's always a little left.
+priv const SHORT_OVERLAP: u64 = 250
+priv fn no_overlap() -> (u64, u64) { (0, 0) }
 
 /// How much of a track has to be heard for it to count.
 pub fn Habits.enough(h: Habits) -> fycore.history.Enough { fycore.history.Enough { percent: h.percent, longest_ms: h.longest * 1000 } }
@@ -135,6 +157,13 @@ pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         draw_steps(mut v, p.look, "step", "Seeking a little with the keys goes", "${h.step} s", with_habits(Habits { step: next_to(NEAR_STEPS, h.step, false), ..h }), with_habits(Habits { step: next_to(NEAR_STEPS, h.step, true), ..h }))
         draw_steps(mut v, p.look, "far-step", "Seeking far with them goes", "${h.far_step} s", with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, false), ..h }), with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, true), ..h }))
         draw_steps(mut v, p.look, "loudness", "The volume keys change it by", "${h.loudness}%", with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, false), ..h }), with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, true), ..h }))
+        if p.sound.effects.blend.is_on() {
+            v.row("switches", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.text_box("label", "While two tracks overlap, show the next one", .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+                let names: Vec<str> = ["From the start", "From halfway", "At the end"]
+                for i in 0..names.len() { button(mut v, p.look, "switches-$i", names[i], ui.kit.ButtonStyle { kind: if p.habits.switches == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(Habits { switches: i, ..p.habits })) }
+            }
+        }
         draw_steps(mut v, p.look, "percent", "A track counts as played after", "${h.percent}%", with_habits(Habits { percent: next_to(PERCENTS, h.percent, false), ..h }), with_habits(Habits { percent: next_to(PERCENTS, h.percent, true), ..h }))
         draw_steps(mut v, p.look, "longest", "Or, if that comes first, after", if h.longest % 60 == 0 { "${h.longest / 60} min" } else { "${h.longest} s" }, with_habits(Habits { longest: next_to(LONGESTS, h.longest, false), ..h }), with_habits(Habits { longest: next_to(LONGESTS, h.longest, true), ..h }))
         if p.queue.keeps {

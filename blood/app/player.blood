@@ -384,6 +384,8 @@ pub struct Player {
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
     pub habits: Habits = Habits {}
+    /// The play that has started to overlap the one that's shown, and for how long.
+    priv overlap: (u64, u64) = no_overlap()
     /// The keys of tracks that couldn't be played, until they can.
     pub broken: Set<str> = Set.new()
     /// How the device is open, for scripts.
@@ -1061,6 +1063,10 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
         failed(mut p, h.failed, mut out)
     }
     let moved_on = if p.upcoming is .Some(next) { h.serial == next.serial } else { false }
+    if moved_on && stays(mut p, h) {
+        p.last_heard = h.at
+        return
+    }
     if moved_on {
         if move std.mem.take(mut p.upcoming) is .Some(next) { begin(mut p, move next) }
         prepare_next(mut p, mut out)

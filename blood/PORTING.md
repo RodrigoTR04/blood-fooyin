@@ -57,7 +57,7 @@ Found by going through the C++ version's settings, widgets, menus and plugins. S
 
 - Docks and toolbars in layouts, a picture behind just one of the parts, and fonts and sizes for each of them. Themes and window sizes in layout files, which stay in them but do nothing here.
 - projectM, the disc styles and reflections of artwork, and covers in flow.
-- Choosing when the window goes to the next track during an overlap, hiding devices, effects before tracks are mixed or more than once, and mixing down to stereo.
+- Hiding devices, effects before tracks are mixed or more than once, and mixing down to stereo.
 - Translations, and other icons.
 
 ## Building the player

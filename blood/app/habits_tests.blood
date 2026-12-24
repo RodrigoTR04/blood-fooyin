@@ -166,3 +166,23 @@ test "tracks whose files are gone are marked" {
     provide { std.sys.Clock.Fixed } { p.library([.Checked { gone: ["/One"], there: ["/Two"] }], mut out) }
     assert p.broken.contains("/One") && !p.broken.contains("/Two")
 }
+
+test "the window can stay with a track while the next overlaps it" {
+    for x in [(0u64, 0u64), (1, 1000), (2, 2000)] {
+        let p = with_songs()
+        let _ = doing(mut p, .PlayAt(0))
+        p.habits.switches = x.0
+        p.sound.effects.blend = fyaudio.Fade { in_ms: 2000, out_ms: 2000 }
+        let now = if p.playing is .Some(play) { play.serial } else { 0 }
+        let _ = hearing(mut p, Heard { position_ms: 58_000, duration_ms: 60_000, ..on(now) })
+        let next = if p.upcoming is .Some(play) { play.serial } else { 0 }
+        assert next > 0
+        let at: u64 = 0
+        while at < 2500 {
+            let _ = hearing(mut p, Heard { position_ms: at, duration_ms: 50_000, ..on(next) })
+            assert playing_title(p) == (if at >= x.1 { "Two" } else { "One" }) && p.position_ms == (if at >= x.1 { at } else { 58_000 + at })
+            at += 100
+        }
+    }
+    assert read_habits(Habits { switches: 2 }.text()).switches == 2 && read_habits("1 0 0 0 0 0 1 4 30 50 240 1 5 5 0 1").switches == 0
+}
