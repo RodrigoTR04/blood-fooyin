@@ -18,11 +18,33 @@ pub enum PropertyMsg {
 }
 
 /// Whether that window is open.
-pub fn Player.shows_properties(p: Player) -> bool { !(p.free.layout is .None) && (p.details.open || !(p.editor is .None)) && !(if p.editor is .Some(e) { e.lookup.open } else { false }) }
+pub fn Player.shows_properties(p: Player) -> bool { !(p.free.layout is .None) && (p.details.open || (!(p.editor is .None) && !p.editor_here)) && !(if p.editor is .Some(e) { e.lookup.open } else { false }) }
+
+/// Has the tag editor of the layout show the selected tracks, once others are selected.
+fn Player.fill_tag_part(mut p: Player) {
+    if !p.has_part("TagEditor") {
+        if p.editor_here { p.editor = .None }
+        p.editor_here = false
+        p.editor_for = ""
+        return
+    }
+    if !p.is_free() || (!(p.editor is .None) && !p.editor_here) || !(p.ask is .None) { return }
+    let sum: u64 = 0
+    for id in p.selected.items_view() { sum += id * 31 + 7 }
+    let key = "${p.selected.len()} $sum ${if !p.selected.is_empty() { "" } else if p.playing is .Some(play) { play.track.key() } else { "" }} ${p.stats_turn}"
+    if key == p.editor_for { return }
+    p.editor_for = key
+    if p.editor_here && p.asks_first(.Refill) { return }
+    let tracks = [with_waiting(p, t) for t in p.rated_tracks()]
+    p.editor_here = !tracks.is_empty()
+    p.editor = if tracks.is_empty() { .None } else { .Some(Editor.new(tracks)) }
+    p.details.row = 0
+}
 
 /// Has the tags be there to edit, for the tabs that change them.
 fn Player.ready_editor(mut p: Player) {
-    if p.free.layout is .None || !(p.editor is .None) { return }
+    if p.free.layout is .None || (!(p.editor is .None) && !p.editor_here) { return }
+    p.editor_here = false
     let tracks = [with_waiting(p, t) for t in p.rated_tracks()]
     if !tracks.is_empty() { p.editor = .Some(Editor.new(tracks)) }
 }
@@ -45,6 +67,12 @@ pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fy
         .Add => { p.details.adding = !p.details.adding; p.details.filling = false }
         .Fill => { p.details.filling = !p.details.filling; p.details.adding = false }
         .Apply => {
+            if p.editor_here {
+                p.save_edits()
+                p.editor_for = ""
+                p.fill_tag_part()
+                return
+            }
             p.save_edits()
             p.ready_editor()
             if p.details.tab == 2 { p.update_edit_more(.AddGain) }
@@ -153,6 +181,7 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
         sign_button(p, mut v, "add", "list-add", l.say("Add"), false, .Property(.Add))
         sign_button(p, mut v, "remove", "list-remove", l.say("Remove"), p.details.row >= e.fields.len(), .Property(.Remove))
         choice_button(p, mut v, "tools", l.say("Tools"), .TagTools, 72.0, BUTTON_HEIGHT)
+        if p.editor_here { button(mut v, l, "apply", l.say("Apply"), ui.kit.ButtonStyle { size: .Sm, disabled: !e.has_changes() }, .Property(.Apply)) }
     }
 }
 

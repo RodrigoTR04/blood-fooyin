@@ -484,6 +484,9 @@ pub struct Player {
     pub menu: Option<Menu> = .None
     pub bars: Bars = Bars {}
     pub charts: ChartPage = ChartPage {}
+    /// Whether the tag editor that's open is the one in the layout, and which tracks it's for.
+    pub editor_here: bool = false
+    editor_for: str = ""
     /// Where the keyboard goes next.
     pub focus_list: bool = false
     pub focus_found: bool = false
@@ -1835,6 +1838,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             for job in move std.mem.take(mut p.covers.to_save) { jobs.push(move job) }
             p.ripen_tip(fycore.date.now_ms())
             p.show_details()
+            p.fill_tag_part()
             p.try_script()
             p.update_gains(mut out)
             p.follow_autos(fycore.date.now_ms(), mut out)
@@ -1965,7 +1969,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .CloseDialog => {
             p.prefs.changed = Map.new()
             close_pages(mut p)
-            p.editor = .None
+            if !p.editor_here { p.editor = .None }
             p.lyrics.find.open = false
             p.words.open = false
             if p.free.apart && (p.tab is .Statistics || p.tab is .Lyrics) { open_tab(mut p, .List { id: LIBRARY }); p.keep_apart() }

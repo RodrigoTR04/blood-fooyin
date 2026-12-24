@@ -65,3 +65,30 @@ test "a playlist is searched below itself" {
     let _ = doing(mut p, .Bars(.CloseBelow))
     assert !p.bars.below && p.selected.is_empty()
 }
+
+test "a tag editor in the layout follows what's selected" {
+    let p = with_songs()
+    assert (provide { std.sys.Clock.Fixed } { p.take_layout("{\"Name\":\"Tags\",\"Widgets\":[{\"SplitterVertical\":{\"Widgets\":[{\"TagEditor\":{}},{\"Playlist\":{}}]}}]}") }).contains("Tags")
+    let _ = p.fit_free(1000.0, 700.0)
+    p.lists.push(p.lists[0].clone())
+    let _ = doing(mut p, .Bars(.Open(.Library)))
+    let _ = doing(mut p, .Bars(.Close))
+    let _ = doing(mut p, .Bars(.Type { at: QUICK_BAR, text: "artist IS B" }))
+    let _ = doing(mut p, .Bars(.Go { at: QUICK_BAR, place: .None, new: false }))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Tick)
+    assert p.editor_here && p.on_list() && !p.shows_properties() && (if p.editor is .Some(e) { e.fields[1].text == "Two" } else { false })
+    let _ = doing(mut p, .Select { at: 1, toggle: false, extend: false })
+    let _ = doing(mut p, .Tick)
+    assert if p.editor is .Some(e) { e.fields[1].text == "Ten" } else { false }
+    // What was typed isn't lost without asking.
+    let _ = doing(mut p, .EditField { at: 1, text: "10" })
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Tick)
+    assert !(p.ask is .None) && (if p.editor is .Some(e) { e.fields[1].text == "10" } else { false })
+}
+
+test "charts have round numbers" {
+    assert chart_top(1) == 3 && chart_top(9) == 10 && chart_top(133) == 150 && chart_top(1145) == 1500
+    assert day_range(0, 40) == "1 Jan – 10 Feb 1970" && day_range(0, 400) == "1 Jan 1970 – 5 Feb 1971"
+}

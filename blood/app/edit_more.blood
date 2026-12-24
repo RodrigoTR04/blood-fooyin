@@ -16,7 +16,7 @@ pub enum EditMore {
 
 /// What to do once it's settled what becomes of changes that aren't saved.
 @derive(Copy, Eq)
-pub enum AfterEdits { Close, Beside(bool), Show(Tab) }
+pub enum AfterEdits { Close, Beside(bool), Show(Tab), Refill }
 
 priv const GAIN_FIELDS: [(str, str); 4] = [
     ("REPLAYGAIN_TRACK_GAIN", "Track Gain"), ("REPLAYGAIN_TRACK_PEAK", "Track Peak"), ("REPLAYGAIN_ALBUM_GAIN", "Album Gain"), ("REPLAYGAIN_ALBUM_PEAK", "Album Peak")
@@ -30,7 +30,8 @@ pub fn Editor.has_changes(e: Editor) -> bool {
 /// Asks what to do with changes first, if there are any that aren't saved. Says whether it did.
 fn Player.asks_first(mut p: Player, after: AfterEdits) -> bool {
     let any = if p.editor is .Some(e) { e.has_changes() } else { false }
-    if !any { return false }
+    // The editor in the layout keeps what was typed until other tracks are selected.
+    if !any || (p.editor_here && !(after is .Refill)) { return false }
     p.after_edits = after
     p.ask = .Some(Ask { what: .Edits })
     true
@@ -42,6 +43,7 @@ fn Player.go_on_after(mut p: Player, saves: bool, mut out: Vec<fyaudio.Command>,
     p.editor = .None
     match p.after_edits {
         .Close => {}
+        .Refill => { p.editor_for = "" }
         .Beside(on) => {
             p.go_beside(on)
             p.start_editing()
