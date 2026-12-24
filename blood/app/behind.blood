@@ -1,0 +1,85 @@
+/// The artwork behind everything in the window, as it is or blurred.
+namespace fooyin
+
+/// How many pixels a blurred picture has each way. Drawn as large as the window it's nothing but soft colours.
+pub const SOFT_SIDE: u64 = 24
+
+/// The choices for it, and how much of the picture there is with each.
+priv const BEHINDS: [(str, f32); 5] = [("None", 0.0), ("Blurred, faint", 0.05), ("Blurred", 0.13), ("Sharp, faint", 0.04), ("Sharp", 0.1)]
+priv const SHARP_FROM: u64 = 3
+
+pub fn behind_names() -> Vec<str> { [b.0.clone() for b in BEHINDS] }
+
+/// A picture blurred, as the colours of `SOFT_SIDE` by `SOFT_SIDE` pixels. `rgba` has four bytes for each of its own.
+pub fn softened(rgba: Vec<u8>, width: u64, height: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    if width == 0 || height == 0 || rgba.len() < width * height * 4 { return out }
+    let small: Vec<u64> = []
+    for y in 0..SOFT_SIDE {
+        for x in 0..SOFT_SIDE {
+            // Each gets the average of its part of the picture, of which some hundred pixels are enough.
+            let (left, right) = (x * width / SOFT_SIDE, std.num.max((x + 1) * width / SOFT_SIDE, x * width / SOFT_SIDE + 1))
+            let (top, bottom) = (y * height / SOFT_SIDE, std.num.max((y + 1) * height / SOFT_SIDE, y * height / SOFT_SIDE + 1))
+            let (step_x, step_y) = ((right - left + 9) / 10, (bottom - top + 9) / 10)
+            let sum: [u64; 3] = [0; 3]
+            let count: u64 = 0
+            let py = top
+            while py < bottom {
+                let px = left
+                while px < right {
+                    let at = (py * width + px) * 4
+                    for c in 0..3 { sum[c] += rgba[at + c].to_u64() }
+                    count += 1
+                    px += step_x
+                }
+                py += step_y
+            }
+            for c in 0..3 { small.push(sum[c] / count) }
+        }
+    }
+    for _ in 0..3 { small = blurred(small) }
+    for i in 0..SOFT_SIDE * SOFT_SIDE {
+        for c in 0..3 { out.push(small[i * 3 + c].to_u8()) }
+        out.push(255u8)
+    }
+    out
+}
+
+/// Mixes every pixel with those around it.
+priv fn blurred(p: Vec<u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for y in 0..SOFT_SIDE {
+        for x in 0..SOFT_SIDE {
+            for c in 0..3 {
+                let sum: u64 = 0
+                let count: u64 = 0
+                for ny in std.num.max(y, 1) - 1..std.num.min(y + 2, SOFT_SIDE) { for nx in std.num.max(x, 1) - 1..std.num.min(x + 2, SOFT_SIDE) {
+                    sum += p[(ny * SOFT_SIDE + nx) * 3 + c]
+                    count += 1
+                } }
+                out.push(sum / count)
+            }
+        }
+    }
+    out
+}
+
+pub fn LookSettings.is_sharp(s: LookSettings) -> bool { s.behind >= SHARP_FROM }
+
+/// Draws it over the whole window, cut off where it has another shape.
+pub fn draw_behind(p: Player, mut v: ui.View<Msg>) {
+    let how = std.num.min(p.wanted_look.behind, BEHINDS.len() - 1)
+    let .Some(art) = p.art else { return }
+    if how == 0 { return }
+    let sharp = p.wanted_look.is_sharp()
+    let image = if sharp { art.image } else { art.soft }
+    if image.is_none() { return }
+    let (width, height) = (v.width(), v.height())
+    // A blurred one has no shape anybody could tell, so it's stretched.
+    let part = std.num.max(width / art.width.to_f32(), height / art.height.to_f32())
+    let size = if sharp { ui.Size { w: art.width.to_f32() * part, h: art.height.to_f32() * part } } else { ui.Size { w: width, h: height } }
+    v.col("behind", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .Center, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        v.decorative()
+        v.image_styled("picture", size, image, v.style(ui.Style { opacity: BEHINDS[how].1 }))
+    }
+}

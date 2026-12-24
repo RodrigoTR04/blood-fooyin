@@ -96,7 +96,10 @@ priv fn show_artwork(
             let id = ui.ImageId.none()
             let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
             if !id.is_none() {
-                let ready = Artwork { image: id, width: image.width, height: image.height, tint: c.tint }
+                let soft = ui.ImageId.none()
+                let small = softened(image.rgba, image.width, image.height)
+                if !small.is_empty() { let _ = r.with_window(.Main) { mut sh => soft = sh.upload_image(small.view_of(), SOFT_SIDE, SOFT_SIDE) } }
+                let ready = Artwork { image: id, width: image.width, height: image.height, tint: c.tint, soft }
                 kept.push(Uploaded { key: c.key.clone(), art: ready })
                 art = .Some(ready)
             }
@@ -109,7 +112,11 @@ priv fn show_artwork(
         let showing = if p.art is .Some(art) { art.image } else { ui.ImageId.none() }
         let at: u64 = if kept[0].art.image == showing { 1 } else { 0 }
         let old = kept[at].art.image
-        let _ = r.with_window(.Main) { mut sh => sh.release_image(old) }
+        let soft = kept[at].art.soft
+        let _ = r.with_window(.Main) { mut sh =>
+            sh.release_image(old)
+            if !soft.is_none() { sh.release_image(soft) }
+        }
         kept.retain({ u => u.art.image != old })
     }
 }
@@ -569,13 +576,13 @@ priv fn show(
             p.update(msg, mut out, mut work)
             if p.keys.wants_search {
                 p.keys.wants_search = false
-                let id = ui.Id.root()
+                let id = ui.Id.root().child("window")
                 for key in p.search_path() { id = id.child(key) }
                 cmds.focus(id)
             }
             if p.words.wants_focus {
                 p.words.wants_focus = false
-                cmds.focus(ui.Id.root().child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
+                cmds.focus(ui.Id.root().child("window").child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
             }
             if p.keys.wants_full_screen {
                 p.keys.wants_full_screen = false

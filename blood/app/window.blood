@@ -370,16 +370,20 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     draw_shortcuts(p, mut v)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
     if p.on_list() { draw_keys(p, mut v) }
-    let page = v.style(ui.Style { bg: .Some(theme.bg), pad: ui.Insets.all(MARGIN) })
-    v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
-        if p.is_free() {
-            draw_free(p, mut v, width)
-            return
+    let whole = v.style(ui.Style { bg: .Some(theme.bg) })
+    let page = v.style(ui.Style { pad: ui.Insets.all(MARGIN) })
+    v.stack("window", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v =>
+        draw_behind(p, mut v)
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
+            if p.is_free() {
+                draw_free(p, mut v, width)
+                return
+            }
+            if !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
+            v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v => draw_body(p, mut v, width) }
+            if p.free.layout is .None { draw_strip(p, mut v, width) }
+            if p.wanted_look.controls_below { draw_controls(p, mut v, width) }
         }
-        if !p.wanted_look.controls_below { draw_controls(p, mut v, width) }
-        v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v => draw_body(p, mut v, width) }
-        if p.free.layout is .None { draw_strip(p, mut v, width) }
-        if p.wanted_look.controls_below { draw_controls(p, mut v, width) }
     }
 }
 
