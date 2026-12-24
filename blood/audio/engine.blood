@@ -293,8 +293,10 @@ priv const CHUNK_FRAMES: u64 = 1024
 /// The frame that a sector starts at. A part ends exactly where the next one starts, so nothing is heard twice or lost.
 pub fn frame_of(sector: u64, rate: u64) -> u64 { sector * rate / 75 }
 
-priv fn open(path: str, part: Part, serial: u64, gain: f32, style: fycore.songs.SongStyle, st: Status) -> Option<Playing> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    if move Decoder.open_from(path, Part { style, ..part }, st.hurry.load(.Relaxed)) is .Some(decoder) {
+priv fn open(path: str, part: Part, serial: u64, gain: f32, style: fycore.songs.SongStyle, stereo: bool, st: Status) -> Option<Playing> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let how = Part { style, ..part }
+    let flag = st.hurry.load(.Relaxed)
+    if move (if stereo { Decoder.open_stereo(path, how, flag) } else { Decoder.open_from(path, how, flag) }) is .Some(decoder) {
         let live = if fycore.playlist.is_remote(path) && decoder.duration_ms == 0 { path.clone() } else { "" }
         let first = frame_of(part.start, decoder.rate)
         if first > 0 { let _ = decoder.seek(first) }
@@ -324,7 +326,7 @@ priv fn unpack_next(mut e: Engine, whole: bool, st: Status) needs { Ffmpeg, Liba
         let opened = false
         if move h.unpacking.end() is .Some(t) {
             if progress is .Ready {
-                e.next = open(t.path, h.part, serial, h.gain, e.songs, st)
+                e.next = open(t.path, h.part, serial, h.gain, e.songs, e.effects.stereo, st)
                 set_blend(mut e)
                 opened = true
             }
@@ -633,19 +635,34 @@ priv fn reconnect(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, 
         let serial = p.serial
         let gain = p.gain
         p.decoder.close()
-        if move open(address, Part {}, serial, gain, e.songs, st) is .Some(again) { start(mut e, move again, false, st) } else { stop(mut e, st) }
+        if move open(address, Part {}, serial, gain, e.songs, e.effects.stereo, st) is .Some(again) { start(mut e, move again, false, st) } else { stop(mut e, st) }
     }
 }
 
 /// Opens the device again, as it should be now. What hasn't been heard yet is heard from the new one.
+/// Has what's open be mixed down as it's chosen now. What plays has to jump after this.
+priv fn mix_again(mut e: Engine) needs { Ffmpeg, Songs, std.Unsafe } {
+    let on = e.effects.stereo
+    if move std.mem.take(mut e.current) is .Some(p) {
+        p.decoder.set_stereo(on)
+        e.current = .Some(move p)
+    }
+    if move std.mem.take(mut e.next) is .Some(p) {
+        p.decoder.set_stereo(on)
+        if p.live.is_empty() { let _ = p.decoder.seek(p.first) }
+        e.next = .Some(move p)
+    }
+}
+
 priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
     let .Some(old) = e.output else { return }
     let first: u64 = if e.current is .Some(p) { p.first } else { 0 }
     let heard = std.num.max(e.frame - std.num.min(behind(e), e.frame), first)
+    let kind = if e.current is .Some(p) { (p.decoder.channels, p.decoder.speakers) } else { (old.channels, old.speakers) }
     old.flush()
     close_output(mut e)
     move_to(mut e, heard, st)
-    e.output = Output.open(device_rate(e, rate_of(e)), old.channels, old.speakers, e.device, e.bits, e.effects.ready_ms)
+    e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms)
     if e.output is .None { stop(mut e, st) }
     tell_output(e, st)
 }
@@ -659,7 +676,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             let from_nothing = e.current is .None || e.settle == .Some(.Stop)
             drop_tail(mut e)
             if blend && e.effects.change.is_on() && !from_nothing && !e.paused {
-                if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
+                if move open(path, part, serial, gain, e.songs, e.effects.stereo, st) is .Some(p) {
                     if move blend_into(mut e, move p, e.effects.change, st) is .Some(back) {
                         if e.output is .Some(o) { o.flush() }
                         clear_chain(mut e)
@@ -674,7 +691,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             drop_leaving(mut e)
             if e.output is .Some(o) { o.flush() }
             clear_chain(mut e)
-            if move open(path, part, serial, gain, e.songs, st) is .Some(p) {
+            if move open(path, part, serial, gain, e.songs, e.effects.stereo, st) is .Some(p) {
                 e.paused = false
                 e.settle = .None
                 st.state.store(PLAYING, .Release)
@@ -691,7 +708,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             if fycore.archive.is_inside(path) && !fycore.songs.is_song_file(path) {
                 if move Unpacking.start(path) is .Some(unpacking) { e.coming = .Some(Coming { unpacking, part, serial, gain }) } else { st.failed.store(serial, .Release) }
             } else {
-                e.next = open(path, part, serial, gain, e.songs, st)
+                e.next = open(path, part, serial, gain, e.songs, e.effects.stereo, st)
                 set_blend(mut e)
             }
         }
@@ -719,8 +736,10 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
         }
         .SetEffects { effects } => {
             let other = e.effects.rate_for(rate_of(e)) != effects.rate_for(rate_of(e)) || e.effects.ready_ms != effects.ready_ms
+            let mixes = e.effects.stereo != effects.stereo
             e.effects = effects
-            if other { reopen(mut e, st) }
+            if mixes { mix_again(mut e) }
+            if other || mixes { reopen(mut e, st) }
         }
         .SetSongs { style } => {
             e.songs = style

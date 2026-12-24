@@ -746,6 +746,22 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         std.sys.Stdio.write_out(said)?
         return 0
     }
+    if args[0] == "stereo" {
+        // A file mixed down to two channels, as 32-bit floats.
+        return provide { fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+            let .Some(d) = move fyaudio.Decoder.open_stereo(args[1], fyaudio.Part {}, 0) else { return 1 }
+            defer d.close()
+            let samples: Vec<f32> = [0.0 for _ in 0..8192]
+            let out: Vec<u8> = []
+            while true {
+                let n = d.read(mut samples.items.slice_mut(0, 8192))
+                if n == 0 { break }
+                for i in 0..n * d.channels { for k in 0..4u32 { out.push((samples[i].to_bits() >> (k * 8) & 0xff).to_u8()) } }
+            }
+            std.sys.Stdio.write_out(out)?
+            0
+        }
+    }
     if args[0] == "combine" {
         // As parity/cpp/regroup.cpp.
         let said = ""

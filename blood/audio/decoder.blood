@@ -37,6 +37,8 @@ pub struct Decoder {
     pub channels: u64 = 0
     /// Which speakers those are for, as FFmpeg's bits, or 0 if that isn't known.
     pub speakers: u64 = 0
+    /// Whether more than two channels are mixed down to two.
+    stereo: bool = false
     /// Roughly how long the file is, or 0 if it doesn't say.
     pub duration_ms: u64 = 0
 }
@@ -198,6 +200,50 @@ priv fn open_codec(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
     Ffmpeg.open_codec(d.codec, d.kind, 0) >= 0
 }
 
+/// FFmpeg's bits for the left and right speakers.
+priv const FRONT_SIDES: u64 = 0x3
+priv const HALF_POWER: f64 = 0.7071067811865476
+
+/// How much of each channel is heard on the left, and then on the right. It's the C++ version's way: what's in the middle goes
+/// to both sides, the low one is left out, and each side adds up to one so that nothing gets too loud.
+fn stereo_mix(channels: u64, speakers: u64) -> Vec<f64> {
+    let bits: Vec<u64> = []
+    for mask in [speakers, usual_speakers(channels)] {
+        bits.clear()
+        for bit in 0..64 { if mask >> bit & 1 == 1 { bits.push(bit) } }
+        if bits.len() == channels { break }
+    }
+    let sides: Vec<(f64, f64)> = []
+    for i in 0..channels {
+        sides.push(if bits.len() != channels { match i { 0 => (1.0, 0.0), 1 => (0.0, 1.0), _ => (0.5, 0.5) } } else { match bits[i] {
+            0 => (1.0, 0.0)
+            1 => (0.0, 1.0)
+            3 => (0.0, 0.0)
+            2 | 8 | 11 | 13 | 16 => (HALF_POWER, HALF_POWER)
+            4 | 6 | 9 | 12 | 15 => (HALF_POWER, 0.0)
+            5 | 7 | 10 | 14 | 17 => (0.0, HALF_POWER)
+            _ => (0.5, 0.5)
+        } })
+    }
+    let sum: (f64, f64) = (0.0, 0.0)
+    for s in sides { sum = (sum.0 + s.0, sum.1 + s.1) }
+    let out = [if sum.0 > 0.0 { s.0 / sum.0 } else { s.0 } for s in sides]
+    for s in sides { out.push(if sum.1 > 0.0 { s.1 / sum.1 } else { s.1 }) }
+    out
+}
+
+/// Has it mix down to two channels or not from the next jump on, which has to come right after this.
+fn Decoder.set_stereo(mut d: Decoder, stereo: bool) needs { Ffmpeg, std.Unsafe } {
+    if d.stereo == stereo { return }
+    d.stereo = stereo
+    if d.converter == 0 { return }
+    Ffmpeg.free_converter(mut d.converter)
+    let _ = open_converter(mut d)
+}
+
+/// The same as `open_from`, mixed down to two channels if it has more.
+pub fn Decoder.open_stereo(path: str, part: Part, flag: u64) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, part, flag, Decoder { stereo: true }) }
+
 /// Sets up the conversion to interleaved floats from the format of the first frame.
 priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
     let rate: i64 = 0
@@ -214,6 +260,15 @@ priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
     let format = field<i32>(d.frame, FRAME_FORMAT)
     if d.exact { d.kind_out = packed(format) }
     let _ = Ffmpeg.int_option(d.codec, c"bits_per_raw_sample", 0, mut d.bits)
+    if d.stereo && !d.exact && layout.count > 2 {
+        let mix = stereo_mix(layout.count.to_u64(), d.speakers)
+        let two = ChannelLayout { order: 1, count: 2, mask: FRONT_SIDES }
+        if Ffmpeg.set_converter(mut d.converter, two, d.kind_out, hz, layout, format, hz, 0, 0) < 0 { return false }
+        if Ffmpeg.set_mix(d.converter, mix.view_of(), layout.count) < 0 { return false }
+        d.channels = 2
+        d.speakers = FRONT_SIDES
+        return Ffmpeg.init_converter(d.converter) >= 0
+    }
     if Ffmpeg.set_converter(mut d.converter, layout, d.kind_out, hz, layout, format, hz, 0, 0) < 0 { return false }
     Ffmpeg.init_converter(d.converter) >= 0
 }

@@ -26,3 +26,12 @@ test "music for many speakers can be opened" {
         }
     }
 }
+
+test "surround is mixed down to two channels" {
+    let mix = stereo_mix(6, 0x3f)
+    // The left side, the middle and the left back make up the left. The low one is left out.
+    let sum = 1.0 + 2.0 * HALF_POWER
+    let left = mix.view_of()[0..6]
+    for i in 0..6 { assert std.f64.abs(left[i] - [1.0 / sum, 0.0, HALF_POWER / sum, 0.0, HALF_POWER / sum, 0.0][i]) < 0.000001 }
+    assert stereo_mix(9, 0).len() == 18 && stereo_mix(9, 0)[0] > stereo_mix(9, 0)[2]
+}

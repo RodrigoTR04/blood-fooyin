@@ -5,10 +5,12 @@
 //   pack BITS FILE                    samples as an output gets them: 16, 24 or 32
 //   chain FILE RATE CHANNELS NEW ORDER BAND...  effects in that order: q silence, s swap, m mono, r sample rate,
 //                                     e equaliser
+//   stereo FILE RATE CHANNELS         mixed down to two
 //   soxr FILE RATE CHANNELS NEW QUALITY BAND PHASE IMAGES  the SoX plugin, with a BAND in percent
 #include <core/engine/audioconverter.h>
 #include <core/engine/dsp/dspchain.h>
 #include <core/engine/dsp/dspregistry.h>
+#include "core/engine/dsp/downmixtostereodsp.h"
 #include <core/engine/dsp/resamplerdsp.h>
 #include <core/engine/dsp/skipsilencedsp.h>
 #include <core/engine/output/outputfader.h>
@@ -91,6 +93,11 @@ int main(int argc, char** argv)
                 at = end;
             }
         }
+        return 0;
+    }
+    if(what == "stereo") {
+        DownmixToStereoDsp dsp;
+        through(&dsp, nullptr, samplesOf(argv[2]), std::atoi(argv[3]), std::atoi(argv[4]));
         return 0;
     }
     if(what == "soxr") {

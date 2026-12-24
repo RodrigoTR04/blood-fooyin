@@ -35,6 +35,7 @@ pub enum EqualiserMsg {
     ToggleImages
     ToggleAlbums
     ToggleMono
+    ToggleStereo
     ToggleSwapped
     ToggleSilence
     /// Which of `devices`, or the usual one if it's past them.
@@ -214,7 +215,7 @@ priv const FIXED_RATES: [u64; 5] = [0, 44100, 48000, 96000, 192000]
 /// Words between spaces. What came later is at the end, so that settings from before are still understood.
 pub fn SoundSettings.text(s: SoundSettings) -> str {
     let e = s.effects
-    let flags = "-${if e.mono { "m" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }}${if e.only_kept { "o" } else { "" }}"
+    let flags = "-${if e.mono { "m" } else { "" }}${if e.stereo { "2" } else { "" }}${if e.swapped { "s" } else { "" }}${if e.skip_silence { "q" } else { "" }}${if s.blend_albums { "a" } else { "" }}${if e.only_kept { "o" } else { "" }}"
     let phase = ""
     for x in PHASES { if x.1 == e.soxr.phase { phase = x.0.clone() } }
     let fades = std.text.join([fade_text(fade_of(e, f.1)) for f in FADES], " ")
@@ -227,6 +228,7 @@ pub fn read_sound(text: str) -> SoundSettings {
     let s = SoundSettings {}
     if a.len() < 5 { return s }
     s.effects.mono = a[3].contains("m")
+    s.effects.stereo = a[3].contains("2")
     s.effects.swapped = a[3].contains("s")
     s.effects.skip_silence = a[3].contains("q")
     s.effects.only_kept = a[3].contains("o")
@@ -389,6 +391,7 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
             prepare_next(mut p, mut out)
         }
         .ToggleMono => { p.sound.effects.mono = !p.sound.effects.mono }
+        .ToggleStereo => { p.sound.effects.stereo = !p.sound.effects.stereo }
         .ToggleSwapped => { p.sound.effects.swapped = !p.sound.effects.swapped }
         .ToggleSilence => { p.sound.effects.skip_silence = !p.sound.effects.skip_silence }
         .Device(n) => {
@@ -477,6 +480,7 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("mixing", line) { mut v =>
         sound_switch(mut v, p.look, "silence", "Skip long silences", e.skip_silence, .ToggleSilence)
         sound_switch(mut v, p.look, "mono", "Mono", e.mono, .ToggleMono)
+        sound_switch(mut v, p.look, "stereo", "Surround as stereo", e.stereo, .ToggleStereo)
         sound_switch(mut v, p.look, "swapped", "Swap left and right", e.swapped, .ToggleSwapped)
     }
     // Two rows, since they'd be too long for one.
