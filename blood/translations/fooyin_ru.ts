@@ -404,18 +404,6 @@
         <translation>Новый плейлист</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Предыдущий</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Пауза</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Следующий</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>Меню</translation>
     </message>
@@ -487,6 +475,25 @@
     <message>
         <source>Playback</source>
         <translation>Воспроизведение</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation>Значки</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Предыдущий</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Следующий</translation>
     </message>
 </context>
 <context>

@@ -404,18 +404,6 @@
         <translation>Nový seznam skladeb</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Předchozí</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pozastavit</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Další</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>Nabídka</translation>
     </message>
@@ -487,6 +475,25 @@
     <message>
         <source>Playback</source>
         <translation>Přehrávání</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation>Ikony</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Předchozí</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pozastavit</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Další</translation>
     </message>
 </context>
 <context>

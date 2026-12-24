@@ -400,18 +400,6 @@
         <translation>新建播放列表</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>上一首</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>暂停</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>下一首</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>菜单</translation>
     </message>
@@ -483,6 +471,25 @@
     <message>
         <source>Playback</source>
         <translation>播放</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation>图标</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>上一首</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>下一首</translation>
     </message>
 </context>
 <context>

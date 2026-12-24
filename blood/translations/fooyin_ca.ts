@@ -268,18 +268,6 @@
         <translation>Nova llista de reproducció</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Anterior</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Pausa</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Següent</translation>
-    </message>
-    <message>
         <source>Playlists</source>
         <translation type="unfinished">Llistes de reproducció</translation>
     </message>
@@ -313,6 +301,25 @@
     <message>
         <source>Playback</source>
         <translation type="unfinished">Reproducció</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished">Icones</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Anterior</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Pausa</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Següent</translation>
     </message>
 </context>
 <context>

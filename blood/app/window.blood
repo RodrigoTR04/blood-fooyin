@@ -71,15 +71,9 @@ priv fn column_widths(p: Player, width: f32) -> Vec<f32> {
 pub fn seek_width(width: f32) -> f32 { std.num.max(width - 128.0, 80.0) }
 
 priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let small = ui.kit.ButtonStyle { size: .Sm }
-    let play_label = if p.state == fyaudio.PLAYING { "Pause" } else { "Play" }
     v.row("controls", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        button(mut v, p.look, "previous", p.look.say("Previous"), small, .Previous)
-        button(mut v, p.look, "play", p.look.say(play_label), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
-        button(mut v, p.look, "stop", p.look.say("Stop"), small, .Stop)
-        button(mut v, p.look, "next", p.look.say("Next"), small, .Next)
-        button(mut v, p.look, "repeat", p.look.fill("Repeat: %1", ["${repeat_name(p.mode)}"]), small, .CycleRepeat)
-        button(mut v, p.look, "shuffle", p.look.fill("Shuffle: %1", ["${shuffle_name(p.mode)}"]), small, .CycleShuffle)
+        draw_playing_buttons(p, mut v)
+        draw_order_buttons(p, mut v)
         button(mut v, p.look, "section", p.section_label(), ui.kit.ButtonStyle { kind: if p.section_now() is .None { .Secondary } else { .Primary }, size: .Sm, disabled: p.playing is .None || p.duration_ms() == 0 }, .RepeatSection)
         v.space()
         v.text("volume-label", p.look.say("Volume"), v.style(ui.Style { color: .Some(p.look.colours.muted) }))

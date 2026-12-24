@@ -208,15 +208,11 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "SelectionInfo" => v.col("part", whole) { mut v => if p.details.sections.is_empty() { draw_note(p, mut v, "Nothing is selected") } else { draw_sections(p, mut v, width) } }
         "ScriptDisplay" => draw_free_text(p, mut v, l, at, width, height)
         "PlayerControls" => v.row("part", line) { mut v =>
-            button(mut v, p.look, "previous", p.look.say("Previous"), small, .Previous)
-            button(mut v, p.look, "play", if p.state == fyaudio.PLAYING { p.look.say("Pause") } else { p.look.say("Play") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
-            button(mut v, p.look, "stop", p.look.say("Stop"), small, .Stop)
-            button(mut v, p.look, "next", p.look.say("Next"), small, .Next)
+            draw_playing_buttons(p, mut v)
         }
         "SeekBar" => v.row("part", line) { mut v => draw_free_seek(p, mut v, width) }
         "PlaylistControls" => v.row("part", line) { mut v =>
-            button(mut v, p.look, "repeat", p.look.fill("Repeat: %1", ["${repeat_name(p.mode)}"]), small, .CycleRepeat)
-            button(mut v, p.look, "shuffle", p.look.fill("Shuffle: %1", ["${shuffle_name(p.mode)}"]), small, .CycleShuffle)
+            draw_order_buttons(p, mut v)
             button(mut v, p.look, "section", p.section_label(), ui.kit.ButtonStyle { kind: if p.section_now() is .None { .Secondary } else { .Primary }, size: .Sm, disabled: p.playing is .None || p.duration_ms() == 0 }, .RepeatSection)
         }
         "VolumeControls" => v.row("part", line) { mut v =>

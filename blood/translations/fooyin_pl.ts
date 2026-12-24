@@ -368,18 +368,6 @@
         <translation>Nowa lista odtwarzania</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Poprzedni</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pauza</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Następny</translation>
-    </message>
-    <message>
         <source>Playlists</source>
         <translation>Listy odtwarzania</translation>
     </message>
@@ -447,6 +435,25 @@
     <message>
         <source>Playback</source>
         <translation>Odtwarzanie</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation>Ikony</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Poprzedni</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pauza</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Następny</translation>
     </message>
 </context>
 <context>

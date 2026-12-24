@@ -268,18 +268,6 @@
         <translation>Новий список відтворення</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation type="unfinished">Попередніх</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Пауза</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Далі</translation>
-    </message>
-    <message>
         <source>Playlists</source>
         <translation type="unfinished">Списки відтворення</translation>
     </message>
@@ -313,6 +301,25 @@
     <message>
         <source>Playback</source>
         <translation type="unfinished">Відтворення</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished">Піктограми</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Попередніх</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Пауза</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Далі</translation>
     </message>
 </context>
 <context>

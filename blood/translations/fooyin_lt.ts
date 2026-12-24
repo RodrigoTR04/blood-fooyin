@@ -181,6 +181,13 @@
     </message>
 </context>
 <context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished">Ikonos</translation>
+    </message>
+</context>
+<context>
     <name>keys</name>
     <message>
         <source>Mute</source>

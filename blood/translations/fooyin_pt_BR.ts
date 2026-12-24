@@ -248,18 +248,6 @@
         <translation>Nova lista de reprodução</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation type="unfinished">Anterior</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Pausar</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Próximo</translation>
-    </message>
-    <message>
         <source>Playlists</source>
         <translation type="unfinished">Listas de reprodução</translation>
     </message>
@@ -292,6 +280,25 @@
     <message>
         <source>Playback</source>
         <translation type="unfinished">Reprodução</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished">Ícones</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Anterior</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Pausar</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Próximo</translation>
     </message>
 </context>
 <context>

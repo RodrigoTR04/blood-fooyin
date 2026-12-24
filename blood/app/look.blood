@@ -112,6 +112,8 @@ pub struct LookSettings {
     pub visuals: Vec<str> = ["", "", ""]
     /// How large everything is, in percent.
     pub scale: u64 = 100
+    /// What's on the buttons for playing: one of `FACES`.
+    pub face: u64 = 0
     /// Themes from files.
     pub kept: Vec<Colours> = []
 }
@@ -135,6 +137,7 @@ pub enum LookMsg {
     Behind(u64)
     /// Has everything be larger or smaller.
     Scale(u64)
+    Face(u64)
     /// Whether the artwork is a disc.
     Disc(DiscSettings)
     Font(str)
@@ -191,7 +194,7 @@ priv const BEHIND_LETTERS: [str; 5] = ["", "w", "x", "y", "z"]
 /// The settings on one line, and back.
 pub fn LookSettings.text(s: LookSettings) -> str {
     let own = [if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.own]
-    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}${BEHIND_LETTERS[s.behind]}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " "), std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.visuals], " "), "${s.scale}"], "\t")
+    std.text.join([s.name.clone(), std.text.join(own, " "), "${if s.controls_below { "c" } else { "" }}${if s.artwork_left { "a" } else { "" }}${if s.browser_right { "b" } else { "" }}${s.tinted}${BEHIND_LETTERS[s.behind]}", s.font.replace("\t", " "), s.lyrics_font.replace("\t", " "), std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in s.visuals], " "), "${s.scale}", "${s.face}"], "\t")
 }
 
 /// One of the colours for the visuals, or `usual`.
@@ -233,6 +236,7 @@ pub fn read_look(text: str) -> LookSettings {
         if some.len() == 3 { for i in 0..3 { if !(read_colour(some[i]) is .None) { s.visuals[i] = "#${some[i]}" } } }
     }
     if parts.len() > 6 { let n = fycore.leading_number(parts[6]); if n >= SCALES_BY[0] && n <= SCALES_BY[SCALES_BY.len() - 1] { s.scale = n } }
+    if parts.len() > 7 { let n = fycore.leading_number(parts[7]); if n < FACES.len() { s.face = n } }
     s.tinted = if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
     s
 }
@@ -266,6 +270,7 @@ pub fn Player.update_look(mut p: Player, msg: LookMsg) {
         .Tint(n) => { p.wanted_look.tinted = n }
         .Disc(d) => { p.disc.settings = d }
         .Scale(n) => { p.wanted_look.scale = std.num.clamp(n, SCALES_BY[0], SCALES_BY[SCALES_BY.len() - 1]) }
+        .Face(n) => { p.wanted_look.face = std.num.min(n, FACES.len() - 1) }
         .Behind(n) => { p.wanted_look.behind = std.num.min(n, BEHIND_LETTERS.len() - 1) }
         .Font(text) => { p.wanted_look.font = text.clone() }
         .Places { cover, text } => {

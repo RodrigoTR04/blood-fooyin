@@ -56,7 +56,7 @@ The plan is a small working player first, then the remaining features and plugin
 Found by going through the C++ version's settings, widgets, menus and plugins. Smaller differences are under "Differences".
 
 - projectM.
-- Icons on the buttons. Most texts have no translation yet, see "Other languages".
+- Translations of most texts, see "Other languages".
 
 ## Other languages
 
@@ -100,6 +100,7 @@ interface" below for why.
 - Each effect is there once and works on what the tracks sound like together, where the C++ version can also have it twice or
   before they're mixed. For the channels and the equaliser that sounds the same. Tracks with other sample rates overlap if a
   fixed one is chosen, but with another speed, overlaps get shorter or longer too.
+- Only the buttons for playing can have icons, which are drawn in the theme's colours. The desktop's icons aren't used.
 - Mixing surround sound down to stereo always comes before the other effects, and isn't done for files that are converted.
 - One filter at a time can be a flow of covers. Frames, and names on or above the covers, aren't drawn there.
 - Of a theme in a layout file only the colours are used. A picture behind a part always fills it, and is either sharp or blurred.

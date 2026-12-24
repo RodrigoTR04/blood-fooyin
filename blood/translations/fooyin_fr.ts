@@ -316,18 +316,6 @@
         <translation>Nouvelle liste de lecture</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation type="unfinished">Précédent</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Pause</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Suivant</translation>
-    </message>
-    <message>
         <source>Playlists</source>
         <translation type="unfinished">Listes de Lecture</translation>
     </message>
@@ -375,6 +363,25 @@
     <message>
         <source>Playback</source>
         <translation type="unfinished">Lecture en cours</translation>
+    </message>
+</context>
+<context>
+    <name>icons</name>
+    <message>
+        <source>Icons</source>
+        <translation type="unfinished">Icônes</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Précédent</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Pause</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Suivant</translation>
     </message>
 </context>
 <context>
