@@ -523,6 +523,27 @@ priv fn do_language_wish(mut p: Player) -> bool needs { std.sys.Fs } {
     true
 }
 
+/// Reads or writes all settings, if that's wanted.
+priv fn do_settings_wish(mut p: Player, home: str, now: str, mut out: Vec<fyaudio.Command>) needs { std.sys.Fs, std.sys.Clock } {
+    let .Some(wish) = move std.mem.take(mut p.settings_wish) else { return }
+    match wish {
+        .Open(path) => {
+            let place = full_path(path, home)
+            let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
+            let text: Option<str> = if size > MOST_SETTINGS_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
+            if text is .Some(some) { if with_settings(now, some) is .Some(new) { p.use_settings(new, mut out) } else { p.message = p.look.fill("%1 has no settings of this player", ["${path}"]) } } else { p.message = p.look.fill("%1 can't be read", ["${path}"]) }
+        }
+        .Save(path) => {
+            let place = full_path(path, home)
+            if (try std.sys.Fs.exists(place)).ok() ?? false {
+                p.message = p.look.fill("%1 is there already", ["${path}"])
+                return
+            }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(settings_text(now)))).is_ok() { p.look.fill("Saved the settings in %1", ["${path}"]) } else { p.look.fill("%1 can't be written", ["${path}"]) }
+        }
+    }
+}
+
 /// Reads or writes a theme file, if that's wanted.
 priv fn do_theme_wish(mut p: Player, home: str) needs { std.sys.Fs } {
     let .Some(wish) = move std.mem.take(mut p.theme_wish) else { return }
@@ -655,6 +676,8 @@ priv fn show(
     let saved_rest = ""
     let now_size: (f32, f32) = (session.width, session.height)
     p.restore(session)
+    // If there turns out to be no tray, the window comes after all.
+    p.hidden = p.starts_hidden && p.tray
     p.places_page.home = home.clone()
     // The session is in the player's own folder in there.
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
@@ -753,6 +776,14 @@ priv fn show(
                 saved = text
                 save_session(session_path, saved)
             }
+        }
+        if !(p.settings_wish is .None) {
+            let out: Vec<fyaudio.Command> = []
+            let text = p.session(now_size.0, now_size.1).text()
+            do_settings_wish(mut p, home, text, mut out)
+            send_commands(move out, commands, st)
+            st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
+            r.invalidate(.Main)
         }
         do_theme_wish(mut p, home)
         if do_language_wish(mut p) { r.invalidate(.Main) }

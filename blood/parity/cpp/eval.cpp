@@ -96,7 +96,10 @@ int main(int argc, char** argv)
     const TrackList all = tracks(argv[3]);
     ScriptParser parser{&registry};
     parser.setCacheLimit(1);
-    TrackQueryFilter filter{ScriptSearchOptions{}, &registry};
+    ScriptSearchOptions how{};
+    const QString fields = QString::fromLatin1(TrackQueryFilter::DefaultSearchScript);
+    if(what == "search-starts") how = {fields, ScriptSearchMode::MatchWordBeginnings}; else if(what == "search-any") how = {fields, ScriptSearchMode::MatchAnywhere}; else if(what == "search-own") how = {QStringLiteral("%title% ($upper(%artist%))"), ScriptSearchMode::MatchWordBeginnings};
+    TrackQueryFilter filter{how, &registry};
     for(const QByteArray& rec : read(argv[2]).split('\x1e')) {
         const QString s = QString::fromUtf8(rec);
         if(what == "output") { const QByteArray r = output(parser, s, all.front()).toUtf8(); std::fwrite(r.constData(), 1, r.size(), stdout); }

@@ -1,0 +1,32 @@
+namespace fooyin
+
+test "settings go to a file and come back" {
+    let p = with_songs()
+    let _ = doing(mut p, .Equaliser(.ToggleMono))
+    let _ = doing(mut p, .Look(.Use(2)))
+    let _ = doing(mut p, .Volume(0.5))
+    let file = settings_text(p.session(900.0, 600.0).text())
+    assert file.starts_with("# fooyin settings\n") && !file.contains("\nwindow=") && !file.contains("\ntab=")
+    let q = with_songs()
+    let now = q.session(1234.0, 600.0).text()
+    let text = with_settings(now, file)
+    assert text is .Some(new) && read_session(new).width == 1234.0
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { q.use_settings(text ?? "", mut out) }
+    assert q.sound.effects.mono && q.wanted_look.name == p.wanted_look.name && std.f32.abs(q.volume - p.volume) < 0.000001 && out.len() == 3
+    assert with_settings(now, "volume=1\n") is .None && with_settings(now, "") is .None
+}
+
+test "searches look where they're told to" {
+    let p = with_songs()
+    let _ = doing(mut p, .Search("en"))
+    assert p.shown.is_empty()
+    let _ = doing(mut p, .Setting(.SearchRules(fycore.script.SearchRules { starts: false, ..fycore.script.usual_rules() })))
+    assert p.shown.len() == 1
+    let _ = doing(mut p, .Setting(.SearchRules(fycore.script.SearchRules { script: "%artist%", starts: true })))
+    let _ = doing(mut p, .Search("b"))
+    assert p.shown.len() == 2
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    assert q.search_rules == p.search_rules
+}

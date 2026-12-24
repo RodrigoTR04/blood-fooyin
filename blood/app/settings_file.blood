@@ -1,0 +1,66 @@
+/// All settings in a file, for another computer or for going back to them.
+namespace fooyin
+
+priv const SETTINGS_HEAD: str = "# fooyin settings"
+/// What's about this computer and this moment, and not a choice.
+priv const NOT_SETTINGS: [str; 5] = ["window", "tab", "playing", "place", "entry"]
+
+pub enum SettingsFileMsg {
+    Path(str)
+    Save
+    Open
+}
+
+/// What's wanted of a settings file, until the main loop gets to it.
+pub enum SettingsWish { Open(str), Save(str) }
+
+pub const MOST_SETTINGS_BYTES: u64 = 8_388_608
+
+priv fn is_setting(line: str) -> bool {
+    let equals = (try line.find("=")).ok() ?? return false
+    let name = line[..equals].clone()
+    for n in NOT_SETTINGS { if name == n { return false } }
+    !name.is_empty()
+}
+
+/// The settings among the lines of a session.
+pub fn settings_text(session: str) -> str {
+    let lines: Vec<str> = [SETTINGS_HEAD.clone()]
+    for line in session.split("\n") { if is_setting(line) { lines.push(line.clone()) } }
+    "${std.text.join(lines, "\n")}\n"
+}
+
+/// A session with the settings of a file, which goes on where this one is. It's nothing if it's another kind of file.
+pub fn with_settings(session: str, file: str) -> Option<str> {
+    let lines = file.replace("\r\n", "\n").split("\n")
+    if fycore.text.trimmed(lines[0]) != SETTINGS_HEAD { return .None }
+    let out: Vec<str> = []
+    for line in session.split("\n") { if !line.is_empty() && !is_setting(line) { out.push(line.clone()) } }
+    for i in 1..lines.len() { if is_setting(lines[i]) { out.push(lines[i].clone()) } }
+    .Some("${std.text.join(out, "\n")}\n")
+}
+
+pub fn Player.update_settings_file(mut p: Player, msg: SettingsFileMsg) {
+    let path = fycore.text.trimmed(p.settings_path)
+    match msg {
+        .Path(text) => { p.settings_path = text.clone() }
+        .Save => { if !path.is_empty() { p.settings_wish = .Some(.Save(path)) } }
+        .Open => { if !path.is_empty() { p.settings_wish = .Some(.Open(path)) } }
+    }
+}
+
+/// Has everything be as in a session, while it runs.
+pub fn Player.use_settings(mut p: Player, text: str, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let s = read_session(text)
+    p.free.kept = []
+    if !(p.free.layout is .None) { p.use_layout(.None) }
+    p.restore(s)
+    p.restore_layout(s)
+    p.dress()
+    out.push(.SetEqualiser { curve: p.equaliser.curve() })
+    out.push(.SetEffects { effects: p.sound.effects })
+    out.push(.SetDevice { name: p.sound.device.clone(), bits: p.sound.bits_now() })
+    p.wants_language = true
+    refresh(mut p)
+    p.message = p.look.say("These settings are used now")
+}

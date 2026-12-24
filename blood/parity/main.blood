@@ -211,7 +211,7 @@ priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.
             if parts.len() == 4 {
                 let a = fycore.playlist.Auto { query: parts[0].clone(), sort: parts[1].clone(), sorted: parts[2] == "1" }
                 let before = [library.entries[fycore.leading_number(n)].clone() for n in parts[3].split(" ") if !n.is_empty()]
-                for t in a.fill(library.entries, before, cx) { for i in 0..tracks.len() { if tracks[i].path == t.path { out.push("$i ") } } }
+                for t in a.fill(library.entries, before, cx, fycore.script.SearchRules {}) { for i in 0..tracks.len() { if tracks[i].path == t.path { out.push("$i ") } } }
             }
             out.push("\u{1e}")
         }
@@ -272,7 +272,13 @@ priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.
                 out.push("\u{1d}")
             }
         } else if !record.is_empty() {
-            for at in fycore.script.Query.parse(record).run(tracks, cx) { out.push("$at ") }
+            let rules = match args[0].clone() {
+                "search-starts" => fycore.script.usual_rules()
+                "search-any" => fycore.script.SearchRules { starts: false, ..fycore.script.usual_rules() }
+                "search-own" => fycore.script.SearchRules { script: "%title% ($$upper(%artist%))", starts: true }
+                _ => fycore.script.SearchRules {}
+            }
+            for at in fycore.script.Query.parse_with(record, rules).run(tracks, cx) { out.push("$at ") }
         }
         out.push("\u{1e}")
     }

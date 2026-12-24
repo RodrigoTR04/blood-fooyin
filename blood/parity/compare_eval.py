@@ -226,8 +226,16 @@ outputs = ['|'.join([pick(-20, 20, 2), pick(0, 2, 6), pick(-20, 20, 2), pick(0, 
 # There's no buffer while nothing is open.
 outputs = [s.rsplit('|', 1)[0] + '|0' if s.split('|')[9] == '0' or s.split('|')[10] == '0' else s for s in outputs]
 open(O + '/tracks.txt', 'w').write(TRACKS)
+# Pieces of what's in the tracks, for searches that are only words.
+words = [w for w in re.split(r'[\s=]+', TRACKS) if w]
+def piece():
+    w = rnd.choice(words); a = rnd.choice([0, 0, 0, rnd.randint(0, len(w) - 1)]); w = w[a:a + rnd.randint(1, 6)]
+    return rnd.choice([w, w, w.upper(), w + rnd.choice('.-(\'')])
+plain_searches = [rnd.choice(['%s', '%s', '"%s"']) % ' '.join(piece() for _ in range(rnd.choice([1, 1, 2, 3]))) for _ in range(6000)]
+# The C++ version forgets how to sort and how many to keep once there's a script for searches.
+unsorted = [s for s in searches[:4000] if 'SORT' not in s.upper() and 'LIMIT' not in s.upper()]
 bad = 0
-for what, items in (('eval', scripts), ('search', searches), ('output', outputs)):
+for what, items in (('eval', scripts), ('search', searches), ('search-starts', plain_searches + unsorted), ('search-any', plain_searches + unsorted), ('search-own', plain_searches), ('output', outputs)):
     items = [s.rstrip(' \t\r\n') for s in items if not skip(s)]
     items = [s for s in items if s]
     a, b = split_run(what, items)

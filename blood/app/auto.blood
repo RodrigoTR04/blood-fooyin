@@ -72,7 +72,7 @@ pub fn Player.check_auto(mut p: Player) needs { std.sys.Clock } {
     let a = p.auto_page.search()
     p.auto_page.problem = a.problem()
     if !p.auto_page.problem.is_empty() { return }
-    let found = a.fill(p.lists[0].entries, [], auto_context(p))
+    let found = a.fill(p.lists[0].entries, [], auto_context(p), p.search_rules)
     p.auto_page.count = found.len()
     let examples: Vec<str> = []
     for i in 0..std.num.min(found.len(), EXAMPLES) { examples.push(if found[i].artists.is_empty() { found[i].display_title() } else { "${found[i].artist()} – ${found[i].display_title()}" }) }
@@ -100,7 +100,8 @@ pub fn Player.refill(mut p: Player, mut out: Vec<fyaudio.Command>) needs { std.s
     let cx = auto_context(p)
     let library = p.lists[0].entries.clone()
     let changed = false
-    for list in mut p.lists { if list.refill(library, cx) { changed = true } }
+    let rules = p.search_rules.clone()
+    for list in mut p.lists { if list.refill(library, cx, rules) { changed = true } }
     if changed { p.unsaved = true }
     refresh(mut p)
     if changed { prepare_next(mut p, mut out) }

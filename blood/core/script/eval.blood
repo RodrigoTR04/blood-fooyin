@@ -325,8 +325,62 @@ fn Script.evaluate_with(s: Script, t: fycore.Track, cx: Context, seed: u64) -> s
     std.text.join(lists, SEPARATOR)
 }
 
+/// How words that aren't a query are looked for: in what the script gives for a track, at the start of its words or anywhere.
+/// Without a script it's anywhere in the usual tags.
+@derive(Eq)
+pub struct SearchRules {
+    pub script: str = ""
+    pub starts: bool = false
+}
+
+pub const USUAL_SEARCHED: str = "[%artist%] [%title%] [%album%] [%albumartist%] [%performer%] [%composer%] [%genre%] [%comment%] [%filepath%]"
+
+/// What's used unless something else is chosen.
+pub fn usual_rules() -> SearchRules { SearchRules { script: USUAL_SEARCHED, starts: true } }
+
+/// The words in a text, without anything between them.
+priv fn words_of(folded: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let from: Option<u64> = .None
+    let at: u64 = 0
+    for c in folded.chars() {
+        let size = if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 }
+        if fycore.text.is_letter_or_number(fycore.text.scalar(c)) { if from is .None { from = .Some(at) } } else if from is .Some(start) {
+            out.push(folded[start..at].clone())
+            from = .None
+        }
+        at += size
+    }
+    if from is .Some(start) { out.push(folded[start..].clone()) }
+    out
+}
+
+/// Whether what's searched for is in `text`.
+priv fn found_in(text: str, wanted: str, phrase: bool, starts: bool) -> bool {
+    if wanted.is_empty() { return true }
+    let folded = fycore.text.folded(text)
+    let search = fycore.text.folded(wanted)
+    if phrase { return folded.contains(search) }
+    if !starts {
+        for term in split_words(search, " ") { if !folded.contains(term) { return false } }
+        return true
+    }
+    let asked = words_of(search)
+    if asked.is_empty() { return false }
+    let words = words_of(folded)
+    for a in asked {
+        let hit = false
+        for w in words { if w.starts_with(a) { hit = true; break } }
+        if !hit { return false }
+    }
+    true
+}
+
 /// A search that's ready to run.
 pub struct Query {
+    /// What plain words are looked for in, or nothing for the usual tags.
+    priv searched: Option<Script> = .None
+    priv starts: bool = false
     priv exprs: Vec<Expr> = []
     /// Orders the results, if the search says how.
     priv sort: Option<Script> = .None
@@ -361,14 +415,18 @@ priv fn find_options(exprs: Vec<Expr>, mut q: Query) needs { std.sys.Clock } {
 }
 
 /// Reads `search` as a query, or as words to look for if it isn't one.
-pub fn Query.parse(search: str) -> Query needs { std.sys.Clock } {
+pub fn Query.parse(search: str) -> Query needs { std.sys.Clock } { Query.parse_with(search, SearchRules {}) }
+
+/// The same, with how words are looked for.
+pub fn Query.parse_with(search: str, rules: SearchRules) -> Query needs { std.sys.Clock } {
     if search.is_empty() { return Query {} }
     let script = parse_query(search)
     let is_query = script.is_valid()
     for e in script.exprs { if !is_text(e) && !e.kind.is_query() { is_query = false } }
     let words: Vec<Expr> = [text_expr(.Literal, fycore.text.trimmed(search))]
     let exprs = if is_query { script.exprs.clone() } else { words }
-    let q = Query { exprs, random: search.contains("$$rand") }
+    let q = Query { exprs, random: search.contains("$$rand"), starts: rules.starts }
+    if !rules.script.is_empty() { q.searched = .Some(parse(rules.script, .IgnoreLayout)) }
     let all = q.exprs.clone()
     find_options(all, mut q)
     q
@@ -379,7 +437,7 @@ pub fn Query.matches(q: Query, t: fycore.Track, cx: Context) -> bool {
     let r = new_runner(cx)
     if q.random { r.random.state = seed_for(t, cx.seed) }
     for e in q.exprs {
-        let ok = if is_text(e) { in_track(t, e.text, e.kind is .QuotedLiteral, false) } else { eval(mut r, e, t, cx).ok }
+        let ok = if is_text(e) { if q.searched is .Some(s) { e.text.is_empty() || found_in(s.evaluate(t, cx), e.text, e.kind is .QuotedLiteral, q.starts) } else { in_track(t, e.text, e.kind is .QuotedLiteral, false) } } else { eval(mut r, e, t, cx).ok }
         if !ok { return false }
     }
     true

@@ -47,8 +47,8 @@ pub fn Auto.problem(a: Auto) -> str needs { std.sys.Clock } {
 }
 
 /// What it should have now, out of `library`. `before` is what it had, for keeping the order.
-pub fn Auto.fill(a: Auto, library: Vec<Entry>, before: Vec<Entry>, cx: fycore.script.Context) -> Vec<fycore.Track> needs { std.sys.Clock } {
-    let q = fycore.script.Query.parse(a.search())
+pub fn Auto.fill(a: Auto, library: Vec<Entry>, before: Vec<Entry>, cx: fycore.script.Context, rules: fycore.script.SearchRules) -> Vec<fycore.Track> needs { std.sys.Clock } {
+    let q = fycore.script.Query.parse_with(a.search(), rules)
     let found: Vec<fycore.Track> = [e.track.clone() for e in library if q.matches(e.track, cx)]
     if q.arranges() { found = [found[i].clone() for i in q.arrange(found, cx)] }
     if a.sorted { return found }
@@ -61,9 +61,9 @@ pub fn Auto.fill(a: Auto, library: Vec<Entry>, before: Vec<Entry>, cx: fycore.sc
 }
 
 /// Gives an autoplaylist its tracks. Says whether they're others than before, or in another order.
-pub fn Playlist.refill(mut p: Playlist, library: Vec<Entry>, cx: fycore.script.Context) -> bool needs { std.sys.Clock } {
+pub fn Playlist.refill(mut p: Playlist, library: Vec<Entry>, cx: fycore.script.Context, rules: fycore.script.SearchRules) -> bool needs { std.sys.Clock } {
     let .Some(a) = p.auto else { return false }
-    let tracks = a.fill(library, p.entries, cx)
+    let tracks = a.fill(library, p.entries, cx, rules)
     let same = tracks.len() == p.entries.len()
     for i in 0..tracks.len() { if same && tracks[i].key() != p.entries[i].track.key() { same = false } }
     if same {
