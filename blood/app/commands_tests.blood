@@ -1,0 +1,82 @@
+namespace fooyin
+
+priv fn run_action(mut p: Player, name: str) -> str { doing(mut p, .Keys(.Run(action_called(name) ?? 9999))) }
+
+test "every action does something, and the C++ names are known" {
+    let own: Vec<str> = ["forward", "back", "far-forward", "far-back", "louder", "quieter", "mute", "full-screen", "quit", "search"]
+    for i in 0..ACTIONS.len() {
+        for j in 0..i { assert ACTIONS[i].0 != ACTIONS[j].0 }
+        let named = own.contains(ACTIONS[i].0)
+        assert named || !(message_of(ACTIONS[i].0) is .None)
+    }
+    for a in ALIASES { assert !(action_called(a.0) is .None) }
+    for a in CPP_ACTIONS { assert !(action_called(a.1) is .None) }
+    assert action_called("playpause") == action_called("play") && action_called("VolUp") == action_called("louder") && action_called("seekforwardlarge") == action_called("far-forward")
+    assert action_id(action_called("shuffle") ?? 0) == "Playback.Order.ShuffleTracks"
+}
+
+test "next and previous go on after playback has stopped" {
+    let p = with_songs()
+    // It starts from the top, and again once it has come to the end.
+    assert run_action(mut p, "next").starts_with("load /One")
+    let _ = doing(mut p, .Next)
+    let _ = doing(mut p, .Stop)
+    assert doing(mut p, .Next).starts_with("load /Ten")
+    let serial = if p.playing is .Some(play) { play.serial } else { 0 }
+    let _ = hearing(mut p, on(serial))
+    let _ = hearing(mut p, Heard { ended: serial, ..on(serial) })
+    assert p.playing is .None
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    assert doing(mut p, .TogglePlay).starts_with("load /One")
+    // Before the first comes the last.
+    let _ = doing(mut p, .Stop)
+    assert doing(mut p, .Previous).starts_with("load /Ten")
+    let _ = doing(mut p, .Stop)
+    assert doing(mut p, .Previous).starts_with("load /Two")
+}
+
+test "a section is set from either end" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(0))
+    p.length_ms = 10_000
+    p.position_ms = 4000
+    assert run_action(mut p, "section-end") == "repeat 1 0 4000"
+    p.position_ms = 1000
+    assert run_action(mut p, "section-start") == "repeat 0 0 0, repeat 1 1000 4000"
+    p.position_ms = 6000
+    assert run_action(mut p, "section-start") == "repeat 0 0 0" && p.section_label().ends_with("…")
+    let _ = run_action(mut p, "section-off")
+    assert p.section_now() is .None
+}
+
+test "what's playing can be the one that's meant" {
+    let p = with_songs()
+    let _ = doing(mut p, .PlayAt(1))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = run_action(mut p, "playing-path")
+    assert p.arrange.to_clipboard == "/Two"
+    let _ = run_action(mut p, "playing-tags")
+    assert (if p.editor is .Some(e) { e.tracks.len() == 1 && e.tracks[0].title == "Two" } else { false })
+    let _ = doing(mut p, .CancelEditing)
+    let _ = run_action(mut p, "FileOps.DeletePlaying")
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Clock.Fixed } { p.update(.Ask(.Done), mut out, mut jobs) }
+    assert playing_title(p) == "Ten" && (if jobs[jobs.len() - 1] is .ThrowAway { paths, .. } { paths == ["/Two"] } else { false })
+}
+
+test "all playlists are saved, each under its own name" {
+    let p = with_songs()
+    for name in ["A/B", "Mine", "mine"] {
+        let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+        let _ = doing(mut p, .SelectAll)
+        let _ = doing(mut p, .Send(.ToNamed))
+        p.lists[p.lists.len() - 1].name = name.clone()
+    }
+    let _ = run_action(mut p, "saveallplaylists")
+    assert choosing(mut p, ["/x"]) == "export /x/A-B.m3u8 3, export /x/Mine.m3u8 3, export /x/mine (2).m3u8 3"
+    let _ = run_action(mut p, "clear-list")
+    assert p.lists[3].entries.is_empty()
+    let _ = run_action(mut p, "rename-list")
+    assert (if p.ask is .Some(a) { a.text == "mine" } else { false })
+}

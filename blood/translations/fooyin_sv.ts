@@ -640,6 +640,10 @@
         <translation>Älska</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation>Redigera låttext</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Flik</translation>
     </message>

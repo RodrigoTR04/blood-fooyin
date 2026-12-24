@@ -648,6 +648,14 @@
         <translation>Избранное</translation>
     </message>
     <message>
+        <source>Keyboard shortcuts</source>
+        <translation>Сочетания клавиш</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>Изменить текст песни</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
     </message>
@@ -658,10 +666,6 @@
     <message>
         <source>Right</source>
         <translation>Справа</translation>
-    </message>
-    <message>
-        <source>Keyboard shortcuts</source>
-        <translation>Сочетания клавиш</translation>
     </message>
 </context>
 <context>

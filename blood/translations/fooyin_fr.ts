@@ -493,6 +493,10 @@
         <translation type="unfinished">Descendre</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Éditer les paroles</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Onglet</translation>
     </message>

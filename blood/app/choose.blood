@@ -10,6 +10,8 @@ pub enum ChooseFor {
     /// Where to save the list that's shown, one of the playlists, or the listening history.
     Save
     SaveList(u64)
+    /// The folder for a file of each playlist.
+    SaveAll
     AddFolder
     LeaveOut
     Look
@@ -54,6 +56,7 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
             c.title = if history && what == .Save { p.look.say("Save the listening history") } else { p.look.fill("Save %1", ["$name"]) }
             c.name = if history && what == .Save { "fooyin-history.json" } else { "${name.replace("/", "-")}.m3u8" }
         }
+        .SaveAll => { c.choice = .Folder; c.title = p.look.say("Where to save all playlists") }
         .LeaveOut => { c.choice = .Folder; c.title = p.look.say("Leave a folder out of the library") }
         .Look => { c.choice = .Folder; c.title = p.look.say("Look around in a folder") }
         .Convert => { c.choice = .Folder; c.title = p.look.say("Where converted files go") }
@@ -100,6 +103,20 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
         .SaveList(list) => {
             p.ask = .Some(Ask { what: .Export(list), text: path })
             .Ask(.Done)
+        }
+        .SaveAll => {
+            let used: Set<str> = Set.new()
+            for list in p.lists {
+                if list.id == LIBRARY { continue }
+                let name = list.name.replace("/", "-")
+                let n: u64 = 2
+                while !used.insert(fycore.text.lower(name)) {
+                    name = "${list.name.replace("/", "-")} ($n)"
+                    n += 1
+                }
+                jobs.push(.Export { path: "$path/$name.m3u8", tracks: [e.track.clone() for e in list.entries] })
+            }
+            return
         }
         .LeaveOut => .Folders(.TypeLeaveOut(path))
         .Look => .Places(.Go(path))

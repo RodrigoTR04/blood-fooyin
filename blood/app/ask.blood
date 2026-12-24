@@ -12,6 +12,8 @@ pub enum AskFor {
     /// Something on the internet to open.
     Address
     About
+    /// Whether to put what's playing in the trash.
+    Trash
 }
 
 pub enum AskMsg {
@@ -27,7 +29,7 @@ pub struct Ask {
 }
 
 /// Whether there's something to type.
-priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About }
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Trash }
 
 pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
@@ -59,6 +61,14 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
             let text = fycore.text.trimmed(a.text)
             if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
             if a.what == .About { return }
+            if a.what == .Trash {
+                let .Some(play) = p.playing else { return }
+                let path = play.track.path.clone()
+                p.update(.Next, mut out, mut jobs)
+                if p.playing is .Some(now) { if now.track.path == path { p.update(.Stop, mut out, mut jobs) } }
+                jobs.push(.ThrowAway { paths: [path], data: p.organise.data.clone() })
+                return
+            }
             if a.what == .Address {
                 if text.is_empty() { return }
                 if !fycore.playlist.is_remote(text) {
@@ -69,7 +79,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 return
             }
             match a.what {
-                .Address | .About => {}
+                .Address | .About | .Trash => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -105,10 +115,11 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
         .Double(_) => p.look.fill("What the copy of %1 is called", [name])
         .Export(_) => p.look.fill("Where to save %1, as .m3u8 or .pls", [name])
         .Delete(_) => p.look.fill("Delete %1?", [name])
+        .Trash => if p.playing is .Some(play) { p.look.fill("Put %1 in the trash?", ["${fycore.archive.last_name(play.track.path)}"]) } else { "" }
         .Address => p.look.say("The address of a file, playlist or station")
         .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Trash => "Trash" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -125,7 +136,7 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
                 v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                     v.space()
                     if a.what != .About { button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
-                    button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
+                    button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) || a.what == .Trash { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
                 }
             }
             v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }

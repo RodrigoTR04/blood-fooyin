@@ -644,6 +644,10 @@
         <translation>喜愛</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation>編輯歌詞</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>分頁</translation>
     </message>

@@ -39,6 +39,16 @@ pub enum Msg {
     MenuBar
     /// Starts or ends a section to repeat here, or stops repeating it.
     RepeatSection
+    Section(SectionMsg)
+    /// Goes back to the start of what's playing.
+    Restart
+    ClearQueue
+    /// Asks something about the playlist that's shown, whichever that is.
+    ForList(AskFor)
+    /// Does something with what's playing, whatever's selected.
+    Playing(PlayingMsg)
+    /// Turns one of the habits that have a key on or off.
+    HabitKey(u64)
     Search(str)
     Show(Tab)
     /// A click on the header of the album that starts at a row.
@@ -415,6 +425,8 @@ pub struct Player {
     pub stop_after: bool = false
     /// The one track that playback stops after.
     pub stop_at: Option<Place> = .None
+    /// Whether playback stopped because there was nothing after it.
+    priv ran_out: bool = false
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
     pub drag: Drag = Drag {}
@@ -852,6 +864,7 @@ priv fn begin(mut p: Player, move play: Play) {
     }
     p.tracker = fycore.history.Tracker.start(play.track.duration_ms, p.habits.enough())
     p.playing = .Some(move play)
+    p.ran_out = false
     p.state = fyaudio.PLAYING
     p.position_ms = 0
     p.length_ms = 0
@@ -936,6 +949,7 @@ priv fn start(mut p: Player, chosen: Place, mut out: Vec<fyaudio.Command>) {
 }
 
 priv fn stopped(mut p: Player) {
+    p.ran_out = false
     p.wished = .None
     p.playing = .None
     p.upcoming = .None
@@ -964,7 +978,16 @@ priv fn go_next(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
 
 /// Goes to the next track or the one before because the user wants to, which repeating a track doesn't stop.
 priv fn skip(mut p: Player, forward: bool, mut out: Vec<fyaudio.Command>) {
-    let .Some(play) = p.playing else { return }
+    let .Some(play) = p.playing else {
+        // From where it stopped, or round again if it had come to the end.
+        let to = if p.ran_out && forward { Option<Place>.None } else { decide(mut p, forward) }
+        if to is .None {
+            if p.list_at(p.active) is .Some(at) { p.lists[at].current = .None }
+            to = if forward { decide(mut p, true) } else { p.last_place() }
+        }
+        if to is .Some(place) { start(mut p, place, mut out) }
+        return
+    }
     let current = play.place
     if p.habits.stop_once { p.stop_after = false }
     let again = p.mode.repeat_track
@@ -1165,8 +1188,10 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
         if h.ended == serial {
             // What comes next wasn't ready if it's on the internet.
             if stops_here(p) || !go_next(mut p, mut out) {
+                let ran_out = !stops_here(p)
                 has_stopped(mut p)
                 stopped(mut p)
+                p.ran_out = ran_out
             }
             return
         }
@@ -1594,7 +1619,14 @@ priv fn toggle_play(mut p: Player, mut out: Vec<fyaudio.Command>) {
     }
     if play_selected(mut p, mut out) { return }
     if p.tab is .List { id } { p.active = id }
-    let _ = go_next(mut p, mut out)
+    if p.ran_out || !go_next(mut p, mut out) { skip(mut p, true, mut out) }
+}
+
+/// The last track of the list that plays.
+priv fn Player.last_place(p: Player) -> Option<Place> {
+    let at = p.list_at(p.active)?
+    let n = p.lists[at].entries.len()
+    if n == 0 { .None } else { .Some(.Entry { list: p.active, entry: p.lists[at].entries[n - 1].id }) }
 }
 
 /// Plays the first selected row, if there is one.
@@ -1913,6 +1945,24 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .MenuBar => { p.menu_bar = !p.menu_bar }
         .RepeatSection => p.next_section(mut out)
+        .Section(m) => p.update_section(m, mut out)
+        .Restart => { if !(p.playing is .None) { p.update(.Seek(0.0), mut out, mut jobs) } }
+        .ClearQueue => {
+            p.queue.remove([e.id for e in p.queue.items])
+            p.upcoming = .None
+            edited(mut p, mut out)
+        }
+        .ForList(what) => {
+            let .Some(at) = tab_list(p) else { return }
+            if !p.has_playlist() { return }
+            let id = p.lists[at].id
+            p.update(.Ask(.Open(match what { .Delete(_) => .Delete(id), .Group(_) => .Group(id), .Double(_) => .Double(id), _ => .Rename(id) })), mut out, mut jobs)
+        }
+        .Playing(m) => p.update_playing(m, mut out, mut jobs)
+        .HabitKey(n) => {
+            let h = p.habits
+            p.habits = match n { 0 => Habits { cursor_follows: !h.cursor_follows, ..h }, 1 => Habits { follows_cursor: !h.follows_cursor, ..h }, _ => Habits { stop_once: !h.stop_once, ..h } }
+        }
         .CycleShuffle => {
             p.mode = cycle_shuffle(p.mode)
             prepare_next(mut p, mut out)

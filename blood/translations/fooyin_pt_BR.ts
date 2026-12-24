@@ -390,6 +390,10 @@
         <translation type="unfinished">Mover Abaixo</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Editar letras</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Aba</translation>
     </message>

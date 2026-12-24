@@ -648,6 +648,14 @@
         <translation>「いいね」</translation>
     </message>
     <message>
+        <source>Keyboard shortcuts</source>
+        <translation>キーボードショートカット</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>歌詞を編集</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>タブ</translation>
     </message>
@@ -658,10 +666,6 @@
     <message>
         <source>Right</source>
         <translation>右寄せ</translation>
-    </message>
-    <message>
-        <source>Keyboard shortcuts</source>
-        <translation>キーボードショートカット</translation>
     </message>
 </context>
 <context>

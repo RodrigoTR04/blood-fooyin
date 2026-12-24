@@ -54,9 +54,9 @@ lists that were used for that.
 - Depends on: Context menus.
 
 ### 22. Saving playlists as files
-- C++: Export and keep in step in a chosen format, save once all playlists, delete or keep the files of removed playlists, save the last state of a deleted one; save on exit options (src/gui/settings/playlist/playlistsavingpage.cpp, saveplaylistsdialog.cpp).
-- Port: A mirrored folder in M3U8 or PLS; removed ones go to the trash (blood/app/mirror.blood:69, blood/library/mirror.blood:38). No "save all" once.
-- Build: A save-all command and the remove/save-before-remove switches.
+- C++: Files of removed playlists are deleted or kept, the last state of a deleted one is saved, a format for all of them, saving on exit (src/gui/settings/playlist/playlistsavingpage.cpp, saveplaylistsdialog.cpp).
+- Port: Each or all are saved once, or a folder has them all the time as M3U8 or PLS; the files of removed ones go to the trash (blood/app/mirror.blood:69, blood/library/mirror.blood:38).
+- Build: The switches for removed playlists.
 - Depends on: Nothing.
 
 ### 23. No editing inside the list
@@ -146,9 +146,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 37. Behaviour while stopped, skipping and fades
-- C++: Play or Next after the end starts again, Previous at the start goes to the end, Next/Previous work while stopped; restart-current command; continue past unavailable tracks; crossfade skips the same album by an editable script (default off); fade on quit; mono downmix weighted by channel; mono-to-stereo step; fade and crossfade lengths and curves with preset values (src/core/playback/playbackcursor.cpp:47, playbackordernavigator.cpp:202, src/core/application.cpp:481).
-- Port: Next/Previous need a playing track (NEW0017); stop at once on quit (NEW0008); same-album is fixed and on by default; fewer lengths (blood/app/equaliser.blood:475-492).
-- Build: The transport-while-stopped rules; stop fade before quit; the album script and default; per-item origin in the queue.
+- C++: crossfade skips the same album by an editable script (default off); fade on quit; mono downmix weighted by channel; mono-to-stereo step; fade and crossfade lengths and curves with preset values (src/core/playback/playbackcursor.cpp:47, playbackordernavigator.cpp:202, src/core/application.cpp:481).
+- Port: Stop at once on quit (NEW0008); same-album is fixed and on by default; fewer lengths (blood/app/equaliser.blood:475-492).
+- Build: Stop fade before quit; the album script and default; per-item origin in the queue.
 - Depends on: Nothing.
 
 ### 38. Queue view
@@ -157,17 +157,11 @@ lists that were used for that.
 - Build: Clear, sort, randomise, stop-after-here; row script and artwork; store origin with each item.
 - Depends on: Nothing.
 
-### 39. Keys, global shortcuts and mouse buttons
-- C++: Every action can have keys, including the ones listed here as buttons only; shortcuts can target the playing track; a filter for the list and an id column; X11 grab backend and portal with preferred trigger; back/forward mouse buttons; show/hide window action (src/gui/settings/shortcuts, src/plugins/globalhotkeys).
-- Port: An action table with keys and portal shortcuts (blood/app/keys.blood:52-136, blood/desktop/global.blood). No X11 backend. The back and forward mouse buttons are fixed to the track before and after.
-- Build: Add the unbindable actions (NEW0023), mouse buttons, preferred triggers; X11 only if wanted.
-- Depends on: Track commands.
-
-### 40. Command names that command buttons and links accept
-- C++: Command buttons and $cmdlink accept names such as play, playpause, volup, seekforward, preferences, rescan, loaded and saved playlists, clear, quit (src/gui/scripting/scriptcommandhandler.cpp).
-- Port: The same actions exist but these names are not accepted (blood/app/keys.blood:142-152 maps only C++ action ids).
-- Build: A table of aliases onto the existing actions; the few missing actions.
-- Depends on: Keys.
+### 39. Global shortcuts without a portal
+- C++: An X11 backend, preferred keys for the portal, an id column, a choice of what the mouse buttons do (src/gui/settings/shortcuts, src/plugins/globalhotkeys).
+- Port: An action table with keys and portal shortcuts (blood/app/keys.blood, blood/desktop/global.blood). The back and forward mouse buttons are fixed to the track before and after.
+- Build: Preferred keys; X11 only if wanted.
+- Depends on: Nothing.
 
 ### 41. Lyrics display
 - C++: Progressive fill of word or line, centring of first and last line, margins, fonts per state, scrollbar, automatic scroll of unsynced lyrics, its own window, a script for the current line (src/plugins/lyrics/lyricswidget.cpp:175).

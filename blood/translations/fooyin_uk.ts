@@ -423,6 +423,10 @@
         <translation type="unfinished">Пересунути вниз</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Редагувати текст пісні</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
     </message>

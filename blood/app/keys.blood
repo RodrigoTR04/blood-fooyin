@@ -19,6 +19,7 @@ pub enum KeysMsg {
     Clear(u64)
     /// Goes back to the usual ones.
     Reset
+    Find(str)
     /// Whether it can be done while another program has the keyboard.
     Anywhere(u64)
     /// Shows the desktop's page for the keys that work everywhere.
@@ -31,6 +32,8 @@ pub struct KeysPage {
     pub open: bool = false
     /// The action that's waiting for its keys.
     pub changing: Option<u64> = .None
+    /// What the shown actions have in their names or keys.
+    pub find: str = ""
     /// Whether the new keys go with the ones it has.
     pub adding: bool = false
     /// The keys of each action, with `|` between them if there are several, or empty.
@@ -48,7 +51,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 86] = [
+const ACTIONS: [(str, str, str, bool); 146] = [
     ("play", "Play or pause", "Ctrl+P", false)
     ("stop", "Stop", "", false)
     ("next", "Next track", "", false)
@@ -137,14 +140,74 @@ const ACTIONS: [(str, str, str, bool); 86] = [
     ("read-all", "Read all tags again", "", false)
     ("added", "Show what was added lately", "", false)
     ("played", "Show what was played lately", "", false)
+    ("restart", "Start the track again", "", false)
+    ("section-start", "Repeat from here", "", false)
+    ("section-end", "Repeat up to here", "", false)
+    ("section-off", "Stop repeating a section", "", false)
+    ("in-order", "Play in order", "", false)
+    ("repeat-track", "Repeat the track", "", false)
+    ("repeat-album", "Repeat the album", "", false)
+    ("repeat-list", "Repeat the playlist", "", false)
+    ("shuffle-tracks", "Shuffle tracks", "", false)
+    ("shuffle-albums", "Shuffle albums", "", false)
+    ("random", "Any track each time", "", false)
+    ("stop-after-this", "Stop after the selected track", "", true)
+    ("open-files", "Open files", "", false)
+    ("open-folder", "Add a folder to the library", "", false)
+    ("address", "Open an address", "", false)
+    ("save-list", "Save the list as a file", "", false)
+    ("save-lists", "Save all playlists as files", "", false)
+    ("new-auto", "New autoplaylist", "", false)
+    ("edit-auto", "Edit the autoplaylist", "", false)
+    ("rename-list", "Rename the playlist", "", false)
+    ("delete-list", "Delete the playlist", "", false)
+    ("lock-list", "Lock the playlist, or not", "", false)
+    ("clear-list", "Take everything out of the list", "", true)
+    ("crop", "Take out everything but the selected", "", true)
+    ("to-playing", "Add to the playlist that plays", "", true)
+    ("replace-queue", "Replace the queue with them", "", true)
+    ("unqueue", "Take them out of the queue", "", true)
+    ("clear-queue", "Empty the queue", "", false)
+    ("love-on", "Love, whatever it is now", "", true)
+    ("love-off", "Don't love them any more", "", true)
+    ("edit-tags", "Edit tags", "", true)
+    ("find-covers", "Search for pictures", "", true)
+    ("extract-covers", "Save pictures inside files next to them", "", true)
+    ("convert", "Convert", "", true)
+    ("check", "Check files", "", true)
+    ("organise", "Rename, move and copy", "", true)
+    ("measure", "Measure ReplayGain as single tracks", "", true)
+    ("measure-album", "Measure ReplayGain as one album", "", true)
+    ("leave-out", "Leave out of the library", "", true)
+    ("playing-folder", "Show what's playing in its folder", "", false)
+    ("playing-path", "Copy the path of what's playing", "", false)
+    ("playing-folder-path", "Copy the folder of what's playing", "", false)
+    ("playing-details", "Details of what's playing", "", false)
+    ("playing-tags", "Edit the tags of what's playing", "", false)
+    ("playing-trash", "Throw away what's playing", "", false)
+    ("folders", "Folders of the library", "", false)
+    ("tidy", "Tidy the database", "", false)
+    ("columns", "Choose columns", "", false)
+    ("sound", "Equaliser and sound", "", false)
+    ("gain", "ReplayGain", "", false)
+    ("keys", "Keyboard shortcuts", "", false)
+    ("playback-page", "Settings for playback", "", false)
+    ("scrobbling", "Scrobbling", "", false)
+    ("arrange", "Arrange the window", "", false)
+    ("hold-edges", "Keep the sizes of parts, or not", "", false)
+    ("find-lyrics", "Search for lyrics online", "", false)
+    ("edit-lyrics", "Edit lyrics", "", false)
+    ("cursor-follows", "Select each track that starts, or not", "", false)
+    ("follows-cursor", "Play what's selected next, or not", "", false)
+    ("stop-once", "Stop after a track only once, or not", "", false)
 ]
 
 
 /// What the C++ version calls some of them, which its layouts have in them.
-priv const CPP_ACTIONS: [(str, str); 42] = [
+priv const CPP_ACTIONS: [(str, str); 103] = [
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
     ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
-    ("section", "Playback.ABRepeat.SetStart"), ("search", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
+    ("search", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
     ("statistics", "Library.Statistics"), ("settings", "Edit.Settings"), ("scripts", "View.ScriptEditor"), ("playlists", "View.PlaylistManager")
     ("layouts", "View.QuickSetup"), ("messages", "View.Log"), ("quit", "File.Exit"), ("new-playlist", "File.NewPlaylist")
     ("select-all", "Edit.SelectAll"), ("enqueue", "Tracks.AddToQueue"), ("undo", "Edit.Undo"), ("redo", "Edit.Redo")
@@ -153,6 +216,40 @@ priv const CPP_ACTIONS: [(str, str); 42] = [
     ("album-before", "Playback.PreviousAlbum"), ("album-after", "Playback.NextAlbum"), ("any-album", "Playback.RandomAlbum"), ("any-track", "Playback.RandomTrack")
     ("remove", "Edit.Remove"), ("show-folder", "Tracks.OpenFolder"), ("copy-paths", "Tracks.CopyLocation"), ("copy-folders", "Tracks.CopyDirectoryPath")
     ("look-again", "Library.Refresh"), ("read-all", "Library.Rescan")
+    ("section-start", "Playback.ABRepeat.SetStart"), ("section-end", "Playback.ABRepeat.SetEnd"), ("section-off", "Playback.ABRepeat.Clear"), ("in-order", "Playback.Order.Default")
+    ("repeat-track", "Playback.Order.RepeatTrack"), ("repeat-album", "Playback.Order.RepeatAlbum"), ("repeat-list", "Playback.Order.RepeatPlaylist"), ("shuffle-tracks", "Playback.Order.ShuffleTracks")
+    ("shuffle-albums", "Playback.Order.ShuffleAlbums"), ("random", "Playback.Order.Random"), ("open-files", "File.AddFiles"), ("open-files", "File.LoadPlaylist")
+    ("open-folder", "File.AddFolders"), ("address", "File.AddStreamUrl"), ("save-list", "File.SavePlaylist"), ("save-lists", "File.SaveAllPlaylists")
+    ("new-auto", "File.NewAutoPlaylist"), ("edit-auto", "File.EditAutoPlaylist"), ("rename-list", "Edit.Rename"), ("delete-list", "File.RemovePlaylist")
+    ("lock-list", "Playlist.Lock"), ("clear-list", "Playlist.Clear"), ("clear-list", "Edit.Clear"), ("to-playing", "Tracks.AddToActive")
+    ("replace-queue", "Tracks.SendToQueue"), ("unqueue", "Tracks.RemoveFromQueue"), ("love-on", "Tracks.Loved.Love"), ("love-off", "Tracks.Loved.Unlove")
+    ("find-covers", "Tracks.SearchArtwork"), ("extract-covers", "Tracks.ExportArtwork"), ("convert", "Tracks.Convert"), ("check", "Tracks.VerifyIntegrity")
+    ("organise", "FileOps.Rename"), ("organise", "FileOps.Move"), ("organise", "FileOps.Copy"), ("organise", "FileOps.Extract")
+    ("leave-out", "Library.ExcludeFromLibrary"), ("playing-trash", "FileOps.DeletePlaying"), ("folders", "Library.Configure"), ("arrange", "Layout.LayoutEditing")
+    ("hold-edges", "Layout.LockSplitters"), ("find-lyrics", "Lyrics.Search"), ("find-lyrics", "Lyrics.SearchQuick"), ("edit-lyrics", "Lyrics.Edit")
+    ("cursor-follows", "Playback.CursorFollowsPlayback"), ("follows-cursor", "Playback.PlaybackFollowsCursor"), ("stop-once", "Playback.StopAfterCurrent.Reset"), ("menu", "View.ToggleMenubar")
+    ("menu", "View.MainMenu"), ("details", "Tracks.OpenProperties"), ("added", "Library.ShowRecentlyAdded"), ("played", "Library.ShowRecentlyPlayed")
+    ("audio-cd", "File.OpenAudioCd"), ("love", "Tracks.Loved.Toggle"), ("read-again", "Tracks.ReloadTags"), ("search", "View.FocusSearchBar")
+    ("search", "Library.SearchLibrary"), ("search", "Library.QuickSearch"), ("forward", "Seek.Forward.Small"), ("back", "Seek.Backward.Small")
+    ("far-forward", "Seek.Forward.Large"), ("far-back", "Seek.Backward.Large")
+]
+
+/// Other names that the C++ version's buttons and links have for them.
+priv const ALIASES: [(str, str); 66] = [
+    ("play", "play"), ("playpause", "play"), ("stop", "stop"), ("next", "next"), ("prev", "previous")
+    ("previous", "previous"), ("playrandom", "any-track"), ("randomtrack", "any-track"), ("playrandomalbum", "any-album"), ("randomalbum", "any-album")
+    ("playnextalbum", "album-after"), ("nextalbum", "album-after"), ("playpreviousalbum", "album-before"), ("previousalbum", "album-before"), ("prevalbum", "album-before")
+    ("random", "random"), ("shuffle", "shuffle-tracks"), ("shufflealbums", "shuffle-albums"), ("repeattrack", "repeat-track"), ("repeatalbum", "repeat-album")
+    ("repeatplaylist", "repeat-list"), ("defaultorder", "in-order"), ("stopaftercurrent", "stop-after"), ("stopaftercurrentreset", "stop-once"), ("mute", "mute")
+    ("volup", "louder"), ("volumeup", "louder"), ("voldown", "quieter"), ("volumedown", "quieter"), ("seekforward", "forward")
+    ("seekback", "back"), ("seekbackward", "back"), ("seekforwardlarge", "far-forward"), ("seekbacklarge", "far-back"), ("seekbackwardlarge", "far-back")
+    ("settings", "settings"), ("preferences", "settings"), ("search", "search"), ("quicksearch", "search"), ("searchlibrary", "search")
+    ("refresh", "look-again"), ("refreshlibrary", "look-again"), ("rescan", "read-all"), ("rescanlibrary", "read-all"), ("addfiles", "open-files")
+    ("addfolders", "open-folder"), ("addstream", "address"), ("newplaylist", "new-playlist"), ("newautoplaylist", "new-auto"), ("loadplaylist", "open-files")
+    ("saveplaylist", "save-list"), ("saveallplaylists", "save-lists"), ("clearplaylist", "clear-list"), ("quit", "quit"), ("exit", "quit")
+    ("log", "messages"), ("scripteditor", "scripts"), ("nowplaying", "showing"), ("quicksetup", "layouts"), ("togglemenubar", "menu")
+    ("mainmenu", "menu"), ("properties", "details"), ("playingproperties", "playing-details"), ("nowplayingproperties", "playing-details"), ("playingfolder", "playing-folder")
+    ("nowplayingfolder", "playing-folder")
 ]
 
 /// Which action a layout means by a name, or by what it's called on the page with shortcuts.
@@ -160,6 +257,7 @@ fn action_called(name: str) -> Option<u64> {
     let wanted = fycore.text.lower(fycore.text.trimmed(name))
     if wanted.is_empty() { return .None }
     for c in CPP_ACTIONS { if fycore.text.lower(c.1) == wanted { wanted = c.0.clone() } }
+    for a in ALIASES { if a.0 == wanted { wanted = a.1.clone() } }
     for i in 0..ACTIONS.len() { if "blood.${ACTIONS[i].0}" == wanted || ACTIONS[i].0 == wanted || fycore.text.lower(ACTIONS[i].1) == wanted { return .Some(i) } }
     .None
 }
@@ -349,6 +447,66 @@ priv fn message_of(name: str) -> Option<Msg> {
         "down" => .ShiftSelected { down: true }
         "love" => .ToggleLove
         "quick-1" | "quick-2" | "quick-3" | "quick-4" | "quick-5" | "quick-6" | "quick-7" | "quick-8" | "quick-9" => .Quick(.Press(fycore.leading_number(name[6..].clone())))
+        "restart" => .Restart
+        "section-start" => .Section(.Start)
+        "section-end" => .Section(.End)
+        "section-off" => .Section(.Off)
+        "in-order" => .Order(.InOrder)
+        "repeat-track" => .Order(.RepeatTrack)
+        "repeat-album" => .Order(.RepeatAlbum)
+        "repeat-list" => .Order(.RepeatList)
+        "shuffle-tracks" => .Order(.ShuffleTracks)
+        "shuffle-albums" => .Order(.ShuffleAlbums)
+        "random" => .Order(.Random)
+        "stop-after-this" => .Send(.StopAfter)
+        "open-files" => .Choose(.Open)
+        "open-folder" => .Choose(.OpenFolder)
+        "address" => .Ask(.Open(.Address))
+        "save-list" => .Choose(.Save)
+        "save-lists" => .Choose(.SaveAll)
+        "new-auto" => .Auto(.New)
+        "edit-auto" => .Auto(.Edit)
+        "rename-list" => .ForList(.Rename(0))
+        "delete-list" => .ForList(.Delete(0))
+        "lock-list" => .LockPlaylist
+        "clear-list" => .Arrange(.Clear)
+        "crop" => .Arrange(.Crop)
+        "to-playing" => .Send(.ToPlaying)
+        "replace-queue" => .Send(.ReplaceQueue)
+        "unqueue" => .Send(.Unqueue)
+        "clear-queue" => .ClearQueue
+        "love-on" => .Send(.Love(true))
+        "love-off" => .Send(.Love(false))
+        "edit-tags" => .EditTags
+        "find-covers" => .Covers(.Open)
+        "extract-covers" => .ExtractCover
+        "convert" => .Convert(.Open)
+        "check" => .Check(.Start)
+        "organise" => .Organise(.Open)
+        "measure" => .Gain(.Measure(.Tracks))
+        "measure-album" => .Gain(.Measure(.OneAlbum))
+        "leave-out" => .Folders(.LeaveOutSelected)
+        "playing-folder" => .Playing(.Folder)
+        "playing-path" => .Playing(.Path)
+        "playing-folder-path" => .Playing(.FolderPath)
+        "playing-details" => .Playing(.Details)
+        "playing-tags" => .Playing(.Tags)
+        "playing-trash" => .Playing(.Trash)
+        "folders" => .Folders(.Open)
+        "tidy" => .Folders(.Tidy)
+        "columns" => .Columns(.Open)
+        "sound" => .Equaliser(.Open)
+        "gain" => .Gain(.Open)
+        "keys" => .Keys(.Open)
+        "playback-page" => .Setting(.OpenPlayback)
+        "scrobbling" => .Scrobble(.Open)
+        "arrange" => .Free(.Edit)
+        "hold-edges" => .Free(.HoldEdges)
+        "find-lyrics" => .Lyrics(.SearchOnline)
+        "edit-lyrics" => .Words(.Open)
+        "cursor-follows" => .HabitKey(0)
+        "follows-cursor" => .HabitKey(1)
+        "stop-once" => .HabitKey(2)
         _ => {
             if !name.starts_with("rate-") { return .None }
             .Rate(fycore.leading_number(name[5..]) * 2)
@@ -403,6 +561,7 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
             p.keys.chords[n] = ""
             p.keys.changing = .None
         }
+        .Find(text) => { p.keys.find = text.clone() }
         .Reset => {
             p.keys.chords = usual_keys()
             p.keys.changing = .None
@@ -465,7 +624,7 @@ priv fn draw_shortcuts(p: Player, mut v: ui.View<Msg>) {
     }
 }
 
-pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
+pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let t = p.look.colours.clone()
     let strong = v.style(ui.Style { color: .Some(t.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
@@ -473,7 +632,7 @@ pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("keys-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("keys-title", p.look.say("Keyboard shortcuts"), strong)
-        v.space()
+        v.field("keys-find", p.look.say("Find an action or keys"), p.keys.find, field) { move text => Msg.Keys(.Find(text)) }
         button(mut v, p.look, "keys-reset", p.look.say("Use the usual ones"), small, .Keys(.Reset))
         button(mut v, p.look, "keys-close", p.look.say("Close"), small, .Keys(.Close))
     }
@@ -486,7 +645,9 @@ pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     let name_width = std.num.clamp(width * 0.28, 120.0, 260.0)
     v.scroll("keys", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
+        let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
         for i in 0..ACTIONS.len() {
+            if !wanted.is_empty() && !fycore.text.lower("${p.look.say(ACTIONS[i].1)} ${p.keys.chords[i]}").contains(wanted) { continue }
             let waiting = p.keys.changing == .Some(i)
             let keys = p.keys.chords[i].replace("|", ", ")
             v.row("action-$i", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>

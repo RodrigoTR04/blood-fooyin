@@ -38,6 +38,39 @@ pub fn Player.next_section(mut p: Player, mut out: Vec<fyaudio.Command>) {
     p.section = Section { serial: play.serial, start: .Some(at) }
 }
 
+@derive(Copy, Eq)
+pub enum SectionMsg { Start, End, Off }
+
+/// Sets one end of it, or takes it away.
+pub fn Player.update_section(mut p: Player, msg: SectionMsg, mut out: Vec<fyaudio.Command>) {
+    let .Some(play) = p.playing else { return }
+    if p.duration_ms() == 0 { return }
+    let serial = play.serial
+    let at = p.position_ms
+    let now = p.section_now()
+    let repeats = if now is .Some(s) { !(s.end is .None) } else { false }
+    match msg {
+        .Start => {
+            if repeats { out.push(.Repeat { serial: 0, from_ms: 0, to_ms: 0 }) }
+            let end: Option<u64> = if now is .Some(s) { s.end } else { .None }
+            // The end stays if it's still after it.
+            if end is .Some(e) { if e < at + LEAST_SECTION { end = .None } }
+            p.section = Section { serial, start: .Some(at), end }
+            if end is .Some(e) { out.push(.Repeat { serial, from_ms: at, to_ms: e }) }
+        }
+        .End => {
+            let start = if now is .Some(s) { s.start ?? 0 } else { 0 }
+            if at < start + LEAST_SECTION { return }
+            p.section = Section { serial, start: .Some(start), end: .Some(at) }
+            out.push(.Repeat { serial, from_ms: start, to_ms: at })
+        }
+        .Off => {
+            if repeats { out.push(.Repeat { serial: 0, from_ms: 0, to_ms: 0 }) }
+            p.section = Section {}
+        }
+    }
+}
+
 /// What the button for it says.
 pub fn Player.section_label(p: Player) -> str {
     let .Some(s) = p.section_now() else { return "A–B" }

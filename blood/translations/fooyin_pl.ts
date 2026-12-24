@@ -588,6 +588,10 @@
         <translation>Przesuń w dół</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation>Edytuj tekst</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Karta</translation>
     </message>

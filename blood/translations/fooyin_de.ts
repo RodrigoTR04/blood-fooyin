@@ -608,6 +608,10 @@
         <translation>Als „Geliebt“ markieren</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation>Bearbeite Songtext</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>

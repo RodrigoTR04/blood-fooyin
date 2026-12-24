@@ -104,3 +104,27 @@ pub fn Player.update_send(mut p: Player, msg: SendMsg, mut out: Vec<fyaudio.Comm
         .Love(_) => {}
     }
 }
+
+/// What can be done with the track that's playing.
+@derive(Copy, Eq)
+pub enum PlayingMsg { Folder, Path, FolderPath, Details, Tags, Trash }
+
+pub fn Player.update_playing(mut p: Player, msg: PlayingMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let .Some(play) = p.playing else { return }
+    if is_remote(play.track) && msg != .Details { return }
+    let path = play.track.path.clone()
+    let folder = (try std.path.parent(path)).ok() ?? ""
+    match msg {
+        .Folder => p.quick.to_run.push(folder)
+        .Path | .FolderPath => {
+            p.arrange.to_clipboard = if msg == .Path { path } else { folder }
+            p.message = p.look.say("Copied its path")
+        }
+        // These are about what's playing if nothing is selected.
+        .Details | .Tags => {
+            p.selected = Set.new()
+            p.update(if msg == .Details { .Details(.Open) } else { .EditTags }, mut out, mut jobs)
+        }
+        .Trash => p.ask = .Some(Ask { what: .Trash })
+    }
+}

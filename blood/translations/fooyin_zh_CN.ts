@@ -640,6 +640,10 @@
         <translation>喜爱</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation>编辑歌词</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>选项卡</translation>
     </message>

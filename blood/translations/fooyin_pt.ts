@@ -442,6 +442,10 @@
         <translation>Mover Abaixo</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Editar letras</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Guia</translation>
     </message>

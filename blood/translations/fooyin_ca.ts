@@ -423,6 +423,10 @@
         <translation type="unfinished">Mou avall</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Edita la lletra</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Pestanya</translation>
     </message>

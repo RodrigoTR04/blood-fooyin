@@ -592,6 +592,10 @@
         <translation>Move Down</translation>
     </message>
     <message>
+        <source>Edit lyrics</source>
+        <translation>Edit lyrics</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>

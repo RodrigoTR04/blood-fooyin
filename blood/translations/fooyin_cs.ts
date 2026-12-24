@@ -648,6 +648,14 @@
         <translation>Oblíbit</translation>
     </message>
     <message>
+        <source>Keyboard shortcuts</source>
+        <translation>Klávesové zkratky</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>Upravit text písně</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Karta</translation>
     </message>
@@ -658,10 +666,6 @@
     <message>
         <source>Right</source>
         <translation>Vpravo</translation>
-    </message>
-    <message>
-        <source>Keyboard shortcuts</source>
-        <translation>Klávesové zkratky</translation>
     </message>
 </context>
 <context>
