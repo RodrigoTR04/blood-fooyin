@@ -10,6 +10,51 @@ pub enum SearchesMsg {
     /// Changes what the open one is called.
     Rename(str)
     Remove
+    /// Whether searching leaves the list whole and only goes to what it finds, and going to the next one or the one before.
+    OnlyFind
+    Next
+    Before
+    /// Puts what was found in a playlist for that.
+    ToList
+}
+
+/// What a search finds while the list stays whole.
+pub struct Finding {
+    pub on: bool = false
+    pub ids: Set<u64> = Set.new()
+    /// Where they are in the list, and which of them was gone to last.
+    pub rows: Vec<u64> = []
+    pub at: u64 = 0
+}
+
+/// Looks for what's searched for among the rows that are shown.
+fn Player.find_rows(mut p: Player) {
+    p.finding.ids = Set.new()
+    p.finding.rows = []
+    if !p.finding.on || p.search.is_empty() { return }
+    let cx = p.context()
+    for i in 0..p.shown.len() { if p.query.matches(p.row_track(p.shown[i]), cx) {
+        p.finding.rows.push(i)
+        let _ = p.finding.ids.insert(p.row_id(p.shown[i]))
+    } }
+}
+
+/// Selects one of what was found, round and round.
+fn Player.go_to_found(mut p: Player, n: u64) {
+    if p.finding.rows.is_empty() { return }
+    p.finding.at = n % p.finding.rows.len()
+    let row = p.finding.rows[p.finding.at]
+    select(mut p, row, false, false)
+    reveal(mut p, row)
+}
+
+/// Goes to the first one from where the cursor is, once something else is searched for.
+fn Player.find_first(mut p: Player) {
+    if !p.finding.on || p.finding.rows.is_empty() { return }
+    let from = cursor_at(p) ?? 0
+    let first: u64 = 0
+    for i in 0..p.finding.rows.len() { if p.finding.rows[p.finding.rows.len() - 1 - i] >= from { first = p.finding.rows.len() - 1 - i } }
+    p.go_to_found(first)
 }
 
 pub struct KeptSearches {
@@ -23,7 +68,7 @@ priv const SEARCH_KIND: str = "search"
 /// Where they are among the presets.
 pub fn Player.kept_searches(p: Player) -> Vec<u64> { [i for i in 0..p.presets.len() if p.presets[i].kind == SEARCH_KIND] }
 
-pub fn Player.has_searches(p: Player) -> bool { (p.tab == Tab.List { id: LIBRARY }) && (!p.search.is_empty() || !p.kept_searches().is_empty()) }
+pub fn Player.has_searches(p: Player) -> bool { ((p.tab == Tab.List { id: LIBRARY }) && !p.kept_searches().is_empty()) || (!p.search.is_empty() && !(p.tab is .Statistics) && !(p.tab is .Lyrics)) }
 
 /// How much room they take above the list.
 pub fn Player.searches_space(p: Player) -> f32 { if p.has_searches() { TOOLS_HEIGHT } else { 0.0 } }
@@ -37,6 +82,32 @@ pub fn Player.update_searches(mut p: Player, msg: SearchesMsg) needs { std.sys.C
     let open: Option<u64> = .None
     for i in p.kept_searches() { if p.presets[i].name == p.kept.on { open = .Some(i) } }
     match msg {
+        .OnlyFind => {
+            p.finding.on = !p.finding.on
+            refresh(mut p)
+            p.find_first()
+            return
+        }
+        .Next => { p.go_to_found(p.finding.at + 1); return }
+        .Before => { p.go_to_found(p.finding.at + std.num.max(p.finding.rows.len(), 1) - 1); return }
+        .ToList => {
+            let tracks = if p.finding.on { [p.row_track(p.shown[row]).clone() for row in p.finding.rows] } else { [p.row_track(row).clone() for row in p.shown] }
+            if tracks.is_empty() { return }
+            let name = p.look.say("Search results")
+            let into: Option<u64> = .None
+            for i in 0..p.lists.len() { if into is .None && p.lists[i].name == name && p.lists[i].id != LIBRARY && !p.is_fixed(p.lists[i].id) { into = .Some(i) } }
+            let id = if into is .Some(at) {
+                p.remember_list(at)
+                p.lists[at].remove([e.id for e in p.lists[at].entries])
+                p.lists[at].append(tracks)
+                p.lists[at].id
+            } else { add_list(mut p, name, tracks) }
+            p.unsaved = true
+            p.search = ""
+            p.query = fycore.script.Query.all()
+            open_tab(mut p, .List { id })
+            return
+        }
         .Keep => {
             let text = fycore.text.trimmed(p.search)
             if text.is_empty() { return }
@@ -79,10 +150,22 @@ pub fn Player.update_searches(mut p: Player, msg: SearchesMsg) needs { std.sys.C
 /// The tabs, in a row that's `width` wide.
 pub fn draw_searches(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     v.row("searches", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: TOOLS_HEIGHT - 8.0 }, gap: 6.0, align: .Center }) { mut v =>
+        if !p.search.is_empty() {
+            let f = p.finding
+            button(mut v, p.look, "only-find", if f.on { p.look.say("Others: shown") } else { p.look.say("Others: hidden") }, ui.kit.ButtonStyle { size: .Sm }, .Searches(.OnlyFind))
+            if f.on {
+                let none = f.rows.is_empty()
+                button(mut v, p.look, "before", "‹", ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Searches(.Before))
+                button(mut v, p.look, "next", "›", ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Searches(.Next))
+                v.text_box("which", if none { p.look.say("Nothing") } else { p.look.fill("%1 of %2", [grouped(f.at + 1), grouped(f.rows.len())]) }, .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(p.look.colours.muted) }))
+            }
+            button(mut v, p.look, "to-list", p.look.say("Put them in a playlist"), ui.kit.ButtonStyle { size: .Sm }, .Searches(.ToList))
+        }
+        if p.tab != (Tab.List { id: LIBRARY }) { return }
         let open = !p.kept.on.is_empty()
         let all = p.kept_searches()
         button(mut v, p.look, "whole", p.look.say("Everything"), ui.kit.ButtonStyle { kind: if open { .Ghost } else { .Secondary }, size: .Sm }, .Searches(.All))
-        let left = width - 110.0 - (if open { 260.0 } else { 0.0 }) - if p.search.is_empty() { 0.0 } else { 130.0 }
+        let left = width - 110.0 - (if open { 260.0 } else { 0.0 }) - if p.search.is_empty() { 0.0 } else if p.finding.on { 540.0 } else { 390.0 }
         for i in all {
             let on = p.presets[i].name == p.kept.on
             left -= tab_width(p.presets[i].name) + 6.0

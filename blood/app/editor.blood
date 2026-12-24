@@ -34,6 +34,8 @@ pub struct Editor {
     pub new_name: str = ""
     /// How file names are read.
     pub pattern: str = "%track% - %title%"
+    /// What the buttons next to fields fill them with.
+    pub script: str = ""
     pub lookup: Lookup = Lookup {}
     /// Names from the library for the field that was typed in last.
     pub offered: Offered = Offered {}
@@ -275,6 +277,8 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
     v.row("editor-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("editor-title", if count == 1 { look.fill("Tags of %1", ["${e.tracks[0].file_name()}"]) } else { look.fill("Tags of %1 tracks", ["${count}"]) }, strong)
         v.space()
+        button(mut v, look, "before", "‹", small, .EditMore(.Beside(false)))
+        button(mut v, look, "after", "›", small, .EditMore(.Beside(true)))
         button(mut v, look, "lookup-toggle", if e.lookup.open { look.say("Show the tags") } else { look.say("Look up online") }, small, .Lookup(.Toggle))
         button(mut v, look, "save", look.say("Save"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !any }, .SaveTags)
         button(mut v, look, "cancel", look.say("Cancel"), small, .CancelEditing)
@@ -290,6 +294,13 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
         button(mut v, look, "fill", look.say("Fill in"), small, .FillTags)
         if count > 1 { button(mut v, look, "number", look.fill("Number them 1 to %1", ["${count}"]), small, .NumberTracks) }
     }
+    v.row("editor-more", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("script-label", look.say("From a script"), .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
+        v.field("fill-script", look.say("Such as $$upper(%title%), for a field's ƒ"), e.script, field) { move text => Msg.EditMore(.Script(text)) }
+        button(mut v, look, "add-gain", "ReplayGain", small, .EditMore(.AddGain))
+        button(mut v, look, "copy-fields", look.say("Copy all"), small, .EditMore(.Copy))
+        button(mut v, look, "paste-fields", look.say("Paste"), small, .EditMore(.Paste))
+    }
     v.scroll("editor", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         for i in 0..e.fields.len() {
             let f = e.fields[i].clone()
@@ -303,6 +314,7 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
                     ""
                 }
                 v.field("value", look.say(hint), f.text, field) { move text => Msg.EditField { at: i, text } }
+                button(mut v, look, "by-script", "ƒ", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: fycore.text.trimmed(e.script).is_empty() }, .EditMore(.UseScript(i)))
                 button(mut v, look, "capitals", look.say("Aa"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Capitalise(i))
                 button(mut v, look, "undo", look.say("Undo"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .UndoField(i))
             }

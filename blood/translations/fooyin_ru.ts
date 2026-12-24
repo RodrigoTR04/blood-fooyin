@@ -426,6 +426,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Усиление дорожки</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>Пик трека</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Усиление альбома</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>Пик альбома</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -446,6 +465,10 @@
     <message>
         <source>Comment</source>
         <translation>Комментарий</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -781,6 +804,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>Результаты поиска</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -863,13 +893,6 @@
     <message>
         <source>Browse</source>
         <translation>Обзор</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Вставить</translation>
     </message>
 </context>
 </TS>

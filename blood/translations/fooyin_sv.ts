@@ -418,6 +418,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Spårförstärkning</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>Spår-peak</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Albumförstärkning</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>Album-peak</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -438,6 +457,10 @@
     <message>
         <source>Comment</source>
         <translation>Kommentar</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Klistra in</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -769,6 +792,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>Sökresultat</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -851,13 +881,6 @@
     <message>
         <source>Browse</source>
         <translation>Bläddra</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Klistra in</translation>
     </message>
 </context>
 </TS>

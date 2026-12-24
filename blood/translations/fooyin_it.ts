@@ -304,6 +304,17 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Guadagno traccia</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Guadagno album</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -324,6 +335,10 @@
     <message>
         <source>Comment</source>
         <translation>Commento</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Incolla</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -485,13 +500,6 @@
     <message>
         <source>Browse</source>
         <translation>Sfoglia</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Incolla</translation>
     </message>
 </context>
 </TS>

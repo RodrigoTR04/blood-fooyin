@@ -167,6 +167,13 @@
     </message>
 </context>
 <context>
+    <name>editor</name>
+    <message>
+        <source>Paste</source>
+        <translation>Lim inn</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Album Artist</source>
@@ -243,13 +250,6 @@
     <message>
         <source>Link</source>
         <translation>Lenke</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Lim inn</translation>
     </message>
 </context>
 </TS>

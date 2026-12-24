@@ -202,6 +202,10 @@
         <source>Track number</source>
         <translation type="unfinished">Nró de track</translation>
     </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished">Collar</translation>
+    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -323,13 +327,6 @@
     <message>
         <source>Browse</source>
         <translation>Trovar</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Collar</translation>
     </message>
 </context>
 </TS>

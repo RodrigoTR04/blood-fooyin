@@ -65,23 +65,23 @@ lists that were used for that.
 - Build: A cell editor writing through the existing tag writer; script editor placeholders.
 - Depends on: The write queue above.
 
-### 24. Search: dialog, quick search, results playlists, several bars
-- C++: A search window and a popup, typing delay, results sent to a "Search results" playlist, find-in-playlist with next and previous, search bars tied to chosen parts, match modes, error colours, last-search memory (src/gui/search/searchwidget.cpp:54, settings/searchpage.cpp).
-- Port: One field that filters the shown list as typed; start-of-words or anywhere; an editable search script (blood/app/window.blood:588, blood/app/settings.blood:286-289).
-- Build: Find-in-list with matches and next/previous; results into a playlist; connecting a bar to parts; the remaining modes.
+### 24. Search windows and bars for parts
+- C++: A search window and a popup, a typing delay, search bars tied to chosen parts, colours for when nothing is found, the last search remembered, the search's text in the playlist's name (src/gui/search/searchwidget.cpp:54, settings/searchpage.cpp).
+- Port: One field that shows only what it finds or goes to it, with next and before, and puts it in a playlist "Search results" (blood/app/searches.blood).
+- Build: Connecting a bar to parts; colours.
 - Depends on: Nothing.
 
-### 25. Properties window: ReplayGain editing, track sidebar, field setup
-- C++: One tabbed dialog with Details, ReplayGain (editable track and album gain and peak), tag editor; a track sidebar and previous/next; apply or discard on leaving; configurable detail fields and editor fields (multi-line, multi-value, separators, edit on single click), CUE save target (src/gui/dialog/propertiesdialog.cpp, replaygain/, selectioninfo/, plugins/tageditor).
-- Port: Separate Details and Edit tags pages; fixed fields; ";" separator; gain can be scanned and removed but not typed (blood/core/details.blood:146-184, blood/app/editor.blood:275-306).
-- Build: Editable gain and peak fields; previous/next on both pages; unsaved-changes prompt; field configuration; rating row in the editor; copy and paste of fields.
+### 25. Fields of the details and the editor
+- C++: Configurable detail fields and editor fields (multi-line, several values, separators, edit on a single click), a list of the tracks beside them, where changes to CUE tracks go for each edit (src/gui/dialog/propertiesdialog.cpp, selectioninfo/, plugins/tageditor).
+- Port: Separate pages for details and tags, which go from track to track and ask about changes that aren't saved. Every tag and ReplayGain can be typed, copied and filled by a script (blood/app/editor.blood, blood/app/edit_more.blood). Which fields there are is fixed; several values are always separated by ";".
+- Build: Choosing the fields; fields with several lines; the list of tracks.
 - Depends on: Nothing.
 
-### 26. Fill from file name and capitalise
-- C++: A dialog with a script or file-name source, a preview table per track, history of patterns, capitalisation and automatic fill (src/plugins/tageditor/tagfilldialog.cpp).
-- Port: A pattern field, numbering and a capitalise button (blood/app/editor.blood:288-306).
-- Build: Preview table, script source, remembered patterns.
-- Depends on: Editor.
+### 26. Seeing what filling in tags would do
+- C++: A table with what each track gets, and the patterns used before (src/plugins/tageditor/tagfilldialog.cpp).
+- Port: The fields show the first values, and Undo takes them back (blood/app/editor.blood).
+- Build: The table, and remembered patterns.
+- Depends on: Nothing.
 
 ### 27. Artwork: searching, saving, viewing, copying
 - C++: Automatic search for missing artwork (off by default; title/artist/album scripts; match threshold 40), Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).

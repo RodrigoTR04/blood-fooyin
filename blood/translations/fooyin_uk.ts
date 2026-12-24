@@ -283,6 +283,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Підсилення доріжки</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>Пік доріжки</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Підсилення альбому</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>Пік альбому</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -303,6 +322,10 @@
     <message>
         <source>Comment</source>
         <translation type="unfinished">Коментар</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished">Вставити</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -511,6 +534,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>Результати пошуку</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -545,13 +575,6 @@
     <message>
         <source>Browse</source>
         <translation>Переглянути</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Вставити</translation>
     </message>
 </context>
 </TS>

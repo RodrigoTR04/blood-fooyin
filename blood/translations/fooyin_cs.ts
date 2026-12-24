@@ -426,6 +426,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Zisk skladby</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>Špička skladby</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Zisk alba</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>Špička alba</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -446,6 +465,10 @@
     <message>
         <source>Comment</source>
         <translation>Poznámka</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Vložit</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -781,6 +804,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>Výsledky hledání</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -863,13 +893,6 @@
     <message>
         <source>Browse</source>
         <translation>Procházet</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Vložit</translation>
     </message>
 </context>
 </TS>

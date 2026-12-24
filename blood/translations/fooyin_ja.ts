@@ -426,6 +426,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>トラックゲイン</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>トラックピーク</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>アルバムゲイン</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>アルバムピーク</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -446,6 +465,10 @@
     <message>
         <source>Comment</source>
         <translation>コメント</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>貼り付け</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -781,6 +804,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>検索結果</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -863,13 +893,6 @@
     <message>
         <source>Browse</source>
         <translation>参照</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>貼り付け</translation>
     </message>
 </context>
 </TS>

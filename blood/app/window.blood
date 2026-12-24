@@ -105,6 +105,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let high = p.track_height()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let found = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.16)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let lit = if read_colour(p.wanted_look.playing) is .Some(c) { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c, 1.0)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) }) } else { plain }
     let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
     let heard = v.style(ui.Style { color: .Some(theme.accent), font: f.bold() })
@@ -126,7 +127,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let is_playing = p.is_playing(id)
             let is_chosen = p.selected.contains(id)
             let main = if p.broken.contains(t.key()) { gone } else if !is_playing { text } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { heard_chosen } else { heard }
-            let row_style = if is_chosen { chosen } else if is_playing { lit } else { plain }
+            let row_style = if is_chosen { chosen } else if p.finding.ids.contains(id) { found } else if is_playing { lit } else { plain }
             let mark: Option<bool> = if p.drag.over is .Some(.Row { id: over, after }) { if over == id && p.drag.on { .Some(after) } else { .None } } else { .None }
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>

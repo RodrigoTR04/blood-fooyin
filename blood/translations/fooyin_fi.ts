@@ -164,6 +164,10 @@
         <source>Disc number</source>
         <translation>Levy numero</translation>
     </message>
+    <message>
+        <source>Paste</source>
+        <translation>Liitä</translation>
+    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -228,13 +232,6 @@
     <message>
         <source>Move</source>
         <translation>Siirrä</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Liitä</translation>
     </message>
 </context>
 </TS>

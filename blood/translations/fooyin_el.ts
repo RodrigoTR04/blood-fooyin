@@ -43,6 +43,10 @@
         <source>Disc number</source>
         <translation>Αριθμός δίσκου</translation>
     </message>
+    <message>
+        <source>Paste</source>
+        <translation>Επικόλληση</translation>
+    </message>
 </context>
 <context>
     <name>filters</name>
@@ -63,13 +67,6 @@
     <message>
         <source>Move</source>
         <translation>Μεταφορά</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Επικόλληση</translation>
     </message>
 </context>
 </TS>

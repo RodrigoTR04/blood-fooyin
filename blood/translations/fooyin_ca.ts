@@ -283,6 +283,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Guany de pista</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>Pic de la pista</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Guany de l'àlbum</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>Pic de l'àlbum</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -303,6 +322,10 @@
     <message>
         <source>Comment</source>
         <translation type="unfinished">Comentari</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished">Enganxa</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -511,6 +534,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>Resultats de la cerca</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -545,13 +575,6 @@
     <message>
         <source>Browse</source>
         <translation>Navega</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Enganxa</translation>
     </message>
 </context>
 </TS>

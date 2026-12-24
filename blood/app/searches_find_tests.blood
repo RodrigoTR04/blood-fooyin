@@ -1,0 +1,36 @@
+namespace fooyin
+
+test "searching can go to what it finds and leave the list whole" {
+    let p = with_songs()
+    let _ = doing(mut p, .Search("t"))
+    let _ = doing(mut p, .Searches(.OnlyFind))
+    // Two and Ten start with it.
+    assert titles(p) == "One Two Ten" && p.finding.rows == [1, 2] && p.first_selected_title() == "Two" && p.has_searches()
+    let _ = run_action(mut p, "find-next")
+    assert p.first_selected_title() == "Ten"
+    let _ = run_action(mut p, "find-next")
+    assert p.first_selected_title() == "Two"
+    let _ = run_action(mut p, "find-before")
+    assert p.first_selected_title() == "Ten"
+    assert read_session(p.session(900.0, 600.0).text()).only_finds
+    // It goes on from where it is.
+    let _ = doing(mut p, .Search("o"))
+    assert p.first_selected_title() == "One"
+    let _ = doing(mut p, .Search("nothing"))
+    assert p.finding.rows.is_empty() && titles(p) == "One Two Ten"
+    let _ = doing(mut p, .Searches(.OnlyFind))
+    assert titles(p) == ""
+}
+
+test "what's found goes in a playlist, always the same one" {
+    let p = with_songs()
+    let _ = doing(mut p, .Search("t"))
+    let _ = doing(mut p, .Searches(.ToList))
+    assert p.lists.len() == 2 && p.lists[1].name == "Search results" && titles(p) == "Two Ten" && p.search == ""
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Search("one"))
+    let _ = doing(mut p, .Searches(.ToList))
+    assert p.lists.len() == 2 && titles(p) == "One"
+}
+
+priv fn Player.first_selected_title(p: Player) -> str { if p.first_selected() is .Some(t) { t.title.clone() } else { "" } }

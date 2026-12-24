@@ -111,6 +111,7 @@ pub enum Msg {
     AddField
     SaveTags
     CancelEditing
+    EditMore(EditMore)
     /// Whether ratings are written to files too.
     ToggleRatingsInFiles
     ReadRatings(fycore.RatingRead)
@@ -253,6 +254,7 @@ pub struct Player {
     pub queue: fycore.playlist.Queue = fycore.playlist.Queue.new()
     pub tab: Tab = .List { id: LIBRARY }
     pub search: str = ""
+    pub finding: Finding = Finding {}
     priv query: fycore.script.Query = fycore.script.Query.all()
     pub columns: Vec<Column>
     /// Those of playlists with their own, by how they're written.
@@ -432,6 +434,9 @@ pub struct Player {
     pub drag: Drag = Drag {}
     pub menu_bar: bool = false
     pub ask: Option<Ask> = .None
+    /// What waits for the question about changed tags, and the fields that were copied in the editor.
+    pub after_edits: AfterEdits = .Close
+    pub copied_fields: Vec<(str, str)> = []
     /// What the desktop was asked to have the user choose last, and what that's for.
     pub choosing: fydesktop.Choosing = fydesktop.Choosing {}
     pub choosing_for: ChooseFor = .Open
@@ -666,7 +671,7 @@ priv fn Player.row_length(p: Player, row: u64) -> u64 {
 /// Finds the rows to show after the tab, its tracks or the search change.
 priv fn refresh(mut p: Player) {
     let cx = p.context()
-    let all = p.search.is_empty()
+    let all = p.search.is_empty() || p.finding.on
     let part = (p.tab == Tab.List { id: LIBRARY }) && !p.kept.on.is_empty()
     let browsing = (p.tab == Tab.List { id: LIBRARY }) && p.browse.open && !(p.browse.chosen is .None)
     let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (!part || p.kept.query.matches(p.row_track(row), cx)) && (all || p.query.matches(p.row_track(row), cx))]
@@ -682,6 +687,7 @@ priv fn refresh(mut p: Player) {
     }
     p.shown = shown
     p.selected = kept
+    p.find_rows()
     p.sub_heads = []
     p.albums = find_albums(p)
     if !p.albums.is_empty() && !(p.list_style is .None) { if tab_list(p) is .Some(list) { find_heads(mut p, list) } }
@@ -1743,6 +1749,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .SaveTags => p.save_edits()
         .CancelEditing => { p.editor = .None }
+        .EditMore(m) => p.update_edit_more(m)
         .ToggleRatingsInFiles => {
             p.ratings_in_files = !p.ratings_in_files
             p.message = if p.ratings_in_files { p.look.say("Ratings you give from now on are saved in the files too") } else { p.look.say("Ratings stay in the player") }
@@ -1893,7 +1900,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
         .Ask(m) => p.update_ask(m, mut out, mut jobs)
-        .Back => { if p.drag.on { p.drag = Drag {} } else { close_pages(mut p) } }
+        .Back => { if p.drag.on { p.drag = Drag {} } else if !p.asks_first(.Close) { close_pages(mut p) } }
         // The music goes on if there's a way to get the window back.
         .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
         .Devices(m) => p.update_devices(m, mut jobs)
@@ -1971,8 +1978,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.search = text.clone()
             p.query = fycore.script.Query.parse_with(text, p.search_rules)
             refresh(mut p)
+            p.find_first()
         }
         .Show(tab) => {
+            if p.asks_first(.Show(tab)) { return }
             // The last few days are others by now if it's been a while.
             if tab is .Statistics { p.outdated = true }
             close_pages(mut p)

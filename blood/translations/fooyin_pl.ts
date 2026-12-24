@@ -374,6 +374,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Wzmocnienie utworu</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>Wzmocnienie szczytowe utworu</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Wzmocnienie albumu</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>Wzmocnienie szczytowe albumu</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -394,6 +413,10 @@
     <message>
         <source>Comment</source>
         <translation type="unfinished">Komentarz</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Wklej</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -710,6 +733,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>Wyniki wyszukiwania</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -781,13 +811,6 @@
     <message>
         <source>Browse</source>
         <translation>Przeglądaj</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Wklej</translation>
     </message>
 </context>
 </TS>

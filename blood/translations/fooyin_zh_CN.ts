@@ -418,6 +418,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>曲目增益</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation>音轨峰值</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>专辑增益</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation>专辑峰值</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -438,6 +457,10 @@
     <message>
         <source>Comment</source>
         <translation>备注</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>粘贴</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -769,6 +792,13 @@
     </message>
 </context>
 <context>
+    <name>searches</name>
+    <message>
+        <source>Search results</source>
+        <translation>搜索结果</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -851,13 +881,6 @@
     <message>
         <source>Browse</source>
         <translation>浏览</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>粘贴</translation>
     </message>
 </context>
 </TS>

@@ -263,6 +263,13 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Ganho de trilha</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Title</source>
@@ -279,6 +286,10 @@
     <message>
         <source>Comment</source>
         <translation type="unfinished">Comentário</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Colar</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -512,13 +523,6 @@
     <message>
         <source>Browse</source>
         <translation>Navegar</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Colar</translation>
     </message>
 </context>
 </TS>

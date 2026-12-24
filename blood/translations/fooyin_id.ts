@@ -129,6 +129,25 @@
     </message>
 </context>
 <context>
+    <name>edit_more</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Trek Gain</translation>
+    </message>
+    <message>
+        <source>Track peak</source>
+        <translation type="unfinished">Tingkat Trek</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Album Gain</translation>
+    </message>
+    <message>
+        <source>Album peak</source>
+        <translation type="unfinished">Tingkat Album</translation>
+    </message>
+</context>
+<context>
     <name>editor</name>
     <message>
         <source>Track number</source>
@@ -137,6 +156,10 @@
     <message>
         <source>Disc number</source>
         <translation>Nomer disk</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Tempel</translation>
     </message>
 </context>
 <context>
@@ -198,13 +221,6 @@
     <message>
         <source>Move</source>
         <translation>Pindahkan</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Tempel</translation>
     </message>
 </context>
 </TS>

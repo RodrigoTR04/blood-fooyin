@@ -1,0 +1,113 @@
+/// More of the tag editor: going from track to track, copying tags, and filling them in by a script.
+namespace fooyin
+
+pub enum EditMore {
+    /// Goes to the track after or before this one in the list.
+    Beside(bool)
+    /// Adds the fields for ReplayGain.
+    AddGain
+    /// Copies every field, and pastes them in others.
+    Copy
+    Paste
+    /// The script for fields, and using it for one of them.
+    Script(str)
+    UseScript(u64)
+}
+
+/// What to do once it's settled what becomes of changes that aren't saved.
+@derive(Copy, Eq)
+pub enum AfterEdits { Close, Beside(bool), Show(Tab) }
+
+priv const GAIN_FIELDS: [(str, str); 4] = [
+    ("REPLAYGAIN_TRACK_GAIN", "Track gain"), ("REPLAYGAIN_TRACK_PEAK", "Track peak"), ("REPLAYGAIN_ALBUM_GAIN", "Album gain"), ("REPLAYGAIN_ALBUM_PEAK", "Album peak")
+]
+
+pub fn Editor.has_changes(e: Editor) -> bool {
+    for f in e.fields { if f.is_changed() { return true } }
+    false
+}
+
+/// Asks what to do with changes first, if there are any that aren't saved. Says whether it did.
+fn Player.asks_first(mut p: Player, after: AfterEdits) -> bool {
+    let any = if p.editor is .Some(e) { e.has_changes() } else { false }
+    if !any { return false }
+    p.after_edits = after
+    p.ask = .Some(Ask { what: .Edits })
+    true
+}
+
+/// Goes on with what was held up.
+fn Player.go_on_after(mut p: Player, saves: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if saves { p.save_edits() }
+    p.editor = .None
+    match p.after_edits {
+        .Close => {}
+        .Beside(on) => {
+            p.go_beside(on)
+            p.start_editing()
+        }
+        .Show(tab) => p.update(.Show(tab), mut out, mut jobs)
+    }
+}
+
+/// Selects the track after or before the one that's selected. Says whether there is one.
+fn Player.go_beside(mut p: Player, on: bool) -> bool {
+    let now: Option<u64> = .None
+    for i in 0..p.shown.len() { if p.selected.contains(p.row_id(p.shown[i])) {
+        now = .Some(i)
+        // Forward is from the last of several.
+        if !on { break }
+    } }
+    let from = now ?? (if on { return false } else { p.shown.len() })
+    if (on && from + 1 >= p.shown.len()) || (!on && from == 0) { return false }
+    let to = if on { from + 1 } else { from - 1 }
+    select(mut p, to, false, false)
+    reveal(mut p, to)
+    true
+}
+
+pub fn Player.update_edit_more(mut p: Player, msg: EditMore) needs { std.sys.Clock } {
+    if msg is .Beside(on) {
+        if p.asks_first(.Beside(on)) { return }
+        let editing = !(p.editor is .None)
+        if p.go_beside(on) && editing {
+            p.editor = .None
+            p.start_editing()
+        }
+        return
+    }
+    let Some(e) = move std.mem.take(mut p.editor) else { return }
+    match msg {
+        .Beside(_) => {}
+        .AddGain => {
+            for f in GAIN_FIELDS {
+                let there = false
+                for x in e.fields { if x.name == f.0 { there = true } }
+                if !there { e.fields.push(field_of(e.tracks, f.0, f.1)) }
+            }
+        }
+        .Copy => {
+            p.copied_fields = []
+            for i in 0..e.fields.len() {
+                let f = e.fields[i]
+                // Those that aren't the same everywhere can't be copied.
+                if (f.mixed && !f.touched) || !f.own.is_empty() || f.text.is_empty() { continue }
+                p.copied_fields.push((f.name.clone(), f.text.clone()))
+            }
+            p.message = p.look.fill("Copied %1 fields", ["${p.copied_fields.len()}"])
+        }
+        .Paste => { for c in p.copied_fields { e.set_each(c.0, [c.1.clone() for _ in 0..e.tracks.len()]) } }
+        .Script(text) => { e.script = text.clone() }
+        .UseScript(at) => {
+            let script = fycore.script.parse(e.script, .IgnoreLayout)
+            if at < e.fields.len() {
+                if !script.is_valid() { p.message = if script.errors.is_empty() { p.look.say("Type a script to fill it with") } else { script.errors[0].message.clone() } } else {
+                    let name = e.fields[at].name.clone()
+                    let cx = p.context()
+                    e.set_each(name, [script.evaluate(t, cx).replace(fycore.script.SEPARATOR, "$BETWEEN ") for t in e.tracks])
+                }
+            }
+        }
+    }
+    p.editor = .Some(move e)
+}

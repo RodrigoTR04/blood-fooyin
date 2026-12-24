@@ -277,6 +277,10 @@
         <translation type="unfinished">Comentario</translation>
     </message>
     <message>
+        <source>Paste</source>
+        <translation>Pegar</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
@@ -461,13 +465,6 @@
     <message>
         <source>Browse</source>
         <translation>Navegar</translation>
-    </message>
-</context>
-<context>
-    <name>words</name>
-    <message>
-        <source>Paste</source>
-        <translation>Pegar</translation>
     </message>
 </context>
 </TS>
