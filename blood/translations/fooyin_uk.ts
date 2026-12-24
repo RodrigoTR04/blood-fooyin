@@ -69,6 +69,10 @@
         <translation>Замовлення</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>доріжки</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Вилучити</translation>
     </message>
@@ -116,6 +120,10 @@
         <translation type="unfinished">Колонки…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Scrobbling…</source>
         <translation>Скроблінг…</translation>
     </message>
@@ -128,12 +136,40 @@
         <translation>Новий автоматичний список відтворення…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повернути</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished">Вирізати</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Фільтри</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Обкладинка</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Тексти пісень</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation type="unfinished">відтворити</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Попередніх</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Далі</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -343,10 +379,6 @@
         <source>Paste</source>
         <translation type="unfinished">Вставити</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Скасувати</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -408,10 +440,6 @@
         <translation type="unfinished">Текст</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Повернути</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Вимк</translation>
     </message>
@@ -423,16 +451,8 @@
         <translation type="unfinished">Піктограми</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation type="unfinished">Попередніх</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation type="unfinished">Пауза</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Далі</translation>
     </message>
 </context>
 <context>
@@ -485,14 +505,11 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Тексти пісень</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">вилучити</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Редагувати автоматичний список відтворення…</translation>

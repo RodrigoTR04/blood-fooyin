@@ -81,12 +81,20 @@
         <translation type="unfinished">Avspilling…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation type="unfinished">ReplayGain…</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtre</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Kunstverk</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>spill av</translation>
     </message>
 </context>
 <context>
@@ -215,6 +223,10 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">fjern</translation>
+    </message>
     <message>
         <source>Rename…</source>
         <translation>Gi nytt navn…</translation>

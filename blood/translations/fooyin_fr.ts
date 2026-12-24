@@ -73,6 +73,10 @@
         <translation>Mode de Lecture</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>pistes</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Supprimer</translation>
     </message>
@@ -120,6 +124,10 @@
         <translation type="unfinished">Colonnes…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation type="unfinished">ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Convertir…</translation>
     </message>
@@ -136,12 +144,44 @@
         <translation>Nouvelle liste de lecture automatique…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished">Couper</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtres</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Illustration</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>File d'attente</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Paroles</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>lire</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Précédent</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Suivant</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -185,10 +225,6 @@
     <message>
         <source>Playlists</source>
         <translation type="unfinished">Listes de Lecture</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>File d'attente</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -383,10 +419,6 @@
         <source>Paste</source>
         <translation>Coller</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Annuler</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -464,10 +496,6 @@
         <translation type="unfinished">Texte</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Rétablir</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Désactiver</translation>
     </message>
@@ -493,16 +521,8 @@
         <translation type="unfinished">Icônes</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation type="unfinished">Précédent</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation type="unfinished">Pause</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Suivant</translation>
     </message>
 </context>
 <context>
@@ -555,14 +575,11 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Paroles</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation>supprimer</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Modifier la liste de lecture automatique…</translation>

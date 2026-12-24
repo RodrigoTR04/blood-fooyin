@@ -83,6 +83,13 @@
     </message>
 </context>
 <context>
+    <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">verwyder</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>

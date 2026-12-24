@@ -89,6 +89,10 @@
         <translation>Reihenfolge</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>titel</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
@@ -136,6 +140,10 @@
         <translation>Spalten…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Konvertieren…</translation>
     </message>
@@ -152,12 +160,44 @@
         <translation>Neue automatische Wiedergabeliste…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Rückgängig</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Wiederherstellen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Ausschneiden</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>Filter</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Artwork</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Warteschlange</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Songtexte</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>abspielen</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Vorheriger Titel</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Nächster Titel</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -213,10 +253,6 @@
     <message>
         <source>Playlists</source>
         <translation>Wiedergabelisten</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Warteschlange</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -454,10 +490,6 @@
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Rückgängig</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -547,10 +579,6 @@
         <translation>Text</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Wiederherstellen</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Aus</translation>
     </message>
@@ -596,16 +624,8 @@
         <translation>Symbole</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Vorheriger Titel</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Pause</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Nächster Titel</translation>
     </message>
 </context>
 <context>
@@ -689,14 +709,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Songtexte</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Umkehren</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>entfernen</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Bearbeite automatische Wiedergabeliste…</translation>

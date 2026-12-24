@@ -3,6 +3,8 @@ namespace fooyin
 
 /// One line of a menu.
 pub struct MenuItem {
+    /// What it's told apart by, whatever the language is.
+    pub id: str = ""
     pub label: str = ""
     pub msg: Option<Msg> = .None
     pub keys: str = ""
@@ -76,10 +78,22 @@ priv fn group(label: str, more: Vec<MenuItem>) -> MenuItem {
     MenuItem { label: label.clone(), off: !any, more: [m.clone() for m in more] }
 }
 
+/// The same with names in the language that's chosen.
+priv fn worded(p: Player, name: str, msg: Msg) -> MenuItem {
+    let out = entry(p.look.say(name), msg)
+    out.id = name.clone()
+    out
+}
+priv fn worded_group(p: Player, name: str, more: Vec<MenuItem>) -> MenuItem {
+    let out = group(p.look.say(name), more)
+    out.id = name.clone()
+    out
+}
+
 /// One of `ACTIONS`, with its keys.
 priv fn act(p: Player, name: str) -> MenuItem {
     for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name {
-        return MenuItem { label: p.look.say(ACTIONS[i].1), msg: message_of(name), keys: p.keys.chords[i].split("|")[0].clone() }
+        return MenuItem { id: name.clone(), label: p.look.say(ACTIONS[i].1), msg: message_of(name), keys: p.keys.chords[i].split("|")[0].clone() }
     } }
     line()
 }
@@ -91,10 +105,16 @@ priv fn act_as(p: Player, name: str, label: str) -> MenuItem {
     out
 }
 
-/// Takes out lines that have nothing on one side of them.
-priv fn tidy_items(all: Vec<MenuItem>) -> Vec<MenuItem> {
+/// Takes out what the user doesn't want, and lines that have nothing on one side of them.
+priv fn tidy_items(all: Vec<MenuItem>, hidden: Set<str>) -> Vec<MenuItem> {
     let out: Vec<MenuItem> = []
-    for m in all { if !m.is_line() || (!out.is_empty() && !out[out.len() - 1].is_line()) { out.push(m.clone()) } }
+    for one in all {
+        if !one.is_line() && hidden.contains(one.id) { continue }
+        let m = one.clone()
+        if !m.more.is_empty() { m.more = tidy_items(m.more, hidden) }
+        if one.more.len() > 0 && m.more.is_empty() { continue }
+        if !m.is_line() || (!out.is_empty() && !out[out.len() - 1].is_line()) { out.push(m.clone()) }
+    }
     if !out.is_empty() { if out[out.len() - 1].is_line() { let _ = (try out.pop()).is_ok() } }
     out
 }
@@ -108,22 +128,22 @@ priv fn send_items(p: Player) -> Vec<MenuItem> {
         if p.tab != (Tab.List { id: list.id }) { add.push(entry(list.name, .AddTo(list.id))) }
         replace.push(entry(list.name, .Send(.Replace(list.id))))
     }
-    let playing = entry(p.look.say("The one that's playing"), .Send(.ToPlaying))
+    let playing = worded(p, "The one that's playing", .Send(.ToPlaying))
     playing.off = p.playing is .None || p.active == LIBRARY || p.is_fixed(p.active)
     let to: Vec<MenuItem> = [playing, line()]
     for m in add { to.push(m.clone()) }
     [
-        group(p.look.say("Add to a playlist"), to)
-        entry(p.look.say("New playlist of them"), .Send(.ToNamed))
-        group(p.look.say("Replace a playlist with them"), replace)
+        worded_group(p, "Add to a playlist", to)
+        worded(p, "New playlist of them", .Send(.ToNamed))
+        worded_group(p, "Replace a playlist with them", replace)
     ]
 }
 
 priv fn queue_items(p: Player) -> Vec<MenuItem> {
     let queued = false
     for t in selected_tracks(p) { if !p.queue.places(t.key()).is_empty() { queued = true } }
-    let out: Vec<MenuItem> = [act(p, "enqueue"), act(p, "play-next"), entry(p.look.say("Replace the queue with them"), .Send(.ReplaceQueue))]
-    let unqueue = entry(p.look.say("Take out of the queue"), .Send(.Unqueue))
+    let out: Vec<MenuItem> = [act(p, "enqueue"), act(p, "play-next"), worded(p, "Replace the queue with them", .Send(.ReplaceQueue))]
+    let unqueue = worded(p, "Take out of the queue", .Send(.Unqueue))
     unqueue.off = !queued
     out.push(unqueue)
     out
@@ -144,9 +164,9 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
     for t in tracks { if fyaudio.can_write(t.path) { can_tag = true } }
     let files = false
     for t in tracks { if !is_remote(t) { files = true } }
-    let gain = group("ReplayGain", [
-        entry(p.look.say("Measure as single tracks"), .Gain(.Measure(.Tracks))), entry(p.look.say("Measure as one album"), .Gain(.Measure(.OneAlbum)))
-        entry(p.look.say("Measure as albums by their tags"), .Gain(.Measure(.Albums))), line(), entry(p.look.say("Remove it"), .Gain(.Remove)), line(), entry("ReplayGain…", .Gain(.Open))
+    let gain = worded_group(p, "ReplayGain", [
+        worded(p, "Measure as single tracks", .Gain(.Measure(.Tracks))), worded(p, "Measure as one album", .Gain(.Measure(.OneAlbum)))
+        worded(p, "Measure as albums by their tags", .Gain(.Measure(.Albums))), line(), worded(p, "Remove it", .Gain(.Remove)), line(), worded(p, "ReplayGain…", .Gain(.Open))
     ])
     gain.off = !can_tag
     let services: Vec<MenuItem> = []
@@ -154,15 +174,15 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
     let quick: Vec<MenuItem> = [act(p, "quick"), line()]
     for m in services { quick.push(m.clone()) }
     let own = [
-        group(p.look.say("Playlists"), send_items(p)), group(p.look.say("Queue"), queue_items(p)), line()
-        group(p.look.say("Rating"), stars), if first.stats.loved { entry(p.look.say("Don't love them any more"), .Send(.Love(false))) } else { entry(p.look.say("Love"), .Send(.Love(true))) }, line()
-        group(p.look.say("Tags"), [entry(p.look.say("Edit tags…"), .EditTags), act(p, "edit-cell"), act(p, "read-again")]), gain
-        group(p.look.say("Pictures"), [entry(p.look.say("Search for pictures…"), .Covers(.Open)), entry(p.look.say("Save pictures inside files next to them"), .ExtractCover)])
-        group(p.look.say("Files"), [
-            act(p, "show-folder"), act(p, "copy-paths"), act(p, "copy-folders"), line(), entry(p.look.say("Rename, move and copy…"), .Organise(.Open)), entry(p.look.say("Convert…"), .Convert(.Open))
-            entry(p.look.say("Check files"), .Check(.Start)), line(), entry(p.look.say("Leave out of the library"), .Folders(.LeaveOutSelected))
+        worded_group(p, "Playlists", send_items(p)), worded_group(p, "Queue", queue_items(p)), line()
+        worded_group(p, "Rating", stars), if first.stats.loved { worded(p, "Don't love them any more", .Send(.Love(false))) } else { worded(p, "Love", .Send(.Love(true))) }, line()
+        worded_group(p, "Tags", [worded(p, "Edit tags…", .EditTags), act(p, "edit-cell"), act(p, "read-again")]), gain
+        worded_group(p, "Pictures", [worded(p, "Search for pictures…", .Covers(.Open)), worded(p, "Save pictures inside files next to them", .ExtractCover), worded(p, "Take all pictures out…", .Ask(.Open(.AllCovers)))])
+        worded_group(p, "Files", [
+            act(p, "show-folder"), act(p, "copy-paths"), act(p, "copy-folders"), line(), worded(p, "Rename, move and copy…", .Organise(.Open)), worded(p, "Convert…", .Convert(.Open))
+            worded(p, "Check files", .Check(.Start)), line(), worded(p, "Leave out of the library", .Folders(.LeaveOutSelected))
         ])
-        group(p.look.say("Quick tags and pages"), quick), line(), act_as(p, "details", "Details")
+        worded_group(p, "Quick tags and pages", quick), line(), act_as(p, "details", "Details")
     ]
     if !files { for m in mut own { if m.label == p.look.say("Files") || m.label == p.look.say("Pictures") || m.label == p.look.say("Tags") { m.off = true } } }
     own
@@ -176,19 +196,26 @@ fn order_items(p: Player, moves: bool) -> MenuItem {
     for i in 0..READY_ORDERS.len() { all.push(entry(p.look.say(READY_ORDERS[i].0), .Arrange(.By(i)))) }
     for i in 0..p.presets.len() { if p.presets[i].kind == "sort" { all.push(entry(p.presets[i].name, .Presets(.Use(i)))) } }
     all.push(line())
-    all.push(entry(p.look.say("By a script…"), .Arrange(.Open)))
-    group(p.look.say("Order"), all)
+    all.push(worded(p, "By a script…", .Arrange(.Open)))
+    worded_group(p, "Order", all)
 }
 
 /// The menu for a row of the list that's shown.
 priv fn row_items(p: Player) -> Vec<MenuItem> {
-    let out: Vec<MenuItem> = [entry(p.look.say("Play"), .PlaySelected)]
+    let out: Vec<MenuItem> = [worded(p, "Play", .PlaySelected)]
     if p.tab is .Radio {
-        out.push(entry(p.look.say("Save the station, or take it out"), .Radio(.Save)))
-        for m in [line(), group(p.look.say("Playlists"), send_items(p)), group(p.look.say("Queue"), queue_items(p))] { out.push(m.clone()) }
+        out.push(worded(p, "Save the station, or take it out", .Radio(.Save)))
+        if p.radio.showing_saved {
+            for m in [worded(p, "Another name…", .Radio(.Rename)), worded(p, "Another address…", .Radio(.Readdress)), worded(p, "Further up", .Radio(.Shift { up: true })), worded(p, "Further down", .Radio(.Shift { up: false }))] { out.push(m.clone()) }
+        }
+        out.push(worded(p, "Copy its address", .Radio(.CopyAddress)))
+        let home = worded(p, "Open its page", .Radio(.OpenPage))
+        home.off = if p.first_selected() is .Some(t) { t.extra_tag(fyonline.STATION_PAGE).is_empty() } else { true }
+        out.push(home)
+        for m in [line(), worded_group(p, "Playlists", send_items(p)), worded_group(p, "Queue", queue_items(p))] { out.push(m.clone()) }
         return out
     }
-    let stop = entry(p.look.say("Stop after this track"), .Send(.StopAfter))
+    let stop = worded(p, "Stop after this track", .Send(.StopAfter))
     if !(p.stop_at is .None) { for i in 0..p.shown.len() { if p.selected.contains(p.row_id(p.shown[i])) {
         stop.on = place_at(p, i) == p.stop_at
         break
@@ -198,7 +225,7 @@ priv fn row_items(p: Player) -> Vec<MenuItem> {
     if p.can_edit() {
         out.push(act_as(p, "remove", if p.tab is .Queue { "Take out of the queue" } else { "Remove from the playlist" }))
         if !(p.tab is .Queue) {
-            out.push(entry(p.look.say("Everything but the selected"), .Arrange(.Crop)))
+            out.push(worded(p, "Everything but the selected", .Arrange(.Crop)))
             out.push(line())
             out.push(act_as(p, "cut", "Cut"))
         }
@@ -222,41 +249,41 @@ priv fn space_items(p: Player) -> Vec<MenuItem> {
     if p.can_edit() && !(tab_list(p) is .None) {
         let paste = act_as(p, "paste", "Paste at the end")
         paste.off = p.arrange.copied.is_empty()
-        for m in [paste, act(p, "mix"), act(p, "reverse"), act(p, "repeats"), act(p, "no-files"), entry(p.look.say("Take everything out"), .Arrange(.Clear)), line()] { out.push(m.clone()) }
+        for m in [paste, act(p, "mix"), act(p, "reverse"), act(p, "repeats"), act(p, "no-files"), worded(p, "Take everything out", .Arrange(.Clear)), line()] { out.push(m.clone()) }
     }
     out.push(act(p, "showing"))
-    out.push(entry(p.look.say("Columns…"), .Columns(.Open)))
+    out.push(worded(p, "Columns…", .Columns(.Open)))
     out
 }
 
 priv fn branch_items(p: Player) -> Vec<MenuItem> {
-    let out: Vec<MenuItem> = [entry(p.look.say("Play"), .PlaySelected), entry(p.look.say("Make a playlist of this"), .Send(.ToNamed)), line()]
+    let out: Vec<MenuItem> = [worded(p, "Play", .PlaySelected), worded(p, "Make a playlist of this", .Send(.ToNamed)), line()]
     for m in track_items(p) { out.push(m.clone()) }
     out
 }
 
 priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
-    let new: Vec<MenuItem> = [entry(p.look.say("New playlist"), .NewPlaylist), entry(p.look.say("New autoplaylist…"), .Auto(.New))]
-    if !p.switcher.gone.is_empty() { new.push(group(p.look.say("Bring back"), [entry(p.switcher.gone[i].name, .Switcher(.Restore(i))) for i in 0..p.switcher.gone.len()])) }
+    let new: Vec<MenuItem> = [worded(p, "New playlist", .NewPlaylist), worded(p, "New autoplaylist…", .Auto(.New))]
+    if !p.switcher.gone.is_empty() { new.push(worded_group(p, "Bring back", [entry(p.switcher.gone[i].name, .Switcher(.Restore(i))) for i in 0..p.switcher.gone.len()])) }
     let out: Vec<MenuItem> = []
     let .Some(at) = p.list_at(id) else { return new }
     let list = p.lists[at]
     if id != LIBRARY {
-        if !(list.auto is .None) { out.push(entry(p.look.say("Edit autoplaylist…"), .Auto(.Edit))) } else {
-            let lock = entry(p.look.say("Locked"), .LockPlaylist)
+        if !(list.auto is .None) { out.push(worded(p, "Edit autoplaylist…", .Auto(.Edit))) } else {
+            let lock = worded(p, "Locked", .LockPlaylist)
             lock.on = list.locked
             out.push(lock)
         }
-        out.push(entry(p.look.say("Rename…"), .Ask(.Open(.Rename(id)))))
-        out.push(entry(p.look.say("Put in a group…"), .Ask(.Open(.Group(id)))))
-        out.push(entry(p.look.say("Copy it"), .Ask(.Open(.Double(id)))))
-        let earlier = entry(p.look.say("Further to the left"), .Switcher(.Move { id, up: true }))
-        let later = entry(p.look.say("Further to the right"), .Switcher(.Move { id, up: false }))
+        out.push(worded(p, "Rename…", .Ask(.Open(.Rename(id)))))
+        out.push(worded(p, "Put in a group…", .Ask(.Open(.Group(id)))))
+        out.push(worded(p, "Copy it", .Ask(.Open(.Double(id)))))
+        let earlier = worded(p, "Further to the left", .Switcher(.Move { id, up: true }))
+        let later = worded(p, "Further to the right", .Switcher(.Move { id, up: false }))
         earlier.off = at <= 1
         later.off = at + 1 == p.lists.len()
         for m in [line(), earlier, later, line()] { out.push(m.clone()) }
-        out.push(entry(p.look.say("Save as a file…"), .Choose(.SaveList(id))))
-        let delete = entry(p.look.say("Delete playlist"), .Ask(.Open(.Delete(id))))
+        out.push(worded(p, "Save as a file…", .Choose(.SaveList(id))))
+        let delete = worded(p, "Delete playlist", .Ask(.Open(.Delete(id))))
         out.push(delete)
         out.push(line())
     }
@@ -271,8 +298,8 @@ priv fn group_items(p: Player, at: u64) -> Vec<MenuItem> {
     if at >= all.len() { return [] }
     let name = all[at].0.clone()
     [
-        entry(p.look.say("Rename…"), .Switcher(.AskGroup { name: name.clone(), deletes: false })), entry(p.look.say("Order its playlists by name"), .Switcher(.SortGroup(name.clone()))), line()
-        entry(p.look.say("Take the group apart"), .Switcher(.Ungroup(name.clone()))), entry(p.look.say("Delete it with its playlists"), .Switcher(.AskGroup { name, deletes: true }))
+        worded(p, "Rename…", .Switcher(.AskGroup { name: name.clone(), deletes: false })), worded(p, "Order its playlists by name", .Switcher(.SortGroup(name.clone()))), line()
+        worded(p, "Take the group apart", .Switcher(.Ungroup(name.clone()))), worded(p, "Delete it with its playlists", .Switcher(.AskGroup { name, deletes: true }))
     ]
 }
 
@@ -284,28 +311,28 @@ priv fn heading_items(p: Player, column: u64) -> Vec<MenuItem> {
         m.on = shown.contains(READY_COLUMNS[i].1)
         more.push(m)
     }
-    let out: Vec<MenuItem> = [entry(p.look.say("Order by this column"), .SortBy(column)), entry(p.look.say("Take out this column"), .Columns(.TakeOut(column))), line(), group(p.look.say("Columns"), more), entry(p.look.say("Change columns…"), .Columns(.Open))]
+    let out: Vec<MenuItem> = [worded(p, "Order by this column", .SortBy(column)), worded(p, "Take out this column", .Columns(.TakeOut(column))), line(), worded_group(p, "Columns", more), worded(p, "Change columns…", .Columns(.Open))]
     out[1].off = shown.len() < 2 || column >= shown.len()
     out
 }
 
 priv fn filter_heading_items(p: Player, filter: u64) -> Vec<MenuItem> {
     let out: Vec<MenuItem> = [
-        entry(p.look.say("The other way round"), .Filter(.Flip { filter, column: 0 })), entry(p.look.say("Show everything again"), .Filter(.Choose { filter, row: 0, toggle: false, extend: false })), line()
-        entry(p.look.say("Change filters…"), .Filter(.Edit)), entry(p.look.say("Hide the filters"), .Filter(.Toggle))
+        worded(p, "The other way round", .Filter(.Flip { filter, column: 0 })), worded(p, "Show everything again", .Filter(.Choose { filter, row: 0, toggle: false, extend: false })), line()
+        worded(p, "Change filters…", .Filter(.Edit)), worded(p, "Hide the filters", .Filter(.Toggle))
     ]
     out[4].off = !(p.free.layout is .None)
     out
 }
 
 priv fn queued_items(p: Player, item: u64) -> Vec<MenuItem> {
-    [entry(p.look.say("Play"), .Free(.PlayQueued(item))), entry(p.look.say("Take out of the queue"), .Free(.Unqueue(item))), line(), act(p, "queue")]
+    [worded(p, "Play", .Free(.PlayQueued(item))), worded(p, "Take out of the queue", .Free(.Unqueue(item))), line(), act(p, "queue")]
 }
 
 priv fn picture_items(p: Player) -> Vec<MenuItem> {
     [
-        entry(p.look.say("Larger, or as before"), .Enlarge), entry(p.look.say("What can be done with it"), .ToggleCoverTools), line(), entry(p.look.say("Front cover"), .ShowCover(.Front)), entry(p.look.say("Back cover"), .ShowCover(.Back))
-        entry(p.look.say("Artist picture"), .ShowCover(.Artist)), line(), entry(p.look.say("Search for pictures…"), .Covers(.Open)), entry(p.look.say("Save pictures inside files next to them"), .ExtractCover)
+        worded(p, "Larger, or as before", .Enlarge), worded(p, "What can be done with it", .ToggleCoverTools), line(), worded(p, "Front cover", .ShowCover(.Front)), worded(p, "Back cover", .ShowCover(.Back))
+        worded(p, "Artist picture", .ShowCover(.Artist)), line(), worded(p, "Search for pictures…", .Covers(.Open)), worded(p, "Save pictures inside files next to them", .ExtractCover)
     ]
 }
 
@@ -348,7 +375,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Bar { menu } => bar_items(p, menu)
                 .Group { at } => group_items(p, at)
             }
-            p.menu = .Some(if about is .Bar { menu } { Menu { x: bar_place(menu).0, y: bar_place(menu).1, items: tidy_items(items), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items) } })
+            p.menu = .Some(if about is .Bar { menu } { Menu { x: bar_place(menu).0, y: bar_place(menu).1, items: tidy_items(items, Set.new()), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items, p.menu_hides) } })
         }
         .Close => { p.menu = .None }
         .Over { more, at } => {

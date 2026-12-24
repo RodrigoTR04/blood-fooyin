@@ -69,6 +69,10 @@
         <translation>Ordre</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>pistes</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Elimina</translation>
     </message>
@@ -116,6 +120,10 @@
         <translation type="unfinished">Columna…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation type="unfinished">Guany de volum…</translation>
+    </message>
+    <message>
         <source>Scrobbling…</source>
         <translation>Scrobbling…</translation>
     </message>
@@ -128,12 +136,40 @@
         <translation>Nova llista de reproducció automàtica…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Desfés</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Refés</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished">Retalla</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtres</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Art gràfic</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Lletres</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation type="unfinished">reprodueix</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Anterior</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Següent</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -343,10 +379,6 @@
         <source>Paste</source>
         <translation type="unfinished">Enganxa</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Desfés</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -408,10 +440,6 @@
         <translation type="unfinished">Text</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Refés</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Desactivat</translation>
     </message>
@@ -423,16 +451,8 @@
         <translation type="unfinished">Icones</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Anterior</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation type="unfinished">Pausa</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Següent</translation>
     </message>
 </context>
 <context>
@@ -485,14 +505,11 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Lletres</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">elimina</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Edita la llista de reproducció automàtica…</translation>

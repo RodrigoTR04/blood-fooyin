@@ -93,6 +93,10 @@
         <translation>再生順序</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>トラック</translation>
+    </message>
+    <message>
         <source>Rules</source>
         <translation>ルール</translation>
     </message>
@@ -148,6 +152,10 @@
         <translation>列…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>変換…</translation>
     </message>
@@ -168,12 +176,44 @@
         <translation>新規自動プレイリスト…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>元に戻す</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>切り取り</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>フィルター</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>アートワーク</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>キュー</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>歌詞</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>前へ</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>次へ</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -229,10 +269,6 @@
     <message>
         <source>Playlists</source>
         <translation>プレイリスト</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>キュー</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -490,10 +526,6 @@
         <source>Paste</source>
         <translation>貼り付け</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>元に戻す</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -587,10 +619,6 @@
         <translation>テキスト</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>やり直す</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>オフ</translation>
     </message>
@@ -636,16 +664,8 @@
         <translation>アイコン</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>前へ</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>一時停止</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>次へ</translation>
     </message>
 </context>
 <context>
@@ -733,14 +753,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>歌詞</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>逆順</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>削除</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>オートプレイリストの編集…</translation>

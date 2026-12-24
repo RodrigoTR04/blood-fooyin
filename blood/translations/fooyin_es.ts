@@ -57,6 +57,10 @@
         <translation type="unfinished">Nombre</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>pistas</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
@@ -108,12 +112,40 @@
         <translation>Nueva lista de reproducción automática…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Rehacer</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Cortar</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtros</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Ilustraciones</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Cola</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>reproducir</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Anterior</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Siguiente</translation>
     </message>
 </context>
 <context>
@@ -146,10 +178,6 @@
 </context>
 <context>
     <name>choose</name>
-    <message>
-        <source>Queue</source>
-        <translation>Cola</translation>
-    </message>
     <message>
         <source>Themes</source>
         <translation>Temas</translation>
@@ -288,10 +316,6 @@
         <source>Paste</source>
         <translation>Pegar</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Deshacer</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -329,10 +353,6 @@
         <source>Text</source>
         <translation type="unfinished">Texto</translation>
     </message>
-    <message>
-        <source>Redo</source>
-        <translation>Rehacer</translation>
-    </message>
 </context>
 <context>
     <name>guide</name>
@@ -346,14 +366,6 @@
     <message>
         <source>Icons</source>
         <translation type="unfinished">Íconos</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation type="unfinished">Anterior</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Siguiente</translation>
     </message>
 </context>
 <context>
@@ -399,6 +411,14 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Invertir</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>remover</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Editar lista de reproducción automática…</translation>

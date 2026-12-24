@@ -1,0 +1,63 @@
+namespace fooyin
+
+test "entries of menus can be hidden" {
+    let p = with_songs()
+    let _ = doing(mut p, .MenuPage(.Open))
+    for id in ["ReplayGain", "Queue", "find-nothing", "Check files"] { let _ = doing(mut p, .MenuPage(.Toggle(id.clone()))) }
+    opening(mut p, .Row { at: 0 })
+    let lines = menu_lines(p)
+    assert !lines.contains("ReplayGain") && !lines.contains("Queue") && lines.contains("Files")
+    let inside = if p.menu is .Some(m) { std.text.join([std.text.join([y.label.clone() for y in x.more], ",") for x in m.items if x.id == "Files"], "") } else { "" }
+    assert inside.contains("Convert…") && !inside.contains("Check files")
+    // The menu bar always has everything.
+    opening(mut p, .Bar { menu: 1 })
+    assert menu_lines(p).contains("Order")
+    let next = with_songs()
+    next.restore(read_session(p.session(900.0, 600.0).text()))
+    assert hides_text(next.menu_hides) == hides_text(p.menu_hides) && next.menu_hides.contains("Check files")
+    let _ = doing(mut p, .MenuPage(.All))
+    assert p.menu_hides.len() == 0
+}
+
+test "saved stations get other names, addresses and places" {
+    let p = with_songs()
+    let one = fycore.Track { path: "https://example.org/one", title: "One", extra: [fycore.Tag { name: fyonline.STATION_PAGE, values: ["https://example.org"] }] }
+    let two = fycore.Track { path: "https://example.org/two", title: "Two" }
+    provide { std.sys.Clock.Fixed } { p.stations_loaded([one, two]) }
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Radio(.ShowSaved))
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Radio(.Shift { up: false }))
+    assert titles(p) == "Two One" && p.first_selected_title() == "One"
+    let _ = doing(mut p, .Radio(.Rename))
+    let _ = doing(mut p, .Ask(.Type("First")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert titles(p) == "Two First" && p.first_selected_title() == "First"
+    let _ = doing(mut p, .Radio(.Readdress))
+    let _ = doing(mut p, .Ask(.Type("https://example.org/two")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.message.contains("already") && p.radio.saved[1].path == "https://example.org/one"
+    let _ = doing(mut p, .Radio(.Readdress))
+    let _ = doing(mut p, .Ask(.Type("https://example.org/three")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.radio.saved[1].path == "https://example.org/three" && !(p.take_stations() is .None)
+    let _ = doing(mut p, .Radio(.OpenPage))
+    let _ = doing(mut p, .Radio(.CopyAddress))
+    assert p.quick.to_run == ["https://example.org"] && p.arrange.to_clipboard == "https://example.org/three"
+}
+
+test "autoplaylists can be limited, and all pictures taken out" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.Query("artist IS B")))
+    let _ = doing(mut p, .Auto(.Limit("20")))
+    assert p.auto_page.query == "(artist IS B) LIMIT 20"
+    let _ = doing(mut p, .Auto(.Limit("")))
+    assert p.auto_page.query == "(artist IS B)"
+    let _ = doing(mut p, .Auto(.Close))
+    for e in mut p.lists[0].entries { e.track.path = "${e.track.path}.flac" }
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Ask(.Open(.AllCovers)))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.waiting.len() == 3 && p.waiting[0].covers.len() == 3
+}

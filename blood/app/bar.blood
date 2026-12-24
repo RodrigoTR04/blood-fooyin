@@ -47,10 +47,10 @@ priv fn ticked(m: MenuItem, on: bool) -> MenuItem {
 }
 
 priv fn pages(p: Player) -> MenuItem {
-    group(p.look.say("Pages"), [
-        entry(p.look.say("Playback…"), .Setting(.OpenPlayback)), entry(p.look.say("Playlists…"), .Lists(.Open)), entry(p.look.say("Folders…"), .Folders(.Open)), entry(p.look.say("Columns…"), .Columns(.Open))
-        entry(p.look.say("Sound…"), .Equaliser(.Open)), entry("ReplayGain…", .Gain(.Open)), entry(p.look.say("Convert…"), .Convert(.Open)), entry(p.look.say("Rename, move and copy…"), .Organise(.Open)), entry(p.look.say("Scrobbling…"), .Scrobble(.Open))
-        entry(p.look.say("What's shown while playing…"), .Texts(.Open)), entry(p.look.say("Keyboard shortcuts…"), .Keys(.Open)), entry(p.look.say("Colours…"), .Paint(.Open))
+    worded_group(p, "Pages", [
+        worded(p, "Playback…", .Setting(.OpenPlayback)), worded(p, "Playlists…", .Lists(.Open)), worded(p, "Folders…", .Folders(.Open)), worded(p, "Columns…", .Columns(.Open))
+        worded(p, "Sound…", .Equaliser(.Open)), worded(p, "ReplayGain…", .Gain(.Open)), worded(p, "Convert…", .Convert(.Open)), worded(p, "Rename, move and copy…", .Organise(.Open)), worded(p, "Scrobbling…", .Scrobble(.Open))
+        worded(p, "What's shown while playing…", .Texts(.Open)), worded(p, "Keyboard shortcuts…", .Keys(.Open)), worded(p, "Colours…", .Paint(.Open))
     ])
 }
 
@@ -60,12 +60,12 @@ fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
     let list = p.has_playlist()
     match n {
         0 => {
-            let delete = entry(p.look.say("Delete playlist"), .DeletePlaylist)
-            if tab_list(p) is .Some(at) { delete = entry(p.look.say("Delete playlist"), .Ask(.Open(.Delete(p.lists[at].id)))) }
+            let delete = worded(p, "Delete playlist", .DeletePlaylist)
+            if tab_list(p) is .Some(at) { delete = worded(p, "Delete playlist", .Ask(.Open(.Delete(p.lists[at].id)))) }
             delete.off = !list
             [
-                entry(p.look.say("Open files…"), .Choose(.Open)), entry(p.look.say("Add a folder to the library…"), .Choose(.OpenFolder)), entry(p.look.say("Open an address…"), .Ask(.Open(.Address))), act(p, "audio-cd"), act(p, "places"), line()
-                act(p, "new-playlist"), entry(p.look.say("New autoplaylist…"), .Auto(.New)), entry(p.look.say("Save this list as a file…"), .Choose(.Save)), entry(p.look.say("Save all playlists as files…"), .Choose(.SaveAll)), delete, line(), act(p, "quit")
+                worded(p, "Open files…", .Choose(.Open)), worded(p, "Add a folder to the library…", .Choose(.OpenFolder)), worded(p, "Open an address…", .Ask(.Open(.Address))), act(p, "audio-cd"), act(p, "places"), line()
+                act(p, "new-playlist"), worded(p, "New autoplaylist…", .Auto(.New)), worded(p, "Save this list as a file…", .Choose(.Save)), worded(p, "Save all playlists as files…", .Choose(.SaveAll)), delete, line(), act(p, "quit")
             ]
         }
         1 => {
@@ -80,18 +80,18 @@ fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
             out[6].off = out[3].off
             let order = order_items(p, false)
             order.off = !p.can_edit()
-            let take = group(p.look.say("Take out"), [act_as(p, "repeats", "What's in it twice"), act_as(p, "no-files", "What has no file"), entry(p.look.say("Everything"), .Arrange(.Clear))])
+            let take = worded_group(p, "Take out", [act_as(p, "repeats", "What's in it twice"), act_as(p, "no-files", "What has no file"), worded(p, "Everything", .Arrange(.Clear))])
             take.off = !p.can_edit()
             for x in [order, take, line(), pages(p), act(p, "settings")] { out.push(x.clone()) }
             out
         }
         2 => {
             let usual = p.free.layout is .None
-            let parts = [ticked(act_as(p, "browse", "Browsing"), p.browse.open), ticked(act_as(p, "filters", "Filters"), p.filters.open), ticked(act_as(p, "artwork", "Artwork"), p.artwork), ticked(entry(p.look.say("Files and tools"), .ToggleTools), p.tools)]
+            let parts = [ticked(act_as(p, "browse", "Browsing"), p.browse.open), ticked(act_as(p, "filters", "Filters"), p.filters.open), ticked(act_as(p, "artwork", "Artwork"), p.artwork), ticked(worded(p, "Files and tools", .ToggleTools), p.tools)]
             for x in mut parts { x.off = !usual }
             [
-                ticked(entry(p.look.say("Library"), .Show(.List { id: LIBRARY })), p.tab == (Tab.List { id: LIBRARY })), ticked(act_as(p, "queue", "Queue"), p.tab is .Queue), ticked(act_as(p, "radio", "Radio"), p.tab is .Radio), ticked(act_as(p, "lyrics", "Lyrics"), p.tab is .Lyrics)
-                act(p, "playlists"), line(), parts[0].clone(), parts[1].clone(), parts[2].clone(), parts[3].clone(), line(), act(p, "showing"), act(p, "full-screen"), line(), act(p, "layouts"), entry(p.look.say("Arrange the window"), .Free(.Edit)), line()
+                ticked(worded(p, "Library", .Show(.List { id: LIBRARY })), p.tab == (Tab.List { id: LIBRARY })), ticked(act_as(p, "queue", "Queue"), p.tab is .Queue), ticked(act_as(p, "radio", "Radio"), p.tab is .Radio), ticked(act_as(p, "lyrics", "Lyrics"), p.tab is .Lyrics)
+                act(p, "playlists"), line(), parts[0].clone(), parts[1].clone(), parts[2].clone(), parts[3].clone(), line(), act(p, "showing"), act(p, "full-screen"), line(), act(p, "layouts"), worded(p, "Arrange the window", .Free(.Edit)), line()
                 act(p, "scripts"), act(p, "messages"), act_as(p, "menu", "Hide this menu bar")
             ]
         }
@@ -99,21 +99,21 @@ fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
             let playing = p.state == fyaudio.PLAYING
             [
                 act_as(p, "play", if playing { "Pause" } else { "Play" }), act(p, "stop"), act_as(p, "previous", "Previous"), act_as(p, "next", "Next"), line(), act(p, "album-before"), act(p, "album-after"), act(p, "any-album"), act(p, "any-track"), line()
-                ticked(entry(p.look.say("In order"), .Order(.InOrder)), m == fycore.playlist.Mode {}), ticked(entry(p.look.say("Repeat the track"), .Order(.RepeatTrack)), m.repeat_track), ticked(entry(p.look.say("Repeat the album"), .Order(.RepeatAlbum)), m.repeat_album)
-                ticked(entry(p.look.say("Repeat the playlist"), .Order(.RepeatList)), m.repeat_playlist), ticked(entry(p.look.say("Shuffle tracks"), .Order(.ShuffleTracks)), m.shuffle_tracks), ticked(entry(p.look.say("Shuffle albums"), .Order(.ShuffleAlbums)), m.shuffle_albums)
-                ticked(entry(p.look.say("Any track each time"), .Order(.Random)), m.random), line(), ticked(act_as(p, "stop-after", "Stop after each track"), p.stop_after), group(p.look.say("Repeat a section"), [act_as(p, "section-start", "From here"), act_as(p, "section-end", "Up to here"), act_as(p, "section-off", "Not any more")])
-                ticked(entry(p.look.say("Select each track that starts"), with_habits(Habits { cursor_follows: !p.habits.cursor_follows, ..p.habits })), p.habits.cursor_follows), ticked(entry(p.look.say("Play what's selected next"), with_habits(Habits { follows_cursor: !p.habits.follows_cursor, ..p.habits })), p.habits.follows_cursor)
+                ticked(worded(p, "In order", .Order(.InOrder)), m == fycore.playlist.Mode {}), ticked(worded(p, "Repeat the track", .Order(.RepeatTrack)), m.repeat_track), ticked(worded(p, "Repeat the album", .Order(.RepeatAlbum)), m.repeat_album)
+                ticked(worded(p, "Repeat the playlist", .Order(.RepeatList)), m.repeat_playlist), ticked(worded(p, "Shuffle tracks", .Order(.ShuffleTracks)), m.shuffle_tracks), ticked(worded(p, "Shuffle albums", .Order(.ShuffleAlbums)), m.shuffle_albums)
+                ticked(worded(p, "Any track each time", .Order(.Random)), m.random), line(), ticked(act_as(p, "stop-after", "Stop after each track"), p.stop_after), worded_group(p, "Repeat a section", [act_as(p, "section-start", "From here"), act_as(p, "section-end", "Up to here"), act_as(p, "section-off", "Not any more")])
+                ticked(worded(p, "Select each track that starts", with_habits(Habits { cursor_follows: !p.habits.cursor_follows, ..p.habits })), p.habits.cursor_follows), ticked(worded(p, "Play what's selected next", with_habits(Habits { follows_cursor: !p.habits.follows_cursor, ..p.habits })), p.habits.follows_cursor)
             ]
         }
         4 => {
             let stop = act(p, "stop-looking")
             stop.off = p.to_look == 0
             [
-                act(p, "look-again"), act(p, "read-all"), stop, line(), act(p, "added"), act(p, "played"), line(), entry(p.look.say("Folders…"), .Folders(.Open)), entry(p.look.say("Tidy the database"), .Folders(.Tidy)), act(p, "no-files-anywhere"), line()
-                act_as(p, "statistics", "Statistics"), entry(p.look.say("Listening history"), .Records(.Listens)), entry(p.look.say("Share statistics between tracks…"), .Sharing(.Open))
+                act(p, "look-again"), act(p, "read-all"), stop, line(), act(p, "added"), act(p, "played"), line(), worded(p, "Folders…", .Folders(.Open)), worded(p, "Tidy the database", .Folders(.Tidy)), act(p, "no-files-anywhere"), line()
+                act_as(p, "statistics", "Statistics"), worded(p, "Listening history", .Records(.Listens)), worded(p, "Share statistics between tracks…", .Sharing(.Open))
             ]
         }
-        _ => [entry(p.look.say("Keyboard shortcuts…"), .Keys(.Open)), act(p, "scripts"), act(p, "messages"), line(), entry(p.look.say("About fooyin"), .Ask(.Open(.About)))]
+        _ => [worded(p, "Keyboard shortcuts…", .Keys(.Open)), act(p, "scripts"), act(p, "messages"), line(), worded(p, "About fooyin", .Ask(.Open(.About)))]
     }
 }
 

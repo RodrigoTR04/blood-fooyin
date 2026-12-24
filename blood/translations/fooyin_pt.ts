@@ -69,6 +69,10 @@
         <translation>Ordem</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>faixas</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
@@ -116,6 +120,10 @@
         <translation type="unfinished">Colunas…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation type="unfinished">Ganho de repetição…</translation>
+    </message>
+    <message>
         <source>Colours…</source>
         <translation type="unfinished">Cores…</translation>
     </message>
@@ -124,12 +132,40 @@
         <translation>Nova lista de reprodução automática…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Desfazer</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Refazer</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Cortar</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtros</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>Capa</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Letras</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>reproduzir</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Anterior</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Próximo</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -327,10 +363,6 @@
         <source>Paste</source>
         <translation>Colar</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Desfazer</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -404,10 +436,6 @@
         <translation type="unfinished">Texto</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Refazer</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Desligado</translation>
     </message>
@@ -426,16 +454,8 @@
         <translation type="unfinished">Ícones</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Anterior</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Pausar</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Próximo</translation>
     </message>
 </context>
 <context>
@@ -500,14 +520,11 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Letras</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation>remover</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Editar playlist automática…</translation>

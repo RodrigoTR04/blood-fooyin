@@ -140,6 +140,8 @@ pub enum Msg {
     Menu(MenuMsg)
     Drag(DragMsg)
     Ask(AskMsg)
+    Tip(TipMsg)
+    MenuPage(MenuPageMsg)
     /// Changing a tag in the list.
     Cell(CellMsg)
     /// A link in something that a script wrote.
@@ -439,6 +441,10 @@ pub struct Player {
     priv ran_out: bool = false
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    pub tip: Tip = Tip {}
+    /// The entries of menus that aren't wanted.
+    pub menu_hides: Set<str> = Set.new()
+    pub menu_page_open: bool = false
     pub cell: Option<CellEdit> = .None
     pub focus_cell: bool = false
     /// A file with bands to read, or to write if it's true.
@@ -1683,6 +1689,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.tell_free()
             read_own_columns(mut p)
             p.measure_selected()
+            p.ripen_tip(fycore.date.now_ms())
             p.show_details()
             p.try_script()
             p.update_gains(mut out)
@@ -1923,6 +1930,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
+        .Tip(m) => p.update_tip(m)
+        .MenuPage(m) => p.update_menu_page(m)
         .Cell(m) => p.update_cell(m)
         .Link(link) => p.follow_link(link, mut out, mut jobs)
         .Paint(m) => p.update_paint(m)

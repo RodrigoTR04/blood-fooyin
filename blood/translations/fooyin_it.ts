@@ -57,6 +57,10 @@
         <translation>spento</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>tracce</translation>
+    </message>
+    <message>
         <source>Rules</source>
         <translation>Regole</translation>
     </message>
@@ -112,8 +116,28 @@
         <translation>Converti…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Ripeti</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>Copertina</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Coda</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Testi</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>riproduci</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -140,10 +164,6 @@
 </context>
 <context>
     <name>choose</name>
-    <message>
-        <source>Queue</source>
-        <translation>Coda</translation>
-    </message>
     <message>
         <source>Choose…</source>
         <translation>Scegli…</translation>
@@ -348,10 +368,6 @@
         <source>Paste</source>
         <translation>Incolla</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Annulla</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -380,10 +396,6 @@
     <message>
         <source>Text</source>
         <translation>Testo</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Ripeti</translation>
     </message>
     <message>
         <source>Off</source>
@@ -442,14 +454,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>Testi</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Inverti</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>rimuovi</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Modifica la playlist automatica…</translation>

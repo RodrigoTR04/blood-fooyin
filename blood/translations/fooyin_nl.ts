@@ -57,6 +57,10 @@
         <translation>Volgorde</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation type="unfinished">nummers</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Verwijderen</translation>
     </message>
@@ -114,6 +118,14 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Albumhoes</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Songtekst</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation type="unfinished">afspelen</translation>
     </message>
 </context>
 <context>
@@ -321,14 +333,11 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Songtekst</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">verwijderen</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Bewerk automatische afspeellijst…</translation>

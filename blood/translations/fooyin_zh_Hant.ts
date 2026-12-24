@@ -93,6 +93,10 @@
         <translation>順序</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>曲目</translation>
+    </message>
+    <message>
         <source>Rules</source>
         <translation>規則</translation>
     </message>
@@ -148,6 +152,10 @@
         <translation>欄位…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>播放增益…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>轉換…</translation>
     </message>
@@ -164,12 +172,44 @@
         <translation>新建自動播放清單…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>取消動作</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>再次動作</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>剪下</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>篩選器</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>圖面</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>佇列</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>歌詞</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>上一首</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>下一首</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -225,10 +265,6 @@
     <message>
         <source>Playlists</source>
         <translation>播放清單</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>佇列</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -486,10 +522,6 @@
         <source>Paste</source>
         <translation>貼上</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>取消動作</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -583,10 +615,6 @@
         <translation>文字</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>再次動作</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>關閉</translation>
     </message>
@@ -632,16 +660,8 @@
         <translation>圖示</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>上一首</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>暫停</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>下一首</translation>
     </message>
 </context>
 <context>
@@ -725,14 +745,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>歌詞</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>反轉</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>移除</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>編輯自動播放清單…</translation>

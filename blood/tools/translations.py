@@ -33,6 +33,9 @@ def texts():
         for n, line in enumerate(open(path, encoding="utf-8"), 1):
             for m in re.finditer(r"\.(?:say|fill)\(" + TEXT, line):
                 out.setdefault(plain(m[1]), (name, n))
+            # Lines of menus.
+            for m in re.finditer(r'\b(?:worded|worded_group|act_as)\(p, (?:"[a-z-]+", )?' + TEXT, line):
+                out.setdefault(plain(m[1]), (name, n))
             if TABLES.search(line):
                 for m in re.finditer(TEXT, line):
                     if not OTHER.search(m[1]):

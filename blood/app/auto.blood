@@ -17,6 +17,8 @@ pub enum AutoMsg {
     Query(str)
     Sort(str)
     ToggleSorted
+    /// How many tracks there are at most, or nothing for all.
+    Limit(str)
     UsePreset(u64)
     PickField(u64)
     PickComparison(u64)
@@ -129,6 +131,7 @@ priv fn close_pages(mut p: Player) {
     p.folders_open = false
     p.gain_open = false
     p.songs_open = false
+    p.menu_page_open = false
     p.paint.open = false
     p.visual.page_open = false
     p.visual.gram_open = false
@@ -218,6 +221,13 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
             p.auto_page.value = ""
             p.check_auto()
         }
+        .Limit(text) => {
+            let r = fycore.playlist.rules_of(p.auto_page.query)
+            let n = fycore.leading_number(fycore.text.trimmed(text))
+            r.limit = if n == 0 { "" } else { "LIMIT $n" }
+            p.auto_page.query = r.query()
+            p.check_auto()
+        }
         .RemoveRule(n) => {
             let r = fycore.playlist.rules_of(p.auto_page.query)
             r.either = [r.either[i] for i in 0..r.rules.len() if i != n]
@@ -303,6 +313,12 @@ pub fn draw_auto(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec
             v.text_box("auto-sort-label", p.look.say("Order"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
             v.field("auto-sort", "SORT BY %artist%", a.sort, field) { move text => Msg.Auto(.Sort(text)) }
         }
+        if !fycore.text.trimmed(a.query).is_empty() { v.row("auto-limit-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("auto-limit-label", p.look.say("At most"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
+            let now = fycore.playlist.rules_of(a.query).limit
+            v.col("auto-limit-box", ui.Box { w: .Fixed { pt: 120.0 }, h: .Hug }) { mut v => v.field("auto-limit", p.look.say("All of them"), if now.len() > 6 { now[6..].clone() } else { "" }, field) { move text => Msg.Auto(.Limit(text)) } }
+            v.text("auto-limit-tracks", p.look.say("tracks"), label)
+        } }
         let found = if a.is_waiting() { "Updating…" } else if !a.problem.is_empty() { a.problem.clone() } else if a.count == 0 { "No matching tracks" } else if a.count == 1 { "1 matching track" } else { "${a.count} matching tracks" }
         v.text("auto-found", found, muted)
         v.text("auto-presets", p.look.say("Start from"), strong)

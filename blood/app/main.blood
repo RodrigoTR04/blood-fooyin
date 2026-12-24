@@ -725,7 +725,7 @@ priv fn show(
     facts: std.sync.Channel<(str, fyaudio.Facts)>,
     wanted_places: std.sync.Channel<(str, bool)>,
     places: std.sync.Channel<fylibrary.Listing>,
-) needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
+) -> u64 needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -966,7 +966,14 @@ priv fn show(
     let rest: Vec<fylibrary.Job> = []
     p.finish_listening(mut rest)
     for job in move rest { let _ = jobs.send(move job) }
-    if move p.take_edits(true) is .Some(job) { let _ = jobs.send(move job) }
+    if move p.take_edits(true) is .Some(job) {
+        // The file that's playing is changed now, so there's no waiting for it to fade.
+        let _ = jobs.send(move job)
+        return 0
+    }
+    if p.state != fyaudio.PLAYING || p.sound.effects.stop.out_ms == 0 { return 0 }
+    let _ = commands.send(.Stop)
+    p.sound.effects.stop.out_ms
 }
 
 /// Opens the player, or passes what's wanted on to the one that's running. A folder is added to the library, and a playlist
@@ -1109,7 +1116,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
             let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
+            let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
             closing.store(true, .Release)
             // It's only noticed when somebody comes.
             if !wishes.another { let _ = knock(door, "") }
@@ -1117,6 +1124,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             wanted_places.close()
             launches.close()
             curious.close()
+            // The music fades out as it does when it's stopped, with the window gone already.
+            if fades > 0 { std.sys.Clock.sleep(std.time.millis(fades.to_i64() + 60)) }
             st.interrupt()
             let _ = commands.send(.Quit)
             jobs.close()

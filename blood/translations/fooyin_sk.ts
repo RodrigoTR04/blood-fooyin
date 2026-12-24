@@ -34,6 +34,10 @@
         <translation>Zoradiť</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation type="unfinished">skladby</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Odstrániť</translation>
     </message>
@@ -83,6 +87,10 @@
     <message>
         <source>Filters</source>
         <translation type="unfinished">Filtre</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation type="unfinished">prehrať</translation>
     </message>
 </context>
 <context>
@@ -217,6 +225,10 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">odstrániť</translation>
+    </message>
     <message>
         <source>Front cover</source>
         <translation type="unfinished">Predný obal</translation>

@@ -23,10 +23,10 @@ lists that were used for that.
 
 ## 2. Noticed at once
 
-### 13. Right-click menus: choosing what's in them
-- C++: Every entry of a menu can be hidden or put in another order on settings pages (src/gui/settings/context).
-- Port: Menus on tracks, tabs, the tree, filters, columns, the queue and the artwork (blood/app/menu.blood). What's in them is fixed. None on parts of a layout, folders on the page for looking around, or controls.
-- Build: The page for choosing entries, and menus in the remaining places.
+### 13. Right-click menus: order and other places
+- C++: The entries of a menu can be put in another order on settings pages (src/gui/settings/context).
+- Port: Menus on tracks, tabs, the tree, filters, columns, the queue and the artwork, whose entries can be hidden (blood/app/menu.blood, blood/app/menu_page.blood). None on parts of a layout, folders on the page for looking around, or controls.
+- Build: Another order, and menus in the remaining places.
 - Depends on: Nothing.
 
 ### 18. Toolbars
@@ -85,8 +85,8 @@ lists that were used for that.
 
 ### 27. Artwork: searching, saving, viewing, copying
 - C++: Automatic search for missing artwork (off by default; title/artist/album scripts; match threshold 40), Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
-- Port: Manual search at four sites, embed or save by button, attach by path, extract, remove one kind, enlarge (blood/app/covers.blood:149-230, blood/app/artwork.blood:99-120).
-- Build: Auto-search; save-method settings; remove all; copy/paste; viewer zoom; source order.
+- Port: Manual search at four sites, embed or save by button, attach by path, extract, remove one kind or all, enlarge (blood/app/covers.blood:149-230, blood/app/artwork.blood:99-120).
+- Build: Auto-search; save-method settings; copy/paste; viewer zoom; source order.
 - Depends on: Choosers for export.
 
 ## 3. Noticed in regular use
@@ -146,9 +146,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 37. Behaviour while stopped, skipping and fades
-- C++: crossfade skips the same album by an editable script (default off); fade on quit; mono downmix weighted by channel; mono-to-stereo step; fade and crossfade lengths and curves with preset values (src/core/playback/playbackcursor.cpp:47, playbackordernavigator.cpp:202, src/core/application.cpp:481).
-- Port: Stop at once on quit (NEW0008); same-album is fixed and on by default; fewer lengths (blood/app/equaliser.blood:475-492).
-- Build: Stop fade before quit; the album script and default; per-item origin in the queue.
+- C++: crossfade skips the same album by an editable script (default off); mono downmix weighted by channel; mono-to-stereo step; fade and crossfade lengths and curves with preset values (src/core/playback/playbackcursor.cpp:47, playbackordernavigator.cpp:202, src/core/application.cpp:481).
+- Port: Same-album is fixed and on by default; fewer lengths (blood/app/equaliser.blood:475-492).
+- Build: The album script and default; per-item origin in the queue.
 - Depends on: Nothing.
 
 ### 38. Queue view
@@ -188,9 +188,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 45. Internet radio: stations and lists
-- C++: Add and edit own stations with validation, details view, copy address, homepage and directory page, sortable and hideable columns including language, votes, clicks, icon grid with captions, filter bar with country, language, tag, codec and bit-rate lists, hide broken, click and middle-click actions, reorder saved stations, import options (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
-- Port: Search typed as name, tag:, country:, language:, codec:; add by address; save, remove, popular, top voted (blood/app/radio.blood:296-325).
-- Build: The station dialog and details; copy and open links; filter lists; rename of kept searches.
+- C++: A details view, the directory page, sortable and hideable columns including language, votes, clicks, icon grid with captions, filter bar with country, language, tag, codec and bit-rate lists, hide broken, import options (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
+- Port: Search typed as name, tag:, country:, language:, codec:; add by address; save, remove, rename, order and give another address; popular, top voted (blood/app/radio.blood:296-325).
+- Build: Details; filter lists; rename of kept searches.
 - Depends on: Nothing.
 
 ### 46. Fonts, appearance and adaptive colours of themes
@@ -206,10 +206,10 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 48. Icons and tooltips
-- C++: Icon themes (system, light, dark), application icon choice, icon picker for buttons, hover menus; tooltips on controls, cut-off cells, seek bar and volume (src/gui/iconloader.cpp:59, src/gui/widgets/tooltip.cpp).
-- Port: Own icons on playback buttons; no tooltips at all (NEW0007, blood/app/icons.blood).
-- Build: A tooltip primitive and tooltips for cut-off text, seek and volume first.
-- Depends on: Toolkit hover support.
+- C++: Icon themes (system, light, dark), application icon choice, icon picker for buttons; tooltips on controls, the seek bar and the volume (src/gui/iconloader.cpp:59, src/gui/widgets/tooltip.cpp).
+- Port: Own icons on playback buttons; texts that are cut off in the list show whole under the pointer (blood/app/tips.blood).
+- Build: Tooltips for the seek bar, the volume, and names that are cut off elsewhere.
+- Depends on: Nothing.
 
 ### 49. Status bar, now-playing text and window title
 - C++: Status bar with icon, selection and playlist summaries, own scripts for selection and playlist, double and middle click actions, cancel scan, buffering; now-playing output to clipboard and/or file with independent event flags, any line limit, text when stopped (src/gui/widgets/statuswidget.cpp, settings/widgets/statuswidgetpage.cpp, nowplayingoutput/).
@@ -232,7 +232,7 @@ lists that were used for that.
 ### 52. Autoplaylists
 - C++: Nested rule groups with and/or/xor, "match any", limit and randomise controls, any-tag field, bit depth and file created, negated comparisons, editing a value list, full preview table, saved queries with overwrite prompt, reset (src/gui/autoplaylist/).
 - Port: One level of and/or, the common fields and comparisons, count and a few examples; the rest can be typed as a query (blood/app/auto.blood:278-330, blood/core/playlist/rules.blood:15-50).
-- Build: Negated comparisons, limit/random controls, any-tag field, nested groups.
+- Build: Negated comparisons, a random choice, any-tag field, nested groups.
 - Depends on: Nothing.
 
 ### 53. Scripting: variables and links that give nothing

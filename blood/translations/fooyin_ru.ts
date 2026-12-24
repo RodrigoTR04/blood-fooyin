@@ -93,6 +93,10 @@
         <translation>Порядок</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>треки</translation>
+    </message>
+    <message>
         <source>Rules</source>
         <translation>Правила</translation>
     </message>
@@ -148,6 +152,10 @@
         <translation>Столбцы…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>Громкость ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Преобразовать…</translation>
     </message>
@@ -168,12 +176,44 @@
         <translation>Новый автоплейлист…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Вырезать</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>Фильтры</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>Обложка</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Очередь</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Текст песни</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>играть</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Предыдущий</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Следующий</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -229,10 +269,6 @@
     <message>
         <source>Playlists</source>
         <translation>Плейлисты</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Очередь</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -490,10 +526,6 @@
         <source>Paste</source>
         <translation>Вставить</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Отменить</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -587,10 +619,6 @@
         <translation>Текст</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Повторить</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Откл</translation>
     </message>
@@ -636,16 +664,8 @@
         <translation>Значки</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Предыдущий</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Пауза</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Следующий</translation>
     </message>
 </context>
 <context>
@@ -733,14 +753,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>Текст песни</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Обратить</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>удалить</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Изменить автоплейлист…</translation>

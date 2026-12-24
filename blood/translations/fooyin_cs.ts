@@ -93,6 +93,10 @@
         <translation>Pořadí</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>skladby</translation>
+    </message>
+    <message>
         <source>Rules</source>
         <translation>Pravidla</translation>
     </message>
@@ -148,6 +152,10 @@
         <translation>Sloupce…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Převést…</translation>
     </message>
@@ -168,12 +176,44 @@
         <translation>Nový dynamický seznam skladeb…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Znovu</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Vyjmout</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>Filtry</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>Přebaly alb</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Fronta</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Texty písní</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>přehrát</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Předchozí</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Další</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -229,10 +269,6 @@
     <message>
         <source>Playlists</source>
         <translation>Seznamy skladeb</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Fronta</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -490,10 +526,6 @@
         <source>Paste</source>
         <translation>Vložit</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Zpět</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -587,10 +619,6 @@
         <translation>Text</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Znovu</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Vypnuto</translation>
     </message>
@@ -636,16 +664,8 @@
         <translation>Ikony</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Předchozí</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Pozastavit</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Další</translation>
     </message>
 </context>
 <context>
@@ -733,14 +753,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>Texty písní</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Obrátit</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>odstranit</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Upravit dynamický seznam skladeb…</translation>

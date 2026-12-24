@@ -42,6 +42,10 @@
         <translation type="unfinished">Pavadinimas</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>dainos</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Pašalinti</translation>
     </message>
@@ -85,12 +89,24 @@
         <translation type="unfinished">Stulpeliai…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Sugražinti atgal</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Sugražinti į priekį</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtrai</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Iliustracija</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>Paleisti</translation>
     </message>
 </context>
 <context>
@@ -204,10 +220,6 @@
         <source>Track number</source>
         <translation type="unfinished">Dainos skaičius</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Sugražinti atgal</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -236,10 +248,6 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Tekstas</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Sugražinti į priekį</translation>
     </message>
 </context>
 <context>
@@ -281,6 +289,10 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">pašalinti</translation>
+    </message>
     <message>
         <source>Rename…</source>
         <translation>Pervadinti…</translation>

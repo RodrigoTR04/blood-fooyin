@@ -42,6 +42,10 @@
         <source>Artwork</source>
         <translation type="unfinished">ปกอาร์ตเวิร์ค</translation>
     </message>
+    <message>
+        <source>play</source>
+        <translation type="unfinished">เล่น</translation>
+    </message>
 </context>
 <context>
     <name>cds</name>

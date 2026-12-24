@@ -49,6 +49,10 @@
         <translation>Órdine</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation type="unfinished">tracks</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Remover</translation>
     </message>
@@ -102,6 +106,14 @@
     <message>
         <source>Filters</source>
         <translation type="unfinished">Filtres</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Textu</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation type="unfinished">reproducter</translation>
     </message>
 </context>
 <context>
@@ -282,14 +294,11 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Textu</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">remover</translation>
+    </message>
     <message>
         <source>Rename…</source>
         <translation type="unfinished">Renominar…</translation>

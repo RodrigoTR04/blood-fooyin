@@ -50,6 +50,10 @@
         <translation type="unfinished">Ad</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>parçalar</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation type="unfinished">Kaldır</translation>
     </message>
@@ -97,12 +101,24 @@
         <translation>Yeni otomatik oynatma listesi…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>İleri al</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtreler</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Albüm kapağı</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>Oynat</translation>
     </message>
 </context>
 <context>
@@ -192,10 +208,6 @@
         <source>Title</source>
         <translation>Şarkı adı</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Geri al</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -224,10 +236,6 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Yazı</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>İleri al</translation>
     </message>
 </context>
 <context>
@@ -266,6 +274,10 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">kaldır</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Otomatik oynatma listesini düzenle…</translation>

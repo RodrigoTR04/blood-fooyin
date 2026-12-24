@@ -91,6 +91,14 @@ pub fn Player.change_covers(mut p: Player, picture: fylibrary.NewPicture) {
     save_soon(mut p, edits)
 }
 
+/// Takes the pictures of every kind out of the files.
+fn Player.remove_all_covers(mut p: Player) {
+    let once: Set<str> = Set.new()
+    let kinds: Vec<fyaudio.Cover> = [.Front, .Back, .Artist]
+    let edits = [fylibrary.TagEdit { track: t.clone(), covers: [fylibrary.CoverEdit { cover: k, picture: .Nothing } for k in kinds] } for t in p.pictured_tracks() if once.insert(t.path.clone())]
+    save_soon(mut p, edits)
+}
+
 /// What can be done with the pictures inside files.
 priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }

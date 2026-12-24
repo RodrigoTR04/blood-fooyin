@@ -21,6 +21,12 @@ pub enum RadioMsg {
     Enter
     /// Keeps what was searched for as a button, or forgets it.
     KeepSearch
+    /// Asks for another name or address for the selected station, of the saved ones.
+    Rename
+    Readdress
+    Shift { up: bool }
+    CopyAddress
+    OpenPage
     Again(str)
     Guide(GuideMsg)
     TogglePictures
@@ -63,6 +69,8 @@ pub struct RadioPage {
     /// Whether stations' pictures are shown, which come from wherever the stations have them.
     pub pictures: bool = true
     pub counts: bool = true
+    /// The address of the one that a question is about.
+    pub changing: str = ""
     pub showing_saved: bool = true
     pub loading: bool = false
     /// What to ask for more of, if there may be more.
@@ -216,6 +224,31 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             }
             p.radio.unsaved_stations = true
         }
+        .Rename | .Readdress => {
+            let .Some(t) = p.first_selected() else { return }
+            if !is_saved(p, t.path) { return }
+            p.radio.changing = t.path.clone()
+            p.ask = .Some(Ask { what: if msg is .Rename { .StationName } else { .StationAddress }, text: if msg is .Rename { t.title.clone() } else { t.path.clone() } })
+            p.focus_ask = true
+        }
+        .Shift { up } => {
+            let gone: Set<str> = Set.new()
+            for t in selected_tracks(p) { let _ = gone.insert(t.path.clone()) }
+            let count = p.radio.saved.len()
+            for n in 0..count {
+                let i = if up { n } else { count - 1 - n }
+                if !gone.contains(p.radio.saved[i].path) || (up && i == 0) || (!up && i + 1 == count) { continue }
+                let to = if up { i - 1 } else { i + 1 }
+                if !gone.contains(p.radio.saved[to].path) { p.radio.saved.swap(i, to) }
+            }
+            p.show_saved_again(gone)
+        }
+        .CopyAddress => {
+            let all = [t.path.clone() for t in selected_tracks(p)]
+            p.arrange.to_clipboard = std.text.join(all, "\n")
+            p.message = p.look.say("Copied its address")
+        }
+        .OpenPage => { if p.first_selected() is .Some(t) { let all = t.extra_tag(fyonline.STATION_PAGE); if !all.is_empty() && can_follow(all[0]) { p.quick.to_run.push(all[0].clone()) } } }
         .KeepSearch => {
             let text = p.radio.searched.clone()
             if text.is_empty() || text.starts_with("http") { return }
@@ -235,6 +268,32 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             if fycore.text.trimmed(p.radio.text) != p.radio.searched { p.update_radio(.Search, mut out) } else { let _ = play_selected(mut p, mut out) }
         }
     }
+}
+
+/// Shows the saved stations after they've changed, with some selected, and has them saved.
+fn Player.show_saved_again(mut p: Player, selected: Set<str>) {
+    p.radio.unsaved_stations = true
+    if !p.radio.showing_saved { return }
+    let saved = p.radio.saved.clone()
+    show_stations(mut p, saved)
+    if !(p.tab is .Radio) { return }
+    for row in p.shown { if selected.contains(p.row_track(row).path) { let _ = p.selected.insert(p.row_id(row)) } }
+}
+
+/// Gives the station that a question was about another name or address. Gives what's wrong, or nothing.
+fn Player.change_station(mut p: Player, text: str, is_name: bool) -> str {
+    let old = p.radio.changing.clone()
+    if !is_name {
+        if !fycore.playlist.is_remote(text) || fycore.disc.is_disc(text) { return p.look.fill("%1 isn't an address, such as https://example.org/music.mp3", ["$text"]) }
+        if text != old && is_saved(p, text) { return p.look.say("You have a station with that address already") }
+    }
+    let now: Set<str> = Set.new()
+    for t in mut p.radio.saved { if t.path == old {
+        if is_name { t.title = text.clone() } else { t.path = text.clone() }
+        let _ = now.insert(t.path.clone())
+    } }
+    p.show_saved_again(now)
+    ""
 }
 
 /// Saves the stations if they've changed since the last call.

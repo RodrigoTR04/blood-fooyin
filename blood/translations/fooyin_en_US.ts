@@ -85,6 +85,10 @@
         <translation>Order</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>tracks</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Remove</translation>
     </message>
@@ -132,6 +136,10 @@
         <translation>Columns…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Convert…</translation>
     </message>
@@ -148,12 +156,44 @@
         <translation>New autoplaylist…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Cut</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filters</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>Artwork</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Queue</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Lyrics</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>play</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Previous</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Next</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -201,10 +241,6 @@
     <message>
         <source>Playlists</source>
         <translation>Playlists</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Queue</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -442,10 +478,6 @@
         <source>Paste</source>
         <translation>Paste</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Undo</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -535,10 +567,6 @@
         <translation>Text</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Redo</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Off</translation>
     </message>
@@ -584,16 +612,8 @@
         <translation>Icons</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Previous</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Pause</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Next</translation>
     </message>
 </context>
 <context>
@@ -666,14 +686,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Lyrics</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Reverse</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>remove</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Edit Autoplaylist…</translation>

@@ -93,6 +93,10 @@
         <translation>Ordning</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>spår</translation>
+    </message>
+    <message>
         <source>Rules</source>
         <translation>Regler</translation>
     </message>
@@ -148,6 +152,10 @@
         <translation>Kolumner…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Konvertera…</translation>
     </message>
@@ -164,12 +172,44 @@
         <translation>Ny autospellista…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Ångra</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Gör om</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Klipp</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation>Filter</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation>Konstverk</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Kö</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Låttext</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>spela</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Nästa</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -225,10 +265,6 @@
     <message>
         <source>Playlists</source>
         <translation>Spellistor</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Kö</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -482,10 +518,6 @@
         <source>Paste</source>
         <translation>Klistra in</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Ångra</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -579,10 +611,6 @@
         <translation>Text</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Gör om</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Av</translation>
     </message>
@@ -628,16 +656,8 @@
         <translation>Ikoner</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Föregående</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Paus</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Nästa</translation>
     </message>
 </context>
 <context>
@@ -721,14 +741,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>Låttext</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Omvänd</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>ta bort</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Redigera autospellista…</translation>

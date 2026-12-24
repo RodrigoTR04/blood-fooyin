@@ -85,6 +85,10 @@
         <translation>Kolejność</translation>
     </message>
     <message>
+        <source>tracks</source>
+        <translation>utwory</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Usuń</translation>
     </message>
@@ -132,6 +136,10 @@
         <translation type="unfinished">Kolumny…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Convert…</source>
         <translation>Konwertuj…</translation>
     </message>
@@ -148,12 +156,44 @@
         <translation>Nowa automatyczna lista odtwarzania…</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Cofnij</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Ponów</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Wytnij</translation>
+    </message>
+    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtry</translation>
     </message>
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Okładka</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Kolejka</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Teksty</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>odtwarzaj</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Poprzedni</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Następny</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -201,10 +241,6 @@
     <message>
         <source>Playlists</source>
         <translation>Listy odtwarzania</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Kolejka</translation>
     </message>
     <message>
         <source>Themes</source>
@@ -438,10 +474,6 @@
         <source>Paste</source>
         <translation>Wklej</translation>
     </message>
-    <message>
-        <source>Undo</source>
-        <translation>Cofnij</translation>
-    </message>
 </context>
 <context>
     <name>equaliser</name>
@@ -531,10 +563,6 @@
         <translation>Tekst</translation>
     </message>
     <message>
-        <source>Redo</source>
-        <translation>Ponów</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
@@ -580,16 +608,8 @@
         <translation>Ikony</translation>
     </message>
     <message>
-        <source>Previous</source>
-        <translation>Poprzedni</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Pauza</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Następny</translation>
     </message>
 </context>
 <context>
@@ -662,14 +682,15 @@
     </message>
 </context>
 <context>
-    <name>main</name>
-    <message>
-        <source>Lyrics</source>
-        <translation>Teksty</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Reverse</source>
+        <translation>Odwróć</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>usuń</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation>Edytuj automatyczną listę odtwarzania…</translation>

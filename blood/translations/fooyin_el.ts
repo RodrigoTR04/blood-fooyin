@@ -16,6 +16,13 @@
     </message>
 </context>
 <context>
+    <name>bar</name>
+    <message>
+        <source>play</source>
+        <translation>αναπαραγωγή</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -60,6 +67,13 @@
     <message>
         <source>Genres</source>
         <translation>Είδη</translation>
+    </message>
+</context>
+<context>
+    <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation>αφαίρεση</translation>
     </message>
 </context>
 <context>

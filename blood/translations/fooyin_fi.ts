@@ -87,19 +87,20 @@
         <source>Artwork</source>
         <translation type="unfinished">Kuvamateriaali</translation>
     </message>
+    <message>
+        <source>Queue</source>
+        <translation>Jono</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>toista</translation>
+    </message>
 </context>
 <context>
     <name>cds</name>
     <message>
         <source>Play</source>
         <translation>Toista</translation>
-    </message>
-</context>
-<context>
-    <name>choose</name>
-    <message>
-        <source>Queue</source>
-        <translation>Jono</translation>
     </message>
 </context>
 <context>
@@ -211,6 +212,10 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation>poista</translation>
+    </message>
     <message>
         <source>Rename…</source>
         <translation>Nimeä uudelleen…</translation>

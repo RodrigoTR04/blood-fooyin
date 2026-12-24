@@ -81,8 +81,20 @@
         <translation>Pemutaran…</translation>
     </message>
     <message>
+        <source>ReplayGain…</source>
+        <translation>ReplayGain…</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation type="unfinished">Karya seni</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Antrian</translation>
+    </message>
+    <message>
+        <source>play</source>
+        <translation>putar</translation>
     </message>
 </context>
 <context>
@@ -90,13 +102,6 @@
     <message>
         <source>Play</source>
         <translation>Putar</translation>
-    </message>
-</context>
-<context>
-    <name>choose</name>
-    <message>
-        <source>Queue</source>
-        <translation>Antrian</translation>
     </message>
 </context>
 <context>
@@ -200,6 +205,10 @@
 </context>
 <context>
     <name>menu</name>
+    <message>
+        <source>remove</source>
+        <translation>hapus</translation>
+    </message>
     <message>
         <source>Edit autoplaylist…</source>
         <translation type="unfinished">Sunting Autoplaylist…</translation>
