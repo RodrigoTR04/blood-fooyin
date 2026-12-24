@@ -15,7 +15,12 @@ priv fn told(e: Found) -> str {
 }
 
 /// Waits until `want` is told, for up to ten seconds, and gives everything told until then.
-priv fn wait_for(found: std.sync.Channel<Found>, want: str) -> str needs { std.sys.Clock } {
+priv fn wait_for(found: std.sync.Channel<Found>, want: str) -> str needs { std.sys.Clock } { wait_until(found, want, false) }
+
+/// The same for something that only starts like that.
+fn wait_for_start(found: std.sync.Channel<Found>, want: str) -> str needs { std.sys.Clock } { wait_until(found, want, true) }
+
+priv fn wait_until(found: std.sync.Channel<Found>, want: str, start: bool) -> str needs { std.sys.Clock } {
     let all: Vec<str> = []
     let end = fycore.date.now_ms() + 10_000
     while fycore.date.now_ms() < end {
@@ -24,7 +29,7 @@ priv fn wait_for(found: std.sync.Channel<Found>, want: str) -> str needs { std.s
             let words = told(e)
             if words.is_empty() { continue }
             all.push(words.clone())
-            if words == want { return std.text.join(all, "; ") }
+            if words == want || (start && words.starts_with(want)) { return std.text.join(all, "; ") }
         }
     }
     "never told: $want; only: ${std.text.join(all, "; ")}"

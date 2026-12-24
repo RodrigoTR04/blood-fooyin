@@ -11,10 +11,15 @@ priv const TAG_SEPARATOR: str = "\u{1e}"
 
 priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding, CodecProfile, Tool, TagTypes"
 
+/// How long to wait for another program that's writing in the database, in milliseconds.
+priv const MOST_WAIT: i64 = 3000
+
 pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error, std.sys.IoError } {
     if !std.sys.Fs.exists(path)? { std.sys.Fs.write(path, [])? }
     let db = bsqlite.Database.open_rw(path)?
     errdefer bsqlite.Database.close(move db)
+    // Another program may be using it for a moment.
+    db.set_busy_timeout(std.time.millis(MOST_WAIT))
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Libraries (Path TEXT PRIMARY KEY)")?
     // Tracks come from their files, so a table from before some columns existed is simply filled again.
     if (try db.query("SELECT ExtraTags FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("DROP TABLE IF EXISTS Tracks")? }
@@ -190,6 +195,12 @@ pub fn Store.remove(mut s: Store, path: str) needs { std.sys.Fs } fails { bsqlit
 
 pub fn Store.begin(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("BEGIN")? }
 pub fn Store.commit(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } { let _ = s.db.exec("COMMIT")? }
+
+/// Takes back what was only half done when something went wrong, and tells the user.
+fn Store.give_up(mut s: Store, e: bsqlite.Error, found: std.sync.Channel<Found>) needs { std.sys.Fs } {
+    let _ = (try s.db.exec("ROLLBACK")).is_ok()
+    let _ = found.send(.Failed { message: "Something couldn't be saved in the library's database: ${e}" })
+}
 
 /// A playlist's name and the keys of its tracks.
 pub struct StoredPlaylist {

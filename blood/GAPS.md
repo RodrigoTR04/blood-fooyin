@@ -27,12 +27,6 @@ lists that were used for that.
 - Build: Keep the track row and mark it unavailable (C++ marks on playback by default off, on startup by default off); offer "remove unavailable" for library and playlist.
 - Depends on: Database migration. Do before more data is written.
 
-### 8. One database error can end all saving (unsure)
-- C++: Reports the failed operation and goes on, with rollback (src/utils/database).
-- Port: The library thread ends on the first error from most jobs (blood/library/scan.blood:1246), after which plays, ratings and playlists are no longer saved (NEW0009, experiment in extra.tsv). Failures that are reported use one message.
-- Build: Run the experiment; if confirmed, catch per job, report it and keep the loop.
-- Depends on: Nothing.
-
 ### 9. Writes collide with playback and wait behind scans
 - C++: Tag, rating, play count and cover writes to the playing file are held until another file plays (src/core/library/librarythreadhandler.cpp:1451); a scan is paused for urgent work (:366, :393) and can be cancelled.
 - Port: Writes go at once (NEW0015); one job at a time, so opening, rating and saving wait for a scan to end (NEW0016). Scans cannot be cancelled.

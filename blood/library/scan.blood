@@ -723,18 +723,28 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     let w = Watcher {}
     defer w.turn_off()
     if store.setting("Watching")? != "off" { w.turn_on() }
-    scan_all(mut store, mut x, mut w, jobs, found)?
-    if !jobs.is_closed() { store.set_setting("TagsRead", TAGS_READ)? }
-    check_listed(mut store, x, jobs, found)?
+    try {
+        scan_all(mut store, mut x, mut w, jobs, found)?
+        if !jobs.is_closed() { store.set_setting("TagsRead", TAGS_READ)? }
+        check_listed(mut store, x, jobs, found)?
+    } catch {
+        std.sys.IoError { .. } => {}
+        e => { store.give_up(e, found) }
+    }
 
     let looked = fycore.date.now_ms()
     while true {
         if w.is_on() && !jobs.is_closed() {
-            catch_up(mut store, mut x, mut w, jobs, found)?
-            let now = fycore.date.now_ms()
-            if !w.lost.is_empty() && now - looked > LOOK_AGAIN {
-                looked = now
-                look_for_lost(mut store, mut x, mut w, jobs, found)?
+            try {
+                catch_up(mut store, mut x, mut w, jobs, found)?
+                let now = fycore.date.now_ms()
+                if !w.lost.is_empty() && now - looked > LOOK_AGAIN {
+                    looked = now
+                    look_for_lost(mut store, mut x, mut w, jobs, found)?
+                }
+            } catch {
+                std.sys.IoError { .. } => {}
+                e => { store.give_up(e, found) }
             }
         }
         // While folders are watched, it goes to see about them twice a second.
@@ -750,191 +760,207 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             (try jobs.recv()).ok()
         }
         let Some(job) = move next else { break }
-        match job {
-            .Open { path, outside } => {
-                try { open(mut store, path, outside, mut x, mut w, jobs, found)? } catch {
-                    std.sys.IoError { .. } => { let _ = found.send(.Failed { message: "Can't read $path" }) }
-                    _ => ?
-                }
-            }
-            .Export { path, tracks } => {
-                let only_stations = !tracks.is_empty()
-                for t in tracks { if !fycore.playlist.is_remote(t.path) { only_stations = false } }
-                let text = if std.text.lower(path).ends_with(".pls") {
-                    fycore.playlist.write_pls(tracks, folder_of(path), x.list_rules.paths, x.list_rules.titles)
-                } else if only_stations {
-                    fycore.playlist.write_stations(tracks)
-                } else {
-                    fycore.playlist.write_m3u(tracks, folder_of(path), x.list_rules.paths, x.list_rules.titles)
-                }
-                let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
-                let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
-            }
-            .Gather { paths, into } => { let _ = found.send(.Gathered { tracks: gather(x, paths), into: into.clone() }) }
-            .SaveReport { path, text } => {
-                let to = path.clone()
-                let stem = path[0..path.len() - 4].clone()
-                let n: u64 = 2
-                while (try std.sys.Fs.exists(to)).ok() ?? true {
-                    if n > 1000 { break }
-                    to = "$stem ($n).txt"
-                    n += 1
-                }
-                let saved = n <= 1000 && (try save_file(to, std.bytes.of_str(text))).is_ok()
-                let _ = found.send(.Note { message: if saved { "Saved $to" } else { "Can't write $to" } })
-            }
-            .RemoveFolder { path } => {
-                remove_folder(mut store, mut x, mut w, path, found)?
-                send_folders(mut store, x, found)?
-            }
-            .RenameFolder { path, name } => {
-                rename_folder(mut store, path, name)?
-                send_folders(mut store, x, found)?
-            }
-            .LeaveOut { paths } => {
-                leave_out(mut store, mut x, paths, found)?
-                // The files that a sheet was about are whole again without it.
-                for path in paths { if is_sheet(path) { scan_all(mut store, mut x, mut w, jobs, found)? } }
-                send_folders(mut store, x, found)?
-            }
-            .TakeBack { path } => {
-                let _ = store.db.exec_params("DELETE FROM LibraryExclusions WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
-                x.left_out = read_left_out(mut store)?
-                if fycore.archive.is_inside(path) { doubt_archives(mut x, path) }
-                scan_all(mut store, mut x, mut w, jobs, found)?
-            }
-            .LeaveOutTypes { types } => {
-                store.set_setting("LeftOutTypes", types)?
-                x.left_out = read_left_out(mut store)?
-                drop_left_out(mut store, mut x, found)?
-                // Types that aren't in the list any more come back.
-                doubt_archives(mut x, "")
-                scan_all(mut store, mut x, mut w, jobs, found)?
-            }
-            .UseLists { rules } => {
-                store.set_setting("Lists", rules.text())?
-                x.list_rules = rules.clone()
-            }
-            .UseSheets { rules } => {
-                let again = rules.first != x.cue_rules.first
-                store.set_setting("CueRules", rules.text())?
-                x.cue_rules = rules.clone()
-                if again {
-                    // What goes first shows in every track that has a sheet. Marking them in the database too has those on
-                    // a drive that isn't there now, or that there's no time for, read later.
-                    let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1 WHERE Cue <> ''")?
-                    x.files.for_each_mut { key, mut k => if !fycore.key_cue(key).is_empty() { k.modified = -1 } }
-                    scan_all(mut store, mut x, mut w, jobs, found)?
-                }
-                let _ = found.send(.Note { message: "Saved how CUE sheets are used" })
-            }
-            .UseSongs { style } => {
-                let again = !style.lasts_like(x.songs)
-                store.set_setting("Songs", style.text())?
-                x.songs = style
-                if again {
-                    // Those on a drive that isn't there now are read later.
-                    let ours = std.text.join(["FilePath LIKE '%$e%'" for e in fycore.songs.game_types()], " OR ")
-                    let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1 WHERE $ours")?
-                    x.files.for_each_mut { key, mut k => if fycore.songs.is_game(fycore.key_file(key)) { k.modified = -1 } }
-                    scan_all(mut store, mut x, mut w, jobs, found)?
-                }
-            }
-            .ReadRatings { how } => {
-                store.set_setting("RatingRead", how.text())?
-                x.ratings = how.clone()
-                // The tags are known, so no file has to be read for it.
-                let all = store.tracks()?
-                for t in mut all { describe(x, mut t) }
-                let _ = found.send(.Tracks { tracks: all })
-                let _ = found.send(.Note { message: "Ratings are read that way now" })
-            }
-            .LookAgain => {
-                scan_all(mut store, mut x, mut w, jobs, found)?
-                check_listed(mut store, x, jobs, found)?
-                let _ = found.send(.Note { message: "Everything is up to date" })
-            }
-            .ReadAgain { tracks } => {
-                if tracks.is_empty() {
-                    x.files.for_each_mut { _, mut k => k.modified = -1 }
-                    scan_all(mut store, mut x, mut w, jobs, found)?
-                    let _ = found.send(.Note { message: "All tags were read again" })
-                } else { read_again(mut store, mut x, tracks, jobs, found)? }
-            }
-            .Tidy => {
-                let before = size_of_file(db_path)
-                store.tidy()?
-                let after = size_of_file(db_path)
-                let _ = found.send(.Note { message: if after < before { "The database is tidy, and ${(before - after + 1023) / 1024} KB smaller" } else { "The database is tidy" } })
-            }
-            .Watch { on } => {
-                store.set_setting("Watching", if on { "on" } else { "off" })?
-                if on {
-                    w.turn_on()
-                    scan_all(mut store, mut x, mut w, jobs, found)?
-                } else {
-                    w.turn_off()
-                }
-            }
-            .WriteTags { edits, style } => write_files(mut store, mut x, edits, style, jobs, found)?
-            .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
-            .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
-            .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
-            .Played { listen, counts_as, before, uncounted } => play(mut store, mut x, listen, counts_as, before, uncounted)?
-            .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
-            .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
-            .Handle { hashes, skip, alone } => handle_tracks(mut store, mut x, hashes, skip, alone)?
-            .ForgetPlays { hashes } => forget_plays(mut store, mut x, hashes)?
-            .Regroup { rules, does } => regroup(mut store, mut x, rules, does, found)?
-            .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
-            .Report { days, year } => {
-                let now = report(mut store, mut x, days, year)?
-                let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else { .None }
-                let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
-            }
-            .StationSong { at, station, artist, title } => store.add_station_song(at, station, artist, title)?
-            .Listens { find, most, stations } => {
-                let all = if stations { store.station_songs(find)? } else { find_listens(mut store, mut x, find)? }
-                let total = all.len()
-                let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone(), stations })
-            }
-            .ClearHistory => {
-                let _ = store.db.exec("DELETE FROM PlayHistory")?
-                let _ = store.db.exec("DELETE FROM StationSongs")?
-                x.listens = .None
-                x.heard = Set.new()
-            }
-            .Devices => send_devices(mut store, found)?
-            .RenameDevice { id, name } => {
-                if !rename_device(mut store, id, name)? { let _ = found.send(.Note { message: "Another phone is already called $name" }) }
-                send_devices(mut store, found)?
-            }
-            .MergeDevice { from, to } => {
-                merge_device(mut store, mut x, from, to)?
-                send_devices(mut store, found)?
-            }
-            .RemoveDevice { id } => {
-                remove_device(mut store, mut x, id)?
-                send_devices(mut store, found)?
-            }
-            .ExportHistory { path } => {
-                let _ = found.send(.Note { message: export_history(mut store, path)? })
-            }
-            .Set { name, value } => store.set_setting(name, value)?
-            .SavePlaylists { playlists, queue, remote } => {
-                store.save_playlists(playlists, queue)?
-                store.save_listed(remote)?
-            }
-            .Mirror { mirror } => mirror_playlists(mut store, x, mirror, found)?
-            .Plan { organising } => {
-                let known: Map<str, fycore.Track> = Map.new()
-                if organising.whole { for t in store.tracks()? { if t.cue.is_empty() { known.insert(t.path.clone(), t.clone()) } } }
-                let _ = found.send(.Planned { steps: plan(organising, known, store.folders()?) })
-            }
-            .Organise { organising, steps } => organise(mut store, mut x, organising, steps, jobs, found)?
-            .ThrowAway { paths, data, forever } => throw_away(mut store, mut x, paths, data, forever, jobs, found)?
-            .SaveStations { stations } => store.save_stations(stations)?
+        // One thing that goes wrong mustn't be the end of everything that comes later.
+        try { do_job(mut store, mut x, mut w, db_path, job, jobs, found)? } catch {
+            std.sys.IoError { path, .. } => { let _ = found.send(.Failed { message: "Can't read or write $path" }) }
+            e => { store.give_up(e, found) }
         }
+    }
+}
+
+priv fn do_job(
+    mut store: Store,
+    mut x: Index,
+    mut w: Watcher,
+    db_path: str,
+    job: Job,
+    jobs: std.sync.Channel<Job>,
+    found: std.sync.Channel<Found>,
+) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
+    match job {
+        .Open { path, outside } => {
+            try { open(mut store, path, outside, mut x, mut w, jobs, found)? } catch {
+                std.sys.IoError { .. } => { let _ = found.send(.Failed { message: "Can't read $path" }) }
+                _ => ?
+            }
+        }
+        .Export { path, tracks } => {
+            let only_stations = !tracks.is_empty()
+            for t in tracks { if !fycore.playlist.is_remote(t.path) { only_stations = false } }
+            let text = if std.text.lower(path).ends_with(".pls") {
+                fycore.playlist.write_pls(tracks, folder_of(path), x.list_rules.paths, x.list_rules.titles)
+            } else if only_stations {
+                fycore.playlist.write_stations(tracks)
+            } else {
+                fycore.playlist.write_m3u(tracks, folder_of(path), x.list_rules.paths, x.list_rules.titles)
+            }
+            let saved = (try save_file(path, std.bytes.of_str(text))).is_ok()
+            let _ = found.send(.Note { message: if saved { "Saved $path" } else { "Can't write $path" } })
+        }
+        .Gather { paths, into } => { let _ = found.send(.Gathered { tracks: gather(x, paths), into: into.clone() }) }
+        .SaveReport { path, text } => {
+            let to = path.clone()
+            let stem = path[0..path.len() - 4].clone()
+            let n: u64 = 2
+            while (try std.sys.Fs.exists(to)).ok() ?? true {
+                if n > 1000 { break }
+                to = "$stem ($n).txt"
+                n += 1
+            }
+            let saved = n <= 1000 && (try save_file(to, std.bytes.of_str(text))).is_ok()
+            let _ = found.send(.Note { message: if saved { "Saved $to" } else { "Can't write $to" } })
+        }
+        .RemoveFolder { path } => {
+            remove_folder(mut store, mut x, mut w, path, found)?
+            send_folders(mut store, x, found)?
+        }
+        .RenameFolder { path, name } => {
+            rename_folder(mut store, path, name)?
+            send_folders(mut store, x, found)?
+        }
+        .LeaveOut { paths } => {
+            leave_out(mut store, mut x, paths, found)?
+            // The files that a sheet was about are whole again without it.
+            for path in paths { if is_sheet(path) { scan_all(mut store, mut x, mut w, jobs, found)? } }
+            send_folders(mut store, x, found)?
+        }
+        .TakeBack { path } => {
+            let _ = store.db.exec_params("DELETE FROM LibraryExclusions WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
+            x.left_out = read_left_out(mut store)?
+            if fycore.archive.is_inside(path) { doubt_archives(mut x, path) }
+            scan_all(mut store, mut x, mut w, jobs, found)?
+        }
+        .LeaveOutTypes { types } => {
+            store.set_setting("LeftOutTypes", types)?
+            x.left_out = read_left_out(mut store)?
+            drop_left_out(mut store, mut x, found)?
+            // Types that aren't in the list any more come back.
+            doubt_archives(mut x, "")
+            scan_all(mut store, mut x, mut w, jobs, found)?
+        }
+        .UseLists { rules } => {
+            store.set_setting("Lists", rules.text())?
+            x.list_rules = rules.clone()
+        }
+        .UseSheets { rules } => {
+            let again = rules.first != x.cue_rules.first
+            store.set_setting("CueRules", rules.text())?
+            x.cue_rules = rules.clone()
+            if again {
+                // What goes first shows in every track that has a sheet. Marking them in the database too has those on
+                // a drive that isn't there now, or that there's no time for, read later.
+                let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1 WHERE Cue <> ''")?
+                x.files.for_each_mut { key, mut k => if !fycore.key_cue(key).is_empty() { k.modified = -1 } }
+                scan_all(mut store, mut x, mut w, jobs, found)?
+            }
+            let _ = found.send(.Note { message: "Saved how CUE sheets are used" })
+        }
+        .UseSongs { style } => {
+            let again = !style.lasts_like(x.songs)
+            store.set_setting("Songs", style.text())?
+            x.songs = style
+            if again {
+                // Those on a drive that isn't there now are read later.
+                let ours = std.text.join(["FilePath LIKE '%$e%'" for e in fycore.songs.game_types()], " OR ")
+                let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1 WHERE $ours")?
+                x.files.for_each_mut { key, mut k => if fycore.songs.is_game(fycore.key_file(key)) { k.modified = -1 } }
+                scan_all(mut store, mut x, mut w, jobs, found)?
+            }
+        }
+        .ReadRatings { how } => {
+            store.set_setting("RatingRead", how.text())?
+            x.ratings = how.clone()
+            // The tags are known, so no file has to be read for it.
+            let all = store.tracks()?
+            for t in mut all { describe(x, mut t) }
+            let _ = found.send(.Tracks { tracks: all })
+            let _ = found.send(.Note { message: "Ratings are read that way now" })
+        }
+        .LookAgain => {
+            scan_all(mut store, mut x, mut w, jobs, found)?
+            check_listed(mut store, x, jobs, found)?
+            let _ = found.send(.Note { message: "Everything is up to date" })
+        }
+        .ReadAgain { tracks } => {
+            if tracks.is_empty() {
+                x.files.for_each_mut { _, mut k => k.modified = -1 }
+                scan_all(mut store, mut x, mut w, jobs, found)?
+                let _ = found.send(.Note { message: "All tags were read again" })
+            } else { read_again(mut store, mut x, tracks, jobs, found)? }
+        }
+        .Tidy => {
+            let before = size_of_file(db_path)
+            store.tidy()?
+            let after = size_of_file(db_path)
+            let _ = found.send(.Note { message: if after < before { "The database is tidy, and ${(before - after + 1023) / 1024} KB smaller" } else { "The database is tidy" } })
+        }
+        .Watch { on } => {
+            store.set_setting("Watching", if on { "on" } else { "off" })?
+            if on {
+                w.turn_on()
+                scan_all(mut store, mut x, mut w, jobs, found)?
+            } else {
+                w.turn_off()
+            }
+        }
+        .WriteTags { edits, style } => write_files(mut store, mut x, edits, style, jobs, found)?
+        .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
+        .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
+        .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
+        .Played { listen, counts_as, before, uncounted } => play(mut store, mut x, listen, counts_as, before, uncounted)?
+        .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
+        .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
+        .Handle { hashes, skip, alone } => handle_tracks(mut store, mut x, hashes, skip, alone)?
+        .ForgetPlays { hashes } => forget_plays(mut store, mut x, hashes)?
+        .Regroup { rules, does } => regroup(mut store, mut x, rules, does, found)?
+        .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
+        .Report { days, year } => {
+            let now = report(mut store, mut x, days, year)?
+            let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else { .None }
+            let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
+        }
+        .StationSong { at, station, artist, title } => store.add_station_song(at, station, artist, title)?
+        .Listens { find, most, stations } => {
+            let all = if stations { store.station_songs(find)? } else { find_listens(mut store, mut x, find)? }
+            let total = all.len()
+            let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone(), stations })
+        }
+        .ClearHistory => {
+            let _ = store.db.exec("DELETE FROM PlayHistory")?
+            let _ = store.db.exec("DELETE FROM StationSongs")?
+            x.listens = .None
+            x.heard = Set.new()
+        }
+        .Devices => send_devices(mut store, found)?
+        .RenameDevice { id, name } => {
+            if !rename_device(mut store, id, name)? { let _ = found.send(.Note { message: "Another phone is already called $name" }) }
+            send_devices(mut store, found)?
+        }
+        .MergeDevice { from, to } => {
+            merge_device(mut store, mut x, from, to)?
+            send_devices(mut store, found)?
+        }
+        .RemoveDevice { id } => {
+            remove_device(mut store, mut x, id)?
+            send_devices(mut store, found)?
+        }
+        .ExportHistory { path } => {
+            let _ = found.send(.Note { message: export_history(mut store, path)? })
+        }
+        .Set { name, value } => store.set_setting(name, value)?
+        .SavePlaylists { playlists, queue, remote } => {
+            store.save_playlists(playlists, queue)?
+            store.save_listed(remote)?
+        }
+        .Mirror { mirror } => mirror_playlists(mut store, x, mirror, found)?
+        .Plan { organising } => {
+            let known: Map<str, fycore.Track> = Map.new()
+            if organising.whole { for t in store.tracks()? { if t.cue.is_empty() { known.insert(t.path.clone(), t.clone()) } } }
+            let _ = found.send(.Planned { steps: plan(organising, known, store.folders()?) })
+        }
+        .Organise { organising, steps } => organise(mut store, mut x, organising, steps, jobs, found)?
+        .ThrowAway { paths, data, forever } => throw_away(mut store, mut x, paths, data, forever, jobs, found)?
+        .SaveStations { stations } => store.save_stations(stations)?
     }
 }
 
