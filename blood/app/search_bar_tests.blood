@@ -1,0 +1,67 @@
+namespace fooyin
+
+test "a search bar fills a playlist with what it finds" {
+    let p = with_songs()
+    assert (provide { std.sys.Clock.Fixed } { p.take_layout("{\"Name\":\"Bars\",\"Widgets\":[{\"SplitterVertical\":{\"Widgets\":[{\"SearchBar\":{\"ID\":\"a\"}},{\"LibraryFilter\":{\"ID\":\"b\"}},{\"Playlist\":{}}]}}]}") }).contains("Bars")
+    let _ = p.fit_free(1000.0, 700.0)
+    let bar: u64 = 0
+    let filter: u64 = 0
+    if p.free.layout is .Some(l) { for at in l.all() { if l.nodes[at].widget == "SearchBar" { bar = at } else if l.nodes[at].widget == "LibraryFilter" { filter = at } } }
+    let _ = doing(mut p, .Bars(.Type { at: bar, text: "artist IS B" }))
+    assert p.bars_wait()
+    let _ = doing(mut p, .Bars(.Go { at: bar, place: .None, new: false }))
+    let now = tab_list(p) ?? 0
+    assert p.lists[now].name == "Search Results" && p.lists[now].entries.len() == 2 && !p.bars_wait()
+    // What isn't there leaves the playlist as it was.
+    let _ = doing(mut p, .Bars(.Type { at: bar, text: "artist IS Nobody" }))
+    let _ = doing(mut p, .Bars(.Go { at: bar, place: .None, new: false }))
+    assert p.bars.texts.lookup(bar) is .Some(b) && b.failed && p.lists[now].entries.len() == 2
+    // The same playlist is used again, unless a new one is asked for.
+    let count = p.lists.len()
+    let _ = doing(mut p, .Bars(.Type { at: bar, text: "artist IS A" }))
+    let _ = doing(mut p, .Bars(.Go { at: bar, place: .None, new: false }))
+    assert p.lists.len() == count && p.lists[now].entries.len() == 1
+    let _ = doing(mut p, .Bars(.Type { at: bar, text: "artist IS A" }))
+    let _ = doing(mut p, .Bars(.Go { at: bar, place: .None, new: true }))
+    assert p.lists.len() == count + 1 && p.lists[p.lists.len() - 1].name == "Search Results (1)"
+    // One that's connected to a filter only searches that.
+    let _ = doing(mut p, .Bars(.Join { bar, part: filter }))
+    assert p.joined(bar) == [filter]
+    let _ = doing(mut p, .Bars(.Type { at: bar, text: "artist IS A" }))
+    let _ = doing(mut p, .Bars(.Go { at: bar, place: .None, new: false }))
+    assert (provide { std.sys.Clock.Fixed } { p.library_rows() }).len() == 1
+    let _ = doing(mut p, .Bars(.Join { bar, part: filter }))
+    assert p.joined(bar).is_empty() && (provide { std.sys.Clock.Fixed } { p.library_rows() }).len() == 3
+}
+
+test "the library and a playlist are searched in a window" {
+    let p = with_songs()
+    let _ = doing(mut p, .Bars(.Open(.Library)))
+    assert !p.on_list() && p.bars.found.is_empty()
+    let _ = doing(mut p, .Bars(.Find("artist IS B")))
+    assert p.bars.found.len() == 2 && p.found_title() == "Search Library (2 results)"
+    let _ = doing(mut p, .Bars(.Step(1)))
+    let _ = doing(mut p, .Bars(.Step(1)))
+    assert p.bars.at == .Some(1)
+    assert doing(mut p, .Bars(.Play)).contains("load ")
+    let _ = doing(mut p, .Bars(.Close))
+    assert p.on_list()
+    assert less_word("one two") == "one " && less_word("one") == "" && less_word("één twee drie") == "één twee "
+}
+
+test "a playlist is searched below itself" {
+    let p = with_songs()
+    p.set_option("Playlist/IntegratedSearch", "true")
+    p.settle_options()
+    let _ = doing(mut p, .Bars(.Open(.Playlist)))
+    assert p.bars.below && p.on_list()
+    let _ = doing(mut p, .Bars(.Below("t")))
+    assert p.bars.matches.len() == 2
+    let first = p.cursor
+    let _ = doing(mut p, .Bars(.Match(1)))
+    assert p.cursor != first
+    let _ = doing(mut p, .Bars(.Match(1)))
+    assert p.cursor == first
+    let _ = doing(mut p, .Bars(.CloseBelow))
+    assert !p.bars.below && p.selected.is_empty()
+}

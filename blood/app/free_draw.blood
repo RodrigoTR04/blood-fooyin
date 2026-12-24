@@ -113,6 +113,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
                 return
             }
             draw_track_list(p, mut v, width)
+            if p.bars.below { draw_below(p, mut v, width) }
         }
         "PlaylistOrganiser" => v.col("part", based) { mut v => draw_organiser(p, mut v, width) }
         "PlaybackQueue" => v.col("part", whole) { mut v => draw_free_queue(p, mut v, width) }
@@ -122,7 +123,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             for n in 0..all.len() { if all[n] == at && n < p.filters.columns.len() { draw_filter(p, mut v, n, width) } }
         }
         "DirectoryBrowser" => v.col("part", whole) { mut v => draw_free_places(p, mut v, width, field) }
-        "SearchBar" => v.row("part", line) { mut v => v.field("search", p.look.say("Search library…"), p.search, field) { move text => Msg.Search(text) } }
+        "SearchBar" => v.row("part", line) { mut v => draw_search_bar(p, mut v, at, width) }
         "SavedFilterSelector" => v.row("part", line) { mut v => draw_searches(p, mut v, width, field) }
         "TrackActions" => v.row("part", line) { mut v => draw_actions(p, mut v) }
         "ArtworkPanel" => v.col("part", whole) { mut v => draw_art_part(p, mut v, at, width, height) }
@@ -253,9 +254,17 @@ pub fn Player.search_path(p: Player) -> Vec<str> {
     let usual: Vec<str> = ["page", "body", "search-row", "search"]
     let .Some(l) = p.free.layout else { return usual }
     if !p.is_free() { return usual }
-    let out: Vec<str> = ["part", "search"]
     let .Some(x) = p.shown_part("SearchBar") else { return usual }
-    let at = x.0
+    let out = p.path_to(x.0)
+    for key in ["part", "bar", "edit", "typed", "text"] { out.push(key.clone()) }
+    out
+}
+
+/// The way to a part of the layout.
+fn Player.path_to(p: Player, part: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(l) = p.free.layout else { return out }
+    let at = part
     while true {
         let _ = (try out.insert(0, node_key(at))).is_ok()
         if l.parent(at) is .Some(up) { at = up.0 } else { break }

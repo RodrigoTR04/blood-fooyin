@@ -43,6 +43,8 @@ pub struct FilterColumn {
     /// The column it's in the order of.
     by: u64 = 0
     rows: Vec<fycore.filter.Row> = []
+    /// What a search bar that's connected to it has.
+    search: Option<fycore.script.Query> = .None
     chosen: Set<str> = Set.new()
     /// The row that was clicked last, and whether any was.
     last: u64 = 0
@@ -209,6 +211,7 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
         let left = among.clone()
         for i in order {
             if p.filters.columns[i].group != group || p.filters.columns[i].look.of_list { continue }
+            if p.filters.columns[i].search is .Some(q) { left = [x for x in left if q.matches(p.lists[0].entries[x].track, cx)] }
             let c = p.filters.columns[i]
             let rows = fycore.filter.rows_of(c.values, left, c.by, c.descending, c.scripts, p.lists[0].entries, cx)
             let chosen = c.chosen.clone()

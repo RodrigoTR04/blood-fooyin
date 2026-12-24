@@ -51,7 +51,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 152] = [
+const ACTIONS: [(str, str, str, bool); 155] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -70,7 +70,10 @@ const ACTIONS: [(str, str, str, bool); 152] = [
     ("shuffle", "Cycle shuffle mode", "", false)
     ("section", "Enable A–B repeat", "", false)
     ("stop-after", "Stop after current", "", false)
-    ("search", "Search", "Ctrl+F|F3", false)
+    ("search", "Focus Search Bar", "", false)
+    ("search-list", "Search Playlist", "Ctrl+F|F3", false)
+    ("search-library", "Search Library", "", false)
+    ("quick-search", "Quick Search", "", false)
     ("library", "Library Tree", "", false)
     ("queue", "Playback Queue", "", false)
     ("radio", "Radio Browser", "", false)
@@ -211,7 +214,7 @@ const ACTIONS: [(str, str, str, bool); 152] = [
 priv const CPP_ACTIONS: [(str, str); 104] = [
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
     ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
-    ("search", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
+    ("search-list", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
     ("statistics", "Library.Statistics"), ("settings", "Edit.Settings"), ("scripts", "View.ScriptEditor"), ("playlists", "View.PlaylistManager")
     ("layouts", "View.QuickSetup"), ("messages", "View.Log"), ("quit", "File.Exit"), ("scrobble", "Scrobbler.Toggle"), ("new-playlist", "File.NewPlaylist")
     ("select-all", "Edit.SelectAll"), ("enqueue", "Tracks.AddToQueue"), ("undo", "Edit.Undo"), ("redo", "Edit.Redo")
@@ -234,7 +237,7 @@ priv const CPP_ACTIONS: [(str, str); 104] = [
     ("cursor-follows", "Playback.CursorFollowsPlayback"), ("follows-cursor", "Playback.PlaybackFollowsCursor"), ("stop-once", "Playback.StopAfterCurrent.Reset"), ("menu", "View.ToggleMenubar")
     ("menu", "View.MainMenu"), ("details", "Tracks.OpenProperties"), ("added", "Library.ShowRecentlyAdded"), ("played", "Library.ShowRecentlyPlayed")
     ("audio-cd", "File.OpenAudioCd"), ("love", "Tracks.Loved.Toggle"), ("read-again", "Tracks.ReloadTags"), ("search", "View.FocusSearchBar")
-    ("search", "Library.SearchLibrary"), ("search", "Library.QuickSearch"), ("forward", "Seek.Forward.Small"), ("back", "Seek.Backward.Small")
+    ("search-library", "Library.SearchLibrary"), ("quick-search", "Library.QuickSearch"), ("forward", "Seek.Forward.Small"), ("back", "Seek.Backward.Small")
     ("far-forward", "Seek.Forward.Large"), ("far-back", "Seek.Backward.Large")
 ]
 
@@ -247,7 +250,7 @@ priv const ALIASES: [(str, str); 66] = [
     ("repeatplaylist", "repeat-list"), ("defaultorder", "in-order"), ("stopaftercurrent", "stop-after"), ("stopaftercurrentreset", "stop-once"), ("mute", "mute")
     ("volup", "louder"), ("volumeup", "louder"), ("voldown", "quieter"), ("volumedown", "quieter"), ("seekforward", "forward")
     ("seekback", "back"), ("seekbackward", "back"), ("seekforwardlarge", "far-forward"), ("seekbacklarge", "far-back"), ("seekbackwardlarge", "far-back")
-    ("settings", "settings"), ("preferences", "settings"), ("search", "search"), ("quicksearch", "search"), ("searchlibrary", "search")
+    ("settings", "settings"), ("preferences", "settings"), ("search", "search"), ("quicksearch", "quick-search"), ("searchlibrary", "search-library")
     ("refresh", "look-again"), ("refreshlibrary", "look-again"), ("rescan", "read-all"), ("rescanlibrary", "read-all"), ("addfiles", "open-files")
     ("addfolders", "open-folder"), ("addstream", "address"), ("newplaylist", "new-playlist"), ("newautoplaylist", "new-auto"), ("loadplaylist", "open-files")
     ("saveplaylist", "save-list"), ("saveallplaylists", "save-lists"), ("clearplaylist", "clear-list"), ("quit", "quit"), ("exit", "quit")
@@ -368,18 +371,18 @@ fn KeysPage.for_desktop(k: KeysPage) -> Vec<fydesktop.Anywhere> {
 pub fn Player.do_named(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, mut work: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name && p.keys.anywhere.contains(name) {
         // What it shows would be lost on a window that isn't there.
-        if name == "search" || name == "settings" || name == "library" || name == "queue" || name == "radio" || name == "lyrics" || name == "statistics" { p.hidden = false }
+        if name == "search" || name == "search-list" || name == "search-library" || name == "quick-search" || name == "settings" || name == "library" || name == "queue" || name == "radio" || name == "lyrics" || name == "statistics" { p.hidden = false }
         p.update_keys(.Run(i), mut out, mut work)
     } }
 }
 
 /// Whether the keys for a list make sense now.
 pub fn Player.on_list(p: Player) -> bool {
-    p.editor is .None && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.skin_page.open && !p.paint.open && !p.visual.page_open && !p.visual.gram_open && !p.visual.meters_open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && p.free.floating.is_empty() && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
+    p.editor is .None && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.skin_page.open && !p.paint.open && !p.visual.page_open && !p.visual.gram_open && !p.visual.meters_open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-priv const ACTION_GROUPS: [(str, str); 152] = [
+priv const ACTION_GROUPS: [(str, str); 155] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -398,7 +401,10 @@ priv const ACTION_GROUPS: [(str, str); 152] = [
     ("shuffle", "Playback/Order")
     ("section", "Playback/A–B repeat")
     ("stop-after", "Playback")
-    ("search", "Edit")
+    ("search", "View")
+    ("search-list", "Edit")
+    ("search-library", "Library")
+    ("quick-search", "Library")
     ("library", "View")
     ("queue", "View")
     ("radio", "View")
@@ -593,6 +599,9 @@ priv fn message_of(name: str) -> Option<Msg> {
         "copy-folders" => .Arrange(.CopyFolders)
         "read-again" => .Arrange(.ReadAgain)
         "added" => .Arrange(.AddedLately)
+        "search-list" => .Bars(.Open(.Playlist))
+        "search-library" => .Bars(.Open(.Library))
+        "quick-search" => .Bars(.Open(.Quick))
         "played" => .Arrange(.PlayedLately)
         "look-again" => .Folders(.LookAgain)
         "stop-looking" => .Folders(.StopLooking)

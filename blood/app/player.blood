@@ -149,6 +149,7 @@ pub enum Msg {
     Arrange(ListEdit)
     Send(SendMsg)
     Menu(MenuMsg)
+    Bars(BarMsg)
     Drag(DragMsg)
     Ask(AskMsg)
     /// Shows what a search finds in the library.
@@ -479,6 +480,11 @@ pub struct Player {
     priv ran_out: bool = false
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    pub bars: Bars = Bars {}
+    /// Where the keyboard goes next.
+    pub focus_list: bool = false
+    pub focus_found: bool = false
+    pub focus_below: bool = false
     pub typed_days: str = ""
     pub tip: Tip = Tip {}
     /// The entries of menus that aren't wanted.
@@ -686,6 +692,7 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
 pub fn Player.pace(p: Player) -> i64 {
     if p.visual_moves() && !p.hidden { return VISUAL_PACE }
+    if p.bars_wait() { return 30 }
     let usual = p.usual_pace()
     if p.disc_moves() { std.num.min(usual, DISC_PACE) } else { usual }
 }
@@ -1805,6 +1812,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     match msg {
         .Tick => {
             p.show_example()
+            p.tick_bars(mut out)
             if !p.filters.state.is_empty() && p.has_lists && !p.lists[0].entries.is_empty() {
                 p.use_filters_state()
                 refresh(mut p)
@@ -2075,6 +2083,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Zoom(by) => p.zoom_by(by)
         .Send(m) => p.update_send(m, mut out, mut jobs)
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
+        .Bars(m) => p.update_bars(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
         .LookFor(search) => p.look_for(search)

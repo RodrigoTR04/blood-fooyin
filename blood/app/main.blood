@@ -870,6 +870,23 @@ priv fn show(
                 for key in p.search_path() { id = id.child(key) }
                 cmds.focus(id)
             }
+            if p.focus_list {
+                p.focus_list = false
+                cmds.focus(ui.Id.root().child("window"))
+            }
+            if p.focus_found {
+                p.focus_found = false
+                let body = ui.Id.root().child("window").child("dialog").child("panel").child("body")
+                cmds.focus((if p.bars.open is .Quick { body.child("bar") } else { body.child("typed") }).child("edit").child("typed").child("text"))
+            }
+            if p.focus_below {
+                p.focus_below = false
+                let path = p.search_path()
+                if p.shown_part("Playlist") is .Some(x) { path = p.path_to(x.0) }
+                let id = ui.Id.root().child("window")
+                for key in path { id = id.child(key) }
+                cmds.focus(id.child("part").child("below").child("typed").child("text"))
+            }
             if p.focus_ask {
                 p.focus_ask = false
                 cmds.focus(ui.Id.root().child("window").child("ask").child("place").child("panel").child("text"))
