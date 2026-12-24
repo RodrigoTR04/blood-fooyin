@@ -246,8 +246,20 @@
         <translation>Зображення художника</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Відтворюємо</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Колонки</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Ліворуч</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Праворуч</translation>
     </message>
 </context>
 <context>
@@ -452,14 +464,6 @@
     <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Ліворуч</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Праворуч</translation>
     </message>
 </context>
 <context>

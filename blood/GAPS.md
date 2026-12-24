@@ -41,17 +41,17 @@ lists that were used for that.
 - Build: The two drag protocols, of X11 and Wayland, next to blood/desktop/pointer.c. Then the rest as rows do it.
 - Depends on: Nothing.
 
-### 20. Playlist view: headers, columns and presets
-- C++: Named presets with header, sub-header and row scripts, "Albums grouped by disc", sticky headers, header artwork and reflections, per-column alignment, a Playing column, custom column registry, header menu, per-playlist scroll and selection, sort presets; click actions choosable (src/gui/playlist/playlistwidget.cpp:1113, presetregistry.cpp).
-- Port: Three header styles and script fields, column-set presets, sort by a script or a column (blood/app/heads.blood:294-318, blood/app/columns.blood:36-42). Double-click always plays.
-- Build: Preset objects covering headers and rows; the Playing column; alignment; sticky headers; remembered position per list; named sort presets.
+### 20. Presets for the whole playlist view
+- C++: Named presets with header, sub-header and row scripts together, "Albums grouped by disc", headers that stay at the top, header artwork and reflections (src/gui/playlist/playlistwidget.cpp:1113, presetregistry.cpp).
+- Port: Three header styles with script fields, and presets for headers, columns and orders, each apart (blood/app/heads.blood:294-318, blood/app/columns.blood, blood/app/spots.blood).
+- Build: One preset for headers and rows; headers that stay.
 - Depends on: Nothing.
 
-### 21. Playlist tabs, manager and organiser
-- C++: Tabs with script titles, position, close and clear buttons, middle and double click actions, drag order; a manager with sizes and durations; an organiser tree with groups that can be renamed, removed, sorted, played, with its own scripts and colours (src/gui/playlist/playlisttabs.cpp, organiser/).
-- Port: Tabs that switch, a playlists page with find, order, groups by name and restore (blood/app/switcher.blood:192-242).
-- Build: Group operations (rename, remove, empty group, fold state), tab options, durations.
-- Depends on: Context menus.
+### 21. Playlist tabs and organiser: looks
+- C++: Tabs with script titles, their position, close and clear buttons, double click actions and drag order; an organiser with its own scripts and colours, sorting of everything and empty groups (src/gui/playlist/playlisttabs.cpp, organiser/).
+- Port: Tabs with menus and closing by the middle button; a playlists page with find, order, lengths and groups that can be renamed, ordered, taken apart and deleted (blood/app/switcher.blood). What's folded is forgotten at the end.
+- Build: Tab options, dragging tabs, remembering what's folded.
+- Depends on: Nothing.
 
 ### 22. Saving playlists as files
 - C++: Files of removed playlists are deleted or kept, the last state of a deleted one is saved, a format for all of them, saving on exit (src/gui/settings/playlist/playlistsavingpage.cpp, saveplaylistsdialog.cpp).

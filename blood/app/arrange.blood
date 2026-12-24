@@ -11,6 +11,8 @@ pub enum ListEdit {
     /// The script for ordering it, as it's typed and to use it.
     Script(str)
     Sort
+    /// Orders it by one of `READY_ORDERS`.
+    By(u64)
     Clear
     /// Leaves only what's selected, or nothing twice.
     Crop
@@ -171,6 +173,12 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
             jobs.push(.DropUnavailable { keys, list: 0, everywhere: true })
             return
         }
+        .By(n) => {
+            if n >= READY_ORDERS.len() { return }
+            p.arrange.script = READY_ORDERS[n].1.clone()
+            p.update_arrange(.Sort, mut out, mut jobs)
+            return
+        }
         .AddedLately => { p.look_for(ADDED_LATELY); return }
         .PlayedLately => { p.look_for(PLAYED_LATELY); return }
         _ => {}
@@ -327,6 +335,7 @@ pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         v.space()
         button(mut v, p.look, "close", p.look.say("Close"), small, .Arrange(.Close))
     }
+    draw_presets(p, mut v, .Sort, width, field)
     v.scroll("arrange", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
         for i in 0..rows.len() {
             v.row("row-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>

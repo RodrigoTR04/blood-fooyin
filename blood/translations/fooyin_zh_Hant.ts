@@ -160,10 +160,6 @@
         <translation>新建自動播放清單…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>反轉</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>篩選器</translation>
     </message>
@@ -318,12 +314,28 @@
         <translation>藝人圖片</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>進行播放</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>欄位</translation>
     </message>
     <message>
         <source>Script</source>
         <translation>腳本</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>靠左</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation>中間</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>靠右</translation>
     </message>
     <message>
         <source>Up</source>
@@ -673,14 +685,6 @@
     <message>
         <source>Tab</source>
         <translation>分頁</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>靠左</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>靠右</translation>
     </message>
 </context>
 <context>

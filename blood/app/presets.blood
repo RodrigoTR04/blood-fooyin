@@ -3,10 +3,10 @@ namespace fooyin
 
 /// The pages that have them.
 @derive(Copy, Eq)
-pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads }
+pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads, Sort }
 
 pub struct Preset {
-    /// `equaliser`, `sound`, `convert`, `organise`, `auto`, `tree`, `columns`, `heads` or `search`.
+    /// `equaliser`, `sound`, `convert`, `organise`, `auto`, `tree`, `columns`, `heads`, `sort` or `search`.
     pub kind: str
     pub name: str
     /// The settings as they're remembered.
@@ -30,6 +30,7 @@ priv fn kind_name(k: PresetKind) -> str {
         .Tree => "tree"
         .Columns => "columns"
         .Heads => "heads"
+        .Sort => "sort"
     }
 }
 
@@ -41,7 +42,7 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != SEARCH_KIND) || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != SEARCH_KIND) || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
@@ -65,6 +66,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                 .Tree => p.browse.typed.clone()
                 .Columns => columns_text(p.columns_page.drafts)
                 .Heads => if p.list_style is .Some(s) { s.text() } else { "" }
+                .Sort => p.arrange.script.clone()
             }
             let new = Preset { kind: kind_name(kind), name, text }
             p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
@@ -98,6 +100,10 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                     p.prepare_style()
                     p.show_albums = true
                     refresh(mut p)
+                }
+                "sort" => {
+                    p.arrange.script = one.text.clone()
+                    p.update_arrange(.Sort, mut out, mut jobs)
                 }
                 "tree" => {
                     p.browse.typed = one.text.clone()

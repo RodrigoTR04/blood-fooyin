@@ -202,8 +202,20 @@
         <translation>Artiestfoto</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Afspeelstatus</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Kolommen</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Links</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Rechts</translation>
     </message>
 </context>
 <context>
@@ -288,14 +300,6 @@
     <message>
         <source>Move down</source>
         <translation type="unfinished">Omlaag verplaatsen</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Links</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Rechts</translation>
     </message>
 </context>
 <context>

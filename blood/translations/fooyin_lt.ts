@@ -171,6 +171,14 @@
         <source>Columns</source>
         <translation type="unfinished">Stulpeliai</translation>
     </message>
+    <message>
+        <source>Left</source>
+        <translation>Kairė</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Dešinė</translation>
+    </message>
 </context>
 <context>
     <name>convert</name>
@@ -262,14 +270,6 @@
     <message>
         <source>Move down</source>
         <translation type="unfinished">Pajudinti į apačią</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Kairė</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Dešinė</translation>
     </message>
 </context>
 <context>

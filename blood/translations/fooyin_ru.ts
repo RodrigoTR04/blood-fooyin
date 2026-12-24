@@ -164,10 +164,6 @@
         <translation>Новый автоплейлист…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Обратить</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>Фильтры</translation>
     </message>
@@ -322,12 +318,28 @@
         <translation>Изображение исполнителя</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Играет</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>Столбцы</translation>
     </message>
     <message>
         <source>Script</source>
         <translation>Скрипт</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Слева</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Справа</translation>
     </message>
     <message>
         <source>Up</source>
@@ -681,14 +693,6 @@
     <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Слева</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Справа</translation>
     </message>
 </context>
 <context>

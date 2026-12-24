@@ -29,6 +29,8 @@ pub enum MenuAbout {
     /// One of the queue where that's a part of the window.
     Queued { item: u64 }
     Picture
+    /// A group of playlists, by its place among them.
+    Group { at: u64 }
     /// A menu of the bar over the window.
     Bar { menu: u64 }
 }
@@ -166,6 +168,18 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
     own
 }
 
+/// The ways to order a list.
+fn order_items(p: Player, moves: bool) -> MenuItem {
+    let all: Vec<MenuItem> = []
+    if moves { for m in [act_as(p, "up", "Up"), act_as(p, "down", "Down"), line()] { all.push(m.clone()) } }
+    for m in [act_as(p, "mix", "Mix"), act_as(p, "reverse", "Reverse"), line()] { all.push(m.clone()) }
+    for i in 0..READY_ORDERS.len() { all.push(entry(p.look.say(READY_ORDERS[i].0), .Arrange(.By(i)))) }
+    for i in 0..p.presets.len() { if p.presets[i].kind == "sort" { all.push(entry(p.presets[i].name, .Presets(.Use(i)))) } }
+    all.push(line())
+    all.push(entry(p.look.say("By a script…"), .Arrange(.Open)))
+    group(p.look.say("Order"), all)
+}
+
 /// The menu for a row of the list that's shown.
 priv fn row_items(p: Player) -> Vec<MenuItem> {
     let out: Vec<MenuItem> = [entry(p.look.say("Play"), .PlaySelected)]
@@ -195,7 +209,7 @@ priv fn row_items(p: Player) -> Vec<MenuItem> {
         paste.off = p.arrange.copied.is_empty()
         out.push(paste)
         out.push(line())
-        out.push(group(p.look.say("Order"), [act_as(p, "mix", "Mix"), act_as(p, "reverse", "Reverse"), act_as(p, "up", "Up"), act_as(p, "down", "Down"), line(), entry(p.look.say("By a script…"), .Arrange(.Open))]))
+        out.push(order_items(p, true))
     }
     out.push(line())
     for m in track_items(p) { out.push(m.clone()) }
@@ -250,6 +264,16 @@ priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
     out.push(line())
     out.push(act(p, "playlists"))
     out
+}
+
+priv fn group_items(p: Player, at: u64) -> Vec<MenuItem> {
+    let all = p.lists_by_group()
+    if at >= all.len() { return [] }
+    let name = all[at].0.clone()
+    [
+        entry(p.look.say("Rename…"), .Switcher(.AskGroup { name: name.clone(), deletes: false })), entry(p.look.say("Order its playlists by name"), .Switcher(.SortGroup(name.clone()))), line()
+        entry(p.look.say("Take the group apart"), .Switcher(.Ungroup(name.clone()))), entry(p.look.say("Delete it with its playlists"), .Switcher(.AskGroup { name, deletes: true }))
+    ]
 }
 
 priv fn heading_items(p: Player, column: u64) -> Vec<MenuItem> {
@@ -322,6 +346,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Queued { item } => queued_items(p, item)
                 .Picture => picture_items(p)
                 .Bar { menu } => bar_items(p, menu)
+                .Group { at } => group_items(p, at)
             }
             p.menu = .Some(if about is .Bar { menu } { Menu { x: bar_place(menu).0, y: bar_place(menu).1, items: tidy_items(items), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items) } })
         }

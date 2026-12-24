@@ -58,6 +58,17 @@
     </message>
 </context>
 <context>
+    <name>columns</name>
+    <message>
+        <source>Left</source>
+        <translation type="unfinished">Links</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Reg</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -69,14 +80,6 @@
     <message>
         <source>Settings</source>
         <translation>Instellings</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation type="unfinished">Links</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation type="unfinished">Reg</translation>
     </message>
 </context>
 <context>

@@ -112,10 +112,6 @@
         <translation>Converti…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Inverti</translation>
-    </message>
-    <message>
         <source>Artwork</source>
         <translation>Copertina</translation>
     </message>
@@ -212,12 +208,24 @@
         <translation>Copertina Posteriore</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Riproduzione</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>Colonne</translation>
     </message>
     <message>
         <source>Script</source>
         <translation>Script</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Sinistra</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Destra</translation>
     </message>
     <message>
         <source>Up</source>
@@ -406,14 +414,6 @@
     <message>
         <source>Tab</source>
         <translation>Scheda</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Sinistra</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Destra</translation>
     </message>
 </context>
 <context>

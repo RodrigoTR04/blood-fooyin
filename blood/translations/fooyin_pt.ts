@@ -234,8 +234,20 @@
         <translation>Foto do artista</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>A reproduzir</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Colunas</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Esquerda</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Direita</translation>
     </message>
 </context>
 <context>
@@ -459,14 +471,6 @@
     <message>
         <source>Tab</source>
         <translation>Guia</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Esquerda</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Direita</translation>
     </message>
 </context>
 <context>

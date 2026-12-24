@@ -29,10 +29,10 @@ priv fn draw_lines(mut v: ui.View<Msg>, key: str, value: str, width: f32, high: 
 
 /// What a column has that can be pressed.
 @derive(Copy, Eq)
-pub enum CellEditor { Text, Stars, Heart }
+pub enum CellEditor { Text, Stars, Heart, Playing }
 
 pub fn Column.editor(c: Column) -> CellEditor {
-    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%rating_editor%" => .Stars, "%love_editor%" => .Heart, _ => .Text }
+    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%rating_editor%" => .Stars, "%love_editor%" => .Heart, "%playingicon%" => .Playing, _ => .Text }
 }
 
 priv const STAR_WIDTH: f32 = 15.0
@@ -40,6 +40,12 @@ priv const STAR_WIDTH: f32 = 15.0
 /// The rating or heart of a row, which changes when it's pressed.
 priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fycore.Track, editor: CellEditor, width: f32, lit: ui.StyleId, dim: ui.StyleId) {
     v.row("column-$n", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: ROW_HEIGHT }, align: .Center }) { mut v =>
+        if editor == .Playing {
+            let place = place_at(p, at)
+            let now = if p.playing is .Some(play) { place == .Some(play.place) } else { false }
+            v.text_box("mark", if now && p.state == fyaudio.PAUSED { "⏸" } else if now { "▶" } else if !(place is .None) && place == p.stop_at { "■" } else { "" }, .Fill, .Fixed { pt: 20.0 }, lit)
+            return
+        }
         if editor == .Heart {
             v.row("heart", ui.Box { w: .Fixed { pt: STAR_WIDTH + 4.0 }, h: .Fill, align: .Center }) { mut v =>
                 v.on_click(.LoveRow(at))
@@ -113,6 +119,11 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: f.bold() })
     // One that can't be played.
     let gone = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), clip_children: true })
+    // The same four for text that isn't on the left: gone, usual, heard and chosen, and heard.
+    let sided: Vec<ui.StyleId> = []
+    for look in [(theme.muted, false), (p.look.colours.text, false), (theme.text, true), (theme.accent, true)] { for align in [ui.TextAlign.Center, ui.TextAlign.Right] {
+        sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { f.bold() } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } }))
+    } }
     let rows_end: f32 = 0.0
     for i in at.first..at.end { rows_end += p.row_height(i) }
     let dragging = p.drag.on
@@ -155,7 +166,9 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                         draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 }, f)
                         continue
                     }
-                    cell(mut v, "column-$n", value, widths[n], ROW_HEIGHT * z, main)
+                    let kind: u64 = if p.broken.contains(t.key()) { 0 } else if !is_playing { 1 } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { 2 } else { 3 }
+                    let style = match columns[n].side { .Left => main, .Middle => sided[kind * 2], .Right => sided[kind * 2 + 1] }
+                    cell(mut v, "column-$n", value, widths[n], ROW_HEIGHT * z, style)
                 }
             }
             if mark == .Some(true) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
@@ -164,9 +177,10 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Row { at: i }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                     .Down { button, clicks } if button is .Left => {
                         let toggle = e.mods.cmd || e.mods.ctrl
-                        if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PlayAt(i)) }
+                        if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PressRow { at: i, twice: true }) }
                         ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y })
                     }
+                    .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.PressRow { at: i, twice: false })
                     .Move => {
                         let x = e.rect.x + e.x
                         let y = e.rect.y + e.y
@@ -204,12 +218,14 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
     let widths = column_widths(p, width)
     let theme = p.look.colours.clone()
     let head = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
+    let head_middle = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), text_align: .Some(.Center), pad: ui.Insets.zero() })
+    let head_right = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), text_align: .Some(.Right), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } })
     v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT * z }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
         let columns = p.shown_columns()
         if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
         for n in 0..columns.len() {
             let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
-            cell(mut v, "head-$n", "${p.look.say(columns[n].name)}$mark", widths[n], ROW_HEIGHT * z, head)
+            cell(mut v, "head-$n", "${p.look.say(columns[n].name)}$mark", widths[n], ROW_HEIGHT * z, match columns[n].side { .Left => head, .Middle => head_middle, .Right => head_right })
             v.on_click(.SortBy(n))
             opens_menu(mut v, .Heading { column: n })
         }

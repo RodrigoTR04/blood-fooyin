@@ -174,6 +174,10 @@
         <translation>Nómine de file</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Reproductente</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Columnes</translation>
     </message>

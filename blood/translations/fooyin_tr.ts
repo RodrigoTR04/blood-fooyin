@@ -163,6 +163,14 @@
         <source>Columns</source>
         <translation type="unfinished">Sütunlar</translation>
     </message>
+    <message>
+        <source>Left</source>
+        <translation>Sol</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Sağ</translation>
+    </message>
 </context>
 <context>
     <name>convert</name>
@@ -247,14 +255,6 @@
     <message>
         <source>Tab</source>
         <translation>Sekme</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Sol</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Sağ</translation>
     </message>
 </context>
 <context>

@@ -160,10 +160,6 @@
         <translation>Ny autospellista…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Omvänd</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>Filter</translation>
     </message>
@@ -314,12 +310,28 @@
         <translation>Artistbild</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Spelas</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>Kolumner</translation>
     </message>
     <message>
         <source>Script</source>
         <translation>Skript</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Vänster</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation>Mitten</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Höger</translation>
     </message>
     <message>
         <source>Up</source>
@@ -669,14 +681,6 @@
     <message>
         <source>Tab</source>
         <translation>Flik</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Vänster</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Höger</translation>
     </message>
 </context>
 <context>

@@ -164,10 +164,6 @@
         <translation>新規自動プレイリスト…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>逆順</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>フィルター</translation>
     </message>
@@ -322,12 +318,28 @@
         <translation>アーティスト画像</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>再生中</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>列</translation>
     </message>
     <message>
         <source>Script</source>
         <translation>スクリプト</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>左寄せ</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation>中央</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>右寄せ</translation>
     </message>
     <message>
         <source>Up</source>
@@ -681,14 +693,6 @@
     <message>
         <source>Tab</source>
         <translation>タブ</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>左寄せ</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>右寄せ</translation>
     </message>
 </context>
 <context>

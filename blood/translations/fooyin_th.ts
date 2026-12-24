@@ -56,9 +56,6 @@
         <source>Back cover</source>
         <translation type="unfinished">ปกหลัง</translation>
     </message>
-</context>
-<context>
-    <name>keys</name>
     <message>
         <source>Left</source>
         <translation>ซ้าย</translation>

@@ -164,10 +164,6 @@
         <translation>Nový dynamický seznam skladeb…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Obrátit</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation>Filtry</translation>
     </message>
@@ -322,12 +318,28 @@
         <translation>Obrázek umělce</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Přehráváno</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>Sloupce</translation>
     </message>
     <message>
         <source>Script</source>
         <translation>Skript</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Vlevo</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation>Na střed</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Vpravo</translation>
     </message>
     <message>
         <source>Up</source>
@@ -681,14 +693,6 @@
     <message>
         <source>Tab</source>
         <translation>Karta</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Vlevo</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Vpravo</translation>
     </message>
 </context>
 <context>

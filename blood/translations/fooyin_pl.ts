@@ -144,10 +144,6 @@
         <translation>Nowa automatyczna lista odtwarzania…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Odwróć</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtry</translation>
     </message>
@@ -282,8 +278,24 @@
         <translation>Zdjęcie artysty</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Odtwarzany</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Kolumny</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Do lewej</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation type="unfinished">Środek</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Do prawej</translation>
     </message>
     <message>
         <source>Up</source>
@@ -617,14 +629,6 @@
     <message>
         <source>Tab</source>
         <translation>Karta</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Do lewej</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Do prawej</translation>
     </message>
 </context>
 <context>

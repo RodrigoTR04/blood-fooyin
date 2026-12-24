@@ -258,8 +258,20 @@
         <translation>Photo de l'Artiste</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Lecture</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Colonnes</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Gauche</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Droite</translation>
     </message>
 </context>
 <context>
@@ -522,14 +534,6 @@
     <message>
         <source>Tab</source>
         <translation>Onglet</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Gauche</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Droite</translation>
     </message>
 </context>
 <context>

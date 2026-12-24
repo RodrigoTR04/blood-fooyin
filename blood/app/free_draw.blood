@@ -35,13 +35,16 @@ priv fn draw_free_lists(p: Player, mut v: ui.View<Msg>, width: f32) {
     let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
     let name = std.num.max(width - 14.0 - 12.0 - 48.0, 30.0)
     v.scroll("lists", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
-        for group in p.lists_by_group() {
+        let groups = p.lists_by_group()
+        for g in 0..groups.len() {
+            let group = groups[g].clone()
             if p.is_shut(group.0, false) { continue }
             let shut = p.switcher.folded.contains(group.0)
             if !group.0.is_empty() {
                 let label = group.0.clone()
                 v.row("group-$label", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: row }) { mut v =>
                     v.on_click(.Switcher(.Fold(label.clone())))
+                    opens_menu(mut v, .Group { at: g })
                     let inside = group_level(label).to_f32() * 12.0
                     v.spacer("inside", .Fixed { pt: inside }, .Fixed { pt: 1.0 })
                     v.text_box("name", "${if shut { "+" } else { "−" }} ${group_name(label)}", .Fixed { pt: std.num.max(name - inside, 20.0) }, .Fixed { pt: 20.0 * z }, strong)

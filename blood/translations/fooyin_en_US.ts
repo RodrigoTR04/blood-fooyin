@@ -144,10 +144,6 @@
         <translation>New autoplaylist…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Reverse</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation type="unfinished">Filters</translation>
     </message>
@@ -286,8 +282,24 @@
         <translation>Artist Picture</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Playing</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation>Columns</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Left</translation>
+    </message>
+    <message>
+        <source>Middle</source>
+        <translation type="unfinished">Middle</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Right</translation>
     </message>
     <message>
         <source>Up</source>
@@ -621,14 +633,6 @@
     <message>
         <source>Tab</source>
         <translation>Tab</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Left</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Right</translation>
     </message>
 </context>
 <context>

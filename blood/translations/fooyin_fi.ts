@@ -124,6 +124,14 @@
         <source>Back cover</source>
         <translation>Takakansi</translation>
     </message>
+    <message>
+        <source>Left</source>
+        <translation>Vasemmalla</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Oikealla</translation>
+    </message>
 </context>
 <context>
     <name>convert</name>
@@ -199,14 +207,6 @@
     <message>
         <source>Settings</source>
         <translation>Asetukset</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Vasemmalla</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Oikealla</translation>
     </message>
 </context>
 <context>

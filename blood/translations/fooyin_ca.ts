@@ -246,8 +246,20 @@
         <translation>Imatge de l'artista</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation>Reproduint</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Columna</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Esquerra</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Dreta</translation>
     </message>
 </context>
 <context>
@@ -452,14 +464,6 @@
     <message>
         <source>Tab</source>
         <translation>Pestanya</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Esquerra</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Dreta</translation>
     </message>
 </context>
 <context>

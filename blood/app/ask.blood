@@ -16,6 +16,9 @@ pub enum AskFor {
     Trash
     /// Whether to save tags that were changed.
     Edits
+    /// Another name for a group of playlists, or whether to delete all of them.
+    NameGroup
+    DeleteGroup
 }
 
 pub enum AskMsg {
@@ -33,7 +36,7 @@ pub struct Ask {
 }
 
 /// Whether there's something to type.
-priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Trash && a != .Edits }
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Trash && a != .Edits && a != .DeleteGroup }
 
 pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
@@ -69,6 +72,17 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
             let text = fycore.text.trimmed(a.text)
             if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
             if a.what == .About { return }
+            if a.what == .NameGroup || a.what == .DeleteGroup {
+                let from = p.switcher.asked.clone()
+                if a.what == .DeleteGroup {
+                    p.delete_group(from, mut out, mut jobs)
+                    return
+                }
+                if text.is_empty() { return }
+                let around = if (try from.rfind("/")).ok() is .Some(slash) { from[..slash + 1].clone() } else { "" }
+                p.move_group(from, tidy_group("$around$text"))
+                return
+            }
             if a.what == .Edits {
                 p.go_on_after(true, mut out, mut jobs)
                 return
@@ -91,7 +105,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 return
             }
             match a.what {
-                .Address | .About | .Trash | .Edits => {}
+                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -128,11 +142,13 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
         .Export(_) => p.look.fill("Where to save %1, as .m3u8 or .pls", [name])
         .Delete(_) => p.look.fill("Delete %1?", [name])
         .Trash => if p.playing is .Some(play) { p.look.fill("Put %1 in the trash?", ["${fycore.archive.last_name(play.track.path)}"]) } else { "" }
+        .NameGroup => p.look.fill("A new name for %1", [group_name(p.switcher.asked)])
+        .DeleteGroup => p.look.fill("Delete %1 and all playlists in it?", [group_name(p.switcher.asked)])
         .Edits => p.look.say("Save the tags that you changed?")
         .Address => p.look.say("The address of a file, playlist or station")
         .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Trash => "Trash", .Edits => "Save" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -150,7 +166,7 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
                     v.space()
                     if a.what != .About { button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
                     if a.what == .Edits { button(mut v, p.look, "no", p.look.say("Don't save"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.No)) }
-                    button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) || a.what == .Trash { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
+                    button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) || a.what == .Trash || a.what == .DeleteGroup { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
                 }
             }
             v.on_input { move e => match e.kind { .Down { .. } => .Take, _ => .Pass } }

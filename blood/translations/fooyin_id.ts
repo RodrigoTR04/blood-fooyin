@@ -113,6 +113,14 @@
         <source>Back cover</source>
         <translation type="unfinished">Sampul Belakang</translation>
     </message>
+    <message>
+        <source>Left</source>
+        <translation>Kiri</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Kanan</translation>
+    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -181,17 +189,6 @@
     <message>
         <source>Genres</source>
         <translation>Genre</translation>
-    </message>
-</context>
-<context>
-    <name>keys</name>
-    <message>
-        <source>Left</source>
-        <translation>Kiri</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Kanan</translation>
     </message>
 </context>
 <context>

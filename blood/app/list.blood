@@ -11,6 +11,21 @@ pub struct Column {
     pub name: str
     pub width: f32
     pub script: fycore.script.Script
+    pub side: Side = .Left
+}
+
+/// Where a column's text is. It's said by a letter after its width.
+@derive(Copy, Eq)
+pub enum Side { Left, Middle, Right }
+
+pub fn Side.letter(s: Side) -> str { match s { .Left => "", .Middle => "c", .Right => "r" } }
+
+/// How wide a column is and where its text is, such as `4r`.
+pub fn read_width(text: str) -> Option<(u64, Side)> {
+    let side: Side = if text.ends_with("r") { .Right } else if text.ends_with("c") { .Middle } else { .Left }
+    let digits = if side == .Left { text.clone() } else { text[..text.len() - 1].clone() }
+    let .Some(n) = fycore.number.to_int(digits) else { return .None }
+    if n > 0 && n <= 100 { .Some((n.to_u64(), side)) } else { .None }
 }
 
 /// The library's tracks after adding `tracks`, which replace any with the same key.
@@ -60,18 +75,18 @@ pub fn parse_columns(text: str) -> Result<Vec<Column>, str> needs { std.sys.Cloc
         let .Some(equals) = (try part.find("=")).ok() else { return .Err("“${fycore.text.trimmed(part)}” needs a name, `=` and a script") }
         let name = fycore.text.trimmed(part[0..equals])
         let width: f32 = 4.0
+        let side: Side = .Left
         if (try name.rfind(" ")).ok() is .Some(space) {
-            if fycore.number.to_int(name[space + 1..]) is .Some(n) {
-                if n > 0 && n <= 100 {
-                    width = n.to_f32()
-                    name = fycore.text.trimmed(name[0..space])
-                }
+            if read_width(name[space + 1..].clone()) is .Some(n) {
+                width = n.0.to_f32()
+                side = n.1
+                name = fycore.text.trimmed(name[0..space])
             }
         }
         let script = fycore.script.parse(fycore.text.trimmed(part[equals + 1..]), .IgnoreLayout)
         if !script.errors.is_empty() { return .Err("$name: ${script.errors[0].message}") }
         if script.exprs.is_empty() { return .Err("$name needs a script") }
-        out.push(Column { name, width, script })
+        out.push(Column { name, width, script, side })
     }
     if out.is_empty() { .Err("There has to be at least one column") } else { .Ok(out) }
 }

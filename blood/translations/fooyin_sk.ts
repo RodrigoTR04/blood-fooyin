@@ -126,8 +126,20 @@
         <translation type="unfinished">Zadný obal</translation>
     </message>
     <message>
+        <source>Playing</source>
+        <translation type="unfinished">Prehrávanie</translation>
+    </message>
+    <message>
         <source>Columns</source>
         <translation type="unfinished">Stĺpce</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Vľavo</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Vpravo</translation>
     </message>
 </context>
 <context>
@@ -183,14 +195,6 @@
     <message>
         <source>Move down</source>
         <translation type="unfinished">Posunúť dole</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Vľavo</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Vpravo</translation>
     </message>
 </context>
 <context>

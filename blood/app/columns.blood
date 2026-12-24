@@ -7,6 +7,8 @@ pub enum ColumnsMsg {
     Name { at: u64, text: str }
     Script { at: u64, text: str }
     Width { at: u64, width: u64 }
+    /// Has its text more to the right, and then left again.
+    Side(u64)
     Move { at: u64, up: bool }
     Remove(u64)
     /// Shows one of `READY_COLUMNS` in the list or takes it out, and takes out the one at a place.
@@ -25,6 +27,7 @@ pub struct ColumnDraft {
     pub name: str = ""
     pub script: str = ""
     pub width: u64 = 4
+    pub side: Side = .Left
 }
 
 pub struct ColumnsPage {
@@ -35,7 +38,7 @@ pub struct ColumnsPage {
 }
 
 /// Columns that can be added as they are, mostly the C++ version's.
-pub const READY_COLUMNS: [(str, str, u64); 33] = [
+pub const READY_COLUMNS: [(str, str, u64); 34] = [
     ("Track", "[%disc%.]$$num(%track%,2)", 2), ("Title", "%title%", 8), ("Artist", "%artist%", 6), ("Artist and album", "$$join( - ,%albumartist%,%album%)", 8)
     ("Album artist", "%albumartist%", 6), ("Album", "%album%", 6), ("Length", "%duration%", 2), ("Date", "%date%", 3), ("Year", "%year%", 2), ("Genre", "%genre%", 4)
     ("Composer", "%composer%", 5), ("Codec", "%codec%", 3), ("File type", "%extension%", 2), ("Bitrate", "%bitrate% kbps", 3), ("Sample rate", "%samplerate% Hz", 3)
@@ -43,6 +46,7 @@ pub const READY_COLUMNS: [(str, str, u64); 33] = [
     ("Plays", "$$ifgreater(%playcount%,0,%playcount%)", 2), ("Rating", "%rating_editor%", 4), ("Loved", "%love_editor%", 1), ("First played", "%firstplayed%", 5)
     ("Last played", "%lastplayed%", 5), ("File name", "%filename%", 7), ("Profile", "%codec_profile%", 2), ("Made with", "%tool%", 3), ("Kind of tags", "%tagtype%", 3)
     ("Cover", "%frontcover%", 1), ("Back cover", "%backcover%", 1), ("Artist picture", "%artistpicture%", 1)
+    ("Playing", "%playingicon%", 1)
     ("Title above artist", "%title%$$crlf()%artist%", 8)
 ]
 
@@ -55,17 +59,19 @@ pub fn column_drafts(text: str) -> Vec<ColumnDraft> {
         let .Some(equals) = (try part.find("=")).ok() else { continue }
         let name = fycore.text.trimmed(part[0..equals])
         let width: u64 = 4
-        if (try name.rfind(" ")).ok() is .Some(space) { if fycore.number.to_int(name[space + 1..]) is .Some(n) { if n > 0 && n <= 100 {
-            width = n.to_u64()
+        let side: Side = .Left
+        if (try name.rfind(" ")).ok() is .Some(space) { if read_width(name[space + 1..].clone()) is .Some(n) {
+            width = n.0
+            side = n.1
             name = fycore.text.trimmed(name[0..space])
-        } } }
-        out.push(ColumnDraft { name, script: fycore.text.trimmed(part[equals + 1..]), width })
+        } }
+        out.push(ColumnDraft { name, script: fycore.text.trimmed(part[equals + 1..]), width, side })
     }
     out
 }
 
 /// The same as a text again. The width is always there, since a name can end in a number.
-pub fn columns_text(drafts: Vec<ColumnDraft>) -> str { std.text.join(["${d.name} ${d.width} = ${d.script}" for d in drafts], " | ") }
+pub fn columns_text(drafts: Vec<ColumnDraft>) -> str { std.text.join(["${d.name} ${d.width}${d.side.letter()} = ${d.script}" for d in drafts], " | ") }
 
 pub fn Player.open_columns(mut p: Player) {
     close_pages(mut p)
@@ -80,6 +86,7 @@ pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylib
         .Name { at, text } => { if at < count { p.columns_page.drafts[at].name = text.replace("=", "").replace("|", "") } }
         .Script { at, text } => { if at < count { p.columns_page.drafts[at].script = text.clone() } }
         .Width { at, width } => { if at < count { p.columns_page.drafts[at].width = std.num.clamp(width, 1, 100) } }
+        .Side(at) => { if at < count { p.columns_page.drafts[at].side = match p.columns_page.drafts[at].side { .Left => .Middle, .Middle => .Right, .Right => .Left } } }
         .Move { at, up } => {
             let to = if up { if at == 0 { return } else { at - 1 } } else { at + 1 }
             if at >= count || to >= count { return }
@@ -200,6 +207,7 @@ pub fn draw_columns(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                 button(mut v, p.look, "narrower", "−", small, .Columns(.Width { at: i, width: next_to(WIDTHS, d.width, false) }))
                 v.text_box("width", "${d.width}", .Fixed { pt: 26.0 }, .Hug, number)
                 button(mut v, p.look, "wider", "+", small, .Columns(.Width { at: i, width: next_to(WIDTHS, d.width, true) }))
+                button(mut v, p.look, "side", match d.side { .Left => p.look.say("Left"), .Middle => p.look.say("Middle"), .Right => p.look.say("Right") }, small, .Columns(.Side(i)))
                 button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: i == 0 }, .Columns(.Move { at: i, up: true }))
                 button(mut v, p.look, "down", p.look.say("Down"), ui.kit.ButtonStyle { size: .Sm, disabled: i + 1 == q.drafts.len() }, .Columns(.Move { at: i, up: false }))
                 button(mut v, p.look, "remove", p.look.say("Remove"), ui.kit.ButtonStyle { size: .Sm, disabled: q.drafts.len() == 1 }, .Columns(.Remove(i)))

@@ -147,6 +147,14 @@
         <source>Back cover</source>
         <translation type="unfinished">Baksideomslag</translation>
     </message>
+    <message>
+        <source>Left</source>
+        <translation>Venstre</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Høyre</translation>
+    </message>
 </context>
 <context>
     <name>convert</name>
@@ -196,14 +204,6 @@
     <message>
         <source>Quit</source>
         <translation type="unfinished">Avslutt</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Venstre</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Høyre</translation>
     </message>
 </context>
 <context>

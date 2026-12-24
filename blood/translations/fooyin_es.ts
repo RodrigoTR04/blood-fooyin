@@ -104,10 +104,6 @@
         <translation>Nueva lista de reproducción automática…</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Invertir</translation>
-    </message>
-    <message>
         <source>Filters</source>
         <translation type="unfinished">Filtros</translation>
     </message>
@@ -216,6 +212,14 @@
     <message>
         <source>Columns</source>
         <translation type="unfinished">Columnas</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Izquierda</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Derecha</translation>
     </message>
 </context>
 <context>
@@ -373,14 +377,6 @@
     <message>
         <source>Tab</source>
         <translation>Pestaña</translation>
-    </message>
-    <message>
-        <source>Left</source>
-        <translation>Izquierda</translation>
-    </message>
-    <message>
-        <source>Right</source>
-        <translation>Derecha</translation>
     </message>
 </context>
 <context>

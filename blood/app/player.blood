@@ -58,6 +58,8 @@ pub enum Msg {
     /// The same with where the pointer is, from where it can be dragged.
     Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32 }
     PlayAt(u64)
+    /// A row was pressed twice, or else with the middle button.
+    PressRow { at: u64, twice: bool }
     PlaySelected
     MoveCursor(i64)
     /// Selects every row that's shown.
@@ -432,6 +434,8 @@ pub struct Player {
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
     pub drag: Drag = Drag {}
+    /// Where each list was when another one was opened.
+    pub spots: Map<str, Spot> = Map.new()
     pub menu_bar: bool = false
     pub ask: Option<Ask> = .None
     /// What waits for the question about changed tags, and the fields that were copied in the editor.
@@ -698,6 +702,7 @@ priv fn refresh(mut p: Player) {
 }
 
 priv fn open_tab(mut p: Player, tab: Tab) {
+    p.leave_spot()
     p.tab = tab
     p.selected = Set.new()
     p.cursor = .None
@@ -705,6 +710,7 @@ priv fn open_tab(mut p: Player, tab: Tab) {
     p.sorted_by = .None
     refresh(mut p)
     let _ = p.view.scroll_to(0)
+    p.find_spot()
 }
 
 /// Works out how long the selected tracks are, if others are selected now.
@@ -1998,6 +2004,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if !toggle && !extend { wish(mut p, at, mut out) }
         }
         .SelectAlbum { at, toggle } => p.select_album(at, toggle)
+        .PressRow { at, twice } => p.press_row(at, twice, mut out, mut jobs)
         .PlayAt(at) => {
             select(mut p, at, false, false)
             if place_at(p, at) is .Some(place) { start(mut p, place, mut out) }
