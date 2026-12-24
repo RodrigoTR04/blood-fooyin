@@ -17,6 +17,15 @@ priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, style: ui.Sty
     v.text_box(key, text, .Fixed { pt: width }, .Fixed { pt: ROW_HEIGHT }, style)
 }
 
+/// A cell with several lines or marks. The first line stands out unless there are marks, which say so themselves.
+priv fn draw_lines(mut v: ui.View<Msg>, key: str, value: str, width: f32, high: f32, marked: bool, usual: ui.Color, quiet: ui.Color, face: u8) {
+    let lines: Vec<Vec<fycore.formatting.Piece>> = []
+    if marked { lines = marked_lines(value) } else { for x in value.split("\n") { lines.push([fycore.formatting.Piece { text: x.clone(), format: fycore.formatting.Format { size: POINTS } }]) } }
+    v.col(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high }, justify: .Center }) { mut v =>
+        for i in 0..std.num.min(lines.len(), MOST_LINES) { draw_marks(mut v, "line-$i", lines[i], width - 6.0, if high == ROW_HEIGHT { ROW_HEIGHT } else { LINE_HEIGHT }, .Left, if i > 0 && !marked { quiet } else { usual }, if i > 0 && !marked { 0u8 } else { face }) }
+    }
+}
+
 /// What a column has that can be pressed.
 @derive(Copy, Eq)
 pub enum CellEditor { Text, Stars, Heart }
@@ -93,6 +102,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let widths = column_widths(p, width)
     let columns = p.shown_columns()
     let marked = [c.has_marks() for c in columns]
+    let high = p.track_height()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let text = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
@@ -114,7 +124,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
             if p.has_head(i) { draw_album(p, mut v, i) }
-            v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, style: row_style }) { mut v =>
+            v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: high }, align: .Center, style: row_style }) { mut v =>
                 if p.tab is .Radio { draw_icon(p, mut v, t) }
                 for n in 0..columns.len() {
                     // Stars and hearts can be pressed.
@@ -130,9 +140,9 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
                     if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
-                    if marked[n] {
-                        let lines = marked_lines(value.replace("\n", " "))
-                        draw_marks(mut v, "column-$n", lines[0], widths[n], ROW_HEIGHT, .Left, if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 })
+                    if marked[n] || value.contains("\n") {
+                        let usual = if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }
+                        draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 })
                         continue
                     }
                     cell(mut v, "column-$n", value, widths[n], main)

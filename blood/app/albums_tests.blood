@@ -41,3 +41,18 @@ test "covers are asked for once and not kept for ever" {
     let _ = p.old_thumbs()
     assert p.thumbs.len() <= KEPT_THUMBS && p.thumbs.contains(first[0].key)
 }
+
+test "tracks can have several lines" {
+    let p = with_list(["one", "two", "three"])
+    p.resize_list(200.0)
+    let before = p.view.rows.height(1)
+    let _ = doing(mut p, .Columns(.Open))
+    let _ = doing(mut p, .Columns(.ForThis(true)))
+    let _ = doing(mut p, .Columns(.Script { at: 1, text: "%title%$$crlf()<b>%artist%</b>$$CRLF()x" }))
+    p.resize_list(200.0)
+    assert p.track_height() == 3.0 * LINE_HEIGHT + 8.0 && p.view.rows.height(1) > before * 2
+    // It's only for this playlist.
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    p.resize_list(200.0)
+    assert p.track_height() == ROW_HEIGHT && lines_of([]) == 1
+}

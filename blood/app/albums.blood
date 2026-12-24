@@ -45,13 +45,30 @@ priv fn find_albums(p: Player) -> Vec<AlbumRun> {
 
 pub fn Player.has_head(p: Player, at: u64) -> bool { at < p.albums.len() && p.albums[at].count > 0 }
 
+/// The most lines a track can have.
+priv const MOST_LINES: u64 = 6
+/// How high each line is when there are several.
+priv const LINE_HEIGHT: f32 = 19.0
+
+/// How many lines the columns need for a track, which goes by the line breaks in their scripts.
+pub fn lines_of(columns: Vec<Column>) -> u64 {
+    let most: u64 = 1
+    for c in columns { most = std.num.max(most, std.text.lower(c.script.input).split("$$crlf").len()) }
+    std.num.min(most, MOST_LINES)
+}
+
+/// How high a track is, without what's above it.
+pub fn Player.track_height(p: Player) -> f32 { track_height_of(lines_of(p.shown_columns())) }
+priv fn track_height_of(lines: u64) -> f32 { if lines == 1 { ROW_HEIGHT } else { lines.to_f32() * LINE_HEIGHT + 8.0 } }
+
 /// How high a row is.
-pub fn Player.row_height(p: Player, at: u64) -> f32 { if p.has_head(at) { ROW_HEIGHT + ALBUM_HEAD } else { ROW_HEIGHT } }
+pub fn Player.row_height(p: Player, at: u64) -> f32 { p.track_height() + if p.has_head(at) { ALBUM_HEAD } else { 0.0 } }
 
 /// The rows of the list, `height` points of which are shown.
 priv fn list_view(p: Player, height: f32) -> ui.VList {
-    if p.albums.is_empty() { return rows_view(p.shown.len(), height) }
-    ui.VList.from(p.shown.len(), 0, [ui.engine.height_units(p.row_height(i)) for i in 0..p.shown.len()], [false for _ in p.shown], height, (ROW_HEIGHT + ALBUM_HEAD) * 2.0)
+    let high = p.track_height()
+    if p.albums.is_empty() && high == ROW_HEIGHT { return rows_view(p.shown.len(), height) }
+    ui.VList.from(p.shown.len(), 0, [ui.engine.height_units(high + if p.has_head(i) { ALBUM_HEAD } else { 0.0 }) for i in 0..p.shown.len()], [false for _ in p.shown], height, (high + ALBUM_HEAD) * 2.0)
 }
 
 /// Which small cover a row's album has.
