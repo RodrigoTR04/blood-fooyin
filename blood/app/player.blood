@@ -112,6 +112,8 @@ pub enum Msg {
     Switcher(SwitcherMsg)
     Scripts(ScriptsMsg)
     Columns(ColumnsMsg)
+    /// Which tracks share their statistics.
+    Sharing(SharingMsg)
     /// Arranging the window.
     Free(FreeMsg)
     /// Something on the tab for radio.
@@ -333,6 +335,7 @@ pub struct Player {
     pub wave: WavePage = WavePage {}
     pub visual: Visual = Visual {}
     pub free: FreePage
+    pub sharing: SharingPage = SharingPage {}
     pub section: Section = Section {}
     pub words: WordsPage = WordsPage {}
     pub presets: Vec<Preset> = []
@@ -928,15 +931,15 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
 priv fn show_stats(mut p: Player, changed: Map<str, fycore.Stats>) {
     p.stats_turn += 1
     for list in mut p.lists {
-        for e in mut list.entries { if changed.lookup(e.track.identity()) is .Some(s) { e.track.stats = s } }
+        for e in mut list.entries { if changed.lookup(e.track.stats_identity()) is .Some(s) { e.track.stats = s } }
     }
-    for q in mut p.queue.items { if changed.lookup(q.track.identity()) is .Some(s) { q.track.stats = s } }
+    for q in mut p.queue.items { if changed.lookup(q.track.stats_identity()) is .Some(s) { q.track.stats = s } }
     if move std.mem.take(mut p.playing) is .Some(play) {
-        if changed.lookup(play.track.identity()) is .Some(s) { play.track.stats = s }
+        if changed.lookup(play.track.stats_identity()) is .Some(s) { play.track.stats = s }
         p.playing = .Some(move play)
     }
     if move std.mem.take(mut p.upcoming) is .Some(next) {
-        if changed.lookup(next.track.identity()) is .Some(s) { next.track.stats = s }
+        if changed.lookup(next.track.stats_identity()) is .Some(s) { next.track.stats = s }
         p.upcoming = .Some(move next)
     }
     p.stale = true
@@ -962,7 +965,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
         counted_at: h.position_ms.to_i64()
         ..fycore.history.Listen.of(t, h.at)
     }
-    jobs.push(.Played { listen, before: t.stats.play_count, uncounted: !p.habits.history })
+    jobs.push(.Played { listen, counts_as: t.counts_as.clone(), before: t.stats.play_count, uncounted: !p.habits.history })
     p.tell_heard()
     let now = fylibrary.moment(h.at)
     let s = t.stats.clone()
@@ -975,7 +978,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
         p.hold_edits([fylibrary.TagEdit { track, names: [fyaudio.PLAYS] }])
     }
     let changed: Map<str, fycore.Stats> = Map.new()
-    changed.insert(t.identity(), s)
+    changed.insert(t.stats_identity(), s)
     show_stats(mut p, changed)
     p.outdated = true
 }
@@ -1014,7 +1017,7 @@ priv fn mark_some(mut p: Player, tracks: Vec<fycore.Track>, half_stars: Option<u
     let hashes: Vec<str> = []
     let edits: Vec<fylibrary.TagEdit> = []
     for t in tracks {
-        let name = t.identity()
+        let name = t.stats_identity()
         if p.ratings_in_files && !t.is_part() && fyaudio.can_write(t.path) {
             if half_stars is .Some(n) {
                 let track = t.clone()
@@ -1027,7 +1030,7 @@ priv fn mark_some(mut p: Player, tracks: Vec<fycore.Track>, half_stars: Option<u
         if half_stars is .Some(n) { s.rating = n.to_f64() / 10.0 }
         if loved is .Some(l) { s.loved = l }
         changed.insert(name, s)
-        hashes.push(t.hash())
+        hashes.push(t.stats_hash())
     }
     if hashes.is_empty() { return }
     if half_stars is .Some(n) { jobs.push(.Rate { hashes: hashes.clone(), rating: n.to_f64() / 10.0 }) }
@@ -1214,7 +1217,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if p.page.types == p.left_types { p.page.types = types.clone() }
                 p.left_types = types.clone()
             }
-            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs, rating_read, lists } => {
+            .Settings { columns, sort, artwork, ratings, watching, gain, lyrics, cue_rules, songs, rating_read, lists, sharing } => {
+                p.sharing.rules = sharing.clone()
                 p.list_page.rules = lists.clone()
                 p.rating_read = rating_read.clone()
                 p.rating_tag = rating_read.tag.clone()
@@ -1239,6 +1243,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.filters.stale = true
                 p.browse.stale = true
             }
+            .Regrouped { outcome, rules, done } => p.regrouped(outcome, rules, done)
             .Checked { gone, there } => {
                 for key in gone { let _ = p.broken.insert(key.clone()) }
                 for key in there { let _ = p.broken.remove(key) }
@@ -1589,6 +1594,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Columns(m) => p.update_columns(m, mut jobs)
         .Scripts(m) => p.update_scripts(m)
         .Free(m) => p.update_free(m, mut out)
+        .Sharing(m) => p.update_sharing(m, mut jobs)
         .Switcher(m) => p.update_switcher(m)
         .Places(m) => p.update_places(m, mut jobs)
         .Arrange(m) => p.update_arrange(m, mut out)
@@ -1624,6 +1630,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.places_page.open = false
             p.switcher.open = false
             p.free.open = false
+            p.sharing.open = false
             p.scripts.open = false
             p.columns_page.open = false
             p.gain_open = false
@@ -1652,6 +1659,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.places_page.open = false
             p.switcher.open = false
             p.free.open = false
+            p.sharing.open = false
             p.scripts.open = false
             p.columns_page.open = false
             p.auto_page.open = false

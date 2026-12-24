@@ -1,0 +1,11 @@
+namespace fycore.regroup
+
+test "the usual script says the same as the usual way" {
+    provide { std.sys.Clock.Fixed } {
+        let s = fycore.script.parse(USUAL_SCRIPT, .Preserve)
+        let one = fycore.Track { path: "/a/b.mp3", title: "T", artists: ["A", "B"], album: "C", track_number: "3" }
+        for t in [one, fycore.Track { path: "/a/b.mp3" }] { assert key_of(.Some(s.clone()), t, fycore.script.Context {}) == (t.hash(), false) }
+        assert key_of(.Some(fycore.script.parse("%album%", .Preserve)), fycore.Track { path: "/x" }, fycore.script.Context {}).1
+        assert problem_with(USUAL_SCRIPT).is_empty() && !problem_with("%title% IS a").is_empty() && !problem_with("$$rand()").is_empty()
+    }
+}

@@ -252,6 +252,15 @@ priv fn evaluate(args: Vec<str>) -> str needs { std.sys.Clock, std.sys.Env, std.
     for record in std.sys.Fs.read_text(args[1])?.split("\u{1e}") {
         if args[0] == "output" {
             out.push(output_text(record, tracks[0]))
+        } else if args[0] == "key" {
+            let script: Option<fycore.script.Script> = if record.is_empty() { .None } else { .Some(fycore.script.parse(record, .Preserve)) }
+            out.push(if fycore.regroup.problem_with(record).is_empty() { "1" } else { "0" })
+            for t in tracks {
+                let key = fycore.regroup.key_of(script, t, cx)
+                out.push(" ${key.0}${if key.1 { "1" } else { "0" }}")
+            }
+            out.push("\n")
+            continue
         } else if args[0] == "eval" {
             let script = fycore.script.parse(record, .IgnoreLayout)
             for t in tracks {
@@ -718,6 +727,25 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         for one in samples { for x in one { again.add(x) } }
         out.push("$offset\n${std.text.join(["${s.old} ${s.new}" for s in again.sums], " ")}\n${std.text.join(["${again.sums[i].confirmed(pressings, i)}" for i in 0..again.sums.len()], " ")}\n")
         std.sys.Stdio.write_out(out)?
+        return 0
+    }
+    if args[0] == "combine" {
+        // As parity/cpp/regroup.cpp.
+        let said = ""
+        for line in std.sys.Fs.read_text(args[1])?.split("\n") {
+            let n = [(fycore.number.to_long(x) ?? 0).to_u64() for x in line.split(" ")]
+            if n.len() < 5 { continue }
+            let rules = fycore.regroup.read_rules("{\"playcount\":${n[0]},\"rating\":${n[1]},\"loved\":${n[2]},\"clearFirstPlayed\":${n[3] == 1},\"clearLastPlayed\":${n[4] == 1}}")
+            let all: Vec<fycore.regroup.Counted> = []
+            let i: u64 = 5
+            while i + 4 < n.len() {
+                all.push(fycore.regroup.Counted { first: n[i].to_i64(), last: n[i + 1].to_i64(), plays: n[i + 2].to_i64(), rating: n[i + 3].to_f64() / 10.0, loved: n[i + 4] == 1 })
+                i += 5
+            }
+            let c = rules.combine(all)
+            said.push("${c.first} ${c.last} ${c.plays} ${(c.rating * 10.0 + 0.5).to_u64()} ${if c.loved { "1" } else { "0" }}\n")
+        }
+        std.sys.Stdio.write_out(said)?
         return 0
     }
     if args[0] == "share" {

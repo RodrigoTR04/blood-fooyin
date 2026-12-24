@@ -66,7 +66,7 @@ pub enum Job {
     /// Remembers that a track was played.
     /// It had been played `before` times, as far as was known.
     /// If it's `uncounted`, it isn't in the history, only in the number of plays.
-    Played { listen: fycore.history.Listen, before: u64 = 0, uncounted: bool = false }
+    Played { listen: fycore.history.Listen, counts_as: str = "", before: u64 = 0, uncounted: bool = false }
     /// Rates tracks, given by their hash, from 0 to 1. A 0 takes the rating away.
     Rate { hashes: Vec<str>, rating: f64 }
     Love { hashes: Vec<str>, loved: bool }
@@ -74,6 +74,8 @@ pub enum Job {
     Handle { hashes: Vec<str>, skip: Option<fycore.Skip>, alone: Option<bool> }
     /// Has them seem never to have been played.
     ForgetPlays { hashes: Vec<str> }
+    /// Has other tracks share their statistics, or only finds out what that would do.
+    Regroup { rules: fycore.regroup.Rules, does: bool }
     /// Another place knows of this many plays of a track. More that are known here stay.
     CountPlays { hash: str, plays: u64 }
     /// Works out the statistics of the last `days` days, or of all time if it's 0.
@@ -138,8 +140,10 @@ pub enum Found {
     /// Which tracks in playlists and the queue have files that aren't there, and which do, out of those that aren't in the
     /// library.
     Checked { gone: Vec<str>, there: Vec<str> }
+    /// What having other tracks share their statistics does, or did.
+    Regrouped { outcome: fycore.regroup.Outcome, rules: fycore.regroup.Rules, done: bool }
     /// What was last `Set`. Each is empty if it never was.
-    Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules, songs: fycore.songs.SongStyle, rating_read: fycore.RatingRead, lists: ListRules }
+    Settings { columns: str, sort: str, artwork: str, ratings: str, watching: str, gain: str, lyrics: str, cue_rules: fycore.cue.Rules, songs: fycore.songs.SongStyle, rating_read: fycore.RatingRead, lists: ListRules, sharing: fycore.regroup.Rules }
     /// The library's folders, and what's left out of them.
     Folders { folders: Vec<Folder>, left_out: Vec<str>, types: str }
     /// The playlists and queue from last time.
@@ -389,7 +393,7 @@ priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tra
             if from is .Some(o) {
                 if x.files.lookup(o) is .Some(k) {
                     t.added = moment(k.added)
-                    n.changes.push(Change { from: k.hash.clone(), now: fycore.history.Listen.of(t, 0) })
+                    n.changes.push(change_to(x, k.hash, k.counts_as, t))
                 }
                 let _ = n.moved.insert(o.clone())
                 n.moves.push(Move { from: o, track: t })
@@ -397,7 +401,7 @@ priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tra
             }
         }
         remember(mut x, t)
-        if before is .Some(k) { n.changes.push(Change { from: k.hash.clone(), now: fycore.history.Listen.of(t, 0) }) }
+        if before is .Some(k) { n.changes.push(change_to(x, k.hash, k.counts_as, t)) }
         n.batch.push(t)
         // Changes to moved tracks have to wait until those are known by their new places.
         if n.batch.len() >= BATCH && n.moves.is_empty() { save_batch(mut store, mut x, mut n.batch, mut n.changes, found)? }
@@ -699,7 +703,9 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     let store = Store.open(db_path)?
     defer Store.close(move store)
     let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?), ratings: fycore.read_rating_read(store.setting("RatingRead")?), list_rules: read_list_rules(store.setting("Lists")?) }
-    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs, rating_read: x.ratings.clone(), lists: x.list_rules.clone() })
+    x.rules = fycore.regroup.read_rules(store.setting("PlaybackStatistics")?)
+    x.grouping = grouping_of(x.rules)
+    let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs, rating_read: x.ratings.clone(), lists: x.list_rules.clone(), sharing: x.rules.clone() })
     let tracks = store.tracks()?
     for t in mut tracks {
         remember(mut x, t)
@@ -865,11 +871,12 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
             .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
             .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
-            .Played { listen, before, uncounted } => play(mut store, mut x, listen, before, uncounted)?
+            .Played { listen, counts_as, before, uncounted } => play(mut store, mut x, listen, counts_as, before, uncounted)?
             .Rate { hashes, rating } => mark(mut store, mut x, hashes, .Some(rating), .None)?
             .Love { hashes, loved } => mark(mut store, mut x, hashes, .None, .Some(loved))?
             .Handle { hashes, skip, alone } => handle_tracks(mut store, mut x, hashes, skip, alone)?
             .ForgetPlays { hashes } => forget_plays(mut store, mut x, hashes)?
+            .Regroup { rules, does } => regroup(mut store, mut x, rules, does, found)?
             .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
             .Report { days, year } => {
                 let now = report(mut store, mut x, days, year)?
@@ -952,7 +959,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
             if !x.files.contains(e.track.key()) { parts.push(e.track.clone()) } else if !again.contains(unit) { again.push(unit) }
             continue
         }
-        let from = read_file(x, path, 0).hash()
+        let was = read_file(x, path, 0)
         let wrong = if e.names.is_empty() { "" } else { fyaudio.write_tags(e.track, e.names, style) }
         for c in e.covers { if wrong.is_empty() { wrong = put_cover(e.track, c, style) } }
         set_changed(path, times.0)
@@ -966,7 +973,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         let known = x.files.lookup(path)
         let t = read_file(x, path, if known is .Some(k) { k.added } else { 0 })
         if !(known is .None) { remember(mut x, t) }
-        changes.push(Change { from, now: fycore.history.Listen.of(t, 0) })
+        changes.push(change_to(x, was.hash(), stats_key(x, was), t))
         if known is .None { outside.push(t) } else { batch.push(t) }
         if batch.len() >= BATCH { save_batch(mut store, mut x, mut batch, mut changes, found)? }
     }
@@ -978,7 +985,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
     if !again.is_empty() { take_in(mut store, mut x, again, [], jobs, found)? }
     for old in parts {
         let t = read_key(x, old.key())
-        changes.push(Change { from: old.hash(), now: fycore.history.Listen.of(t, 0) })
+        changes.push(change_to(x, old.hash(), stats_key(x, old), t))
         outside.push(t)
     }
     for c in changes { follow(mut store, mut x, c)? }

@@ -1,0 +1,56 @@
+/// Has other tracks share their statistics than before.
+namespace fylibrary
+
+priv fn grouping_of(r: fycore.regroup.Rules) -> Option<fycore.script.Script> needs { std.sys.Clock } {
+    if r.script.is_empty() || !fycore.regroup.problem_with(r.script).is_empty() { .None } else { .Some(fycore.script.parse(r.script, .Preserve)) }
+}
+
+priv fn counted_of(t: fycore.Track) -> fycore.regroup.Counted {
+    let skip: u64 = match t.stats.skip { .Never => 0, .Shuffled => 1, .Always => 2 }
+    fycore.regroup.Counted { first: t.stats.first_played.ms, last: t.stats.last_played.ms, plays: t.stats.play_count.to_i64(), rating: t.stats.rating, loved: t.stats.loved, skip, alone: t.stats.alone }
+}
+
+/// Goes by other rules from now on if `does`, and otherwise only says what that would change. What was kept for tracks that
+/// aren't in the library any more stays where it is, for when they come back.
+priv fn regroup(mut store: Store, mut x: Index, rules: fycore.regroup.Rules, does: bool, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let problem = fycore.regroup.problem_with(rules.script)
+    if !problem.is_empty() {
+        let _ = found.send(.Failed { message: problem })
+        return
+    }
+    let script = grouping_of(rules)
+    let tracks = store.tracks()?
+    let all: Vec<fycore.regroup.Before> = []
+    for t in mut tracks {
+        describe(x, mut t)
+        let new = fycore.regroup.key_of(script, t, fycore.script.Context {})
+        all.push(fycore.regroup.Before { old: stats_key(x, t), new: new.0, fell_back: new.1, counted: counted_of(t) })
+    }
+    let outcome = rules.outcome(all)
+    if !does {
+        let _ = found.send(.Regrouped { outcome, rules: rules.clone(), done: false })
+        return
+    }
+    // Whether each was rated here, before anything's replaced.
+    let rated = [if x.stats.lookup(b.old) is .Some(k) { k.rated } else { false } for b in all]
+    store.begin()?
+    let seen: Set<str> = Set.new()
+    for i in 0..all.len() {
+        let b = all[i]
+        if !seen.insert(b.new.clone()) { continue }
+        let c = outcome.now.lookup(b.new) ?? fycore.regroup.Counted {}
+        // One that only its tags rate still goes by those.
+        let own = rated[i] || (c.rating > 0.0 && c.rating != b.counted.rating)
+        let k = Kept { play_count: c.plays, first_played: c.first, last_played: c.last, rating: if own { c.rating } else { 0.0 }, rated: own, loved: c.loved, skip: match c.skip { 0 => .Never, 1 => .Shuffled, _ => .Always }, alone: c.alone }
+        store.save_stats(b.new, k)?
+        x.stats.insert(b.new.clone(), k)
+    }
+    store.set_setting("PlaybackStatistics", rules.text())?
+    store.commit()?
+    x.rules = rules.clone()
+    x.grouping = script
+    for t in tracks { remember(mut x, t) }
+    for t in mut tracks { describe(x, mut t) }
+    let _ = found.send(.Tracks { tracks })
+    let _ = found.send(.Regrouped { outcome, rules: rules.clone(), done: true })
+}

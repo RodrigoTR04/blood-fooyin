@@ -1,0 +1,127 @@
+/// The page for which tracks share their ratings and plays, and what becomes of those when that changes.
+namespace fooyin
+
+pub enum SharingMsg {
+    Open
+    Close
+    Script(str)
+    /// The usual script to start from, or none for the usual way.
+    Start
+    Usual
+    Plays(fycore.regroup.Plays)
+    Ratings(fycore.regroup.Ratings)
+    Loves(fycore.regroup.Loves)
+    ForgetFirst
+    ForgetLast
+    ForgetSplit
+    Look
+    Do
+}
+
+pub struct SharingPage {
+    pub open: bool = false
+    /// Those that are used, and those on the page.
+    pub rules: fycore.regroup.Rules = fycore.regroup.Rules {}
+    pub draft: fycore.regroup.Rules = fycore.regroup.Rules {}
+    pub problem: str = ""
+    /// What would happen, or did.
+    pub said: Vec<str> = []
+    pub waiting: bool = false
+}
+
+pub fn Player.update_sharing(mut p: Player, msg: SharingMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let q = p.sharing.draft.clone()
+    match msg {
+        .Open => {
+            close_pages(mut p)
+            p.sharing = SharingPage { open: true, rules: p.sharing.rules.clone(), draft: p.sharing.rules.clone() }
+            return
+        }
+        .Close => { p.sharing.open = false; return }
+        .Look | .Do => {
+            if !p.sharing.problem.is_empty() || p.sharing.waiting { return }
+            p.sharing.waiting = true
+            jobs.push(.Regroup { rules: q, does: if msg is .Do { true } else { false } })
+            return
+        }
+        .Script(text) => { q.script = text.clone() }
+        .Start => { q.script = fycore.regroup.USUAL_SCRIPT }
+        .Usual => { q.script = "" }
+        .Plays(x) => { q.plays = x }
+        .Ratings(x) => { q.ratings = x }
+        .Loves(x) => { q.loves = x }
+        .ForgetFirst => { q.forget_first = !q.forget_first }
+        .ForgetLast => { q.forget_last = !q.forget_last }
+        .ForgetSplit => { q.forget_split = !q.forget_split }
+    }
+    p.sharing.problem = fycore.regroup.problem_with(q.script)
+    p.sharing.draft = q
+    // What was found out isn't about these.
+    p.sharing.said = []
+}
+
+priv fn tracks_text(n: u64) -> str { if n == 1 { "1 track" } else { "${grouped(n)} tracks" } }
+
+/// Takes in what the library found out or did.
+pub fn Player.regrouped(mut p: Player, o: fycore.regroup.Outcome, rules: fycore.regroup.Rules, done: bool) {
+    p.sharing.waiting = false
+    if done { p.sharing.rules = rules.clone() }
+    let out: Vec<str> = [if done { "Done. ${tracks_text(o.tracks)} changed." } else if o.tracks == 0 { "Nothing would change." } else { "${tracks_text(o.tracks)} would change." }]
+    if o.merged > 0 { out.push("${grouped(o.merged)} times, tracks that ${if done { "counted" } else { "count" }} by themselves come together.") }
+    if o.split > 0 { out.push("${grouped(o.split)} times, tracks that shared their statistics are apart, and each ${if done { "has" } else { "gets" }} them.") }
+    if o.fell_back > 0 { out.push("The script gives nothing for ${tracks_text(o.fell_back)}, which stay as usual.") }
+    p.sharing.said = out
+}
+
+pub fn draw_sharing(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.sharing
+    let d = s.draft
+    let c = p.look.colours.clone()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted) })
+    let bad = v.style(ui.Style { color: .Some(c.accent) })
+    v.row("sharing-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", "Shared statistics", strong)
+        v.space()
+        button(mut v, p.look, "close", "Close", small, .Sharing(.Close))
+    }
+    v.scroll("sharing-page", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+        let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }
+        v.text_box("about", "Tracks for which this script gives the same share their rating, love and plays. Without one, those with the same artist, album, numbers and title do.", .Fixed { pt: width - 14.0 }, .Hug, muted)
+        v.row("script", line) { mut v =>
+            v.field("script-field", "Such as %artist%%title%", d.script, field) { move text => Msg.Sharing(.Script(text)) }
+            button(mut v, p.look, "start", "Start from the usual one", small, .Sharing(.Start))
+            button(mut v, p.look, "usual", "Without", ui.kit.ButtonStyle { size: .Sm, disabled: d.script.is_empty() }, .Sharing(.Usual))
+        }
+        if !s.problem.is_empty() { v.text_box("problem", s.problem, .Fixed { pt: width - 14.0 }, .Hug, bad) }
+        v.text("when", "When tracks come together", strong)
+        v.row("plays", line) { mut v =>
+            v.text_box("label", "Plays", .Fixed { pt: 130.0 }, .Hug, plain)
+            for x in [("Those of the one with the most", fycore.regroup.Plays.Most), ("Added up", .Added), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if d.plays == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Plays(x.1))) }
+        }
+        v.row("ratings", line) { mut v =>
+            v.text_box("label", "Rating", .Fixed { pt: 130.0 }, .Hug, plain)
+            for x in [("The highest", fycore.regroup.Ratings.Highest), ("The lowest", .Lowest), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if d.ratings == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Ratings(x.1))) }
+        }
+        v.row("loves", line) { mut v =>
+            v.text_box("label", "Loved", .Fixed { pt: 130.0 }, .Hug, plain)
+            for x in [("If one of them is", fycore.regroup.Loves.Any), ("If all of them are", .All), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if d.loves == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Loves(x.1))) }
+        }
+        v.row("forget", line) { mut v =>
+            v.text_box("label", "Forget", .Fixed { pt: 130.0 }, .Hug, plain)
+            let all: Vec<(str, bool, Msg)> = [("When they were first played", d.forget_first, .Sharing(.ForgetFirst)), ("When they were last played", d.forget_last, .Sharing(.ForgetLast)), ("The plays of those that come apart", d.forget_split, .Sharing(.ForgetSplit))]
+            for x in all { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if x.1 { .Primary } else { .Secondary }, size: .Sm }, x.2.clone()) }
+        }
+        v.row("do", line) { mut v =>
+            let not = s.waiting || !s.problem.is_empty()
+            button(mut v, p.look, "look", "See what it does", ui.kit.ButtonStyle { size: .Sm, disabled: not }, .Sharing(.Look))
+            // It's only done after it's known what it does.
+            button(mut v, p.look, "apply", "Do it", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: not || s.said.is_empty() || s.said[0].starts_with("Done") }, .Sharing(.Do))
+            if s.waiting { v.text("wait", "Going through the library…", muted) }
+        }
+        for i in 0..s.said.len() { v.text_box("said-$i", s.said[i], .Fixed { pt: width - 14.0 }, .Hug, if i == 0 { strong } else { plain }) }
+        v.text_box("note", "The history of what was played isn't changed by this.", .Fixed { pt: width - 14.0 }, .Hug, muted)
+    }
+}

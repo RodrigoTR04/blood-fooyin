@@ -33,6 +33,8 @@ pub struct Track {
     pub codec_profile: str = ""
     pub tool: str = ""
     pub tag_types: Vec<str> = []
+    /// Which statistics it has if a script says so, or empty if they go by its tags as usual.
+    pub counts_as: str = ""
     pub file_size: u64 = 0
     /// When the file changed and when it was added to the library.
     pub modified: Moment = Moment {}
@@ -207,6 +209,10 @@ pub fn plays_in_tags(t: Track) -> u64 {
 
 /// Identifies a track by what it is, so it's still known when its file moves.
 pub fn Track.hash(t: Track) -> str { fycore.md5.hex(t.identity()) }
+
+/// Which statistics it has, for looking them up here and in the library.
+pub fn Track.stats_identity(t: Track) -> str { if t.counts_as.is_empty() { t.identity() } else { t.counts_as.clone() } }
+pub fn Track.stats_hash(t: Track) -> str { if t.counts_as.is_empty() { t.hash() } else { t.counts_as.clone() } }
 
 /// What `hash` is made from. It's quicker for comparing tracks.
 pub fn Track.identity(t: Track) -> str {

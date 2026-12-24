@@ -1,0 +1,18 @@
+namespace fooyin
+
+test "the page for shared statistics" {
+    let p = with_songs()
+    let _ = doing(mut p, .Sharing(.Open))
+    let _ = doing(mut p, .Sharing(.Script("%rating%")))
+    assert !p.sharing.problem.is_empty() && !p.on_list()
+    let _ = doing(mut p, .Sharing(.Look))
+    assert !p.sharing.waiting
+    let _ = doing(mut p, .Sharing(.Start))
+    let _ = doing(mut p, .Sharing(.Plays(.Added)))
+    let _ = doing(mut p, .Sharing(.Look))
+    assert p.sharing.problem.is_empty() && p.sharing.waiting && p.sharing.rules.script.is_empty()
+    p.regrouped(fycore.regroup.Outcome { tracks: 1200, merged: 2, fell_back: 1 }, p.sharing.draft, false)
+    assert p.sharing.said == ["1,200 tracks would change.", "2 times, tracks that count by themselves come together.", "The script gives nothing for 1 track, which stay as usual."] && p.sharing.rules.script.is_empty()
+    p.regrouped(fycore.regroup.Outcome {}, p.sharing.draft, true)
+    assert p.sharing.rules.plays == .Added && fycore.regroup.read_rules(p.sharing.rules.text()).text() == p.sharing.rules.text()
+}
