@@ -2,6 +2,113 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ie" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Pri</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation type="unfinished">Adjunter files…</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation type="unfinished">Adjunter fólderes…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">Vacuar</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Configurar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copiar</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">Predefinit</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exportar li arangeament…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Retro</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Avan</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Al superiori</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importar un arangeament…</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Árbor del biblioteca</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation type="unfinished">Cargar un playlist…</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Textu</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Plu…</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished">Collar</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Reproducter</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation type="unfinished">Linea de reproduction</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Proprietás</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation type="unfinished">Surtir</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Remover</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">Renominar</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation type="unfinished">Gardar li playlist…</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Parametres</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stoppar</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -21,14 +128,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>Rename</source>
-        <translation type="unfinished">Renominar</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Copiar</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation type="unfinished">Gardar</translation>
@@ -51,10 +150,6 @@
     <message>
         <source>tracks</source>
         <translation type="unfinished">tracks</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Remover</translation>
     </message>
     <message>
         <source>Add</source>
@@ -90,74 +185,6 @@
     <message>
         <source>Help</source>
         <translation>Auxilie</translation>
-    </message>
-    <message>
-        <source>Add files…</source>
-        <translation type="unfinished">Adjunter files…</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation type="unfinished">Cargar un playlist…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation type="unfinished">Gardar li playlist…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation type="unfinished">Surtir</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Collar</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation type="unfinished">Vacuar</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Parametres</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Árbor del biblioteca</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation type="unfinished">Linea de reproduction</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Textu</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importar un arangeament…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Exportar li arangeament…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Stoppar</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Reproducter</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation type="unfinished">Predefinit</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Configurar</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Pri</translation>
     </message>
 </context>
 <context>
@@ -325,6 +352,25 @@
     </message>
 </context>
 <context>
+    <name>fill_page</name>
+    <message>
+        <source>File names</source>
+        <translation>Nómines de file</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Scriptes</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Nómine de file</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -336,18 +382,6 @@
     <message>
         <source>Position</source>
         <translation>Position</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Retro</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Avan</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Al superiori</translation>
     </message>
     <message>
         <source>Mute</source>
@@ -368,20 +402,12 @@
         <translation type="unfinished">Navigator de fólderes</translation>
     </message>
     <message>
-        <source>Properties</source>
-        <translation type="unfinished">Proprietás</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Mover ad-up</translation>
     </message>
     <message>
         <source>Move down</source>
         <translation type="unfinished">Mover a bass</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation type="unfinished">Adjunter fólderes…</translation>
     </message>
     <message>
         <source>Crop</source>
@@ -428,10 +454,6 @@
         <translation type="unfinished">remover</translation>
     </message>
     <message>
-        <source>More…</source>
-        <translation>Plu…</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Alineament</translation>
     </message>
@@ -442,6 +464,13 @@
     <message>
         <source>Shuffle</source>
         <translation type="unfinished">Mixter</translation>
+    </message>
+</context>
+<context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Filtre del biblioteca</translation>
     </message>
 </context>
 <context>
@@ -531,16 +560,16 @@
         <translation type="unfinished">Obscur</translation>
     </message>
     <message>
+        <source>Directory</source>
+        <translation type="unfinished">Fólder</translation>
+    </message>
+    <message>
         <source>Slider</source>
         <translation>Glissator</translation>
     </message>
 </context>
 <context>
     <name>pages</name>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
     <message>
         <source>More</source>
         <translation>Plu</translation>
@@ -605,10 +634,6 @@
         <translation type="unfinished">Fólder:</translation>
     </message>
     <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Filtre del biblioteca</translation>
-    </message>
-    <message>
         <source>New</source>
         <translation type="unfinished">Crear</translation>
     </message>
@@ -627,10 +652,6 @@
     <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Medial clic:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">Scriptes</translation>
     </message>
     <message>
         <source>Metadata</source>

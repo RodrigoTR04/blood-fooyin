@@ -2,21 +2,19 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="el" sourcelanguage="en">
 <context>
-    <name>ask</name>
+    <name>action_tips</name>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Προσθήκη στην ουρά αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Παραμετροποίηση</translation>
+    </message>
     <message>
         <source>Copy</source>
         <translation>Αντιγραφή</translation>
     </message>
-</context>
-<context>
-    <name>auto</name>
-    <message>
-        <source>Remove</source>
-        <translation>Αφαίρεση</translation>
-    </message>
-</context>
-<context>
-    <name>bar</name>
     <message>
         <source>Paste</source>
         <translation>Επικόλληση</translation>
@@ -26,8 +24,24 @@
         <translation>Αναπαραγωγή</translation>
     </message>
     <message>
-        <source>Configure</source>
-        <translation>Παραμετροποίηση</translation>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Προσθήκη για αναπαραγωγή στη συνέχεια</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Αφαίρεση</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Αφαίρεση από την ουρά αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Αντικατάσταση τρέχουσας λίστας αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Αντικατάσταση ουράς αναπαραγωγής</translation>
     </message>
 </context>
 <context>
@@ -118,22 +132,6 @@
         <source>Directory Browser</source>
         <translation>Εξερευνητής Φακέλων</translation>
     </message>
-    <message>
-        <source>Add to playback queue</source>
-        <translation>Προσθήκη στην ουρά αναπαραγωγής</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Προσθήκη για αναπαραγωγή στη συνέχεια</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Αντικατάσταση ουράς αναπαραγωγής</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Αφαίρεση από την ουρά αναπαραγωγής</translation>
-    </message>
 </context>
 <context>
     <name>menu</name>
@@ -147,14 +145,21 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Επεξεργασία διαρρύθμισης</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Φίλτρο Βιβλιοθήκης</translation>
+    </message>
+</context>
+<context>
     <name>options_filters</name>
     <message>
         <source>View mode</source>
         <translation>Λειτουργία προβολής</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Αντικατάσταση τρέχουσας λίστας αναπαραγωγής</translation>
     </message>
 </context>
 <context>
@@ -164,16 +169,8 @@
         <translation>Τα μη επιλεγμένα στοιχεία θα μείνουν κρυμμένα από το μενού πλαισίου του εξερευνητή φακέλων.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Επεξεργασία διαρρύθμισης</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Τα μη επιλεγμένα στοιχεία θα μείνουν κρυμμένα από το μενού πλαισίου της επεξεργασία διαρρύθμισης.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Φίλτρο Βιβλιοθήκης</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>

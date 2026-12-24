@@ -2,6 +2,1073 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ja" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Fooyin について</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>「fooyin について」ダイアログを開く</translation>
+    </message>
+    <message>
+        <source>Activate</source>
+        <translation>アクティブ化</translation>
+    </message>
+    <message>
+        <source>Activate the selected playlist</source>
+        <translation>選択したプレイリストをアクティブ化</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>ファイルを追加…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>指定したファイルを現在のプレイリストに追加</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>フォルダーを追加…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>指定ディレクトリの内容を現在のプレイリストに追加</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>新しい自動プレイリストを追加</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>新たに自動プレイリストを作成</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>新しいプレイリストを追加</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>新たに空のプレイリストを作成</translation>
+    </message>
+    <message>
+        <source>Add stream URL…</source>
+        <translation>ストリーム URL を追加…</translation>
+    </message>
+    <message>
+        <source>Add the specified stream URL to the current playlist</source>
+        <translation>指定したストリーム URL を現在のプレイリストに追加</translation>
+    </message>
+    <message>
+        <source>Add to My Stations</source>
+        <translation>「マイ局」に追加</translation>
+    </message>
+    <message>
+        <source>Add the selected stations to My Stations</source>
+        <translation>選択した局を「マイ局」に追加</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>再生キューに追加</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>選択中のトラックを再生キューに追加</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>選択中トラックを現在のプレイリストに追加</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>アーティスト画像…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the artist picture for the selected tracks</source>
+        <translation>選択したトラックのアーティスト画像として画像ファイルを添付</translation>
+    </message>
+    <message>
+        <source>Auto-search for lyrics</source>
+        <translation>歌詞を自動検索</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>現在のトラックの歌詞を検索</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>自動サイズセクション</translation>
+    </message>
+    <message>
+        <source>Automatically size columns to fill the available width</source>
+        <translation>使用可能な幅を埋めるように列のサイズを自動調整する</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>裏カバー…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the back cover for the selected tracks</source>
+        <translation>選択したトラックのバックカバーとして画像ファイルを添付</translation>
+    </message>
+    <message>
+        <source>Cancel current scan</source>
+        <translation>現在のスキャンをキャンセル</translation>
+    </message>
+    <message>
+        <source>Cancel the current library scan</source>
+        <translation>現在のライブラリスキャンをキャンセル</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>整理</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>どのプレイリストにも含まれないライブラリ外のトラックと、期限切れの再生統計を削除</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>クリア</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation>現在のプレイリストからすべてのトラックを削除</translation>
+    </message>
+    <message>
+        <source>Clear Current Playlist</source>
+        <translation>現在のプレイリストをクリア</translation>
+    </message>
+    <message>
+        <source>Clear layout</source>
+        <translation>レイアウトをクリア</translation>
+    </message>
+    <message>
+        <source>Clear the current layout</source>
+        <translation>現在のレイアウトをクリア</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>設定ダイアログのライブラリページを開く</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>コピー</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation>選択したトラックをコピー</translation>
+    </message>
+    <message>
+        <source>Copy directory path</source>
+        <translation>フォルダーパスをコピー</translation>
+    </message>
+    <message>
+        <source>Copy the containing directories of the selected tracks</source>
+        <translation>選択したトラックの格納フォルダーをコピー</translation>
+    </message>
+    <message>
+        <source>Copy file path</source>
+        <translation>ファイルパスをコピー</translation>
+    </message>
+    <message>
+        <source>Copy the file paths of the selected tracks</source>
+        <translation>選択したトラックのファイルパスをコピー</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>カーソルを再生に追従させる</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>変更時に現在再生中のトラックを選択</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>切り取り</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation>選択したトラックを切り取り</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>既定</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>再生順序を既定に設定</translation>
+    </message>
+    <message>
+        <source>Delete currently playing file (deprecated)</source>
+        <translation>現在再生中のファイルを削除(非推奨)</translation>
+    </message>
+    <message>
+        <source>This action is deprecated and will be removed in a future release. Use ‘Delete’ with the target set to ‘Playing track’ instead.</source>
+        <translation>このアクションは非推奨であり、将来のリリースで削除されます。代わりに、対象を「再生中のトラック」にして「削除」を使用してください。.</translation>
+    </message>
+    <message>
+        <source>Edit Opus header gain</source>
+        <translation>Opusヘッダーゲインを編集</translation>
+    </message>
+    <message>
+        <source>Manipulate the Opus header gain field</source>
+        <translation>Opus ヘッダーゲインフィールドを操作</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>オートプレイリストの編集</translation>
+    </message>
+    <message>
+        <source>Edit the selected autoplaylist</source>
+        <translation>選択した自動プレイリストを編集</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>歌詞を編集</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>現在の歌詞のエディタを開きます</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>編集モード</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>レイアウト編集モードの切り替え</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>名前を付けてエクスポート…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>この埋め込みアートワークのエクスポート先を選択</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>レイアウトをエクスポート…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>現在のレイアウトを指定したファイルに保存</translation>
+    </message>
+    <message>
+        <source>Extract as…</source>
+        <translation>名前を付けて抽出…</translation>
+    </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>この埋め込みアートワークの抽出先を選択</translation>
+    </message>
+    <message>
+        <source>Focus Search Bar</source>
+        <translation>検索バーにフォーカス</translation>
+    </message>
+    <message>
+        <source>Focus the first Search Bar found in the current layout</source>
+        <translation>現在のレイアウト内で最初に見つかった検索バーにフォーカス</translation>
+    </message>
+    <message>
+        <source>Focus search</source>
+        <translation>フォーカス検索</translation>
+    </message>
+    <message>
+        <source>Focus the integrated search bar</source>
+        <translation>統合検索バーにフォーカスを合わせる</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>よくある質問</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>よくある質問を開く</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>表カバー…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the front cover for the selected tracks</source>
+        <translation>選択したトラックのフロントカバーとして画像ファイルを添付</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>失われた wav データを生成する</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>選択したトラックの波形データがない場合に生成する</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>直前のディレクトリへ</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>次へ</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>上へ</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>親ディレクトリへ</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>レイアウトをインポート…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>指定したファイルからレイアウトを追加</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>ライブラリツリー</translation>
+    </message>
+    <message>
+        <source>Open the library tree window</source>
+        <translation>ライブラリツリーウィンドウを開く</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>プレイリストを読み込み…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>指定ファイルからプレイリストを読み込み</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>スプリッターをロック</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>レイアウト編集モードでないときに、スプリッターの手動リサイズを防止する</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ログ</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>ログダイアログを開く</translation>
+    </message>
+    <message>
+        <source>Look up metadata by artist and album…</source>
+        <translation>アーティストやアルバム名でメタデータを検索…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ artist and album</source>
+        <translation>選択したトラックのアーティスト名やアルバム名を使ってメタデータを検索</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC…</source>
+        <translation>ディスクの TOC からメタデータを検索…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ disc TOC</source>
+        <translation>選択したトラックのディスク TOC を使用してメタデータを検索</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>歌詞</translation>
+    </message>
+    <message>
+        <source>Open lyrics in a separate window</source>
+        <translation>歌詞を別のウィンドウで開く</translation>
+    </message>
+    <message>
+        <source>Manage presets…</source>
+        <translation>プリセットを管理…</translation>
+    </message>
+    <message>
+        <source>Open playlist preset settings to create, edit or remove presets</source>
+        <translation>プレイリストプリセット設定を開き、プリセットの作成・編集・削除を行います</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>その他…</translation>
+    </message>
+    <message>
+        <source>Open the sorting presets settings</source>
+        <translation>並べ替えプリセットの設定を開きます</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>新規自動プレイリスト</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>新しいグループ</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>新しい空のグループを作成</translation>
+    </message>
+    <message>
+        <source>New layout…</source>
+        <translation>新しいレイアウト…</translation>
+    </message>
+    <message>
+        <source>Create a new layout</source>
+        <translation>新しいレイアウトを作成</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>新規プレイリスト</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>次へ</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>現在のプレイリストで次のトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Next album</source>
+        <translation>次のアルバム</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the next album in the current playlist</source>
+        <translation>現在のプレイリストで次のアルバムの最初のトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Open audio CD…</source>
+        <translation>オーディオ CD を開く…</translation>
+    </message>
+    <message>
+        <source>Open an audio CD for playback or ripping</source>
+        <translation>再生またはリッピングを行うために、オーディオ CD を開く</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation>含まれるフォルダーを開く</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>選択したトラックを含むフォルダーを開く</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>最適化</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>ディスク使用量を削減し、クエリのパフォーマンスを向上させます</translation>
+    </message>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>オシロスコープ</translation>
+    </message>
+    <message>
+        <source>Open an oscilloscope in a separate window</source>
+        <translation>オシロスコープを別ウィンドウで開きます</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>貼り付け</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation>選択したトラックを貼り付け</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>選択中ファイルを再生開始</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation>今すぐ再生</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected queue track</source>
+        <translation>選択したキュー内のトラックの再生を開始する</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>再生キュー</translation>
+    </message>
+    <message>
+        <source>Open the playback queue window</source>
+        <translation>再生キューウィンドウを開く</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>再生をカーソルに追従させる</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>「次へ」実行時に現在選択中のトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Playlist Manager</source>
+        <translation>プレイリストマネージャー</translation>
+    </message>
+    <message>
+        <source>Open the playlist manager window</source>
+        <translation>プレイリストマネージャーウィンドウを開く</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>前へ</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>現在のプレイリストで前のトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Previous album</source>
+        <translation>前のアルバム</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the previous album in the current playlist</source>
+        <translation>現在のプレイリストで前のアルバムの最初のトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>プロパティ</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>プロパティダイアログを開く</translation>
+    </message>
+    <message>
+        <source>Queue next</source>
+        <translation>次にキューに追加</translation>
+    </message>
+    <message>
+        <source>Move the selected tracks to play next</source>
+        <translation>選択したトラックを次に再生するように移動する</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>次の再生キューへ</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>選択中のトラックを再生キューの前面に追加</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>クイック検索</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>クイック検索のポップアップを表示</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>クイックセットアップ</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>クイックセットアップダイアログを開く</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>クイックスタート</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>クイックスタートのガイドを開く</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>アートワークのクイックサーチ</translation>
+    </message>
+    <message>
+        <source>Search for artwork and automatically choose the best match for this cover type</source>
+        <translation>アートワークを検索し、このカバーの種類に最も一致するものを自動的に選択</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>Quit fooyin</source>
+        <translation>Fooyin を終了</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation>ラジオブラウザ</translation>
+    </message>
+    <message>
+        <source>Open the Radio Browser window</source>
+        <translation>ラジオブラウザウィンドウを開きます</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>ランダム</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>再生順序を現在のプレイリスト内のランダムなトラックの再生に設定</translation>
+    </message>
+    <message>
+        <source>Random album</source>
+        <translation>ランダムアルバム</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of a random album in the current playlist</source>
+        <translation>現在のプレイリストでランダムなアルバムの最初のトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Random track</source>
+        <translation>ランダムトラック</translation>
+    </message>
+    <message>
+        <source>Start playing a random track in the current playlist</source>
+        <translation>現在のプレイリストでランダムなトラックの再生を開始</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>やり直す</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation>直前のプレイリストの変更をやり直し</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Wav データを再度生成する</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>選択したトラックの wav データを再生成する</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation>ファイルからタグをリロード</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation>ファイルからのタグで選択したトラックのタグを置き換える</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation>修正されたファイルからタグをリロード</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation>変更されている場合、選択したトラックのタグをファイルのタグで置き換えます</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>トラックを再読み込み</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>ライブラリ内のすべてのトラックについて、ファイルからメタデータを再読み込み</translation>
+    </message>
+    <message>
+        <source>Remember Current Preset</source>
+        <translation>現在のプリセットを記憶する</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>このアートワークを削除</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>すべてのアートワークを削除</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>選択したトラックに関連するすべてのアートワーク(埋め込み、フォルダー内)を削除</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>アートワークを削除</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation>重複トラックを削除</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation>プレイリストから重複するトラックを削除</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation>「マイ局」から削除</translation>
+    </message>
+    <message>
+        <source>Remove the selected stations from My Stations</source>
+        <translation>選択した局を「マイ局」から削除</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>再生キューから削除</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation>選択したトラックを再生キューから削除</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation>プレイリストを削除</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlist</source>
+        <translation>選択したプレイリストを削除</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>利用できないトラックを削除</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>利用できないトラックをデータベースおよびライブラリから削除</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Wav データを削除する</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>選択したトラックの既存の波形データを削除</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>名前の変更</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation>選択したプレイリスト名の変更</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>プレイリスト名の変更</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>アルバムを繰り返す</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>再生順序を現在のアルバムの繰り返しに設定</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>プレイリストを繰り返す</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>再生順序を現在のプレイリストの繰り返しに設定</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>トラックを繰り返す</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>再生順序を現在のトラックの繰り返しに設定</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>現在のプレイリストを置き換える</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>現在のプレイリストを選択中のトラックに置換</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>再生キューを置き換える</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>再生キューを選択中のトラックに置換</translation>
+    </message>
+    <message>
+        <source>Reset filters</source>
+        <translation>フィルターをリセット</translation>
+    </message>
+    <message>
+        <source>Reset all filters</source>
+        <translation>すべてのフィルターをリセット</translation>
+    </message>
+    <message>
+        <source>Reset layout</source>
+        <translation>レイアウトをリセット</translation>
+    </message>
+    <message>
+        <source>Reset the current layout to the built-in default</source>
+        <translation>現在のレイアウトを組み込みの既定値にリセット</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>停止後に上の設定を解除</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>停止後に「現在のトラック後に停止」をリセット</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>すべてのプレイリストを保存…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>指定場所にすべてのプレイリストを保存</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>歌詞を保存</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>現在の設定を使用して歌詞を保存</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>プレイリストを保存…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>最新プレイリストをファイルに保存</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>変更をスキャン</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>ディスク上で変更されたライブラリ内のトラックを更新</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation>スクリプトエディタ</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>スクリプトエディタダイアログを開く</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>スクリプトのヘルプ</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>スクリプトのドキュメントを開きます</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>検索</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>現在のプレイリストを検索</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>アートワークを検索…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>選択したトラックのアートワークを検索</translation>
+    </message>
+    <message>
+        <source>Search for lyrics…</source>
+        <translation>歌詞を検索…</translation>
+    </message>
+    <message>
+        <source>Open the lyrics search dialog for the current track</source>
+        <translation>現在のトラックの歌詞検索ダイアログを開きます</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>検索のヘルプ</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>検索のドキュメントを開く</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>すべて選択</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation>現在のプレイリスト内のすべてのトラックを選択</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>設定ダイアログを開く</translation>
+    </message>
+    <message>
+        <source>Show Recently Added</source>
+        <translation>最近追加したトラックを表示</translation>
+    </message>
+    <message>
+        <source>Show tracks added in the last few weeks</source>
+        <translation>ここ数週間で追加したトラックを表示</translation>
+    </message>
+    <message>
+        <source>Show Recently Played</source>
+        <translation>最近再生したトラックを表示</translation>
+    </message>
+    <message>
+        <source>Show tracks played in the last few weeks</source>
+        <translation>ここ数週間で再生したトラックを表示</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>再生中のトラックを表示</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>プレイリスト内の現在再生中のトラックを表示</translation>
+    </message>
+    <message>
+        <source>Show search bar</source>
+        <translation>検索バーを表示</translation>
+    </message>
+    <message>
+        <source>Show or hide the Radio Browser filter bar</source>
+        <translation>ラジオブラウザのフィルターバーの表示/非表示を切り替えます</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>アルバムをシャッフル</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>再生順序を現在のプレイリスト内のアルバムのシャッフルに設定</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>トラックをシャッフル</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>再生順序を現在のプレイリスト内のトラックのシャッフルに設定</translation>
+    </message>
+    <message>
+        <source>Sort all playlists</source>
+        <translation>すべてのプレイリストを並べ替え</translation>
+    </message>
+    <message>
+        <source>Sort all playlists alphabetically</source>
+        <translation>すべてのプレイリストをアルファベット順に並べ替え</translation>
+    </message>
+    <message>
+        <source>Sort playlists in group</source>
+        <translation>グループ内のプレイリストを並べ替え</translation>
+    </message>
+    <message>
+        <source>Sort playlists in the selected group alphabetically</source>
+        <translation>選択したグループ内のプレイリストをアルファベット順に並べ替え</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation>スペクトログラム</translation>
+    </message>
+    <message>
+        <source>Open a spectrogram in a separate window</source>
+        <translation>スペクトログラムを別ウィンドウで開きます</translation>
+    </message>
+    <message>
+        <source>Spectrum</source>
+        <translation>スペクトラム</translation>
+    </message>
+    <message>
+        <source>Open a spectrum in a separate window</source>
+        <translation>スペクトラムを別ウィンドウで開く</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>現在の再生後に停止</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>現在のトラックの終わりで再生を停止</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>この後で停止</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation>選択したトラックの終わりで再生を停止</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>元に戻す</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>直前のレイアウト編集を元に戻す</translation>
+    </message>
+    <message>
+        <source>Verify integrity</source>
+        <translation>整合性の確認</translation>
+    </message>
+    <message>
+        <source>Decode the selected tracks and report file or checksum errors</source>
+        <translation>選択したトラックをデコードし、ファイルエラーやチェックサムエラーを報告する</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>原寸大で表示</translation>
+    </message>
+    <message>
+        <source>View the artwork for the selected track at full size</source>
+        <translation>選択したトラックのアートワークを原寸大で表示します</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>波形シークバー</translation>
+    </message>
+    <message>
+        <source>Open a waveform seekbar in a separate window</source>
+        <translation>波形シークバーを別ウィンドウで開きます</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -57,28 +1124,12 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>新しいグループ</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>新しい空のグループを作成</translation>
-    </message>
-    <message>
         <source>New layout</source>
         <translation>新しいレイアウト</translation>
     </message>
     <message>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>ウィジェットを追加・配置してレイアウトをカスタマイズします。.</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>名前の変更</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>コピー</translation>
     </message>
     <message>
         <source>Save</source>
@@ -112,14 +1163,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>新規自動プレイリスト</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>オートプレイリストの編集</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>名前</translation>
     </message>
@@ -146,10 +1189,6 @@
     <message>
         <source>and</source>
         <translation>および</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>削除</translation>
     </message>
     <message>
         <source>Add</source>
@@ -187,136 +1226,16 @@
         <translation>ヘルプ</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>ファイルを追加…</translation>
-    </message>
-    <message>
-        <source>Add stream URL…</source>
-        <translation>ストリーム URL を追加…</translation>
-    </message>
-    <message>
-        <source>Open audio CD…</source>
-        <translation>オーディオ CD を開く…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>新規プレイリスト</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>プレイリストを読み込み…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>プレイリストを保存…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>すべてのプレイリストを保存…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>終了</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>元に戻す</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>やり直す</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation>切り取り</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>貼り付け</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>クリア</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation>重複トラックを削除</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>利用できないトラックを削除</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>すべて選択</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>検索</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>設定</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>クイックセットアップ</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>ログ</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation>スクリプトエディタ</translation>
-    </message>
-    <message>
-        <source>Playlist Manager</source>
-        <translation>プレイリストマネージャー</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>ライブラリツリー</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>再生キュー</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>歌詞</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation>ラジオブラウザ</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>ビジュアライゼーション</translation>
-    </message>
-    <message>
-        <source>Oscilloscope</source>
-        <translation>オシロスコープ</translation>
     </message>
     <message>
         <source>Peak Meter</source>
         <translation>ピークメーター</translation>
     </message>
     <message>
-        <source>Spectrogram</source>
-        <translation>スペクトログラム</translation>
-    </message>
-    <message>
-        <source>Spectrum</source>
-        <translation>スペクトラム</translation>
-    </message>
-    <message>
         <source>VU Meter</source>
         <translation>VU メーター</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>波形シークバー</translation>
     </message>
     <message>
         <source>projectM</source>
@@ -327,84 +1246,8 @@
         <translation>イコライザー</translation>
     </message>
     <message>
-        <source>Focus Search Bar</source>
-        <translation>検索バーにフォーカス</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>再生中のトラックを表示</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>編集モード</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>スプリッターをロック</translation>
-    </message>
-    <message>
-        <source>New layout…</source>
-        <translation>新しいレイアウト…</translation>
-    </message>
-    <message>
-        <source>Clear layout</source>
-        <translation>レイアウトをクリア</translation>
-    </message>
-    <message>
-        <source>Reset layout</source>
-        <translation>レイアウトをリセット</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>レイアウトをインポート…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>レイアウトをエクスポート…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>停止</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>再生</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>一時停止</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>次へ</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>前へ</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>ランダム</translation>
-    </message>
-    <message>
-        <source>Random track</source>
-        <translation>ランダムトラック</translation>
-    </message>
-    <message>
-        <source>Random album</source>
-        <translation>ランダムアルバム</translation>
-    </message>
-    <message>
         <source>Skip to</source>
         <translation>スキップ先</translation>
-    </message>
-    <message>
-        <source>Next album</source>
-        <translation>次のアルバム</translation>
-    </message>
-    <message>
-        <source>Previous album</source>
-        <translation>前のアルバム</translation>
     </message>
     <message>
         <source>A–B repeat</source>
@@ -423,108 +1266,12 @@
         <translation>A–B リピートをクリア</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>既定</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>トラックを繰り返す</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>アルバムを繰り返す</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>プレイリストを繰り返す</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>トラックをシャッフル</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>アルバムをシャッフル</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>カーソルを再生に追従させる</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>再生をカーソルに追従させる</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>現在の再生後に停止</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation>停止後に上の設定を解除</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>変更をスキャン</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>トラックを再読み込み</translation>
-    </message>
-    <message>
-        <source>Cancel current scan</source>
-        <translation>現在のスキャンをキャンセル</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>データベース</translation>
     </message>
     <message>
-        <source>Clean</source>
-        <translation>整理</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>最適化</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>クイック検索</translation>
-    </message>
-    <message>
-        <source>Show Recently Played</source>
-        <translation>最近再生したトラックを表示</translation>
-    </message>
-    <message>
-        <source>Show Recently Added</source>
-        <translation>最近追加したトラックを表示</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>設定</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>クイックスタート</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>スクリプトのヘルプ</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>検索のヘルプ</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>よくある質問</translation>
-    </message>
-    <message>
         <source>Keyboard shortcuts…</source>
         <translation>キーボードショートカット…</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Fooyin について</translation>
     </message>
 </context>
 <context>
@@ -639,10 +1386,6 @@
     <message>
         <source>Themes</source>
         <translation>テーマ</translation>
-    </message>
-    <message>
-        <source>Choose where to extract this embedded artwork</source>
-        <translation>この埋め込みアートワークの抽出先を選択</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1040,6 +1783,88 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation>ヘッダーを表示</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation>スクロールバーを表示(垂直)</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation>行の色を交互に変える</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation>再生中のトラック</translation>
+    </message>
+    <message>
+        <source>Selected track</source>
+        <translation>選択済みトラック</translation>
+    </message>
+    <message>
+        <source>Playing (or selected when stopped)</source>
+        <translation>再生中 (停止時は選択中のトラック)</translation>
+    </message>
+    <message>
+        <source>Playing (blank at startup)</source>
+        <translation>再生中 (起動時は空欄)</translation>
+    </message>
+    <message>
+        <source>Playing (blank when stopped)</source>
+        <translation>再生中 (停止時は空欄)</translation>
+    </message>
+    <message>
+        <source>Preferred track</source>
+        <translation>優先トラック</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>セグメント</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>ソース</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>ファイル名</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>その他…</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>パターン</translation>
+    </message>
+    <message>
+        <source>Auto Capitalisation</source>
+        <translation>自動大文字化</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>スクリプト</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>ファイル名</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1070,18 +1895,6 @@
     <message>
         <source>Position</source>
         <translation>位置</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>戻る</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>次へ</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>上へ</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -1259,20 +2072,12 @@
         <translation>全画面表示</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>再生キューに追加</translation>
-    </message>
-    <message>
         <source>Randomise</source>
         <translation>ランダム化</translation>
     </message>
     <message>
         <source>Reverse</source>
         <translation>逆順</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>次の再生キューへ</translation>
     </message>
     <message>
         <source>Previous Album</source>
@@ -1285,10 +2090,6 @@
     <message>
         <source>Random Album</source>
         <translation>ランダムアルバム</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>プロパティ</translation>
     </message>
     <message>
         <source>Quick Tagger</source>
@@ -1307,30 +2108,6 @@
         <translation>選択したトラックの「いいね」設定を切り替え</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation>含まれるフォルダーを開く</translation>
-    </message>
-    <message>
-        <source>Copy file path</source>
-        <translation>ファイルパスをコピー</translation>
-    </message>
-    <message>
-        <source>Copy directory path</source>
-        <translation>フォルダーパスをコピー</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation>ファイルからタグをリロード</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation>この後で停止</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>フォルダーを追加…</translation>
-    </message>
-    <message>
         <source>Remove Current Playlist</source>
         <translation>現在のプレイリストを削除</translation>
     </message>
@@ -1343,24 +2120,12 @@
         <translation>切り抜き</translation>
     </message>
     <message>
-        <source>Replace playback queue</source>
-        <translation>再生キューを置き換える</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>再生キューから削除</translation>
-    </message>
-    <message>
         <source>Love selected tracks</source>
         <translation>選択したトラックを「いいね」</translation>
     </message>
     <message>
         <source>Unlove selected tracks</source>
         <translation>選択したトラックを「よくない」</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>アートワークを検索…</translation>
     </message>
     <message>
         <source>Auto-extract artwork to files</source>
@@ -1371,16 +2136,8 @@
         <translation>コンバータの設定…</translation>
     </message>
     <message>
-        <source>Verify integrity</source>
-        <translation>整合性の確認</translation>
-    </message>
-    <message>
         <source>File operations…</source>
         <translation>ファイル操作…</translation>
-    </message>
-    <message>
-        <source>Delete currently playing file (deprecated)</source>
-        <translation>現在再生中のファイルを削除(非推奨)</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -1393,18 +2150,6 @@
     <message>
         <source>Toggle scrobbling</source>
         <translation>スクロブリングの切り替え</translation>
-    </message>
-    <message>
-        <source>Search for lyrics…</source>
-        <translation>歌詞を検索…</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation>歌詞を編集</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>停止後に「現在のトラック後に停止」をリセット</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -1478,24 +2223,12 @@
         <translation>アートワーク</translation>
     </message>
     <message>
-        <source>View full size</source>
-        <translation>原寸大で表示</translation>
-    </message>
-    <message>
         <source>Attach image</source>
         <translation>画像を添付</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>すべてのアートワークを削除</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation>タグ付け</translation>
-    </message>
-    <message>
-        <source>Look up metadata by artist and album…</source>
-        <translation>アーティストやアルバム名でメタデータを検索…</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -1554,20 +2287,8 @@
         <translation>グループ</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>新しいプレイリストを追加</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>新しい自動プレイリストを追加</translation>
-    </message>
-    <message>
         <source>Restore playlist order</source>
         <translation>プレイリストの再生順序を復元</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>プレイリスト名の変更</translation>
     </message>
     <message>
         <source>Lock playlist</source>
@@ -1586,16 +2307,8 @@
         <translation>右へ移動</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation>プレイリストを削除</translation>
-    </message>
-    <message>
         <source>Remove group</source>
         <translation>グループを削除</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>その他…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1643,6 +2356,37 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>レイアウトの編集</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>ライブラリフィルター</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>区切り文字</translation>
+    </message>
+    <message>
+        <source>Remove separator</source>
+        <translation>セパレーターを削除</translation>
+    </message>
+    <message>
+        <source>Insert separator before</source>
+        <translation>前にセパレーターを挿入</translation>
+    </message>
+    <message>
+        <source>Insert separator after</source>
+        <translation>後にセパレーターを挿入</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>既定値に戻す</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1674,10 +2418,6 @@
     <message>
         <source>Display options</source>
         <translation>表示オプション</translation>
-    </message>
-    <message>
-        <source>Source</source>
-        <translation>ソース</translation>
     </message>
     <message>
         <source>Current playlist mode uses the displayed playlist as its source and selects the matching tracks in that playlist.</source>
@@ -1720,16 +2460,8 @@
         <translation>サマリー項目を表示</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation>ヘッダーを表示</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation>スクロールバーを表示</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation>行の色を交互に変える</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1824,16 +2556,8 @@
         <translation>フィルターアクションを使用</translation>
     </message>
     <message>
-        <source>Play now</source>
-        <translation>今すぐ再生</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation>再生キューの前面に追加</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>現在のプレイリストを置き換える</translation>
     </message>
     <message>
         <source>Show artwork in expanded groups</source>
@@ -2540,6 +3264,150 @@
         <translation>現在のプレイリストの情報を表示</translation>
     </message>
     <message>
+        <source>Save last state of deleted playlists</source>
+        <translation>削除したプレイリストの最終状態を保存</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>起動時に利用できないトラックをマークする</translation>
+    </message>
+    <message>
+        <source>Layout animation</source>
+        <translation>レイアウトアニメーション</translation>
+    </message>
+    <message>
+        <source>Crossfade</source>
+        <translation>クロスフェード</translation>
+    </message>
+    <message>
+        <source>Fade through background</source>
+        <translation>背景を経由してフェード</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>操作のヒントを表示</translation>
+    </message>
+    <message>
+        <source>Use a shared base colour</source>
+        <translation>共通のベースカラーを使用する</translation>
+    </message>
+    <message>
+        <source>Edit values on single click</source>
+        <translation>シングルクリックで値を編集する</translation>
+    </message>
+    <message>
+        <source>Application icon</source>
+        <translation>アプリのアイコン</translation>
+    </message>
+    <message>
+        <source>Dragon</source>
+        <translation>ドラゴン</translation>
+    </message>
+    <message>
+        <source>Typographic</source>
+        <translation>文字ベース</translation>
+    </message>
+    <message>
+        <source>Custom icon</source>
+        <translation>カスタムアイコン</translation>
+    </message>
+    <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>MusicBrainz ID のみでアートワークを検索</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>MusicBrainz IDで検索するか、見つからない場合はアップロードしてください</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>アートワークのみアップロード</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>アートワークをアップロードするか、見つからない場合は MusicBrainz ID で検索してください</translation>
+    </message>
+    <message>
+        <source>Retention</source>
+        <translation>保持</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 時間</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 時間</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 時間</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 時間</translation>
+    </message>
+    <message>
+        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
+        <translation>プロパティサイドバーで個々のトラックがどのようにラベル付けされるかを制御。.</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>ローカルの歌詞が見つかった場合は外部ソースをスキップする</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>保存方式</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>手動保存</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>自動保存</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>60秒後、またはトラックの長さの 1/3 が経過した時点で自動保存</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>メソッドを保存</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>メタデータタグに保存</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>ディレクトリに保存</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>ディレクトリ</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>ファイル名</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>保存形式</translation>
+    </message>
+    <message>
+        <source>Conflict policy</source>
+        <translation>競合時のポリシー</translation>
+    </message>
+    <message>
+        <source>Keep Original</source>
+        <translation>元の状態を維持</translation>
+    </message>
+    <message>
+        <source>Remove Original</source>
+        <translation>元のものを削除</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>すべて保存</translation>
     </message>
@@ -2633,13 +3501,6 @@
     </message>
 </context>
 <context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>プレビュー</translation>
-    </message>
-</context>
-<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -2667,10 +3528,6 @@
     <message>
         <source>Reset Page</source>
         <translation>ページをリセット</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation>OK</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -2740,20 +3597,8 @@
         <translation>インターフェース</translation>
     </message>
     <message>
-        <source>Layout animation</source>
-        <translation>レイアウトアニメーション</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>エフェクト:</translation>
-    </message>
-    <message>
-        <source>Crossfade</source>
-        <translation>クロスフェード</translation>
-    </message>
-    <message>
-        <source>Fade through background</source>
-        <translation>背景を経由してフェード</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -2778,14 +3623,6 @@
     <message>
         <source>Application icon:</source>
         <translation>アプリのアイコン:</translation>
-    </message>
-    <message>
-        <source>Dragon</source>
-        <translation>ドラゴン</translation>
-    </message>
-    <message>
-        <source>Typographic</source>
-        <translation>文字ベース</translation>
     </message>
     <message>
         <source>Custom icon:</source>
@@ -2838,10 +3675,6 @@
     <message>
         <source>Properties sidebar:</source>
         <translation>プロパティサイドバー:</translation>
-    </message>
-    <message>
-        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
-        <translation>プロパティサイドバーで個々のトラックがどのようにラベル付けされるかを制御。.</translation>
     </message>
     <message>
         <source>Rating Symbols</source>
@@ -3036,10 +3869,6 @@
         <translation>エフェクト</translation>
     </message>
     <message>
-        <source>Use a shared base colour</source>
-        <translation>共通のベースカラーを使用する</translation>
-    </message>
-    <message>
         <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
         <translation>このイメージを使用するには、ウィジェットの背景設定で「グローバル背景」を選択してください。.</translation>
     </message>
@@ -3144,16 +3973,8 @@
         <translation>ダウンロード</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>メソッドを保存</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>ファイルに埋め込む</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>ディレクトリに保存</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -3204,16 +4025,8 @@
         <translation>チェックを外した項目は、再生キューのコンテキストメニューに表示されなくなります。.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>レイアウトの編集</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>チェックを外したものはレイアウト編集のコンテキストメニューから隠されます。.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>ライブラリフィルター</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -3288,20 +4101,12 @@
         <translation>表示</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>操作のヒントを表示</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>ダブルクリック:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation>中クリック:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation>スクリプト</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -3402,10 +4207,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>再生時に利用できないトラックをマークする</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>起動時に利用できないトラックをマークする</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -4248,10 +5049,6 @@
         <translation>削除または空のプレイリストをごみ箱に移動</translation>
     </message>
     <message>
-        <source>Save last state of deleted playlists</source>
-        <translation>削除したプレイリストの最終状態を保存</translation>
-    </message>
-    <message>
         <source>Save any changes made to a playlist before it was deleted</source>
         <translation>削除前にプレイリストに加えられた変更を保存</translation>
     </message>
@@ -4352,10 +5149,6 @@
         <translation>フィールド</translation>
     </message>
     <message>
-        <source>Edit values on single click</source>
-        <translation>シングルクリックで値を編集する</translation>
-    </message>
-    <message>
         <source>Automatically search for lyrics on starting playback</source>
         <translation>再生開始時に歌詞を自動検索</translation>
     </message>
@@ -4372,36 +5165,8 @@
         <translation>歌詞が見つかった時点で残りのソースをスキップする</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>ローカルの歌詞が見つかった場合は外部ソースをスキップする</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>保存方式</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>手動保存</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>自動保存</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>60秒後、またはトラックの長さの 1/3 が経過した時点で自動保存</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>メタデータタグに保存</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>自動保存の設定</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>保存形式</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>
@@ -4418,10 +5183,6 @@
     <message>
         <source>Conflict policy:</source>
         <translation>競合時のポリシー:</translation>
-    </message>
-    <message>
-        <source>Keep Original</source>
-        <translation>元の状態を維持</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -4536,40 +5297,8 @@
         <translation>アートワークを表示</translation>
     </message>
     <message>
-        <source>Search for artwork via MusicBrainz ID only</source>
-        <translation>MusicBrainz ID のみでアートワークを検索</translation>
-    </message>
-    <message>
-        <source>Search via MusicBrainz ID, or upload if not found</source>
-        <translation>MusicBrainz IDで検索するか、見つからない場合はアップロードしてください</translation>
-    </message>
-    <message>
-        <source>Upload artwork only</source>
-        <translation>アートワークのみアップロード</translation>
-    </message>
-    <message>
-        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
-        <translation>アートワークをアップロードするか、見つからない場合は MusicBrainz ID で検索してください</translation>
-    </message>
-    <message>
         <source>Retention:</source>
         <translation>保持:</translation>
-    </message>
-    <message>
-        <source>1 hour</source>
-        <translation>1 時間</translation>
-    </message>
-    <message>
-        <source>12 hours</source>
-        <translation>12 時間</translation>
-    </message>
-    <message>
-        <source>24 hours</source>
-        <translation>24 時間</translation>
-    </message>
-    <message>
-        <source>72 hours</source>
-        <translation>72 時間</translation>
     </message>
     <message>
         <source>Logarithmic dB</source>
@@ -4815,6 +5544,10 @@
 <context>
     <name>properties</name>
     <message>
+        <source>Toggle Sidebar</source>
+        <translation>サイドバーの切替</translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation>ツール</translation>
     </message>
@@ -4982,6 +5715,10 @@
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Automatically Fill Values</source>
+        <translation>値を自動入力</translation>
+    </message>
     <message>
         <source>Playlist Layout</source>
         <translation>プレイリストレイアウト</translation>

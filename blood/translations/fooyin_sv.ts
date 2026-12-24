@@ -2,6 +2,1057 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="sv" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Om</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Öppna om-dialogen</translation>
+    </message>
+    <message>
+        <source>Activate</source>
+        <translation>Aktivera</translation>
+    </message>
+    <message>
+        <source>Activate the selected playlist</source>
+        <translation>Aktivera den valda spellistan</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Lägg till filer…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Lägg till specificerade filer i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Lägg till mappar…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Lägg till innehållet av den specificerade mappen i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Lägg till ny autospellista</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Skapa en ny autospellista</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Lägg till ny spellista</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Skapa en ny tom spellista</translation>
+    </message>
+    <message>
+        <source>Add stream URL…</source>
+        <translation>Lägg till ström-URL…</translation>
+    </message>
+    <message>
+        <source>Add the specified stream URL to the current playlist</source>
+        <translation>Lägg till den specificerade ström-URL:n i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Add to My Stations</source>
+        <translation>Lägg till i mina stationer</translation>
+    </message>
+    <message>
+        <source>Add the selected stations to My Stations</source>
+        <translation>Lägg till de valda stationerna i mina stationer</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Lägg till i uppspelningskö</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Lägg till de valda spåren i uppspelningskön</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Lägg till valda spår i slutet av den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Artistbild…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the artist picture for the selected tracks</source>
+        <translation>Bifoga en bildfil som artistbilden för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Auto-search for lyrics</source>
+        <translation>Autosök efter låttext</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Sök efter låttext för aktuellt spår</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Autojustera sektionsstorlekar</translation>
+    </message>
+    <message>
+        <source>Automatically size columns to fill the available width</source>
+        <translation>Expandera automatiskt kolumner för att fylla den tillgängliga bredden</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Baksidsomslag…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the back cover for the selected tracks</source>
+        <translation>Bifoga en bildfil som baksidsomslaget för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Cancel current scan</source>
+        <translation>Avbryt aktuell skanning</translation>
+    </message>
+    <message>
+        <source>Cancel the current library scan</source>
+        <translation>Avbryt den aktuella biblioteksskanningen</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Städa</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>Ta bort icke-biblioteksspår som inte är i några spellistor och utgången uppspelningsstatistik</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Rensa</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation>Ta bort alla spår från den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Clear Current Playlist</source>
+        <translation>Rensa aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Clear layout</source>
+        <translation>Rensa layout</translation>
+    </message>
+    <message>
+        <source>Clear the current layout</source>
+        <translation>Rensa den aktuella layouten</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Konfigurera</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>Öppna bibliotekssidan i inställningsdialogen</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation>Kopiera de valda spåren</translation>
+    </message>
+    <message>
+        <source>Copy directory path</source>
+        <translation>Kopiera mappsökväg</translation>
+    </message>
+    <message>
+        <source>Copy the containing directories of the selected tracks</source>
+        <translation>Kopiera de innehållande mapparna av de valda spåren</translation>
+    </message>
+    <message>
+        <source>Copy file path</source>
+        <translation>Kopiera filsökväg</translation>
+    </message>
+    <message>
+        <source>Copy the file paths of the selected tracks</source>
+        <translation>Kopiera filsökvägarna för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>Mus följer uppspelning</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>Selektionen följer det spelande spåret vid spårbyte</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Klipp</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation>Klipp de valda spåren</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Default</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>Sätt uppspelningsordningen till default</translation>
+    </message>
+    <message>
+        <source>This action is deprecated and will be removed in a future release. Use ‘Delete’ with the target set to ‘Playing track’ instead.</source>
+        <translation>Den här handlingen är föråldrad och kommer tas bort i en framtida version. Använd ”Radera” med målet satt till ”Spelande spår” istället.</translation>
+    </message>
+    <message>
+        <source>Edit Opus header gain</source>
+        <translation>Redigera Opus rubrikförstärkning</translation>
+    </message>
+    <message>
+        <source>Manipulate the Opus header gain field</source>
+        <translation>Manipulera Opus rubrikförstärknings-fält</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Redigera autospellista</translation>
+    </message>
+    <message>
+        <source>Edit the selected autoplaylist</source>
+        <translation>Redigera den valda autospellistan</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>Redigera låttext</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>Öppna redigeraren för den aktuella låttexten</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Redigeringsläge</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>Växla layoutredigeringsläge</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Exportera som…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>Välj var detta inbäddade konstverk ska exporteras</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exportera layout…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>Spara den aktuella layouten till den specificerade filen</translation>
+    </message>
+    <message>
+        <source>Extract as…</source>
+        <translation>Extrahera som…</translation>
+    </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Välj var detta inbäddade konstverk ska extraheras</translation>
+    </message>
+    <message>
+        <source>Focus Search Bar</source>
+        <translation>Fokusera på sökruta</translation>
+    </message>
+    <message>
+        <source>Focus the first Search Bar found in the current layout</source>
+        <translation>Fokusera på det första sökfältet hittat i den aktuella layouten</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Vanliga frågor</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Öppna FAQ:n</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Framsidsomslag…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the front cover for the selected tracks</source>
+        <translation>Bifoga en bildfil som framsidsomslaget för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Generera saknad vågformsdata</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>Generera vågformsdata för de valda spåren om de saknas</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Gå tillbaka</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Återvänd till förra mappen</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Gå framåt</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Gå upp</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Gå upp till föräldramappen</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importera layout…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>Lägg till layouten från den specificerade filen</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Biblioteksträd</translation>
+    </message>
+    <message>
+        <source>Open the library tree window</source>
+        <translation>Öppna biblioteksträdsfönstret</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Läs in spellista…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Läs in spellistan från den specificerade filen</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Lås splittrare</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>Förhindra manuell ändring av storlek på splittrare utanför layoutredigeringsläge</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Logg</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>Öppna loggdialogen</translation>
+    </message>
+    <message>
+        <source>Look up metadata by artist and album…</source>
+        <translation>Sök upp metadata efter artist och album…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ artist and album</source>
+        <translation>Sök upp metadata med de valda spårens artist och album</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC…</source>
+        <translation>Sök upp metadata efter skiv-innehållsförteckning…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ disc TOC</source>
+        <translation>Sök upp metadata med de valda spårens skiv-innehållsförteckning</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Låttext</translation>
+    </message>
+    <message>
+        <source>Open lyrics in a separate window</source>
+        <translation>Öppna låttext i ett separat fönster</translation>
+    </message>
+    <message>
+        <source>Manage presets…</source>
+        <translation>Hantera förinställningar…</translation>
+    </message>
+    <message>
+        <source>Open playlist preset settings to create, edit or remove presets</source>
+        <translation>Öppna spellistsförinställning för att skapa, redigera eller ta bort förinställningar</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Mer…</translation>
+    </message>
+    <message>
+        <source>Open the sorting presets settings</source>
+        <translation>Öppna sorterings-förinställnings-inställningar</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Ny autospellista</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Ny grupp</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Skapa en ny tom grupp</translation>
+    </message>
+    <message>
+        <source>New layout…</source>
+        <translation>Ny layout…</translation>
+    </message>
+    <message>
+        <source>Create a new layout</source>
+        <translation>Skapa en ny layout</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Ny spellista</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>Börja spela nästa spår i aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Next album</source>
+        <translation>Nästa album</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the next album in the current playlist</source>
+        <translation>Börja spela det första spåret från nästa album i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Open audio CD…</source>
+        <translation>Öppna ljud-CD…</translation>
+    </message>
+    <message>
+        <source>Open an audio CD for playback or ripping</source>
+        <translation>Öppna en ljud-CD för uppspelning eller rippning</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation>Öppna innehållande mapp</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Öppna mappen som innehåller de valda spåren</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Optimera</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>Minska diskanvändning och förbättra frågeprestanda</translation>
+    </message>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>Oscilloskop</translation>
+    </message>
+    <message>
+        <source>Open an oscilloscope in a separate window</source>
+        <translation>Öppna ett oscilloskop i ett separat fönter</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Klistra in</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation>Klistra in de valda spåren</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Paus</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation>Pausa uppspelning</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Spela</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Starta uppspelning av de valda filerna</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation>Spela nu</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected queue track</source>
+        <translation>Starta uppspelning av det valda köspåret</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Uppspelningskö</translation>
+    </message>
+    <message>
+        <source>Open the playback queue window</source>
+        <translation>Öppna uppspelningsköfönstret</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>Uppspelning följer mus</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>Börja spela det valda spåret när det spelande spåret tar slut</translation>
+    </message>
+    <message>
+        <source>Playlist Manager</source>
+        <translation>Spellistshanterare</translation>
+    </message>
+    <message>
+        <source>Open the playlist manager window</source>
+        <translation>Öppna spellistshareringsfönstret</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>Börja spela föregående spår i aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Previous album</source>
+        <translation>Föregående album</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the previous album in the current playlist</source>
+        <translation>Börja spela det första spåret från föregående album i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Egenskaper</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>Öppna egenskapsdialogen</translation>
+    </message>
+    <message>
+        <source>Queue next</source>
+        <translation>Köa som nästa</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Köa till nästa spelning</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Lägg till de valda spåren längst fram i uppspelningskön</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Snabbsök</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>Visa snabbsöks-popup</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Snabb-setup</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>Öpnna snabb-setup-dialogen</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Snabbstart</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Öppna snabbstartsguiden</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Snabbsök efter konstverk</translation>
+    </message>
+    <message>
+        <source>Search for artwork and automatically choose the best match for this cover type</source>
+        <translation>Sök efter konstverk och välj automatiskt den bästa matchningen för denna omslagstyp</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Avsluta</translation>
+    </message>
+    <message>
+        <source>Quit fooyin</source>
+        <translation>Avsluta fooyin</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation>Radiobläddrare</translation>
+    </message>
+    <message>
+        <source>Open the Radio Browser window</source>
+        <translation>Öppna radiobläddrar-fönstret</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Slumpmässig</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>Sätt uppspelningsordningen till att spela ett slumpmässigt spår i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Random album</source>
+        <translation>Slumpmässigt album</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of a random album in the current playlist</source>
+        <translation>Börja spela första spåret på ett slumpmässigt album i aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Random track</source>
+        <translation>Slumpmässigt spår</translation>
+    </message>
+    <message>
+        <source>Start playing a random track in the current playlist</source>
+        <translation>Börja spela ett slumpmässigt spår i aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Gör om</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation>Gör om den föregående spellistsändringen</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Regenerera vågformsdata</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>Regenerera vågformsdata för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation>Ladda om taggar från filer</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation>Ersätt taggar i valda spår med taggar från filerna</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation>Ladda om taggar från modifierade filer</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation>Ersätt taggar i valda spår med taggar från filerna om modifierade</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Ladda om spår</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>Ladda om metadata från alla filer för alla spår i bibliotek</translation>
+    </message>
+    <message>
+        <source>Remember Current Preset</source>
+        <translation>Kom ihåg aktuell förinställning</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Ta bort</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>Ta bort detta konstverk</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Ta bort allt konstverk</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>Ta bort allt konstverk som är associerat med de valda spåren (inbäddade, mapp)</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Ta bort konstverk</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation>Ta bort dubletter</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation>Ta bort spårdubletter från spellistan</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation>Ta bort från mina stationer</translation>
+    </message>
+    <message>
+        <source>Remove the selected stations from My Stations</source>
+        <translation>Ta bort de valda stationerna från mina stationer</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Ta bort från uppspelningskö</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation>Ta bort de valda spåren från uppspelningskön</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation>Ta bort spellista</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlist</source>
+        <translation>Ta bort den valda spellistan</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>Ta bort otillgängliga spår</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>Ta bort otillgängliga spår från databasen och bibliotek</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Ta bort vågformsdata</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>Ta bort all existerande vågformsdata för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Döp om</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation>Döp om den valda spellistan</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Döp om spellista</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Upprepa album</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>Sätt uppspelningsordningen till att upprepa det aktuella albumet</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Upprepa spellista</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>Sätt uppspelningsordningen till att upprepa den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Upprepa spår</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>Sätt uppspelningsordningen till att upprepa det aktuella spåret</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Ersätt aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Ersätt inehållet av aktuell spellistan med de valda spåren</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Ersätt uppspelningskö</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Ersätt uppspelningskön med de valda spåren</translation>
+    </message>
+    <message>
+        <source>Reset filters</source>
+        <translation>Återställ filter</translation>
+    </message>
+    <message>
+        <source>Reset all filters</source>
+        <translation>Återställ alla filter</translation>
+    </message>
+    <message>
+        <source>Reset layout</source>
+        <translation>Återställ layout</translation>
+    </message>
+    <message>
+        <source>Reset the current layout to the built-in default</source>
+        <translation>Återställ den aktuella layouten till den inbyggda defaulten</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>Återställ ovan efter att ha stoppat</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>Återställ ”Stoppa efter nuvarande” efter att ha stoppat</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Spara alla spellistor…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Spara alla spellistor till den specificerade platsen</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Spara låttext</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Spara låttext med aktuella inställningar</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Spara spellista…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Spara den aktuella spellistan till den specificerade filen</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Skanna efter ändringar</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>Uppdatera spår i bibliotek som har modifierats på disk</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation>Skriptredigerare</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>Öppna skriptredigerardialogen</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Skriptningshjälp</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Öppna skriptningsdokumentationen</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Sök</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Sök i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Sök efter konstverk…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>Sök efter konstverk för de valda spåren</translation>
+    </message>
+    <message>
+        <source>Search for lyrics…</source>
+        <translation>Sök efter låttext…</translation>
+    </message>
+    <message>
+        <source>Open the lyrics search dialog for the current track</source>
+        <translation>Öppna låttext-sökdialogen för det aktuella spåret</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Sökningshjälp</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Öppna sökningdokumentationen</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Välj alla</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation>Välj alla spår i den aktuella spellistan</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Inställningar</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Öppna inställningsdialogen</translation>
+    </message>
+    <message>
+        <source>Show Recently Added</source>
+        <translation>Visa nyligen tillagda</translation>
+    </message>
+    <message>
+        <source>Show tracks added in the last few weeks</source>
+        <translation>Visa spår som lagts till de senaste veckorna</translation>
+    </message>
+    <message>
+        <source>Show Recently Played</source>
+        <translation>Visa nyligen spelade</translation>
+    </message>
+    <message>
+        <source>Show tracks played in the last few weeks</source>
+        <translation>Visa spår som spelats de senaste veckorna</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Visa spelande spår</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>Visa det aktuellt spelande spåret i spellistan</translation>
+    </message>
+    <message>
+        <source>Show search bar</source>
+        <translation>Visa sökruta</translation>
+    </message>
+    <message>
+        <source>Show or hide the Radio Browser filter bar</source>
+        <translation>Visa eller dölj radiobläddrar-filterrutan</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Blanda album</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>Sätt uppspelningsordningen till att blanda album i aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Blanda spår</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>Sätt uppspelningsordningen till att blanda spår i aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Sort all playlists</source>
+        <translation>Sortera alla spellistor</translation>
+    </message>
+    <message>
+        <source>Sort all playlists alphabetically</source>
+        <translation>Sortera alla spellistor i alfabetisk ordning</translation>
+    </message>
+    <message>
+        <source>Sort playlists in group</source>
+        <translation>Sortera spellistor i grupp</translation>
+    </message>
+    <message>
+        <source>Sort playlists in the selected group alphabetically</source>
+        <translation>Sortera spellistor i den valda grupper i alfabetisk ordning</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation>Spektrogram</translation>
+    </message>
+    <message>
+        <source>Open a spectrogram in a separate window</source>
+        <translation>Öppna ett spektrogram i ett separat fönster</translation>
+    </message>
+    <message>
+        <source>Spectrum</source>
+        <translation>Spektrum</translation>
+    </message>
+    <message>
+        <source>Open a spectrum in a separate window</source>
+        <translation>Öppna ett spektrum i ett separat fönster</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stopp</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Stoppa uppspelning</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Stoppa efter nuvarande</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>Stoppa uppspelning vid slutet av det aktuella spåret</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>Stoppa efter den här</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation>Stoppa uppspelning vid slutet av det valda spåret</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Ångra</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Ångra föregående layoutändring</translation>
+    </message>
+    <message>
+        <source>Verify integrity</source>
+        <translation>Verifiera integritet</translation>
+    </message>
+    <message>
+        <source>Decode the selected tracks and report file or checksum errors</source>
+        <translation>Avkoda de valda spåren och rapportera fil- eller kontrollsummafel</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>Visa full storlek</translation>
+    </message>
+    <message>
+        <source>View the artwork for the selected track at full size</source>
+        <translation>Visa konstverket för de valda spåren i full storlek</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Vågforms-letruta</translation>
+    </message>
+    <message>
+        <source>Open a waveform seekbar in a separate window</source>
+        <translation>Öppna en vågforms-letruta i ett separat fönster</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -57,28 +1108,12 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>Ny grupp</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>Skapa en ny tom grupp</translation>
-    </message>
-    <message>
         <source>New layout</source>
         <translation>Ny layout</translation>
     </message>
     <message>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Lägg till och arrangera widgetar för att anpassa din layout.</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Döp om</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopiera</translation>
     </message>
     <message>
         <source>Save</source>
@@ -112,14 +1147,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Ny autospellista</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Redigera autospellista</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>Namn</translation>
     </message>
@@ -146,10 +1173,6 @@
     <message>
         <source>and</source>
         <translation>och</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Ta bort</translation>
     </message>
     <message>
         <source>Add</source>
@@ -187,136 +1210,16 @@
         <translation>Hjälp</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Lägg till filer…</translation>
-    </message>
-    <message>
-        <source>Add stream URL…</source>
-        <translation>Lägg till ström-URL…</translation>
-    </message>
-    <message>
-        <source>Open audio CD…</source>
-        <translation>Öppna ljud-CD…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Ny spellista</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Läs in spellista…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Spara spellista…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Spara alla spellistor…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Avsluta</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Ångra</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Gör om</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation>Klipp</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Klistra in</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Rensa</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation>Ta bort dubletter</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>Ta bort otillgängliga spår</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Välj alla</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Sök</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Inställningar</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Snabb-setup</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Logg</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation>Skriptredigerare</translation>
-    </message>
-    <message>
-        <source>Playlist Manager</source>
-        <translation>Spellistshanterare</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Biblioteksträd</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>Uppspelningskö</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>Låttext</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation>Radiobläddrare</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>Visualiseringar</translation>
-    </message>
-    <message>
-        <source>Oscilloscope</source>
-        <translation>Oscilloskop</translation>
     </message>
     <message>
         <source>Peak Meter</source>
         <translation>Peak-meter</translation>
     </message>
     <message>
-        <source>Spectrogram</source>
-        <translation>Spektrogram</translation>
-    </message>
-    <message>
-        <source>Spectrum</source>
-        <translation>Spektrum</translation>
-    </message>
-    <message>
         <source>VU Meter</source>
         <translation>VU-meter</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>Vågforms-letruta</translation>
     </message>
     <message>
         <source>projectM</source>
@@ -327,84 +1230,8 @@
         <translation>Equalizer</translation>
     </message>
     <message>
-        <source>Focus Search Bar</source>
-        <translation>Fokusera på sökruta</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>Visa spelande spår</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Redigeringsläge</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Lås splittrare</translation>
-    </message>
-    <message>
-        <source>New layout…</source>
-        <translation>Ny layout…</translation>
-    </message>
-    <message>
-        <source>Clear layout</source>
-        <translation>Rensa layout</translation>
-    </message>
-    <message>
-        <source>Reset layout</source>
-        <translation>Återställ layout</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importera layout…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Exportera layout…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Stopp</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Spela</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Paus</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Nästa</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Föregående</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Slumpmässig</translation>
-    </message>
-    <message>
-        <source>Random track</source>
-        <translation>Slumpmässigt spår</translation>
-    </message>
-    <message>
-        <source>Random album</source>
-        <translation>Slumpmässigt album</translation>
-    </message>
-    <message>
         <source>Skip to</source>
         <translation>Hoppa till</translation>
-    </message>
-    <message>
-        <source>Next album</source>
-        <translation>Nästa album</translation>
-    </message>
-    <message>
-        <source>Previous album</source>
-        <translation>Föregående album</translation>
     </message>
     <message>
         <source>A–B repeat</source>
@@ -423,104 +1250,8 @@
         <translation>Rensa A–B-upprepning</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>Default</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Upprepa spår</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Upprepa album</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Upprepa spellista</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Blanda spår</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>Blanda album</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>Mus följer uppspelning</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>Uppspelning följer mus</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>Stoppa efter nuvarande</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation>Återställ ovan efter att ha stoppat</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>Skanna efter ändringar</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>Ladda om spår</translation>
-    </message>
-    <message>
-        <source>Cancel current scan</source>
-        <translation>Avbryt aktuell skanning</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>Databas</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Städa</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Optimera</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Snabbsök</translation>
-    </message>
-    <message>
-        <source>Show Recently Played</source>
-        <translation>Visa nyligen spelade</translation>
-    </message>
-    <message>
-        <source>Show Recently Added</source>
-        <translation>Visa nyligen tillagda</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Konfigurera</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Snabbstart</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Skriptningshjälp</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Sökningshjälp</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Vanliga frågor</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Om</translation>
     </message>
 </context>
 <context>
@@ -623,10 +1354,6 @@
     <message>
         <source>Themes</source>
         <translation>Teman</translation>
-    </message>
-    <message>
-        <source>Choose where to extract this embedded artwork</source>
-        <translation>Välj var detta inbäddade konstverk ska extraheras</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1020,6 +1747,88 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation>Visa rubrik</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation>Visa skrollningslist (vertikal)</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation>Zebramönstrade rader</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation>Spelande spår</translation>
+    </message>
+    <message>
+        <source>Selected track</source>
+        <translation>Valt spår</translation>
+    </message>
+    <message>
+        <source>Playing (or selected when stopped)</source>
+        <translation>Spelande (eller valt när stoppad)</translation>
+    </message>
+    <message>
+        <source>Playing (blank at startup)</source>
+        <translation>Spelande (blank vid uppstart)</translation>
+    </message>
+    <message>
+        <source>Playing (blank when stopped)</source>
+        <translation>Spelande (blank när stoppad)</translation>
+    </message>
+    <message>
+        <source>Preferred track</source>
+        <translation>Föredraget spår</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Sektioner</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>Källa</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Filnamn</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>Övrigt…</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>Mönster</translation>
+    </message>
+    <message>
+        <source>Auto Capitalisation</source>
+        <translation>Autoversalisering</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skript</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Förhandsvisning</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Filnamn</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>Ok</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1050,18 +1859,6 @@
     <message>
         <source>Position</source>
         <translation>Position</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Gå tillbaka</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Gå framåt</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Gå upp</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -1239,20 +2036,12 @@
         <translation>Helskärm</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Lägg till i uppspelningskö</translation>
-    </message>
-    <message>
         <source>Randomise</source>
         <translation>Slumpa</translation>
     </message>
     <message>
         <source>Reverse</source>
         <translation>Omvänd</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Köa till nästa spelning</translation>
     </message>
     <message>
         <source>Previous Album</source>
@@ -1265,10 +2054,6 @@
     <message>
         <source>Random Album</source>
         <translation>Slumpmässigt album</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Egenskaper</translation>
     </message>
     <message>
         <source>Quick Tagger</source>
@@ -1287,30 +2072,6 @@
         <translation>Tåggla älskad för de valda spåren</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation>Öppna innehållande mapp</translation>
-    </message>
-    <message>
-        <source>Copy file path</source>
-        <translation>Kopiera filsökväg</translation>
-    </message>
-    <message>
-        <source>Copy directory path</source>
-        <translation>Kopiera mappsökväg</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation>Ladda om taggar från filer</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation>Stoppa efter den här</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Lägg till mappar…</translation>
-    </message>
-    <message>
         <source>Remove Current Playlist</source>
         <translation>Ta bort aktuell spellista</translation>
     </message>
@@ -1323,14 +2084,6 @@
         <translation>Skär</translation>
     </message>
     <message>
-        <source>Replace playback queue</source>
-        <translation>Ersätt uppspelningskö</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Ta bort från uppspelningskö</translation>
-    </message>
-    <message>
         <source>Love selected tracks</source>
         <translation>Älska valda spår</translation>
     </message>
@@ -1339,20 +2092,12 @@
         <translation>Oälska valda spår</translation>
     </message>
     <message>
-        <source>Search for artwork…</source>
-        <translation>Sök efter konstverk…</translation>
-    </message>
-    <message>
         <source>Auto-extract artwork to files</source>
         <translation>Autoextrahera konstverk till filer</translation>
     </message>
     <message>
         <source>Converter setup…</source>
         <translation>Konverterar-setup…</translation>
-    </message>
-    <message>
-        <source>Verify integrity</source>
-        <translation>Verifiera integritet</translation>
     </message>
     <message>
         <source>File operations…</source>
@@ -1365,18 +2110,6 @@
     <message>
         <source>Toggle scrobbling</source>
         <translation>Tåggla skrobbling</translation>
-    </message>
-    <message>
-        <source>Search for lyrics…</source>
-        <translation>Sök efter låttext…</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation>Redigera låttext</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>Återställ ”Stoppa efter nuvarande” efter att ha stoppat</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -1446,24 +2179,12 @@
         <translation>Konstverk</translation>
     </message>
     <message>
-        <source>View full size</source>
-        <translation>Visa full storlek</translation>
-    </message>
-    <message>
         <source>Attach image</source>
         <translation>Bifoga bild</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Ta bort allt konstverk</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation>Taggning</translation>
-    </message>
-    <message>
-        <source>Look up metadata by artist and album…</source>
-        <translation>Sök upp metadata efter artist och album…</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -1522,20 +2243,8 @@
         <translation>Gruppering</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>Lägg till ny spellista</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>Lägg till ny autospellista</translation>
-    </message>
-    <message>
         <source>Restore playlist order</source>
         <translation>Återställ spellistsordning</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>Döp om spellista</translation>
     </message>
     <message>
         <source>Lock playlist</source>
@@ -1550,16 +2259,8 @@
         <translation>Flytta höger</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation>Ta bort spellista</translation>
-    </message>
-    <message>
         <source>Remove group</source>
         <translation>Ta bort grupp</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Mer…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1607,6 +2308,37 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Layoutredigering</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Biblioteksfilter</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>Separator</translation>
+    </message>
+    <message>
+        <source>Remove separator</source>
+        <translation>Ta bort separator</translation>
+    </message>
+    <message>
+        <source>Insert separator before</source>
+        <translation>Infoga separator innan</translation>
+    </message>
+    <message>
+        <source>Insert separator after</source>
+        <translation>Infoga separator efter</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Återställ defaulter</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1640,10 +2372,6 @@
         <translation>Visningsalternativ</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation>Källa</translation>
-    </message>
-    <message>
         <source>Current playlist mode uses the displayed playlist as its source and selects the matching tracks in that playlist.</source>
         <translation>Aktuella spellistsläget använder den visade spellistan som dess källa och väljer de matchande spåren i den spellistan.</translation>
     </message>
@@ -1672,16 +2400,8 @@
         <translation>Konstverk (högeretiketter)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation>Visa rubrik</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation>Visa skrollningslist</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation>Zebramönstrade rader</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1732,16 +2452,8 @@
         <translation>Visa stängknapp</translation>
     </message>
     <message>
-        <source>Play now</source>
-        <translation>Spela nu</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation>Lägg till längst fram i uppspelningskö</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Ersätt aktuell spellista</translation>
     </message>
     <message>
         <source>Show artwork in expanded groups</source>
@@ -2305,6 +3017,138 @@
         <translation>Visa aktuell spellistsinfo</translation>
     </message>
     <message>
+        <source>Save last state of deleted playlists</source>
+        <translation>Spara senaste tillstånd av raderade spellistor</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Markera otillgängliga spår vid uppstart</translation>
+    </message>
+    <message>
+        <source>Layout animation</source>
+        <translation>Layoutanimering</translation>
+    </message>
+    <message>
+        <source>Crossfade</source>
+        <translation>Korstona</translation>
+    </message>
+    <message>
+        <source>Fade through background</source>
+        <translation>Tona genom bakgrund</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Visa åtgärdstips</translation>
+    </message>
+    <message>
+        <source>Edit values on single click</source>
+        <translation>Redigera värden med enkelklick</translation>
+    </message>
+    <message>
+        <source>Application icon</source>
+        <translation>Applikationsikon</translation>
+    </message>
+    <message>
+        <source>Dragon</source>
+        <translation>Drake</translation>
+    </message>
+    <message>
+        <source>Typographic</source>
+        <translation>Typografisk</translation>
+    </message>
+    <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>Sök efter konstverk endast via MusicBrainz-ID</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>Sök via MusicBrainz-ID eller ladda upp om inte hittad</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>Ladda endast upp konstverk</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>Ladda upp konstverk eller sök via MusicBrainz-ID om inte hittad</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 timme</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 timmar</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 timmar</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 timmar</translation>
+    </message>
+    <message>
+        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
+        <translation>Kontrollerar hur individuella spår är etiketterade i egenskaps-sidrutan.</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Hoppa över externa källor om lokal låttext är hittad</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Sparningsplan</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Spara manuellt</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Autospara</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Autospara efter 60 sekunder eller 1/3 av spårlängden</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Sparmetod</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Spara till metadata-tagg</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Spara till mapp</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Mapp</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Filnamn</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Sparformat</translation>
+    </message>
+    <message>
+        <source>Conflict policy</source>
+        <translation>Konfliktpolicy</translation>
+    </message>
+    <message>
+        <source>Keep Original</source>
+        <translation>Behåll ursprungliga</translation>
+    </message>
+    <message>
+        <source>Remove Original</source>
+        <translation>Ta bort ursprungliga</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Spara allt</translation>
     </message>
@@ -2390,13 +3234,6 @@
     </message>
 </context>
 <context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>Förhandsvisning</translation>
-    </message>
-</context>
-<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -2424,10 +3261,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Återställ sida</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation>Ok</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -2497,20 +3330,8 @@
         <translation>Gränssnitt</translation>
     </message>
     <message>
-        <source>Layout animation</source>
-        <translation>Layoutanimering</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>Effekt:</translation>
-    </message>
-    <message>
-        <source>Crossfade</source>
-        <translation>Korstona</translation>
-    </message>
-    <message>
-        <source>Fade through background</source>
-        <translation>Tona genom bakgrund</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -2535,14 +3356,6 @@
     <message>
         <source>Application icon:</source>
         <translation>Applikationsikon:</translation>
-    </message>
-    <message>
-        <source>Dragon</source>
-        <translation>Drake</translation>
-    </message>
-    <message>
-        <source>Typographic</source>
-        <translation>Typografisk</translation>
     </message>
     <message>
         <source>Browse…</source>
@@ -2583,10 +3396,6 @@
     <message>
         <source>Window title:</source>
         <translation>Fönstertitel:</translation>
-    </message>
-    <message>
-        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
-        <translation>Kontrollerar hur individuella spår är etiketterade i egenskaps-sidrutan.</translation>
     </message>
     <message>
         <source>Full star symbol:</source>
@@ -2825,16 +3634,8 @@
         <translation>Ladda ner</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Sparmetod</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Inbädda i fil</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Spara till mapp</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -2885,16 +3686,8 @@
         <translation>Obockade saker kommer vara dolda från uppspelningsköns snabbmeny.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Layoutredigering</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Obockade saker kommer vara dolda från layoutredigeringens snabbmeny.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Biblioteksfilter</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -2969,20 +3762,12 @@
         <translation>Visning</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>Visa åtgärdstips</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Dubbelklick:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation>Mellanklick:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation>Skript</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -3083,10 +3868,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>Markera otillgängliga spår vid uppspelning</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>Markera otillgängliga spår vid uppstart</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -3889,10 +4670,6 @@
         <translation>Flytta raderade eller tomma spellistor till papperskorg</translation>
     </message>
     <message>
-        <source>Save last state of deleted playlists</source>
-        <translation>Spara senaste tillstånd av raderade spellistor</translation>
-    </message>
-    <message>
         <source>Save any changes made to a playlist before it was deleted</source>
         <translation>Spara ändringar gjort till en spellista innan den var raderad</translation>
     </message>
@@ -3993,10 +4770,6 @@
         <translation>Fält</translation>
     </message>
     <message>
-        <source>Edit values on single click</source>
-        <translation>Redigera värden med enkelklick</translation>
-    </message>
-    <message>
         <source>Automatically search for lyrics on starting playback</source>
         <translation>Sök automatiskt efter låttext vid start av uppspelning</translation>
     </message>
@@ -4009,36 +4782,8 @@
         <translation>Hoppa över återstående källor när låttext är hittad</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>Hoppa över externa källor om lokal låttext är hittad</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>Sparningsplan</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>Spara manuellt</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>Autospara</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>Autospara efter 60 sekunder eller 1/3 av spårlängden</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>Spara till metadata-tagg</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>Autosparningspreferens</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>Sparformat</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>
@@ -4055,10 +4800,6 @@
     <message>
         <source>Conflict policy:</source>
         <translation>Konfliktpolicy:</translation>
-    </message>
-    <message>
-        <source>Keep Original</source>
-        <translation>Behåll ursprungliga</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -4171,38 +4912,6 @@
     <message>
         <source>Show artwork</source>
         <translation>Visa konstverk</translation>
-    </message>
-    <message>
-        <source>Search for artwork via MusicBrainz ID only</source>
-        <translation>Sök efter konstverk endast via MusicBrainz-ID</translation>
-    </message>
-    <message>
-        <source>Search via MusicBrainz ID, or upload if not found</source>
-        <translation>Sök via MusicBrainz-ID eller ladda upp om inte hittad</translation>
-    </message>
-    <message>
-        <source>Upload artwork only</source>
-        <translation>Ladda endast upp konstverk</translation>
-    </message>
-    <message>
-        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
-        <translation>Ladda upp konstverk eller sök via MusicBrainz-ID om inte hittad</translation>
-    </message>
-    <message>
-        <source>1 hour</source>
-        <translation>1 timme</translation>
-    </message>
-    <message>
-        <source>12 hours</source>
-        <translation>12 timmar</translation>
-    </message>
-    <message>
-        <source>24 hours</source>
-        <translation>24 timmar</translation>
-    </message>
-    <message>
-        <source>72 hours</source>
-        <translation>72 timmar</translation>
     </message>
     <message>
         <source>Logarithmic dB</source>
@@ -4448,6 +5157,10 @@
 <context>
     <name>properties</name>
     <message>
+        <source>Toggle Sidebar</source>
+        <translation>Växla sidruta</translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation>Verktyg</translation>
     </message>
@@ -4591,6 +5304,10 @@
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Automatically Fill Values</source>
+        <translation>Fyll in värden automatiskt</translation>
+    </message>
     <message>
         <source>Playlist Layout</source>
         <translation>Spellistslayout</translation>

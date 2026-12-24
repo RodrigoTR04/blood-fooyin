@@ -2,6 +2,81 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="id" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Tambah ke antrian pemutaran</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Bagian ukuran otomatis</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Sampul Belakang…</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Konfigurasikan</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Salin</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation type="unfinished">Sunting Autoplaylist</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Sampul Depan…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Kembali</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Selanjutnya</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Ke atas</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Tempel</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Putar</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Antrian untuk pemutaran berikutnya</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Hapus</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Hapus dari antrian pemutaran</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">Ubah nama</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Timpa dengan daftar putar saat ini</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Timpa antrian pemutaran</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -10,14 +85,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>Rename</source>
-        <translation type="unfinished">Ubah nama</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Salin</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation>Simpan</translation>
@@ -34,16 +101,8 @@
 <context>
     <name>auto</name>
     <message>
-        <source>Edit autoplaylist</source>
-        <translation type="unfinished">Sunting Autoplaylist</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation type="unfinished">Nama</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Hapus</translation>
     </message>
     <message>
         <source>Add</source>
@@ -79,18 +138,6 @@
     <message>
         <source>Help</source>
         <translation>Bantuan</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Tempel</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Putar</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Konfigurasikan</translation>
     </message>
 </context>
 <context>
@@ -243,19 +290,18 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Tampilkan tajuk</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Warna row alternatif</translation>
+    </message>
+</context>
+<context>
     <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>Kembali</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Selanjutnya</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Ke atas</translation>
-    </message>
     <message>
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>
@@ -277,22 +323,6 @@
     <message>
         <source>Directory Browser</source>
         <translation>Penjelajah Direktori</translation>
-    </message>
-    <message>
-        <source>Add to playback queue</source>
-        <translation>Tambah ke antrian pemutaran</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Antrian untuk pemutaran berikutnya</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Timpa antrian pemutaran</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Hapus dari antrian pemutaran</translation>
     </message>
 </context>
 <context>
@@ -354,22 +384,21 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Menyunting Tampilan</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Filter Pustaka</translation>
+    </message>
+</context>
+<context>
     <name>options_filters</name>
     <message>
         <source>View mode</source>
         <translation>Mode lihat</translation>
-    </message>
-    <message>
-        <source>Show header</source>
-        <translation type="unfinished">Tampilkan tajuk</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Warna row alternatif</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Timpa dengan daftar putar saat ini</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -445,16 +474,8 @@
         <translation>Batal centang item akan menyembunyikan dari menu konteks peramban direktori.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Menyunting Tampilan</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Item yang tidak dipilih akan disembunyikan dari menu konteks penyuntingan tata letak.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Filter Pustaka</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>

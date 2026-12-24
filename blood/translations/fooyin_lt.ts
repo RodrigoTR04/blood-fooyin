@@ -2,6 +2,261 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="lt" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Apie</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Atidaryti "apie" dialogą</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Pridėti failus…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Pridėti pasirinktus failus į dabartinį grojaraštį</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Pridėti Aplankus…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Pridėti pasirinkto aplanko turinį į dabartinį grojaraštį</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Sukurti naują tuščią grojaraštį</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Pridėti į grojimo eilę</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Pridėti pasirinktas dainas į grojimo eilę</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Prijungti pasirinktas dainas į dabartinį grojaraštį</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Auto-dydžio skyriai</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Galinis viršelis…</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopijuoti</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Redagavimo režimas</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>Perjungti išdėstymo redagavimo režimą</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Eksportuoti išdėstymą…</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Dažnai klausiami klausimai</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Atidaryti dažnai klausiamus klausimus</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Priekinis viršelis…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Grįžti</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Grįžti į praeitą katalogą</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Eiti į priekį</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Eiti į viršų</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Eiti į pirminį katalogą</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importuoti išdėstymą…</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Įkelti grojaraštį…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Įkelti grojaraštį iš pasirinkto failo</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Užrakinti skirtstytuvą</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Daugiau…</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Naujas grojaraštis</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation type="unfinished">Pristabdyti grojimą</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Paleisti</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Pradėti pasirinktų dainų grojimą</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Greitas įkurimas</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Greitas startas</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Atidaryti greito paleidimo gidą</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Išeiti</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Sugražinti į priekį</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Perkrauti žymas iš failų</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation type="unfinished">Pakeisti žymas pasirinktose dainose su žymomis iš failų</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation type="unfinished">Perkrauti žymas iš modifikuotų failų</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation type="unfinished">Pakeisti žymas pasirinktose dainose su žymomis iš failų, jei modifikuota</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Pašalinti</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Pašalinti grojaraštį</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Pervadinti</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Pakeisti grojaraščio dainas su pasirinktomis dainomis</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Pakeisti grojimo eilę su pasirinktomis dainomis</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Išsaugoti visus grojaraščius. .…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Išsaugoti visus grojaraščius į pasirinktą aplanką</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Išsaugoti grojaraštį . .…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Išsaugoti dabartinį grojaraštį į pasirinktą failą</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Skriptu redaguotojas</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Skriptavimo pagalba</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Atidaryti skriptavimo dokumentaciją</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Paieška</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Ieškoti dabartiniame grojaraštyje</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Paieškos pagalba</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Atidaryti paieškos dokumentaciją</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Nustatymai</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Atidaryti nustatymų dialogą</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Sustabdyti</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation type="unfinished">Sustabdyti grojimą</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Sugražinti atgal</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -14,14 +269,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>Rename</source>
-        <translation>Pervadinti</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopijuoti</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation type="unfinished">Išsaugoti</translation>
@@ -44,10 +291,6 @@
     <message>
         <source>tracks</source>
         <translation>dainos</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Pašalinti</translation>
     </message>
     <message>
         <source>Add</source>
@@ -83,98 +326,6 @@
     <message>
         <source>Help</source>
         <translation>Pagalba</translation>
-    </message>
-    <message>
-        <source>Add files…</source>
-        <translation>Pridėti failus…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Naujas grojaraštis</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Įkelti grojaraštį…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Išsaugoti grojaraštį . .…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Išsaugoti visus grojaraščius. .…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Išeiti</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Sugražinti atgal</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Sugražinti į priekį</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Paieška</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Nustatymai</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Greitas įkurimas</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation type="unfinished">Skriptu redaguotojas</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Redagavimo režimas</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Užrakinti skirtstytuvą</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importuoti išdėstymą…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Eksportuoti išdėstymą…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Sustabdyti</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Paleisti</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Greitas startas</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Skriptavimo pagalba</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Paieškos pagalba</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Dažnai klausiami klausimai</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Apie</translation>
     </message>
 </context>
 <context>
@@ -344,6 +495,40 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Rodyti antraštę</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Kintančios eilių spalvos</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished">Šaltinis</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Failų pavadinimai</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation type="unfinished">Kiti…</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Failo pavadinimas</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -359,18 +544,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>Grįžti</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Eiti į priekį</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Eiti į viršų</translation>
-    </message>
     <message>
         <source>Mute</source>
         <translation type="unfinished">Išjungti garsą</translation>
@@ -409,24 +582,12 @@
         <translation type="unfinished">Katalogo naršyklė</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Pridėti į grojimo eilę</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Pajudinti į viršų</translation>
     </message>
     <message>
         <source>Move down</source>
         <translation type="unfinished">Pajudinti į apačią</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation type="unfinished">Perkrauti žymas iš failų</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Pridėti Aplankus…</translation>
     </message>
 </context>
 <context>
@@ -467,14 +628,6 @@
         <translation type="unfinished">Išankstiniai nustatymai</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Pašalinti grojaraštį</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Daugiau…</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Sulyginimas</translation>
     </message>
@@ -509,10 +662,6 @@
         <translation type="unfinished">Rodymo nustatymai</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation type="unfinished">Šaltinis</translation>
-    </message>
-    <message>
         <source>Artwork (no labels)</source>
         <translation type="unfinished">Viršelis (be etiketės)</translation>
     </message>
@@ -525,16 +674,8 @@
         <translation type="unfinished">Viršelis (dešinės etiketės)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Rodyti antraštę</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">Rodyti slinkimo juostą</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Kintančios eilių spalvos</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -677,13 +818,13 @@
         <source>Raise</source>
         <translation>Pakelti</translation>
     </message>
+    <message>
+        <source>Filename</source>
+        <translation type="unfinished">Failo pavadinimas</translation>
+    </message>
 </context>
 <context>
     <name>pages</name>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
     <message>
         <source>More</source>
         <translation>Daugiau</translation>

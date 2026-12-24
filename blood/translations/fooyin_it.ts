@@ -2,6 +2,225 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="it" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Aggiungi File…</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Aggiungi Cartelle…</translation>
+    </message>
+    <message>
+        <source>Add to My Stations</source>
+        <translation>Aggiungi a Le Mie Stazioni</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Aggiungi alla playlist di coda</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Aggiungi le tracce selezionate alla coda di riproduzione</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Accoda le tracce selezionate alla playlist corrente</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Dimensioni automatiche</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Copertina Posteriore…</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Configura</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copia</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predefinito</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Modifica la playlist automatica</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Esporta come…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>Scegli dove esportare questo artwork incorporato</translation>
+    </message>
+    <message>
+        <source>Extract as…</source>
+        <translation>Estrai come…</translation>
+    </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Scegli dove estrarre questo artwork incorporato</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Copertina Frontale…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Torna indietro</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Torna alla directory precedente</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vai avanti</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Vai su</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Vai alla directory superiore</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Testi</translation>
+    </message>
+    <message>
+        <source>Open audio CD…</source>
+        <translation>Apri audio e &amp; CD…</translation>
+    </message>
+    <message>
+        <source>Open an audio CD for playback or ripping</source>
+        <translation>Apri un CD audio per la riproduzione o il ripping</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation>Apri cartella contenitore</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Incolla</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Riproduci</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Avvia riproduzione dei file selezionati</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Accoda come prossimo</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Aggiungi le tracce selezionate all'inizio della coda di riproduzione</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Ricerca rapida artwork</translation>
+    </message>
+    <message>
+        <source>Search for artwork and automatically choose the best match for this cover type</source>
+        <translation>Cerca artwork e scegli automaticamente la corrispondenza migliore per questo tipo di copertina</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation>Esplora Radio</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Ripeti</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>Rimuovi questo artwork</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Rimuovi artwork</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation>Rimuovi da Le Mie Stazioni</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Rimuovi dalla coda di riproduzione</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Rimpiazza playlist attuale</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Sostituisci il contenuto della playlist corrente con le tracce selezionate</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Rimpiazza playlist di coda</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Sostituisci la coda di riproduzione con le tracce selezionate</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Cerca</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Cerca nella playlist corrente</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Cerca artwork…</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Seleziona tutto</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Apri la finestra di dialogo delle impostazioni</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Annulla la modifica precedente del layout</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>Visualizza a dimensione intera</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -49,10 +268,6 @@
         <translation>Aggiungi e organizza i widget per personalizzare il tuo layout.</translation>
     </message>
     <message>
-        <source>Copy</source>
-        <translation>Copia</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>Salva</translation>
     </message>
@@ -76,10 +291,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>Edit autoplaylist</source>
-        <translation>Modifica la playlist automatica</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>Nome</translation>
     </message>
@@ -98,10 +309,6 @@
     <message>
         <source>and</source>
         <translation>e</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Rimuovi</translation>
     </message>
     <message>
         <source>Add</source>
@@ -139,52 +346,8 @@
         <translation>Aiuto</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Aggiungi File…</translation>
-    </message>
-    <message>
-        <source>Open audio CD…</source>
-        <translation>Apri audio e &amp; CD…</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Ripeti</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Incolla</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Seleziona tutto</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Cerca</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Impostazioni</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>Testi</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation>Esplora Radio</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>Visualizzazioni</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Riproduci</translation>
     </message>
     <message>
         <source>A–B repeat</source>
@@ -197,18 +360,6 @@
     <message>
         <source>Set B</source>
         <translation>Imposta B</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation>Predefinito</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Configura</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Info</translation>
     </message>
 </context>
 <context>
@@ -265,10 +416,6 @@
     <message>
         <source>Queue</source>
         <translation>Coda</translation>
-    </message>
-    <message>
-        <source>Choose where to extract this embedded artwork</source>
-        <translation>Scegli dove estrarre questo artwork incorporato</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -530,6 +677,52 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation>Mostra intestazione</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation>Brano in riproduzione</translation>
+    </message>
+    <message>
+        <source>Selected track</source>
+        <translation>Brano selezionato</translation>
+    </message>
+    <message>
+        <source>Playing (or selected when stopped)</source>
+        <translation>In riproduzione (o selezionato se in pausa)</translation>
+    </message>
+    <message>
+        <source>Playing (blank at startup)</source>
+        <translation>In riproduzione (vuoto all'avvio)</translation>
+    </message>
+    <message>
+        <source>Playing (blank when stopped)</source>
+        <translation>In riproduzione (vuoto quando fermo)</translation>
+    </message>
+    <message>
+        <source>Preferred track</source>
+        <translation>Brano preferito</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>Sorgente</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>Altro…</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -552,18 +745,6 @@
     <message>
         <source>Position</source>
         <translation>Posizione</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Torna indietro</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Vai avanti</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Vai su</translation>
     </message>
     <message>
         <source>DSP</source>
@@ -603,10 +784,6 @@
         <translation>Esplora Cartelle</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Aggiungi alla playlist di coda</translation>
-    </message>
-    <message>
         <source>Randomise</source>
         <translation>Randomizza</translation>
     </message>
@@ -615,36 +792,12 @@
         <translation>Inverti</translation>
     </message>
     <message>
-        <source>Queue to play next</source>
-        <translation>Accoda come prossimo</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation>Sposta su</translation>
     </message>
     <message>
         <source>Move down</source>
         <translation>Sposta giù</translation>
-    </message>
-    <message>
-        <source>Open containing folder</source>
-        <translation>Apri cartella contenitore</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Aggiungi Cartelle…</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Rimpiazza playlist di coda</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Rimuovi dalla coda di riproduzione</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Cerca artwork…</translation>
     </message>
     <message>
         <source>Converter setup…</source>
@@ -685,10 +838,6 @@
     <message>
         <source>Artwork</source>
         <translation>Copertina</translation>
-    </message>
-    <message>
-        <source>View full size</source>
-        <translation>Visualizza a dimensione intera</translation>
     </message>
     <message>
         <source>Copy stream URL</source>
@@ -740,6 +889,33 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Modifica Layout</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Filtro Libreria</translation>
+    </message>
+    <message>
+        <source>Remove separator</source>
+        <translation>Rimuovi separatore</translation>
+    </message>
+    <message>
+        <source>Insert separator before</source>
+        <translation>Inserire prima il separatore</translation>
+    </message>
+    <message>
+        <source>Insert separator after</source>
+        <translation>Inserire dopo il separatore</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Ripristina le impostazioni predefinite</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -765,20 +941,12 @@
         <translation>Opzioni di visualizzazione</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation>Sorgente</translation>
-    </message>
-    <message>
         <source>Current playlist</source>
         <translation>Playlist attuale</translation>
     </message>
     <message>
         <source>View mode</source>
         <translation>Modalità di visualizzazione</translation>
-    </message>
-    <message>
-        <source>Show header</source>
-        <translation>Mostra intestazione</translation>
     </message>
     <message>
         <source>Top</source>
@@ -791,10 +959,6 @@
     <message>
         <source>Add to front of playback queue</source>
         <translation>Aggiungi di fronte alla coda di riproduzione</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Rimpiazza playlist attuale</translation>
     </message>
     <message>
         <source>Grouping script</source>
@@ -958,6 +1122,58 @@
         <translation>Preferiti</translation>
     </message>
     <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>Cerca copertina solo tramite ID MusicBrainz</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>Cerca tramite ID MusicBrainz o carica se non trovata</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>Solo caricamento copertina</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>Carica copertina o cerca tramite ID MusicBrainz se non trovata</translation>
+    </message>
+    <message>
+        <source>Retention</source>
+        <translation>Conservazione</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 ora</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 ore</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 ore</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 ore</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Metodo di salvataggio</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Salva nella cartella</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Cartella</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Nome del file</translation>
+    </message>
+    <message>
         <source>Client ID</source>
         <translation>ID Client</translation>
     </message>
@@ -972,13 +1188,6 @@
     <message>
         <source>Disabled</source>
         <translation>Disabilitato</translation>
-    </message>
-</context>
-<context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>Anteprima</translation>
     </message>
 </context>
 <context>
@@ -1115,16 +1324,8 @@
         <translation>Download</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Metodo di salvataggio</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Incorpora nel file</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Salva nella cartella</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -1155,16 +1356,8 @@
         <translation>Gli elementi non selezionati verranno nascosti dal menu contestuale di esplorazione cartelle.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Modifica Layout</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Gli elementi non selezionati verranno nascosti dal menu contestuale di modifica del layout.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Filtro Libreria</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -1367,40 +1560,8 @@
         <translation>Mostra copertina</translation>
     </message>
     <message>
-        <source>Search for artwork via MusicBrainz ID only</source>
-        <translation>Cerca copertina solo tramite ID MusicBrainz</translation>
-    </message>
-    <message>
-        <source>Search via MusicBrainz ID, or upload if not found</source>
-        <translation>Cerca tramite ID MusicBrainz o carica se non trovata</translation>
-    </message>
-    <message>
-        <source>Upload artwork only</source>
-        <translation>Solo caricamento copertina</translation>
-    </message>
-    <message>
-        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
-        <translation>Carica copertina o cerca tramite ID MusicBrainz se non trovata</translation>
-    </message>
-    <message>
         <source>Retention:</source>
         <translation>Conservazione:</translation>
-    </message>
-    <message>
-        <source>1 hour</source>
-        <translation>1 ora</translation>
-    </message>
-    <message>
-        <source>12 hours</source>
-        <translation>12 ore</translation>
-    </message>
-    <message>
-        <source>24 hours</source>
-        <translation>24 ore</translation>
-    </message>
-    <message>
-        <source>72 hours</source>
-        <translation>72 ore</translation>
     </message>
     <message>
         <source>Name:</source>

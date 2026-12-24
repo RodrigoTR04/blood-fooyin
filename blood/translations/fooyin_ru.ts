@@ -2,6 +2,1073 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ru" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>О программе</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>О программе</translation>
+    </message>
+    <message>
+        <source>Activate</source>
+        <translation>Активировать</translation>
+    </message>
+    <message>
+        <source>Activate the selected playlist</source>
+        <translation>Активировать выбранный плейлист</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Добавить файлы…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Добавить указанные файлы в текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Добавить папки…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Добавить содержимое указанной папки в текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Добавить новый автоплейлист</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Создать новый автоплейлист</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Добавить новый плейлист</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Создать новый пустой плейлист</translation>
+    </message>
+    <message>
+        <source>Add stream URL…</source>
+        <translation>Добавить адрес потока…</translation>
+    </message>
+    <message>
+        <source>Add the specified stream URL to the current playlist</source>
+        <translation>Добавить указанный URL-адрес потока в текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Add to My Stations</source>
+        <translation>Добавить в «Мои станции»</translation>
+    </message>
+    <message>
+        <source>Add the selected stations to My Stations</source>
+        <translation>Добавить выбранные станции в «Мои станции»</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Добавить в очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Добавить выбранные треки в очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Добавить выбранные треки в текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Изображение исполнителя…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the artist picture for the selected tracks</source>
+        <translation>Прикрепить файл изображения в качестве изображения исполнителя для выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Auto-search for lyrics</source>
+        <translation>Автоматический поиск текстов песен</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Поиск текстов для текущего трека</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Авторазмер секций</translation>
+    </message>
+    <message>
+        <source>Automatically size columns to fill the available width</source>
+        <translation>Автоматически изменять размер столбцов для заполнения доступной ширины</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Задняя обложка…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the back cover for the selected tracks</source>
+        <translation>Прикрепить файл изображения в качестве обратной обложки для выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Cancel current scan</source>
+        <translation>Отменить текущую проверку</translation>
+    </message>
+    <message>
+        <source>Cancel the current library scan</source>
+        <translation>Отменить текущую проверку фонотеки</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>Удалить отсутствующие в фонотеке треки, не входящие ни в один плейлист, и просроченную статистику проигрывания</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation>Удалить все дорожки из текущего плейлиста</translation>
+    </message>
+    <message>
+        <source>Clear Current Playlist</source>
+        <translation>Очистить текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Clear layout</source>
+        <translation>Очистить макет</translation>
+    </message>
+    <message>
+        <source>Clear the current layout</source>
+        <translation>Очистить текущий макет</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Настроить</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>Открыть страницу фонотеки в окне настроек</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation>Копировать выбранные дорожки</translation>
+    </message>
+    <message>
+        <source>Copy directory path</source>
+        <translation>Копировать путь к каталогу</translation>
+    </message>
+    <message>
+        <source>Copy the containing directories of the selected tracks</source>
+        <translation>Копировать каталоги, содержащие выбранные дорожки</translation>
+    </message>
+    <message>
+        <source>Copy file path</source>
+        <translation>Копировать путь к файлу</translation>
+    </message>
+    <message>
+        <source>Copy the file paths of the selected tracks</source>
+        <translation>Копировать пути к файлам выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>Выделение курсора следует за воспроизведением</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>При изменении выбирать текущий воспроизводимый трек</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Вырезать</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation>Вырезать выбранные дорожки</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>Установить порядок по умолчанию</translation>
+    </message>
+    <message>
+        <source>Delete currently playing file (deprecated)</source>
+        <translation>Удалить воспроизводимый файл (устарело)</translation>
+    </message>
+    <message>
+        <source>This action is deprecated and will be removed in a future release. Use ‘Delete’ with the target set to ‘Playing track’ instead.</source>
+        <translation>Это действие устарело и будет удалено в будущем выпуске. Используйте вместо него «Удалить», указав в качестве цели «Воспроизводимая дорожка».</translation>
+    </message>
+    <message>
+        <source>Edit Opus header gain</source>
+        <translation>Изменить усиление заголовка Opus</translation>
+    </message>
+    <message>
+        <source>Manipulate the Opus header gain field</source>
+        <translation>Управление полем усиления заголовка Opus</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Изменить автоплейлист</translation>
+    </message>
+    <message>
+        <source>Edit the selected autoplaylist</source>
+        <translation>Изменить выбранный автоплейлист</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>Изменить текст песни</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>Открыть редактор для текущего текста</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Режим редактора</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>Переключить в режим редактора макета</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Экспортировать как…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>Выберите, куда экспортировать это встроенное изображение</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Экспорт макета…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>Сохранить текущий макет в указанный файл</translation>
+    </message>
+    <message>
+        <source>Extract as…</source>
+        <translation>Извлечь как…</translation>
+    </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Выберите, куда извлечь это встроенное изображение</translation>
+    </message>
+    <message>
+        <source>Focus Search Bar</source>
+        <translation>Фокус на строку поиска</translation>
+    </message>
+    <message>
+        <source>Focus the first Search Bar found in the current layout</source>
+        <translation>Переместить фокус на первую строку поиска в текущем макете</translation>
+    </message>
+    <message>
+        <source>Focus search</source>
+        <translation>Фокус на поиске</translation>
+    </message>
+    <message>
+        <source>Focus the integrated search bar</source>
+        <translation>Установить фокус на встроенную строку поиска</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Часто задаваемые вопросы</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Открыть часто задаваемые вопросы</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Лицевая обложка…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the front cover for the selected tracks</source>
+        <translation>Прикрепить файл изображения в качестве лицевой обложки для выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Генерировать отсутствующие данные</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>Создать данные формы сигнала для выбранных дорожек, если они отсутствуют</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Вернуться в предыдущий каталог</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Вперёд</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Наверх</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Перейти выше в родительский каталог</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Импорт макета…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>Добавить макет из указанного файла</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Дерево фонотеки</translation>
+    </message>
+    <message>
+        <source>Open the library tree window</source>
+        <translation>Открыть окно дерева библиотеки</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Загрузить плейлист…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Загрузить плейлист из указанного файла</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Фиксировать разделители</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>Предотвратить ручное перемещение разделителей, если не включён режим редактора макета</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>Открыть окно журнала</translation>
+    </message>
+    <message>
+        <source>Look up metadata by artist and album…</source>
+        <translation>Поиск метаданных по исполнителю и альбому…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ artist and album</source>
+        <translation>Поиск метаданных с использованием исполнителя и альбома выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC…</source>
+        <translation>Поиск метаданных по TOC диска…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ disc TOC</source>
+        <translation>Поиск метаданных по TOC диска выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Текст песни</translation>
+    </message>
+    <message>
+        <source>Open lyrics in a separate window</source>
+        <translation>Открыть тексты песен в отдельном окне</translation>
+    </message>
+    <message>
+        <source>Manage presets…</source>
+        <translation>Управление предустановками…</translation>
+    </message>
+    <message>
+        <source>Open playlist preset settings to create, edit or remove presets</source>
+        <translation>Открыть настройки предустановок плейлистов для создания, изменения или удаления предустановок</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Больше…</translation>
+    </message>
+    <message>
+        <source>Open the sorting presets settings</source>
+        <translation>Открыть настройки предустановленных наборов сортировки</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Новый автоплейлист</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Новая группа</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Создать новую пустую группу</translation>
+    </message>
+    <message>
+        <source>New layout…</source>
+        <translation>Новый макет…</translation>
+    </message>
+    <message>
+        <source>Create a new layout</source>
+        <translation>Создать новый макет</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Новый плейлист</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Следующий</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>Воспроизвести следующий трек в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Next album</source>
+        <translation>Следующий альбом</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the next album in the current playlist</source>
+        <translation>Начать воспроизведение первой дорожки следующего альбома в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Open audio CD…</source>
+        <translation>Открыть аудио-CD…</translation>
+    </message>
+    <message>
+        <source>Open an audio CD for playback or ripping</source>
+        <translation>Открыть аудио-CD для воспроизведения или риппинга</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation>Открыть папку расположения</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Открыть каталог с выбранными треками</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Оптимизировать</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>Уменьшить использование диска и увеличить производительность запросов</translation>
+    </message>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>Осциллограф</translation>
+    </message>
+    <message>
+        <source>Open an oscilloscope in a separate window</source>
+        <translation>Открыть осциллограф в отдельном окне</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation>Вставить выбранные дорожки</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation>Приостановить воспроизведение</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Играть</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Начать воспроизведение выбранных файлов</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation>Воспроизвести сейчас</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected queue track</source>
+        <translation>Начать воспроизведение выбранного трека в очереди</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Open the playback queue window</source>
+        <translation>Открыть окно очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>Воспроизведение следует за выделением курсора</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>Воспроизвести выделенный трек следующим</translation>
+    </message>
+    <message>
+        <source>Playlist Manager</source>
+        <translation>Менеджер плейлистов</translation>
+    </message>
+    <message>
+        <source>Open the playlist manager window</source>
+        <translation>Открыть окно менеджера плейлистов</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Предыдущий</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>Воспроизвести предыдущий трек в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Previous album</source>
+        <translation>Предыдущий альбом</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the previous album in the current playlist</source>
+        <translation>Начать воспроизведение первой дорожки предыдущего альбома в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>Открыть диалог настроек</translation>
+    </message>
+    <message>
+        <source>Queue next</source>
+        <translation>В очередь следующим</translation>
+    </message>
+    <message>
+        <source>Move the selected tracks to play next</source>
+        <translation>Переместить выбранные треки для воспроизведения следующими</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Поставить следующим в очереди</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Поставить выделенные треки в начало очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Быстрый поиск</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>Показать всплывающее окно быстрого поиска</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Быстрая настройка</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>Открыть диалог быстрой настройки</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Знакомство с программой</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Открыть ознакомительное руководство</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Быстрый поиск обложек</translation>
+    </message>
+    <message>
+        <source>Search for artwork and automatically choose the best match for this cover type</source>
+        <translation>Найти изображения и автоматически выбрать лучшее совпадение для этого типа обложки</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <source>Quit fooyin</source>
+        <translation>Выйти из fooyin</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation>Обозреватель радио</translation>
+    </message>
+    <message>
+        <source>Open the Radio Browser window</source>
+        <translation>Открыть окно «Обозревателя радио»</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Случайный</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>Воспроизведение треков в текущем плейлисте в случайном порядке</translation>
+    </message>
+    <message>
+        <source>Random album</source>
+        <translation>Случайный альбом</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of a random album in the current playlist</source>
+        <translation>Начать воспроизведение первой дорожки случайного альбома в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Random track</source>
+        <translation>Случайная дорожка</translation>
+    </message>
+    <message>
+        <source>Start playing a random track in the current playlist</source>
+        <translation>Начать воспроизведение случайной дорожки в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation>Вернуть предыдущее изменение в плейлисте</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Пересоздать данные волны</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>Регенерировать данные формы сигнала для выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation>Перезагрузить теги из файлов</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation>Заменить теги в выбранных треках на теги из файлов</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation>Перезагрузить теги из изменённых файлов</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation>Заменить теги в выбранных треках тегами из файлов, если они были изменены</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Перезагрузить треки</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>Перезагрузить метаданные для всех треков в фонотеках</translation>
+    </message>
+    <message>
+        <source>Remember Current Preset</source>
+        <translation>Запоминать текущую предустановку</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>Убрать это изображение</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Удалить все обложки</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>Удалить все обложки, связанные с выбранными дорожками (встроенные или в каталоге)</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Удалить обложку</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation>Убрать дубликаты</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation>Убрать дубликаты дорожек из плейлиста</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation>Удалить из «Моих станций»</translation>
+    </message>
+    <message>
+        <source>Remove the selected stations from My Stations</source>
+        <translation>Удалить выбранные станции из «Моих станций»</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Убрать из очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation>Удалить выбранные дорожки из очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation>Удалить плейлист</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlist</source>
+        <translation>Удалить выбранный плейлист</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>Удалить недоступные дорожки</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>Удалить недоступные дорожки из базы данных и фонотек</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Удалить данные волноформы</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>Удалить все существующие данные волноформы для выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Переименовать</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation>Переименовать выбранный плейлист</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Переименовать плейлист</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Повторить альбом</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>Установить порядок для повторения в текущем альбоме</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Повторить плейлист</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>Установить порядок для повторения в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Повторить трек</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>Установить порядок воспроизведения для повтора текущего трека</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Заменить текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Заменить содержимое текущего плейлиста на выбранные треки</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Заменить очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Заменить очередь воспроизведения выбранными треками</translation>
+    </message>
+    <message>
+        <source>Reset filters</source>
+        <translation>Сбросить фильтры</translation>
+    </message>
+    <message>
+        <source>Reset all filters</source>
+        <translation>Сбросить все фильтры</translation>
+    </message>
+    <message>
+        <source>Reset layout</source>
+        <translation>Сбросить макет</translation>
+    </message>
+    <message>
+        <source>Reset the current layout to the built-in default</source>
+        <translation>Сбросить текущий макет к встроенному по умолчанию</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>Сбросить вышеуказанное после остановки</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>Сбросить «Остановить после текущего» после остановки</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Сохранить все плейлисты…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Сохранить все плейлисты в указанном месте</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Сохранить текст</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Сохранить текст, используя текущие настройки</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Сохранить плейлист…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Сохранить текущий плейлист в указанный файл</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Проверить изменения</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>Обновить треки, содержащиеся в фонотеках, которые были изменены на диске</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation>Редактор скриптов</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>Открыть окно редактора скриптов</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Справка по скриптам</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Открыть документацию по написанию скриптов</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Поиск</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Найти в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Поиск обложек…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>Поиск обложек для выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Search for lyrics…</source>
+        <translation>Поиск текстов песен…</translation>
+    </message>
+    <message>
+        <source>Open the lyrics search dialog for the current track</source>
+        <translation>Открыть диалог поиска текстов песен для текущей дорожки</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Справка по поиску</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Открыть документацию по поиску</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выбрать все</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation>Выделить все дорожки в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Открыть окно настроек</translation>
+    </message>
+    <message>
+        <source>Show Recently Added</source>
+        <translation>Показать недавно добавленные</translation>
+    </message>
+    <message>
+        <source>Show tracks added in the last few weeks</source>
+        <translation>Показать треки, добавленные за последние несколько недель</translation>
+    </message>
+    <message>
+        <source>Show Recently Played</source>
+        <translation>Показать недавно воспроизведённые</translation>
+    </message>
+    <message>
+        <source>Show tracks played in the last few weeks</source>
+        <translation>Показать треки, воспроизведённые за последние несколько недель</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Показать проигрываемый трек</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>Показать проигрываемый трек в плейлисте</translation>
+    </message>
+    <message>
+        <source>Show search bar</source>
+        <translation>Показать строку поиска</translation>
+    </message>
+    <message>
+        <source>Show or hide the Radio Browser filter bar</source>
+        <translation>Показать или скрыть панель фильтров «Обозревателя радио»</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Перемешать альбомы</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>Воспроизведение альбомов в текущем плейлисте в случайном порядке</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Перемешать треки</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>Установить порядок для перемешанных треков в текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Sort all playlists</source>
+        <translation>Сортировать все плейлисты</translation>
+    </message>
+    <message>
+        <source>Sort all playlists alphabetically</source>
+        <translation>Сортировать все плейлисты по алфавиту</translation>
+    </message>
+    <message>
+        <source>Sort playlists in group</source>
+        <translation>Сортировать плейлисты в группе</translation>
+    </message>
+    <message>
+        <source>Sort playlists in the selected group alphabetically</source>
+        <translation>Сортировать плейлисты в выбранной группе по алфавиту</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation>Спектрограмма</translation>
+    </message>
+    <message>
+        <source>Open a spectrogram in a separate window</source>
+        <translation>Открыть спектрограмму в отдельном окне</translation>
+    </message>
+    <message>
+        <source>Spectrum</source>
+        <translation>Спектр</translation>
+    </message>
+    <message>
+        <source>Open a spectrum in a separate window</source>
+        <translation>Открыть спектр в отдельном окне</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Остановить</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Остановить после текущего</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>Остановить после текущего трека</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>Остановить после этого</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation>Остановить воспроизведение после выбранной дорожки</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Отменить</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Отменить предыдущую правку макета</translation>
+    </message>
+    <message>
+        <source>Verify integrity</source>
+        <translation>Проверить целостность</translation>
+    </message>
+    <message>
+        <source>Decode the selected tracks and report file or checksum errors</source>
+        <translation>Декодировать выбранные треки и сообщить об ошибках файлов или контрольных сумм</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>Просмотр в полном размере</translation>
+    </message>
+    <message>
+        <source>View the artwork for the selected track at full size</source>
+        <translation>Просмотреть обложку выбранного трека в полном размере</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Waveform панель перемотки</translation>
+    </message>
+    <message>
+        <source>Open a waveform seekbar in a separate window</source>
+        <translation>Открыть волновую панель перемотки в отдельном окне</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -57,28 +1124,12 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>Новая группа</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>Создать новую пустую группу</translation>
-    </message>
-    <message>
         <source>New layout</source>
         <translation>Новый макет</translation>
     </message>
     <message>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Добавляйте и упорядочивайте виджеты, чтобы настроить свой макет.</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Переименовать</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Копировать</translation>
     </message>
     <message>
         <source>Save</source>
@@ -112,14 +1163,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Новый автоплейлист</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Изменить автоплейлист</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>Имя</translation>
     </message>
@@ -146,10 +1189,6 @@
     <message>
         <source>and</source>
         <translation>и</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Удалить</translation>
     </message>
     <message>
         <source>Add</source>
@@ -187,136 +1226,16 @@
         <translation>Справка</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Добавить файлы…</translation>
-    </message>
-    <message>
-        <source>Add stream URL…</source>
-        <translation>Добавить адрес потока…</translation>
-    </message>
-    <message>
-        <source>Open audio CD…</source>
-        <translation>Открыть аудио-CD…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Новый плейлист</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Загрузить плейлист…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Сохранить плейлист…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Сохранить все плейлисты…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Выход</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Отменить</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Повторить</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation>Вырезать</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Вставить</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Очистить</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation>Убрать дубликаты</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>Удалить недоступные дорожки</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Выбрать все</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Поиск</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Настройки</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Быстрая настройка</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Журнал</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation>Редактор скриптов</translation>
-    </message>
-    <message>
-        <source>Playlist Manager</source>
-        <translation>Менеджер плейлистов</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Дерево фонотеки</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>Очередь воспроизведения</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>Текст песни</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation>Обозреватель радио</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>Визуализации</translation>
-    </message>
-    <message>
-        <source>Oscilloscope</source>
-        <translation>Осциллограф</translation>
     </message>
     <message>
         <source>Peak Meter</source>
         <translation>Измеритель пиков</translation>
     </message>
     <message>
-        <source>Spectrogram</source>
-        <translation>Спектрограмма</translation>
-    </message>
-    <message>
-        <source>Spectrum</source>
-        <translation>Спектр</translation>
-    </message>
-    <message>
         <source>VU Meter</source>
         <translation>Уровнемер</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>Waveform панель перемотки</translation>
     </message>
     <message>
         <source>projectM</source>
@@ -327,84 +1246,8 @@
         <translation>Эквалайзер</translation>
     </message>
     <message>
-        <source>Focus Search Bar</source>
-        <translation>Фокус на строку поиска</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>Показать проигрываемый трек</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Режим редактора</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Фиксировать разделители</translation>
-    </message>
-    <message>
-        <source>New layout…</source>
-        <translation>Новый макет…</translation>
-    </message>
-    <message>
-        <source>Clear layout</source>
-        <translation>Очистить макет</translation>
-    </message>
-    <message>
-        <source>Reset layout</source>
-        <translation>Сбросить макет</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Импорт макета…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Экспорт макета…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Стоп</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Играть</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Пауза</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Следующий</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Предыдущий</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Случайный</translation>
-    </message>
-    <message>
-        <source>Random track</source>
-        <translation>Случайная дорожка</translation>
-    </message>
-    <message>
-        <source>Random album</source>
-        <translation>Случайный альбом</translation>
-    </message>
-    <message>
         <source>Skip to</source>
         <translation>Перейти к</translation>
-    </message>
-    <message>
-        <source>Next album</source>
-        <translation>Следующий альбом</translation>
-    </message>
-    <message>
-        <source>Previous album</source>
-        <translation>Предыдущий альбом</translation>
     </message>
     <message>
         <source>A–B repeat</source>
@@ -423,108 +1266,12 @@
         <translation>Сбросить повтор A–B</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>По умолчанию</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Повторить трек</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Повторить альбом</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Повторить плейлист</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Перемешать треки</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>Перемешать альбомы</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>Выделение курсора следует за воспроизведением</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>Воспроизведение следует за выделением курсора</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>Остановить после текущего</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation>Сбросить вышеуказанное после остановки</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>Проверить изменения</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>Перезагрузить треки</translation>
-    </message>
-    <message>
-        <source>Cancel current scan</source>
-        <translation>Отменить текущую проверку</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>База данных</translation>
     </message>
     <message>
-        <source>Clean</source>
-        <translation>Очистить</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Оптимизировать</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Быстрый поиск</translation>
-    </message>
-    <message>
-        <source>Show Recently Played</source>
-        <translation>Показать недавно воспроизведённые</translation>
-    </message>
-    <message>
-        <source>Show Recently Added</source>
-        <translation>Показать недавно добавленные</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Настроить</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Знакомство с программой</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Справка по скриптам</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Справка по поиску</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Часто задаваемые вопросы</translation>
-    </message>
-    <message>
         <source>Keyboard shortcuts…</source>
         <translation>Сочетания клавиш…</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>О программе</translation>
     </message>
 </context>
 <context>
@@ -639,10 +1386,6 @@
     <message>
         <source>Themes</source>
         <translation>Темы</translation>
-    </message>
-    <message>
-        <source>Choose where to extract this embedded artwork</source>
-        <translation>Выберите, куда извлечь это встроенное изображение</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1040,6 +1783,88 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation>Показывать заголовок</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation>Показать полосу прокрутки (вертикально)</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation>Чередование цветов строк</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation>Воспроизводимая дорожка</translation>
+    </message>
+    <message>
+        <source>Selected track</source>
+        <translation>Выбранная дорожка</translation>
+    </message>
+    <message>
+        <source>Playing (or selected when stopped)</source>
+        <translation>Воспроизводимая (или выбранная при остановке)</translation>
+    </message>
+    <message>
+        <source>Playing (blank at startup)</source>
+        <translation>Воспроизводимая (пусто при запуске)</translation>
+    </message>
+    <message>
+        <source>Playing (blank when stopped)</source>
+        <translation>Воспроизводимая (пусто при остановке)</translation>
+    </message>
+    <message>
+        <source>Preferred track</source>
+        <translation>Предпочитаемая дорожка</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Разделы</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>Источник</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Имена файлов</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>Другое…</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>Шаблон</translation>
+    </message>
+    <message>
+        <source>Auto Capitalisation</source>
+        <translation>Автоматическая капитализация</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Скрипты</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Предпросмотр</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Имя файла</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1070,18 +1895,6 @@
     <message>
         <source>Position</source>
         <translation>Позиция</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Назад</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Вперёд</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Наверх</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -1259,20 +2072,12 @@
         <translation>Полный экран</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Добавить в очередь воспроизведения</translation>
-    </message>
-    <message>
         <source>Randomise</source>
         <translation>Перемешать</translation>
     </message>
     <message>
         <source>Reverse</source>
         <translation>Обратить</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Поставить следующим в очереди</translation>
     </message>
     <message>
         <source>Previous Album</source>
@@ -1285,10 +2090,6 @@
     <message>
         <source>Random Album</source>
         <translation>Случайный альбом</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Свойства</translation>
     </message>
     <message>
         <source>Quick Tagger</source>
@@ -1307,30 +2108,6 @@
         <translation>Переключить статус «избранное» для выбранных дорожек</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation>Открыть папку расположения</translation>
-    </message>
-    <message>
-        <source>Copy file path</source>
-        <translation>Копировать путь к файлу</translation>
-    </message>
-    <message>
-        <source>Copy directory path</source>
-        <translation>Копировать путь к каталогу</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation>Перезагрузить теги из файлов</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation>Остановить после этого</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Добавить папки…</translation>
-    </message>
-    <message>
         <source>Remove Current Playlist</source>
         <translation>Удалить текущий плейлист</translation>
     </message>
@@ -1343,24 +2120,12 @@
         <translation>Обрезать</translation>
     </message>
     <message>
-        <source>Replace playback queue</source>
-        <translation>Заменить очередь воспроизведения</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Убрать из очереди воспроизведения</translation>
-    </message>
-    <message>
         <source>Love selected tracks</source>
         <translation>Отметить выбранные дорожки избранными</translation>
     </message>
     <message>
         <source>Unlove selected tracks</source>
         <translation>Снять отметку «избранное» с выбранных дорожек</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Поиск обложек…</translation>
     </message>
     <message>
         <source>Auto-extract artwork to files</source>
@@ -1371,16 +2136,8 @@
         <translation>Настройка преобразователя…</translation>
     </message>
     <message>
-        <source>Verify integrity</source>
-        <translation>Проверить целостность</translation>
-    </message>
-    <message>
         <source>File operations…</source>
         <translation>Операции с файлами…</translation>
-    </message>
-    <message>
-        <source>Delete currently playing file (deprecated)</source>
-        <translation>Удалить воспроизводимый файл (устарело)</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -1393,18 +2150,6 @@
     <message>
         <source>Toggle scrobbling</source>
         <translation>Переключить скробблинг</translation>
-    </message>
-    <message>
-        <source>Search for lyrics…</source>
-        <translation>Поиск текстов песен…</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation>Изменить текст песни</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>Сбросить «Остановить после текущего» после остановки</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -1478,24 +2223,12 @@
         <translation>Обложка</translation>
     </message>
     <message>
-        <source>View full size</source>
-        <translation>Просмотр в полном размере</translation>
-    </message>
-    <message>
         <source>Attach image</source>
         <translation>Прикрепить изображение</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Удалить все обложки</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation>Тегирование</translation>
-    </message>
-    <message>
-        <source>Look up metadata by artist and album…</source>
-        <translation>Поиск метаданных по исполнителю и альбому…</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -1554,20 +2287,8 @@
         <translation>Группировка</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>Добавить новый плейлист</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>Добавить новый автоплейлист</translation>
-    </message>
-    <message>
         <source>Restore playlist order</source>
         <translation>Восстановить порядок плейлистов</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>Переименовать плейлист</translation>
     </message>
     <message>
         <source>Lock playlist</source>
@@ -1586,16 +2307,8 @@
         <translation>Переместить вправо</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation>Удалить плейлист</translation>
-    </message>
-    <message>
         <source>Remove group</source>
         <translation>Удалить группу</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Больше…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1643,6 +2356,37 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Редактор макета</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Фильтр фонотеки</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>Разделитель</translation>
+    </message>
+    <message>
+        <source>Remove separator</source>
+        <translation>Удалить разделитель</translation>
+    </message>
+    <message>
+        <source>Insert separator before</source>
+        <translation>Вставить разделитель перед</translation>
+    </message>
+    <message>
+        <source>Insert separator after</source>
+        <translation>Вставить разделитель после</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Восстановить по умолчанию</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1674,10 +2418,6 @@
     <message>
         <source>Display options</source>
         <translation>Параметры отображения</translation>
-    </message>
-    <message>
-        <source>Source</source>
-        <translation>Источник</translation>
     </message>
     <message>
         <source>Current playlist mode uses the displayed playlist as its source and selects the matching tracks in that playlist.</source>
@@ -1720,16 +2460,8 @@
         <translation>Показывать сводный элемент</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation>Показывать заголовок</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation>Показывать полосу прокрутки</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation>Чередование цветов строк</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1824,16 +2556,8 @@
         <translation>Использовать действие фильтра</translation>
     </message>
     <message>
-        <source>Play now</source>
-        <translation>Воспроизвести сейчас</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation>Поставить в начало очереди воспроизведения</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Заменить текущий плейлист</translation>
     </message>
     <message>
         <source>Show artwork in expanded groups</source>
@@ -2540,6 +3264,150 @@
         <translation>Показывать информацию о текущем плейлисте</translation>
     </message>
     <message>
+        <source>Save last state of deleted playlists</source>
+        <translation>Сохранять последнее состояние удалённых плейлистов</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Метить недоступные треки при запуске</translation>
+    </message>
+    <message>
+        <source>Layout animation</source>
+        <translation>Анимация компоновки</translation>
+    </message>
+    <message>
+        <source>Crossfade</source>
+        <translation>Плавное затухание</translation>
+    </message>
+    <message>
+        <source>Fade through background</source>
+        <translation>Затухание через фон</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Показывать подсказки для действий</translation>
+    </message>
+    <message>
+        <source>Use a shared base colour</source>
+        <translation>Использовать общий базовый цвет</translation>
+    </message>
+    <message>
+        <source>Edit values on single click</source>
+        <translation>Редактировать значения одним щелчком</translation>
+    </message>
+    <message>
+        <source>Application icon</source>
+        <translation>Значок приложения</translation>
+    </message>
+    <message>
+        <source>Dragon</source>
+        <translation>Дракон</translation>
+    </message>
+    <message>
+        <source>Typographic</source>
+        <translation>Типографский</translation>
+    </message>
+    <message>
+        <source>Custom icon</source>
+        <translation>Пользовательский значок</translation>
+    </message>
+    <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>Искать обложку только по MusicBrainz ID</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>Искать по MusicBrainz ID или загрузить, если не найдено</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>Только загружать обложку</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>Загружать обложку или искать по MusicBrainz ID, если не найдена</translation>
+    </message>
+    <message>
+        <source>Retention</source>
+        <translation>Срок хранения</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 час</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 часов</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 часа</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 часа</translation>
+    </message>
+    <message>
+        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
+        <translation>Определяет, как отдельные дорожки подписываются на боковой панели свойств.</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Пропускать внешние источники, если текст песни найден локально</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Схема сохранения</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Ручное сохранение</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Автосохранение</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Автосохранение через 60 с или 1/3 длины трека</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Метод сохранения</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Сохранять в тег метаданных</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Сохранять в каталог</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Каталог</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Имя файла</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Формат сохранения</translation>
+    </message>
+    <message>
+        <source>Conflict policy</source>
+        <translation>Политика при конфликтах</translation>
+    </message>
+    <message>
+        <source>Keep Original</source>
+        <translation>Сохранять исходник</translation>
+    </message>
+    <message>
+        <source>Remove Original</source>
+        <translation>Удалять исходник</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Сохранить все</translation>
     </message>
@@ -2633,13 +3501,6 @@
     </message>
 </context>
 <context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>Предпросмотр</translation>
-    </message>
-</context>
-<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -2667,10 +3528,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Сбросить страницу</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation>ОК</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -2740,20 +3597,8 @@
         <translation>Интерфейс</translation>
     </message>
     <message>
-        <source>Layout animation</source>
-        <translation>Анимация компоновки</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>Эффект:</translation>
-    </message>
-    <message>
-        <source>Crossfade</source>
-        <translation>Плавное затухание</translation>
-    </message>
-    <message>
-        <source>Fade through background</source>
-        <translation>Затухание через фон</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -2778,14 +3623,6 @@
     <message>
         <source>Application icon:</source>
         <translation>Значок приложения:</translation>
-    </message>
-    <message>
-        <source>Dragon</source>
-        <translation>Дракон</translation>
-    </message>
-    <message>
-        <source>Typographic</source>
-        <translation>Типографский</translation>
     </message>
     <message>
         <source>Custom icon:</source>
@@ -2838,10 +3675,6 @@
     <message>
         <source>Properties sidebar:</source>
         <translation>Боковая панель свойств:</translation>
-    </message>
-    <message>
-        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
-        <translation>Определяет, как отдельные дорожки подписываются на боковой панели свойств.</translation>
     </message>
     <message>
         <source>Rating Symbols</source>
@@ -3036,10 +3869,6 @@
         <translation>Эффекты</translation>
     </message>
     <message>
-        <source>Use a shared base colour</source>
-        <translation>Использовать общий базовый цвет</translation>
-    </message>
-    <message>
         <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
         <translation>Выберите «Глобальный фон» в настройках фона виджета, чтобы использовать это изображение.</translation>
     </message>
@@ -3144,16 +3973,8 @@
         <translation>Скачать</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Метод сохранения</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Встроить в файл</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Сохранять в каталог</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -3204,16 +4025,8 @@
         <translation>Отключённые элементы будут скрыты из контекстного меню очереди воспроизведения.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Редактор макета</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Неотмеченные пункты будут скрыты из контекстного меню редактора макета.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Фильтр фонотеки</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -3288,20 +4101,12 @@
         <translation>Отображение</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>Показывать подсказки для действий</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Двойной щелчок:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation>Щелчок средней кнопкой:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation>Скрипты</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -3402,10 +4207,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>Метить недоступные треки при проигрывании</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>Метить недоступные треки при запуске</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -4248,10 +5049,6 @@
         <translation>Перемещать удалённые или пустые плейлисты в корзину</translation>
     </message>
     <message>
-        <source>Save last state of deleted playlists</source>
-        <translation>Сохранять последнее состояние удалённых плейлистов</translation>
-    </message>
-    <message>
         <source>Save any changes made to a playlist before it was deleted</source>
         <translation>Сохранять любые изменения, внесённые в плейлист до его удаления</translation>
     </message>
@@ -4352,10 +5149,6 @@
         <translation>Поля</translation>
     </message>
     <message>
-        <source>Edit values on single click</source>
-        <translation>Редактировать значения одним щелчком</translation>
-    </message>
-    <message>
         <source>Automatically search for lyrics on starting playback</source>
         <translation>Автоматически искать тексты при воспроизведении</translation>
     </message>
@@ -4372,36 +5165,8 @@
         <translation>Пропускать оставшиеся источники, если текст песни найден</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>Пропускать внешние источники, если текст песни найден локально</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>Схема сохранения</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>Ручное сохранение</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>Автосохранение</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>Автосохранение через 60 с или 1/3 длины трека</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>Сохранять в тег метаданных</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>Параметры автосохранения</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>Формат сохранения</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>
@@ -4418,10 +5183,6 @@
     <message>
         <source>Conflict policy:</source>
         <translation>Политика при конфликтах:</translation>
-    </message>
-    <message>
-        <source>Keep Original</source>
-        <translation>Сохранять исходник</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -4536,40 +5297,8 @@
         <translation>Показывать обложку</translation>
     </message>
     <message>
-        <source>Search for artwork via MusicBrainz ID only</source>
-        <translation>Искать обложку только по MusicBrainz ID</translation>
-    </message>
-    <message>
-        <source>Search via MusicBrainz ID, or upload if not found</source>
-        <translation>Искать по MusicBrainz ID или загрузить, если не найдено</translation>
-    </message>
-    <message>
-        <source>Upload artwork only</source>
-        <translation>Только загружать обложку</translation>
-    </message>
-    <message>
-        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
-        <translation>Загружать обложку или искать по MusicBrainz ID, если не найдена</translation>
-    </message>
-    <message>
         <source>Retention:</source>
         <translation>Срок хранения:</translation>
-    </message>
-    <message>
-        <source>1 hour</source>
-        <translation>1 час</translation>
-    </message>
-    <message>
-        <source>12 hours</source>
-        <translation>12 часов</translation>
-    </message>
-    <message>
-        <source>24 hours</source>
-        <translation>24 часа</translation>
-    </message>
-    <message>
-        <source>72 hours</source>
-        <translation>72 часа</translation>
     </message>
     <message>
         <source>Logarithmic dB</source>
@@ -4815,6 +5544,10 @@
 <context>
     <name>properties</name>
     <message>
+        <source>Toggle Sidebar</source>
+        <translation>Переключить боковую панель</translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation>Инструменты</translation>
     </message>
@@ -4982,6 +5715,10 @@
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Automatically Fill Values</source>
+        <translation>Автоматически заполнить значения</translation>
+    </message>
     <message>
         <source>Playlist Layout</source>
         <translation>Макет плейлиста</translation>

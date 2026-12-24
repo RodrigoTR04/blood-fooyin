@@ -2,6 +2,649 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ca" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Quant a</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Obre el quadre de diàleg Quant a</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Afegeix fitxers…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Afegeix els fitxers especificats a la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Afegeix carpetes…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Afegeix el contingut del directori especificat a la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Afegeix una nova llista de reproducció automàtica</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Crea una nova llista de reproducció automàtica</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Afegeix una nova llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Crea una nova llista de reproducció buida</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Afegeix a la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Afegeix les pistes seleccionades a la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Afegeix les pistes seleccionades a la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Imatge de l'artista…</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Cerca la lletra de la cançó actual</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Ajusta la mida automàtica de les seccions</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Contraportada…</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Neteja</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>Elimina les pistes que no són de la biblioteca i que no estan a cap llista de reproducció i les estadístiques de reproducció caducades</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Esborra</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation type="unfinished">Elimina totes les pistes de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation type="unfinished">Configura</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>Obre la pàgina de la biblioteca al diàleg de configuració</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Copia</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation type="unfinished">Copiar les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>El cursor segueix la reproducció</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>Selecciona la pista que s'està reproduint actualment quan es canvia</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished">Retalla</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation type="unfinished">Talla les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">Per defecte</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>Estableix l'ordre de reproducció per defecte</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Edita la llista de reproducció automàtica</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Edita la lletra</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>Obre l'editor de les lletres actuals</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Mode d'edició</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>Activa/desactiva el mode d'edició del disseny</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exportar disseny…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>Desa el disseny actual al fitxer especificat</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Preguntes freqüents</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Obre les preguntes freqüents</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Portada…</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Genera dades de forma d'ona que faltin</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>Genera dades de forma d'ona per a les pistes seleccionades si falten</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Vés enrere</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Torna al directori anterior</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vés endavant</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Vés amunt</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Puja al directori principal</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importa el disseny…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>Afegeix el disseny del fitxer especificat</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Arbre de la Biblioteca</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Carrega la llista de reproducció…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Carrega la llista de reproducció des del fitxer especificat</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Bloqueja divisions</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>Evita el canvi de mida manual dels divisors quan no es troba en mode d'edició de disseny</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Registre</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>Obre el diàleg de registre</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Lletres</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Més…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Nova llista de reproducció automàtica</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Grup nou</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Crea un nou grup buit</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nova llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Següent</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>Comença a reproduir la següent pista de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation type="unfinished">Obre la carpeta que conté</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Obre el directori que conté les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Optimitza</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>Reduir l'ús del disc i millorar el rendiment de les consultes</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished">Enganxa</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation type="unfinished">Enganxa les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Pausa</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation type="unfinished">Pausa la reproducció</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Reprodueix</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Inicia la reproducció dels fitxers seleccionats</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>La reproducció segueix el cursor</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>Inicia la reproducció de la pista seleccionada actualment a la següent</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Anterior</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>Comença a reproduir la pista anterior de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Propietats</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>Obre el diàleg de propietats</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Cua per reproduir a continuació</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Afegeix les pistes seleccionades al principi de la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Cerca ràpida</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>Mostra la finestra emergent de cerca ràpida</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Configuració ràpida</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>Obre el quadre de diàleg de configuració ràpida</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Inici ràpid</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Obre la guia d'inici ràpid</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Cerca ràpida d'art gràfic</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Surt</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Aleatori</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>Estableix l'ordre de reproducció per reproduir una pista aleatòria de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Refés</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation type="unfinished">Refés el canvi anterior a la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Regenera dades de forma d'ona</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>Regenera dades de forma d'ona per a les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Torna a carregar les etiquetes dels fitxers</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation type="unfinished">Substitueix les etiquetes de les pistes seleccionades per etiquetes dels fitxers</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation type="unfinished">Torna a carregar les etiquetes dels fitxers modificats</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation type="unfinished">Substitueix les etiquetes de les pistes seleccionades per etiquetes dels fitxers si s'han modificat</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Recarrega les pistes</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>Torna a carregar les metadades dels fitxers per a totes les pistes de les biblioteques</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Elimina</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Elimina tot l'art gràfic</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>Elimina tot l'art gràfic associat a les pistes seleccionades (incrustat o als directoris)</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Elimina art gràfic</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation type="unfinished">Elimina de la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation type="unfinished">Elimina les pistes seleccionades de la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Elimina la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Elimina dades de forma d'ona</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>Elimina totes les dades de forma d'ona existents per a les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Canvia el nom</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation type="unfinished">Canvia el nom de la llista de reproducció seleccionada</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Canvia el nom de la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Repeteix l'àlbum</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>Estableix l'ordre de reproducció per repetir l'àlbum actual</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Repeteix la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>Estableix l'ordre de reproducció per repetir la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Repetir la pista</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Substitueix el contingut de la llista de reproducció actual amb les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Substitueix la cua de reproducció amb les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Desa totes les llistes de reproducció…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Desa totes les llistes de reproducció a la ubicació especificada</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Desa la lletra</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Desa la lletra amb la configuració actual</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Desa la llista de reproducció…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Desa la llista de reproducció actual al fitxer especificat</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Escaneja per detectar canvis</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>Actualitza les pistes de les biblioteques que s'han modificat al disc</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Editor de scripts</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>Obre el diàleg de l'editor de scripts</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Ajuda amb scripts</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Obre la documentació de scripts</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation type="unfinished">Cerca</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Cerca a la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Cerca art gràfic…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>Cerca art gràfic per les pistes seleccionades</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Ajuda de cerca</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Obre la documentació de cerca</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation type="unfinished">Selecciona-ho tot</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation type="unfinished">Selecciona totes les pistes de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Configuració</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Obre el diàleg de configuració</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Mostra la pista en reproducció</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>Mostra la pista que s'està reproduint actualment a la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Reprodueix aleatòriament els àlbums</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>Estableix l'ordre de reproducció per reproduir aleatòriament els àlbums de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Pistes aleatòries</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>Estableix l'ordre de reproducció per reproduir aleatòriament les pistes de la llista de reproducció actual</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Atura</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Atura la reproducció</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Atura després de l'actual pista</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>Atura la reproducció al final de la pista actual</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation type="unfinished">Atura després d'això</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation type="unfinished">Atura la reproducció al final de la pista seleccionada</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Desfés</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Desfés l'edició anterior del disseny</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Barra de cerca de forma d'ona</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -22,22 +665,6 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>Grup nou</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>Crea un nou grup buit</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Canvia el nom</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Copia</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>Desa</translation>
     </message>
@@ -57,14 +684,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Nova llista de reproducció automàtica</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Edita la llista de reproducció automàtica</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation type="unfinished">Nom</translation>
     </message>
@@ -79,10 +698,6 @@
     <message>
         <source>tracks</source>
         <translation>pistes</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Elimina</translation>
     </message>
     <message>
         <source>Add</source>
@@ -120,86 +735,6 @@
         <translation>Ajuda</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Afegeix fitxers…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Nova llista de reproducció</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Carrega la llista de reproducció…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Desa la llista de reproducció…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Desa totes les llistes de reproducció…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Surt</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Desfés</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Refés</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation type="unfinished">Retalla</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Enganxa</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Esborra</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation type="unfinished">Selecciona-ho tot</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation type="unfinished">Cerca</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Configuració</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Configuració ràpida</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Registre</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation type="unfinished">Editor de scripts</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Arbre de la Biblioteca</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>Cua de reproducció</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Lletres</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation type="unfinished">Visualitzacions</translation>
     </message>
@@ -212,136 +747,8 @@
         <translation type="unfinished">Mesurador de VU</translation>
     </message>
     <message>
-        <source>Waveform Seekbar</source>
-        <translation>Barra de cerca de forma d'ona</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>Mostra la pista en reproducció</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Mode d'edició</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Bloqueja divisions</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importa el disseny…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Exportar disseny…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Atura</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Reprodueix</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Pausa</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Següent</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Anterior</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Aleatori</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation type="unfinished">Per defecte</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Repetir la pista</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Repeteix l'àlbum</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Repeteix la llista de reproducció</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Pistes aleatòries</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>Reprodueix aleatòriament els àlbums</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>El cursor segueix la reproducció</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>La reproducció segueix el cursor</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>Atura després de l'actual pista</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>Escaneja per detectar canvis</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>Recarrega les pistes</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>Base de dades</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Neteja</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Optimitza</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Cerca ràpida</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation type="unfinished">Configura</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Inici ràpid</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Ajuda amb scripts</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Ajuda de cerca</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Preguntes freqüents</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Quant a</translation>
     </message>
 </context>
 <context>
@@ -678,6 +1085,52 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Mostra la capçalera</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Colors de fila alternats</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation type="unfinished">Reproduint la pista</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation type="unfinished">Seccions</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished">Font</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Noms de fitxer</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation type="unfinished">Altres…</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Scripts</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Nom del fitxer</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">D'acord</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -696,18 +1149,6 @@
     <message>
         <source>Position</source>
         <translation>Posició</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Vés enrere</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Vés endavant</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Vés amunt</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -783,18 +1224,6 @@
         <translation>Mostra la barra de menú</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Afegeix a la cua de reproducció</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Cua per reproduir a continuació</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation type="unfinished">Propietats</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Mou amunt</translation>
     </message>
@@ -803,40 +1232,12 @@
         <translation type="unfinished">Mou avall</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation type="unfinished">Obre la carpeta que conté</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation type="unfinished">Torna a carregar les etiquetes dels fitxers</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation type="unfinished">Atura després d'això</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Afegeix carpetes…</translation>
-    </message>
-    <message>
         <source>Crop</source>
         <translation type="unfinished">Retalla</translation>
     </message>
     <message>
-        <source>Remove from playback queue</source>
-        <translation type="unfinished">Elimina de la cua de reproducció</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Cerca art gràfic…</translation>
-    </message>
-    <message>
         <source>Toggle scrobbling</source>
         <translation>Activa/desactiva l'scrobbling</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation type="unfinished">Edita la lletra</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -898,10 +1299,6 @@
         <translation type="unfinished">Art gràfic</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Elimina tot l'art gràfic</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation type="unfinished">Etiquetatge</translation>
     </message>
@@ -934,32 +1331,12 @@
         <translation type="unfinished">Agrupant</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>Afegeix una nova llista de reproducció</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>Afegeix una nova llista de reproducció automàtica</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>Canvia el nom de la llista de reproducció</translation>
-    </message>
-    <message>
         <source>Move left</source>
         <translation>Moure a l'esquerra</translation>
     </message>
     <message>
         <source>Move right</source>
         <translation>Moure a la dreta</translation>
-    </message>
-    <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Elimina la llista de reproducció</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Més…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1007,6 +1384,17 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Filtre de la biblioteca</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Restaura els valors predeterminats</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1028,10 +1416,6 @@
         <translation type="unfinished">Opcions de visualització</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation type="unfinished">Font</translation>
-    </message>
-    <message>
         <source>Artwork (no labels)</source>
         <translation type="unfinished">Art gràfic (sense etiquetes)</translation>
     </message>
@@ -1044,16 +1428,8 @@
         <translation type="unfinished">Art gràfic (etiquetes de la dreta)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Mostra la capçalera</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">Mostra la barra de desplaçament</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Colors de fila alternats</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1257,6 +1633,58 @@
         <translation>Mostra la icona</translation>
     </message>
     <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Marca les pistes no disponibles a l'inici</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Mostra consells d'acció</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Omet les fonts externes si es troben lletres locals</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Desa l'esquema</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Desament manual</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Desa automàticament</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Desa automàticament després de 60 segons o 1/3 de la durada de la pista</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation type="unfinished">Desa el mètode</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Desa a l'etiqueta de metadades</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation type="unfinished">Desa al directori</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation type="unfinished">Directori</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation type="unfinished">Nom del fitxer</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Format al desar</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Desa-ho tot</translation>
     </message>
@@ -1286,10 +1714,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Restableix la pàgina</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">D'acord</translation>
     </message>
     <message>
         <source>More</source>
@@ -1439,16 +1863,8 @@
         <translation>Descàrrega</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation type="unfinished">Desa el mètode</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Incrusta al fitxer</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation type="unfinished">Desa al directori</translation>
     </message>
     <message>
         <source>Save Location</source>
@@ -1461,10 +1877,6 @@
     <message>
         <source>Filename:</source>
         <translation type="unfinished">Nom del fitxer:</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Filtre de la biblioteca</translation>
     </message>
     <message>
         <source>Margins</source>
@@ -1499,20 +1911,12 @@
         <translation type="unfinished">Visualització</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>Mostra consells d'acció</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Doble clic:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Clic amb el botó central:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">Scripts</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -1585,10 +1989,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>Marca les pistes no disponibles a la reproducció</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>Marca les pistes no disponibles a l'inici</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -1903,36 +2303,8 @@
         <translation>Omet les fonts restants quan es trobin les lletres</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>Omet les fonts externes si es troben lletres locals</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>Desa l'esquema</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>Desament manual</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>Desa automàticament</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>Desa automàticament després de 60 segons o 1/3 de la durada de la pista</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>Desa a l'etiqueta de metadades</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>Preferència de desament automàtic</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>Format al desar</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>

@@ -2,6 +2,229 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="tr" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>Add files…</source>
+        <translation>Dosya ekle…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation type="unfinished">Belirlenen dosyaları mevcut oynatma listesine ekle</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Klasör ekle…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation type="unfinished">Belirlenen dizinin içeriğini mevcut oynatma listesine ekle</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Yeni bir otomatik oynatma listesi oluştur</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Boş bir oynatma listesi oluştur</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Oynatma sırasına ekle</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Seçili parçaları oynatma sırasına ekle</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation type="unfinished">Seçili parçaları mevcut oynatma listesinin sonuna ekle</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Bölmeleri otomatik boyutlandır</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Albüm kapağı (arka)…</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopyala</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Otomatik oynatma listesini düzenle</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Düzeni dışarı aktar…</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Albüm kapağı (ön)…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Geri git</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Önceki dizine dön</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>İleri git</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Yukarı çık</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation type="unfinished">Ana dizine git</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Oynatma listesi yükle…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Oynatma listesini belirlenen dosyadan yükle</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Daha fazla…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Yeni otomatik oynatma listesi</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Yeni oynatma listesi</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Oynat</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Seçili dosyaları oynatmaya başla</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Sırada oynat</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Seçili parçaları oynatma sırasının başına ekle</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Hızlı albüm kapağı ara</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Çık</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>İleri al</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Dosyalardan etiketleri tekrar yükle</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation type="unfinished">Seçilen parçalardaki etiketleri dosyalardaki etiketlerle değiştir</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation type="unfinished">Değiştirilmiş dosyalardan etiketleri tekrar yükle</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation type="unfinished">Seçilen parçalardaki etiketler düzenlendiyse dosyalardaki etiketlerle değiştir</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Kaldır</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Albüm kapağı sil</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Oynatma listesini sil</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>İsmini değiştir</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation type="unfinished">Mevcut oynatma listesini seçili parçalarla değiştir</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Oynatma sırasını seçili parçalarla değiştir</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Tüm oynatma listelerini kaydet…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Tüm oynatma listelerini belirtilen konuma kaydet</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Oynatma listesini kaydet…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation type="unfinished">Mevcut oynatma listesini belirlenen dosyaya kaydet</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Betik editörü</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Ara</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Mevcut oynatma listesinde ara</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Albüm kapağı ara…</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Ayarlar ekranını aç</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Dur</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Son düzen ayarını geri al</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -14,14 +237,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>Rename</source>
-        <translation>İsmini değiştir</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopyala</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation>Kaydet</translation>
@@ -38,24 +253,12 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Yeni otomatik oynatma listesi</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Otomatik oynatma listesini düzenle</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation type="unfinished">Ad</translation>
     </message>
     <message>
         <source>tracks</source>
         <translation>parçalar</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Kaldır</translation>
     </message>
     <message>
         <source>Add</source>
@@ -91,62 +294,6 @@
     <message>
         <source>Help</source>
         <translation>Yardım</translation>
-    </message>
-    <message>
-        <source>Add files…</source>
-        <translation>Dosya ekle…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Yeni oynatma listesi</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Oynatma listesi yükle…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Oynatma listesini kaydet…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Tüm oynatma listelerini kaydet…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Çık</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Geri al</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>İleri al</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Ara</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Ayarlar</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation type="unfinished">Betik editörü</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Düzeni dışarı aktar…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Dur</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Oynat</translation>
     </message>
 </context>
 <context>
@@ -273,6 +420,28 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Başlık göster</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Farklı sıra renkleri</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished">Kaynak</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">Tamam</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -288,18 +457,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>Geri git</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>İleri git</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Yukarı çık</translation>
-    </message>
     <message>
         <source>Mute</source>
         <translation type="unfinished">Sesi kıs</translation>
@@ -347,32 +504,12 @@
         <translation type="unfinished">Dosya Tarayıcısı</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Oynatma sırasına ekle</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Sırada oynat</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Yukarı taşı</translation>
     </message>
     <message>
         <source>Move down</source>
         <translation type="unfinished">Aşağı taşı</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation type="unfinished">Dosyalardan etiketleri tekrar yükle</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Klasör ekle…</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Albüm kapağı ara…</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -421,14 +558,6 @@
         <translation type="unfinished">Önayarlar</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Oynatma listesini sil</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Daha fazla…</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Hizalama</translation>
     </message>
@@ -450,6 +579,17 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Kütüphane Filtresi</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Varsayılana dön</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -467,10 +607,6 @@
         <translation type="unfinished">Görüntü Ayarları</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation type="unfinished">Kaynak</translation>
-    </message>
-    <message>
         <source>Artwork (no labels)</source>
         <translation type="unfinished">Albüm kapağı (etiketsiz)</translation>
     </message>
@@ -483,16 +619,8 @@
         <translation type="unfinished">Albüm kapağı (sağ etiketler)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Başlık göster</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">Kaydırma çubuğunu göster</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Farklı sıra renkleri</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -616,16 +744,28 @@
         <translation>Açık</translation>
     </message>
     <message>
+        <source>Save Method</source>
+        <translation>Kayıt Metodu</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Klasöre kaydet</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Dizin</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation type="unfinished">Dosya adı</translation>
+    </message>
+    <message>
         <source>Client ID</source>
         <translation>Kullanıcı kimliği</translation>
     </message>
 </context>
 <context>
     <name>pages</name>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">Tamam</translation>
-    </message>
     <message>
         <source>More</source>
         <translation>Daha fazla</translation>
@@ -742,16 +882,8 @@
         <translation>İndir</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Kayıt Metodu</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Dosyaya gömülü</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Klasöre kaydet</translation>
     </message>
     <message>
         <source>Save Location</source>
@@ -764,10 +896,6 @@
     <message>
         <source>Filename:</source>
         <translation type="unfinished">Dosya adı:</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Kütüphane Filtresi</translation>
     </message>
     <message>
         <source>Left:</source>

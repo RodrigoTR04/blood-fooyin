@@ -2,6 +2,173 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="nl" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Over</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation type="unfinished">Bestanden toevoegen…</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation type="unfinished">Mappen toevoegen…</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Toevoegen aan afspeel wachtrij</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Artiestfoto…</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Secties automatisch schalen</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Achterblad…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">Wissen</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Instellen</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopiëren</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation type="unfinished">Cursor aanpassen aan afspelen</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">Standaard</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Bewerk automatische afspeellijst</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Indeling exporteren…</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Voorblad…</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Ontbrekende golfvormgegevens genereren</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Terug</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vooruit</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Omhoog</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Indeling importeren…</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Boomweergave in verzameling</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation type="unfinished">Afspeellijst laden…</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Songtekst</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation type="unfinished">Meer…</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Afspelen</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation type="unfinished">Afspelen aanpassen aan cursor</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Eigenschappen</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Speel als volgende af</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Snel instellen</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation type="unfinished">Afsluiten</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Golfvormgegevens opnieuw genereren</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Verwijderen</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Afspeellijst verwijderen</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Golfvormgegevens wissen</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">Naam wijzigen</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Afspeellijst herhalen</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Nummer herhalen</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation type="unfinished">Afspeelllijst opslaan…</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Instellingen</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stoppen</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Spoelbalk van golfvorm</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -22,14 +189,6 @@
 <context>
     <name>ask</name>
     <message>
-        <source>Rename</source>
-        <translation type="unfinished">Naam wijzigen</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopiëren</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>Opslaan</translation>
     </message>
@@ -40,10 +199,6 @@
 </context>
 <context>
     <name>auto</name>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Bewerk automatische afspeellijst</translation>
-    </message>
     <message>
         <source>Name</source>
         <translation type="unfinished">Naam</translation>
@@ -59,10 +214,6 @@
     <message>
         <source>tracks</source>
         <translation type="unfinished">nummers</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Verwijderen</translation>
     </message>
     <message>
         <source>Add</source>
@@ -98,90 +249,6 @@
     <message>
         <source>Help</source>
         <translation>Hulp</translation>
-    </message>
-    <message>
-        <source>Add files…</source>
-        <translation type="unfinished">Bestanden toevoegen…</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation type="unfinished">Afspeellijst laden…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation type="unfinished">Afspeelllijst opslaan…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation type="unfinished">Afsluiten</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation type="unfinished">Wissen</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Instellingen</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Snel instellen</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Boomweergave in verzameling</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Songtekst</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>Spoelbalk van golfvorm</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Indeling importeren…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Indeling exporteren…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Stoppen</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Afspelen</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation type="unfinished">Standaard</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Nummer herhalen</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Afspeellijst herhalen</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation type="unfinished">Cursor aanpassen aan afspelen</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation type="unfinished">Afspelen aanpassen aan cursor</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Instellen</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Over</translation>
     </message>
 </context>
 <context>
@@ -408,6 +475,40 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Koppen tonen</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Afwisselende rijkleuren gebruiken</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation type="unfinished">Huidig nummer</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>File names</source>
+        <translation>Bestandsnamen</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Scripts</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Bestandsnaam</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">Oké</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -426,18 +527,6 @@
     <message>
         <source>Position</source>
         <translation>Locatie</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Terug</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Vooruit</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Omhoog</translation>
     </message>
     <message>
         <source>Mute</source>
@@ -470,28 +559,12 @@
         <translation type="unfinished">Verkenner</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Toevoegen aan afspeel wachtrij</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Speel als volgende af</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation type="unfinished">Eigenschappen</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Omhoog verplaatsen</translation>
     </message>
     <message>
         <source>Move down</source>
         <translation type="unfinished">Omlaag verplaatsen</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation type="unfinished">Mappen toevoegen…</translation>
     </message>
 </context>
 <context>
@@ -546,14 +619,6 @@
         <translation type="unfinished">Groepering</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Afspeellijst verwijderen</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation type="unfinished">Meer…</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Uitlijning</translation>
     </message>
@@ -583,6 +648,17 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Verzamelingsfilter</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation type="unfinished">Herstel standaardwaarden</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Background</source>
@@ -604,16 +680,8 @@
         <translation type="unfinished">Albumhoes (labels aan onderzijde)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Koppen tonen</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">Schuifbalken tonen</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Afwisselende rijkleuren gebruiken</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -780,6 +848,10 @@
         <source>Show icon</source>
         <translation type="unfinished">Pictogram tonen</translation>
     </message>
+    <message>
+        <source>Directory</source>
+        <translation type="unfinished">Map</translation>
+    </message>
 </context>
 <context>
     <name>pages</name>
@@ -790,10 +862,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Standaardwaarden</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">Oké</translation>
     </message>
     <message>
         <source>More</source>
@@ -899,10 +967,6 @@
         <translation type="unfinished">Map:</translation>
     </message>
     <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Verzamelingsfilter</translation>
-    </message>
-    <message>
         <source>Left:</source>
         <translation>Links:</translation>
     </message>
@@ -941,10 +1005,6 @@
     <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Middelklikken:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">Scripts</translation>
     </message>
     <message>
         <source>Playing track:</source>

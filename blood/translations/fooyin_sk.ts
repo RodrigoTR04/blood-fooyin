@@ -2,6 +2,77 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="sk" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>O aplikácii</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation type="unfinished">Pridať súbory…</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation type="unfinished">Pridať zložky…</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Zadný obal…</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopírovať</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Východzí</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Predný obal…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Ísť dozadu</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Ísť dopredu</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Ísť hore</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Prehrať</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Vlastnosti</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Rýchle nastavenie</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation type="unfinished">Ukončiť</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Odstrániť</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Nastavenia</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Zastaviť</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -10,13 +81,6 @@
     <message>
         <source>Artist</source>
         <translation type="unfinished">Umelec</translation>
-    </message>
-</context>
-<context>
-    <name>ask</name>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopírovať</translation>
     </message>
 </context>
 <context>
@@ -36,10 +100,6 @@
     <message>
         <source>tracks</source>
         <translation type="unfinished">skladby</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Odstrániť</translation>
     </message>
     <message>
         <source>Add</source>
@@ -75,38 +135,6 @@
     <message>
         <source>Help</source>
         <translation>Pomoc</translation>
-    </message>
-    <message>
-        <source>Add files…</source>
-        <translation type="unfinished">Pridať súbory…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation type="unfinished">Ukončiť</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Nastavenia</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Rýchle nastavenie</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Zastaviť</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Prehrať</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation>Východzí</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>O aplikácii</translation>
     </message>
 </context>
 <context>
@@ -235,19 +263,18 @@
     </message>
 </context>
 <context>
+    <name>fill_page</name>
+    <message>
+        <source>File names</source>
+        <translation type="unfinished">Názvy súborov</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation type="unfinished">Názov súboru</translation>
+    </message>
+</context>
+<context>
     <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>Ísť dozadu</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Ísť dopredu</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Ísť hore</translation>
-    </message>
     <message>
         <source>Mute</source>
         <translation type="unfinished">Stíšiť</translation>
@@ -271,20 +298,12 @@
         <translation type="unfinished">Prehľadávač zložiek</translation>
     </message>
     <message>
-        <source>Properties</source>
-        <translation type="unfinished">Vlastnosti</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Posunúť hore</translation>
     </message>
     <message>
         <source>Move down</source>
         <translation type="unfinished">Posunúť dole</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation type="unfinished">Pridať zložky…</translation>
     </message>
 </context>
 <context>
@@ -330,6 +349,13 @@
     <message>
         <source>Back cover</source>
         <translation type="unfinished">Zadný obal</translation>
+    </message>
+</context>
+<context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Triedenie knižnice</translation>
     </message>
 </context>
 <context>
@@ -464,10 +490,6 @@
     <message>
         <source>Artist:</source>
         <translation type="unfinished">Umelec:</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Triedenie knižnice</translation>
     </message>
     <message>
         <source>Left:</source>

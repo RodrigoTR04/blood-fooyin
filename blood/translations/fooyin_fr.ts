@@ -2,6 +2,689 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fr" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>À Propos</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Ouvrir la fenêtre " À propos "</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Importer des fichiers…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Ajouter les fichiers spécifiés à la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Importer des dossiers…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Ajouter le contenu du répertoire spécifié à la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Ajouter une nouvelle liste de lecture automatique</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Créer une nouvelle liste de lecture automatique</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Ajouter une nouvelle liste de lecture</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Créer une nouvelle liste de lecture vide</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Ajouter à la file d'attente</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Ajouter les pistes sélectionnées à la file d'attente</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Ajouter les pistes à la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Photo de l'Artiste…</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Rechercher des paroles pour la piste actuelle</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Taille Auto. des sections</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Pochette Arrière…</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Nettoyage</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>Supprimer les pistes n'appartenant ni à la bibliothèque, ni à une liste de lecture, et les statistiques de lecture obsolètes</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Effacer</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation type="unfinished">Supprimer toutes les pistes de la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Configurer</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>Ouvrir la fenêtre de Réglages à la page des bibliothèques</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copier</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation type="unfinished">Copier les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>Sélectionner la piste lue</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>Sélection de la piste en cours de lecture en cas de changement</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished">Couper</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation type="unfinished">Couper les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">Par Défaut</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>Définir l'ordre de lecture par défaut</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Modifier la liste de lecture automatique</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Éditer les paroles</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>Ouvrir l'éditeur pour les paroles actuelles</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Mode édition</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation type="unfinished">Activer/désactiver l'édition de la disposition</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exporter la Disposition…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>Sauvegarder la disposition actuelle dans le fichier spécifié</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Questions fréquentes</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Ouvrir la FAQ</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Pochette Avant…</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Générer les données manquantes de la forme d'onde</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>Générer des données de forme d'onde pour les pistes sélectionnées si elles sont manquantes</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Retourner au répertoire précédent</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Dossier Parent</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Aller au répertoire parent</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importer une Disposition…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>Importer la disposition à partir du fichier spécifié</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Arborescence de la Bibliothèque</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Charger une liste de lecture…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Charger la liste de lecture à partir du fichier spécifié</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Verrouiller les séparateurs</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>Empêche le redimensionnement des séparateurs en dehors du mode édition de la mise en page</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Journal</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>Ouvre la fenêtre des journaux</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Paroles</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Plus…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Nouvelle liste de lecture automatique</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nouveau groupe</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Créer un nouveau groupe vide</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nouvelle liste de lecture</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Suivant</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>Lancer la lecture de la piste suivante dans la liste de lecture actuelle</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation type="unfinished">Ouvrir le répertoire contenant</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Ouvrir le répertoire contenant les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Optimiser</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>Réduire l'utilisation du disque et améliorer les performances des requêtes</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Coller</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation type="unfinished">Coller les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Pause</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation type="unfinished">Suspendre la lecture</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Lire</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Démarrer la lecture des fichiers sélectionnés</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>File d'Attente</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>La lecture suit la sélection</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>La lecture se poursuivra avec la piste sélectionnée</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Précédent</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>Démarrer la lecture de la piste précédente dans la liste de lecture actuelle</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Propriétés</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>Ouvre la fenêtre des propriétés</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Placer en suivant dans la file d'attente</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Ajouter les morceaux sélectionnés au début de la file d'attente</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Recherche Rapide</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>Afficher la fenêtre de recherche rapide</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Configuration Rapide</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>Ouvre la fenêtre de configuration rapide</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Prise en main rapide</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Ouvrir le guide de prise en main rapide</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Recherche rapide d'illustrations</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Aléatoire</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>Lire les pistes de façon totalement aléatoire dans la liste de lecture actuelle (répétition possible)</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation type="unfinished">Rétablir la modification de la liste de lecture</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Régénérer les données de la forme d'onde</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>Régénérer les données de forme d'onde pour les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Recharger les étiquettes à partir des fichiers</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation type="unfinished">Remplacer les étiquettes des pistes sélectionnées par celles des fichiers</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation type="unfinished">Recharger les étiquettes des fichiers modifiés</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation type="unfinished">Remplacer les étiquettes des pistes sélectionnées par celles des fichiers si elles sont différentes</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Recharger les pistes</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>Recharger les métadonnées de toutes les pistes des bibliothèques</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Supprimer toutes les illustrations</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>Supprimer toutes les illustrations associées aux pistes sélectionnées (intégrées, dossier)</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Supprimer l'illustration</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation type="unfinished">Supprimer les doublons</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation type="unfinished">Supprimer les doublons de la liste de lecture</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Retirer de la file d'attente</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation type="unfinished">Supprimer les pistes sélectionnées de la file d'attente</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Supprimer une Liste de Lecture</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>Retirer les pistes indisponibles</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>Supprime les pistes indisponibles de la base de données et des bibliothèques</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Supprimer les données de la forme d'onde</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>Supprimer les données de forme d'onde existantes pour les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Renommer</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation type="unfinished">Renommer la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Renommer une liste de lecture</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Répéter l'album</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>Répéter l'album en cours de lecture</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Répéter la liste de lecture</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>Répéter la liste de lecture actuelle</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Répéter la piste</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>Définir l'ordre de lecture pour répéter la piste actuelle</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Remplacer la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Remplacer le contenu de la liste de lecture sélectionnée par les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Remplacer la file d'attente</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Remplacer la file d'attente par les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation type="unfinished">Réinitialiser ci-dessus après l'arrêt</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>Réinitialiser 'Arrêter après la piste actuelle' après l'arrêt</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Sauvegarder toutes les listes de lecture…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Sauvegarder toutes les listes de lecture à l'emplacement spécifié</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Sauvegarder les paroles</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Sauvegarder les paroles en utilisant les paramètres actuels</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Sauvegarder la liste de lecture…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Sauvegarder la liste de lecture sélectionnée dans le fichier spécifié</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Détecter les modifications</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>Mise à jour des pistes des bibliothèques qui ont été modifiées sur le disque</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Éditeur de scripts</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>Ouvre la fenêtre de l'éditeur de scripts</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Aide à l'écriture de scripts</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Ouvrir la documentation sur les scripts</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Recherche</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Rechercher dans la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Rechercher des illustrations…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>Rechercher des illustrations pour les pistes sélectionnées</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Aide à la recherche</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Ouvrir la documentation sur la recherche</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation type="unfinished">Tout Sélectionner</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation type="unfinished">Sélectionner toutes les pistes de la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Réglages</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Ouvrir la fenêtre des réglages</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Afficher la piste en cours de lecture</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>Afficher la piste en cours de lecture dans la playlist</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Album aléatoire</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>Lire les albums de la liste de lecture actuelle de manière aléatoire</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Lecture aléatoire</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>Définir un ordre de lecture aléatoire pour les pistes de la liste de lecture actuelle</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation type="unfinished">Spectrogramme</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stop</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Arrêter la lecture</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Arrêt à la fin de la piste en cours</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>Arrêter la lecture à la fin de la piste en cours</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation type="unfinished">Arrêter la lecture après ce titre</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation type="unfinished">Arrêter la lecture à la fin de la piste sélectionnée</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Annuler la dernière modification de la disposition</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Visualiseur de forme d'onde</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -21,22 +704,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>New group</source>
-        <translation>Nouveau groupe</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>Créer un nouveau groupe vide</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Renommer</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copier</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation>Enregistrer</translation>
@@ -65,14 +732,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Nouvelle liste de lecture automatique</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Modifier la liste de lecture automatique</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation type="unfinished">Nom</translation>
     </message>
@@ -87,10 +746,6 @@
     <message>
         <source>tracks</source>
         <translation>pistes</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Supprimer</translation>
     </message>
     <message>
         <source>Add</source>
@@ -128,94 +783,6 @@
         <translation>Aide</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Importer des fichiers…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Nouvelle liste de lecture</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Charger une liste de lecture…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Sauvegarder la liste de lecture…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Sauvegarder toutes les listes de lecture…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Quitter</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Annuler</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Rétablir</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation type="unfinished">Couper</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Coller</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Effacer</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation type="unfinished">Supprimer les doublons</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>Retirer les pistes indisponibles</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation type="unfinished">Tout Sélectionner</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Recherche</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Réglages</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Configuration Rapide</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Journal</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation type="unfinished">Éditeur de scripts</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Arborescence de la Bibliothèque</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>File d'Attente</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Paroles</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation type="unfinished">Visualisations</translation>
     </message>
@@ -224,148 +791,12 @@
         <translation type="unfinished">Crête-mètre</translation>
     </message>
     <message>
-        <source>Spectrogram</source>
-        <translation type="unfinished">Spectrogramme</translation>
-    </message>
-    <message>
         <source>VU Meter</source>
         <translation type="unfinished">VU-mètre</translation>
     </message>
     <message>
-        <source>Waveform Seekbar</source>
-        <translation>Visualiseur de forme d'onde</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>Afficher la piste en cours de lecture</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Mode édition</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Verrouiller les séparateurs</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importer une Disposition…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Exporter la Disposition…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Stop</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Lire</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Pause</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Suivant</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation type="unfinished">Précédent</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Aléatoire</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation type="unfinished">Par Défaut</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Répéter la piste</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Répéter l'album</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Répéter la liste de lecture</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Lecture aléatoire</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>Album aléatoire</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>Sélectionner la piste lue</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>La lecture suit la sélection</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>Arrêt à la fin de la piste en cours</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation type="unfinished">Réinitialiser ci-dessus après l'arrêt</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>Détecter les modifications</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>Recharger les pistes</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>Base de données</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Nettoyage</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Optimiser</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Recherche Rapide</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Configurer</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Prise en main rapide</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Aide à l'écriture de scripts</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Aide à la recherche</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Questions fréquentes</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>À Propos</translation>
     </message>
 </context>
 <context>
@@ -758,6 +1189,60 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Afficher l'en-tête</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation type="unfinished">Afficher la barre de défilement (verticale)</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Alterner la couleur des lignes</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation type="unfinished">Piste en cours de Lecture</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation type="unfinished">Sections</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished">Source</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Noms de Fichiers</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation type="unfinished">Autre…</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Scripts</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Aperçu</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Nom du Fichier</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -776,18 +1261,6 @@
     <message>
         <source>Position</source>
         <translation>Position</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Retour</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Rétablir</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Dossier Parent</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -886,18 +1359,6 @@
         <translation>Afficher la barre de menu</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Ajouter à la file d'attente</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Placer en suivant dans la file d'attente</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation type="unfinished">Propriétés</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Monter</translation>
     </message>
@@ -906,36 +1367,8 @@
         <translation type="unfinished">Descendre</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation type="unfinished">Ouvrir le répertoire contenant</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation type="unfinished">Recharger les étiquettes à partir des fichiers</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation type="unfinished">Arrêter la lecture après ce titre</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Importer des dossiers…</translation>
-    </message>
-    <message>
         <source>Crop</source>
         <translation type="unfinished">Élaguer</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Remplacer la file d'attente</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Retirer de la file d'attente</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Rechercher des illustrations…</translation>
     </message>
     <message>
         <source>Converter setup…</source>
@@ -944,14 +1377,6 @@
     <message>
         <source>Toggle scrobbling</source>
         <translation>Activer/désactiver le scrobbling</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation type="unfinished">Éditer les paroles</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>Réinitialiser 'Arrêter après la piste actuelle' après l'arrêt</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -1017,10 +1442,6 @@
         <translation type="unfinished">Illustration</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Supprimer toutes les illustrations</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation type="unfinished">Étiquetage</translation>
     </message>
@@ -1057,32 +1478,12 @@
         <translation type="unfinished">Classer</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>Ajouter une nouvelle liste de lecture</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>Ajouter une nouvelle liste de lecture automatique</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>Renommer une liste de lecture</translation>
-    </message>
-    <message>
         <source>Move left</source>
         <translation>Déplacer à gauche</translation>
     </message>
     <message>
         <source>Move right</source>
         <translation>Déplacer à droite</translation>
-    </message>
-    <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Supprimer une Liste de Lecture</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Plus…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1130,6 +1531,21 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Édition de la disposition</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Filtre de bibliothèque</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Rétablir les réglages par défaut</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1155,10 +1571,6 @@
         <translation type="unfinished">Options d'affichage</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation type="unfinished">Source</translation>
-    </message>
-    <message>
         <source>View mode</source>
         <translation>Mode de vue</translation>
     </message>
@@ -1175,16 +1587,8 @@
         <translation type="unfinished">Illustrations (texte à droite)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Afficher l'en-tête</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">Afficher la barre de défilement</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Alterner la couleur des lignes</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1213,10 +1617,6 @@
     <message>
         <source>Add to front of playback queue</source>
         <translation type="unfinished">Ajouter au début de la file d'attente</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Remplacer la liste de lecture sélectionnée</translation>
     </message>
     <message>
         <source>Header</source>
@@ -1404,6 +1804,58 @@
         <translation>Afficher l'icône</translation>
     </message>
     <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Indiquer les pistes indisponibles au démarrage</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Afficher le détail de l'action en cours</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Ignorer les sources externes si des paroles sont trouvées localement</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Enregistrer le projet</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Sauvegarde manuelle</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Sauvegarde automatique</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Sauvegarde automatique après 60 secondes ou 1/3 de la durée de la piste</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Méthode de sauvegarde</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Enregistrer dans les métadonnées</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Enregistrer dans un répertoire</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Répertoire</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Nom du fichier</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Format de la sauvegarde</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Tout enregistrer</translation>
     </message>
@@ -1437,13 +1889,6 @@
     </message>
 </context>
 <context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>Aperçu</translation>
-    </message>
-</context>
-<context>
     <name>pages</name>
     <message>
         <source>Reset All</source>
@@ -1452,10 +1897,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Réinitialiser la page</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
     </message>
     <message>
         <source>More</source>
@@ -1613,16 +2054,8 @@
         <translation>Télécharger</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Méthode de sauvegarde</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Intégrer au fichier</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Enregistrer dans un répertoire</translation>
     </message>
     <message>
         <source>Quality:</source>
@@ -1645,16 +2078,8 @@
         <translation>Les éléments décochés ne seront pas affichés dans le menu contextuel de l'explorateur de fichiers.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Édition de la disposition</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Les éléments décochés ne seront pas affichés dans le menu contextuel d'édition de la disposition.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Filtre de bibliothèque</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -1693,20 +2118,12 @@
         <translation>Affichage</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>Afficher le détail de l'action en cours</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation type="unfinished">Double-clic:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Clic central:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">Scripts</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -1779,10 +2196,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>Indiquer les pistes indisponibles à la lecture</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>Indiquer les pistes indisponibles au démarrage</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -2153,36 +2566,8 @@
         <translation>Ignorer les autres sources lorsque des paroles sont trouvées</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>Ignorer les sources externes si des paroles sont trouvées localement</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>Enregistrer le projet</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>Sauvegarde manuelle</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>Sauvegarde automatique</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>Sauvegarde automatique après 60 secondes ou 1/3 de la durée de la piste</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>Enregistrer dans les métadonnées</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>Préférences de Sauvegarde Automatique</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>Format de la sauvegarde</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>

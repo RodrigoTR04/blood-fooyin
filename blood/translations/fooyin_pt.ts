@@ -2,6 +2,433 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pt" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Sobre</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Abre a caixa de diálogo de sobre</translation>
+    </message>
+    <message>
+        <source>Activate</source>
+        <translation>Ativar</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Adicionar ficheiros…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Adicionar os ficheiros especificados para a lista de reprodução atual</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Adicionar pastas…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Adicione o conteúdo do diretório especificado à lista de reprodução atual</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Criar lista de reprodução automática</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Criar uma nova lista de reprodução vazia</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Adicionar à fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Adicionar as faixas selecionadas a fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Acrescentar faixa selecionada a lista de reprodução atual</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Foto do artista…</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Pesquisar por letras da faixa atual</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Secções com tamanho automático</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Contracapa…</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Limpar</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Limpar</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Configurar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>O cursor acompanha a reprodução</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Cortar</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predefinição</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Editar playlist automática</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Editar letras</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exportar Layout…</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Perguntas frequentes</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Abre o FAQ</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Capa da frente…</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Gerar dados de forma de onda ausentes</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Voltar</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Retornar ao diretório anterior</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Avançar</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Subir</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Voltar à pasta superior</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importar layout…</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Árvore da biblioteca</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Carregar lista de reprodução…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Carregar a lista de reprodução do ficheiro especificado</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Bloquear divisores</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Registo</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Letras</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Mais…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Nova lista de reprodução automática</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nova lista de reprodução</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Próximo</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Abrir diretório contendo as faixas selecionadas</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Otimizar</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Colar</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Reproduzir</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Iniciar a reprodução dos ficheiros selecionados</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>A reprodução segue o cursor</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Anterior</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Propriedades</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Adicionar para tocar em seguida</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Adicionar as faixas selecionadas para o inicio da fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Pesquisa rápida</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Configuração rápida</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Início rápido</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Abrir o guia de início rápido</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Pesquisar rapidamente por capa</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Aleatório</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Refazer</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Gerar novamente os dados da forma de onda</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Recarregar tags de ficheiros</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation type="unfinished">Substituir tags nas faixas selecionadas com as tags dos ficheiros</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation type="unfinished">Recarregar tags de ficheiros modificados</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation type="unfinished">Substituir tags nas faixas selecionadas com as tags dos ficheiros se modificado</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Remover</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Remover todas as artes</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Remover capa</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation type="unfinished">Remover da fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation type="unfinished">Remover as faixas selecionadas da fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Remover lista de reprodução</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Remover dados de forma de onda</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Renomear</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Repetir álbum</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Repetir lista de reprodução</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Repetir faixa</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Substituir conteúdo da lista de reprodução atual pelas faixas selecionadas</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Substituir as faixas da fila de reprodução pelas faixas selecionadas</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Gravar todas as listas de reprodução…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Gravar todas as listas de reprodução no local especificado</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Gravar letras</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Gravar letras usando a configuração atual</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Gravar lista de reprodução…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Gravar a lista de reprodução atual no ficheiro especificado</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation type="unfinished">Escanear por mudanças</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Editor de Script</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Ajuda para scripting</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Abrir documentação para scripting</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Pesquisar</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Pesquisar a lista de reprodução atual</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Pesquisar por capa…</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>A pesquisar ajuda</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Abre a documentação de pesquisa</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Configurações</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Abrir a caixa de diálogo de configurações</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Reproduzir faixas aleatoriamente</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Parar</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Desfazer</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Desfazer última mudança no layout</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Barra de visualização de forma de onda</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -26,14 +453,6 @@
 <context>
     <name>ask</name>
     <message>
-        <source>Rename</source>
-        <translation>Renomear</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copiar</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>Gravar</translation>
     </message>
@@ -49,14 +468,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Nova lista de reprodução automática</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Editar playlist automática</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation type="unfinished">Nome</translation>
     </message>
@@ -71,10 +482,6 @@
     <message>
         <source>tracks</source>
         <translation>faixas</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Remover</translation>
     </message>
     <message>
         <source>Add</source>
@@ -112,196 +519,12 @@
         <translation>Ajuda</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Adicionar ficheiros…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Nova lista de reprodução</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Carregar lista de reprodução…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Gravar lista de reprodução…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Gravar todas as listas de reprodução…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Fechar</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Desfazer</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Refazer</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation>Cortar</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Colar</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Limpar</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Pesquisar</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Configurações</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Configuração rápida</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Registo</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation type="unfinished">Editor de Script</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Árvore da biblioteca</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>Fila de reprodução</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Letras</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>Barra de visualização de forma de onda</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Bloquear divisores</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importar layout…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Exportar Layout…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Parar</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Reproduzir</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pausar</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Próximo</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Anterior</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Aleatório</translation>
-    </message>
-    <message>
         <source>Skip to</source>
         <translation>Pular para</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>Predefinição</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Repetir faixa</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Repetir álbum</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Repetir lista de reprodução</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Reproduzir faixas aleatoriamente</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>O cursor acompanha a reprodução</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>A reprodução segue o cursor</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation type="unfinished">Escanear por mudanças</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>Base de dados</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Limpar</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Otimizar</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Pesquisa rápida</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Configurar</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Início rápido</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Ajuda para scripting</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>A pesquisar ajuda</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Perguntas frequentes</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Sobre</translation>
     </message>
 </context>
 <context>
@@ -666,6 +889,56 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Exibir cabeçalho</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation>Cores alternadas nas linhas</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation type="unfinished">Faixa em reprodução</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation type="unfinished">Secções</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>Origem</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Nomes do ficheiros</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation type="unfinished">Outro…</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>Modelo</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Scripts</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Nome do ficheiro</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -684,18 +957,6 @@
     <message>
         <source>Position</source>
         <translation>Posição</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Voltar</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Avançar</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Subir</translation>
     </message>
     <message>
         <source>Mute</source>
@@ -770,18 +1031,6 @@
         <translation>Mostrar barra de menu</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Adicionar à fila de reprodução</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Adicionar para tocar em seguida</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Propriedades</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation>Mover Acima</translation>
     </message>
@@ -790,32 +1039,12 @@
         <translation>Mover Abaixo</translation>
     </message>
     <message>
-        <source>Reload tags from files</source>
-        <translation type="unfinished">Recarregar tags de ficheiros</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Adicionar pastas…</translation>
-    </message>
-    <message>
         <source>Remove Current Playlist</source>
         <translation type="unfinished">Remover a Lista de Reprodução atual</translation>
     </message>
     <message>
-        <source>Remove from playback queue</source>
-        <translation type="unfinished">Remover da fila de reprodução</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Pesquisar por capa…</translation>
-    </message>
-    <message>
         <source>File operations…</source>
         <translation>Operações de Ficheiro…</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation type="unfinished">Editar letras</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -857,10 +1086,6 @@
         <translation>Capa</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Remover todas as artes</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation type="unfinished">Marcações</translation>
     </message>
@@ -895,14 +1120,6 @@
     <message>
         <source>Grouping</source>
         <translation>A agrupar</translation>
-    </message>
-    <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Remover lista de reprodução</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Mais…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -950,6 +1167,21 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation>Filtro da biblioteca</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>Separador</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Restaurar padrões</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -965,10 +1197,6 @@
     <message>
         <source>Display options</source>
         <translation type="unfinished">Opções de exibição</translation>
-    </message>
-    <message>
-        <source>Source</source>
-        <translation>Origem</translation>
     </message>
     <message>
         <source>Current playlist</source>
@@ -991,16 +1219,8 @@
         <translation type="unfinished">Arte (rótulos da Direita)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Exibir cabeçalho</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">Exibir barra de rolagem</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation>Cores alternadas nas linhas</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1232,6 +1452,26 @@
         <translation>Exibir ícone</translation>
     </message>
     <message>
+        <source>Save Method</source>
+        <translation>Método de gravação</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Gravar no diretório</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Diretório</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Nome do ficheiro</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Formato de gravação</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Gravar tudo</translation>
     </message>
@@ -1257,10 +1497,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Redefinir página</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -1434,16 +1670,8 @@
         <translation>Descarregar</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Método de gravação</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Incorporar no ficheiro</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Gravar no diretório</translation>
     </message>
     <message>
         <source>Quality:</source>
@@ -1464,10 +1692,6 @@
     <message>
         <source>Context Menu</source>
         <translation>Menu de Contexto</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Filtro da biblioteca</translation>
     </message>
     <message>
         <source>Left:</source>
@@ -1508,10 +1732,6 @@
     <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Clique com o botão do meio:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">Scripts</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -1790,10 +2010,6 @@
         <translation>Campos</translation>
     </message>
     <message>
-        <source>Save Format</source>
-        <translation>Formato de gravação</translation>
-    </message>
-    <message>
         <source>Metadata tags:</source>
         <translation>Tags de metadata:</translation>
     </message>
@@ -1941,6 +2157,10 @@
 </context>
 <context>
     <name>properties</name>
+    <message>
+        <source>Toggle Sidebar</source>
+        <translation type="unfinished">Alternar barra lateral</translation>
+    </message>
     <message>
         <source>Tools</source>
         <translation>Ferramentas</translation>

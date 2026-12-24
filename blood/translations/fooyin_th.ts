@@ -2,6 +2,37 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="th" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>ส่วนขนาดอัตโนมัติ</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">ปกหลัง…</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">หน้าปก…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>ย้อนกลับ</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>ไปข้างหน้า</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>ขึ้นไป</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">เล่น</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -34,10 +65,6 @@
         <source>Help</source>
         <translation>ช่วย</translation>
     </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">เล่น</translation>
-    </message>
 </context>
 <context>
     <name>columns</name>
@@ -63,21 +90,6 @@
     <message>
         <source>General</source>
         <translation type="unfinished">การตั้งค่าทั่วไป</translation>
-    </message>
-</context>
-<context>
-    <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>ย้อนกลับ</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>ไปข้างหน้า</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>ขึ้นไป</translation>
     </message>
 </context>
 <context>

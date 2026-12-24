@@ -2,6 +2,121 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="nb_NO" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>Add files…</source>
+        <translation type="unfinished">Legg til filer…</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation type="unfinished">Legg til mapper…</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Legg til i avspillingskø</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation type="unfinished">Baksideomslag…</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Konfigurer</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopier</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Redigeringsmodus</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Eksporter som…</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation type="unfinished">Frontomslag…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Gå tilbake</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation type="unfinished">Gå forover</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation type="unfinished">Last inn spilleliste…</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Mer…</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Lim inn</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Spill av</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation type="unfinished">Start avspilling av valgte filer</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Legg til foran i køen</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation type="unfinished">Avslutt</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Fjern</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>Fjern dette kunstverket</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Fjern spilleliste</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Gi nytt navn</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Erstatt nåværende spilleliste</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Erstatt avspillingskø</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Lagre alle spillelister…</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation type="unfinished">Lagre spilleliste…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stopp</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>Vis full størrelse</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -14,14 +129,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>Rename</source>
-        <translation>Gi nytt navn</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Kopier</translation>
-    </message>
     <message>
         <source>Save</source>
         <translation type="unfinished">Lagre</translation>
@@ -40,10 +147,6 @@
     <message>
         <source>Name</source>
         <translation type="unfinished">Navn</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Fjern</translation>
     </message>
     <message>
         <source>Add</source>
@@ -79,46 +182,6 @@
     <message>
         <source>Help</source>
         <translation>Hjelp</translation>
-    </message>
-    <message>
-        <source>Add files…</source>
-        <translation type="unfinished">Legg til filer…</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation type="unfinished">Last inn spilleliste…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation type="unfinished">Lagre spilleliste…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Lagre alle spillelister…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation type="unfinished">Avslutt</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Lim inn</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Redigeringsmodus</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Stopp</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Spill av</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Konfigurer</translation>
     </message>
 </context>
 <context>
@@ -252,15 +315,14 @@
     </message>
 </context>
 <context>
+    <name>fill_page</name>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+</context>
+<context>
     <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>Gå tilbake</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation type="unfinished">Gå forover</translation>
-    </message>
     <message>
         <source>ReplayGain</source>
         <translation type="unfinished">ReplayGain</translation>
@@ -275,22 +337,6 @@
     <message>
         <source>Directory Browser</source>
         <translation>Filutforsker</translation>
-    </message>
-    <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Legg til i avspillingskø</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Legg til foran i køen</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation type="unfinished">Legg til mapper…</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Erstatt avspillingskø</translation>
     </message>
 </context>
 <context>
@@ -309,10 +355,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Kunstverk</translation>
-    </message>
-    <message>
-        <source>View full size</source>
-        <translation>Vis full størrelse</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -335,14 +377,6 @@
         <translation type="unfinished">Forhåndsinnstillinger</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Fjern spilleliste</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Mer…</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Justering</translation>
     </message>
@@ -357,6 +391,17 @@
     <message>
         <source>Back cover</source>
         <translation type="unfinished">Baksideomslag</translation>
+    </message>
+</context>
+<context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Layoutredigering</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Biblioteksfilter</translation>
     </message>
 </context>
 <context>
@@ -383,10 +428,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Høyde</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Erstatt nåværende spilleliste</translation>
     </message>
     <message>
         <source>Style</source>
@@ -437,13 +478,17 @@
         <source>Start maximised</source>
         <translation>Start maksimert</translation>
     </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Lagringsmetode</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation type="unfinished">Filnavn</translation>
+    </message>
 </context>
 <context>
     <name>pages</name>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">OK</translation>
-    </message>
     <message>
         <source>More</source>
         <translation>Mer</translation>
@@ -476,20 +521,8 @@
         <translation type="unfinished">Album:</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Lagringsmetode</translation>
-    </message>
-    <message>
         <source>Filename:</source>
         <translation type="unfinished">Filnavn:</translation>
-    </message>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Layoutredigering</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Biblioteksfilter</translation>
     </message>
     <message>
         <source>Left:</source>

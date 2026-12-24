@@ -2,6 +2,1073 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="cs" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>O aplikaci</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Otevřít dialog s informacemi o aplikaci</translation>
+    </message>
+    <message>
+        <source>Activate</source>
+        <translation>Aktivovat</translation>
+    </message>
+    <message>
+        <source>Activate the selected playlist</source>
+        <translation>Aktivovat vybraný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Přidat soubory…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Přidat vybrané soubory do vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Přidat složku…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Přidat obsah vybrané složky do vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Přidat nový dynamický seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Vytvořit nový dynamický seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Přidat nový seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Vytvořit nový prázdný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Add stream URL…</source>
+        <translation>Přidat adresu streamu…</translation>
+    </message>
+    <message>
+        <source>Add the specified stream URL to the current playlist</source>
+        <translation>Přidat do vybraného seznamu skladeb adresu streamu</translation>
+    </message>
+    <message>
+        <source>Add to My Stations</source>
+        <translation>Přidat mezi Mé stanice</translation>
+    </message>
+    <message>
+        <source>Add the selected stations to My Stations</source>
+        <translation>Přidat vybrané stanice mezi Mé stanice</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Přidat do fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Přidat vybrané skladby do fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Přidat vybrané skladby do vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Obrázek umělce…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the artist picture for the selected tracks</source>
+        <translation>Vložit do vybraných skladeb obrázek jako obrázek umělce</translation>
+    </message>
+    <message>
+        <source>Auto-search for lyrics</source>
+        <translation>Automaticky vyhledat text písně</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Vyhledat text písně pro vybranou skladbu</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Automatická velikost sekcí</translation>
+    </message>
+    <message>
+        <source>Automatically size columns to fill the available width</source>
+        <translation>Automaticky přizpůsobit šířku sloupců dostupné šířce okna</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Zadní přebal…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the back cover for the selected tracks</source>
+        <translation>Vložit do vybraných skladeb obrázek jako zadní přebal alba</translation>
+    </message>
+    <message>
+        <source>Cancel current scan</source>
+        <translation>Zrušit aktuální skenování</translation>
+    </message>
+    <message>
+        <source>Cancel the current library scan</source>
+        <translation>Zrušit aktuálně probíhající skenování knihovny</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Vyčistit</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>Odstranit skladby, které nejsou v knihovnách, ani v seznamech skladeb a zastaralou statistiku přehrávání</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Smazat</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation>Odstranit všechny skladby z vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Clear Current Playlist</source>
+        <translation>Vymazat vybraný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Clear layout</source>
+        <translation>Vymazat vzhled</translation>
+    </message>
+    <message>
+        <source>Clear the current layout</source>
+        <translation>Vymazat aktuální vzhled</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Nastavit</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>Otevřít dialog nastavení na stránce Knihovna</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopírovat</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation>Kopírovat vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Copy directory path</source>
+        <translation>Kopírovat cestu složky</translation>
+    </message>
+    <message>
+        <source>Copy the containing directories of the selected tracks</source>
+        <translation>Kopírovat cesty nadřazených složek vybraných skladeb</translation>
+    </message>
+    <message>
+        <source>Copy file path</source>
+        <translation>Kopírovat cestu souboru</translation>
+    </message>
+    <message>
+        <source>Copy the file paths of the selected tracks</source>
+        <translation>Kopírovat cesty souborů vybraných skladeb</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>Kurzor následuje přehrávání</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>Vždy vybrat přehrávanou skladbu</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Vyjmout</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation>Vyjmout vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Výchozí</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>Nastavit výchozí pořadí přehrávání</translation>
+    </message>
+    <message>
+        <source>Delete currently playing file (deprecated)</source>
+        <translation>Smazat přehrávaný soubor (zastaralé)</translation>
+    </message>
+    <message>
+        <source>This action is deprecated and will be removed in a future release. Use ‘Delete’ with the target set to ‘Playing track’ instead.</source>
+        <translation>Tato akce je zastaralá a bude v některé z příštích verzí aplikace odstraněna. Použij 'Smazat' s cílem nastaveným na 'Přehrávaná skladba'.</translation>
+    </message>
+    <message>
+        <source>Edit Opus header gain</source>
+        <translation>Upravit zisk v Opus hlavičce</translation>
+    </message>
+    <message>
+        <source>Manipulate the Opus header gain field</source>
+        <translation>Upravit pole zisku v Opus hlavičce</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Upravit dynamický seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Edit the selected autoplaylist</source>
+        <translation>Upravit vybraný dynamický seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>Upravit text písně</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>Otevřít editor textu písně</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Režim editace</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>Přepnout režim editace vzhledu</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Exportovat jako…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>Zvolit cíl pro export tohoto vloženého přebalu alba</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exportovat vzhled…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>Uložit aktuální vzhled do souboru</translation>
+    </message>
+    <message>
+        <source>Extract as…</source>
+        <translation>Exportovat jako…</translation>
+    </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Vybrat cíl pro extrakci vloženého přebalu alba</translation>
+    </message>
+    <message>
+        <source>Focus Search Bar</source>
+        <translation>Aktivovat panel hledání</translation>
+    </message>
+    <message>
+        <source>Focus the first Search Bar found in the current layout</source>
+        <translation>Aktivovat první nalezený panel hledání v aktuálním vzhledu</translation>
+    </message>
+    <message>
+        <source>Focus search</source>
+        <translation>Aktivovat hledání</translation>
+    </message>
+    <message>
+        <source>Focus the integrated search bar</source>
+        <translation>Aktivovat integrovaný panel hledání</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Často kladené dotazy (FAQ)</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Otevřít FAQ</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Přední přebal…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the front cover for the selected tracks</source>
+        <translation>Vložit do vybraných skladeb obrázek jako přední přebal alba</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Vygenerovat chybějící křivku průběhu signálu</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>Vygenerovat pro vybrané skladby křivku průběhu signálu pokud chybí</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Přejít do předchozí složky</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vpřed</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Nahoru</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Přejít do nadřazené složky</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importovat vzhled…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>Načíst nastavení vzhledu ze souboru</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Strom knihovny</translation>
+    </message>
+    <message>
+        <source>Open the library tree window</source>
+        <translation>Otevřít okno stromu knihovny</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Načíst seznam skladeb…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Načíst seznam skladeb z vybraného souboru</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Uzamknout rozdělovače</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>Zakázat změnu velikosti rozdělovačů pokud není aktivní Režim editace</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protokol</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>Otevřít dialog s protokolem</translation>
+    </message>
+    <message>
+        <source>Look up metadata by artist and album…</source>
+        <translation>Vyhledat metadata podle umělce a alba…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ artist and album</source>
+        <translation>Vyhledat metadata podle umělce a alba vybraných skladeb</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC…</source>
+        <translation>Vyhledat metadata podle TOC disku…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ disc TOC</source>
+        <translation>Vyhledat metadata podle TOC disku vybraných skladeb</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Texty písní</translation>
+    </message>
+    <message>
+        <source>Open lyrics in a separate window</source>
+        <translation>Otevřít texty písní v samostatném okně</translation>
+    </message>
+    <message>
+        <source>Manage presets…</source>
+        <translation>Spravovat předvolby…</translation>
+    </message>
+    <message>
+        <source>Open playlist preset settings to create, edit or remove presets</source>
+        <translation>Otevřít nastavení předvoleb seznamů skladeb pro vytvoření, úpravu, nebo odstranění předvoleb</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Další…</translation>
+    </message>
+    <message>
+        <source>Open the sorting presets settings</source>
+        <translation>Otevřít nastavení předvoleb řazení</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Nový dynamický seznam skladeb</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Nová skupina</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Vytvořit novou prázdnou skupinu</translation>
+    </message>
+    <message>
+        <source>New layout…</source>
+        <translation>Nový vzhled…</translation>
+    </message>
+    <message>
+        <source>Create a new layout</source>
+        <translation>Vytvořit nový vzhled</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nový seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Další</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>Přehrát další skladbu vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Next album</source>
+        <translation>Následující album</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the next album in the current playlist</source>
+        <translation>Přehrát první skladbu následujícího alba ve vybraném seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Open audio CD…</source>
+        <translation>Otevřít audio CD…</translation>
+    </message>
+    <message>
+        <source>Open an audio CD for playback or ripping</source>
+        <translation>Otevřít audio CD pro přehrávání nebo extrakci</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation>Otevřít nadřazenou složku</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Otevřít složku obsahující vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Optimalizovat</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>Snížit spotřebu místa na disku a urychlit provádění dotazů</translation>
+    </message>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>Osciloskop</translation>
+    </message>
+    <message>
+        <source>Open an oscilloscope in a separate window</source>
+        <translation>Otevřít osciloskop v samostatném okně</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Vložit</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation>Vložit vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pozastavit</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation>Pozastavit přehrávání</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Přehrát</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Spustit přehrávání vybraných souborů</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation>Přehrát</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected queue track</source>
+        <translation>Spustit přehrávání vybrané skladby fronty</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Fronta přehrávání</translation>
+    </message>
+    <message>
+        <source>Open the playback queue window</source>
+        <translation>Otevřít okno fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>Přehrávání následuje kurzor</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>Při přechodu na další skladbu spustit přehrávání vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Playlist Manager</source>
+        <translation>Správce seznamů skladeb</translation>
+    </message>
+    <message>
+        <source>Open the playlist manager window</source>
+        <translation>Otevřít okno správce seznamů skladeb</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Předchozí</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>Přehrát předchozí skladbu vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Previous album</source>
+        <translation>Předchozí album</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the previous album in the current playlist</source>
+        <translation>Přehrát první skladbu předchozího alba ve vybraném seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Vlastnosti</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>Otevřít dialog vlastností</translation>
+    </message>
+    <message>
+        <source>Queue next</source>
+        <translation>Zařadit jako následující</translation>
+    </message>
+    <message>
+        <source>Move the selected tracks to play next</source>
+        <translation>Zařadit skladbu jako další přehrávanou</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Přidat na začátek fronty</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Přidat vybrané skladby na začátek fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Rychlé hledání</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>Zobrazit pole rychlého hledání</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Rychlé nastavení</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>Otevřít dialog rychlého nastavení</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Základní nápověda</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Otevřít průvodce základním používáním aplikace</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Rychlé vyhledání přebalů alb</translation>
+    </message>
+    <message>
+        <source>Search for artwork and automatically choose the best match for this cover type</source>
+        <translation>Vyhledat a automaticky vybrat nejvhodnější obrázek pro tento typ přebalu alba</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Ukončit</translation>
+    </message>
+    <message>
+        <source>Quit fooyin</source>
+        <translation>Ukončit fooyin</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation>Prohlížeč rádií</translation>
+    </message>
+    <message>
+        <source>Open the Radio Browser window</source>
+        <translation>Otevřít okno Prohlížeče rádií</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Náhodně</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>Nastavit přehrávání náhodné skladby ve vybraném seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Random album</source>
+        <translation>Náhodné album</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of a random album in the current playlist</source>
+        <translation>Přehrát první skladbu z náhodně vybraného alba z vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Random track</source>
+        <translation>Náhodná skladba</translation>
+    </message>
+    <message>
+        <source>Start playing a random track in the current playlist</source>
+        <translation>Přehrát náhodně vybranou skladbu z vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Znovu</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation>Znovu provést odvolanou změnu seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Obnovit křivku průběhu signálu</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>Obnovit pro vybrané skladby křivku průběhu signálu</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation>Načíst tagy ze souborů</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation>Nahradit tagy vybraných skladeb tagy ze souborů</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation>Načíst tagy ze změněných souborů</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation>Nahradit tagy vybraných skladeb tagy ze změněných souborů</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Obnovit skladby</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>Pro všechny skladby v knihovnách znovu načíst metadata ze souborů</translation>
+    </message>
+    <message>
+        <source>Remember Current Preset</source>
+        <translation>Zapamatovat aktuální předvolbu</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Odstranit</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>Odstranit tento přebal alba</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Odstranit všechny přebaly alb</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>Odstranit všechny přebaly alb asociované s vybranými skladbami (vložené, ve složce)</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Odstranit přebal alba</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation>Odstranit duplikáty</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation>Odstranit ze seznamu skladeb duplicitní skladby</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation>Odstranit z Mé stanice</translation>
+    </message>
+    <message>
+        <source>Remove the selected stations from My Stations</source>
+        <translation>Odstranit vybrané stanice z Mé stanice</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Odstranit z fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation>Odstranit vybrané skladby z fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation>Odstranit seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlist</source>
+        <translation>Odstranit vybraný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>Odstranit nedostupné skladby</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>Odstranit nedostupné skladby z databáze a knihoven</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Odstranit data křivky průběhu signálu</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>Odstranit pro vybrané skladby existující data křivky průběhu signálu</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Přejmenovat</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation>Přejmenovat vybraný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Přejmenovat seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Opakovat album</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>Nastavit opakování aktuálního alba</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Opakovat seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>Nastavit opakování vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Opakovat skladbu</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>Nastavit opakování aktuální skladby</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Nahradit vybraný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Nahradit obsah vybraného seznamu skladeb vybranými skladbami</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Nahradit frontu přehrávání</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Nahradit frontu přehrávání vybranými skladbami</translation>
+    </message>
+    <message>
+        <source>Reset filters</source>
+        <translation>Zrušit filtry</translation>
+    </message>
+    <message>
+        <source>Reset all filters</source>
+        <translation>Zrušit všechny filtry</translation>
+    </message>
+    <message>
+        <source>Reset layout</source>
+        <translation>Obnovit vzhled</translation>
+    </message>
+    <message>
+        <source>Reset the current layout to the built-in default</source>
+        <translation>Obnovit výchozí nastavení vybraného vzhledu</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>Po zastavení zrušit předchozí volbu</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>Po zastavení zrušit zaškrtnutí "Zastavit po aktuálním"</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Uložit všechny seznamy skladeb…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Uložit všechny seznamy skladeb do vybraného cílového umístění</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Uložit text písně</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Uložit text písně podle aktuálního nastavení</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Uložit seznam skladeb…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Uložit vybraný seznam skladeb do souboru</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Vyhledat změny</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>Aktualizovat v knihovně údaje u skladeb, které byly změněny na disku</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation>Editor skriptů</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>Otevřít okno editoru skriptů</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Nápověda skriptování</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Otevřít dokumentaci skriptovacího jazyka</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Hledat</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Vyhledat ve vybraném seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Vyhledat přebaly alb…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>Vyhledat přebaly alb pro vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Search for lyrics…</source>
+        <translation>Vyhledat text písně…</translation>
+    </message>
+    <message>
+        <source>Open the lyrics search dialog for the current track</source>
+        <translation>Otevřít dialog pro vyhledání textu písně pro vybranou skladbu</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Nápověda hledání</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Otevřít dokumentaci vyhledávacích dotazů</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Vybrat vše</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation>Vybrat všechny skladby vybraného seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Nastavení</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Otevřít dialog nastavení</translation>
+    </message>
+    <message>
+        <source>Show Recently Added</source>
+        <translation>Zobrazit nedávno přidané</translation>
+    </message>
+    <message>
+        <source>Show tracks added in the last few weeks</source>
+        <translation>Zobrazit skladby přidané v několika posledních týdnech</translation>
+    </message>
+    <message>
+        <source>Show Recently Played</source>
+        <translation>Zobrazit nedávno přehrané</translation>
+    </message>
+    <message>
+        <source>Show tracks played in the last few weeks</source>
+        <translation>Zobrazit skladby přehrané v několika posledních týdnech</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Zobrazit přehrávanou skladbu</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>V seznamu skladeb zobrazit aktuálně přehrávanou skladbu</translation>
+    </message>
+    <message>
+        <source>Show search bar</source>
+        <translation>Zobrazit panel hledání</translation>
+    </message>
+    <message>
+        <source>Show or hide the Radio Browser filter bar</source>
+        <translation>Zobrazit nebo skrýt panel fitrování Prohlížeče rádií</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Promíchat alba</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>Promíchat alba ve vybraném seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Promíchat skladby</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>Promíchat skladby ve vybraném seznamu skladeb</translation>
+    </message>
+    <message>
+        <source>Sort all playlists</source>
+        <translation>Seřadit všechny seznamy skladeb</translation>
+    </message>
+    <message>
+        <source>Sort all playlists alphabetically</source>
+        <translation>Abecedně seřadit všechny seznamy skladeb</translation>
+    </message>
+    <message>
+        <source>Sort playlists in group</source>
+        <translation>Seřadit seznamy skladeb skupiny</translation>
+    </message>
+    <message>
+        <source>Sort playlists in the selected group alphabetically</source>
+        <translation>Abecedně seřadit všechny seznamy skladeb ve vybrané skupině</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation>Spektrogram</translation>
+    </message>
+    <message>
+        <source>Open a spectrogram in a separate window</source>
+        <translation>Otevřít spektrogram v samostatném okně</translation>
+    </message>
+    <message>
+        <source>Spectrum</source>
+        <translation>Spektrum</translation>
+    </message>
+    <message>
+        <source>Open a spectrum in a separate window</source>
+        <translation>Otevřít spektrum v samostatném okně</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Zastavit</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Zastavit přehrávání</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Zastavit po aktuálním</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>Zastavit přehrávání po dosažení konce aktuální skladby</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>Zastavit po tomto</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation>Zastavit přehrávání po dosažení konce vybrané skladby</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Odvolat předchozí úpravu</translation>
+    </message>
+    <message>
+        <source>Verify integrity</source>
+        <translation>Ověřit integritu</translation>
+    </message>
+    <message>
+        <source>Decode the selected tracks and report file or checksum errors</source>
+        <translation>Dekódovat vybrané skladby a nahlásit chyby souborů nebo kontrolních součtů</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>Zobrazit ve skutečné velikosti</translation>
+    </message>
+    <message>
+        <source>View the artwork for the selected track at full size</source>
+        <translation>Zobrazit přebal alba pro vybranou skladbu v původní velikosti</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Časová lišta průběhu signálu</translation>
+    </message>
+    <message>
+        <source>Open a waveform seekbar in a separate window</source>
+        <translation>Otevřít časovou lištu průběhu signálu v samostatném okně</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -57,28 +1124,12 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>Nová skupina</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>Vytvořit novou prázdnou skupinu</translation>
-    </message>
-    <message>
         <source>New layout</source>
         <translation>Nový vzhled</translation>
     </message>
     <message>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Přidat a uspořádat widgety pro přizpůsobení vzhledu.</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Přejmenovat</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopírovat</translation>
     </message>
     <message>
         <source>Save</source>
@@ -112,14 +1163,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Nový dynamický seznam skladeb</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Upravit dynamický seznam skladeb</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>Název</translation>
     </message>
@@ -146,10 +1189,6 @@
     <message>
         <source>and</source>
         <translation>a</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Odstranit</translation>
     </message>
     <message>
         <source>Add</source>
@@ -187,136 +1226,16 @@
         <translation>Nápověda</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Přidat soubory…</translation>
-    </message>
-    <message>
-        <source>Add stream URL…</source>
-        <translation>Přidat adresu streamu…</translation>
-    </message>
-    <message>
-        <source>Open audio CD…</source>
-        <translation>Otevřít audio CD…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Nový seznam skladeb</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Načíst seznam skladeb…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Uložit seznam skladeb…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Uložit všechny seznamy skladeb…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Ukončit</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Zpět</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Znovu</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation>Vyjmout</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Vložit</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Smazat</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation>Odstranit duplikáty</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>Odstranit nedostupné skladby</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>Vybrat vše</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Hledat</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Nastavení</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Rychlé nastavení</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Protokol</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation>Editor skriptů</translation>
-    </message>
-    <message>
-        <source>Playlist Manager</source>
-        <translation>Správce seznamů skladeb</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Strom knihovny</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>Fronta přehrávání</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>Texty písní</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation>Prohlížeč rádií</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>Vizualizace</translation>
-    </message>
-    <message>
-        <source>Oscilloscope</source>
-        <translation>Osciloskop</translation>
     </message>
     <message>
         <source>Peak Meter</source>
         <translation>Indikátor špiček</translation>
     </message>
     <message>
-        <source>Spectrogram</source>
-        <translation>Spektrogram</translation>
-    </message>
-    <message>
-        <source>Spectrum</source>
-        <translation>Spektrum</translation>
-    </message>
-    <message>
         <source>VU Meter</source>
         <translation>Indikátor vybuzení</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>Časová lišta průběhu signálu</translation>
     </message>
     <message>
         <source>projectM</source>
@@ -327,84 +1246,8 @@
         <translation>Ekvalizér</translation>
     </message>
     <message>
-        <source>Focus Search Bar</source>
-        <translation>Aktivovat panel hledání</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>Zobrazit přehrávanou skladbu</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Režim editace</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Uzamknout rozdělovače</translation>
-    </message>
-    <message>
-        <source>New layout…</source>
-        <translation>Nový vzhled…</translation>
-    </message>
-    <message>
-        <source>Clear layout</source>
-        <translation>Vymazat vzhled</translation>
-    </message>
-    <message>
-        <source>Reset layout</source>
-        <translation>Obnovit vzhled</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Importovat vzhled…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Exportovat vzhled…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Zastavit</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Přehrát</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pozastavit</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Další</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Předchozí</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Náhodně</translation>
-    </message>
-    <message>
-        <source>Random track</source>
-        <translation>Náhodná skladba</translation>
-    </message>
-    <message>
-        <source>Random album</source>
-        <translation>Náhodné album</translation>
-    </message>
-    <message>
         <source>Skip to</source>
         <translation>Přejít na</translation>
-    </message>
-    <message>
-        <source>Next album</source>
-        <translation>Následující album</translation>
-    </message>
-    <message>
-        <source>Previous album</source>
-        <translation>Předchozí album</translation>
     </message>
     <message>
         <source>A–B repeat</source>
@@ -423,108 +1266,12 @@
         <translation>Zrušit A-B opakování</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>Výchozí</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Opakovat skladbu</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Opakovat album</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Opakovat seznam skladeb</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Promíchat skladby</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>Promíchat alba</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>Kurzor následuje přehrávání</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>Přehrávání následuje kurzor</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>Zastavit po aktuálním</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation>Po zastavení zrušit předchozí volbu</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>Vyhledat změny</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>Obnovit skladby</translation>
-    </message>
-    <message>
-        <source>Cancel current scan</source>
-        <translation>Zrušit aktuální skenování</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>Databáze</translation>
     </message>
     <message>
-        <source>Clean</source>
-        <translation>Vyčistit</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Optimalizovat</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Rychlé hledání</translation>
-    </message>
-    <message>
-        <source>Show Recently Played</source>
-        <translation>Zobrazit nedávno přehrané</translation>
-    </message>
-    <message>
-        <source>Show Recently Added</source>
-        <translation>Zobrazit nedávno přidané</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Nastavit</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Základní nápověda</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Nápověda skriptování</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Nápověda hledání</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Často kladené dotazy (FAQ)</translation>
-    </message>
-    <message>
         <source>Keyboard shortcuts…</source>
         <translation>Klávesové zkratky…</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>O aplikaci</translation>
     </message>
 </context>
 <context>
@@ -639,10 +1386,6 @@
     <message>
         <source>Themes</source>
         <translation>Motivy</translation>
-    </message>
-    <message>
-        <source>Choose where to extract this embedded artwork</source>
-        <translation>Vybrat cíl pro extrakci vloženého přebalu alba</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1040,6 +1783,88 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation>Zobrazit záhlaví</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation>Zobrazit posuvník (svislý)</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation>Střídavé barvy řádků</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation>Přehrávaná skladba</translation>
+    </message>
+    <message>
+        <source>Selected track</source>
+        <translation>Vybraná skladba</translation>
+    </message>
+    <message>
+        <source>Playing (or selected when stopped)</source>
+        <translation>Přehrávaná (po zastavení vybraná)</translation>
+    </message>
+    <message>
+        <source>Playing (blank at startup)</source>
+        <translation>Přehrávaná (po spuštění žádná)</translation>
+    </message>
+    <message>
+        <source>Playing (blank when stopped)</source>
+        <translation>Přehrávaná (po zastavení žádná)</translation>
+    </message>
+    <message>
+        <source>Preferred track</source>
+        <translation>Upřednostňovaná skladba</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>Sekce</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>Zdroj</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Názvy souborů</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>Ostatní…</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>Šablona</translation>
+    </message>
+    <message>
+        <source>Auto Capitalisation</source>
+        <translation>Automatická velikost písmen</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripty</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Náhled</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Název souboru</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1070,18 +1895,6 @@
     <message>
         <source>Position</source>
         <translation>Pozice</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Zpět</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Vpřed</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Nahoru</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -1259,20 +2072,12 @@
         <translation>Na celou obrazovku</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Přidat do fronty přehrávání</translation>
-    </message>
-    <message>
         <source>Randomise</source>
         <translation>Náhodně</translation>
     </message>
     <message>
         <source>Reverse</source>
         <translation>Obrátit</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Přidat na začátek fronty</translation>
     </message>
     <message>
         <source>Previous Album</source>
@@ -1285,10 +2090,6 @@
     <message>
         <source>Random Album</source>
         <translation>Náhodné album</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Vlastnosti</translation>
     </message>
     <message>
         <source>Quick Tagger</source>
@@ -1307,30 +2108,6 @@
         <translation>Přepnout oblíbenost pro vybrané skladby</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation>Otevřít nadřazenou složku</translation>
-    </message>
-    <message>
-        <source>Copy file path</source>
-        <translation>Kopírovat cestu souboru</translation>
-    </message>
-    <message>
-        <source>Copy directory path</source>
-        <translation>Kopírovat cestu složky</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation>Načíst tagy ze souborů</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation>Zastavit po tomto</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Přidat složku…</translation>
-    </message>
-    <message>
         <source>Remove Current Playlist</source>
         <translation>Odstranit aktivní seznam skladeb</translation>
     </message>
@@ -1343,24 +2120,12 @@
         <translation>Oříznout</translation>
     </message>
     <message>
-        <source>Replace playback queue</source>
-        <translation>Nahradit frontu přehrávání</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Odstranit z fronty přehrávání</translation>
-    </message>
-    <message>
         <source>Love selected tracks</source>
         <translation>Nastavit vybrané skladby jako oblíbené</translation>
     </message>
     <message>
         <source>Unlove selected tracks</source>
         <translation>Zrušit u vybraných skladeb příznak oblíbenosti</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Vyhledat přebaly alb…</translation>
     </message>
     <message>
         <source>Auto-extract artwork to files</source>
@@ -1371,16 +2136,8 @@
         <translation>Nastavení převodu…</translation>
     </message>
     <message>
-        <source>Verify integrity</source>
-        <translation>Ověřit integritu</translation>
-    </message>
-    <message>
         <source>File operations…</source>
         <translation>Operace se soubory…</translation>
-    </message>
-    <message>
-        <source>Delete currently playing file (deprecated)</source>
-        <translation>Smazat přehrávaný soubor (zastaralé)</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -1393,18 +2150,6 @@
     <message>
         <source>Toggle scrobbling</source>
         <translation>Přepnout scrobblování</translation>
-    </message>
-    <message>
-        <source>Search for lyrics…</source>
-        <translation>Vyhledat text písně…</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation>Upravit text písně</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>Po zastavení zrušit zaškrtnutí "Zastavit po aktuálním"</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -1478,24 +2223,12 @@
         <translation>Přebaly alb</translation>
     </message>
     <message>
-        <source>View full size</source>
-        <translation>Zobrazit ve skutečné velikosti</translation>
-    </message>
-    <message>
         <source>Attach image</source>
         <translation>Vložit obrázek</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Odstranit všechny přebaly alb</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation>Tagování</translation>
-    </message>
-    <message>
-        <source>Look up metadata by artist and album…</source>
-        <translation>Vyhledat metadata podle umělce a alba…</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -1554,20 +2287,8 @@
         <translation>Seskupení</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>Přidat nový seznam skladeb</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>Přidat nový dynamický seznam skladeb</translation>
-    </message>
-    <message>
         <source>Restore playlist order</source>
         <translation>Obnovit pořadí seznamu skladeb</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>Přejmenovat seznam skladeb</translation>
     </message>
     <message>
         <source>Lock playlist</source>
@@ -1586,16 +2307,8 @@
         <translation>Posunout doprava</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation>Odstranit seznam skladeb</translation>
-    </message>
-    <message>
         <source>Remove group</source>
         <translation>Odstranit skupinu</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Další…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1643,6 +2356,37 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Úprava vzhledu</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Filtr knihovny</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>Oddělovač</translation>
+    </message>
+    <message>
+        <source>Remove separator</source>
+        <translation>Odstranit oddělovač</translation>
+    </message>
+    <message>
+        <source>Insert separator before</source>
+        <translation>Vložit oddělovač před</translation>
+    </message>
+    <message>
+        <source>Insert separator after</source>
+        <translation>Vložit oddělovače za</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Obnovit výchozí</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1674,10 +2418,6 @@
     <message>
         <source>Display options</source>
         <translation>Možnosti zobrazení</translation>
-    </message>
-    <message>
-        <source>Source</source>
-        <translation>Zdroj</translation>
     </message>
     <message>
         <source>Current playlist mode uses the displayed playlist as its source and selects the matching tracks in that playlist.</source>
@@ -1720,16 +2460,8 @@
         <translation>Zobrazit souhrn</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation>Zobrazit záhlaví</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation>Zobrazit posuvník</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation>Střídavé barvy řádků</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1824,16 +2556,8 @@
         <translation>Použít akci filtru</translation>
     </message>
     <message>
-        <source>Play now</source>
-        <translation>Přehrát</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation>Přidat na začátek fronty přehrávání</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Nahradit vybraný seznam skladeb</translation>
     </message>
     <message>
         <source>Show artwork in expanded groups</source>
@@ -2540,6 +3264,150 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Zobrazit informace aktivního seznamu skladeb</translation>
     </message>
     <message>
+        <source>Save last state of deleted playlists</source>
+        <translation>Uložit poslední stav smazaných seznamů skladeb</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Nedostupné skladby označit při spuštění</translation>
+    </message>
+    <message>
+        <source>Layout animation</source>
+        <translation>Animace změny vzhledu</translation>
+    </message>
+    <message>
+        <source>Crossfade</source>
+        <translation>Prolínání</translation>
+    </message>
+    <message>
+        <source>Fade through background</source>
+        <translation>Prolínání pozadím</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Zobrazit tipy</translation>
+    </message>
+    <message>
+        <source>Use a shared base colour</source>
+        <translation>Použít sdílenou základní barvu</translation>
+    </message>
+    <message>
+        <source>Edit values on single click</source>
+        <translation>Upravit hodnoty po jednom kliknutí</translation>
+    </message>
+    <message>
+        <source>Application icon</source>
+        <translation>Ikona aplikace</translation>
+    </message>
+    <message>
+        <source>Dragon</source>
+        <translation>Drak</translation>
+    </message>
+    <message>
+        <source>Typographic</source>
+        <translation>Typografická</translation>
+    </message>
+    <message>
+        <source>Custom icon</source>
+        <translation>Vlastní ikona</translation>
+    </message>
+    <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>Vyhledat pomocí MusicBrainz ID</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>Vyhledat pomocí MusicBrainz ID, pokud nenalezen, nahrát lokální</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>Nahrát lokální</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>Nahrát lokální, pokud nenalezen, vyhledat pomocí MusicBrainz ID</translation>
+    </message>
+    <message>
+        <source>Retention</source>
+        <translation>Retence</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 hodina</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 hodin</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 hodin</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 hodin</translation>
+    </message>
+    <message>
+        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
+        <translation>Ovlivňuje zobrazení jednotlivých skladeb v postranním panelu vlastností.</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Přeskočit externí zdroje pokud je k dispozici lokální text písně</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Schéma ukládání</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Manuální uložení</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Automatické uložení</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Automatické uložení po 60s nebo 1/3 délky skladby</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Metoda uložení</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Uložit do tagu metadat</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Uložit do složky</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Složka</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Název souboru</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Formát uložení</translation>
+    </message>
+    <message>
+        <source>Conflict policy</source>
+        <translation>Řešení konfliktů</translation>
+    </message>
+    <message>
+        <source>Keep Original</source>
+        <translation>Zachovat originál</translation>
+    </message>
+    <message>
+        <source>Remove Original</source>
+        <translation>Odstranit originál</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Uložit vše</translation>
     </message>
@@ -2633,13 +3501,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>Náhled</translation>
-    </message>
-</context>
-<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -2667,10 +3528,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Reset Page</source>
         <translation>Obnovit stránku</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation>OK</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -2740,20 +3597,8 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Rozhraní</translation>
     </message>
     <message>
-        <source>Layout animation</source>
-        <translation>Animace změny vzhledu</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>Efekt:</translation>
-    </message>
-    <message>
-        <source>Crossfade</source>
-        <translation>Prolínání</translation>
-    </message>
-    <message>
-        <source>Fade through background</source>
-        <translation>Prolínání pozadím</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -2778,14 +3623,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Application icon:</source>
         <translation>Ikona aplikace:</translation>
-    </message>
-    <message>
-        <source>Dragon</source>
-        <translation>Drak</translation>
-    </message>
-    <message>
-        <source>Typographic</source>
-        <translation>Typografická</translation>
     </message>
     <message>
         <source>Custom icon:</source>
@@ -2838,10 +3675,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Properties sidebar:</source>
         <translation>Panel vlastností:</translation>
-    </message>
-    <message>
-        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
-        <translation>Ovlivňuje zobrazení jednotlivých skladeb v postranním panelu vlastností.</translation>
     </message>
     <message>
         <source>Rating Symbols</source>
@@ -3036,10 +3869,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Efekty</translation>
     </message>
     <message>
-        <source>Use a shared base colour</source>
-        <translation>Použít sdílenou základní barvu</translation>
-    </message>
-    <message>
         <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
         <translation>Pro použití tohoto obrázku vyber v nastavení pozadí widgetu volbu ‚Globální pozadí‘.</translation>
     </message>
@@ -3144,16 +3973,8 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Stahování</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Metoda uložení</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Vlož do hudebního souboru</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Uložit do složky</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -3204,16 +4025,8 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Nezaškrtnuté položky se nebudou zobrazovat v místní nabídce fronty přehrávání.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Úprava vzhledu</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Nezaškrtnuté položky se nebudou zobrazovat v místní nabídce úpravy vzhledu.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Filtr knihovny</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -3288,20 +4101,12 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Zobrazení</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>Zobrazit tipy</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>Dvojklik:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation>Prostřední tlačítko:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation>Skripty</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -3402,10 +4207,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>Nedostupné skladby označit při přehrání</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>Nedostupné skladby označit při spuštění</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -4248,10 +5049,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Přesunout smazané nebo prázdné seznamy skladeb do koše</translation>
     </message>
     <message>
-        <source>Save last state of deleted playlists</source>
-        <translation>Uložit poslední stav smazaných seznamů skladeb</translation>
-    </message>
-    <message>
         <source>Save any changes made to a playlist before it was deleted</source>
         <translation>Uložit všechny změny seznamu skladeb provedené před jeho smazáním</translation>
     </message>
@@ -4352,10 +5149,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Pole</translation>
     </message>
     <message>
-        <source>Edit values on single click</source>
-        <translation>Upravit hodnoty po jednom kliknutí</translation>
-    </message>
-    <message>
         <source>Automatically search for lyrics on starting playback</source>
         <translation>Při spuštění přehrávání automaticky vyhledat text písně</translation>
     </message>
@@ -4372,36 +5165,8 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Použít první nalezený text písně a další zdroje přeskočit</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>Přeskočit externí zdroje pokud je k dispozici lokální text písně</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>Schéma ukládání</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>Manuální uložení</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>Automatické uložení</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>Automatické uložení po 60s nebo 1/3 délky skladby</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>Uložit do tagu metadat</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>Preference autouložení</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>Formát uložení</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>
@@ -4418,10 +5183,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Conflict policy:</source>
         <translation>Řešení konfliktů:</translation>
-    </message>
-    <message>
-        <source>Keep Original</source>
-        <translation>Zachovat originál</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -4536,40 +5297,8 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Zobrazit přebal alba</translation>
     </message>
     <message>
-        <source>Search for artwork via MusicBrainz ID only</source>
-        <translation>Vyhledat pomocí MusicBrainz ID</translation>
-    </message>
-    <message>
-        <source>Search via MusicBrainz ID, or upload if not found</source>
-        <translation>Vyhledat pomocí MusicBrainz ID, pokud nenalezen, nahrát lokální</translation>
-    </message>
-    <message>
-        <source>Upload artwork only</source>
-        <translation>Nahrát lokální</translation>
-    </message>
-    <message>
-        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
-        <translation>Nahrát lokální, pokud nenalezen, vyhledat pomocí MusicBrainz ID</translation>
-    </message>
-    <message>
         <source>Retention:</source>
         <translation>Retence:</translation>
-    </message>
-    <message>
-        <source>1 hour</source>
-        <translation>1 hodina</translation>
-    </message>
-    <message>
-        <source>12 hours</source>
-        <translation>12 hodin</translation>
-    </message>
-    <message>
-        <source>24 hours</source>
-        <translation>24 hodin</translation>
-    </message>
-    <message>
-        <source>72 hours</source>
-        <translation>72 hodin</translation>
     </message>
     <message>
         <source>Logarithmic dB</source>
@@ -4815,6 +5544,10 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 <context>
     <name>properties</name>
     <message>
+        <source>Toggle Sidebar</source>
+        <translation>Přepnout panel</translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation>Nástroje</translation>
     </message>
@@ -4982,6 +5715,10 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Automatically Fill Values</source>
+        <translation>Automaticky vyplnit hodnoty</translation>
+    </message>
     <message>
         <source>Playlist Layout</source>
         <translation>Uspořádání seznamu skladeb</translation>

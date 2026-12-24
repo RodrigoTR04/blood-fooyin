@@ -2,17 +2,18 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="af" sourcelanguage="en">
 <context>
-    <name>ask</name>
+    <name>action_tips</name>
     <message>
         <source>Copy</source>
         <translation type="unfinished">Kopieer</translation>
     </message>
-</context>
-<context>
-    <name>auto</name>
     <message>
         <source>Remove</source>
         <translation type="unfinished">Verwyder</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Instellings</translation>
     </message>
 </context>
 <context>
@@ -40,10 +41,6 @@
     <message>
         <source>Help</source>
         <translation>Help</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Instellings</translation>
     </message>
 </context>
 <context>

@@ -69,6 +69,8 @@ pub enum MenuAbout {
     /// What tags are filled from, and what was typed for that before.
     FillSource
     FillPast { scripts: bool }
+    /// A row of the settings about menus.
+    OrderRow { at: Option<u64>, line: bool }
     /// The part with everything about tracks.
     Info { at: u64 }
     Stations
@@ -266,6 +268,7 @@ priv fn row_items(p: Player) -> Vec<MenuItem> {
         }
         out.push(worded(p, "Copy stream URL", .Radio(.CopyAddress)))
         out.push(worded(p, "Open homepage", .Radio(.OpenPage)).off_if(if p.first_selected() is .Some(t) { t.extra_tag(fyonline.STATION_PAGE).is_empty() } else { true }))
+        out = p.arranged(RADIO_MENU, out)
         out.push(line())
         for m in send_items(p) { out.push(m.clone()) }
         out.push(line())
@@ -293,11 +296,7 @@ priv fn row_items(p: Player) -> Vec<MenuItem> {
     out.push(line())
     out.push(worded_group(p, "Presets", preset_items(p)))
     out.push(configure(p, "Playlist"))
-    out.push(line())
-    for m in queue_items(p) { out.push(m.clone()) }
-    out.push(line())
-    for m in track_items(p) { out.push(m.clone()) }
-    out
+    below_each_other(p.arranged(LIST_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
 }
 
 /// The one for the space around tracks.
@@ -315,8 +314,6 @@ priv fn space_items(p: Player) -> Vec<MenuItem> {
 priv fn branch_items(p: Player) -> Vec<MenuItem> {
     let out: Vec<MenuItem> = [worded(p, "Play", .PlaySelected).with("media-playback-start"), line()]
     for m in send_items(p) { out.push(m.clone()) }
-    out.push(line())
-    for m in queue_items(p) { out.push(m.clone()) }
     out.push(line())
     out
 }
@@ -448,9 +445,8 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                     p.update(.Browse(.Choose(row)), mut out, mut jobs)
                     take_all(mut p)
                     let out = branch_items(p)
-                    for m in [grouping_items(p), configure(p, "LibraryTree"), line()] { out.push(m.clone()) }
-                    for m in track_items(p) { out.push(m.clone()) }
-                    out
+                    for m in [grouping_items(p), configure(p, "LibraryTree")] { out.push(m.clone()) }
+                    below_each_other(p.arranged(TREE_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
                 }
                 .TreeHead => tree_head_items(p)
                 .Value { filter, row } => {
@@ -459,9 +455,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                     take_all(mut p)
                     let out = branch_items(p)
                     out.push(configure(p, "LibraryFilter"))
-                    out.push(line())
-                    for m in track_items(p) { out.push(m.clone()) }
-                    out
+                    below_each_other(p.arranged(FILTER_MENU, out), p.arranged(TRACK_MENU, p.whole_track_menu()))
                 }
                 .Tab { list } => {
                     if p.tab != (Tab.List { id: list }) { p.update(.Switcher(.Go(list)), mut out, mut jobs) }
@@ -469,7 +463,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 }
                 .Heading { column } => heading_items(p, column)
                 .FilterHeading { filter } => filter_heading_items(p, filter)
-                .Queued { item } => queued_items(p, item)
+                .Queued { item } => p.arranged(QUEUE_MENU, queued_items(p, item))
                 .Picture => picture_items(p)
                 .SeekAt { thousandth } => seek_items(p, thousandth)
                 .Outputs => output_items(p)
@@ -484,23 +478,24 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .ListensBy => divided_items(p)
                 .TagTools => tag_tool_items(p)
                 .Stations => station_items(p)
+                .OrderRow { at, line } => order_items_of(p, at, line)
                 .Info { at } => info_items(p, at)
                 .FillSource => fill_source_items(p)
                 .FillPast { scripts } => fill_past_items(p, scripts)
                 .Skips => skip_items(p)
                 .Found => found_menu_items(p)
-                .Part { at } => part_items(p, at)
+                .Part { at } => p.arranged(PART_MENU, part_items(p, at))
                 .GainModes => gain_items(p)
                 .Chains => chain_items(p)
                 .Placed { at } => {
                     let rows = p.place_rows()
                     if at < rows.len() { if !p.places_page.chosen.contains(rows[at].path) { p.update(.Places(.Pick { at, toggle: false }), mut out, mut jobs) } }
-                    placed_items(p)
+                    p.arranged(PLACES_MENU, placed_items(p))
                 }
                 .Bar { menu } => bar_items(p, menu)
                 .Group { at } => group_items(p, at)
             }
-            p.menu = .Some(if about is .Bar { menu } { Menu { x: 0.0, y: BAR_HEIGHT, items: tidy_items(items, Set.new()), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items, p.menu_hides) } })
+            p.menu = .Some(if about is .Bar { menu } { Menu { x: 0.0, y: BAR_HEIGHT, items: tidy_items(items, Set.new()), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items, Set.new()) } })
         }
         .Close => { p.menu = .None }
         .Over { depth, at } => {

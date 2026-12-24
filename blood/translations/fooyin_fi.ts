@@ -2,6 +2,157 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="fi" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>Add to My Stations</source>
+        <translation type="unfinished">Lisää Minun Asemiin</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Lisää toistojonoon</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Lisää valitut kappaleet toistojonoon</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Aseta sektioiden koko automaattisesti</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Takakansi…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Tyhjennä</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Asetukset</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopioi</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>Tuo…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>Valitse mihin tuoda upotettu kansitaide</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Etukansi…</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Mene takaisin</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Mene eteenpäin</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Mene ylös</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation type="unfinished">Kirjastopuu</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Liitä</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation type="unfinished">Tauko</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Toista</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Aloita valittujen tiedostojen toisto</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation type="unfinished">Toista nyt</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation type="unfinished">Toistojono</translation>
+    </message>
+    <message>
+        <source>Queue next</source>
+        <translation>Toista seuraavana</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Toista seuraavaksi</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation type="unfinished">Radio Selain</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Poista</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>Poista kansitaide</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation type="unfinished">Poista Minun Asemista</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Poisto toistojonosta</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Nimeä uudelleen</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Korvaa nykyinen soittolista</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Korvaa toistojono</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Korvaa toistojono valituilla kappaleilla</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Haku</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Asetukset</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Pysäytä toisto</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>Pysäytä tämän jälkeen</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>Näytä täysikokoinen</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -17,14 +168,6 @@
 </context>
 <context>
     <name>ask</name>
-    <message>
-        <source>Rename</source>
-        <translation>Nimeä uudelleen</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopioi</translation>
-    </message>
     <message>
         <source>Delete</source>
         <translation>Poista</translation>
@@ -43,10 +186,6 @@
     <message>
         <source>Order</source>
         <translation>Järjestys</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Poista</translation>
     </message>
     <message>
         <source>Add</source>
@@ -84,44 +223,8 @@
         <translation>Apua</translation>
     </message>
     <message>
-        <source>Paste</source>
-        <translation>Liitä</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Tyhjennä</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Haku</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Asetukset</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation type="unfinished">Kirjastopuu</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation type="unfinished">Toistojono</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation type="unfinished">Radio Selain</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>Visualisoinnit</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Toista</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>Asetukset</translation>
     </message>
 </context>
 <context>
@@ -281,21 +384,6 @@
     </message>
 </context>
 <context>
-    <name>free_draw</name>
-    <message>
-        <source>Go back</source>
-        <translation>Mene takaisin</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Mene eteenpäin</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Mene ylös</translation>
-    </message>
-</context>
-<context>
     <name>gain</name>
     <message>
         <source>Title</source>
@@ -316,32 +404,12 @@
         <translation>Tiedostoselain</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>Lisää toistojonoon</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Toista seuraavaksi</translation>
-    </message>
-    <message>
         <source>Quick Tagger</source>
         <translation type="unfinished">Nopea Tagger</translation>
     </message>
     <message>
-        <source>Stop after this</source>
-        <translation>Pysäytä tämän jälkeen</translation>
-    </message>
-    <message>
         <source>Crop</source>
         <translation>Rajaa</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Korvaa toistojono</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>Poisto toistojonosta</translation>
     </message>
 </context>
 <context>
@@ -353,10 +421,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Kuvamateriaali</translation>
-    </message>
-    <message>
-        <source>View full size</source>
-        <translation>Näytä täysikokoinen</translation>
     </message>
     <message>
         <source>Tagging</source>
@@ -408,6 +472,21 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Ulkoasun muokkaus</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Kirjasto suodatin</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>Erottaja</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -421,16 +500,8 @@
         <translation>Tarkastele-tila</translation>
     </message>
     <message>
-        <source>Play now</source>
-        <translation type="unfinished">Toista nyt</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation>Lisää toistojonon ensimmäiseksi</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Korvaa nykyinen soittolista</translation>
     </message>
     <message>
         <source>Grouping script</source>
@@ -485,6 +556,25 @@
     <message>
         <source>Groups artwork thumbnails that should share the same cached image</source>
         <translation>Ryhmittelee teosten pikkukuvat, joiden tulisi käyttää samaa välimuistissa olevaa kuvaa</translation>
+    </message>
+</context>
+<context>
+    <name>options_play</name>
+    <message>
+        <source>Save Method</source>
+        <translation>Tallennustapa</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Tallenna hakemistoon</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Hakemisto</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Tiedostonimi</translation>
     </message>
 </context>
 <context>
@@ -589,16 +679,8 @@
         <translation>Lataa</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Tallennustapa</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Upota tiedostoon</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Tallenna hakemistoon</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -641,16 +723,8 @@
         <translation>Jos kohdetta ei ole valittu, se piilotetaan toistojonon kontekstivalikosta.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>Ulkoasun muokkaus</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>Merkkaamattomat valinnat jätetään näyttämättä ulkoasun muokkaus-valikosta.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>Kirjasto suodatin</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>

@@ -2,6 +2,1065 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>关于</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>打开关于对话框</translation>
+    </message>
+    <message>
+        <source>Activate</source>
+        <translation>激活</translation>
+    </message>
+    <message>
+        <source>Activate the selected playlist</source>
+        <translation>激活所选播放列表</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>添加文件…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>添加指定文件到当前播放列表</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>添加目录…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>添加所选目录内容到当前播放列表</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>添加新的自动播放列表</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>创建一个新的自动播放列表</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>添加新的播放列表</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>新建空播放列表</translation>
+    </message>
+    <message>
+        <source>Add stream URL…</source>
+        <translation>添加流媒体 URL…</translation>
+    </message>
+    <message>
+        <source>Add the specified stream URL to the current playlist</source>
+        <translation>将指定的流媒体 URL 添加到当前播放列表</translation>
+    </message>
+    <message>
+        <source>Add to My Stations</source>
+        <translation>添加到我的电台</translation>
+    </message>
+    <message>
+        <source>Add the selected stations to My Stations</source>
+        <translation>将所选电台添加到“我的电台”</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>添加到播放队列</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>添加选中的音轨到播放队列</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>追加选中的音轨到当前播放列表</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>艺术家图片…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the artist picture for the selected tracks</source>
+        <translation>为所选曲目添加一张图像文件作为艺术家图像</translation>
+    </message>
+    <message>
+        <source>Auto-search for lyrics</source>
+        <translation>自动搜索歌词</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>搜索当前曲目的歌词</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>自动调整大小</translation>
+    </message>
+    <message>
+        <source>Automatically size columns to fill the available width</source>
+        <translation>自动调整列宽以填充可用宽度</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>背面…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the back cover for the selected tracks</source>
+        <translation>将图像文件作为所选曲目的封底添加进去</translation>
+    </message>
+    <message>
+        <source>Cancel current scan</source>
+        <translation>取消当前扫描</translation>
+    </message>
+    <message>
+        <source>Cancel the current library scan</source>
+        <translation>取消当前媒体库扫描</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>清除</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>删除不在媒体库和任何播放列表的音轨以及过时的播放统计信息</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>清除</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation>清空当前播放列表所有曲目</translation>
+    </message>
+    <message>
+        <source>Clear Current Playlist</source>
+        <translation>清除当前播放列表</translation>
+    </message>
+    <message>
+        <source>Clear layout</source>
+        <translation>清除布局</translation>
+    </message>
+    <message>
+        <source>Clear the current layout</source>
+        <translation>清除当前布局</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>配置</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>在设置对话框中打开媒体库页面</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation>复制所选音轨</translation>
+    </message>
+    <message>
+        <source>Copy directory path</source>
+        <translation>复制目录路径</translation>
+    </message>
+    <message>
+        <source>Copy the containing directories of the selected tracks</source>
+        <translation>复制所选曲目所在的目录</translation>
+    </message>
+    <message>
+        <source>Copy file path</source>
+        <translation>复制文件路径</translation>
+    </message>
+    <message>
+        <source>Copy the file paths of the selected tracks</source>
+        <translation>复制所选曲目对应的文件路径</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>光标跟随播放</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>选择播放中的音轨</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>剪切</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation>剪切所选音轨</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>默认</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>恢复默认播放顺序</translation>
+    </message>
+    <message>
+        <source>Edit Opus header gain</source>
+        <translation>编辑 Opus 头部增益</translation>
+    </message>
+    <message>
+        <source>Manipulate the Opus header gain field</source>
+        <translation>调整 Opus 头部增益字段的值</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>编辑自动播放列表</translation>
+    </message>
+    <message>
+        <source>Edit the selected autoplaylist</source>
+        <translation>编辑所选自动播放列表</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation>编辑歌词</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>打开编辑器编辑当前歌词</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>编辑模式</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>切换布局编辑模式</translation>
+    </message>
+    <message>
+        <source>Export as…</source>
+        <translation>导出为…</translation>
+    </message>
+    <message>
+        <source>Choose where to export this embedded artwork</source>
+        <translation>选择将此嵌入式图片导出到哪里</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>导出布局…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>保存当前布局到指定文件</translation>
+    </message>
+    <message>
+        <source>Extract as…</source>
+        <translation>提取为…</translation>
+    </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>选择提取此嵌入式艺术作品的位置</translation>
+    </message>
+    <message>
+        <source>Focus Search Bar</source>
+        <translation>焦点搜索栏</translation>
+    </message>
+    <message>
+        <source>Focus the first Search Bar found in the current layout</source>
+        <translation>将焦点放在当前布局中的第一个搜索栏上</translation>
+    </message>
+    <message>
+        <source>Focus search</source>
+        <translation>聚焦搜索</translation>
+    </message>
+    <message>
+        <source>Focus the integrated search bar</source>
+        <translation>聚焦集成搜索栏</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>常见问题</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>打开常见问题</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>封面…</translation>
+    </message>
+    <message>
+        <source>Attach an image file as the front cover for the selected tracks</source>
+        <translation>将图像文件作为所选曲目的封面添加进去</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>生成缺失的波形数据</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>为选中的音轨重新生成缺失部分的波形数据</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>后退</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>返回前一个目录</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>前进</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>向上</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>返回父级目录</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>导入布局…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>从制定文件添加布局</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>媒体库树</translation>
+    </message>
+    <message>
+        <source>Open the library tree window</source>
+        <translation>打开媒体库树窗口</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>加载播放列表…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>从指定文件加载播放列表</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>锁定分割器</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>在非布局编辑模式下禁用分割器调整</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>日志</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>打开日志对话框</translation>
+    </message>
+    <message>
+        <source>Look up metadata by artist and album…</source>
+        <translation>按艺人和专辑查找元数据…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ artist and album</source>
+        <translation>使用所选曲目的艺人和专辑信息查找元数据</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC…</source>
+        <translation>根据光盘 TOC 查找元数据…</translation>
+    </message>
+    <message>
+        <source>Look up metadata using the selected tracks’ disc TOC</source>
+        <translation>使用所选曲目的光盘 TOC 查找元数据</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>歌词</translation>
+    </message>
+    <message>
+        <source>Open lyrics in a separate window</source>
+        <translation>在单独窗口中打开歌词</translation>
+    </message>
+    <message>
+        <source>Manage presets…</source>
+        <translation>管理预设…</translation>
+    </message>
+    <message>
+        <source>Open playlist preset settings to create, edit or remove presets</source>
+        <translation>打开播放列表预设设置，以创建、编辑或删除预设</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>更多…</translation>
+    </message>
+    <message>
+        <source>Open the sorting presets settings</source>
+        <translation>打开排序预设设置</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>新建自动播放列表</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>新群组</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>新建空组</translation>
+    </message>
+    <message>
+        <source>New layout…</source>
+        <translation>新建布局…</translation>
+    </message>
+    <message>
+        <source>Create a new layout</source>
+        <translation>创建一个新的布局</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>新建播放列表</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>下一首</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>播放下一首</translation>
+    </message>
+    <message>
+        <source>Next album</source>
+        <translation>下一张专辑</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the next album in the current playlist</source>
+        <translation>开始播放当前播放列表中下一张专辑的第一首曲目</translation>
+    </message>
+    <message>
+        <source>Open audio CD…</source>
+        <translation>打开音频 CD…</translation>
+    </message>
+    <message>
+        <source>Open an audio CD for playback or ripping</source>
+        <translation>打开音频 CD 以进行播放或翻录</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation>打开所在文件夹</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>打开选中音轨所在的目录</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>优化</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>减少磁盘占用并提高查询性能</translation>
+    </message>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>示波器</translation>
+    </message>
+    <message>
+        <source>Open an oscilloscope in a separate window</source>
+        <translation>在单独的窗口中打开示波器</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>粘贴</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation>粘贴所选音轨</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation>暂停播放</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>开始播放所选文件</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation>立即播放</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected queue track</source>
+        <translation>开始播放所选队列曲目</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>播放队列</translation>
+    </message>
+    <message>
+        <source>Open the playback queue window</source>
+        <translation>打开播放队列窗口</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>播放跟随光标</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>播放当前选择的音轨</translation>
+    </message>
+    <message>
+        <source>Playlist Manager</source>
+        <translation>播放列表管理器</translation>
+    </message>
+    <message>
+        <source>Open the playlist manager window</source>
+        <translation>打开播放列表管理器窗口</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>上一首</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>播放上一首</translation>
+    </message>
+    <message>
+        <source>Previous album</source>
+        <translation>上一张专辑</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of the previous album in the current playlist</source>
+        <translation>开始播放当前播放列表中上一张专辑的第一首曲目</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>属性</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>打开属性对话框</translation>
+    </message>
+    <message>
+        <source>Queue next</source>
+        <translation>下一个队列</translation>
+    </message>
+    <message>
+        <source>Move the selected tracks to play next</source>
+        <translation>将所选曲目移至“下一首播放”</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>排队到下一首播放</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>把选择的音轨添加到播放队列的头部</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>快速搜索</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>显示快速搜索弹窗</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>快速设置</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>打开快速设置对话框</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>快速入门</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>开始快速入门向导</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>快速搜索插图</translation>
+    </message>
+    <message>
+        <source>Search for artwork and automatically choose the best match for this cover type</source>
+        <translation>搜索封面图片并自动选择与此封面类型最匹配的图片</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>退出</translation>
+    </message>
+    <message>
+        <source>Quit fooyin</source>
+        <translation>退出 fooyin</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation>电台浏览器</translation>
+    </message>
+    <message>
+        <source>Open the Radio Browser window</source>
+        <translation>打开电台浏览器窗口</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>随机播放</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>在当前播放列表中随机播放音轨</translation>
+    </message>
+    <message>
+        <source>Random album</source>
+        <translation>随机专辑</translation>
+    </message>
+    <message>
+        <source>Start playing the first track of a random album in the current playlist</source>
+        <translation>开始播放当前播放列表中随机专辑的第一首曲目</translation>
+    </message>
+    <message>
+        <source>Random track</source>
+        <translation>随机曲目</translation>
+    </message>
+    <message>
+        <source>Start playing a random track in the current playlist</source>
+        <translation>开始播放当前播放列表中的随机曲目</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>重做</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation>重新执行之前的播放列表更改</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>重新生成波形数据</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>为选中的音轨重新生成波形数据</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation>从文件中重新加载标签</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation>重新加载所选音轨的标签</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation>从已修改的文件中重新加载标签</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation>重新加载所选音轨中已修改的标签</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>重新加载音轨</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>在媒体库中重新加载所有音轨的元数据</translation>
+    </message>
+    <message>
+        <source>Remember Current Preset</source>
+        <translation>记住当前预设</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <source>Remove this artwork</source>
+        <translation>移除此艺术作品</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>删除所有插图</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>删除所有与选中的音轨相关联的插图（包括内嵌和目录中的）</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>删除插图</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation>移除重复项</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation>从播放列表中移除重复曲目</translation>
+    </message>
+    <message>
+        <source>Remove from My Stations</source>
+        <translation>从我的电台中移除</translation>
+    </message>
+    <message>
+        <source>Remove the selected stations from My Stations</source>
+        <translation>从“我的电台”中移除所选电台</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>从播放队列中删除</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation>从播放队列中移除选中的音轨</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation>移除播放列表</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlist</source>
+        <translation>移除所选播放列表</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>移除不可用曲目</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>从数据库和库中移除不可用的曲目</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>删除波形数据</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>删除所有选中音轨的波形数据</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>重命名</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation>重命名所选播放列表</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>重命名播放列表</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>重放整个专辑</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>重复播放当前专辑</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>循环播放列表</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>重复播放当前播放列表</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>单曲循环</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>将播放顺序设置为循环当前曲目</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>替换当前播放列表</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>用选中的音轨替换当前播放列表</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>替换播放队列</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>用选中的音轨替换播放队列</translation>
+    </message>
+    <message>
+        <source>Reset filters</source>
+        <translation>重置筛选器</translation>
+    </message>
+    <message>
+        <source>Reset all filters</source>
+        <translation>重置全部筛选器</translation>
+    </message>
+    <message>
+        <source>Reset layout</source>
+        <translation>重置布局</translation>
+    </message>
+    <message>
+        <source>Reset the current layout to the built-in default</source>
+        <translation>将当前布局重置为内置默认布局</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>停止后重置上述选项</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>停止后重置‘播放一曲后停止’选项</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>保存所有播放列表…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>保存所有播放列表到指定位置</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>保存歌词</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>使用当前配置保存歌词</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>保存播放列表…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>保存当前播放列表到指定文件</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>扫描更改</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>在媒体库中更新已修改的音轨</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation>脚本编辑器</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>打开脚本编辑器对话框</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>脚本帮助</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>打开脚本帮助文档</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>搜索</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>搜索当前播放列表</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>搜索插图…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>为所有选中的音轨搜索插图</translation>
+    </message>
+    <message>
+        <source>Search for lyrics…</source>
+        <translation>搜索歌词…</translation>
+    </message>
+    <message>
+        <source>Open the lyrics search dialog for the current track</source>
+        <translation>打开当前歌曲的歌词搜索对话框</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>搜索帮助</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>打开搜索文档</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation>选择当前播放列表中的所有曲目</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>打开设置对话框</translation>
+    </message>
+    <message>
+        <source>Show Recently Added</source>
+        <translation>显示最近添加的内容</translation>
+    </message>
+    <message>
+        <source>Show tracks added in the last few weeks</source>
+        <translation>显示最近几周已添加的曲目</translation>
+    </message>
+    <message>
+        <source>Show Recently Played</source>
+        <translation>显示最近已播放的曲目</translation>
+    </message>
+    <message>
+        <source>Show tracks played in the last few weeks</source>
+        <translation>显示过去几周播放的曲目</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>显示播放中的曲目</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>在播放列表中高亮选中当前播放中的曲目</translation>
+    </message>
+    <message>
+        <source>Show search bar</source>
+        <translation type="unfinished">显示搜索栏</translation>
+    </message>
+    <message>
+        <source>Show or hide the Radio Browser filter bar</source>
+        <translation>显示或隐藏电台浏览器筛选栏</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>乱序专辑</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>在当前播放列表中乱序播放专辑</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>乱序音轨</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>乱序播放</translation>
+    </message>
+    <message>
+        <source>Sort all playlists</source>
+        <translation>排序所有播放列表</translation>
+    </message>
+    <message>
+        <source>Sort all playlists alphabetically</source>
+        <translation>按字母顺序排列所有播放列表</translation>
+    </message>
+    <message>
+        <source>Sort playlists in group</source>
+        <translation>按组对播放列表进行排序</translation>
+    </message>
+    <message>
+        <source>Sort playlists in the selected group alphabetically</source>
+        <translation>在所选组中对播放列表进行字母顺序排序</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation>频谱图</translation>
+    </message>
+    <message>
+        <source>Open a spectrogram in a separate window</source>
+        <translation>在单独的窗口中打开频谱图</translation>
+    </message>
+    <message>
+        <source>Spectrum</source>
+        <translation>光谱</translation>
+    </message>
+    <message>
+        <source>Open a spectrum in a separate window</source>
+        <translation>在单独的窗口中打开光谱</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>停止播放</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>播放一曲后停止</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>播放完当前音轨后停止</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>当前音轨后停止</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation>播放到选中的音轨后停止</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>撤销前一次布局变更</translation>
+    </message>
+    <message>
+        <source>Verify integrity</source>
+        <translation>验证完整性</translation>
+    </message>
+    <message>
+        <source>Decode the selected tracks and report file or checksum errors</source>
+        <translation>解码所选音轨并报告文件或校验和错误</translation>
+    </message>
+    <message>
+        <source>View full size</source>
+        <translation>查看完整尺寸</translation>
+    </message>
+    <message>
+        <source>View the artwork for the selected track at full size</source>
+        <translation>以完整尺寸查看所选曲目的艺术作品</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>波形进度条</translation>
+    </message>
+    <message>
+        <source>Open a waveform seekbar in a separate window</source>
+        <translation>在独立窗口中打开波形进度条</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -57,28 +1116,12 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>新群组</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>新建空组</translation>
-    </message>
-    <message>
         <source>New layout</source>
         <translation>新建布局</translation>
     </message>
     <message>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>添加并排列小组件以自定义您的布局。.</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>重命名</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>复制</translation>
     </message>
     <message>
         <source>Save</source>
@@ -112,14 +1155,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>新建自动播放列表</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>编辑自动播放列表</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation>名称：</translation>
     </message>
@@ -146,10 +1181,6 @@
     <message>
         <source>and</source>
         <translation>和</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>移除</translation>
     </message>
     <message>
         <source>Add</source>
@@ -187,136 +1218,16 @@
         <translation>帮助</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>添加文件…</translation>
-    </message>
-    <message>
-        <source>Add stream URL…</source>
-        <translation>添加流媒体 URL…</translation>
-    </message>
-    <message>
-        <source>Open audio CD…</source>
-        <translation>打开音频 CD…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>新建播放列表</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>加载播放列表…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>保存播放列表…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>保存所有播放列表…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>退出</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>撤销</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>重做</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation>剪切</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>粘贴</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>清除</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation>移除重复项</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>移除不可用曲目</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation>全选</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>搜索</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>设置</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>快速设置</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>日志</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation>脚本编辑器</translation>
-    </message>
-    <message>
-        <source>Playlist Manager</source>
-        <translation>播放列表管理器</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>媒体库树</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>播放队列</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation>歌词</translation>
-    </message>
-    <message>
-        <source>Radio Browser</source>
-        <translation>电台浏览器</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation>可视化</translation>
-    </message>
-    <message>
-        <source>Oscilloscope</source>
-        <translation>示波器</translation>
     </message>
     <message>
         <source>Peak Meter</source>
         <translation>峰值表</translation>
     </message>
     <message>
-        <source>Spectrogram</source>
-        <translation>频谱图</translation>
-    </message>
-    <message>
-        <source>Spectrum</source>
-        <translation>光谱</translation>
-    </message>
-    <message>
         <source>VU Meter</source>
         <translation>VU 表</translation>
-    </message>
-    <message>
-        <source>Waveform Seekbar</source>
-        <translation>波形进度条</translation>
     </message>
     <message>
         <source>projectM</source>
@@ -327,84 +1238,8 @@
         <translation>均衡器</translation>
     </message>
     <message>
-        <source>Focus Search Bar</source>
-        <translation>焦点搜索栏</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>显示播放中的曲目</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>编辑模式</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>锁定分割器</translation>
-    </message>
-    <message>
-        <source>New layout…</source>
-        <translation>新建布局…</translation>
-    </message>
-    <message>
-        <source>Clear layout</source>
-        <translation>清除布局</translation>
-    </message>
-    <message>
-        <source>Reset layout</source>
-        <translation>重置布局</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>导入布局…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>导出布局…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>停止</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>播放</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>暂停</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>下一首</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>上一首</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>随机播放</translation>
-    </message>
-    <message>
-        <source>Random track</source>
-        <translation>随机曲目</translation>
-    </message>
-    <message>
-        <source>Random album</source>
-        <translation>随机专辑</translation>
-    </message>
-    <message>
         <source>Skip to</source>
         <translation>跳至</translation>
-    </message>
-    <message>
-        <source>Next album</source>
-        <translation>下一张专辑</translation>
-    </message>
-    <message>
-        <source>Previous album</source>
-        <translation>上一张专辑</translation>
     </message>
     <message>
         <source>A–B repeat</source>
@@ -423,104 +1258,8 @@
         <translation>清除 A–B 重复</translation>
     </message>
     <message>
-        <source>Default</source>
-        <translation>默认</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>单曲循环</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>重放整个专辑</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>循环播放列表</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>乱序音轨</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>乱序专辑</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>光标跟随播放</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>播放跟随光标</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>播放一曲后停止</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation>停止后重置上述选项</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>扫描更改</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>重新加载音轨</translation>
-    </message>
-    <message>
-        <source>Cancel current scan</source>
-        <translation>取消当前扫描</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>数据库</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>清除</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>优化</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>快速搜索</translation>
-    </message>
-    <message>
-        <source>Show Recently Played</source>
-        <translation>显示最近已播放的曲目</translation>
-    </message>
-    <message>
-        <source>Show Recently Added</source>
-        <translation>显示最近添加的内容</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation>配置</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>快速入门</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>脚本帮助</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>搜索帮助</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>常见问题</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>关于</translation>
     </message>
 </context>
 <context>
@@ -623,10 +1362,6 @@
     <message>
         <source>Themes</source>
         <translation>主题</translation>
-    </message>
-    <message>
-        <source>Choose where to extract this embedded artwork</source>
-        <translation>选择提取此嵌入式艺术作品的位置</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1020,6 +1755,88 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation>显示标题</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation>显示滚动条（垂直）</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">交替行颜色</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation>正在播放曲目</translation>
+    </message>
+    <message>
+        <source>Selected track</source>
+        <translation>所选曲目</translation>
+    </message>
+    <message>
+        <source>Playing (or selected when stopped)</source>
+        <translation>正在播放（或在停止状态下被选中）</translation>
+    </message>
+    <message>
+        <source>Playing (blank at startup)</source>
+        <translation>正在播放（启动时为空白）</translation>
+    </message>
+    <message>
+        <source>Playing (blank when stopped)</source>
+        <translation>正在播放（停止时为空白）</translation>
+    </message>
+    <message>
+        <source>Preferred track</source>
+        <translation>首选曲目</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation>部分</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation>来源</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>文件名称</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation>其他…</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <source>Auto Capitalisation</source>
+        <translation>自动首字母大写</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">脚本</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>预览</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>文件名称</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1050,18 +1867,6 @@
     <message>
         <source>Position</source>
         <translation type="unfinished">位置</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>后退</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>前进</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>向上</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -1239,20 +2044,12 @@
         <translation>全屏</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation>添加到播放队列</translation>
-    </message>
-    <message>
         <source>Randomise</source>
         <translation>随机化</translation>
     </message>
     <message>
         <source>Reverse</source>
         <translation>反向</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>排队到下一首播放</translation>
     </message>
     <message>
         <source>Previous Album</source>
@@ -1265,10 +2062,6 @@
     <message>
         <source>Random Album</source>
         <translation>随机专辑</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>属性</translation>
     </message>
     <message>
         <source>Quick Tagger</source>
@@ -1287,30 +2080,6 @@
         <translation>切换所选曲目的“喜爱”状态</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation>打开所在文件夹</translation>
-    </message>
-    <message>
-        <source>Copy file path</source>
-        <translation>复制文件路径</translation>
-    </message>
-    <message>
-        <source>Copy directory path</source>
-        <translation>复制目录路径</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation>从文件中重新加载标签</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation>当前音轨后停止</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>添加目录…</translation>
-    </message>
-    <message>
         <source>Remove Current Playlist</source>
         <translation>移除当前播放列表</translation>
     </message>
@@ -1323,14 +2092,6 @@
         <translation>裁剪</translation>
     </message>
     <message>
-        <source>Replace playback queue</source>
-        <translation>替换播放队列</translation>
-    </message>
-    <message>
-        <source>Remove from playback queue</source>
-        <translation>从播放队列中删除</translation>
-    </message>
-    <message>
         <source>Love selected tracks</source>
         <translation>喜爱所选曲目</translation>
     </message>
@@ -1339,20 +2100,12 @@
         <translation>取消喜爱所选曲目</translation>
     </message>
     <message>
-        <source>Search for artwork…</source>
-        <translation>搜索插图…</translation>
-    </message>
-    <message>
         <source>Auto-extract artwork to files</source>
         <translation>自动将图片提取到文件</translation>
     </message>
     <message>
         <source>Converter setup…</source>
         <translation>转换器设置…</translation>
-    </message>
-    <message>
-        <source>Verify integrity</source>
-        <translation>验证完整性</translation>
     </message>
     <message>
         <source>File operations…</source>
@@ -1365,18 +2118,6 @@
     <message>
         <source>Toggle scrobbling</source>
         <translation>切换歌曲记录状态</translation>
-    </message>
-    <message>
-        <source>Search for lyrics…</source>
-        <translation>搜索歌词…</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation>编辑歌词</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>停止后重置‘播放一曲后停止’选项</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -1446,24 +2187,12 @@
         <translation>艺术品</translation>
     </message>
     <message>
-        <source>View full size</source>
-        <translation>查看完整尺寸</translation>
-    </message>
-    <message>
         <source>Attach image</source>
         <translation>附加图像</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>删除所有插图</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation>标签</translation>
-    </message>
-    <message>
-        <source>Look up metadata by artist and album…</source>
-        <translation>按艺人和专辑查找元数据…</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -1522,20 +2251,8 @@
         <translation type="unfinished">分组</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>添加新的播放列表</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>添加新的自动播放列表</translation>
-    </message>
-    <message>
         <source>Restore playlist order</source>
         <translation>恢复播放列表顺序</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>重命名播放列表</translation>
     </message>
     <message>
         <source>Lock playlist</source>
@@ -1554,16 +2271,8 @@
         <translation>右移</translation>
     </message>
     <message>
-        <source>Remove playlist</source>
-        <translation>移除播放列表</translation>
-    </message>
-    <message>
         <source>Remove group</source>
         <translation>移除分组</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>更多…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1611,6 +2320,37 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>布局编辑</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>媒体库筛选器</translation>
+    </message>
+    <message>
+        <source>Separator</source>
+        <translation>分隔符</translation>
+    </message>
+    <message>
+        <source>Remove separator</source>
+        <translation>移除分隔符</translation>
+    </message>
+    <message>
+        <source>Insert separator before</source>
+        <translation>在前面插入分隔符</translation>
+    </message>
+    <message>
+        <source>Insert separator after</source>
+        <translation>插入分隔符后</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>恢复默认值</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1644,10 +2384,6 @@
         <translation>显示选项</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation>来源</translation>
-    </message>
-    <message>
         <source>Current playlist mode uses the displayed playlist as its source and selects the matching tracks in that playlist.</source>
         <translation>当前的播放列表模式以显示的播放列表为源，并从中选择匹配的曲目。.</translation>
     </message>
@@ -1676,16 +2412,8 @@
         <translation type="unfinished">专辑插图 (右标签)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation>显示标题</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation type="unfinished">显示滚动条</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">交替行颜色</translation>
     </message>
     <message>
         <source>Override row height</source>
@@ -1728,16 +2456,8 @@
         <translation>以上</translation>
     </message>
     <message>
-        <source>Play now</source>
-        <translation>立即播放</translation>
-    </message>
-    <message>
         <source>Add to front of playback queue</source>
         <translation>添加到播放队列头</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>替换当前播放列表</translation>
     </message>
     <message>
         <source>Reflection height as a percentage of the artwork height</source>
@@ -2261,6 +2981,142 @@
         <translation>显示当前播放列表信息</translation>
     </message>
     <message>
+        <source>Save last state of deleted playlists</source>
+        <translation>保存已删除播放列表的最后状态</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>程序启动时标记不可用的音轨</translation>
+    </message>
+    <message>
+        <source>Layout animation</source>
+        <translation>布局动画</translation>
+    </message>
+    <message>
+        <source>Crossfade</source>
+        <translation>交叉淡入淡出</translation>
+    </message>
+    <message>
+        <source>Fade through background</source>
+        <translation>通过背景进行淡入淡出</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>显示动作小提示</translation>
+    </message>
+    <message>
+        <source>Edit values on single click</source>
+        <translation>单击即可编辑数值</translation>
+    </message>
+    <message>
+        <source>Application icon</source>
+        <translation>应用程序图标</translation>
+    </message>
+    <message>
+        <source>Dragon</source>
+        <translation>龙</translation>
+    </message>
+    <message>
+        <source>Typographic</source>
+        <translation>排版</translation>
+    </message>
+    <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>仅通过 MusicBrainz ID 搜索艺术作品</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>通过 MusicBrainz ID 搜索，如果找不到则上传</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>仅上传艺术作品</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>上传封面图片，或通过 MusicBrainz ID 搜索（若未找到）</translation>
+    </message>
+    <message>
+        <source>Retention</source>
+        <translation>保留</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 小时</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 小时</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 小时</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 小时</translation>
+    </message>
+    <message>
+        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
+        <translation>控制在属性侧边栏中对各个曲目进行的标签设置方式。.</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>如果找到本地歌词就跳过远程源</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>保存计划</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>手动保存</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>自动保存</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>在 60 秒或三分之一音轨时长后自动保存</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>保存方式</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>保存至元数据标签</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>保存至目录</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>目录</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>文件名</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>保存格式</translation>
+    </message>
+    <message>
+        <source>Conflict policy</source>
+        <translation>冲突策略</translation>
+    </message>
+    <message>
+        <source>Keep Original</source>
+        <translation>保持原始</translation>
+    </message>
+    <message>
+        <source>Remove Original</source>
+        <translation>移除原始</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>全部保存</translation>
     </message>
@@ -2354,13 +3210,6 @@
     </message>
 </context>
 <context>
-    <name>organise</name>
-    <message>
-        <source>Preview</source>
-        <translation>预览</translation>
-    </message>
-</context>
-<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -2388,10 +3237,6 @@
     <message>
         <source>Reset Page</source>
         <translation>重置</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation>确定</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -2461,20 +3306,8 @@
         <translation>界面</translation>
     </message>
     <message>
-        <source>Layout animation</source>
-        <translation>布局动画</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>效果:</translation>
-    </message>
-    <message>
-        <source>Crossfade</source>
-        <translation>交叉淡入淡出</translation>
-    </message>
-    <message>
-        <source>Fade through background</source>
-        <translation>通过背景进行淡入淡出</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -2499,14 +3332,6 @@
     <message>
         <source>Application icon:</source>
         <translation>应用程序图标:</translation>
-    </message>
-    <message>
-        <source>Dragon</source>
-        <translation>龙</translation>
-    </message>
-    <message>
-        <source>Typographic</source>
-        <translation>排版</translation>
     </message>
     <message>
         <source>Browse…</source>
@@ -2547,10 +3372,6 @@
     <message>
         <source>Window title:</source>
         <translation>窗口标题:</translation>
-    </message>
-    <message>
-        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
-        <translation>控制在属性侧边栏中对各个曲目进行的标签设置方式。.</translation>
     </message>
     <message>
         <source>Full star symbol:</source>
@@ -2789,16 +3610,8 @@
         <translation>下载</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>保存方式</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>内嵌入文件</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>保存至目录</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -2849,16 +3662,8 @@
         <translation>未勾选的项目将从播放队列的上下文菜单中隐藏。.</translation>
     </message>
     <message>
-        <source>Layout Editing</source>
-        <translation>布局编辑</translation>
-    </message>
-    <message>
         <source>Unchecked items will be hidden from the layout editing context menu.</source>
         <translation>未选中的项目将从布局编辑上下文菜单中隐藏。.</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation>媒体库筛选器</translation>
     </message>
     <message>
         <source>Unchecked items will be hidden from the library filter context menu.</source>
@@ -2933,20 +3738,12 @@
         <translation>显示</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>显示动作小提示</translation>
-    </message>
-    <message>
         <source>Double-click:</source>
         <translation>双击:</translation>
     </message>
     <message>
         <source>Middle-click:</source>
         <translation>中键单击:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">脚本</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -3047,10 +3844,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>在播放时标记不可用的音轨</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>程序启动时标记不可用的音轨</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -3893,10 +4686,6 @@
         <translation>移动已删除或空的播放列表移到回收站</translation>
     </message>
     <message>
-        <source>Save last state of deleted playlists</source>
-        <translation>保存已删除播放列表的最后状态</translation>
-    </message>
-    <message>
         <source>Save any changes made to a playlist before it was deleted</source>
         <translation>在删除播放列表之前请保存其所做的任何更改</translation>
     </message>
@@ -3997,10 +4786,6 @@
         <translation>字段</translation>
     </message>
     <message>
-        <source>Edit values on single click</source>
-        <translation>单击即可编辑数值</translation>
-    </message>
-    <message>
         <source>Automatically search for lyrics on starting playback</source>
         <translation>在开始播放时自动搜索歌词</translation>
     </message>
@@ -4017,36 +4802,8 @@
         <translation>找到歌词之后跳过剩余源</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>如果找到本地歌词就跳过远程源</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>保存计划</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>手动保存</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>自动保存</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>在 60 秒或三分之一音轨时长后自动保存</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>保存至元数据标签</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>自动保存偏好</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>保存格式</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>
@@ -4063,10 +4820,6 @@
     <message>
         <source>Conflict policy:</source>
         <translation>冲突策略:</translation>
-    </message>
-    <message>
-        <source>Keep Original</source>
-        <translation>保持原始</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -4181,40 +4934,8 @@
         <translation>显示艺术作品</translation>
     </message>
     <message>
-        <source>Search for artwork via MusicBrainz ID only</source>
-        <translation>仅通过 MusicBrainz ID 搜索艺术作品</translation>
-    </message>
-    <message>
-        <source>Search via MusicBrainz ID, or upload if not found</source>
-        <translation>通过 MusicBrainz ID 搜索，如果找不到则上传</translation>
-    </message>
-    <message>
-        <source>Upload artwork only</source>
-        <translation>仅上传艺术作品</translation>
-    </message>
-    <message>
-        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
-        <translation>上传封面图片，或通过 MusicBrainz ID 搜索（若未找到）</translation>
-    </message>
-    <message>
         <source>Retention:</source>
         <translation>保留:</translation>
-    </message>
-    <message>
-        <source>1 hour</source>
-        <translation>1 小时</translation>
-    </message>
-    <message>
-        <source>12 hours</source>
-        <translation>12 小时</translation>
-    </message>
-    <message>
-        <source>24 hours</source>
-        <translation>24 小时</translation>
-    </message>
-    <message>
-        <source>72 hours</source>
-        <translation>72 小时</translation>
     </message>
     <message>
         <source>Logarithmic dB</source>
@@ -4460,6 +5181,10 @@
 <context>
     <name>properties</name>
     <message>
+        <source>Toggle Sidebar</source>
+        <translation>切换侧边栏</translation>
+    </message>
+    <message>
         <source>Tools</source>
         <translation>工具</translation>
     </message>
@@ -4603,6 +5328,10 @@
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Automatically Fill Values</source>
+        <translation>自动填充值</translation>
+    </message>
     <message>
         <source>Playlist Layout</source>
         <translation>播放列表布局</translation>

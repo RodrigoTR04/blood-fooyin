@@ -2,6 +2,677 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="uk" sourcelanguage="en">
 <context>
+    <name>action_tips</name>
+    <message>
+        <source>About</source>
+        <translation>Про програму</translation>
+    </message>
+    <message>
+        <source>Open the about dialog</source>
+        <translation>Відкрити довідку про програму</translation>
+    </message>
+    <message>
+        <source>Add files…</source>
+        <translation>Додати файли…</translation>
+    </message>
+    <message>
+        <source>Add the specified files to the current playlist</source>
+        <translation>Додати вказані файли до поточного списку відтворення</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Додати каталоги…</translation>
+    </message>
+    <message>
+        <source>Add the contents of the specified directory to the current playlist</source>
+        <translation>Додати вміст вказаного каталогу до поточного списку відтворення</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Додати новий автоматичний список відтворення</translation>
+    </message>
+    <message>
+        <source>Create a new autoplaylist</source>
+        <translation>Створити новий автоматичний список відтворення</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Додати новий список відтворення</translation>
+    </message>
+    <message>
+        <source>Create a new empty playlist</source>
+        <translation>Створити новий порожній список відтворення</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Додати до черги відтворення</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the playback queue</source>
+        <translation>Додати вибрані доріжки до черги відтворення</translation>
+    </message>
+    <message>
+        <source>Append selected tracks to the current playlist</source>
+        <translation>Додати вибрані доріжки до поточного списку відтворення</translation>
+    </message>
+    <message>
+        <source>Artist picture…</source>
+        <translation>Зображення художника…</translation>
+    </message>
+    <message>
+        <source>Search for lyrics for the current track</source>
+        <translation>Пошук тексту пісні для поточного треку</translation>
+    </message>
+    <message>
+        <source>Auto-size sections</source>
+        <translation>Автоматичний розмір розділів</translation>
+    </message>
+    <message>
+        <source>Back cover…</source>
+        <translation>Задня обкладинка…</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Очистити</translation>
+    </message>
+    <message>
+        <source>Remove non-library tracks not in any playlists and expired playback statistics</source>
+        <translation>Вилучити треки, що не належать до бібліотеки, яких немає в жодному списку відтворення, та статистику відтворення, термін дії якого минув</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Очистити</translation>
+    </message>
+    <message>
+        <source>Remove all tracks from the current playlist</source>
+        <translation type="unfinished">Вилучити всі треки з поточного списку відтворення</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation type="unfinished">Налаштувати</translation>
+    </message>
+    <message>
+        <source>Open the library page in the settings dialog</source>
+        <translation>Відкрийте сторінку бібліотеки в діалоговому вікні налаштувань</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Копіювати</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation type="unfinished">Копіювати вибрані треки</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>Курсор слідує за відтворенням і назад</translation>
+    </message>
+    <message>
+        <source>Select the currently playing track when changed</source>
+        <translation>Вибір поточної доріжки, що відтворюється, при зміні</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished">Вирізати</translation>
+    </message>
+    <message>
+        <source>Cut the selected tracks</source>
+        <translation type="unfinished">Обрізати вибрані треки</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">За замовчуванням</translation>
+    </message>
+    <message>
+        <source>Set playback order to default</source>
+        <translation>Встановити порядок відтворення за замовчуванням</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Редагувати автоматичний список відтворення</translation>
+    </message>
+    <message>
+        <source>Edit lyrics</source>
+        <translation type="unfinished">Редагувати текст пісні</translation>
+    </message>
+    <message>
+        <source>Open editor for the current lyrics</source>
+        <translation>Відкрити редактор для поточного тексту пісні</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Режим редагування</translation>
+    </message>
+    <message>
+        <source>Toggle layout editing mode</source>
+        <translation>Увімкнути режим редагування макета</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Експорт макета…</translation>
+    </message>
+    <message>
+        <source>Save the current layout to the specified file</source>
+        <translation>Зберегти поточний макет у вказаний файл</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Часті запитання</translation>
+    </message>
+    <message>
+        <source>Open the FAQ</source>
+        <translation>Відкрити сторінку частих запитань</translation>
+    </message>
+    <message>
+        <source>Front cover…</source>
+        <translation>Передня обкладинка…</translation>
+    </message>
+    <message>
+        <source>Generate missing waveform data</source>
+        <translation>Згенерувати відсутні дані сигналу</translation>
+    </message>
+    <message>
+        <source>Generate waveform data for the selected tracks if missing</source>
+        <translation>Згенерувати дані форми хвилі для вибраних доріжок, якщо вони відсутні</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Return to the previous directory</source>
+        <translation>Повернутися до попереднього каталогу</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Уперед</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Вгору</translation>
+    </message>
+    <message>
+        <source>Go up to the parent directory</source>
+        <translation>Перейти до батьківського каталогу</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Імпорт макета…</translation>
+    </message>
+    <message>
+        <source>Add the layout from the specified file</source>
+        <translation>Додати макет із зазначеного файлу</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Бібліотечне дерево</translation>
+    </message>
+    <message>
+        <source>Load playlist…</source>
+        <translation>Завантажити список відтворення…</translation>
+    </message>
+    <message>
+        <source>Load the playlist from the specified file</source>
+        <translation>Завантажити список відтворення із зазначеного файлу</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Зафіксувати роздільники</translation>
+    </message>
+    <message>
+        <source>Prevent manual resizing of splitters when not in layout editing mode</source>
+        <translation>Запобігати зміненню розміру роздільників коли режим редагування макета вимкнено</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <source>Open the log dialog</source>
+        <translation>Відкрити діалогове вікно журналу</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation type="unfinished">Тексти пісень</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Більше…</translation>
+    </message>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Новий автоматичний список відтворення</translation>
+    </message>
+    <message>
+        <source>New group</source>
+        <translation>Нова група</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Створити нову порожню групу</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Новий список відтворення</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished">Далі</translation>
+    </message>
+    <message>
+        <source>Start playing the next track in the current playlist</source>
+        <translation>Почати відтворення наступного треку в поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Open containing folder</source>
+        <translation type="unfinished">Відкрити папку, що містить</translation>
+    </message>
+    <message>
+        <source>Open the directory containing the selected tracks</source>
+        <translation>Відкрити каталог, що містить вибрані треки</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Оптимізувати</translation>
+    </message>
+    <message>
+        <source>Reduce disk usage and improve query performance</source>
+        <translation>Зменшення використання дискового простору та покращення продуктивності запитів</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished">Вставити</translation>
+    </message>
+    <message>
+        <source>Paste the selected tracks</source>
+        <translation type="unfinished">Вставити вибрані треки</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Пауза</translation>
+    </message>
+    <message>
+        <source>Pause playback</source>
+        <translation type="unfinished">Призупинити відтворення</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Відтворити</translation>
+    </message>
+    <message>
+        <source>Start playback of the selected files</source>
+        <translation>Почати відтворення вибраних файлів</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Черга відтворення</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>Відтворення відбувається за курсором</translation>
+    </message>
+    <message>
+        <source>Start playback of the currently selected track on next</source>
+        <translation>Розпочати відтворення вибраної доріжки на наступній</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished">Попередніх</translation>
+    </message>
+    <message>
+        <source>Start playing the previous track in the current playlist</source>
+        <translation>Почати відтворення попереднього треку в поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Властивості</translation>
+    </message>
+    <message>
+        <source>Open the properties dialog</source>
+        <translation>Відкрийте діалогове вікно властивостей</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Додати до черги наступним</translation>
+    </message>
+    <message>
+        <source>Add the selected tracks to the front of the playback queue</source>
+        <translation>Додати вибрані доріжки до початку черги відтворення</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Швидкий пошук</translation>
+    </message>
+    <message>
+        <source>Show quick search popup</source>
+        <translation>Показати спливаюче вікно швидкого пошуку</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Швидке налаштування</translation>
+    </message>
+    <message>
+        <source>Open the quick setup dialog</source>
+        <translation>Відкрийте діалогове вікно швидкого налаштування</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Швидкий початок</translation>
+    </message>
+    <message>
+        <source>Open the quick start guide</source>
+        <translation>Відкрити короткий посібник користувача</translation>
+    </message>
+    <message>
+        <source>Quicksearch for artwork</source>
+        <translation>Швидкий пошук обкладинок</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Вийти</translation>
+    </message>
+    <message>
+        <source>Random</source>
+        <translation>Випадкове</translation>
+    </message>
+    <message>
+        <source>Set playback order to play a random track in the current playlist</source>
+        <translation>Встановити порядок відтворення для випадкового відтворення треку в поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Повернути</translation>
+    </message>
+    <message>
+        <source>Redo the previous playlist change</source>
+        <translation type="unfinished">Повторити попередню зміну списку відтворення</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data</source>
+        <translation>Регенерувати дані сигналу</translation>
+    </message>
+    <message>
+        <source>Regenerate waveform data for the selected tracks</source>
+        <translation>Регенерувати дані форми хвилі для вибраних доріжок</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Перезавантажити теги з файлів</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files</source>
+        <translation type="unfinished">Замінити теги у вибраних доріжках тегами з файлів</translation>
+    </message>
+    <message>
+        <source>Reload tags from modified files</source>
+        <translation type="unfinished">Перезавантажити теги зі змінених файлів</translation>
+    </message>
+    <message>
+        <source>Replace tags in selected tracks with tags from the files if modified</source>
+        <translation type="unfinished">Замінити теги у вибраних доріжках тегами з файлів, якщо вони були змінені</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Перезавантажити треки</translation>
+    </message>
+    <message>
+        <source>Reload metadata from files for all tracks in libraries</source>
+        <translation>Перезавантажити метадані з файлів для всіх треків у бібліотеках</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Вилучити</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Вилучити всі ілюстрації</translation>
+    </message>
+    <message>
+        <source>Remove all artwork associated with the selected tracks (embedded, directory)</source>
+        <translation>Вилучити всі обкладинки, пов'язані з вибраними треками (вбудовані, каталог)</translation>
+    </message>
+    <message>
+        <source>Remove artwork</source>
+        <translation>Видалити обкладинку</translation>
+    </message>
+    <message>
+        <source>Remove duplicates</source>
+        <translation type="unfinished">Вилучити дублікати</translation>
+    </message>
+    <message>
+        <source>Remove duplicate tracks from the playlist</source>
+        <translation type="unfinished">Вилучення дублікатів треків зі списку відтворення</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation type="unfinished">Вилучити з черги відтворення'</translation>
+    </message>
+    <message>
+        <source>Remove the selected tracks from the playback queue</source>
+        <translation type="unfinished">Вилучити вибрані треки з черги відтворення</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Вилучити список відтворення</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>Вилучити недоступні треки</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks from the database and libraries</source>
+        <translation>Вилучити недоступні треки з бази даних та бібліотек</translation>
+    </message>
+    <message>
+        <source>Remove waveform data</source>
+        <translation>Вилучити дані сигналу</translation>
+    </message>
+    <message>
+        <source>Remove any existing waveform data for the selected tracks</source>
+        <translation>Вилучити будь-які наявні дані форми хвилі для вибраних доріжок</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Перейменувати</translation>
+    </message>
+    <message>
+        <source>Rename the selected playlist</source>
+        <translation type="unfinished">Перейменувати вибраний список відтворення</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Перейменувати список відтворення</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Повторити альбом</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current album</source>
+        <translation>Встановити порядок відтворення для повторення поточного альбому</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Повторити список відтворення</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current playlist</source>
+        <translation>Встановити порядок відтворення для повторення поточного списку відтворення</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Повторити та відстежити</translation>
+    </message>
+    <message>
+        <source>Set playback order to repeat the current track</source>
+        <translation>Встановити порядок відтворення для повторення поточної доріжки</translation>
+    </message>
+    <message>
+        <source>Replace contents of the current playlist with the selected tracks</source>
+        <translation>Замінити вміст поточного списку відтворення вибраними доріжками</translation>
+    </message>
+    <message>
+        <source>Replace the playback queue with the selected tracks</source>
+        <translation>Замінити чергу відтворення вибраними доріжками</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>Скиньте вищезазначене після зупинки</translation>
+    </message>
+    <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>Скидання «Зупинка після струму» після зупинки</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Зберегти всі списки відтворення…</translation>
+    </message>
+    <message>
+        <source>Save all playlists to the specified location</source>
+        <translation>Зберегти всі списки відтворення у вказаному місці</translation>
+    </message>
+    <message>
+        <source>Save lyrics</source>
+        <translation>Зберегти текст пісні</translation>
+    </message>
+    <message>
+        <source>Save lyrics using current settings</source>
+        <translation>Зберегти текст пісні з поточними налаштуваннями</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Зберегти список відтворення…</translation>
+    </message>
+    <message>
+        <source>Save the current playlist to the specified file</source>
+        <translation>Зберегти поточний список відтворення у вказаний файл</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Сканувати на наявність змін</translation>
+    </message>
+    <message>
+        <source>Update tracks in libraries which have been modified on disk</source>
+        <translation>Оновити треки в бібліотеках, які були змінені на диску</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Редактор сценаріїв</translation>
+    </message>
+    <message>
+        <source>Open the script editor dialog</source>
+        <translation>Відкрити діалогове вікно редактора скриптів</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Довідка щодо сценаріїв</translation>
+    </message>
+    <message>
+        <source>Open the scripting documentation</source>
+        <translation>Відкрити документацію зі створення сценаріїв</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Пошук</translation>
+    </message>
+    <message>
+        <source>Search the current playlist</source>
+        <translation>Пошук у поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Пошук обкладинки…</translation>
+    </message>
+    <message>
+        <source>Search for artwork for the selected tracks</source>
+        <translation>Пошук обкладинок для вибраних треків</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Довідка з пошуку</translation>
+    </message>
+    <message>
+        <source>Open the search documentation</source>
+        <translation>Відкрити документацію з пошуку</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation type="unfinished">Вибрати всі</translation>
+    </message>
+    <message>
+        <source>Select all tracks in the current playlist</source>
+        <translation type="unfinished">Вибрати всі треки в поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Налаштування</translation>
+    </message>
+    <message>
+        <source>Open the settings dialog</source>
+        <translation>Відкрити вікно налаштувань</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Показати відтворюваний трек</translation>
+    </message>
+    <message>
+        <source>Show the currently playing track in the playlist</source>
+        <translation>Відображення поточної доріжки у списку відтворення</translation>
+    </message>
+    <message>
+        <source>Shuffle albums</source>
+        <translation>Перемішати альбоми</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle albums in the current playlist</source>
+        <translation>Встановити порядок відтворення в випадковому порядку для альбомів у поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Shuffle tracks</source>
+        <translation>Перемішати треки</translation>
+    </message>
+    <message>
+        <source>Set playback order to shuffle tracks in the current playlist</source>
+        <translation>Встановити порядок відтворення у випадковому порядку для треків у поточному списку відтворення</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Зупинити</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Зупинити відтворення</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Зупинка та післяструмовий</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the current track</source>
+        <translation>Зупинити відтворення в кінці поточної доріжки</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation type="unfinished">Зупиніться після цього</translation>
+    </message>
+    <message>
+        <source>Stop playback at the end of the selected track</source>
+        <translation type="unfinished">Зупинити відтворення в кінці вибраної доріжки</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <source>Undo the previous layout edit</source>
+        <translation>Скасувати попереднє редагування макета</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Панель пошуку форми хвилі</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -22,22 +693,6 @@
 <context>
     <name>ask</name>
     <message>
-        <source>New group</source>
-        <translation>Нова група</translation>
-    </message>
-    <message>
-        <source>Create a new empty group</source>
-        <translation>Створити нову порожню групу</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Перейменувати</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished">Копіювати</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
@@ -57,14 +712,6 @@
 <context>
     <name>auto</name>
     <message>
-        <source>New autoplaylist</source>
-        <translation>Новий автоматичний список відтворення</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist</source>
-        <translation>Редагувати автоматичний список відтворення</translation>
-    </message>
-    <message>
         <source>Name</source>
         <translation type="unfinished">Ім'я</translation>
     </message>
@@ -79,10 +726,6 @@
     <message>
         <source>tracks</source>
         <translation>доріжки</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation type="unfinished">Вилучити</translation>
     </message>
     <message>
         <source>Add</source>
@@ -120,94 +763,6 @@
         <translation>Довідка</translation>
     </message>
     <message>
-        <source>Add files…</source>
-        <translation>Додати файли…</translation>
-    </message>
-    <message>
-        <source>New playlist</source>
-        <translation>Новий список відтворення</translation>
-    </message>
-    <message>
-        <source>Load playlist…</source>
-        <translation>Завантажити список відтворення…</translation>
-    </message>
-    <message>
-        <source>Save playlist…</source>
-        <translation>Зберегти список відтворення…</translation>
-    </message>
-    <message>
-        <source>Save all playlists…</source>
-        <translation>Зберегти всі списки відтворення…</translation>
-    </message>
-    <message>
-        <source>Quit</source>
-        <translation>Вийти</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Скасувати</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Повернути</translation>
-    </message>
-    <message>
-        <source>Cut</source>
-        <translation type="unfinished">Вирізати</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Вставити</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Очистити</translation>
-    </message>
-    <message>
-        <source>Remove duplicates</source>
-        <translation type="unfinished">Вилучити дублікати</translation>
-    </message>
-    <message>
-        <source>Remove unavailable tracks</source>
-        <translation>Вилучити недоступні треки</translation>
-    </message>
-    <message>
-        <source>Select all</source>
-        <translation type="unfinished">Вибрати всі</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Пошук</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Налаштування</translation>
-    </message>
-    <message>
-        <source>Quick setup</source>
-        <translation>Швидке налаштування</translation>
-    </message>
-    <message>
-        <source>Log</source>
-        <translation>Журнал</translation>
-    </message>
-    <message>
-        <source>Script editor</source>
-        <translation type="unfinished">Редактор сценаріїв</translation>
-    </message>
-    <message>
-        <source>Library Tree</source>
-        <translation>Бібліотечне дерево</translation>
-    </message>
-    <message>
-        <source>Playback Queue</source>
-        <translation>Черга відтворення</translation>
-    </message>
-    <message>
-        <source>Lyrics</source>
-        <translation type="unfinished">Тексти пісень</translation>
-    </message>
-    <message>
         <source>Visualisations</source>
         <translation type="unfinished">Візуалізації</translation>
     </message>
@@ -220,140 +775,8 @@
         <translation type="unfinished">VU-метр</translation>
     </message>
     <message>
-        <source>Waveform Seekbar</source>
-        <translation>Панель пошуку форми хвилі</translation>
-    </message>
-    <message>
-        <source>Show playing track</source>
-        <translation>Показати відтворюваний трек</translation>
-    </message>
-    <message>
-        <source>Editing mode</source>
-        <translation>Режим редагування</translation>
-    </message>
-    <message>
-        <source>Lock splitters</source>
-        <translation>Зафіксувати роздільники</translation>
-    </message>
-    <message>
-        <source>Import layout…</source>
-        <translation>Імпорт макета…</translation>
-    </message>
-    <message>
-        <source>Export layout…</source>
-        <translation>Експорт макета…</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Зупинити</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Відтворити</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Пауза</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation type="unfinished">Далі</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation type="unfinished">Попередніх</translation>
-    </message>
-    <message>
-        <source>Random</source>
-        <translation>Випадкове</translation>
-    </message>
-    <message>
-        <source>Default</source>
-        <translation type="unfinished">За замовчуванням</translation>
-    </message>
-    <message>
-        <source>Repeat track</source>
-        <translation>Повторити та відстежити</translation>
-    </message>
-    <message>
-        <source>Repeat album</source>
-        <translation>Повторити альбом</translation>
-    </message>
-    <message>
-        <source>Repeat playlist</source>
-        <translation>Повторити список відтворення</translation>
-    </message>
-    <message>
-        <source>Shuffle tracks</source>
-        <translation>Перемішати треки</translation>
-    </message>
-    <message>
-        <source>Shuffle albums</source>
-        <translation>Перемішати альбоми</translation>
-    </message>
-    <message>
-        <source>Cursor follows playback</source>
-        <translation>Курсор слідує за відтворенням і назад</translation>
-    </message>
-    <message>
-        <source>Playback follows cursor</source>
-        <translation>Відтворення відбувається за курсором</translation>
-    </message>
-    <message>
-        <source>Stop after current</source>
-        <translation>Зупинка та післяструмовий</translation>
-    </message>
-    <message>
-        <source>Reset the above after stopping</source>
-        <translation>Скиньте вищезазначене після зупинки</translation>
-    </message>
-    <message>
-        <source>Scan for changes</source>
-        <translation>Сканувати на наявність змін</translation>
-    </message>
-    <message>
-        <source>Reload tracks</source>
-        <translation>Перезавантажити треки</translation>
-    </message>
-    <message>
         <source>Database</source>
         <translation>База даних</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Очистити</translation>
-    </message>
-    <message>
-        <source>Optimise</source>
-        <translation>Оптимізувати</translation>
-    </message>
-    <message>
-        <source>Quick Search</source>
-        <translation>Швидкий пошук</translation>
-    </message>
-    <message>
-        <source>Configure</source>
-        <translation type="unfinished">Налаштувати</translation>
-    </message>
-    <message>
-        <source>Quick start</source>
-        <translation>Швидкий початок</translation>
-    </message>
-    <message>
-        <source>Scripting help</source>
-        <translation>Довідка щодо сценаріїв</translation>
-    </message>
-    <message>
-        <source>Searching help</source>
-        <translation>Довідка з пошуку</translation>
-    </message>
-    <message>
-        <source>Frequently asked questions</source>
-        <translation>Часті запитання</translation>
-    </message>
-    <message>
-        <source>About</source>
-        <translation>Про програму</translation>
     </message>
 </context>
 <context>
@@ -694,6 +1117,56 @@
     </message>
 </context>
 <context>
+    <name>field_lists</name>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Показувати заголовок</translation>
+    </message>
+    <message>
+        <source>Show scrollbar (vertical)</source>
+        <translation type="unfinished">Показати смугу прокручування (вертикальну)</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Чергування кольорів рядків</translation>
+    </message>
+    <message>
+        <source>Playing track</source>
+        <translation type="unfinished">Відтворення треку</translation>
+    </message>
+    <message>
+        <source>Sections</source>
+        <translation type="unfinished">Розділи</translation>
+    </message>
+</context>
+<context>
+    <name>fill_page</name>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished">Джерело</translation>
+    </message>
+    <message>
+        <source>File names</source>
+        <translation>Імена файлів</translation>
+    </message>
+    <message>
+        <source>Other…</source>
+        <translation type="unfinished">Інше…</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Скрипти</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Ім'я файлу</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">Гаразд</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -712,18 +1185,6 @@
     <message>
         <source>Position</source>
         <translation>Позиція</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Назад</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Уперед</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Вгору</translation>
     </message>
     <message>
         <source>Playlist empty</source>
@@ -815,18 +1276,6 @@
         <translation>Показати панель меню</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Додати до черги відтворення</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Додати до черги наступним</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation type="unfinished">Властивості</translation>
-    </message>
-    <message>
         <source>Move up</source>
         <translation type="unfinished">Пересунути вгору</translation>
     </message>
@@ -835,44 +1284,12 @@
         <translation type="unfinished">Пересунути вниз</translation>
     </message>
     <message>
-        <source>Open containing folder</source>
-        <translation type="unfinished">Відкрити папку, що містить</translation>
-    </message>
-    <message>
-        <source>Reload tags from files</source>
-        <translation type="unfinished">Перезавантажити теги з файлів</translation>
-    </message>
-    <message>
-        <source>Stop after this</source>
-        <translation type="unfinished">Зупиніться після цього</translation>
-    </message>
-    <message>
-        <source>Add folders…</source>
-        <translation>Додати каталоги…</translation>
-    </message>
-    <message>
         <source>Crop</source>
         <translation type="unfinished">Урожай</translation>
     </message>
     <message>
-        <source>Remove from playback queue</source>
-        <translation type="unfinished">Вилучити з черги відтворення'</translation>
-    </message>
-    <message>
-        <source>Search for artwork…</source>
-        <translation>Пошук обкладинки…</translation>
-    </message>
-    <message>
         <source>Toggle scrobbling</source>
         <translation>Увімкнути/вимкнути скроблінг</translation>
-    </message>
-    <message>
-        <source>Edit lyrics</source>
-        <translation type="unfinished">Редагувати текст пісні</translation>
-    </message>
-    <message>
-        <source>Reset ‘Stop after current’ after stopping</source>
-        <translation>Скидання «Зупинка після струму» після зупинки</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -934,10 +1351,6 @@
         <translation type="unfinished">Обкладинка</translation>
     </message>
     <message>
-        <source>Remove all artwork</source>
-        <translation>Вилучити всі ілюстрації</translation>
-    </message>
-    <message>
         <source>Tagging</source>
         <translation type="unfinished">Теги</translation>
     </message>
@@ -970,32 +1383,12 @@
         <translation type="unfinished">Групування</translation>
     </message>
     <message>
-        <source>Add new playlist</source>
-        <translation>Додати новий список відтворення</translation>
-    </message>
-    <message>
-        <source>Add new autoplaylist</source>
-        <translation>Додати новий автоматичний список відтворення</translation>
-    </message>
-    <message>
-        <source>Rename playlist</source>
-        <translation>Перейменувати список відтворення</translation>
-    </message>
-    <message>
         <source>Move left</source>
         <translation>Рухатися ліворуч</translation>
     </message>
     <message>
         <source>Move right</source>
         <translation>Рухатися праворуч</translation>
-    </message>
-    <message>
-        <source>Remove playlist</source>
-        <translation type="unfinished">Вилучити список відтворення</translation>
-    </message>
-    <message>
-        <source>More…</source>
-        <translation>Більше…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1043,6 +1436,17 @@
     </message>
 </context>
 <context>
+    <name>menu_order</name>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Фільтр бібліотеки</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Відновити налаштування за замовчуванням</translation>
+    </message>
+</context>
+<context>
     <name>options</name>
     <message>
         <source>Searching</source>
@@ -1064,10 +1468,6 @@
         <translation type="unfinished">Параметри відображення</translation>
     </message>
     <message>
-        <source>Source</source>
-        <translation type="unfinished">Джерело</translation>
-    </message>
-    <message>
         <source>Artwork (no labels)</source>
         <translation type="unfinished">Обкладинка (без позначок)</translation>
     </message>
@@ -1080,16 +1480,8 @@
         <translation type="unfinished">Обкладинка (позначки з правого боку)</translation>
     </message>
     <message>
-        <source>Show header</source>
-        <translation type="unfinished">Показувати заголовок</translation>
-    </message>
-    <message>
         <source>Show scrollbar</source>
         <translation>Показувати смугу прокручування</translation>
-    </message>
-    <message>
-        <source>Alternating row colours</source>
-        <translation type="unfinished">Чергування кольорів рядків</translation>
     </message>
     <message>
         <source>Restore state on startup</source>
@@ -1297,6 +1689,58 @@
         <translation>Показати значок</translation>
     </message>
     <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Позначати недоступні доріжки під час запуску</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Показати поради щодо дій</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Пропускати зовнішні джерела, якщо знайдено місцеві тексти пісень</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Зберегти схему</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Ручне збереження</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Автозбереження</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Автоматичне збереження через 60 секунд або 1/3 тривалості треку</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Метод збереження</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Зберегти в тег метаданих</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Зберегти в каталог</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Каталог</translation>
+    </message>
+    <message>
+        <source>Filename</source>
+        <translation>Ім'я файлу</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Зберегти формат</translation>
+    </message>
+    <message>
         <source>Save all</source>
         <translation>Зберегти все</translation>
     </message>
@@ -1338,10 +1782,6 @@
     <message>
         <source>Reset Page</source>
         <translation>Скинути сторінку</translation>
-    </message>
-    <message>
-        <source>OK</source>
-        <translation type="unfinished">Гаразд</translation>
     </message>
     <message>
         <source>More</source>
@@ -1495,16 +1935,8 @@
         <translation>Завантажити</translation>
     </message>
     <message>
-        <source>Save Method</source>
-        <translation>Метод збереження</translation>
-    </message>
-    <message>
         <source>Embed in file</source>
         <translation>Вбудувати у файл</translation>
-    </message>
-    <message>
-        <source>Save to directory</source>
-        <translation>Зберегти в каталог</translation>
     </message>
     <message>
         <source>Save Location</source>
@@ -1517,10 +1949,6 @@
     <message>
         <source>Filename:</source>
         <translation>Ім'я файлу:</translation>
-    </message>
-    <message>
-        <source>Library Filter</source>
-        <translation type="unfinished">Фільтр бібліотеки</translation>
     </message>
     <message>
         <source>Margins</source>
@@ -1559,16 +1987,8 @@
         <translation type="unfinished">Відображення</translation>
     </message>
     <message>
-        <source>Show action tips</source>
-        <translation>Показати поради щодо дій</translation>
-    </message>
-    <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Натискання середньої кнопки:</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished">Скрипти</translation>
     </message>
     <message>
         <source>Playing track:</source>
@@ -1641,10 +2061,6 @@
     <message>
         <source>Mark unavailable tracks on playback</source>
         <translation>Позначити недоступні доріжки під час відтворення</translation>
-    </message>
-    <message>
-        <source>Mark unavailable tracks on startup</source>
-        <translation>Позначати недоступні доріжки під час запуску</translation>
     </message>
     <message>
         <source>Metadata</source>
@@ -2003,36 +2419,8 @@
         <translation>Пропускати решту джерел, коли знайдено текст пісні</translation>
     </message>
     <message>
-        <source>Skip external sources if local lyrics are found</source>
-        <translation>Пропускати зовнішні джерела, якщо знайдено місцеві тексти пісень</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>Зберегти схему</translation>
-    </message>
-    <message>
-        <source>Manual save</source>
-        <translation>Ручне збереження</translation>
-    </message>
-    <message>
-        <source>Autosave</source>
-        <translation>Автозбереження</translation>
-    </message>
-    <message>
-        <source>Autosave after 60 seconds or 1/3 of track duration</source>
-        <translation>Автоматичне збереження через 60 секунд або 1/3 тривалості треку</translation>
-    </message>
-    <message>
-        <source>Save to metadata tag</source>
-        <translation>Зберегти в тег метаданих</translation>
-    </message>
-    <message>
         <source>Autosave Preference</source>
         <translation>Налаштування автозбереження</translation>
-    </message>
-    <message>
-        <source>Save Format</source>
-        <translation>Зберегти формат</translation>
     </message>
     <message>
         <source>Collapse duplicate lines</source>
