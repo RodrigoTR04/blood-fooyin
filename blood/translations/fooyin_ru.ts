@@ -585,6 +585,21 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Before</source>
+        <translation>До</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>После</translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation>Цвета</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Lyrics</source>
@@ -658,10 +673,6 @@
 </context>
 <context>
     <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation>Цвета</translation>
-    </message>
     <message>
         <source>Fonts</source>
         <translation>Шрифты</translation>

@@ -76,6 +76,7 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         draw_order_buttons(p, mut v)
         button(mut v, p.look, "section", p.section_label(), ui.kit.ButtonStyle { kind: if p.section_now() is .None { .Secondary } else { .Primary }, size: .Sm, disabled: p.playing is .None || p.duration_ms() == 0 }, .RepeatSection)
         v.space()
+        if p.habits.fixed_volume { return }
         v.text("volume-label", p.look.say("Volume"), v.style(ui.Style { color: .Some(p.look.colours.muted) }))
         slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume_place(), ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) }
     }
@@ -102,6 +103,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let high = p.track_height()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let lit = if read_colour(p.wanted_look.playing) is .Some(c) { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c, 1.0)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) }) } else { plain }
     let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
     let heard = v.style(ui.Style { color: .Some(theme.accent), font: f.bold() })
     // The accent colour can't be read on a selected row, so weight alone marks the track there.
@@ -117,7 +119,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let is_playing = p.is_playing(id)
             let is_chosen = p.selected.contains(id)
             let main = if p.broken.contains(t.key()) { gone } else if !is_playing { text } else if is_chosen { heard_chosen } else { heard }
-            let row_style = if is_chosen { chosen } else { plain }
+            let row_style = if is_chosen { chosen } else if is_playing { lit } else { plain }
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
             if p.has_head(i) { draw_album(p, mut v, i) }

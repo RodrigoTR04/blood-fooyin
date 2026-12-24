@@ -545,6 +545,21 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Before</source>
+        <translation>Davor</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>Danach</translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished">Farben</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Lyrics</source>
@@ -618,10 +633,6 @@
 </context>
 <context>
     <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation type="unfinished">Farben</translation>
-    </message>
     <message>
         <source>Fonts</source>
         <translation>Schriftarten</translation>

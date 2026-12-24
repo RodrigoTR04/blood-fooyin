@@ -173,6 +173,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished">Farby</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -188,13 +195,6 @@
     <message>
         <source>Tracks</source>
         <translation type="unfinished">Skladby</translation>
-    </message>
-</context>
-<context>
-    <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation type="unfinished">Farby</translation>
     </message>
 </context>
 <context>

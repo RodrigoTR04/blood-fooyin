@@ -585,6 +585,21 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Before</source>
+        <translation>前に</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>後に</translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation>色</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Lyrics</source>
@@ -658,10 +673,6 @@
 </context>
 <context>
     <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation>色</translation>
-    </message>
     <message>
         <source>Fonts</source>
         <translation>フォント</translation>

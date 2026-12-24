@@ -577,6 +577,21 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Before</source>
+        <translation>Före</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>Efter</translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation>Färger</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Lyrics</source>
@@ -650,10 +665,6 @@
 </context>
 <context>
     <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation>Färger</translation>
-    </message>
     <message>
         <source>Fonts</source>
         <translation>Typsnitt</translation>

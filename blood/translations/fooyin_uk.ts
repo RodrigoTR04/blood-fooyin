@@ -383,6 +383,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished">Кольори</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Lyrics</source>
@@ -430,10 +437,6 @@
 </context>
 <context>
     <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation type="unfinished">Кольори</translation>
-    </message>
     <message>
         <source>Fonts</source>
         <translation>Шрифти</translation>

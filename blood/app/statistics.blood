@@ -69,6 +69,19 @@ pub fn long_time(seconds: i64) -> str {
     if minutes < 60 { "$minutes min" } else if minutes < 6000 { "${minutes / 60} h ${minutes % 60} min" } else { "${grouped((minutes / 60).to_u64())} h" }
 }
 
+pub const TIME_UNITS: [str; 4] = ["What fits", "Days", "Hours", "Minutes"]
+
+/// The same in one of those.
+pub fn time_in(seconds: i64, unit: u64) -> str {
+    let s = std.num.max(seconds, 0)
+    match unit {
+        1 => "${std.text.fmt_f64_fixed(s.to_f64() / 86400.0, 1)} days"
+        2 => "${std.text.fmt_f64_fixed(s.to_f64() / 3600.0, 1)} h"
+        3 => "${grouped((s / 60).to_u64())} min"
+        _ => long_time(s)
+    }
+}
+
 /// `12,345`.
 pub fn grouped(n: u64) -> str {
     let digits = "$n"
@@ -225,14 +238,14 @@ priv fn draw_week(mut v: ui.View<Msg>, look: Look, counts: Vec<u64>, width: f32)
 
 priv fn as_bars(ranks: Vec<fycore.history.Rank>) -> Vec<Bar> { [Bar { label: r.name.clone(), count: r.count } for r in ranks] }
 
-priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, width: f32) {
+priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, width: f32, unit: u64) {
     let theme = look.colours.clone()
     let tile = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0, pad: ui.Insets.all(10.0) })
     let big = v.style(ui.Style { color: .Some(look.colours.text), font: ui.Font { size_pt: 22.0, face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(theme.muted) })
     let numbers: Vec<(str, str)> = [
         ("Listens", grouped(r.total))
-        ("Listening time", long_time(r.seconds))
+        ("Listening time", time_in(r.seconds, unit))
         ("Different tracks", grouped(r.tracks))
         ("Artists", grouped(r.artists.unique))
         ("Days with music", "${grouped(r.active_days)} of ${grouped(r.per_day.len())}")
@@ -299,7 +312,7 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     let third = (room - gap * 2.0) / 3.0
     v.scroll("statistics", ui.Box { w: .Fill, h: .Fill, gap }) { mut v =>
         if p.year > 0 { draw_year(p, mut v, r, room) }
-        draw_numbers(mut v, p.look, r, room)
+        draw_numbers(mut v, p.look, r, room, p.habits.unit)
         draw_bars(mut v, p.look, "time", p.look.say("Listens over time"), over_time(r), room, day_name(r.first_day), day_name(r.last_day))
         v.row("habits", ui.Box { w: .Fill, gap }) { mut v =>
             draw_bars(mut v, p.look, "hours", p.look.say("Time of day"), [Bar { label: "from ${clock(i.to_i64() * 60)}", count: r.hours[i] } for i in 0..r.hours.len()], half, "0:00", "23:00")

@@ -125,7 +125,7 @@ interface" below for why.
 - A search that's kept narrows the list and the filters, but not the panel for browsing.
 - Each effect is there once and works on what the tracks sound like together, where the C++ version can also have it twice or
   before they're mixed. For the channels and the equaliser that sounds the same. Tracks with other sample rates overlap if a
-  fixed one is chosen, but with another speed, overlaps get shorter or longer too.
+  fixed one is chosen and they have the same number of channels. With another speed, overlaps get shorter or longer too.
 - Only the buttons for playing can have icons, which are drawn in the theme's colours. The desktop's icons aren't used.
 - F11 is handled by the window library, which doesn't pass it on. The desktop only knows of full screen that it or another
   shortcut turned on.
@@ -150,6 +150,9 @@ interface" below for why.
   with a total of 0 makes it draw billions of characters.
 - `$longest` gives the longest text. The C++ version gives the last one alphabetically.
 - Searching for `strasse` finds `Straße`.
+- `SORT BY` and `LIMIT` also work along with plain words. The C++ version forgets them then.
+- The window can't start maximised, since Blood's `ui` package has no way to. The A and B of a repeated section are in the
+  accent colour, and moving them never jumps.
 - Functions count characters, where the C++ version counts an emoji as two.
 - Without a date, `%<year>%` is empty and not `-1`. A negative width in `$num` and `$hex` doesn't add zeros at the end,
   and `$applink` encodes text that's already encoded once more, so it comes back as it was.
@@ -182,7 +185,6 @@ interface" below for why.
 - Logging in to Last.fm goes on after pressing a button, where the C++ version notices by itself. The keys to the accounts
   are in `~/.local/share/fooyin-blood/scrobbles`, which only the user can read, but they aren't encrypted.
 - Blood's web client puts its own name before the player's when it asks a site for something.
-- Tracks only overlap if they have the same sample rate and number of channels.
 - Fades for pausing, stopping and seeking start after what the sound server already has, which is 150 ms unless more is kept ready
   on the Sound page.
 - A file that a CUE sheet is about is only moved with its whole folder, and keeps its name. Then the sheet still fits.
@@ -245,8 +247,7 @@ interface" below for why.
 - MP4 files don't take WebP pictures, which the C++ version turns into JPEG first. WavPack, APE and Musepack files don't
   take artist pictures, since TagLib's C interface has none there.
 - Adding a folder that has library folders inside it puts it in their place. The C++ version keeps them side by side.
-- The desktop is told that the window can't be raised or put in full screen, since Blood's `ui` package can't raise it on Linux and
-  doesn't say whether it's in full screen. F11 works.
+- The desktop is told that the window can't be raised, since Blood's `ui` package can't do that on Linux.
 - A second player, such as the C++ version, gets a name of its own from the desktop. In the C++ version it gets none.
 - What's left out applies to the whole library, not to one folder of it.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing

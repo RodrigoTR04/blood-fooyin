@@ -339,6 +339,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished">Colores</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -369,10 +376,6 @@
 </context>
 <context>
     <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation type="unfinished">Colores</translation>
-    </message>
     <message>
         <source>Fonts</source>
         <translation>Fuentes</translation>

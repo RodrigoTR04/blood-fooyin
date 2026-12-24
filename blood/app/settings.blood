@@ -130,6 +130,7 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
         .Habits(h) => {
             if !h.follows_cursor { p.wished = .None }
             p.habits = h
+            if h.fixed_volume { p.volume = 1.0 }
             prepare_next(mut p, mut out)
         }
         .StartHidden => { p.starts_hidden = !p.starts_hidden }
@@ -254,6 +255,10 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                     v.field("own-$i", "#rrggbb", p.wanted_look.own[i], field) { move text => Msg.Look(.Own { at: i, text }) }
                 }
             }
+        }
+        v.row("playing-row", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 420.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text("playing-label", p.look.say("Behind what's playing"), muted)
+            v.field("playing-colour", p.look.say("None, or #rrggbb"), p.wanted_look.playing, field) { move text => Msg.Look(.Playing(text)) }
         }
         v.row("visual-colours", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 720.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
             for i in 0..3 {

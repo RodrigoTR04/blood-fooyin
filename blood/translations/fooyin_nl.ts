@@ -270,6 +270,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics_looks</name>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished">Kleuren</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Lyrics</source>
@@ -313,13 +320,6 @@
     <message>
         <source>Connect</source>
         <translation>Verbinden</translation>
-    </message>
-</context>
-<context>
-    <name>settings</name>
-    <message>
-        <source>Colours</source>
-        <translation type="unfinished">Kleuren</translation>
     </message>
 </context>
 <context>
