@@ -1,0 +1,206 @@
+/// Text from before everything was UTF-8, whose encoding has to be guessed.
+namespace fyaudio
+
+/// The encodings that are considered, by their names in the C library. The first wins if two seem as likely.
+priv const ENCODINGS: [str; 8] = ["CP1252", "CP1250", "CP1251", "CP932", "EUC-JP", "GB18030", "BIG5", "CP949"]
+
+/// Some of what's written the most in Chinese and Korean, since the ways to encode those overlap.
+priv const SIMPLE_CHINESE: str = "的一是不了在人有我他这个们中来上大为和国地到以说时要就出会可也你对生能而子那得于着下自之年过发后作里爱心天情歌风花月夜梦雨雪海曲首最好听没想见无世界"
+priv const FULL_CHINESE: str = "的一是不了在人有我他這個們中來上大為和國地到以說時要就出會可也你對生能而子那得於著下自之年過發後作裡愛心天情歌風花月夜夢雨雪海曲首最好聽沒想見無世界"
+priv const KOREAN: str = "이다는을가에의하고한도로나지사리기자어아서인대해수은들그를라정시일부스니요게만전와거면으여보우내마주원장러성안랑너날눈꿈길별노래"
+
+/// What the C library gives when something is wrong.
+priv const FAILED: u64 = 0xffff_ffff_ffff_ffff
+
+/// How much of a long text is looked at.
+priv const ENOUGH: u64 = 20_000
+
+/// Text in another encoding, or `.None` if it can't be that.
+pub fn decode_as(bytes: Vec<u8>, encoding: str) -> Option<str> needs { TagLib, std.Unsafe } {
+    if bytes.is_empty() { return .Some("") }
+    let how = provide { std.mem.Arena } { try { TagLib.start_text(c"UTF-8", std.ffi.CStr.from_str(encoding)?) } catch { std.Malformed { .. } => return .None } }
+    if how == FAILED { return .None }
+    // Four bytes are enough for any character.
+    let room = bytes.len() * 4
+    let block = TagLib.allocate(bytes.len() * 5)
+    let source = block + room
+    let _ = TagLib.copy_in(source, bytes, bytes.len())
+    let left = bytes.len()
+    let to = block
+    let free = room
+    let result = TagLib.turn_text(how, mut source, mut left, mut to, mut free)
+    let _ = TagLib.end_turning(how)
+    let out: Vec<u8> = [0 for _ in 0..room - free]
+    let size = out.len()
+    if size > 0 { let _ = TagLib.copy_out(mut out, block, size) }
+    TagLib.release(block)
+    if result == FAILED || left != 0 { return .None }
+    (try std.text.from_utf8_slice(out)).ok()
+}
+
+/// A character as a number.
+priv fn num(c: u32) -> u32 { c }
+
+priv fn is_letter(c: u32) -> bool { (c >= 0xc0 && c < 0x250 && c != 0xd7 && c != 0xf7) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
+
+/// How likely it is that `text` is what was meant, for a language that has most of its letters from ASCII.
+priv fn latin_score(text: str) -> f64 {
+    let score: f64 = 0.0
+    let count: f64 = 0.0
+    let before: u32 = ' '
+    let was_high = false
+    let after: Vec<u32> = [num(c) for c in text.chars()]
+    for i in 0..after.len() {
+        let c = after[i]
+        if c >= 0x80 {
+            count += 1.0
+            if is_letter(c) {
+                // Few words have two such letters next to each other.
+                score += if was_high { 0.1 } else { 0.9 }
+            } else if is_letter(before) && i + 1 < after.len() && is_letter(after[i + 1]) && c != 0x2019 { score -= 1.0 } else { score += 0.3 }
+        }
+        was_high = c >= 0x80 && is_letter(c)
+        before = c
+    }
+    if count == 0.0 { 0.0 } else { score / count }
+}
+
+priv fn cyrillic_score(text: str) -> f64 {
+    let score: f64 = 0.0
+    let count: f64 = 0.0
+    let before: u32 = ' '
+    for ch in text.chars() {
+        let c = num(ch)
+        if c >= 0x80 {
+            count += 1.0
+            let small = (c >= 0x430 && c < 0x450) || (c >= 0x450 && c < 0x460)
+            let capital = c >= 0x400 && c < 0x430
+            let after_small = before >= 0x430 && before < 0x460
+            let near_latin = (before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z')
+            score += if near_latin { -0.8 } else if small { 0.85 } else if capital { if after_small { -0.8 } else { 0.8 } } else { 0.0 }
+        }
+        before = c
+    }
+    if count == 0.0 { 0.0 } else { score / count }
+}
+
+/// The same for languages with many characters, each of two bytes. `known` are some that are used the most.
+priv fn wide_score(text: str, encoding: str, known: Set<u32>) -> f64 {
+    let score: f64 = 0.0
+    let count: f64 = 0.0
+    for ch in text.chars() {
+        let c = num(ch)
+        if c < 0x80 { continue }
+        count += 1.0
+        let japanese = encoding == "CP932" || encoding == "EUC-JP"
+        if c >= 0x3041 && c <= 0x30ff { score += if japanese { 2.0 } else { 0.0 } } else if c >= 0xff61 && c <= 0xff9f { score -= 0.5 } else if known.contains(c) { score += 2.2 } else if c >= 0xac00 && c <= 0xd7a3 { score += 0.7 } else if c >= 0x4e00 && c <= 0x9fff { score += if encoding == "CP949" { 0.2 } else { 0.7 } } else if c >= 0x3000 && c < 0x3020 || c >= 0xff01 && c < 0xff61 { score += 0.7 } else { score -= 0.8 }
+    }
+    if count == 0.0 { 0.0 } else { score / count / 2.0 }
+}
+
+/// What text that isn't UTF-8 is most likely encoded as. It's empty if it's no kind of text.
+pub fn guess_encoding(all: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
+    let bytes = all.clone()
+    if all.len() > ENOUGH {
+        // Not in the middle of a character, as far as lines have none.
+        let end = ENOUGH
+        while end < all.len() && all[end] != '\n' { end += 1 }
+        bytes = [b for b in all[0..end]]
+    }
+    let best = ""
+    let most: f64 = -10.0
+    for name in ENCODINGS {
+        let .Some(text) = decode_as(bytes, name) else { continue }
+        let known: Set<u32> = Set.new()
+        let usual = match name { "GB18030" => SIMPLE_CHINESE, "BIG5" => FULL_CHINESE, "CP949" => KOREAN, _ => "" }
+        for c in usual.chars() { let _ = known.insert(num(c)) }
+        let score = match name {
+            "CP1252" => latin_score(text)
+            "CP1250" => latin_score(text) - 0.05
+            "CP1251" => cyrillic_score(text)
+            _ => wide_score(text, name, known)
+        }
+        if score > most {
+            most = score
+            best = name.clone()
+        }
+    }
+    best
+}
+
+/// Text in UTF-16, after its mark that says which byte of each pair is first if it `has_mark`.
+priv fn decode_utf16(bytes: Vec<u8>, big: bool, has_mark: bool) -> str {
+    let out = ""
+    let high: u32 = 0
+    let start: u64 = if has_mark { 1 } else { 0 }
+    for i in start..bytes.len() / 2 {
+        let a = bytes[i * 2].to_u32()
+        let b = bytes[i * 2 + 1].to_u32()
+        let unit = if big { a * 256 + b } else { b * 256 + a }
+        if unit >= 0xd800 && unit < 0xdc00 {
+            high = unit
+            continue
+        }
+        let c = if unit >= 0xdc00 && unit < 0xe000 { if high == 0 { 0xfffd } else { 0x10000 + (high - 0xd800) * 0x400 + unit - 0xdc00 } } else { unit }
+        high = 0
+        out.push_char(std.text.Char(c))
+    }
+    out
+}
+
+/// The text in a file, which is UTF-8 or UTF-16, or else what's likely for it.
+pub fn decode_text(bytes: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
+    if bytes.len() > 1 && bytes[0] == 0xff && bytes[1] == 0xfe { return decode_utf16(bytes, false, true) }
+    if bytes.len() > 1 && bytes[0] == 0xfe && bytes[1] == 0xff { return decode_utf16(bytes, true, true) }
+    // Without the mark, every other byte is still 0 for most letters.
+    let zeros: Vec<u64> = [0u64, 0]
+    for i in 0..std.num.min(bytes.len(), 2000) { if bytes[i] == 0 { zeros[i % 2] += 1 } }
+    let least = std.num.min(bytes.len(), 2000) / 8
+    if zeros[0] + zeros[1] > least && bytes.len() > 3 { return decode_utf16(bytes, zeros[0] > zeros[1], false) }
+    if (try std.text.from_utf8_slice(bytes)).ok() is .Some(text) {
+        // Japanese in seven bits looks like ASCII, but with these.
+        if text.contains("\u{1b}$") { if decode_as(bytes, "ISO-2022-JP") is .Some(other) { return other } }
+        return if text.starts_with("\u{feff}") { text[3..].clone() } else { text }
+    }
+    decode_as(bytes, guess_encoding(bytes)) ?? std.text.from_windows_1252(bytes)
+}
+
+/// Whether every character is one of the first 256, and any isn't ASCII, as it is when TagLib took text for Latin-1.
+priv fn may_be_latin(s: str) -> bool {
+    let high = false
+    for c in s.chars() {
+        if num(c) > 0xff { return false }
+        if num(c) >= 0x80 { high = true }
+    }
+    high
+}
+
+/// Puts right the tags in ID3 that say they're Latin-1 but aren't, going by all of them together.
+priv fn put_right_latin(mut t: fycore.Track) needs { TagLib, std.Unsafe } {
+    let texts: Vec<str> = [t.title.clone(), t.album.clone(), t.comment.clone()]
+    for list in [t.artists.clone(), t.album_artists.clone(), t.genres.clone(), t.composers.clone(), t.performers.clone()] { for v in list { texts.push(v.clone()) } }
+    for e in t.extra { for v in e.values { texts.push(v.clone()) } }
+    let bytes: Vec<u8> = []
+    for s in texts { if may_be_latin(s) {
+        for c in s.chars() { bytes.push(num(c).to_u8()) }
+        bytes.push('\n')
+    } }
+    if bytes.is_empty() { return }
+    let name = guess_encoding(bytes)
+    // Latin is what it's been read as already.
+    if name.is_empty() || name == "CP1252" { return }
+    t.title = as_meant(t.title, name)
+    t.album = as_meant(t.album, name)
+    t.comment = as_meant(t.comment, name)
+    t.artists = [as_meant(v, name) for v in t.artists]
+    t.album_artists = [as_meant(v, name) for v in t.album_artists]
+    t.genres = [as_meant(v, name) for v in t.genres]
+    t.composers = [as_meant(v, name) for v in t.composers]
+    t.performers = [as_meant(v, name) for v in t.performers]
+    t.extra = [fycore.Tag { name: e.name.clone(), values: [as_meant(v, name) for v in e.values] } for e in t.extra]
+}
+
+priv fn as_meant(s: str, encoding: str) -> str needs { TagLib, std.Unsafe } {
+    if !may_be_latin(s) { return s.clone() }
+    decode_as([num(c).to_u8() for c in s.chars()], encoding) ?? s.clone()
+}

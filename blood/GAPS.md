@@ -27,15 +27,9 @@ lists that were used for that.
 - Build: A choice of stopping there instead.
 - Depends on: Nothing.
 
-### 11. Encodings of playlist files
-- C++: Guesses the encoding of a playlist file (src/core/playlist/playlistparserutils.cpp).
-- Port: UTF-8, UTF-16 with a mark, or else Windows-1252.
-- Build: Guess others, as for .lrc files.
-- Depends on: Nothing.
-
 ### 12. Tag reading and writing that differs: text, ratings, counts
 - C++: APE tag schemes for MP3 (ID3v2+ID3v1 default, ID3v2, APE+ID3v1, APE); ID3v2.3 values split on ";" by a switch (default on); a preferred fallback encoding (auto or Windows-1251); choosable tag names for text ratings and counts (FMPS_RATING/RATING, FMPS_PLAYCOUNT/PLAYCOUNT by default); a POPM owner kept on rewrite; Opus header modes track, album (default), leave null (src/core/engine/input/taglibparser.cpp, ratingtagpolicy.cpp, tagpolicy.cpp).
-- Port: ID3 only for MP3, always splits, UTF-8/UTF-16/Windows-1252 only, fixed tag names, no POPM owner, POPM written in addition to text rather than instead (blood/app/tagging.blood:103-120, blood/audio/id3.blood:9-22). 
+- Port: ID3 only for MP3, always splits, encodings are guessed but never Greek, Hebrew, Arabic, Turkish or KOI8-R ones, and no choice of one for when that is wrong, fixed tag names, no POPM owner, POPM written in addition to text rather than instead (blood/app/tagging.blood:103-120, blood/audio/id3.blood:9-22). 
 - Build: The owner field and keeping the existing owner; the fallback-encoding choice; tag-name choices; APE schemes. Timed ID3 titles in streams.
 - Depends on: Nothing.
 

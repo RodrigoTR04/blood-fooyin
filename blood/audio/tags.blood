@@ -34,6 +34,10 @@ pub shareable extern service TagLib {
     fn release(block: u64) = "free";
     fn copy_in(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
     fn copy_out(@ptr mut to: [u8], from: u64, count: u64) -> u64 = "memcpy";
+    // Turning text from one encoding into another.
+    fn start_text(to: std.ffi.CStr, from: std.ffi.CStr) -> u64 = "iconv_open";
+    fn turn_text(how: u64, mut from: u64, mut from_left: u64, mut to: u64, mut to_left: u64) -> u64 = "iconv";
+    fn end_turning(how: u64) -> i32 = "iconv_close";
     // Text and attributes in WMA files. Each is made in memory that's allocated here, and ended before that's released.
     fn wma_tag(object: u64) -> u64 = "_ZNK6TagLib3ASF4File3tagEv";
     fn make_text(at: u64, text: std.ffi.CStr, kind: i32) = "_ZN6TagLib6StringC1EPKcNS0_4TypeE";
@@ -174,6 +178,7 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
     if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
     t.set_number(first(file, c"TRACKNUMBER"))
     t.set_disc(first(file, c"DISCNUMBER"))
+    if ends_with_any(path, [".mp1", ".mp2", ".mp3", ".aif", ".aiff", ".wav", ".dsf"]) { put_right_latin(mut t) }
     if is_older_id3(file) {
         t.artists = split_older("ARTIST", t.artists)
         t.genres = split_older("GENRE", t.genres)

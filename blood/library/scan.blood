@@ -1166,33 +1166,8 @@ priv fn tracks_at(x: Index, paths: Vec<str>, library: Map<str, fycore.Track>) ->
     out
 }
 
-/// Text in UTF-16, after its mark that says which byte of each pair is first.
-priv fn decode_utf16(bytes: Vec<u8>, big: bool) -> str {
-    let out = ""
-    let high: u32 = 0
-    for i in 1..bytes.len() / 2 {
-        let a = bytes[i * 2].to_u32()
-        let b = bytes[i * 2 + 1].to_u32()
-        let unit = if big { a * 256 + b } else { b * 256 + a }
-        if unit >= 0xd800 && unit < 0xdc00 {
-            high = unit
-            continue
-        }
-        let c = if unit >= 0xdc00 && unit < 0xe000 { if high == 0 { 0xfffd } else { 0x10000 + (high - 0xd800) * 0x400 + unit - 0xdc00 } } else { unit }
-        high = 0
-        out.push_char(std.text.Char(c))
-    }
-    out
-}
-
-/// Text in UTF-8, or in UTF-16 if it starts with the mark for that. If it isn't valid UTF-8 it's taken as Windows-1252,
-/// which older playlists use.
-priv fn decode_text(bytes: Vec<u8>) -> str {
-    if bytes.len() > 1 && bytes[0] == 0xff && bytes[1] == 0xfe { return decode_utf16(bytes, false) }
-    if bytes.len() > 1 && bytes[0] == 0xfe && bytes[1] == 0xff { return decode_utf16(bytes, true) }
-    let text = (try std.text.from_utf8_slice(bytes)).ok() ?? std.text.from_windows_1252(bytes)
-    if text.starts_with("\u{feff}") { text[3..].clone() } else { text }
-}
+/// The text in a file.
+priv fn decode_text(bytes: Vec<u8>) -> str needs { fyaudio.TagLib, std.Unsafe } { fyaudio.decode_text(bytes) }
 
 /// Reads the playlist file at `path`. Files that are gone and addresses, which can't be played yet, are left out.
 priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { std.sys.IoError } {
