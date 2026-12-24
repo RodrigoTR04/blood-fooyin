@@ -36,7 +36,13 @@ priv fn aligned(flags: i64) -> (ui.Align, ui.Justify) {
     (if flags & 1 != 0 { .Start } else if flags & 2 != 0 { .End } else { .Center }, if flags & 32 != 0 { .Start } else if flags & 64 != 0 { .End } else { .Center })
 }
 
-priv fn draw_art_part(p: Player, mut v: ui.View<Msg>, at: u64, width: f32, height: f32) {
+priv fn draw_art_part(p: Player, mut v: ui.View<Msg>, at: u64, wide: f32, height: f32) {
+    // The same margins as in the C++ version.
+    let width = std.num.max(wide - 4.0, 8.0)
+    v.row("inset", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: height }, pad: ui.Insets.xy(2.0, 0.0) }) { mut v => draw_art_inside(p, mut v, at, width, height) }
+}
+
+priv fn draw_art_inside(p: Player, mut v: ui.View<Msg>, at: u64, width: f32, height: f32) {
     if p.is_main_art(at) {
         draw_picture(p, mut v, width, height)
         return
@@ -50,12 +56,11 @@ priv fn draw_art_part(p: Player, mut v: ui.View<Msg>, at: u64, width: f32, heigh
 priv fn draw_art(p: Player, mut v: ui.View<Msg>, r: Reading, art: Option<Artwork>, width: f32, height: f32) {
     let theme = p.look.colours.clone()
     let place = aligned(r.number(p, "ArtworkPanel/CoverAlignment"))
-    let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0 })
     let clear = v.style(ui.Style { clip_children: true })
     let fades = if r.on(p, "ArtworkPanel/FadeCoverChanges") { r.number(p, "ArtworkPanel/FadeDurationMs") } else { 0 }
-    v.col("picture", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: if art is .None { .Center } else { place.0 }, justify: if art is .None { .Center } else { place.1 }, style: if art is .None { empty } else { clear } }) { mut v =>
+    v.col("picture", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: if art is .None { .Center } else { place.0 }, justify: if art is .None { .Center } else { place.1 }, style: clear }) { mut v =>
         let .Some(a) = art else {
-            v.text("none", if p.loading_art { p.look.say("Loading artwork…") } else { p.look.say("No artwork") }, v.style(ui.Style { color: .Some(theme.muted) }))
+            if !p.loading_art { sign(p, mut v, "none", "nocover", std.num.min(width, height), false) }
             return
         }
         let size = scaled_size(a.width, a.height, width, height, r.number(p, "ArtworkPanel/ArtworkScaling"))

@@ -1,0 +1,397 @@
+/// Arranging the window with the pointer: a menu for each part, dragging parts to where they should be, and a list of all
+/// parts to drag from.
+namespace fooyin
+
+/// A change to the part at a place in the layout.
+pub enum PartEdit {
+    Replace { at: u64, widget: str }
+    /// Puts it in a split or in tabs, with an empty place beside it.
+    Split { at: u64, how: SplitBy }
+    Insert { at: u64, widget: str, later: bool }
+    Lock(u64)
+    /// Has what's next to each other be below each other, and back.
+    Turn(u64)
+    Move { at: u64, later: bool, far: bool }
+    Copy(u64)
+    /// What was copied, in its place or next to it.
+    Paste { at: u64, how: Picking }
+    /// Puts what it's in where that is, without the split.
+    Unsplit(u64)
+    Remove(u64)
+}
+
+@derive(Copy, Eq)
+pub enum SplitBy { Rows, Columns, Tabs }
+
+/// A part that's being dragged: one of the layout, or a new one from the list.
+pub struct Carried {
+    pub at: Option<u64> = .None
+    pub widget: str = ""
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+}
+
+/// Where in the layout it would go.
+@derive(Copy, Eq)
+pub struct DropPlace { pub at: u64, pub how: Picking }
+
+/// The groups that parts are offered in, as in the C++ version. Those without one are offered directly.
+priv const PART_GROUPS: [(str, str); 32] = [
+    ("PlayerControls", "Controls"), ("PlaylistControls", "Controls"), ("RatingControl", "Controls"), ("LoveControl", "Controls"), ("VolumeControls", "Controls"), ("SeekBar", "Controls"), ("OutputSelector", "Controls"), ("ReplayGainMode", "Controls"), ("DspSelector", "Controls")
+    ("CommandButton", "Controls"), ("MainMenuButton", "Controls"), ("ScrobbleToggle", "Controls"), ("LibraryFilter", "Filters"), ("SavedFilterTabs", "Filters"), ("SavedFilterSelector", "Filters"), ("RadioBrowser", "Internet"), ("RadioGuide", "Internet"), ("RadioSearch", "Internet")
+    ("Playlist", "Playlist"), ("PlaylistTabs", "Playlist"), ("PlaylistOrganiser", "Playlist"), ("PlaylistSwitcher", "Playlist"), ("SplitterVertical", "Splitters"), ("SplitterHorizontal", "Splitters"), ("TabStack", "Splitters")
+    ("Oscilloscope", "Visualisations"), ("PeakMeter", "Visualisations"), ("Spectrogram", "Visualisations"), ("Spectrum", "Visualisations"), ("VUMeter", "Visualisations"), ("ProjectM", "Visualisations"), ("WaveBar", "Visualisations")
+]
+/// Those that aren't in `PARTS`, since they hold others or are drawn as another.
+priv const MORE_PARTS: [str; 6] = ["SplitterVertical", "SplitterHorizontal", "TabStack", "SavedFilterTabs", "WaveBar", "DspSelector"]
+
+priv fn group_of_part(widget: str) -> str {
+    for x in PART_GROUPS { if x.0 == widget { return x.1.clone() } }
+    if widget == "WholeSpectrogram" { "Visualisations" } else { "" }
+}
+
+/// Everything that can be put in a layout, by name.
+fn all_parts() -> Vec<str> {
+    let out = offered()
+    for x in MORE_PARTS { out.push(x.clone()) }
+    out.sort_by { a, b => part_name(a).cmp(part_name(b)) }
+    out
+}
+
+/// The parts to choose from, as a menu with one for each group.
+priv fn part_choices(p: Player, l: fycore.layout.Layout, does: |str| -> PartEdit) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    let groups: Vec<str> = []
+    let all = all_parts()
+    for w in all {
+        let group = group_of_part(w)
+        if group.is_empty() {
+            out.push(worded(p, part_name(w), .Free(.Part(does(w)))).off_if(is_single(w) && holds_part(l, w)))
+            continue
+        }
+        if groups.contains(group) { continue }
+        groups.push(group.clone())
+        let some: Vec<MenuItem> = []
+        for x in all { if group_of_part(x) == group { some.push(worded(p, part_name(x), .Free(.Part(does(x)))).off_if(is_single(x) && holds_part(l, x))) } }
+        out.push(worded_group(p, group, some))
+    }
+    out.sort_by { a, b => a.label.cmp(b.label) }
+    out
+}
+
+/// Those that only make sense once.
+priv fn is_single(widget: str) -> bool { is_among(["Playlist", "PlaylistTabs", "StatusBar", "SearchBar", "RadioGuide", "RadioSearch", "LibraryTree", "PlaybackQueue"], widget) }
+priv fn holds_part(l: fycore.layout.Layout, widget: str) -> bool {
+    for n in l.nodes { if n.widget == widget { return true } }
+    false
+}
+
+/// The menu for a part while arranging, with what it's in below that.
+fn part_items(p: Player, at: u64) -> Vec<MenuItem> {
+    let .Some(l) = p.free.layout else { return [] }
+    let out: Vec<MenuItem> = []
+    let now = at
+    // The part and what it's in, but no further out, as in the C++ version.
+    for _ in 0..2 {
+        let n = l.nodes[now]
+        let empty = n.widget == fycore.layout.NOTHING
+        let name = p.look.say(part_name(n.widget))
+        out.push(MenuItem { label: if now == at { name } else { p.look.fill("Parent: %1", [name]) }, head: true })
+        let up = l.parent(now)
+        let node = now
+        if n.is_split() { out.push(worded(p, "Switch orientation", .Free(.Part(.Turn(node))))) }
+        if !n.holds() && !empty && has_options(window_part(n.widget)) { out.push(worded(p, "Configure…", .Option(.Open { group: window_part(n.widget), at: .Some(node) }))) }
+        if up is .Some(x) { if l.nodes[x.0].is_split() {
+            let across = l.nodes[x.0].widget == fycore.layout.COLUMNS
+            out.push(worded(p, if across { "Lock width" } else { "Lock height" }, .Free(.Part(.Lock(node)))).boxed(n.locked))
+        } }
+        out.push(line())
+        if !empty {
+            out.push(worded_group(p, "Replace", part_choices(p, l) { w => PartEdit.Replace { at: node, widget: w.clone() } }))
+            out.push(worded_group(p, "Split", [worded(p, "Splitter (Left/Right)", .Free(.Part(.Split { at: node, how: .Columns }))), worded(p, "Splitter (Top/Bottom)", .Free(.Part(.Split { at: node, how: .Rows }))), worded(p, "Tab Stack", .Free(.Part(.Split { at: node, how: .Tabs })))]))
+            if n.is_split() && n.children.len() == 1 { out.push(worded(p, "Remove split", .Free(.Part(.Unsplit(node))))) }
+            out.push(line())
+            out.push(worded(p, "Copy", .Free(.Part(.Copy(node)))))
+        } else { out.push(worded_group(p, "Insert", part_choices(p, l) { w => PartEdit.Replace { at: node, widget: w.clone() } })) }
+        if !(p.free.copied is .None) {
+            out.push(worded_group(p, "Paste", [worded(p, "Replace", .Free(.Part(.Paste { at: node, how: .Another }))), worded(p, "Before", .Free(.Part(.Paste { at: node, how: .Left }))), worded(p, "After", .Free(.Part(.Paste { at: node, how: .Right })))]))
+        }
+        out.push(line())
+        if up is .Some(x) {
+            let across = l.nodes[x.0].widget != fycore.layout.ROWS
+            let count = l.nodes[x.0].children.len()
+            if node == at {
+                out.push(worded_group(p, "Insert before", part_choices(p, l) { w => PartEdit.Insert { at: node, widget: w.clone(), later: false } }))
+                out.push(worded_group(p, "Insert after", part_choices(p, l) { w => PartEdit.Insert { at: node, widget: w.clone(), later: true } }))
+            }
+            if count > 1 {
+                let first = x.1 == 0
+                let last = x.1 + 1 == count
+                out.push(worded_group(p, "Move", [
+                    worded(p, if across { "Left" } else { "Up" }, .Free(.Part(.Move { at: node, later: false, far: false }))).off_if(first), worded(p, if across { "Right" } else { "Down" }, .Free(.Part(.Move { at: node, later: true, far: false }))).off_if(last)
+                    worded(p, if across { "Far Left" } else { "Top" }, .Free(.Part(.Move { at: node, later: false, far: true }))).off_if(first), worded(p, if across { "Far Right" } else { "Bottom" }, .Free(.Part(.Move { at: node, later: true, far: true }))).off_if(last)
+                ]))
+            }
+            out.push(line())
+            out.push(worded(p, "Remove", .Free(.Part(.Remove(node)))))
+        }
+        if up is .Some(x) { now = x.0 } else { break }
+    }
+    out
+}
+
+/// Which way the parts beside one go.
+priv fn across_at(l: fycore.layout.Layout, at: u64) -> bool { if l.parent(at) is .Some(x) { l.nodes[x.0].widget != fycore.layout.ROWS } else { true } }
+
+fn Player.edit_part(mut p: Player, edit: PartEdit) needs { std.sys.Clock } {
+    let .Some(now) = p.free.layout else { return }
+    let l = now.clone()
+    let at = match edit { .Replace { at, .. } | .Split { at, .. } | .Insert { at, .. } | .Move { at, .. } | .Paste { at, .. } => at, .Lock(at) | .Turn(at) | .Copy(at) | .Unsplit(at) | .Remove(at) => at }
+    if at >= l.nodes.len() { return }
+    if edit is .Copy(_) {
+        p.free.copied = .Some(l.taken_out(at))
+        return
+    }
+    let new = at
+    match edit {
+        .Replace { widget, .. } => {
+            let was = l.nodes[at].clone()
+            l.replace(at, widget)
+            if at < l.nodes.len() {
+                l.nodes[at].size = was.size
+                l.nodes[at].locked = was.locked
+                l.nodes[at].title = was.title.clone()
+                start_part(mut l, at)
+            }
+        }
+        .Split { how, .. } => {
+            if how == .Tabs { new = l.add_tab(at, fycore.layout.NOTHING, part_name(fycore.layout.NOTHING), part_name(l.nodes[at].widget)) } else { new = l.divide(at, how == .Columns) }
+        }
+        .Insert { widget, later, .. } => {
+            let tabs = if l.parent(at) is .Some(x) { l.nodes[x.0].widget == fycore.layout.TABS } else { false }
+            new = if tabs { l.add_tab(at, widget, part_name(widget), "") } else { l.insert(at, widget, across_at(l, at), !later) }
+            start_part(mut l, new)
+        }
+        .Lock(_) => {
+            let on = l.nodes[at].locked
+            if !l.lock(at, !on, p.free.places) {
+                p.message = p.look.say("Something next to it has to change its size with the window")
+                return
+            }
+        }
+        .Turn(_) => { l.nodes[at].widget = if l.nodes[at].widget == fycore.layout.COLUMNS { fycore.layout.ROWS } else { fycore.layout.COLUMNS } }
+        .Move { later, far, .. } => {
+            new = l.shift(at, later)
+            while far {
+                let last = l.shift(new, later)
+                if last == new { break }
+                new = last
+            }
+        }
+        .Paste { how, .. } => {
+            let .Some(c) = p.free.copied else { return }
+            if how != .Another { new = l.insert(at, fycore.layout.NOTHING, across_at(l, at), how == .Left) }
+            new = l.graft(new, c)
+        }
+        .Unsplit(_) => { new = l.undivide(at) }
+        .Remove(_) => { new = l.remove(at) }
+        .Copy(_) => {}
+    }
+    before_change(mut p)
+    p.free.layout = .Some(move l)
+    p.free.chosen = new
+    follow_layout(mut p)
+}
+
+/// What a new part starts with.
+priv fn start_part(mut l: fycore.layout.Layout, at: u64) {
+    let widget = l.nodes[at].widget.clone()
+    if widget == "ScriptDisplay" && l.nodes[at].text_of("Script").is_empty() { l.nodes[at].set_text("Script", FIRST_SCRIPT) }
+    if widget == fycore.layout.LISTS && l.nodes[at].children.is_empty() {
+        l.nodes[at].children = [l.nodes.len()]
+        l.nodes.push(fycore.layout.Node { widget: "Playlist" })
+    }
+    if (widget == fycore.layout.COLUMNS || widget == fycore.layout.ROWS || widget == fycore.layout.TABS) && l.nodes[at].children.is_empty() {
+        l.nodes[at].children = [l.nodes.len()]
+        l.nodes.push(fycore.layout.Node {})
+    }
+}
+
+/// Where something would go that's let go at a place in the window: on the part there, or on one of its sides.
+fn Player.drop_place(p: Player, x: f32, y: f32) -> Option<DropPlace> {
+    let .Some(l) = p.free.layout else { return .None }
+    let inner = p.free.window.0 - p.free_margin() * 2.0
+    let (px, py) = (x - p.free_margin(), y - p.free_above() - p.free_top(inner))
+    let out: Option<DropPlace> = .None
+    for at in l.all() {
+        if at >= p.free.places.len() { continue }
+        let r = p.free.places[at]
+        if !r.shown || l.nodes[at].holds() { continue }
+        let (w, h) = (std.num.max(r.w.to_f32(), 1.0), std.num.max(r.h.to_f32(), 1.0))
+        let (u, v) = ((px - r.x.to_f32()) / w, (py - r.y.to_f32()) / h)
+        if u < 0.0 || v < 0.0 || u > 1.0 || v > 1.0 { continue }
+        let near = std.num.min(std.num.min(u, 1.0 - u), std.num.min(v, 1.0 - v))
+        let how: Picking = if near > 0.28 || l.nodes[at].widget == fycore.layout.NOTHING { .Another } else if near == u { .Left } else if near == 1.0 - u { .Right } else if near == v { .Above } else { .Below }
+        out = .Some(DropPlace { at, how })
+    }
+    out
+}
+
+/// Lets go of what's dragged.
+fn Player.drop_part(mut p: Player) needs { std.sys.Clock } {
+    let .Some(c) = move std.mem.take(mut p.free.carried) else { return }
+    let .Some(to) = p.drop_place(c.x, c.y) else { return }
+    let .Some(now) = p.free.layout else { return }
+    let l = now.clone()
+    if c.at is .Some(from) {
+        if from == to.at || from >= l.nodes.len() || l.is_in(to.at, from) { return }
+        if to.how == .Another && l.nodes[to.at].widget != fycore.layout.NOTHING {
+            before_change(mut p)
+            p.free.chosen = l.swap(from, to.at)
+            p.free.layout = .Some(move l)
+            follow_layout(mut p)
+            return
+        }
+        // Everything has another place once something is put in, so the old one gets a mark.
+        let piece = l.taken_out(from)
+        l.nodes[from].set_text(MOVED, "1")
+        let new = if to.how == .Another { to.at } else { l.insert(to.at, fycore.layout.NOTHING, to.how == .Left || to.how == .Right, to.how == .Left || to.how == .Above) }
+        let _ = l.graft(new, piece)
+        for at in 0..l.nodes.len() { if l.nodes[at].text_of(MOVED) == "1" {
+            let _ = l.remove(at)
+            break
+        } }
+    } else if to.how == .Another {
+        p.edit_part(.Replace { at: to.at, widget: c.widget })
+        return
+    } else {
+        let new = l.insert(to.at, c.widget, to.how == .Left || to.how == .Right, to.how == .Left || to.how == .Above)
+        start_part(mut l, new)
+        p.free.chosen = new
+    }
+    before_change(mut p)
+    p.free.layout = .Some(move l)
+    p.free.chosen = std.num.min(p.free.chosen, (if p.free.layout is .Some(x) { x.nodes.len() } else { 1 }) - 1)
+    follow_layout(mut p)
+}
+priv const MOVED: str = "BeingMoved"
+
+/// While arranging, each part can only be selected, dragged, or asked for its menu.
+priv fn draw_cover(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, picked: bool) {
+    let c = p.look.colours.clone()
+    let empty = l.nodes[at].widget == fycore.layout.NOTHING
+    let style = v.style(ui.Style { bg: .Some(if picked { c.accent.with_alpha(0.3) } else if empty { p.look.panel } else { ui.Color.clear() }), hover_bg: .Some(c.accent.with_alpha(if picked { 0.36 } else { 0.18 })), border_w: 1.0, border: .Some(if picked { c.accent } else if empty { p.look.line } else { ui.Color.clear() }) })
+    v.col("cover", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style }) { mut v =>
+        if empty { v.text_box("hint", p.look.say("Right-click to add a new widget"), .Fill, .Hug, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })) }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Free(.Ask { at, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            _ => .Pass
+        }
+    }
+    v.on_drag { e =>
+        if e.kind is .Cancel { return .Some(Msg.Free(.Carry { at: .Some(at), widget: "", x: -1.0, y: -1.0, lets_go: true })) }
+        if e.kind is .Start { return .Some(Msg.Free(.Choose(at))) }
+        let far = std.f32.abs(e.x - e.start_x) + std.f32.abs(e.y - e.start_y) > 8.0
+        if !far && !(e.kind is .End) { return .None }
+        .Some(Msg.Free(.Carry { at: .Some(at), widget: "", x: if far { e.x } else { -1.0 }, y: if far { e.y } else { -1.0 }, lets_go: if e.kind is .End { true } else { false } }))
+    }
+}
+
+/// What's dragged, and where it would go.
+fn draw_carried(p: Player, mut v: ui.View<Msg>) {
+    let .Some(c) = p.free.carried else { return }
+    let .Some(l) = p.free.layout else { return }
+    let accent = p.look.colours.accent
+    let inner = p.free.window.0 - p.free_margin() * 2.0
+    if p.drop_place(c.x, c.y) is .Some(to) {
+        let r = p.free.places[to.at]
+        let (x, y, w, h) = (r.x.to_f32() + p.free_margin(), r.y.to_f32() + p.free_above() + p.free_top(inner), r.w.to_f32(), r.h.to_f32())
+        let (x2, y2, w2, h2) = match to.how { .Left => (x, y, w / 2.0, h), .Right => (x + w / 2.0, y, w / 2.0, h), .Above => (x, y, w, h / 2.0), .Below => (x, y + h / 2.0, w, h / 2.0), _ => (x, y, w, h) }
+        v.col("goes-to", over_all(mut v)) { mut v =>
+        gap_of(mut v, "above", 1.0, y2)
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            gap_of(mut v, "before", x2, 1.0)
+            v.rect("area", ui.Box { w: .Fixed { pt: w2 }, h: .Fixed { pt: h2 }, style: v.style(ui.Style { bg: .Some(accent.with_alpha(0.25)), border: .Some(accent), border_w: 2.0, radius: 4.0 }) }) 
+        }
+    }
+    }
+    let name = part_name(if c.at is .Some(at) { l.nodes[at].widget.clone() } else { c.widget.clone() })
+    let style = v.style(ui.Style { bg: .Some(p.look.panel), border: .Some(accent), border_w: 1.0, radius: 5.0, pad: ui.Insets.xy(10.0, 5.0) })
+    v.col("carried", over_all(mut v)) { mut v =>
+        gap_of(mut v, "above", 1.0, c.y + 12.0)
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            gap_of(mut v, "before", c.x + 12.0, 1.0)
+            v.row("card", ui.Box { w: .Hug, h: .Hug, style }) { mut v => v.text("name", p.look.say(name), v.style(ui.Style { color: .Some(p.look.colours.text) })) } 
+        }
+    }
+}
+
+/// Has what's in it start `far` down, over the rest of the window and without taking its presses.
+priv fn over_all(mut v: ui.View<Msg>) -> ui.Box { ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) } }
+priv fn gap_of(mut v: ui.View<Msg>, key: str, x: f32, y: f32) { v.spacer(key, .Fixed { pt: std.num.max(x, 0.0) }, .Fixed { pt: std.num.max(y, 0.0) }) }
+
+priv const PALETTE_WIDTH: f32 = 230.0
+
+/// The list of parts at the window's right side, to drag from. Its handle is always there while arranging.
+fn draw_palette(p: Player, mut v: ui.View<Msg>) {
+    if !p.free.editing { return }
+    let l = p.look
+    let c = l.colours.clone()
+    let width = v.width()
+    let height = v.height()
+    let open = p.free.palette
+    let handle = v.style(ui.Style { bg: .Some(l.panel), border: .Some(l.line), border_w: 1.0, radius: 4.0, hover_border: .Some(c.accent) })
+    v.col("palette-handle", over_all(mut v)) { mut v =>
+        gap_of(mut v, "above", 1.0, p.bar_space() + 40.0)
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            gap_of(mut v, "before", width - (if open { PALETTE_WIDTH } else { 0.0 }) - 32.0, 1.0)
+           
+        v.stack("handle", ui.Box { w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 28.0 }, style: handle }) { mut v =>
+            v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", "grip-vertical", SMALL_SIGN, false) }
+            v.button_box("press", l.say("Widgets"), .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() }), .Free(.Palette))
+        }
+    
+        }
+    }
+    if !open { return }
+    let panel = v.style(ui.Style { bg: .Some(l.window), border: .Some(l.line), border_w: 1.0, pad: ui.Insets.all(8.0), shadow_blur: 16.0, shadow_alpha: 0.4, blocks_input: true, overlay: true })
+    let strong = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let row = v.style(ui.Style { radius: 5.0, hover_bg: .Some(c.accent.with_alpha(0.25)), pad: ui.Insets.xy(8.0, 0.0) })
+    let field = field_spec(mut v, l)
+    let top = p.bar_space()
+    v.col("palette", over_all(mut v)) { mut v =>
+        gap_of(mut v, "above", 1.0, top)
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            gap_of(mut v, "before", width - PALETTE_WIDTH, 1.0)
+           
+        v.col("panel", ui.Box { w: .Fixed { pt: PALETTE_WIDTH }, h: .Fixed { pt: height - top }, gap: 6.0, style: panel }) { mut v =>
+            v.field("find", l.say("Filter…"), p.free.palette_find, field) { move text => Msg.Free(.PaletteFind(text)) }
+            v.scroll("list", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                let wanted = fycore.text.lower(fycore.text.trimmed(p.free.palette_find))
+                let last = ""
+                let all = all_parts()
+                all.sort_by { a, b => "${group_of_part(a)} ${part_name(a)}".cmp("${group_of_part(b)} ${part_name(b)}") }
+                for w in all {
+                    let name = l.say(part_name(w))
+                    if !wanted.is_empty() && !fycore.text.lower("$name ${group_of_part(w)}").contains(wanted) { continue }
+                    let group = group_of_part(w)
+                    if group != last {
+                        v.text_box("group-$group", l.say(group), .Fill, .Fixed { pt: 26.0 }, strong)
+                        last = group.clone()
+                    }
+                    v.row("part-$w", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: row }) { mut v => v.text_box("name", name, .Fill, .Fixed { pt: 20.0 }, plain) }
+                    let one = w.clone()
+                    v.on_drag { e =>
+                        if e.kind is .Start { return .None }
+                        .Some(Msg.Free(.Carry { at: .None, widget: one.clone(), x: if e.kind is .Cancel { -1.0 } else { e.x }, y: if e.kind is .Cancel { -1.0 } else { e.y }, lets_go: if e.kind is .End || e.kind is .Cancel { true } else { false } }))
+                    }
+                }
+            }
+        }
+    
+        }
+    }
+}

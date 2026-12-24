@@ -1,7 +1,7 @@
 /// The player's state, and what each thing the user or another thread does changes in it.
 namespace fooyin
 
-pub const ROW_HEIGHT: f32 = 26.0
+pub const ROW_HEIGHT: f32 = 24.0
 /// The library is the first playlist. It always exists and orders itself.
 pub const LIBRARY: u64 = 0
 
@@ -163,6 +163,16 @@ pub enum Msg {
     Cell(CellMsg)
     /// A link in something that a script wrote.
     Link(str)
+    /// Something in the settings.
+    Prefs(PrefsMsg)
+    /// Closes the page that's over the window.
+    CloseDialog
+    /// The status bar was pressed twice, or with the middle button.
+    PressStatus { twice: bool }
+    /// A folder, in the desktop's own program for that.
+    OpenFolder(str)
+    /// One of the pages of the documentation.
+    OpenHelp(str)
     /// Making a theme.
     Paint(PaintMsg)
     /// How controls look, and choosing a colour.
@@ -456,6 +466,7 @@ pub struct Player {
     pub look: Look
     pub radio: RadioPage = RadioPage {}
     pub settings_open: bool = false
+    pub prefs: PrefsPage = PrefsPage {}
     pub playback_open: bool = false
     pub equaliser: EqualiserSettings = EqualiserSettings {}
     pub equaliser_open: bool = false
@@ -500,7 +511,9 @@ pub struct Player {
     pub drag: Drag = Drag {}
     /// Where each list was when another one was opened.
     pub spots: Map<str, Spot> = Map.new()
-    pub menu_bar: bool = false
+    pub menu_bar: bool = true
+    /// The C++ version's icons, as the window has them.
+    pub signs: Signs = Signs {}
     pub ask: Option<Ask> = .None
     /// What waits for the question about changed tags, and the fields that were copied in the editor.
     pub after_edits: AfterEdits = .Close
@@ -594,6 +607,11 @@ pub struct Player {
     pub looked: u64 = 0
     pub to_look: u64 = 0
     pub message: str = ""
+    /// Whether it's new enough to be shown, and since when it's been there.
+    pub message_fresh: bool = false
+    pub message_since: i64 = 0
+    /// What's chosen in the library's tree or filters, while that's what was used last.
+    pub picked: Vec<fycore.Track> = []
     /// Whether playlists or the queue have changed since they were last saved.
     priv unsaved: bool = false
     priv random: fycore.playlist.Random
@@ -746,6 +764,8 @@ priv fn refresh(mut p: Player) {
     let browsing = (p.tab == Tab.List { id: LIBRARY }) && p.browse.open && !(p.browse.chosen is .None)
     let shown: Vec<u64> = [row for row in 0..row_count(p) if (!browsing || p.browse.has(p.row_track(row))) && (!part || p.kept.query.matches(p.row_track(row), cx)) && (all || p.query.matches(p.row_track(row), cx))]
     if (p.tab == Tab.List { id: LIBRARY }) { shown = p.narrow(shown) }
+    // The filters keep up with the library even where it isn't a list.
+    if p.free.apart && p.filters.open && (p.tab != Tab.List { id: LIBRARY }) { let _ = p.library_rows() }
     if part && p.kept.query.arranges() { shown = [shown[i] for i in p.kept.query.arrange([p.row_track(row) for row in shown], cx)] }
     if !all && p.query.arranges() {
         shown = [shown[i] for i in p.query.arrange([p.row_track(row) for row in shown], cx)]
@@ -771,6 +791,7 @@ priv fn refresh(mut p: Player) {
 priv fn open_tab(mut p: Player, tab: Tab) {
     p.leave_spot()
     p.tab = tab
+    p.unpick()
     if tab is .List { id } { if id != LIBRARY { p.last_own = id } }
     p.selected = Set.new()
     p.cursor = .None
@@ -821,6 +842,7 @@ priv fn track_at(p: Player, place: Place) -> Option<fycore.Track> {
 }
 
 priv fn selected_tracks(p: Player) -> Vec<fycore.Track> {
+    if !p.picked.is_empty() { return p.picked.clone() }
     [p.row_track(row) for row in p.shown if p.selected.contains(p.row_id(row))]
 }
 
@@ -1185,6 +1207,7 @@ priv fn follow_play(mut p: Player, h: Heard, mut jobs: Vec<fylibrary.Job>) needs
 pub fn Player.is_removing(p: Player) -> bool { !p.removing.is_empty() && p.removing == [t.key() for t in p.rated_tracks()] }
 
 pub fn Player.first_selected(p: Player) -> Option<fycore.Track> {
+    if !p.picked.is_empty() { return .Some(p.picked[0].clone()) }
     if p.selected.len() == 0 { return .None }
     for row in p.shown { if p.selected.contains(p.row_id(row)) { return .Some(p.row_track(row)) } }
     .None
@@ -1629,6 +1652,7 @@ priv fn cursor_at(p: Player) -> Option<u64> {
 }
 
 priv fn select(mut p: Player, at: u64, toggle: bool, extend: bool) {
+    p.unpick()
     p.removing = []
     if at >= p.shown.len() { return }
     let id = p.row_id(p.shown[at])
@@ -1714,7 +1738,44 @@ priv fn Player.last_place(p: Player) -> Option<Place> {
 }
 
 /// Plays the first selected row, if there is one.
+/// The tracks of the library that its tree and filters leave.
+fn Player.library_rows(mut p: Player) -> Vec<u64> {
+    let cx = p.context()
+    let browsing = p.browse.open && !(p.browse.chosen is .None)
+    let all = p.kept.on.is_empty()
+    let rows: Vec<u64> = [i for i in 0..p.lists[0].entries.len() if (!browsing || p.browse.has(p.lists[0].entries[i].track)) && (all || p.kept.query.matches(p.lists[0].entries[i].track, cx))]
+    p.narrow(rows)
+}
+
+fn Player.unpick(mut p: Player) {
+    p.picked = []
+    p.browse.focused = false
+}
+
+/// Makes sure that there's a playlist to show, as the library isn't one.
+fn Player.keep_apart(mut p: Player) {
+    if !p.free.apart || !p.has_lists { return }
+    if p.lists.len() < 2 {
+        let _ = add_list(mut p, "Default", [])
+        p.unsaved = true
+    }
+    // A layout for the radio has no other list.
+    if p.has_part("RadioBrowser") && !p.has_part("Playlist") {
+        if !(p.tab is .Radio) && p.is_free() { open_tab(mut p, .Radio) }
+        p.free.was_radio = true
+        return
+    }
+    if (p.tab is .Radio) && p.free.was_radio { open_tab(mut p, .List { id: LIBRARY }) }
+    p.free.was_radio = false
+    if p.tab == (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: if p.list_at(p.last_own) is .None || p.last_own == LIBRARY { p.lists[1].id } else { p.last_own } }) }
+}
+
 priv fn play_selected(mut p: Player, mut out: Vec<fyaudio.Command>) -> bool {
+    if !p.picked.is_empty() {
+        let tracks = p.picked.clone()
+        p.place_tracks(tracks, 4, true, common_name(tracks), "", mut out)
+        return true
+    }
     for at in 0..p.shown.len() {
         if !p.selected.contains(p.row_id(p.shown[at])) { continue }
         if place_at(p, at) is .Some(place) {
@@ -1737,6 +1798,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.use_filters_state()
                 refresh(mut p)
             }
+            p.keep_apart()
+            if p.message_fresh && fycore.date.now_ms() - p.message_since > 5000 { p.message_fresh = false }
             p.tell_texts()
             p.tell_free()
             read_own_columns(mut p)
@@ -1863,7 +1926,20 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Texts(m) => p.update_texts(m)
         .Columns(m) => p.update_columns(m, mut jobs)
         .Scripts(m) => p.update_scripts(m)
-        .Free(m) => p.update_free(m, mut out)
+        .Free(m) => {
+            let about: Option<(u64, f32, f32)> = if m is .Ask { at, x, y } { .Some((at, x, y)) } else { .None }
+            p.update_free(m, mut out)
+            if about is .Some(a) { p.update_menu(.Open { about: .Part { at: a.0 }, x: a.1, y: a.2 }, mut out, mut jobs) }
+        }
+        .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
+        .CloseDialog => {
+            p.prefs.changed = Map.new()
+            close_pages(mut p)
+            p.editor = .None
+            p.lyrics.find.open = false
+            p.words.open = false
+            if p.free.apart && (p.tab is .Statistics || p.tab is .Lyrics) { open_tab(mut p, .List { id: LIBRARY }); p.keep_apart() }
+        }
         .Searches(m) => p.update_searches(m)
         .Messages(m) => p.update_messages(m)
         .Sharing(m) => p.update_sharing(m, mut jobs)
@@ -2055,6 +2131,14 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.order_by(m)
             prepare_next(mut p, mut out)
         }
+        .PressStatus { twice } => match p.num(if twice { "StatusWidget/DoubleClickBehaviour" } else { "StatusWidget/MiddleClickBehaviour" }) {
+            1 => p.update(.Arrange(.ShowPlaying), mut out, mut jobs)
+            2 => p.update(.Playing(.Details), mut out, mut jobs)
+            3 => p.update(.Playing(.Folder), mut out, mut jobs)
+            _ => {}
+        }
+        .OpenFolder(path) => p.quick.to_run.push(path.clone())
+        .OpenHelp(which) => p.quick.to_run.push(match which.clone() { "scripting" => "https://docs.fooyin.org/en/latest/scripting/basics.html", "searching" => "https://docs.fooyin.org/en/latest/library/searching-library.html", "faq" => "https://www.fooyin.org/faq", _ => "https://docs.fooyin.org/en/latest/quick-start/quick-start.html" })
         .MenuBar => { p.menu_bar = !p.menu_bar }
         .RepeatSection => p.next_section(mut out)
         .Section(m) => p.update_section(m, mut out)

@@ -152,7 +152,7 @@ priv fn made_of(name: str, all: Map<str, u32>, alpha: Map<str, u32>) -> Option<C
     let border = found(all, alpha, ["Midlight", "Mid"], bg) ?? blend(bg, text, 11)
     let muted = found(all, alpha, ["PlaceholderText", "-Text", "-WindowText"], bg) ?? blend(bg, text, 65)
     let on_accent = found(all, alpha, ["HighlightedText"], accent) ?? (if brightness(accent) > 150 { 0x111111 } else { 0xffffff })
-    .Some(Colours { name: name.clone(), bg, surface, border, text, muted, subtle: blend(bg, text, 50), accent, on_accent })
+    .Some(Colours { name: name.clone(), bg, surface, border, text, muted, subtle: blend(bg, text, 50), accent, on_accent, button: found(all, alpha, ["Button"], bg), other: found(all, alpha, ["AlternateBase"], bg), off: found(all, alpha, ["-Text", "-WindowText"], bg) })
 }
 
 priv fn font_json(family: str) -> str {
@@ -161,12 +161,12 @@ priv fn font_json(family: str) -> str {
 
 /// The colours here for each use in a Qt palette.
 priv fn palette_of(c: Colours) -> Vec<(str, u32)> {
-    let faint = blend(c.bg, c.text, 45)
+    let faint = off_ink(c)
     [
-        ("all.WindowText", c.text), ("disabled.WindowText", faint), ("all.Button", blend(c.surface, c.text, 3)), ("all.Light", blend(c.border, c.text, 10)), ("all.Midlight", c.border), ("all.Dark", blend(c.bg, 0, 20)), ("all.Mid", blend(c.bg, c.surface, 50))
+        ("all.WindowText", c.text), ("disabled.WindowText", faint), ("all.Button", button_ink(c)), ("all.Light", blend(c.border, c.text, 10)), ("all.Midlight", c.border), ("all.Dark", blend(c.bg, 0, 20)), ("all.Mid", blend(c.bg, c.surface, 50))
         ("all.Text", c.text), ("disabled.Text", faint), ("all.BrightText", 0xff0000), ("all.ButtonText", c.text), ("disabled.ButtonText", faint), ("all.Base", c.bg), ("all.Window", c.surface), ("all.Shadow", blend(c.bg, 0, 60))
         ("all.Highlight", c.accent), ("disabled.Highlight", blend(c.bg, c.text, 20)), ("all.HighlightedText", c.on_accent), ("disabled.HighlightedText", faint), ("all.Link", standing_out(c.accent, c.bg, 4.5)), ("all.LinkVisited", standing_out(blend(c.accent, c.muted, 40), c.bg, 4.5))
-        ("all.AlternateBase", blend(c.bg, c.text, 5)), ("all.ToolTipBase", c.surface), ("all.ToolTipText", c.text), ("all.PlaceholderText", c.muted)
+        ("all.AlternateBase", other_ink(c)), ("all.ToolTipBase", button_ink(c)), ("all.ToolTipText", c.text), ("all.PlaceholderText", c.muted)
     ]
 }
 
@@ -188,15 +188,15 @@ pub fn theme_file_text(c: Colours, font: str, lyrics_font: str, skin: Skin) -> s
 }
 
 /// The colours of a theme on one line, and back.
-pub fn Colours.line(c: Colours) -> str { std.text.join([c.name.replace("\t", " ").replace("\n", " "), std.text.join([std.text.fmt_hex_u64(x.to_u64(), 6) for x in [c.bg, c.surface, c.border, c.text, c.muted, c.subtle, c.accent, c.on_accent]], " ")], "\t") }
+pub fn Colours.line(c: Colours) -> str { std.text.join([c.name.replace("\t", " ").replace("\n", " "), std.text.join([std.text.fmt_hex_u64(x.to_u64(), 6) for x in [c.bg, c.surface, c.border, c.text, c.muted, c.subtle, c.accent, c.on_accent, button_ink(c), other_ink(c), off_ink(c)]], " ")], "\t") }
 
 pub fn read_colours_line(text: str) -> Option<Colours> {
     let parts = text.split("\t")
     if parts.len() != 2 || parts[0].is_empty() { return .None }
     let n: Vec<u32> = []
     for x in parts[1].split(" ") { n.push(read_colour(x)?) }
-    if n.len() != 8 { return .None }
-    .Some(Colours { name: parts[0].clone(), bg: n[0], surface: n[1], border: n[2], text: n[3], muted: n[4], subtle: n[5], accent: n[6], on_accent: n[7] })
+    if n.len() != 8 && n.len() != 11 { return .None }
+    .Some(Colours { name: parts[0].clone(), bg: n[0], surface: n[1], border: n[2], text: n[3], muted: n[4], subtle: n[5], accent: n[6], on_accent: n[7], button: if n.len() > 8 { .Some(n[8]) } else { .None }, other: if n.len() > 8 { .Some(n[9]) } else { .None }, off: if n.len() > 8 { .Some(n[10]) } else { .None } })
 }
 
 /// Uses a theme from a file, which stays in the list from then on. Gives what there is to say about it.

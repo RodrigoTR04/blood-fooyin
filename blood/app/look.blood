@@ -1,6 +1,7 @@
 /// How the window looks: its colours, how it's arranged, and the buttons and sliders that go with that.
 namespace fooyin
 
+/// The colours of a theme: `bg` is behind lists and fields, and `surface` behind everything else.
 struct Colours {
     name: str
     bg: u32
@@ -11,27 +12,38 @@ struct Colours {
     subtle: u32
     accent: u32
     on_accent: u32
+    /// Buttons, every other row of lists, and text that can't be used. They're mixed from the others if there are none.
+    button: Option<u32> = .None
+    other: Option<u32> = .None
+    off: Option<u32> = .None
 }
+priv fn button_ink(c: Colours) -> u32 { c.button ?? blend(c.surface, c.text, 4) }
+priv fn other_ink(c: Colours) -> u32 { c.other ?? blend(c.bg, c.text, 4) }
+priv fn off_ink(c: Colours) -> u32 { c.off ?? blend(c.surface, c.text, 45) }
 
-/// The port's own two, and then the C++ version's. Their `subtle` is about halfway from the background to the text, since
-/// Qt has no such colour.
+/// The desktop's own, the C++ version's, and two more. `subtle` is about halfway from the background to the text, since Qt
+/// has no such colour.
 priv fn colours() -> Vec<Colours> {
     [
-        Colours { name: "Blood", bg: 0x111113, surface: 0x18181b, border: 0x27272a, text: 0xf4f4f5, muted: 0xa1a1aa, subtle: 0x71717a, accent: 0xdc2626, on_accent: 0xffffff }
+        Colours { name: SYSTEM, bg: 0x141618, surface: 0x202326, border: 0x3a3d41, text: 0xfcfcfc, muted: 0xa1a9b1, subtle: 0x88898a, accent: 0x3daee9, on_accent: 0xfcfcfc, button: .Some(0x292c30), other: .Some(0x1d1f22) }
+        Colours { name: "Classic Dark", bg: 0x171a1f, surface: 0x20242a, border: 0x373d45, text: 0xe6e8eb, muted: 0x7b828c, subtle: 0x7f8185, accent: 0x276c9e, on_accent: 0xffffff, button: .Some(0x24272c), other: .Some(0x262b32), off: .Some(0x72777f) }
+        Colours { name: "Black", bg: 0x000000, surface: 0x000000, border: 0x202020, text: 0xffffff, muted: 0x707070, subtle: 0x808080, accent: 0x0050a4, on_accent: 0xffffff, button: .Some(0x000000), other: .Some(0x090909), off: .Some(0x707070) }
+        Colours { name: "Twilight", bg: 0x1b222c, surface: 0x242c37, border: 0x3f4a57, text: 0xe7edf4, muted: 0x87929e, subtle: 0x818890, accent: 0x3d7a9f, on_accent: 0xffffff, button: .Some(0x29313d), other: .Some(0x303946), off: .Some(0x7c8793) }
+        Colours { name: "Midnight Green", bg: 0x19231e, surface: 0x223029, border: 0x405149, text: 0xe5eee9, muted: 0x84938b, subtle: 0x7f8984, accent: 0x2f7f63, on_accent: 0xffffff, button: .Some(0x26332d), other: .Some(0x2c3a33), off: .Some(0x7d8c84) }
+        Colours { name: "Graphite Light", bg: 0xf8f9fb, surface: 0xe8ebef, border: 0xf1f3f5, text: 0x20242a, muted: 0x7b838d, subtle: 0x8c8f93, accent: 0x2f6f9f, on_accent: 0xffffff, button: .Some(0xe2e5e9), other: .Some(0xeef1f4), off: .Some(0x8b929a) }
+        Colours { name: "Solar Light", bg: 0xfffcf4, surface: 0xeee7d7, border: 0xf2ead8, text: 0x2c2a24, muted: 0x8b846f, subtle: 0x96938c, accent: 0xb5692f, on_accent: 0xffffff, button: .Some(0xe6dfcf), other: .Some(0xf5efdf), off: .Some(0x948d7d) }
+        Colours { name: "Nord", bg: 0x2e3440, surface: 0x3b4252, border: 0x4c566a, text: 0xd8dee9, muted: 0x8b96a9, subtle: 0x838995, accent: 0x5e81ac, on_accent: 0xeceff4, button: .Some(0x3b4252), other: .Some(0x434c5e), off: .Some(0x7f8999) }
+        Colours { name: "Dracula", bg: 0x282a36, surface: 0x343746, border: 0x44475a, text: 0xf8f8f2, muted: 0x9a9a9a, subtle: 0x909194, accent: 0xbd93f9, on_accent: 0x282a36, button: .Some(0x343746), other: .Some(0x3a3d4f), off: .Some(0x8b8b8b) }
+        Colours { name: "Gruvbox Dark", bg: 0x282828, surface: 0x32302f, border: 0x504945, text: 0xebdbb2, muted: 0x928374, subtle: 0x8a826d, accent: 0xb57614, on_accent: 0xfbf1c7, button: .Some(0x3c3836), other: .Some(0x3c3836), off: .Some(0x928374) }
+        Colours { name: "Solarized Dark", bg: 0x002b36, surface: 0x073642, border: 0x28515b, text: 0x93a1a1, muted: 0x657b83, subtle: 0x4a666c, accent: 0x268bd2, on_accent: 0xfdf6e3, button: .Some(0x073642), other: .Some(0x0c3f4c), off: .Some(0x586e75) }
+        Colours { name: "Catppuccin Mocha", bg: 0x1e1e2e, surface: 0x181825, border: 0x45475a, text: 0xcdd6f4, muted: 0x7f849c, subtle: 0x767a91, accent: 0x89b4fa, on_accent: 0x1e1e2e, button: .Some(0x313244), other: .Some(0x313244), off: .Some(0x7f849c) }
+        Colours { name: "Blood Dark", bg: 0x111113, surface: 0x18181b, border: 0x27272a, text: 0xf4f4f5, muted: 0xa1a1aa, subtle: 0x71717a, accent: 0xdc2626, on_accent: 0xffffff }
         Colours { name: "Blood Light", bg: 0xffffff, surface: 0xf4f4f5, border: 0xe4e4e7, text: 0x18181b, muted: 0x52525b, subtle: 0xa1a1aa, accent: 0xdc2626, on_accent: 0xffffff }
-        Colours { name: "Classic Dark", bg: 0x171a1f, surface: 0x20242a, border: 0x373d45, text: 0xe6e8eb, muted: 0x7b828c, subtle: 0x7a7d81, accent: 0x276c9e, on_accent: 0xffffff }
-        Colours { name: "Black", bg: 0x000000, surface: 0x000000, border: 0x202020, text: 0xffffff, muted: 0x707070, subtle: 0x7a7a7a, accent: 0x0050a4, on_accent: 0xffffff }
-        Colours { name: "Twilight", bg: 0x1b222c, surface: 0x242c37, border: 0x3f4a57, text: 0xe7edf4, muted: 0x87929e, subtle: 0x7d838c, accent: 0x3d7a9f, on_accent: 0xffffff }
-        Colours { name: "Midnight Green", bg: 0x19231e, surface: 0x223029, border: 0x405149, text: 0xe5eee9, muted: 0x84938b, subtle: 0x7b847f, accent: 0x2f7f63, on_accent: 0xffffff }
-        Colours { name: "Graphite Light", bg: 0xf8f9fb, surface: 0xe8ebef, border: 0xe2e4e6, text: 0x20242a, muted: 0x7b838d, subtle: 0x909397, accent: 0x2f6f9f, on_accent: 0xffffff }
-        Colours { name: "Solar Light", bg: 0xfffcf4, surface: 0xeee7d7, border: 0xeae7df, text: 0x2c2a24, muted: 0x8b846f, subtle: 0x9a9790, accent: 0xb5692f, on_accent: 0xffffff }
-        Colours { name: "Nord", bg: 0x2e3440, surface: 0x3b4252, border: 0x4c566a, text: 0xd8dee9, muted: 0x8b96a9, subtle: 0x808691, accent: 0x5e81ac, on_accent: 0xeceff4 }
-        Colours { name: "Dracula", bg: 0x282a36, surface: 0x343746, border: 0x44475a, text: 0xf8f8f2, muted: 0x9a9a9a, subtle: 0x8c8d90, accent: 0xbd93f9, on_accent: 0x282a36 }
-        Colours { name: "Gruvbox Dark", bg: 0x282828, surface: 0x32302f, border: 0x504945, text: 0xebdbb2, muted: 0x928374, subtle: 0x867e6a, accent: 0xb57614, on_accent: 0xfbf1c7 }
-        Colours { name: "Solarized Dark", bg: 0x002b36, surface: 0x073642, border: 0x28515b, text: 0x93a1a1, muted: 0x657b83, subtle: 0x476469, accent: 0x268bd2, on_accent: 0xfdf6e3 }
-        Colours { name: "Catppuccin Mocha", bg: 0x1e1e2e, surface: 0x181825, border: 0x45475a, text: 0xcdd6f4, muted: 0x7f849c, subtle: 0x72768d, accent: 0x89b4fa, on_accent: 0x1e1e2e }
     ]
 }
+
+/// What the one with the desktop's colours is called, as in the C++ version.
+pub const SYSTEM: str = "System defaults"
 
 /// What the theme with the user's own colours is called.
 priv const OWN: str = "My own"
@@ -42,8 +54,18 @@ pub struct Look {
     /// What's written on the accent colour.
     pub on_accent: ui.Color
     pub light: bool
-    /// Behind rows that are selected.
+    /// Behind rows that are selected, and the same where the keyboard isn't, with its edge.
     pub chosen: ui.Color
+    pub chosen_dim: ui.Color
+    pub chosen_edge: ui.Color
+    /// Behind everything, every other row, the panels of menus, and what can't be used now.
+    pub window: ui.Color
+    pub other: ui.Color
+    pub panel: ui.Color
+    pub off: ui.Color
+    /// The lines around things in the window, on headers and buttons.
+    pub line: ui.Color
+    pub head_line: ui.Color
     /// The colours as they're written.
     raw: Colours
     /// What everything is called in the language that's chosen.
@@ -74,10 +96,18 @@ pub fn first_look() -> Look { look_of(colours()[0]) }
 priv fn look_of(c: Colours) -> Look {
     Look {
         name: c.name.clone()
-        colours: ui.Theme { bg: rgb(c.bg), surface: rgb(c.surface), border: rgb(c.border), text: rgb(c.text), muted: rgb(c.muted), subtle: rgb(c.subtle), accent: rgb(c.accent) }
+        colours: ui.Theme { bg: rgb(c.bg), surface: rgb(button_ink(c)), border: rgb(c.border), text: rgb(c.text), muted: rgb(c.muted), subtle: rgb(c.subtle), accent: rgb(c.accent) }
         on_accent: rgb(c.on_accent)
         light: brightness(c.bg) > 127
-        chosen: rgb(chosen_colour(c))
+        chosen: rgb(c.accent)
+        chosen_dim: rgb(blend(c.bg, c.accent, 30))
+        chosen_edge: rgb(blend(c.bg, c.accent, 38))
+        window: rgb(c.surface)
+        other: rgb(other_ink(c))
+        panel: rgb(blend(c.surface, c.bg, 35))
+        off: rgb(off_ink(c))
+        line: rgb(blend(c.surface, c.text, 20))
+        head_line: rgb(blend(button_ink(c), c.text, 20))
         raw: c.clone()
     }
 }
@@ -97,7 +127,9 @@ pub fn read_colour(text: str) -> Option<u32> {
 
 /// How the user wants the window.
 pub struct LookSettings {
-    pub name: str = "Blood"
+    pub name: str = SYSTEM
+    /// The desktop's own colours, if it says.
+    pub system: Option<Colours> = .None
     /// The background, the text and the accent, as they were typed.
     pub own: Vec<str> = ["#111113", "#f4f4f5", "#dc2626"]
     /// Panels, lines, quiet text, headings, and what's written on the accent. Empty ones are mixed from those.
@@ -177,11 +209,12 @@ pub fn LookSettings.names(s: LookSettings) -> Vec<str> {
 pub fn LookSettings.is_built_in(_s: LookSettings, name: str) -> bool { look_names().contains(name) }
 
 /// Goes back to the usual theme if there's none by its name.
-pub fn LookSettings.fall_back(mut s: LookSettings) { if !s.names().contains(s.name) { s.name = "Blood" } }
+pub fn LookSettings.fall_back(mut s: LookSettings) { if !s.names().contains(s.name) { s.name = SYSTEM } }
 
 /// The colours of a theme. Everything between the user's own three is mixed from them.
 pub fn LookSettings.look(s: LookSettings) -> Look {
     let all = colours()
+    if s.system is .Some(own) { all[0] = own.clone() }
     for c in all { if c.name == s.name { return look_of(c) } }
     for c in s.kept { if c.name == s.name { return look_of(c) } }
     let usual = all[0].clone()
@@ -249,7 +282,7 @@ pub fn read_look(text: str) -> LookSettings {
         let some = parts[9].split(" ")
         if some.len() == 5 { for i in 0..5 { if !(read_colour(some[i]) is .None) { s.more[i] = "#${some[i]}" } } }
     }
-    s.tinted = if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
+    s.tinted = if parts[2].contains("3") { 3 } else if parts[2].contains("2") { 2 } else if parts[2].contains("1") { 1 } else { 0 }
     s
 }
 
@@ -327,7 +360,7 @@ pub fn Player.lyrics_face(p: Player) -> u8 { if fycore.text.trimmed(p.wanted_loo
 /// Works out the colours again, with what the picture that's shown gives them.
 pub fn Player.dress(mut p: Player) {
     let look = p.wanted_look.look()
-    if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, p.wanted_look.tinted == 2) } } }
+    if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, p.wanted_look.tinted > 1) } } }
     look.words = std.mem.take(mut p.look.words)
     look.skin = Skin { said: std.mem.take(mut p.look.skin.said), widgets: p.look.skin.widgets.clone() }
     p.look = look
@@ -385,29 +418,32 @@ pub fn Look.tinted(l: Look, colour: u32, all: bool) -> Look {
 
 priv const DISABLED: f32 = 0.45
 
+/// As high as KDE's.
+pub const BUTTON_HEIGHT: f32 = 30.0
+
 /// A button in the colours of `look`.
 pub fn button(mut v: ui.View<Msg>, look: Look, key: str, label: str, spec: ui.kit.ButtonStyle, move msg: Msg) {
     let t = look.colours
     let danger = if look.light { rgb(0xb4232a) } else { rgb(0xfb9890) }
     let clear = ui.Color.clear()
     let (bg, fg, border) = match spec.kind {
-        .Primary => (t.accent, look.on_accent, clear)
-        .Secondary => (t.surface, t.text, t.subtle.with_alpha(0.35))
+        .Primary => (ui.Color.over_srgb(t.surface, t.accent, 0.2), t.text, ui.Color.over_srgb(t.surface, t.accent, 0.62))
+        .Secondary => (t.surface, t.text, look.head_line)
         .Ghost => (clear, t.text, clear)
         .Danger => (ui.Color.over_srgb(t.surface, danger, 0.14), danger, danger.with_alpha(0.35))
     }
-    let border_w: f32 = if spec.kind is .Secondary || spec.kind is .Danger { 1.0 } else { 0.0 }
+    let border_w: f32 = 1.0
     let m = spec.size.metrics()
-    let font = ui.Font.aligned(m.font_pt, ui.FACE_MEDIUM, .Center)
+    let font = ui.Font.aligned(13.0, 0u8, .Center)
     let ghost = spec.kind is .Ghost
     // A theme can say otherwise. Those that only show where they are when the pointer is on them are tool buttons.
     let control = if ghost { "toolButton" } else { "pushButton" }
     let dressed = !(spec.kind is .Danger) && look.dresses(control)
     let state = if spec.disabled { "disabled" } else if spec.kind is .Primary { "defaultButton" } else { "normal" }
     let now = Surface { bg, fg, border, width: border_w }
-    let radius = spec.radius
-    let pad = m.pad
-    let high = m.h
+    let radius: f32 = 5.0
+    let pad = ui.Insets { left: 9.0, right: 9.0, top: m.pad.top, bottom: m.pad.bottom }
+    let high = BUTTON_HEIGHT
     let least: f32 = 0.0
     if dressed {
         now = look.surface_of(control, state, now)
@@ -428,8 +464,8 @@ pub fn button(mut v: ui.View<Msg>, look: Look, key: str, label: str, spec: ui.ki
         }
         return
     }
-    let over = Surface { bg: if ghost { t.text.with_alpha(0.08) } else { ui.Color.over_srgb(now.bg, t.text, 0.09) }, fg: now.fg, border: now.border, width: now.width }
-    let down = Surface { bg: if ghost { t.text.with_alpha(0.16) } else { ui.Color.over_srgb(now.bg, t.text, 0.18) }, fg: now.fg, border: now.border, width: now.width }
+    let over = Surface { bg: if ghost { t.accent.with_alpha(0.2) } else { now.bg }, fg: now.fg, border: if spec.kind is .Danger { danger } else if ghost { t.accent.with_alpha(0.7) } else { t.accent }, width: now.width }
+    let down = Surface { bg: if ghost { t.accent.with_alpha(0.35) } else { ui.Color.over_srgb(now.bg, t.accent, 0.33) }, fg: now.fg, border: over.border, width: now.width }
     if dressed {
         over = look.surface_of(control, "hovered", over)
         down = look.surface_of(control, "pressed", down)
@@ -439,10 +475,36 @@ pub fn button(mut v: ui.View<Msg>, look: Look, key: str, label: str, spec: ui.ki
     if least > 0.0 { v.button_box(key, label, .Fixed { pt: std.num.max(least, v.measure_text(label, font) + pad.left * 2.0 + 2.0) }, .Fixed { pt: high }, style, move msg) } else { v.button_box(key, label, .Hug, .Fixed { pt: high }, style, move msg) }
 }
 
-/// A tab, which stands out by a line and not by its whole surface if the theme says how tabs look.
-pub fn tab_button(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen: bool, usual: ui.kit.ButtonKind, move msg: Msg) {
+/// How high tabs are, with the line below them.
+pub const TAB_HEIGHT: f32 = 31.0
+
+/// A tab. What's chosen is one with what's below it, and has a line above.
+pub fn tab_button(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen: bool, _usual: ui.kit.ButtonKind, move msg: Msg) { tab_with(mut v, look, key, label, chosen, ui.ImageId.none(), move msg) }
+
+/// The same with an icon before its name.
+pub fn tab_with(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen: bool, icon: ui.ImageId, move msg: Msg) {
     if !look.dresses("tab") {
-        button(mut v, look, key, label, ui.kit.ButtonStyle { kind: usual, size: .Sm }, move msg)
+        let t = look.colours
+        let corners = ui.CornerRadii.new(5.0, 5.0, 0.0, 0.0)
+        let lead: f32 = if icon.is_none() { 17.0 } else { 7.0 }
+        let font = ui.Font.sized(13.0, 0u8)
+        let wide = std.f32.ceil(v.measure_text(label, font)) + 2.0 + lead + 17.0 + if icon.is_none() { 0.0 } else { 25.0 }
+        let around = v.style(ui.Style { bg: .Some(if chosen { look.window } else { ui.Color.over_srgb(look.window, ui.Color.from_rgb(0, 1.0), 0.18) }), hover_bg: .Some(if chosen { look.window } else { ui.Color.over_srgb(look.window, t.accent, 0.2) }), border: .Some(look.line), border_w: 1.0, radii: .Some(corners) })
+        let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+        v.stack(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: TAB_HEIGHT } }) { mut v =>
+            v.rect("shape", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT + if chosen { 1.0 } else { 0.0 } }, style: around })
+            if chosen {
+                v.col("lines", ui.Box { w: .Fill, h: .Fill, justify: .SpaceBetween }) { mut v =>
+                    v.rect("above", ui.Box { w: .Fill, h: .Fixed { pt: 3.0 }, style: v.style(ui.Style { bg: .Some(t.accent), radii: .Some(ui.CornerRadii.new(4.0, 4.0, 0.0, 0.0)) }) })
+                    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, pad: ui.Insets.xy(1.0, 0.0) }) { mut v => v.rect("open", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(look.window) }) }) }
+                }
+            }
+            v.row("said", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: lead, top: 0.0, right: 0.0, bottom: 1.0 }, gap: 9.0 }) { mut v =>
+                if !icon.is_none() { v.image("icon", ui.Size { w: SMALL_SIGN, h: SMALL_SIGN }, icon) }
+                v.text("label", label, v.style(ui.Style { font, color: .Some(t.text) }))
+            }
+            v.button_box("tab", label, .Fill, .Fill, nothing, move msg)
+        }
         return
     }
     let t = look.colours
@@ -464,7 +526,7 @@ pub fn tab_button(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen:
 }
 
 priv const SLIDER_HEIGHT: f32 = 24.0
-priv const USUAL_THUMB: f32 = 16.0
+priv const USUAL_THUMB: f32 = 18.0
 
 /// A slider in the colours of `look`, worked like the kit's: dragging, arrows, Page Up and Down, Home and End.
 pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, change: |f32| -> Msg) {
@@ -473,7 +535,7 @@ pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32,
     let groove = "groove.$state"
     // How large the handle is, which is what can be pressed less what's around it.
     let thumb_side = if look.dresses("slider") { std.num.clamp(look.size_of("slider", "", "handleExtent", 22.0) - look.size_of("slider", state, "inset", 3.0) * 2.0, 4.0, SLIDER_HEIGHT) } else { USUAL_THUMB }
-    let track_high = std.num.clamp(look.size_of("slider", groove, "thickness", 4.0), 0.0, SLIDER_HEIGHT)
+    let track_high = std.num.clamp(look.size_of("slider", groove, "thickness", 6.0), 0.0, SLIDER_HEIGHT)
     let round = look.size_of("slider", groove, "radius", 100.0)
     let width = std.num.max(spec.width, thumb_side)
     let ratio = ui.kit.slider_ratio(value, spec)
@@ -481,9 +543,9 @@ pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32,
     let thumb_x = travel * ratio
     let percent = std.f32.round(ratio * 100.0).to_u64()
     let whole = v.style(ui.Style { opacity: if spec.disabled { DISABLED } else { 1.0 } })
-    let track = v.style(ui.Style { radius: std.num.min(round, track_high / 2.0), bg: .Some(look.ink_of("slider", groove, "backgroundColour", t.subtle.with_alpha(0.4))), border: .Some(look.ink_of("slider", groove, "borderColour", t.border)), border_w: look.size_of("slider", groove, "borderWidth", 0.0), clip_children: true })
+    let track = v.style(ui.Style { radius: std.num.min(round, track_high / 2.0), bg: .Some(look.ink_of("slider", groove, "backgroundColour", ui.Color.over_srgb(look.window, t.text, 0.045))), border: .Some(look.ink_of("slider", groove, "borderColour", ui.Color.over_srgb(look.window, t.text, 0.085))), border_w: look.size_of("slider", groove, "borderWidth", 1.0) })
     let filled: Option<ui.Gradient> = if look.says("slider", groove, "filledColour", "groove.normal") is .Some(x) { look.inks(x) } else { .None }
-    let fill = v.style(ui.Style { radius: std.num.min(round, track_high / 2.0), bg: .Some(look.ink_of("slider", groove, "filledColour", t.accent)), gradient: filled, opacity: if ratio > 0.0 { 1.0 } else { 0.0 } })
+    let fill = v.style(ui.Style { radius: std.num.min(round, track_high / 2.0), bg: .Some(look.ink_of("slider", groove, "filledColour", ui.Color.over_srgb(look.window, t.accent, 0.7))), gradient: filled, opacity: if ratio > 0.0 { 1.0 } else { 0.0 } })
     let around = v.style(ui.Style { pad: ui.Insets { left: thumb_x, top: 0.0, right: travel - thumb_x, bottom: 0.0 } })
     let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
     v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: SLIDER_HEIGHT }, style: whole }) { mut v =>
@@ -508,9 +570,9 @@ pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32,
             v.on_key(.Home, ui.Mods {}, change(ui.kit.slider_from_ratio(0.0, spec)))
             v.on_key(.End, ui.Mods {}, change(ui.kit.slider_from_ratio(1.0, spec)))
         }
-        let thumb_bg = look.ink_of("slider", state, "backgroundColour", if look.light { t.bg } else { t.text })
-        let thumb_border = look.ink_of("slider", state, "borderColour", t.subtle.with_alpha(0.6))
-        let thumb = v.style(ui.Style { radius: thumb_side / 2.0 * std.num.clamp(look.size_of("slider", state, "cornerRadius", 100.0), 0.0, 100.0) / 100.0, bg: .Some(thumb_bg), hover_bg: .Some(look.ink_of("slider", "hovered", "backgroundColour", thumb_bg)), pressed_bg: .Some(look.ink_of("slider", "pressed", "backgroundColour", thumb_bg)), border_w: look.size_of("slider", state, "borderWidth", 1.0), border: .Some(thumb_border), hover_border: .Some(look.ink_of("slider", "hovered", "borderColour", thumb_border)), pressed_border: .Some(look.ink_of("slider", "pressed", "borderColour", thumb_border)), inherit_hover: true, shadow_blur: 2.0, shadow_dy: 0.5, shadow_alpha: 0.24, focus_for: if spec.disabled { ui.NO_KEY } else { owner } })
+        let thumb_bg = look.ink_of("slider", state, "backgroundColour", t.surface)
+        let thumb_border = look.ink_of("slider", state, "borderColour", look.head_line)
+        let thumb = v.style(ui.Style { radius: thumb_side / 2.0 * std.num.clamp(look.size_of("slider", state, "cornerRadius", 100.0), 0.0, 100.0) / 100.0, bg: .Some(thumb_bg), hover_bg: .Some(look.ink_of("slider", "hovered", "backgroundColour", thumb_bg)), pressed_bg: .Some(look.ink_of("slider", "pressed", "backgroundColour", thumb_bg)), border_w: look.size_of("slider", state, "borderWidth", 1.0), border: .Some(thumb_border), hover_border: .Some(look.ink_of("slider", "hovered", "borderColour", t.accent)), pressed_border: .Some(look.ink_of("slider", "pressed", "borderColour", t.accent)), inherit_hover: true, focus_for: if spec.disabled { ui.NO_KEY } else { owner } })
         v.stack("visual", ui.Box.fill()) { mut v =>
             v.decorative()
             v.row("track-row", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>

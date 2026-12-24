@@ -13,7 +13,7 @@ pub const SEARCHES: str = "SavedFilterTabs"
 pub const NOTHING: str = "Dummy"
 
 /// Between things next to each other. It's also where they're dragged.
-pub const GAP: i64 = 8
+pub const GAP: i64 = 1
 /// How high a row of tabs is.
 pub const TABS_HEIGHT: i64 = 32
 /// How wide they are next to it.
@@ -68,6 +68,8 @@ priv fn Node.below_tabs(n: Node, room: Place) -> Place {
 }
 
 pub struct Layout {
+    /// How much there is between things next to each other.
+    pub gap: i64 = GAP
     pub name: str = ""
     pub nodes: Vec<Node> = [Node {}]
     pub root: u64 = 0
@@ -308,7 +310,7 @@ priv fn limit(l: Layout, at: u64, mut all: Vec<Limits>) {
         return
     }
     let columns = n.widget == COLUMNS
-    let gaps = GAP * (n.children.len().to_i64() - 1)
+    let gaps = l.gap * (n.children.len().to_i64() - 1)
     let out = Limits { min_w: 0, max_w: 0, min_h: 0, max_h: 0 }
     for c in n.children {
         limit(l, c, mut all)
@@ -356,7 +358,7 @@ priv fn put(l: Layout, at: u64, room: Place, limits: Vec<Limits>, mut out: Vec<P
     let n = l.nodes[at]
     if n.is_split() {
         let columns = n.widget == COLUMNS
-        let spans = fycore.share.shares(items_of(l, at, limits), GAP, if columns { room.w } else { room.h })
+        let spans = fycore.share.shares(items_of(l, at, limits), l.gap, if columns { room.w } else { room.h })
         for i in 0..spans.len() {
             let s = spans[i]
             put(l, n.children[i], if columns { Place { x: room.x + s.at, w: s.size, ..room } } else { Place { y: room.y + s.at, h: s.size, ..room } }, limits, mut out)
@@ -393,7 +395,7 @@ pub fn Layout.drag(mut l: Layout, at: u64, edge: u64, to: i64, limits: Vec<Limit
     let columns = l.nodes[at].widget == COLUMNS
     let children = l.nodes[at].children.clone()
     let now = [if columns { fycore.share.Span { at: places[c].x - places[at].x, size: places[c].w } } else { fycore.share.Span { at: places[c].y - places[at].y, size: places[c].h } } for c in children]
-    let sizes = fycore.share.drag(items_of(l, at, all), now, GAP, if columns { places[at].w } else { places[at].h }, edge, to)
+    let sizes = fycore.share.drag(items_of(l, at, all), now, l.gap, if columns { places[at].w } else { places[at].h }, edge, to)
     for i in 0..children.len() { l.nodes[children[i]].size = sizes[i] }
 }
 
@@ -480,6 +482,49 @@ pub fn Layout.insert(mut l: Layout, at: u64, widget: str, columns: bool, before:
     l.nodes[at].locked = false
     l.nodes[at].title = ""
     tidy(mut l, new)
+}
+
+/// Everything in a place, as a layout of its own.
+pub fn Layout.taken_out(l: Layout, at: u64) -> Layout {
+    let out = l.clone()
+    out.root = at
+    let _ = tidy(mut out, at)
+    out
+}
+
+/// Puts all of another layout where `at` is. Gives where it starts then.
+pub fn Layout.graft(mut l: Layout, at: u64, other: Layout) -> u64 {
+    let first = l.nodes.len()
+    for n in other.nodes {
+        let one = n.clone()
+        one.children = [c + first for c in n.children]
+        l.nodes.push(one)
+    }
+    put_in_place(mut l, at, first + other.root)
+    tidy(mut l, first + other.root)
+}
+
+/// Puts what's there in a split of its own, with an empty place beside it. Gives where that is.
+pub fn Layout.divide(mut l: Layout, at: u64, columns: bool) -> u64 {
+    let new = l.nodes.len()
+    l.nodes.push(Node {})
+    let split = l.nodes.len()
+    l.nodes.push(Node { widget: if columns { COLUMNS } else { ROWS } })
+    put_in_place(mut l, at, split)
+    l.nodes[split].children = [at, new]
+    l.nodes[at].size = FIRST_SIZE
+    l.nodes[new].size = FIRST_SIZE
+    l.nodes[at].locked = false
+    l.nodes[at].title = ""
+    tidy(mut l, new)
+}
+
+/// Takes a split away that has one thing left in it.
+pub fn Layout.undivide(mut l: Layout, at: u64) -> u64 {
+    if !l.nodes[at].is_split() || l.nodes[at].children.len() != 1 { return at }
+    let only = l.nodes[at].children[0]
+    put_in_place(mut l, at, only)
+    tidy(mut l, only)
 }
 
 /// Puts a part behind a tab next to `at`'s, and opens it. If `at` isn't behind a tab yet, it is then.

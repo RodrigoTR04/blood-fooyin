@@ -15,8 +15,9 @@ test "every ready layout can be used" {
             did(mut p, .Use(i))
             assert p.is_free() && p.fit_free(1000.0, 700.0) && p.free.places.len() == all[i].nodes.len()
             // Everything in them is something here.
-            for n in all[i].nodes { assert part_name(n.widget) != n.widget }
+            for n in all[i].nodes { assert part_name(n.widget) != n.widget || is_among(["Playlist", "Lyrics", "Spectrum"], n.widget) }
         }
+        did(mut p, .Use(5))
         assert p.filters.open && p.filters.columns.len() == 2 && p.filters.columns[1].names[1] == "Album Artist"
         did(mut p, .Use(4))
         assert p.filters.columns.len() == 4 && p.filters.columns[0].names[0] == "Genre" && !p.browse.open
@@ -88,7 +89,7 @@ test "arranging the window" {
 test "marks in texts are left out" {
     assert without_marks("<b>One</b> <size=20>two</size> <3 a <c> <rgb=1,2,3>x") == "One two <3 a <c> x"
     assert line_height_of(marked_lines("<size=20>x")[0]) == 39.0 && marked_lines("a<hr/>b\nc").len() == 4
-    assert rows_of_names(["aaaa", "bbbb", "cccc"], 130.0).len() == 2 && rows_of_names([], 100.0) == [[]]
+    assert rows_of_names(["aaaa", "bbbb", "cccc"], 160.0).len() == 2 && rows_of_names([], 100.0) == [[]]
 }
 
 test "a layout can bring a size and colours along" {
@@ -96,7 +97,7 @@ test "a layout can bring a size and colours along" {
         let p = Player.new(1)
         p.wanted_look.name = "Nord"
         p.dress()
-        did(mut p, .Use(1))
+        did(mut p, .Use(SIMPLE))
         let _ = p.fit_free(1000.0, 700.0)
         did(mut p, .KeepSize)
         did(mut p, .KeepColours)

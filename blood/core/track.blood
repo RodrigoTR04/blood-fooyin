@@ -374,8 +374,13 @@ pub fn format_duration(ms: u64) -> str {
     let secs = ms / 1000
     let seconds = two_digits(secs % 60)
     let minutes = secs / 60
-    if minutes < 60 { return "$minutes:$seconds" }
-    "${minutes / 60}:${two_digits(minutes % 60)}:$seconds"
+    if minutes < 60 { return "${two_digits(minutes)}:$seconds" }
+    let hours = minutes / 60
+    let days = hours / 24
+    let out = "${two_digits(hours % 24)}:${two_digits(minutes % 60)}:$seconds"
+    if days % 7 > 0 { out = "${days % 7}d $out" }
+    if days >= 7 { out = "${days / 7}wk $out" }
+    out
 }
 
 priv fn two_digits(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }

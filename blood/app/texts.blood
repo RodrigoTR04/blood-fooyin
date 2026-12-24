@@ -25,6 +25,8 @@ priv fn moment_names() -> Vec<str> { ["For each track", "Also when it's paused",
 
 /// What the window's called while something plays, as in the C++ version.
 pub const USUAL_TITLE: str = "[%albumartist% - ]%title% \"[fooyin]\""
+/// What's at the bottom of the window then.
+pub const USUAL_STATUS: str = "[%codec% | ][%bitrate% kbps | ][%samplerate% Hz | ][%channels% | ]%playback_time%[ / %duration%]"
 pub const USUAL_LINE: str = "[%artist% - ]%title%"
 
 @derive(Eq)
@@ -140,22 +142,35 @@ pub fn Player.tell_texts(mut p: Player) needs { std.sys.Clock } {
     p.texts.seen = key.clone()
     let title = if p.playing is .None { "" } else { p.say(x.title) }
     p.texts.title_now = if title.is_empty() { "fooyin" } else { title }
-    p.texts.bottom_now = if x.bottom.is_empty() { "" } else { p.say(x.bottom) }
+    p.texts.bottom_now = if x.bottom.is_empty() && p.free.apart { p.say(USUAL_STATUS) } else if x.bottom.is_empty() { "" } else { p.say(x.bottom) }
     // The page has to be closed, so that no files are made for what's half typed.
-    if x.path.is_empty() || p.texts.open { return }
+    let clips = p.free.apart && p.num("NowPlayingOutput/Targets") & 1 != 0
+    if (x.path.is_empty() && !clips) || p.texts.open { return }
     let counted = p.tracker.has_counted()
-    let moment = match x.moments {
+    let bits = p.num("NowPlayingOutput/UpdateEvents")
+    let moment = if p.free.apart {
+        // Each kind of moment that's wanted makes for another key.
+        let parts: Vec<str> = []
+        if bits & 1 != 0 { parts.push(who.clone()) }
+        if bits & 2 != 0 { parts.push("${p.state == fyaudio.PLAYING}") }
+        if bits & 4 != 0 { parts.push("${p.state == fyaudio.STOPPED}") }
+        if bits & 8 != 0 { parts.push(key.clone()) }
+        if bits & 16 != 0 && counted { parts.push("played ${p.playing is .None}") }
+        std.text.join(parts, " ")
+    } else { match x.moments {
         .Track => who
         .Pause => "$who ${p.state}"
         .Second => key
         .Played => if p.playing is .Some(play) { if counted { "${play.serial}" } else { p.texts.written_for.clone() } } else { p.texts.written_for.clone() }
-    }
+    } }
     if moment == p.texts.written_for { return }
     p.texts.written_for = moment
     let text = if p.playing is .None { "" } else { p.say(x.script) }
     // As the last line it would only be there once more.
     if text == p.texts.written || (x.append && text.is_empty()) { return }
     p.texts.written = text.clone()
+    if clips { p.arrange.to_clipboard = text.clone() }
+    if x.path.is_empty() { return }
     p.texts.to_write = .Some(Writing { path: fycore.text.trimmed(x.path), text, append: x.append, most: x.most })
 }
 

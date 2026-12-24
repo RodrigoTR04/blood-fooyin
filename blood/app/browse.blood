@@ -6,7 +6,7 @@ pub const BROWSE_WIDTH: f32 = 230.0
 priv const BROWSE_NEEDS: f32 = 420.0
 priv const BROWSE_ROW: f32 = 24.0
 /// How much further to the right each level is.
-priv const INDENT: f32 = 14.0
+priv const INDENT: f32 = 20.0
 /// The panel's buttons above the tree, and the space below them.
 priv const BROWSE_HEAD: f32 = 30.0
 pub const OWN_GROUPING: str = "[%genre%]||[%albumartist%]||[%album%]||[%disc%.][$$num(%track%,2). ]%title%"
@@ -72,6 +72,12 @@ pub struct BrowsePage {
     priv keys: Set<str> = Set.new()
     /// The nodes that are visible, below the row for everything.
     pub rows: Vec<u64> = []
+    /// For each row, the levels at which something comes after it, as bits.
+    priv lines: Vec<u64> = []
+    /// Whether the keyboard is here and not in the list.
+    pub focused: bool = false
+    /// Whether anything was ever chosen, as nothing is at first.
+    pub touched: bool = false
     pub view: ui.VList
     /// Whether the tree has to be made again.
     pub stale: bool = true
@@ -94,6 +100,17 @@ priv fn browse_rows(mut p: Player, height: f32) {
     let high = p.browse_row()
     let units = ui.engine.height_units(high)
     let first = if p.flag("LibraryTree/ShowSummaryNode") { units } else { 0 }
+    let lines = [0u64 for _ in 0..count]
+    let after: u64 = 0
+    for n in 1..count {
+        let i = count - n
+        let level = std.num.min(p.browse.tree.nodes[p.browse.rows[i - 1]].level, 60)
+        after = after & ((1u64 << (level + 1)) - 1)
+        lines[i] = after
+        after = after | 1u64 << level
+    }
+    lines[0] = if count > 1 { 1 } else { 0 }
+    p.browse.lines = move lines
     p.browse.view = ui.VList.from(count, 0, [if i == 0 { first } else { units } for i in 0..count], [false for _ in 0..count], height, high * 4.0)
     let _ = p.browse.view.scroll_to(offset)
 }
@@ -152,7 +169,10 @@ priv fn unfold(mut p: Player) {
 /// Fits the tree to the window, and finds out which nodes the playing track is in.
 pub fn Player.fit_browser(mut p: Player, list_height: f32) {
     // It's as high as the list and its header together.
-    let height = std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p), p.browse_row())
+    p.fit_rows_of_tree(std.num.max(list_height + ROW_HEIGHT + 8.0 - browse_head(p), p.browse_row()))
+}
+
+fn Player.fit_rows_of_tree(mut p: Player, height: f32) {
     if p.browse.view.view != ui.engine.height_units(height) { browse_rows(mut p, height) }
     let key = if p.playing is .Some(play) { play.track.key() } else { "" }
     if key == p.browse.playing_key || p.browse.stale { return }
@@ -194,6 +214,13 @@ priv fn choose_node(mut p: Player, row: u64) {
     p.browse.chosen = if row == 0 { .None } else { .Some(p.browse.tree.nodes[p.browse.rows[row - 1]].path.clone()) }
     choose_tracks(mut p)
     p.wanted_list = .None
+    if p.free.apart {
+        take_all(mut p)
+        p.browse.focused = true
+        p.browse.touched = true
+        refresh(mut p)
+        return
+    }
     open_tab(mut p, .List { id: LIBRARY })
 }
 
@@ -296,11 +323,11 @@ fn Player.press_branch(mut p: Player, row: u64, twice: bool, mut out: Vec<fyaudi
 }
 
 /// Shows the library, where what's chosen in the tree and the filters is.
-fn Player.open_library(mut p: Player) { if p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } }
+fn Player.open_library(mut p: Player) { if !p.free.apart && p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } }
 
 /// Puts what's chosen in the playlist for results, if one is wanted for that part.
 fn Player.follow_selection(mut p: Player, group: str, mut out: Vec<fyaudio.Command>) {
-    if !p.flag("$group/SelectionPlaylistEnabled") || p.tab != (Tab.List { id: LIBRARY }) { return }
+    if !p.flag("$group/SelectionPlaylistEnabled") || (p.tab != (Tab.List { id: LIBRARY }) && !p.free.apart) { return }
     let kept = p.selected.clone()
     take_all(mut p)
     let tracks = p.sent_tracks()
@@ -353,11 +380,55 @@ priv fn draw_groupings(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 /// What the row for everything says.
 fn Player.summary_title(p: Player) -> str {
     let script = p.opt("LibraryTree/SummaryNodeTitle")
-    if script.is_empty() { return p.look.say("All music") }
+    if script.is_empty() { return p.look.fill("All Music (%1)", ["${p.lists[0].entries.len()}"]) }
     let own: Map<str, str> = Map.new()
     own.insert("TRACKCOUNT", "${p.lists[0].entries.len()}")
     own.insert("CHILDCOUNT", "${p.browse.tree.roots.len()}")
     p.scripted(script, fycore.Track { path: "" }, fycore.script.Context { own, ..p.context() })
+}
+
+/// Fits the rows to a part that's this high.
+fn Player.fit_tree(mut p: Player, height: f32) {
+    let head = (if p.flag("LibraryTree/Header") { HEADER_HEIGHT } else { 0.0 }) + if p.flag("LibraryTree/ShowControls") { BUTTON_HEIGHT + 8.0 } else { 0.0 }
+    p.fit_rows_of_tree(std.num.max(height - 4.0 - head, p.browse_row()))
+}
+
+/// A header with one name, as the tree has.
+pub fn draw_title_head(p: Player, mut v: ui.View<Msg>, title: str) {
+    let l = p.look
+    v.col("header", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_HEIGHT }, style: v.style(l.header_style()) }) { mut v =>
+        v.row("names", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_HEIGHT - 1.0 }, align: .Center }) { mut v => v.text_box("name", title, .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.ink_of("header", "normal", "foregroundColour", l.colours.text)), text_align: .Some(.Center) })) }
+        v.rect("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(l.head_line) }) })
+    }
+}
+
+/// The lines from what's above to a row, and whether it's open.
+priv fn draw_branches(p: Player, mut v: ui.View<Msg>, level: u64, after: u64, opens: bool, open: bool, first: bool, high: f32) {
+    let line = ui.canvas.StrokeStyle { width: 1.0, ink: p.look.line }
+    let ink = ui.canvas.StrokeStyle { width: 1.0, ink: p.look.colours.text }
+    let wide = INDENT * (level + 1).to_f32()
+    v.canvas("branches", ui.Size { w: wide, h: high }) { mut c, _ =>
+        let mid = std.f32.floor(high / 2.0) + 0.5
+        for k in 0..level { if after >> k & 1 == 1 {
+            let x = INDENT * k.to_f32() + 9.5
+            c.line(ui.canvas.Pt.new(x, 0.0), ui.canvas.Pt.new(x, high), line)
+        } }
+        let x = INDENT * level.to_f32() + 9.5
+        let more = after >> level & 1 == 1
+        let gap: f32 = if opens { 7.0 } else { 0.0 }
+        c.line(ui.canvas.Pt.new(x, 0.0), ui.canvas.Pt.new(x, mid - gap), line)
+        if more { c.line(ui.canvas.Pt.new(x, mid + gap), ui.canvas.Pt.new(x, high), line) }
+        c.line(ui.canvas.Pt.new(x + if opens { 5.0 } else { 0.0 }, mid), ui.canvas.Pt.new(x + 9.5, mid), line)
+        if !opens { return }
+        if open {
+            c.line(ui.canvas.Pt.new(x - 4.5, mid - 2.0), ui.canvas.Pt.new(x, mid + 2.5), ink)
+            c.line(ui.canvas.Pt.new(x, mid + 2.5), ui.canvas.Pt.new(x + 4.5, mid - 2.0), ink)
+        } else {
+            c.line(ui.canvas.Pt.new(x - 1.5, mid - 4.5), ui.canvas.Pt.new(x + 3.0, mid), ink)
+            c.line(ui.canvas.Pt.new(x + 3.0, mid), ui.canvas.Pt.new(x - 1.5, mid + 4.5), ink)
+        }
+    }
+    let _ = first
 }
 
 pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
@@ -366,25 +437,28 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let b = p.browse
     let theme = p.look.colours.clone()
     let own_font = !p.opt("LibraryTree/PlayingRowFont").is_empty()
-    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0 })
-    let other = v.style(ui.Style { bg: .Some(theme.text.with_alpha(0.009)), hover_bg: .Some(theme.border), radius: 4.0 })
-    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0 })
-    let lit: Option<ui.StyleId> = if p.tint("LibraryTree/PlayingRowColour") is .Some(bg) { .Some(v.style(ui.Style { bg: .Some(bg), radius: 4.0 })) } else { .None }
-    let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
-    let heard = v.style(ui.Style { color: .Some(theme.accent), font: if own_font { p.font_of("LibraryTree/PlayingRowFont").plain() } else { f.bold() }, clip_children: true })
+    let bare = ui.Style { radius: 5.0, border_w: 1.0, border: .Some(ui.Color.clear()), clip_children: true, pad: ui.Insets { left: 6.0, top: 0.0, right: 2.0, bottom: 0.0 } }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
+    let other = v.style(ui.Style { bg: .Some(p.look.other), hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
+    let chosen = v.style(ui.Style { bg: .Some(if b.focused { p.look.chosen } else { p.look.chosen_dim }), border: .Some(theme.bg), ..bare })
+    let lit = if p.tint("LibraryTree/PlayingRowColour") is .Some(bg) { v.style(ui.Style { bg: .Some(bg), ..bare }) } else { v.style(ui.Style { bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.217)), ..bare }) }
+    let text = v.style(ui.Style { font: f.plain(), color: .Some(theme.text), clip_children: true })
+    let heard = v.style(ui.Style { color: .Some(theme.text), font: if own_font { p.font_of("LibraryTree/PlayingRowFont").plain() } else { f.plain() }, clip_children: true })
     let quiet = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
     let striped = p.flag("LibraryTree/AlternatingColours")
     let at = b.view.shown()
     let controls = p.flag("LibraryTree/ShowControls")
     let below = p.num("LibraryTree/ControlsPosition") == 1
     let bar = p.flag("LibraryTree/Scrollbar") && has_more(b.view)
-    let inner = if bar { width - SCROLLBAR } else { width }
+    let whole = width - 4.0
+    let inner = if bar { whole - SCROLLBAR } else { whole }
     let summary = p.flag("LibraryTree/ShowSummaryNode")
-    v.col("browser", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
+    v.col("browser", ui.Box { w: .Fixed { pt: width }, h: .Fill, gap: 8.0 }) { mut v =>
         if controls && !below { draw_tree_find(p, mut v, field) }
-        if p.flag("LibraryTree/Header") { draw_groupings(p, mut v, field) }
-        if !(b.chosen is .None) {
-            v.row("chosen", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v => button(mut v, p.look, "to-playlist", p.look.say("Make a playlist of this"), ui.kit.ButtonStyle { size: .Sm }, .Browse(.ToPlaylist)) }
+        v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(p.look.frame(b.focused)) }) { mut v =>
+        if p.flag("LibraryTree/Header") {
+            draw_title_head(p, mut v, p.look.say("Library Tree"))
+            opens_menu(mut v, .TreeHead)
         }
         if p.lists[0].entries.is_empty() && p.scanning { v.text("loading", p.look.say("Loading Library…"), quiet) }
         v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
@@ -395,42 +469,39 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                     continue
                 }
                 let node = if row == 0 { fycore.tree.Node { title: p.summary_title(), path: "", level: 0 } } else { b.tree.nodes[b.rows[row - 1]].clone() }
-                let is_chosen = if b.chosen is .Some(path) { row > 0 && node.path == path } else { row == 0 }
+                let is_chosen = if b.chosen is .Some(path) { row > 0 && node.path == path } else { row == 0 && b.touched }
                 let has_more = !node.children.is_empty()
-                let mark = if !has_more { "" } else if b.unfolded.contains(node.path) { "−" } else { "+" }
-                let shift = INDENT * node.level.to_f32()
-                let count = if row == 0 { p.lists[0].entries.len() } else { node.tracks.len() }
+                let shift = INDENT * (node.level + 1).to_f32()
                 let is_playing = row > 0 && b.playing.contains(b.rows[row - 1]) && !is_chosen
                 let marked = row == 0 && node.title.contains("<")
                 if row > 0 { if b.says is .Some(script) {
                     node.title = b.tree.says(b.rows[row - 1], script, p.lists[0].entries, p.context())
                     marked = true
                 } }
-                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.browse_row() }, align: .Center, style: if is_chosen { chosen } else if is_playing { lit ?? plain } else if striped && row % 2 == 1 { other } else { plain } }) { mut v =>
-                    v.spacer("shift", .Fixed { pt: shift }, .Fixed { pt: 1.0 })
-                    v.text_box("mark", mark, .Fixed { pt: 20.0 }, .Fixed { pt: 20.0 * z }, quiet)
+                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.browse_row() }, align: .Center }) { mut v =>
+                    draw_branches(p, mut v, node.level, if row < b.lines.len() { b.lines[row] } else { 0 }, has_more, b.unfolded.contains(node.path), row == 0, p.browse_row())
                     if has_more { v.on_click(.Browse(.Unfold(row))) }
-                    if p.list_pictures && row > 0 {
-                        let first = if node.tracks.is_empty() { fycore.Track { path: "" } } else { p.lists[0].entries[std.num.min(node.tracks[0], p.lists[0].entries.len() - 1)].track.clone() }
-                        draw_small_picture(p, mut v, first, p.size("LibraryTree/IconWidth"), p.size("LibraryTree/IconHeight"), p.size("LibraryTree/ArtworkCornerRadius"))
-                        v.spacer("after-picture", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 })
+                    v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: if is_chosen { chosen } else if is_playing { lit } else if striped && row % 2 == 1 { other } else { plain } }) { mut v =>
+                        if p.list_pictures && row > 0 {
+                            let first = if node.tracks.is_empty() { fycore.Track { path: "" } } else { p.lists[0].entries[std.num.min(node.tracks[0], p.lists[0].entries.len() - 1)].track.clone() }
+                            draw_small_picture(p, mut v, first, p.size("LibraryTree/IconWidth"), p.size("LibraryTree/IconHeight"), p.size("LibraryTree/ArtworkCornerRadius"))
+                            v.spacer("after-picture", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 })
+                        }
+                        let title = if node.title.is_empty() { p.look.say("Unknown") } else { node.title.clone() }
+                        let room = std.num.max(inner - shift - 10.0 - if p.list_pictures && row > 0 { p.size("LibraryTree/IconWidth") + 8.0 } else { 0.0 }, 30.0)
+                        if marked {
+                            draw_head_lines(p, mut v, "said", title, room)
+                            return
+                        }
+                        v.text_box("title", title, .Fixed { pt: room }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
                     }
-                    let title = if node.title.is_empty() { p.look.say("Unknown") } else { node.title.clone() }
-                    let wide = if marked { 0.0 } else if has_more || row == 0 { 44.0 } else { 0.0 }
-                    let room = std.num.max(inner - shift - 24.0 - wide - if p.list_pictures && row > 0 { p.size("LibraryTree/IconWidth") + 8.0 } else { 0.0 }, 30.0)
-                    if marked {
-                        draw_head_lines(p, mut v, "said", title, room)
-                        return
-                    }
-                    v.text_box("title", title, .Fixed { pt: room }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
-                    if wide > 0.0 { v.text_box("count", "${count}", .Fixed { pt: wide }, .Fixed { pt: 20.0 * z }, quiet) }
-                }
-                v.on_input { move e =>
-                    match e.kind {
-                        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Branch { row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
-                        .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Browse(.Press { row, twice: false }))
-                        .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Browse(.Press { row, twice: true }) } else { Msg.Browse(.Choose(row)) })
-                        _ => .Pass
+                    v.on_input { move e =>
+                        match e.kind {
+                            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Branch { row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                            .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Browse(.Press { row, twice: false }))
+                            .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Browse(.Press { row, twice: true }) } else { Msg.Browse(.Choose(row)) })
+                            _ => .Pass
+                        }
                     }
                 }
             }
@@ -443,6 +514,7 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                 .Wheel { dy, .. } => ui.Reply.Send(Msg.Browse(.Scroll(dy)))
                 _ => .Pass
             }
+        }
         }
         if controls && below { draw_tree_find(p, mut v, field) }
     }

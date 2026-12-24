@@ -6,6 +6,8 @@ pub enum PickFor {
     Setting { at: Option<u64>, key: str }
     Control(str)
     Role(u64)
+    /// A setting that isn't applied yet.
+    Pref(str)
 }
 
 pub enum PickMsg {
@@ -47,7 +49,7 @@ pub struct Picker {
 
 fn Picker.text(k: Picker) -> str { match k.changes { 0 => k.ends[0].clone(), 1 => "${k.ends[0]} > ${k.ends[1]}", _ => "${k.ends[0]} v ${k.ends[1]}" } }
 
-priv fn same_purpose(w: PickFor) -> PickFor { match w { .Setting { at, key } => PickFor.Setting { at, key: key.clone() }, .Control(key) => PickFor.Control(key.clone()), .Role(n) => PickFor.Role(n) } }
+priv fn same_purpose(w: PickFor) -> PickFor { match w { .Setting { at, key } => PickFor.Setting { at, key: key.clone() }, .Control(key) => PickFor.Control(key.clone()), .Role(n) => PickFor.Role(n), .Pref(key) => PickFor.Pref(key.clone()) } }
 
 priv fn Picker.end(k: Picker) -> u64 { if k.second && k.changes > 0 { 1 } else { 0 } }
 
@@ -81,6 +83,7 @@ priv fn Player.use_pick(mut p: Player, mixed: bool, mut out: Vec<fyaudio.Command
         .Setting { at, key } => Msg.Option(.Set { at, key: key.clone(), value: text })
         .Control(key) => Msg.Skin(.Set { key: key.clone(), value: text })
         .Role(_) => Msg.Paint(.Hex(text))
+        .Pref(key) => Msg.Prefs(.Put { key: key.clone(), value: text })
     }
     p.picker = .Some(move k)
     p.update(msg, mut out, mut jobs)

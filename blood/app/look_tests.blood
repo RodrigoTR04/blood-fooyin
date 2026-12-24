@@ -2,24 +2,24 @@ namespace fooyin
 
 test "colours are chosen, made and remembered" {
     let p = with_songs()
-    assert p.look.name == "Blood" && look_names().len() == 14
-    for i in 0..13 {
+    assert p.look.name == SYSTEM && look_names().len() == 15
+    for i in 0..14 {
         let _ = doing(mut p, .Look(.Use(i)))
         assert p.look.name == look_names()[i]
     }
-    let _ = doing(mut p, .Look(.Use(6)))
+    let _ = doing(mut p, .Look(.Use(5)))
     assert p.look.name == "Graphite Light" && p.look.light
     let _ = doing(mut p, .Look(.Own { at: 0, text: "#FFffff" }))
     let _ = doing(mut p, .Look(.Own { at: 1, text: "000000" }))
     let _ = doing(mut p, .Look(.Own { at: 2, text: "#12" }))
     let _ = doing(mut p, .Look(.ToggleControls))
     // A colour that's only half typed doesn't count yet.
-    assert p.look.name == OWN && p.look.light && p.look.colours.bg == rgb(0xffffff) && p.look.colours.accent == rgb(0xdc2626)
+    assert p.look.name == OWN && p.look.light && p.look.colours.bg == rgb(0xffffff) && p.look.colours.accent == rgb(0x3daee9)
     let _ = doing(mut p, .Look(.Face(1)))
     let back = read_session("look=${p.wanted_look.text()}\n").look.clone()
     assert back.face == 1 && read_look("").face == 0
     assert back.name == OWN && back.own == ["#ffffff", "#000000", "#dc2626"] && back.controls_below && !back.artwork_left && !back.browser_right
-    assert read_session("look=x\ty\tz\t\n").look.name == "Blood" && read_session("look=Nope\t1 2 3\tab\n").look.name == "Blood"
+    assert read_session("look=x\ty\tz\t\n").look.name == SYSTEM && read_session("look=Nope\t1 2 3\tab\n").look.name == SYSTEM
 }
 
 test "colours are read and mixed" {
@@ -56,7 +56,7 @@ test "colours from a picture can still be read" {
     p.show_cover("x", .Some(Artwork { image: ui.ImageId.none(), width: 1, height: 1, tint: .Some(0x00cc44) }))
     assert p.look.raw.accent == 0x00cc44 && read_look(p.wanted_look.text()).tinted == 1
     p.show_cover("x", .None)
-    assert p.look.raw.accent == 0xdc2626
+    assert p.look.raw.accent == 0x3daee9
 }
 
 test "fonts are remembered" {
@@ -64,7 +64,7 @@ test "fonts are remembered" {
     assert read_look(s.text()).font == "Noto Sans" && read_look(fycore.text.trimmed(s.text())).font == "Noto Sans"
     s.font = ""
     s.lyrics_font = "Noto Serif"
-    assert read_look(s.text()).lyrics_font == "Noto Serif" && read_look(s.text()).font.is_empty() && read_look(LookSettings {}.text()).name == "Blood"
+    assert read_look(s.text()).lyrics_font == "Noto Serif" && read_look(s.text()).font.is_empty() && read_look(LookSettings {}.text()).name == SYSTEM
     let p = with_songs()
     assert p.lyrics_face() == ui.FACE_SEMIBOLD
     let _ = doing(mut p, .Look(.LyricsFont("Noto Serif")))

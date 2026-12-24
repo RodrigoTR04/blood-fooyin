@@ -1,0 +1,50 @@
+/// The colours and font that the desktop has, as KDE writes them down.
+namespace fooyin
+
+/// What `name` is under `[group]`, where a later one wins.
+priv fn ini_value(text: str, group: str, name: str) -> Option<str> {
+    let out: Option<str> = .None
+    let inside = false
+    for l in text.split("\n") {
+        let one = fycore.text.trimmed(l)
+        if one.starts_with("[") {
+            inside = one == "[$group]"
+            continue
+        }
+        if inside && one.starts_with("$name=") { out = .Some(one[name.len() + 1..].clone()) }
+    }
+    out
+}
+
+/// A colour such as `61,174,233`.
+priv fn ini_colour(text: str, group: str, name: str) -> Option<u32> {
+    let parts = (ini_value(text, "Colors:$group", name)?).split(",")
+    if parts.len() < 3 { return .None }
+    let out: u32 = 0
+    for i in 0..3 {
+        let n = fycore.number.to_int(fycore.text.trimmed(parts[i]))?
+        if n < 0 || n > 255 { return .None }
+        out = out << 8 | n.to_u32()
+    }
+    .Some(out)
+}
+
+/// The theme that `kdeglobals` says, or `.None` if it doesn't say the main ones.
+pub fn read_desktop_colours(text: str) -> Option<Colours> {
+    let surface = ini_colour(text, "Window", "BackgroundNormal")?
+    let bg = ini_colour(text, "View", "BackgroundNormal")?
+    let ink = ini_colour(text, "Window", "ForegroundNormal")?
+    let accent = ini_colour(text, "Selection", "BackgroundNormal")?
+    let muted = ini_colour(text, "View", "ForegroundInactive") ?? blend(bg, ink, 65)
+    .Some(Colours {
+        name: SYSTEM, bg, surface, border: blend(surface, ink, 12), text: ink, muted, subtle: blend(bg, ink, 50), accent, on_accent: ini_colour(text, "Selection", "ForegroundNormal") ?? ink
+        button: ini_colour(text, "Button", "BackgroundNormal"), other: ini_colour(text, "View", "BackgroundAlternate"), off: .Some(blend(surface, ink, 45))
+    })
+}
+
+/// The family and size of its font, such as `Noto Sans,10,-1,5,50,0,0,0,0,0`.
+pub fn read_desktop_font(text: str) -> Option<(str, f64)> {
+    let parts = (ini_value(text, "General", "font")?).split(",")
+    if parts.len() < 2 || parts[0].is_empty() { return .None }
+    .Some((parts[0].clone(), fycore.number.to_double(parts[1]) ?? 10.0))
+}

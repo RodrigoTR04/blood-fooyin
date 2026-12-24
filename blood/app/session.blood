@@ -16,7 +16,7 @@ pub struct Session {
     pub filtering: bool = false
     pub filters: str = fycore.filter.DEFAULT_FILTERS
     pub stop_after: bool = false
-    pub menu_bar: bool = false
+    pub menu_bar: bool = true
     pub finds_covers: bool = false
     pub closes_to_tray: bool = true
     pub desktop_controls: bool = true
@@ -65,7 +65,7 @@ pub struct Session {
     pub true_peak: bool = false
     pub scanner: fyaudio.Scanner = .Library
     pub album_script: str = ALBUM_SCRIPT
-    pub albums: bool = true
+    pub albums: bool = false
     pub list_pictures: bool = false
     pub visual: VisualKind = .Off
     pub spectrum: fyaudio.SpectrumStyle = fyaudio.SpectrumStyle {}
@@ -126,7 +126,7 @@ pub fn Session.text(s: Session) -> str {
     if m.random { modes.push("random") }
     let options: Vec<str> = []
     if s.stop_after { options.push("stop-after") }
-    if s.menu_bar { options.push("menu-bar") }
+    if !s.menu_bar { options.push("no-menu-bar") }
     if s.finds_covers { options.push("finds-covers") }
     if !s.closes_to_tray { options.push("close-quits") }
     if !s.desktop_controls { options.push("no-controls") }
@@ -152,7 +152,7 @@ pub fn Session.text(s: Session) -> str {
     if s.plays_in_files { options.push("plays-in-files") }
     if s.true_peak { options.push("true-peak") }
     if s.scanner == .Ffmpeg { options.push("ffmpeg-scanner") }
-    if !s.albums { options.push("no-albums") }
+    if s.albums { options.push("albums") }
     if s.list_pictures { options.push("list-pictures") }
     if s.edges_held { options.push("edges-held") }
     let scenes = if s.scenes == (SceneSettings {}) { "" } else { "projectm=${s.scenes.text()}\n" }
@@ -241,7 +241,7 @@ pub fn read_session(text: str) -> Session {
             "options" => {
                 let on = value.split(" ")
                 s.stop_after = on.contains("stop-after")
-                s.menu_bar = on.contains("menu-bar")
+                s.menu_bar = !on.contains("no-menu-bar")
                 s.finds_covers = on.contains("finds-covers")
                 s.closes_to_tray = !on.contains("close-quits")
                 s.desktop_controls = !on.contains("no-controls")
@@ -265,7 +265,7 @@ pub fn read_session(text: str) -> Session {
                 s.plays_in_files = on.contains("plays-in-files")
                 s.true_peak = on.contains("true-peak")
                 s.scanner = if on.contains("ffmpeg-scanner") { .Ffmpeg } else { .Library }
-                s.albums = !on.contains("no-albums")
+                s.albums = on.contains("albums")
                 s.list_pictures = on.contains("list-pictures")
                 s.discord = on.contains("discord")
                 s.tray = on.contains("tray")

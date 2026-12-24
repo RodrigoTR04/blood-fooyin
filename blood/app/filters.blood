@@ -312,7 +312,7 @@ priv fn choose_row(mut c: FilterColumn, row: u64, toggle: bool, extend: bool) {
 }
 
 /// Filters are about the library, but in a layout they can be there when something else is shown.
-priv fn to_library(mut p: Player) { if p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } }
+priv fn to_library(mut p: Player) { if !p.free.apart && p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } }
 
 pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
@@ -342,7 +342,7 @@ pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio
             }
             to_library(mut p)
             refresh(mut p)
-            let _ = p.view.scroll_to(0)
+            if p.free.apart { take_all(mut p) } else { let _ = p.view.scroll_to(0) }
             p.follow_filter(filter, mut out)
         }
         .Shut(filter) => { if filter < p.filters.columns.len() { p.filters.columns[filter].opened = .None } }
@@ -370,7 +370,7 @@ pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio
             choose_row(mut p.filters.columns[filter], row, false, false)
             to_library(mut p)
             refresh(mut p)
-            let _ = p.view.scroll_to(0)
+            if p.free.apart { take_all(mut p) } else { let _ = p.view.scroll_to(0) }
             if place_at(p, 0) is .Some(place) { start(mut p, place, mut out) }
         }
         .FlowTo { filter, item } => p.flow_to(filter, item, fycore.date.now_ms())

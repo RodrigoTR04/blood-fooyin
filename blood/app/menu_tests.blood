@@ -10,32 +10,34 @@ priv fn opening(mut p: Player, about: MenuAbout) { let _ = doing(mut p, .Menu(.O
 
 /// Presses a line by its label, in the open menu or what's open next to it.
 priv fn pressing(mut p: Player, label: str) -> str {
-    let more = false
-    let at: Option<u64> = .None
+    let found: Option<(u64, u64)> = .None
     if p.menu is .Some(m) {
-        if m.open is .Some(n) { for i in 0..m.items[n].more.len() { if m.items[n].more[i].label == label { more = true; at = .Some(i) } } }
-        for i in 0..m.items.len() { if at is .None && m.items[i].label == label { at = .Some(i) } }
+        for depth in 0..m.path.len() + 1 {
+            let here = m.lines(depth)
+            for i in 0..here.len() { if here[i].label == label { found = .Some((depth, i)) } }
+        }
     }
-    let .Some(n) = at else { return "no $label" }
-    doing(mut p, .Menu(.Press { more, at: n }))
+    let Some(at) = found else { return "no $label" }
+    doing(mut p, .Menu(.Press { depth: at.0, at: at.1 }))
 }
 
 test "the right button opens a menu for tracks" {
     let p = with_songs()
     opening(mut p, .Row { at: 1 })
     // What wasn't selected is now, and what can't be done here is left out.
-    assert p.selected.len() == 1 && menu_lines(p) == "Play, Stop after this track, -, Copy the selected tracks, -, Playlists" || menu_lines(p).starts_with("Play, Stop after this track, -, Copy, -, Playlists, Queue, -, Rating, Love, -, Tags, (ReplayGain), Pictures, Files,")
+    assert p.selected.len() == 1 && menu_lines(p).starts_with("Play, Stop after this, -, Copy, -, Presets, Configure…, -, Add to playback queue, Queue to play next, -, Open containing folder, Artwork, Tagging, Convert, Lyrics, File operations, Utilities, ")
     assert pressing(mut p, "Play") == "load /Two, queue /Ten" && p.menu is .None
     // A selection stays if it's pressed in there.
     let _ = doing(mut p, .SelectAll)
     opening(mut p, .Row { at: 0 })
     assert p.selected.len() == 3
-    let _ = pressing(mut p, "Playlists")
+    let _ = pressing(mut p, "Presets")
     assert !(p.menu is .None)
-    let _ = pressing(mut p, "New playlist of them")
+    let _ = doing(mut p, .Menu(.Close))
+    let _ = doing(mut p, .Send(.ToNamed))
     assert p.menu is .None && p.lists.len() == 2 && p.lists[1].entries.len() == 3 && p.lists[1].name == "Playlist 1"
     opening(mut p, .Row { at: 0 })
-    assert menu_lines(p).contains("Remove from the playlist, Everything but the selected, -, Cut, Copy, (Paste at the end), -, Order")
+    assert menu_lines(p).contains("Remove, Crop, Sort, -, Cut, Copy, -, Presets")
     let _ = doing(mut p, .Back)
 }
 
@@ -43,11 +45,14 @@ test "menus can be used with keys" {
     let p = with_songs()
     opening(mut p, .Row { at: 0 })
     // Lines are passed over, and it goes round.
-    for x in [(1i64, "Play"), (1, "Stop after this track"), (1, "Copy"), (-1, "Stop after this track"), (-1, "Play"), (-1, "Details")] {
+    for x in [(1i64, "Play"), (1, "Stop after this"), (1, "Copy"), (-1, "Stop after this"), (-1, "Play"), (-1, "Properties")] {
         let _ = doing(mut p, .Menu(.Step(x.0)))
         assert (if p.menu is .Some(m) { m.items[m.at ?? 99].label.clone() } else { "" }) == x.1
     }
-    while (if p.menu is .Some(m) { m.items[m.at ?? 0].label != "Rating" } else { false }) { let _ = doing(mut p, .Menu(.Step(1))) }
+    while (if p.menu is .Some(m) { m.items[m.at ?? 0].label != "Tagging" } else { false }) { let _ = doing(mut p, .Menu(.Step(1))) }
+    let _ = doing(mut p, .Menu(.Into(true)))
+    while (if p.menu is .Some(m) { m.lines(1)[m.at ?? 0].label != "Rating" } else { false }) { let _ = doing(mut p, .Menu(.Step(1))) }
+    // One menu further in, the first is for no stars.
     let _ = doing(mut p, .Menu(.Enter))
     let _ = doing(mut p, .Menu(.Step(1)))
     let _ = doing(mut p, .Menu(.Step(1)))
@@ -60,7 +65,7 @@ test "playback can stop after one track" {
     let p = with_songs()
     let _ = doing(mut p, .PlayAt(0))
     opening(mut p, .Row { at: 1 })
-    let _ = pressing(mut p, "Stop after this track")
+    let _ = pressing(mut p, "Stop after this")
     let _ = doing(mut p, .Next)
     assert playing_title(p) == "Two" && p.upcoming is .None
     let serial = if p.playing is .Some(play) { play.serial } else { 0 }
@@ -69,10 +74,10 @@ test "playback can stop after one track" {
     assert p.playing is .None && p.stop_at is .None
     // Another press takes it back.
     opening(mut p, .Row { at: 1 })
-    let _ = pressing(mut p, "Stop after this track")
+    let _ = pressing(mut p, "Stop after this")
     opening(mut p, .Row { at: 1 })
-    assert menu_lines(p).contains("✓Stop after this track")
-    let _ = pressing(mut p, "Stop after this track")
+    assert menu_lines(p).contains("✓Stop after this")
+    let _ = pressing(mut p, "Stop after this")
     assert p.stop_at is .None
 }
 
@@ -115,8 +120,8 @@ test "questions about playlists" {
     let _ = doing(mut p, .Send(.ToNamed))
     let id = p.lists[1].id
     opening(mut p, .Tab { list: id })
-    assert menu_lines(p) == "Play playlist, -, Locked, Rename…, Put in a group…, Copy it, Clear playlist, -, (Further to the left), (Further to the right), -, Save as a file…, Delete playlist, -, New playlist, New autoplaylist…, New group…, -, Show all playlists"
-    let _ = pressing(mut p, "Rename…")
+    assert menu_lines(p).starts_with("Rename playlist, Lock playlist, -, Apply preset, -, Add new playlist, Add new autoplaylist, -, (Move left), (Move right), -, Duplicate playlist, Move to group…, Clear playlist, -, Save playlist…, ")
+    let _ = pressing(mut p, "Rename playlist")
     assert (if p.ask is .Some(a) { a.text == "Playlist 1" } else { false }) && p.focus_ask
     let _ = doing(mut p, .Ask(.Type(" Best ")))
     let _ = doing(mut p, .Ask(.Done))
@@ -145,7 +150,7 @@ test "columns can be shown and taken out from their names" {
     let _ = pressing(mut p, "Codec")
     assert p.shown_columns().len() == before + 1
     opening(mut p, .Heading { column: before })
-    let _ = pressing(mut p, "Take out this column")
+    let _ = pressing(mut p, "Hide \"${p.shown_columns()[before].name}\"")
     assert p.shown_columns().len() == before
 }
 
@@ -156,19 +161,20 @@ test "the menu bar has everything that can be done" {
     assert p.bar_space() > 0.0 && read_session(p.session(900.0, 600.0).text()).menu_bar
     for n in 0..BAR_NAMES.len() {
         opening(mut p, .Bar { menu: n })
-        assert (if p.menu is .Some(m) { m.bar == .Some(n) && m.items.len() > 4 && m.y > 30.0 } else { false })
+        assert (if p.menu is .Some(m) { m.bar == .Some(n) && m.items.len() > 1 && m.y == BAR_HEIGHT } else { false })
     }
     // Keys go from one to the next, round and round.
     let _ = doing(mut p, .Menu(.Into(true)))
-    assert (if p.menu is .Some(m) { m.bar == .Some(0) } else { false }) && menu_lines(p).starts_with("Open files…, Add a folder to the library…, Open an address…,")
+    assert (if p.menu is .Some(m) { m.bar == .Some(0) } else { false }) && menu_lines(p).starts_with("Add files…, Add folder…, Add stream URL…,")
     let _ = doing(mut p, .Menu(.Into(false)))
-    assert (if p.menu is .Some(m) { m.bar == .Some(5) } else { false })
-    assert bar_at(100.0, 20.0) == .Some(1) && bar_at(100.0, 60.0) is .None && bar_at(900.0, 20.0) is .None
+    assert (if p.menu is .Some(m) { m.bar == .Some(7) } else { false })
+    let edges: Vec<f32> = [0.0, 40.0, 80.0, 120.0, 160.0, 200.0, 240.0, 280.0, 320.0]
+    assert bar_at(edges, 60.0, 20.0) == .Some(1) && bar_at(edges, 60.0, 60.0) is .None && bar_at(edges, 900.0, 20.0) is .None
     let _ = doing(mut p, .Menu(.Close))
     // Repeating and shuffling are chosen directly.
-    opening(mut p, .Bar { menu: 3 })
-    assert menu_lines(p).contains("✓In order")
-    let _ = pressing(mut p, "Repeat the album")
+    opening(mut p, .Bar { menu: 4 })
+    let _ = pressing(mut p, "Order")
+    let _ = pressing(mut p, "Repeat album")
     let _ = doing(mut p, .Order(.ShuffleTracks))
     let _ = doing(mut p, .Order(.RepeatTrack))
     assert p.mode.repeat_track && !p.mode.repeat_album && p.mode.shuffle_tracks

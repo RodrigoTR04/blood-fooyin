@@ -29,6 +29,10 @@ pub enum AskFor {
     AllCovers
     /// Whether every setting is to be as it comes.
     UsualSettings
+    /// What a new layout is called.
+    LayoutName
+    /// How to arrange the window.
+    EditHint
 }
 
 pub enum AskMsg {
@@ -46,12 +50,21 @@ pub struct Ask {
 }
 
 /// Whether there's something to type.
-priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings }
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings && a != .EditHint }
 
 pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Open(what) => {
             if what == .AllCovers && p.pictured_tracks().is_empty() { return }
+            if what == .EditHint {
+                p.ask = .Some(Ask { what })
+                return
+            }
+            if what == .LayoutName {
+                p.ask = .Some(Ask { what, text: p.look.fill("Layout %1", ["${p.all_layouts().len() + 1}"]) })
+                p.focus_ask = true
+                return
+            }
             if what == .NewGroup || what == .DeleteChosen {
                 if what == .DeleteChosen && p.switcher.chosen.len() == 0 { return }
                 p.ask = .Some(Ask { what, text: if what == .NewGroup { p.look.say("New group") } else { "" } })
@@ -81,18 +94,32 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
         } }
         .Close => { p.ask = .None }
         .No => {
+            let hint = if p.ask is .Some(a) { a.what == .EditHint } else { false }
             p.ask = .None
+            if hint {
+                p.set_option("Layout/HideEditHint", "true")
+                return
+            }
             p.go_on_after(false, mut out, mut jobs)
         }
         .Done => {
             let .Some(a) = move std.mem.take(mut p.ask) else { return }
             let text = fycore.text.trimmed(a.text)
             if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
-            if a.what == .About { return }
+            if a.what == .About || a.what == .EditHint { return }
             if a.what == .StationName || a.what == .StationAddress {
                 if text.is_empty() { return }
                 let wrong = p.change_station(text, a.what == .StationName)
                 if !wrong.is_empty() { p.message = wrong }
+                return
+            }
+            if a.what == .LayoutName {
+                if text.is_empty() { return }
+                let l = fycore.layout.Layout { name: text.clone(), nodes: [fycore.layout.Node {}] }
+                p.free.kept = [k.clone() for k in p.free.kept if k.name != text]
+                p.free.kept.push(l.clone())
+                p.use_layout(.Some(move l))
+                p.update_free(.Edit, mut out)
                 return
             }
             if a.what == .UsualSettings {
@@ -153,7 +180,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 return
             }
             match a.what {
-                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings => {}
+                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .LayoutName | .EditHint => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -197,12 +224,17 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
         .NameGroup => p.look.fill("A new name for %1", [group_name(p.switcher.asked)])
         .DeleteGroup => p.look.fill("Delete %1 and all playlists in it?", [group_name(p.switcher.asked)])
         .NewGroup => p.look.say("Create a new empty group")
+        .LayoutName => p.look.say("New layout")
+        .EditHint => std.text.join([
+            p.look.say("Add and arrange widgets to customise your layout."), p.look.say("• Find widgets in the palette on the right."), p.look.say("• Drag widgets from the palette to add them, or drag existing ones to move them.")
+            p.look.say("• Right-click any widget to split, replace, or remove it using the context menu.")
+        ], "\n\n")
         .DeleteChosen => p.look.fill("Remove %1 playlists?", ["${p.switcher.chosen.len()}"])
         .Edits => p.look.say("Save the tags that you changed?")
         .Address => p.look.say("The address of a file, playlist or station")
         .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -218,7 +250,8 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
                 if a.what.has_text() { v.field("text", title, a.text, field) { move text => Msg.Ask(.Type(text)) } }
                 v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                     v.space()
-                    if a.what != .About { button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
+                    if a.what != .About && a.what != .EditHint { button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }
+                    if a.what == .EditHint { button(mut v, p.look, "no", p.look.say("Don't show this again"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.No)) }
                     if a.what == .Edits { button(mut v, p.look, "no", p.look.say("Don't save"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.No)) }
                     button(mut v, p.look, "done", p.look.say(button_text), ui.kit.ButtonStyle { kind: if a.what is .Delete(_) || a.what == .Trash || a.what == .DeleteGroup || a.what == .DeleteChosen || a.what == .AllCovers || a.what == .UsualSettings { .Danger } else { .Primary }, size: .Sm }, .Ask(.Done))
                 }

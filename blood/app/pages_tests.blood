@@ -1,0 +1,57 @@
+namespace fooyin
+
+/// Changes a setting on its page and applies it.
+priv fn preferring(mut p: Player, key: str, value: str) {
+    let _ = doing(mut p, .Prefs(.Put { key: key.clone(), value: value.clone() }))
+    let _ = doing(mut p, .Prefs(.Apply))
+}
+
+test "every setting on the pages does what it says" {
+    let p = with_songs()
+    p.tab = .List { id: LIBRARY }
+    let _ = doing(mut p, .Prefs(.Go("General")))
+    assert p.settings_open && p.prefs.book.len() > 40 && !p.is_free()
+    let wrong: Vec<str> = []
+    let bound: u64 = 0
+    let missing: Set<str> = Set.new()
+    for s in read_pages() { for c in s.controls {
+        if c.key.is_empty() { continue }
+        let Some(before) = p.pref(c.key) else { let _ = missing.insert(c.key.clone()); continue }
+        bound += 1
+        // Some only have a value once what they're for is on.
+        if c.key == "Playlist/AutoExport" || c.key == "NowPlayingOutput/Enabled" || c.key == "Scrobbling/EnableScrobbleFilter" || c.key == "Player/SavePlaybackState" || c.key.starts_with("Lyrics/Save") || c.key == LANGUAGE || c.key == "Library/RestrictTypes" || c.key == "Library/ExcludeTypes" || c.key == "Playlist/AutoExportPath" { continue }
+        let values: Vec<str> = []
+        if c.kind == "combo" { for one in c.spec.split(";") { if (try one.find("=")).ok() is .Some(eq) { values.push(one[..eq].clone()) } } } else if c.kind == "spin" { values = [number_value(c, p.shown_number(c) + number_spec(c.spec).step)] } else if c.kind == "line" || c.kind == "script" || c.kind == "text" { values = ["%artist%"] } else { values = [p.toggled(c)] }
+        for x in values {
+            preferring(mut p, c.key, x)
+            let now = p.pref(c.key) ?? ""
+            let same = now == x || (if fycore.number.to_double(now) is .Some(a) { if fycore.number.to_double(x) is .Some(b) { std.f64.abs(a - b) < 0.02 } else { false } } else { false })
+            // Values that come to the same here as another.
+            let known = is_among(["Playlist/AutoExportType m3u", "Notify/PlaybackControls 6", "Notify/PlaybackControls 5", "Notify/PlaybackControls 3", "Engine/OutputBitDepth 5"], "${c.key} $x")
+            if !same && !known { wrong.push("${s.path} ${c.key} ${c.label}: $x gives $now") }
+        }
+        preferring(mut p, c.key, before)
+    } }
+    assert std.text.join(wrong, "\n") == ""
+    // How many there still are that this player doesn't have, which can only get fewer.
+    assert bound > 150 && missing.len() <= 100
+}
+
+test "settings only count once they're applied" {
+    let p = with_songs()
+    let _ = doing(mut p, .Setting(.Open))
+    let _ = doing(mut p, .Prefs(.Go("Playback")))
+    let _ = doing(mut p, .Prefs(.Put { key: "Playlist/CursorFollowsPlayback", value: "true" }))
+    assert !p.habits.cursor_follows
+    let _ = doing(mut p, .Prefs(.Cancel))
+    assert !p.habits.cursor_follows && !p.settings_open
+    let _ = doing(mut p, .Setting(.Open))
+    preferring(mut p, "Playlist/CursorFollowsPlayback", "true")
+    assert p.habits.cursor_follows && p.settings_open
+    // Searching goes to a page that says so.
+    let _ = doing(mut p, .Prefs(.Find("shuffle")))
+    assert p.prefs.at == "Playback"
+    let _ = doing(mut p, .Prefs(.ResetPage))
+    let _ = doing(mut p, .Prefs(.Ok))
+    assert !p.habits.cursor_follows && !p.settings_open
+}

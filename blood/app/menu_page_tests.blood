@@ -3,18 +3,18 @@ namespace fooyin
 test "entries of menus can be hidden" {
     let p = with_songs()
     let _ = doing(mut p, .MenuPage(.Open))
-    for id in ["ReplayGain", "Queue", "find-nothing", "Check files"] { let _ = doing(mut p, .MenuPage(.Toggle(id.clone()))) }
+    for id in ["ReplayGain", "Add to playback queue", "find-nothing", "Verify file integrity"] { let _ = doing(mut p, .MenuPage(.Toggle(id.clone()))) }
     opening(mut p, .Row { at: 0 })
     let lines = menu_lines(p)
-    assert !lines.contains("ReplayGain") && !lines.contains("Queue") && lines.contains("Files")
-    let inside = if p.menu is .Some(m) { std.text.join([std.text.join([y.label.clone() for y in x.more], ",") for x in m.items if x.id == "Files"], "") } else { "" }
-    assert inside.contains("Convert…") && !inside.contains("Check files")
+    assert !lines.contains("ReplayGain") && !lines.contains("Add to playback queue") && lines.contains("Utilities")
+    let inside = if p.menu is .Some(m) { std.text.join([std.text.join([y.label.clone() for y in x.more], ",") for x in m.items if x.id == "Utilities"], "") } else { "" }
+    assert inside.contains("Exclude from library") && !inside.contains("Verify file integrity")
     // The menu bar always has everything.
     opening(mut p, .Bar { menu: 1 })
-    assert menu_lines(p).contains("Order")
+    assert menu_lines(p).contains("Sort")
     let next = with_songs()
     next.restore(read_session(p.session(900.0, 600.0).text()))
-    assert hides_text(next.menu_hides) == hides_text(p.menu_hides) && next.menu_hides.contains("Check files")
+    assert hides_text(next.menu_hides) == hides_text(p.menu_hides) && next.menu_hides.contains("Verify file integrity")
     let _ = doing(mut p, .MenuPage(.All))
     assert p.menu_hides.len() == 0
 }

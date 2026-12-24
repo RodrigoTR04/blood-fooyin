@@ -1,0 +1,607 @@
+/// The settings as the C++ version shows them: categories on the left, and pages whose controls are laid out as there. What's
+/// changed only counts once it's applied.
+namespace fooyin
+
+/// A control of a page, or one of its texts.
+pub struct PageControl {
+    pub kind: str
+    pub id: i64
+    /// What it's in, or -1.
+    pub inside: i64
+    /// Where it is, and how much of each grows with the page, in percent.
+    pub place: (f32, f32, f32, f32)
+    pub grows: (f32, f32, f32, f32)
+    pub usable: bool
+    /// The controls that have to be on or off for it to be used.
+    pub needs: Vec<(bool, i64)> = []
+    pub label: str
+    pub tip: str
+    /// The setting, how its values are written, and which one it has at first.
+    pub key: str
+    pub spec: str
+    pub usual: str
+    pub hint: str
+}
+
+pub struct SettingsPageText {
+    pub path: str
+    pub tab: str
+    pub width: f32
+    pub height: f32
+    pub controls: Vec<PageControl> = []
+}
+
+pub enum PrefsMsg {
+    /// A page by its category, one of its tabs, and folding a category.
+    Go(str)
+    Tab(u64)
+    Fold(str)
+    Find(str)
+    Put { key: str, value: str }
+    /// What's typed in a field, which can be something that isn't a value yet.
+    Type { id: i64, key: str, text: str }
+    /// Opens the choices of a control below it.
+    Choices { id: i64, x: f32, y: f32 }
+    Colour { key: str, now: str }
+    Ok
+    Apply
+    Cancel
+    ResetPage
+    ResetAll
+}
+
+pub struct PrefsPage {
+    /// Which category is shown, and which of its tabs.
+    pub at: str = "General"
+    pub tab: u64 = 0
+    pub find: str = ""
+    pub folded: Set<str> = Set.new()
+    /// What was changed and not applied yet, by its setting.
+    pub changed: Map<str, str> = Map.new()
+    /// What's being typed, in the control it's typed in.
+    pub typing: Option<(i64, str)> = .None
+    pub book: Vec<SettingsPageText> = []
+}
+
+priv fn whole(text: str) -> f32 { (fycore.number.to_int(text) ?? 0).to_f32() }
+
+/// What the language is called among the settings here, as the C++ version keeps it apart.
+pub const LANGUAGE: str = "Language"
+
+/// All pages, from the table.
+pub fn read_pages() -> Vec<SettingsPageText> {
+    let out: Vec<SettingsPageText> = []
+    for l in PAGE_LINES {
+        let x = l.split("\t")
+        if x[0] == "#" {
+            out.push(SettingsPageText { path: x[1].clone(), tab: x[2].clone(), width: whole(x[3]), height: whole(x[4]) })
+            continue
+        }
+        let needs: Vec<(bool, i64)> = []
+        for n in x[12].split(",") { if n.len() > 1 { needs.push((n.starts_with("+"), fycore.number.to_int(n[1..].clone()) ?? -1)) } }
+        out[out.len() - 1].controls.push(PageControl {
+            kind: x[0].clone(), id: fycore.number.to_int(x[1]) ?? 0, inside: fycore.number.to_int(x[2]) ?? -1, place: (whole(x[3]), whole(x[4]), whole(x[5]), whole(x[6])), grows: (whole(x[7]) / 100.0, whole(x[8]) / 100.0, whole(x[9]) / 100.0, whole(x[10]) / 100.0)
+            usable: x[11] == "e", needs, label: x[13].replace("\\n", "\n"), tip: x[14].replace("\\n", "\n"), key: x[15].clone(), spec: x[16].clone(), usual: x[17].replace("\\n", "\n"), hint: x[18].clone()
+        })
+    }
+    for c in mut out[0].controls { if c.kind == "combo" && c.key.is_empty() { c.key = LANGUAGE } }
+    out
+}
+
+/// Categories in the order they're listed, with those that only hold others.
+fn PrefsPage.categories(q: PrefsPage) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in q.book {
+        let parts = p.path.split("/")
+        let path = ""
+        for i in 0..parts.len() {
+            path = if i == 0 { parts[0].clone() } else { "$path/${parts[i]}" }
+            if !out.contains(path) { out.push(path.clone()) }
+        }
+    }
+    out
+}
+
+fn PrefsPage.pages(q: PrefsPage) -> Vec<u64> { [i for i in 0..q.book.len() if q.book[i].path == q.at] }
+
+/// Whether a page says something with these words.
+priv fn page_says(p: Player, s: SettingsPageText, wanted: str) -> bool {
+    if wanted.is_empty() || fycore.text.lower("${s.path} ${s.tab}").contains(wanted) { return true }
+    for c in s.controls { if fycore.text.lower("${p.look.say(c.label)} ${p.look.say(c.tip)}").contains(wanted) { return true } }
+    false
+}
+
+/// What a control's setting is, with what hasn't been applied yet.
+fn Player.pref_now(p: Player, c: PageControl) -> str {
+    if p.prefs.changed.lookup(c.key) is .Some(x) { return x.clone() }
+    p.pref(c.key) ?? c.usual
+}
+
+/// Whether a box is ticked or one of several is chosen.
+fn Player.control_on(p: Player, c: PageControl) -> bool {
+    if c.key.is_empty() { return c.usual == "true" || c.usual == "1" }
+    let now = p.pref_now(c)
+    if c.kind == "radio" { return now == c.spec }
+    if c.spec == "colour" || c.spec == "font" || c.spec == "own" { return !now.is_empty() }
+    if c.spec.starts_with("bits:") {
+        let other = fycore.leading_number(c.spec[5..].clone())
+        let usual = fycore.leading_number(p.usual_of(c.key))
+        let mask = other ^ usual
+        return fycore.leading_number(now) & mask != 0
+    }
+    now == "true"
+}
+/// What bits a setting has at first, which its boxes say together.
+priv fn Player.usual_of(p: Player, key: str) -> str {
+    for s in p.prefs.book { for c in s.controls { if c.key == key && c.spec.starts_with("bits:") {
+        let bits: u64 = 0
+        for d in s.controls { if d.key == key { let one = fycore.leading_number(d.spec[5..].clone()); let _ = one } }
+        return "${usual_bits(key)}"
+    } } }
+    "0"
+}
+priv fn usual_bits(key: str) -> u64 { match key.clone() { "NowPlayingOutput/UpdateEvents" => 1, "Notify/PlaybackControls" => 6, "Interface/ToolButtonStyle" => 2, _ => 0 } }
+
+/// What a setting is when a box is pressed.
+fn Player.toggled(p: Player, c: PageControl) -> str {
+    let now = p.pref_now(c)
+    if c.kind == "radio" { return c.spec.clone() }
+    if c.spec.starts_with("bits:") {
+        let mask = fycore.leading_number(c.spec[5..].clone()) ^ usual_bits(c.key)
+        return "${fycore.leading_number(now) ^ mask}"
+    }
+    if c.spec == "own" { return if now.is_empty() { "0" } else { "" } }
+    if c.spec == "colour" { return if now.is_empty() { "#3daee9" } else { "" } }
+    if c.spec == "font" { return if now.is_empty() { "Noto Sans,10" } else { "" } }
+    if now == "true" { "false" } else { "true" }
+}
+
+priv fn control_by(s: SettingsPageText, id: i64) -> Option<u64> {
+    for i in 0..s.controls.len() { if s.controls[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// Whether a control can be used now: this player has its setting, and what it depends on is as it has to be.
+fn Player.control_works(p: Player, s: SettingsPageText, c: PageControl) -> bool {
+    for n in c.needs { if control_by(s, n.1) is .Some(i) { if p.control_on(s.controls[i]) != n.0 { return false } } }
+    if c.needs.is_empty() && !c.usable && !(c.key == "Interface/ShowTrayIcon" || c.key == "Interface/TrayOnClose") { return false }
+    if c.key.is_empty() { return true }
+    !(p.pref(c.key) is .None)
+}
+
+/// The numbers of a field for one: least, most, step, digits after the point, how the setting is written, and what's behind it.
+priv struct NumberSpec { least: f64, most: f64, step: f64, digits: u64, part: f64, suffix: str, special: str }
+priv fn number_spec(spec: str) -> NumberSpec {
+    let x = spec.split(" ")
+    if x.len() < 6 { return NumberSpec { least: 0.0, most: 100.0, step: 1.0, digits: 0, part: 1.0, suffix: "", special: "" } }
+    let n = [fycore.number.to_double(x[i]) ?? 0.0 for i in 0..5]
+    NumberSpec { least: n[0], most: n[1], step: if n[2] > 0.0 { n[2] } else { 1.0 }, digits: n[3].to_u64(), part: if n[4] > 0.0 { n[4] } else { 1.0 }, suffix: if x[5] == "-" { "" } else { x[5].replace("_", " ") }, special: if x.len() > 6 { x[6].replace("_", " ") } else { "" } }
+}
+priv fn number_text(n: f64, digits: u64) -> str { if digits == 0 { "${std.f64.round(n).to_i64()}" } else { std.text.fmt_f64_fixed(n, digits) } }
+fn Player.shown_number(p: Player, c: PageControl) -> f64 {
+    let s = number_spec(c.spec)
+    let own: Option<str> = if c.key.is_empty() { .None } else if p.prefs.changed.lookup(c.key) is .Some(x) { .Some(x.clone()) } else { p.pref(c.key) }
+    let .Some(text) = own else { return fycore.number.to_double(c.usual) ?? 0.0 }
+    (fycore.number.to_double(text) ?? 0.0) / s.part
+}
+/// The setting for a number that's shown.
+priv fn number_value(c: PageControl, n: f64) -> str {
+    let s = number_spec(c.spec)
+    let x = std.num.clamp(n, s.least, s.most) * s.part
+    let round = std.f64.round(x)
+    if std.f64.abs(x - round) < 0.0000001 { "${round.to_i64()}" } else { std.text.fmt_f64_fixed(x, 3) }
+}
+
+pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Go(path) => {
+            if p.prefs.book.is_empty() { p.prefs.book = read_pages() }
+            if !p.settings_open {
+                close_pages(mut p)
+                p.settings_open = true
+            }
+            p.prefs.at = path.clone()
+            p.prefs.tab = 0
+            p.prefs.typing = .None
+        }
+        .Tab(n) => { p.prefs.tab = n; p.prefs.typing = .None }
+        .Fold(path) => { if !p.prefs.folded.remove(path) { let _ = p.prefs.folded.insert(path.clone()) } }
+        .Find(text) => {
+            p.prefs.find = text.clone()
+            // The page that's shown is one of those that are found.
+            let wanted = fycore.text.lower(fycore.text.trimmed(text))
+            let here = [i for i in p.prefs.pages() if page_says(p, p.prefs.book[i], wanted)]
+            if here.is_empty() { for i in 0..p.prefs.book.len() { if page_says(p, p.prefs.book[i], wanted) {
+                p.prefs.at = p.prefs.book[i].path.clone()
+                p.prefs.tab = 0
+                break
+            } } }
+        }
+        .Put { key, value } => {
+            p.prefs.typing = .None
+            p.prefs.changed.insert(key.clone(), value.clone())
+        }
+        .Type { id, key, text } => {
+            p.prefs.typing = .Some((id, text.clone()))
+            for i in p.prefs.pages() { for c in p.prefs.book[i].controls {
+                if c.id != id || c.key != key { continue }
+                if c.kind != "spin" { p.prefs.changed.insert(key.clone(), text.clone()) } else if fycore.number.to_double(fycore.text.trimmed(text.replace(fycore.text.trimmed(number_spec(c.spec).suffix), ""))) is .Some(n) { p.prefs.changed.insert(key.clone(), number_value(c, n)) }
+            } }
+        }
+        .Choices { id, x, y } => {
+            for i in p.prefs.pages() { for c in p.prefs.book[i].controls {
+                if c.id != id || c.kind != "combo" || i != p.prefs.pages()[std.num.min(p.prefs.tab, p.prefs.pages().len() - 1)] { continue }
+                let now = p.pref_now(c)
+                let items: Vec<MenuItem> = []
+                if c.key == LANGUAGE {
+                    items.push(worded(p, "Use System Default", .Prefs(.Put { key: LANGUAGE, value: "" })).rounded(now.is_empty()))
+                    for x in p.languages { items.push(entry(x.name(), .Prefs(.Put { key: LANGUAGE, value: x.code.clone() })).rounded(now == x.code)) }
+                    p.menu = .Some(Menu { x, y, items })
+                    return
+                }
+                for one in c.spec.split(";") {
+                    let .Some(eq) = (try one.find("=")).ok() else { continue }
+                    items.push(entry(p.look.say(one[eq + 1..].clone()), .Prefs(.Put { key: c.key.clone(), value: one[..eq].clone() })).rounded(one[..eq] == now))
+                }
+                p.menu = .Some(Menu { x, y, items })
+                return
+            } }
+        }
+        .Colour { key, now } => p.update(.Pick(.Open { what: .Pref(key.clone()), now: now.clone() }), mut out, mut jobs)
+        .Apply | .Ok => {
+            p.prefs.typing = .None
+            // Switches come before what they're for.
+            let all: Vec<(str, str)> = []
+            for s in p.prefs.book { for c in s.controls { if !c.key.is_empty() { if move p.prefs.changed.remove(c.key) is .Some(x) { all.push((c.key.clone(), x)) } } } }
+            for x in all { p.set_pref(x.0, x.1, mut out, mut jobs) }
+            p.prefs.changed = Map.new()
+            if msg is .Ok { p.settings_open = false }
+        }
+        .Cancel => {
+            p.prefs.changed = Map.new()
+            p.prefs.typing = .None
+            p.settings_open = false
+        }
+        .ResetPage => { for i in p.prefs.pages() { for c in p.prefs.book[i].controls { if !c.key.is_empty() { p.prefs.changed.insert(c.key.clone(), usual_value(c)) } } } }
+        .ResetAll => p.update(.Ask(.Open(.UsualSettings)), mut out, mut jobs)
+    }
+}
+
+/// What a control's setting is at first.
+priv fn usual_value(c: PageControl) -> str {
+    if c.spec.starts_with("bits:") { return "${usual_bits(c.key)}" }
+    if c.kind == "spin" { return number_value(c, fycore.number.to_double(c.usual) ?? 0.0) }
+    if c.kind == "radio" { return if c.usual == "1" { c.spec.clone() } else { "" } }
+    c.usual.clone()
+}
+
+/// Pages that have a list or a table of their own, which this player draws itself.
+priv fn Player.draws_page(p: Player, path: str) -> bool {
+    let _ = p
+    is_among(["Interface/Context Menu", "Interface/Layout", "Interface/Selection Info", "Interface/Theme", "Library/Filters", "Library/Sorting", "Playback/Decoding", "Playback/DSP Manager", "Playback/Output/Devices", "Playlist/Columns", "Playlist/Presets", "Keyboard Shortcuts", "Tagging/Quick Tagger", "Tagging/Tag Editor", "Integrations/Run Services", "Integrations/Scrobbling/Services", "Lyrics/Sources", "Plugins", "Advanced"], path)
+}
+
+/// What a button of a page does.
+priv fn page_button(p: Player, path: str, label: str) -> Option<Msg> {
+    let _ = path
+    .Some(match label.clone() {
+        "Export Settings…" => .Choose(.SaveSettings)
+        "Import Settings…" => .Choose(.Settings)
+        "Configure statistics grouping…" => .Sharing(.Open)
+        "Open Configuration Folder" | "Open Data Folder" | "Open State Folder" => .OpenFolder("${p.organise.data}/fooyin-blood")
+        "Open Cache Folder" => .OpenFolder("${p.places_page.home}/.cache/fooyin-blood")
+        "Clear tracks with no lyrics found" => .Lyrics(.ForgetMissing)
+        "Quick Setup" | "Quick setup" => .Free(.QuickSetup)
+        _ => return .None
+    })
+}
+
+priv const NAV_WIDTH: f32 = 197.0
+priv const NAV_ROW: f32 = 24.0
+
+pub fn draw_prefs(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let l = p.look
+    let field = field_spec(mut v, l)
+    let wanted = fycore.text.lower(fycore.text.trimmed(p.prefs.find))
+    let high = height - BUTTON_HEIGHT - 12.0
+    v.row("prefs", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 6.0 }) { mut v =>
+        v.col("nav", ui.Box { w: .Fixed { pt: NAV_WIDTH }, h: .Fill, gap: 6.0 }) { mut v =>
+            v.field("filter", l.say("Filter…"), p.prefs.find, field) { move text => Msg.Prefs(.Find(text)) }
+            draw_categories(p, mut v, wanted, high - BUTTON_HEIGHT - 6.0)
+        }
+        v.col("page-side", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_page(p, mut v, width - NAV_WIDTH - 6.0, high, field) }
+    }
+    v.row("prefs-buttons", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        let usual = ui.kit.ButtonStyle { size: .Sm }
+        button(mut v, l, "reset-all", l.say("Reset All"), usual, .Prefs(.ResetAll))
+        button(mut v, l, "reset-page", l.say("Reset Page"), usual, .Prefs(.ResetPage))
+        v.space()
+        button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Prefs(.Ok))
+        button(mut v, l, "apply", l.say("Apply"), usual, .Prefs(.Apply))
+        button(mut v, l, "cancel", l.say("Cancel"), usual, .Prefs(.Cancel))
+    }
+}
+
+priv fn draw_categories(p: Player, mut v: ui.View<Msg>, wanted: str, high: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let all = p.prefs.categories()
+    let found: Vec<str> = []
+    for s in p.prefs.book { if page_says(p, s, wanted) { found.push(s.path.clone()) } }
+    // Those that hold one that's found are there too.
+    let shown = [x.clone() for x in all if wanted.is_empty() || under_any(x, found)]
+    let bare = ui.Style { radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 2.0, bottom: 0.0 }, clip_children: true }
+    let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(c.bg, c.accent, 0.13)), ..bare })
+    let picked = v.style(ui.Style { bg: .Some(c.accent), ..bare })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
+    v.col("tree-frame", ui.Box { w: .Fill, h: .Fixed { pt: high }, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        v.scroll("tree", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            for i in 0..shown.len() {
+                let path = shown[i]
+                let parts = path.split("/")
+                let level = parts.len() - 1
+                let hidden = false
+                for f in p.prefs.folded.items_view() { if path.starts_with("$f/") { hidden = true } }
+                if hidden && wanted.is_empty() { continue }
+                let more = has_inside(all, path)
+                // Whether something follows it at each level.
+                let after: u64 = 0
+                for k in 0..level + 1 {
+                    let above = std.text.join([parts[n].clone() for n in 0..k], "/")
+                    for j in i + 1..shown.len() {
+                        let x = shown[j].split("/")
+                        if x.len() == k + 1 && std.text.join([x[n].clone() for n in 0..k], "/") == above { after = after | 1u64 << k }
+                    }
+                }
+                let now = path == p.prefs.at
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: NAV_ROW }, align: .Center }) { mut v =>
+                    draw_branches(p, mut v, level, after, more, !p.prefs.folded.contains(path), i == 0, NAV_ROW)
+                    if more { v.on_click(.Prefs(.Fold(path.clone()))) }
+                    v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: if now { picked } else { plain } }) { mut v => v.text_box("name", l.say(parts[level]), .Fill, .Fixed { pt: 20.0 }, if now { lit } else { text }) }
+                    v.on_click(.Prefs(.Go(path.clone())))
+                }
+            }
+        }
+    }
+}
+priv fn under_any(path: str, found: Vec<str>) -> bool {
+    for f in found { if f == path || f.starts_with("$path/") { return true } }
+    false
+}
+priv fn has_inside(all: Vec<str>, path: str) -> bool {
+    for x in all { if x.starts_with("$path/") { return true } }
+    false
+}
+
+priv fn draw_page(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let c = l.colours.clone()
+    let all = p.prefs.pages()
+    if all.is_empty() {
+        draw_note(p, mut v, l.say("Select a page from this category."))
+        return
+    }
+    if p.draws_page(p.prefs.at) {
+        draw_own_page(p, mut v, width, height, field)
+        return
+    }
+    let at = std.num.min(p.prefs.tab, all.len() - 1)
+    if all.len() == 1 {
+        draw_controls_of(p, mut v, p.prefs.book[all[0]], width, height, field)
+        return
+    }
+    v.stack("page-tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v =>
+        v.col("line-place", ui.Box { w: .Fill, h: .Fill, justify: .End }) { mut v => v.rect("line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(l.line) }) }) }
+        v.row("row", ui.Box { w: .Fill, h: .Fill, align: .End }) { mut v => for i in 0..all.len() { tab_button(mut v, l, "tab-$i", l.say(p.prefs.book[all[i]].tab), i == at, .Ghost, .Prefs(.Tab(i))) } }
+    }
+    v.col("tab-body", ui.Box { w: .Fill, h: .Fixed { pt: height - TAB_HEIGHT }, pad: ui.Insets { left: 3.0, right: 3.0, top: 3.0, bottom: 0.0 } }) { mut v => draw_controls_of(p, mut v, p.prefs.book[all[at]], width - 6.0, height - TAB_HEIGHT - 3.0, field) }
+    let _ = c
+}
+
+/// Draws a page with everything where the C++ version has it, for this much room.
+priv fn draw_controls_of(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, width: f32, height: f32, field: ui.FieldSpec) {
+    let low: f32 = 0.0
+    for c in s.controls { low = std.num.max(low, c.place.1 + c.place.3) }
+    let high = std.num.max(height, low + 4.0)
+    let (more_w, more_h) = (width - s.width, high - s.height)
+    // It's in a list that scrolls if there isn't enough room.
+    v.scroll("page-scroll", ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
+        v.stack("page", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high } }) { mut v =>
+            for c in s.controls {
+                let x = c.place.0 + more_w * c.grows.0
+                let y = c.place.1 + more_h * c.grows.1
+                let w = std.num.max(c.place.2 + more_w * c.grows.2, 8.0)
+                let h = std.num.max(c.place.3 + more_h * c.grows.3, 8.0)
+                v.col("c-${c.id}", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(y, 0.0) })
+                    v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: h } }) { mut v =>
+                        v.spacer("before", .Fixed { pt: std.num.max(x, 0.0) }, .Fixed { pt: 1.0 })
+                        v.row("control", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v => draw_control(p, mut v, s, c, w, h, field) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: PageControl, w: f32, h: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let t = l.colours.clone()
+    let works = p.control_works(s, c)
+    let ink = if works { t.text } else { l.off }
+    let key = c.key.clone()
+    match c.kind.clone() {
+        "group" | "groupcheck" => {
+            v.stack("group", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: v.style(ui.Style { bg: .Some(l.panel), border: .Some(l.line), border_w: 1.0, radius: 5.0 }) }) { mut v =>
+                v.row("title-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center, gap: 6.0 }) { mut v =>
+                    if c.kind == "groupcheck" { draw_indicator(mut v, l, p.control_on(c), false, !works) }
+                    v.text("title", l.say(c.label), v.style(ui.Style { color: .Some(ink) }))
+                }
+                if c.kind == "groupcheck" && works { v.on_click(.Prefs(.Put { key, value: p.toggled(c) })) }
+            }
+        }
+        "label" => v.text_box("label", l.say(c.label), .Fixed { pt: w + 4.0 }, .Hug, v.style(ui.Style { color: .Some(if c.usable { t.text } else { l.off }) }))
+        "hint" => v.row("hint", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Start }) { mut v =>
+            sign(p, mut v, "icon", "dialog-information", SMALL_SIGN, false)
+            v.text_box("text", l.say(c.label), .Fixed { pt: w - 20.0 }, .Hug, v.style(ui.Style { color: .Some(t.text) }))
+        }
+        "check" | "radio" => {
+            v.stack("box", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
+                v.row("shown", ui.Box { w: .Fill, h: .Fill, gap: 5.0, align: .Center, pad: ui.Insets { left: 2.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                    draw_indicator(mut v, l, p.control_on(c), c.kind == "radio", !works)
+                    v.text_box("label", l.say(c.label), .Fixed { pt: std.num.max(w - 18.0, 10.0) }, .Hug, v.style(ui.Style { color: .Some(ink) }))
+                }
+                if works && !key.is_empty() { v.button_box("press", l.say(c.label), .Fill, .Fill, nothing_style(mut v), .Prefs(.Put { key, value: p.toggled(c) })) }
+            }
+        }
+        "combo" => {
+            let now = p.pref_now(c)
+            let shown = now.clone()
+            for one in c.spec.split(";") { if (try one.find("=")).ok() is .Some(eq) { if one[..eq] == now { shown = one[eq + 1..].clone() } } }
+            if c.key == LANGUAGE {
+                shown = "Use System Default"
+                for x in p.languages { if x.code == now && !now.is_empty() { shown = x.name() } }
+            }
+            let style = v.style(ui.Style { bg: .Some(t.surface), border: .Some(l.head_line), hover_border: .Some(if works { t.accent } else { l.head_line }), border_w: 1.0, radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 8.0, bottom: 0.0 }, clip_children: true })
+            v.row("combo", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style }) { mut v =>
+                v.text_box("now", l.say(shown), .Fixed { pt: std.num.max(w - 30.0, 10.0) }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(ink), clip_children: true }))
+                draw_down_arrow(mut v, "arrow", ink)
+            }
+            if works && !key.is_empty() {
+                let id = c.id
+                v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Prefs(.Choices { id, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
+            }
+        }
+        "spin" => {
+            let n = number_spec(c.spec)
+            let value = p.shown_number(c)
+            let text = if !n.special.is_empty() && value <= n.least { l.say(n.special) } else { "${number_text(value, n.digits)}${n.suffix}" }
+            if p.prefs.typing is .Some(x) { if x.0 == c.id { text = x.1.clone() } }
+            let id = c.id
+            let spec = field_sized(mut v, l, "spinBox", h)
+            v.row("spin", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, gap: 2.0 }) { mut v =>
+                v.row("typed", ui.Box { w: .Fixed { pt: std.num.max(w - 20.0, 20.0) }, h: .Fill }) { mut v =>
+                    if works && !key.is_empty() { v.field("value", l.say(c.tip), text, spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x }) } } else { draw_dead_field(p, mut v, text, w - 20.0, h) }
+                }
+                v.col("arrows", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                    for up in [true, false] {
+                        v.stack(if up { "up" } else { "down" }, ui.Box { w: .Fill, h: .Fixed { pt: h / 2.0 } }) { mut v =>
+                            v.col("mark", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => draw_small_arrow(mut v, "arrow", up, ink) }
+                            if works && !c.key.is_empty() { v.button_box("press", if up { l.say("More") } else { l.say("Less") }, .Fill, .Fill, nothing_style(mut v), .Prefs(.Put { key: c.key.clone(), value: number_value(c, value + if up { n.step } else { 0.0 - n.step }) })) }
+                        }
+                    }
+                }
+            }
+        }
+        "slider" => {
+            // The number beside it says which setting it's for.
+            let owner = c.clone()
+            for o in s.controls { if o.kind == "spin" && o.inside == c.inside && c.inside >= 0 { owner = o.clone() } }
+            let n = number_spec(owner.spec)
+            let on = p.control_works(s, owner) && !owner.key.is_empty()
+            let part = ((p.shown_number(owner) - n.least) / std.num.max(n.most - n.least, 0.0001)).to_f32()
+            slider(mut v, l, "slider", l.say(c.tip), part, ui.kit.SliderSpec { width: w, step: 0.0, disabled: !on }) { x => Msg.Prefs(.Put { key: owner.key.clone(), value: number_value(owner, slid_to(n, x.to_f64())) }) }
+        }
+        "line" | "script" | "text" => {
+            let text = p.pref_now(c)
+            if p.prefs.typing is .Some(x) { if x.0 == c.id { text = x.1.clone() } }
+            let id = c.id
+            let spec = field_sized(mut v, l, "lineEdit", if c.kind == "text" { 32.0 } else { h })
+            if works && !key.is_empty() { v.field("value", if c.hint.is_empty() { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } } else { draw_dead_field(p, mut v, text, w, h) }
+        }
+        "swatch" => {
+            // The box before it says which setting it's for.
+            let owner = c.clone()
+            for o in s.controls { if o.kind == "check" && o.inside == c.inside { owner = o.clone() } }
+            let now = p.pref_now(owner)
+            let shade = if read_colour(now) is .Some(x) { rgb(x) } else { l.off }
+            v.row("swatch", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: v.style(ui.Style { bg: .Some(shade), border: .Some(l.line), border_w: 1.0, radius: 3.0, opacity: if p.control_on(owner) { 1.0 } else { 0.45 } }) }) { mut _v => {} }
+            if p.control_on(owner) && !(p.pref(owner.key) is .None) { v.on_click(.Prefs(.Colour { key: owner.key.clone(), now })) }
+        }
+        "button" => {
+            let does = page_button(p, s.path, c.label)
+            let style = ui.kit.ButtonStyle { size: .Sm, disabled: does is .None }
+            v.row("wide", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v => wide_button(mut v, l, "button", l.say(c.label), w, h, style, does ?? Msg.Tick) }
+        }
+        _ => {}
+    }
+}
+
+priv fn nothing_style(mut v: ui.View<Msg>) -> ui.StyleId { v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() }) }
+
+/// A place on a slider as one of the numbers it goes through.
+priv fn slid_to(n: NumberSpec, part: f64) -> f64 {
+    let x = part * (n.most - n.least)
+    n.least + std.f64.round(x * 100.0) / 100.0
+}
+
+/// A field that can't be used now.
+priv fn draw_dead_field(p: Player, mut v: ui.View<Msg>, text: str, w: f32, h: f32) {
+    let l = p.look
+    v.row("dead", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0, bg: .Some(ui.Color.over_srgb(l.window, l.colours.bg, 0.5)), pad: ui.Insets.xy(6.0, 0.0), clip_children: true }) }) { mut v => v.text_box("text", text.replace("\n", "; "), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.off), clip_children: true })) }
+}
+
+/// A button as wide as its place.
+pub fn wide_button(mut v: ui.View<Msg>, l: Look, key: str, label: str, w: f32, h: f32, spec: ui.kit.ButtonStyle, move msg: Msg) {
+    let t = l.colours
+    let base = ui.Style { font: ui.Font.aligned(13.0, 0u8, .Center), bg: .Some(t.surface), color: .Some(if spec.disabled { l.off } else { t.text }), border: .Some(l.head_line), border_w: 1.0, radius: 5.0 }
+    if spec.disabled {
+        let _ = move msg
+        v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, justify: .Center, style: v.style(base) }) { mut v => v.text("label", label, v.style(ui.Style { color: .Some(l.off) })) }
+        return
+    }
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, v.style(ui.Style { hover_border: .Some(t.accent), pressed_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.33)), pressed_border: .Some(t.accent), ..base }), move msg)
+}
+
+priv fn draw_down_arrow(mut v: ui.View<Msg>, key: str, ink: ui.Color) {
+    v.canvas(key, ui.Size { w: 12.0, h: 12.0 }) { mut c, _ =>
+        let line = ui.canvas.StrokeStyle { width: 1.0, ink }
+        c.line(ui.canvas.Pt.new(1.5, 4.0), ui.canvas.Pt.new(6.0, 8.5), line)
+        c.line(ui.canvas.Pt.new(6.0, 8.5), ui.canvas.Pt.new(10.5, 4.0), line)
+    }
+}
+priv fn draw_small_arrow(mut v: ui.View<Msg>, key: str, up: bool, ink: ui.Color) {
+    v.canvas(key, ui.Size { w: 10.0, h: 8.0 }) { mut c, _ =>
+        let line = ui.canvas.StrokeStyle { width: 1.0, ink }
+        let (a, b): (f32, f32) = if up { (6.0, 2.0) } else { (2.0, 6.0) }
+        c.line(ui.canvas.Pt.new(1.0, a), ui.canvas.Pt.new(5.0, b), line)
+        c.line(ui.canvas.Pt.new(5.0, b), ui.canvas.Pt.new(9.0, a), line)
+    }
+}
+
+/// The pages with lists.
+priv fn draw_own_page(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    match p.prefs.at.clone() {
+        "Interface/Context Menu" => draw_menu_page(p, mut v, width)
+        "Interface/Layout" => draw_layouts(p, mut v, width, field)
+        "Interface/Theme" => draw_skin(p, mut v, width, field)
+        "Library/Filters" => draw_filter_page(p, mut v, width)
+        "Library/Sorting" => draw_arrange(p, mut v, width, field)
+        "Playback/DSP Manager" | "Playback/Output/Devices" => draw_equaliser(p, mut v, width, field)
+        "Playlist/Columns" => draw_columns(p, mut v, width, field)
+        "Playlist/Presets" => draw_lists_page(p, mut v, width, field)
+        "Keyboard Shortcuts" => draw_key_page(p, mut v, width, field)
+        "Tagging/Quick Tagger" | "Integrations/Run Services" => draw_quick(p, mut v, width, field)
+        "Integrations/Scrobbling/Services" => draw_scrobble(p, mut v, width, field)
+        "Lyrics/Sources" => draw_controls_of(p, mut v, p.prefs.book[p.prefs.pages()[0]], width, height, field)
+        _ => draw_note(p, mut v, p.look.say("There's nothing to set here in this player."))
+    }
+}
+
+priv fn draw_filter_page(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let head = v.style(l.header_style())
+    v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_HEIGHT }, align: .Center, pad: ui.Insets.xy(8.0, 0.0), style: head }) { mut v =>
+        v.text_box("name", l.say("Name"), .Fixed { pt: width * 0.3 }, .Fixed { pt: 20.0 }, text)
+        v.text_box("query", l.say("Query"), .Fixed { pt: width * 0.55 }, .Fixed { pt: 20.0 }, text)
+    }
+    for i in p.kept_searches() {
+        v.row("row-$i", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+            v.text_box("name", p.presets[i].name, .Fixed { pt: width * 0.3 }, .Fixed { pt: 20.0 }, text)
+            v.text_box("query", p.presets[i].text, .Fixed { pt: width * 0.55 }, .Fixed { pt: 20.0 }, text)
+            button(mut v, l, "remove", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Presets(.Remove(i)))
+        }
+    }
+}

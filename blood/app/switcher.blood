@@ -310,17 +310,17 @@ pub fn Player.use_lists_state(mut p: Player, text: str) {
 }
 
 /// About how wide a tab is.
-priv fn tab_width(name: str) -> f32 { std.num.min(fycore.text.utf16_len(name).to_f32() * 7.2, 400.0) + 24.0 }
+priv fn tab_width(name: str) -> f32 { std.num.min(fycore.text.utf16_len(name).to_f32() * 7.2, 400.0) + 36.0 }
 
 /// The playlists whose tabs fit in `room`, and always the one that's shown. The library comes first.
 pub fn Player.fitting_tabs(p: Player, room: f32) -> Vec<u64> {
     let shown = tab_list(p) ?? 0
-    let left = room - tab_width(p.tab_label(p.lists[0]))
+    let left = room - if p.free.apart { 0.0 } else { tab_width(p.tab_label(p.lists[0])) }
     if shown != 0 { left -= tab_width(p.tab_label(p.lists[shown])) }
     let out: Vec<u64> = []
     for i in 0..p.lists.len() {
         if i == 0 || i == shown {
-            out.push(i)
+            if i > 0 || !p.free.apart { out.push(i) }
             continue
         }
         left -= tab_width(p.tab_label(p.lists[i])) + if p.flag("PlaylistTabs/ShowCloseButton") { 30.0 } else { 0.0 }

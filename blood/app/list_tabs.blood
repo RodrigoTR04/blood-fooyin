@@ -36,7 +36,7 @@ pub fn Player.tab_label(p: Player, l: fycore.playlist.Playlist) -> str {
 
 /// Draws a tab for each playlist that fits. `room` is what they have together, and `fills` whether they take all of it.
 pub fn draw_tabs_of_lists(p: Player, mut v: ui.View<Msg>, room: f32, down: bool) {
-    let some = if down { [i for i in 0..p.lists.len()] } else { p.fitting_tabs(room) }
+    let some = if down { [i for i in 0..p.lists.len() if i > 0 || !p.free.apart] } else { p.fitting_tabs(room) }
     let fills = p.flag("PlaylistTabs/ExpandToFill")
     let closes = p.flag("PlaylistTabs/ShowCloseButton")
     let style = v.style(ui.Style { clip_children: true })
@@ -48,7 +48,7 @@ pub fn draw_tabs_of_lists(p: Player, mut v: ui.View<Msg>, room: f32, down: bool)
         if fills {
             v.row("wide-$id", ui.Box { w: .Fixed { pt: std.num.max(wide, 40.0) }, h: .Hug, justify: .Center, style }) { mut v => button(mut v, p.look, "list-$id", p.tab_label(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id })) }
             v.on_click(.Show(.List { id }))
-        } else { tab_button(mut v, p.look, "list-$id", p.tab_label(list), p.tab == (Tab.List { id }), kind, .Show(.List { id })) }
+        } else { tab_with(mut v, p.look, "list-$id", p.tab_label(list), p.tab == (Tab.List { id }), if p.active == id && !(p.playing is .None) { p.signs.pictures.lookup(if p.state == fyaudio.PAUSED { "media-playback-pause:16" } else { "media-playback-start:16" }) ?? ui.ImageId.none() } else { ui.ImageId.none() }, .Show(.List { id })) }
         tab_input(p, mut v, id, false)
         if id != LIBRARY { slides_tab(mut v, id) }
         if closes && id != LIBRARY { button(mut v, p.look, "close-$id", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Ask(.Open(.Delete(id)))) }

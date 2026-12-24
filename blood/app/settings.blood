@@ -106,7 +106,9 @@ pub fn Player.go_on(mut p: Player, r: Resumption, mut out: Vec<fyaudio.Command>)
 pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     match msg {
         .Open => {
+            if p.prefs.book.is_empty() { p.prefs.book = read_pages() }
             close_pages(mut p)
+            p.prefs.changed = Map.new()
             p.settings_open = true
         }
         .Close => { p.settings_open = false }
@@ -135,7 +137,7 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
             if h.fixed_volume { p.volume = 1.0 }
             prepare_next(mut p, mut out)
         }
-        .StartHidden => { p.starts_hidden = !p.starts_hidden }
+        .StartHidden => p.set_option("Interface/StartupBehaviour", if p.opt("Interface/StartupBehaviour") == "2" { "3" } else { "2" })
         .SearchRules(rules) => {
             p.search_rules = rules.clone()
             let text = p.search.clone()
@@ -184,7 +186,7 @@ priv fn choices(p: Player) -> Vec<Choice> {
         Choice { key: "tray", title: "Icon in the system tray", about: "It has the controls in its menu.", on: p.tray, msg: .Setting(.Tray) }
         Choice { key: "closes-to-tray", title: "Closing the window only hides it", about: if p.tray { "The music goes on, and Quit in the icon's menu ends the player." } else { "Only with the icon in the system tray." }, on: p.closes_to_tray, msg: .Setting(.ClosesToTray) }
         Choice { key: "controls", title: "Let the desktop control the player", about: "Media keys, and the controls in the panel and on the lock screen.", on: p.desktop_controls, msg: .Setting(.DesktopControls) }
-        Choice { key: "start-hidden", title: "Start in the system tray", about: if p.tray { "Without the window, which the icon brings." } else { "Only with the icon in the system tray." }, on: p.starts_hidden, msg: .Setting(.StartHidden) }
+        Choice { key: "start-hidden", title: "Start in the system tray", about: if p.tray { "Without the window, which the icon brings." } else { "Only with the icon in the system tray." }, on: p.opt("Interface/StartupBehaviour") == "2", msg: .Setting(.StartHidden) }
         Choice { key: "discord", title: "Show what's playing on Discord", about: "Others see the title, artist and album on your profile while Discord is running.", on: p.discord, msg: .Setting(.Discord) }
         Choice { key: "albums", title: "Show albums with their covers", about: "Above the first track of each album in the library and playlists.", on: p.show_albums, msg: .Setting(.Albums) }
         Choice { key: "various", title: "Compilations are by Various Artists", about: "If their COMPILATION tag is 1 and they don't name an album artist.", on: p.various, msg: .Setting(.Various) }

@@ -1,7 +1,7 @@
 /// What's around the rows of lists: a bar to scroll with, headers that stay in view, and selecting by dragging.
 namespace fooyin
 
-pub const SCROLLBAR: f32 = 12.0
+pub const SCROLLBAR: f32 = 21.0
 
 /// Lists that have a bar to scroll with.
 @derive(Copy, Eq)
@@ -11,32 +11,36 @@ pub enum Scrolls { Tracks, Tree, Queue, Filter { at: u64 } }
 pub fn has_more(l: ui.VList) -> bool { l.rows.total() > l.view }
 
 /// Draws the bar, which goes to where it's pressed or dragged.
-pub fn draw_scrollbar(mut v: ui.View<Msg>, look: Look, l: ui.VList, what: Scrolls) {
+pub fn draw_scrollbar(mut v: ui.View<Msg>, look: Look, l: ui.VList, what: Scrolls) { draw_long_scrollbar(mut v, look, l, what, 0.0) }
+
+/// The same where it's next to more than the list, such as a header.
+pub fn draw_long_scrollbar(mut v: ui.View<Msg>, look: Look, l: ui.VList, what: Scrolls, longer: f32) {
     let all = std.num.max(l.rows.total(), 1).to_f32()
     let seen = l.view.to_f32()
-    let high = ui.engine.points(l.view)
+    let high = ui.engine.points(l.view) + longer - 6.0
     let least = look.size_of("scrollBar", "", "minimumThumbLength", 24.0)
     let thumb = std.num.clamp(high * seen / all, least, std.num.max(high, least))
     let room = std.num.max(high - thumb, 1.0)
     let above = room * l.offset().to_f32() / std.num.max(all - seen, 1.0)
     let c = look.colours.clone()
-    let side = std.num.clamp(look.size_of("scrollBar", "normal", "sideInset", 3.0), 0.0, SCROLLBAR / 2.0 - 1.0)
-    let bg = look.ink_of("scrollBar", "normal", "backgroundColour", c.subtle).with_alpha(look.size_of("scrollBar", "normal", "opacity", 45.0) / 100.0)
-    let over = look.ink_of("scrollBar", "hovered", "backgroundColour", c.subtle).with_alpha(look.size_of("scrollBar", "hovered", "opacity", 100.0) / 100.0)
+    let side = std.num.clamp(look.size_of("scrollBar", "normal", "sideInset", 6.0), 0.0, SCROLLBAR / 2.0 - 1.0)
+    let bg = look.ink_of("scrollBar", "normal", "backgroundColour", ui.Color.over_srgb(c.bg, c.accent, 0.42)).with_alpha(look.size_of("scrollBar", "normal", "opacity", 100.0) / 100.0)
+    let over = look.ink_of("scrollBar", "hovered", "backgroundColour", ui.Color.over_srgb(c.bg, c.accent, 0.75)).with_alpha(look.size_of("scrollBar", "hovered", "opacity", 100.0) / 100.0)
     let round = (SCROLLBAR - side * 2.0) / 2.0 * std.num.clamp(look.size_of("scrollBar", "normal", "cornerRadius", 100.0), 0.0, 100.0) / 100.0
     let hides = look.on_of("scrollBar", "autoHide", "enabled", false)
     let track = if !look.dresses("scrollBar") || !look.on_of("scrollBar", "track.normal", "visible", true) { ui.Color.clear() } else { look.ink_of("scrollBar", "track.normal", "backgroundColour", ui.Color.clear()) }
     let thumb_style = v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(over), border_w: look.size_of("scrollBar", "normal", "borderWidth", 0.0), border: .Some(look.ink_of("scrollBar", "normal", "borderColour", c.accent)), hover_border: .Some(look.ink_of("scrollBar", "hovered", "borderColour", c.accent)), radius: round, opacity: if hides { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: hides })
-    v.col("scrollbar", ui.Box { w: .Fixed { pt: SCROLLBAR }, h: .Fixed { pt: high }, pad: ui.Insets.xy(side, 0.0), style: v.style(ui.Style { bg: .Some(track), hover_bg: .Some(track), pressed_bg: .Some(track) }) }) { mut v =>
+    v.rect("scroll-line", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: high + 6.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.over_srgb(c.bg, c.text, 0.2)) }) })
+    v.col("scrollbar", ui.Box { w: .Fixed { pt: SCROLLBAR - 1.0 }, h: .Fixed { pt: high + 6.0 }, pad: ui.Insets.xy(side, 3.0), style: v.style(ui.Style { bg: .Some(track), hover_bg: .Some(track), pressed_bg: .Some(track) }) }) { mut v =>
         v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(above, 0.0) })
         v.rect("thumb", ui.Box { w: .Fill, h: .Fixed { pt: thumb }, style: thumb_style })
     }
     v.on_drag { e =>
         if e.kind is .Cancel { return .None }
         // From where it was taken hold of if that's on it, and else to there.
-        let grabbed = e.start_y - e.rect.y - above
+        let grabbed = e.start_y - e.rect.y - 3.0 - above
         let within = if grabbed >= 0.0 && grabbed <= thumb { grabbed } else { thumb / 2.0 }
-        .Some(Msg.ScrollTo { what, part: std.num.clamp((e.y - e.rect.y - within) / room, 0.0, 1.0) })
+        .Some(Msg.ScrollTo { what, part: std.num.clamp((e.y - e.rect.y - 3.0 - within) / room, 0.0, 1.0) })
     }
 }
 
@@ -55,15 +59,19 @@ pub fn Player.scroll_part_of(mut p: Player, what: Scrolls, part: f32) {
 pub fn draw_track_list(p: Player, mut v: ui.View<Msg>, width: f32) {
     let bar = p.flag("PlaylistWidget/Scrollbar") && has_more(p.view)
     let inner = if bar { width - SCROLLBAR } else { width }
+    v.row("list-across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+    v.col("list-main", ui.Box { w: .Fixed { pt: inner }, h: .Fill }) { mut v =>
     if p.shows_header() { draw_header(p, mut v, inner) }
     if (p.tab is .Radio) && p.shown.is_empty() { v.text("radio-hint", p.radio_hint(), v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
     v.stack("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             v.col("tracks-side", ui.Box { w: .Fixed { pt: inner }, h: .Fill }) { mut v => draw_rows(p, mut v, inner) }
-            if bar { draw_scrollbar(mut v, p.look, p.view, .Tracks) }
         }
         draw_staying(p, mut v, inner)
         draw_sweep(p, mut v)
+    }
+    }
+    if bar { draw_long_scrollbar(mut v, p.look, p.view, .Tracks, if p.shows_header() { HEADER_HEIGHT * p.part_font("Playlist").times() } else { 0.0 }) }
     }
 }
 

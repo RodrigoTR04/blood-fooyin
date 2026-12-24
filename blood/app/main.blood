@@ -69,6 +69,31 @@ priv struct Uploaded {
     disc: Option<fyaudio.Image> = .None
 }
 
+/// The colours of the desktop, from KDE's settings.
+priv fn desktop_colours(home: str) -> Option<Colours> needs { std.sys.Fs, std.sys.Env } {
+    let folder = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
+    let text = ""
+    for name in ["kdedefaults/kdeglobals", "kdeglobals"] { if (try std.sys.Fs.read_text("$folder/$name")).ok() is .Some(x) { text = "$text\n$x" } }
+    read_desktop_colours(text)
+}
+
+/// Gives the window the icons for its colours and scale.
+priv fn show_signs(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost } {
+    let Some(info) = r.window(.Main) else { return }
+    let wanted = p.missing_signs(info.scale)
+    if wanted.is_empty() { return }
+    let all: Map<str, ui.ImageId> = Map.new()
+    for id in p.signs.pictures.values_view() { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+    for w in wanted {
+        let picture = paint_shapes(w.1, w.2, w.3)
+        let id = ui.ImageId.none()
+        let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(picture.view_of(), w.2, w.2) }
+        if !id.is_none() { all.insert(w.0.clone(), id) }
+    }
+    p.signs_are(info.scale, move all)
+    r.invalidate(.Main)
+}
+
 /// How many pictures are kept for going back to.
 priv const KEPT_PICTURES: u64 = 16
 
@@ -734,7 +759,7 @@ priv fn show(
     facts: std.sync.Channel<(str, fyaudio.Facts)>,
     wanted_places: std.sync.Channel<(str, bool)>,
     places: std.sync.Channel<fylibrary.Listing>,
-) -> u64 needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Fs, std.sys.Process, std.Unsafe } {
+) -> u64 needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -742,14 +767,21 @@ priv fn show(
     let saved_at: i64 = 0
     let saved_rest = ""
     let now_size: (f32, f32) = (session.width, session.height)
+    p.wanted_look.system = desktop_colours(home)
     p.restore(session)
+    p.wanted_look.system = desktop_colours(home)
+    p.dress()
     // If there turns out to be no tray, the window comes after all.
-    p.hidden = p.starts_hidden && p.tray
+    p.hidden = p.shared("Interface/StartupBehaviour") == "2" && p.tray
+    // The size from last time is only used if it's to be remembered.
+    if p.shared("Interface/StartupBehaviour") == "0" { now_size = (1280.0, 800.0) }
     p.places_page.home = home.clone()
     // The session is in the player's own folder in there.
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
+    p.free.apart = true
     p.restore_layout(session)
+    if p.free.layout is .None { if fycore.layout.read_layout(READY_LAYOUTS[SIMPLE]) is .Ok(l) { p.use_layout(.Some(l)) } }
     p.scenes.usual = usual_scenes(home)
     p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
     let _ = do_language_wish(mut p)
@@ -757,13 +789,16 @@ priv fn show(
     let _ = commands.send(.SetEffects { effects: p.sound.effects })
     let _ = commands.send(.SetDevice { name: p.sound.device.clone(), bits: p.sound.bits_now() })
     let kept: Vec<Uploaded> = []
+    // When it started, as the window doesn't wait for the library for ever.
+    let opened = fycore.date.now_ms()
+    let opens_at = now_size
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     while r.next(
         mut p,
         { p, mut sh =>
-            let spec = ui.app.WindowSpec.standard(session.width, session.height)
-            spec.kind = .Standard { initial_size: ui.app.Size { w: session.width, h: session.height }, visible: !p.hidden }
+            let spec = ui.app.WindowSpec.standard(opens_at.0, opens_at.1)
+            spec.kind = .Standard { initial_size: ui.app.Size { w: opens_at.0, h: opens_at.1 }, visible: !p.hidden && (p.has_lists || fycore.date.now_ms() - opened > 4000 || !p.flag("Interface/WaitForTracks")) }
             if p.look.light { spec.theme = .Light }
             sh.window_with(.Main, p.texts.title_now, spec)
             sh.on_close(.CloseWindow)
@@ -913,6 +948,7 @@ priv fn show(
         p.tray_is(tray_there.load(.Acquire))
         if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
         if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
+        show_signs(mut r, mut p)
         show_artwork(mut r, mut p, mut kept, requests, covers, icons)
         turn_disc(mut r, mut p)
         show_thumbs(mut r, mut p, thumbs, thumbs_found, icons)

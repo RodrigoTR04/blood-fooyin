@@ -4,15 +4,15 @@ priv fn setting(mut p: Player, key: str, value: str) { let _ = doing(mut p, .Opt
 
 test "small settings are kept, and the usual ones aren't written" {
     let p = with_songs()
-    assert p.flag("PlaylistTabs/ShowAddButton") && p.options.lines().is_empty()
-    setting(mut p, "PlaylistTabs/ShowAddButton", "false")
+    assert !p.flag("PlaylistTabs/ShowAddButton") && p.options.lines().is_empty()
+    setting(mut p, "PlaylistTabs/ShowAddButton", "true")
     setting(mut p, "PlaylistTabs/TitleScript", "a\tb\nc")
-    assert !p.flag("PlaylistTabs/ShowAddButton")
+    assert p.flag("PlaylistTabs/ShowAddButton")
     let s = read_session(p.session(900.0, 600.0).text())
     let q = with_songs()
     q.restore(s)
-    assert !q.flag("PlaylistTabs/ShowAddButton") && q.opt("PlaylistTabs/TitleScript") == "a\tb\nc"
-    setting(mut p, "PlaylistTabs/ShowAddButton", "true")
+    assert q.flag("PlaylistTabs/ShowAddButton") && q.opt("PlaylistTabs/TitleScript") == "a\tb\nc"
+    setting(mut p, "PlaylistTabs/ShowAddButton", "false")
     setting(mut p, "PlaylistTabs/TitleScript", "%playlist_name%")
     assert p.options.lines().is_empty()
 }

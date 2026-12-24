@@ -5,6 +5,12 @@ namespace fooyin
 priv const MARGIN: f32 = 10.0
 /// Everything above and below the list.
 priv const CHROME_HEIGHT: f32 = 232.0
+/// What's on both sides of all columns, and before and after the text in each.
+priv const ROW_PAD: f32 = 1.0
+priv const CELL_LEFT: f32 = 5.0
+priv const CELL_RIGHT: f32 = 6.0
+/// The names of the columns, with the line below them.
+pub const HEADER_HEIGHT: f32 = 30.0
 /// The row for files and playlists, when it's open.
 priv const TOOLS_HEIGHT: f32 = 36.0
 
@@ -32,18 +38,31 @@ priv fn draw_lines(mut v: ui.View<Msg>, key: str, value: str, width: f32, high: 
 pub enum CellEditor { Text, Stars, Heart, Playing }
 
 pub fn Column.editor(c: Column) -> CellEditor {
-    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%rating_editor%" => .Stars, "%love_editor%" => .Heart, "%playingicon%" => .Playing, _ => .Text }
+    match std.text.lower(fycore.text.trimmed(c.script.input)) { "%rating_editor%" => .Stars, "%love_editor%" => .Heart, _ => if c.script.input.contains("%playingicon%") { .Playing } else { .Text } }
 }
 
 priv const STAR_WIDTH: f32 = 15.0
 
+priv const RATING_COLOURS: [str; 5] = ["Interface/RatingOneStarColour", "Interface/RatingTwoStarColour", "Interface/RatingThreeStarColour", "Interface/RatingFourStarColour", "Interface/RatingFiveStarColour"]
+
+/// What stars and hearts look like: the user's own symbols, if those are to be used.
+pub fn Player.rating_symbols(p: Player) -> fycore.script.Stars { if p.flag("Interface/UseCustomRatingSymbols") || !p.free.apart { p.texts.texts.stars.clone() } else { fycore.script.Stars {} } }
+pub fn Player.love_symbols(p: Player) -> (str, str) { if p.flag("Interface/UseCustomLoveSymbols") { (p.opt("Interface/LovedSymbol"), p.opt("Interface/UnlovedSymbol")) } else { ("♥", "♡") } }
+
 /// The rating or heart of a row, which changes when it's pressed.
-priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fycore.Track, editor: CellEditor, width: f32, lit: ui.StyleId, dim: ui.StyleId) {
+priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fycore.Track, editor: CellEditor, width: f32, usual: ui.StyleId, dim: ui.StyleId) {
+    let lit = usual
     v.row("column-$n", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: ROW_HEIGHT }, align: .Center }) { mut v =>
         if editor == .Playing {
             let place = place_at(p, at)
             let now = if p.playing is .Some(play) { place == .Some(play.place) } else { false }
-            v.text_box("mark", if now && p.state == fyaudio.PAUSED { "⏸" } else if now { "▶" } else if !(place is .None) && place == p.stop_at { "■" } else { "" }, .Fill, .Fixed { pt: 20.0 }, lit)
+            let icon = if !(place is .None) && place == p.stop_at { "stop" } else if now && p.state == fyaudio.PAUSED { "pause" } else if now { "start" } else { "" }
+            if icon.is_empty() {
+                let queued = if p.row_context(at).row is .Some(info) { info.queued.clone() } else { [] }
+                if !queued.is_empty() { v.text_box("queued", "[${std.text.join(["$q" for q in queued], ", ")}]", .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(p.look.colours.text), text_align: .Some(.Center) })) }
+                return
+            }
+            v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "mark", "lit:media-playback-$icon", TOOL_SIGN, false) }
             return
         }
         // What isn't set only shows under the pointer, if that's wanted.
@@ -52,15 +71,24 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
         if editor == .Heart {
             v.row("heart", ui.Box { w: .Fixed { pt: STAR_WIDTH + 4.0 }, h: .Fill, align: .Center }) { mut v =>
                 v.on_click(.LoveRow(at))
-                v.text_box("mark", if t.stats.loved { "♥" } else { "♡" }, .Fill, .Fixed { pt: 20.0 }, if t.stats.loved { lit } else { faint })
+                let font = ui.Font.sized(p.size("Interface/LoveHeartSize") * 0.9, 0u8)
+                let symbols = p.love_symbols()
+                let red = v.style(ui.Style { color: .Some(p.tint("Interface/LoveHeartColour") ?? p.look.colours.text), font })
+                let none = v.style(ui.Style { color: .Some(p.tint("Interface/UnlovedHeartColour") ?? p.look.colours.muted), font, opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
+                v.text_box("mark", if t.stats.loved { symbols.0 } else { symbols.1 }, .Fill, .Fixed { pt: 20.0 }, if t.stats.loved { red } else { none })
             }
             return
         }
-        let look = p.texts.texts.stars
+        let look = p.rating_symbols()
         let half = t.stats.half_stars()
+        let large = p.size("Interface/StarRatingSize")
+        let own = if half > 0 { p.tint(RATING_COLOURS[(half + 1) / 2 - 1]) } else { Option<ui.Color>.None }
+        let font = ui.Font.sized(large * 0.8, 0u8)
+        if own is .Some(ink) { lit = v.style(ui.Style { color: .Some(ink), font }) } else { lit = v.style(ui.Style { color: .Some(if p.selected.contains(p.row_id(p.shown[at])) { p.look.on_accent } else { p.look.colours.text }), font }) }
+        faint = v.style(ui.Style { font, color: .Some(p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted), opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
         for star in 1..6 {
             // They get narrower than usual before they'd be cut off.
-            v.row("star-$star", ui.Box { w: .Fixed { pt: std.num.min(STAR_WIDTH, width / 5.0) }, h: .Fill, align: .Center }) { mut v =>
+            v.row("star-$star", ui.Box { w: .Fixed { pt: std.num.min(large * 0.9, width / 5.0) }, h: .Fill, align: .Center }) { mut v =>
                 v.on_click(.StarRow { at, star })
                 v.text_box("mark", if half >= star * 2 { look.full.clone() } else if half == star * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if half >= star * 2 - 1 { lit } else { faint })
             }
@@ -72,7 +100,7 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
 priv fn column_widths(p: Player, width: f32) -> Vec<f32> {
     let total: f32 = 0.0
     for c in p.shown_columns() { total += c.width }
-    let room = std.num.max(width - MARGIN * 2.0 - (if p.tab is .Radio { 28.0 } else { 0.0 }), 120.0)
+    let room = std.num.max(width - ROW_PAD * 2.0 - (if p.tab is .Radio { 28.0 } else { 0.0 }), 120.0)
     [room * c.width / total for c in p.shown_columns()]
 }
 
@@ -118,25 +146,26 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let columns = p.shown_columns()
     let marked = [c.has_marks() for c in columns]
     let high = p.track_height()
-    let row_looks = p.look.rows(MARGIN)
+    let row_looks = p.look.rows(ROW_PAD)
     let plain = v.style(row_looks.plain)
     let chosen = v.style(row_looks.chosen)
     let striped = p.flag("PlaylistWidget/AlternatingColours")
     let other = v.style(row_looks.other)
     let own_font = !p.opt("PlaylistWidget/PlayingRowFont").is_empty()
-    let playing_font = if own_font { p.font_of("PlaylistWidget/PlayingRowFont").plain() } else { f.bold() }
-    let found = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.16)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
-    let lit = if read_colour(p.wanted_look.playing) is .Some(c) { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c, 1.0)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) }) } else { plain }
-    let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
-    let heard = v.style(ui.Style { color: .Some(theme.accent), font: playing_font })
-    // The accent colour can't be read on a selected row, so weight alone marks the track there.
-    let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: playing_font })
+    let playing_font = if own_font { p.font_of("PlaylistWidget/PlayingRowFont").plain() } else { f.plain() }
+    let inset = ui.Insets { left: CELL_LEFT, top: 0.0, right: 0.0, bottom: 0.0 }
+    let found = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.16)), radius: 5.0, pad: ui.Insets.xy(ROW_PAD, 0.0) })
+    let lit = if read_colour(p.wanted_look.playing) is .Some(c) { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c, 1.0)), radius: 5.0, pad: ui.Insets.xy(ROW_PAD, 0.0) }) } else { v.style(p.look.playing_row(ROW_PAD)) }
+    let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true, pad: inset })
+    let heard = v.style(ui.Style { color: .Some(theme.text), font: playing_font, clip_children: true, pad: inset })
+    let picked = v.style(ui.Style { color: .Some(p.look.on_accent), font: f.plain(), clip_children: true, pad: inset })
+    let heard_chosen = v.style(ui.Style { color: .Some(p.look.on_accent), font: playing_font, clip_children: true, pad: inset })
     // One that can't be played.
-    let gone = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), clip_children: true })
-    // The same four for text that isn't on the left: gone, usual, heard and chosen, and heard.
+    let gone = v.style(ui.Style { font: f.plain(), color: .Some(p.look.off), clip_children: true, pad: inset })
+    // The same for text that isn't on the left: gone, usual, heard and chosen, heard, and chosen.
     let sided: Vec<ui.StyleId> = []
-    for look in [(theme.muted, false), (p.look.colours.text, false), (theme.text, true), (theme.accent, true)] { for align in [ui.TextAlign.Center, ui.TextAlign.Right] {
-        sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { playing_font } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } }))
+    for look in [(p.look.off, false), (p.look.colours.text, false), (p.look.on_accent, true), (theme.text, true), (p.look.on_accent, false)] { for align in [ui.TextAlign.Center, ui.TextAlign.Right] {
+        sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { playing_font } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: if align == .Right { CELL_RIGHT } else { 0.0 }, bottom: 0.0 } }))
     } }
     let cell_field = field_spec(mut v, p.look)
     let numbered = p.flag("Playlist/ShowQueueIndexes")
@@ -157,7 +186,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let cx = p.row_context(i)
             let is_playing = p.is_playing(id)
             let is_chosen = p.selected.contains(id)
-            let main = if p.broken.contains(t.key()) { gone } else if !is_playing { text } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { heard_chosen } else { heard }
+            let main = if p.broken.contains(t.key()) { gone } else if !is_playing { if is_chosen { picked } else { text } } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { heard_chosen } else { heard }
             let row_style = if is_chosen { chosen } else if p.finding.ids.contains(id) { found } else if is_playing { lit } else if striped && i % 2 == 1 { other } else { plain }
             // Texts that don't fit, by their columns.
             let cuts: Vec<str> = ["" for _ in 0..columns.len()]
@@ -188,15 +217,15 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     if n == p.main_column() && !places.is_empty() && numbered { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
                     if n == p.main_column() && !(p.stop_at is .None) { if place_at(p, i) == p.stop_at { value.push("  ■") } }
                     if marked[n] || value.contains("\n") {
-                        let usual = if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }
-                        draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, if is_playing { ui.FACE_SEMIBOLD } else { 0u8 }, f)
+                        let usual = if p.broken.contains(t.key()) { p.look.off } else if is_chosen { p.look.on_accent } else { p.look.colours.text }
+                        draw_lines(mut v, "column-$n", value, widths[n], high, marked[n], usual, theme.muted, 0u8, f)
                         continue
                     }
-                    let kind: u64 = if p.broken.contains(t.key()) { 0 } else if !is_playing { 1 } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { 2 } else { 3 }
+                    let kind: u64 = if p.broken.contains(t.key()) { 0 } else if !is_playing { if is_chosen { 4 } else { 1 } } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { 2 } else { 3 }
                     let style = match columns[n].side { .Left => main, .Middle => sided[kind * 2], .Right => sided[kind * 2 + 1] }
                     cell(mut v, "column-$n", value, widths[n], ROW_HEIGHT * z, style)
                     // Letters are hardly ever wider than high, so most don't have to be measured.
-                    if value.len().to_f32() * POINTS.to_f32() * z > widths[n] { if v.measure_text(value, if kind >= 2 { f.bold() } else { f.plain() }) > widths[n] - (if columns[n].side == .Left { 0.0 } else { 8.0 }) { cuts[n] = value } }
+                    if value.len().to_f32() * POINTS.to_f32() * z > widths[n] { if v.measure_text(value, f.plain()) > widths[n] - CELL_RIGHT { cuts[n] = value } }
                 }
             }
             if mark == .Some(true) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
@@ -207,7 +236,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                         let toggle = e.mods.cmd || e.mods.ctrl
                         if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.PressRow { at: i, twice: true }) }
                         let column: Option<u64> = .None
-                        let right = MARGIN
+                        let right = ROW_PAD
                         for n in 0..widths.len() {
                             right += widths[n]
                             if column is .None && e.x < right { column = .Some(n) }
@@ -219,7 +248,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                         let x = e.rect.x + e.x
                         let y = e.rect.y + e.y
                         if dragging { ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.Row { id, after: e.y > e.rect.h / 2.0 }), x, y })) } else if held { ui.Reply.Send(Msg.Drag(.Move { x, y })) } else {
-                            let right = MARGIN
+                            let right = ROW_PAD
                             let on: Option<u64> = .None
                             for n in 0..widths.len() {
                                 right += widths[n]
@@ -261,22 +290,48 @@ pub fn Player.main_column(p: Player) -> u64 {
 
 priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
     let f = p.part_font("Playlist")
-    let z = f.times()
+    let l = p.look
     let widths = column_widths(p, width)
-    let theme = p.look.colours.clone()
-    let head = v.style(ui.Style { font: f.plain(), color: .Some(p.look.ink_of("header", "normal", "foregroundColour", theme.subtle)), hover_color: .Some(p.look.ink_of("header", "hovered", "foregroundColour", theme.text)), pad: ui.Insets.zero() })
-    let head_middle = v.style(ui.Style { font: f.plain(), color: .Some(p.look.ink_of("header", "normal", "foregroundColour", theme.subtle)), hover_color: .Some(p.look.ink_of("header", "hovered", "foregroundColour", theme.text)), text_align: .Some(.Center), pad: ui.Insets.zero() })
-    let head_right = v.style(ui.Style { font: f.plain(), color: .Some(p.look.ink_of("header", "normal", "foregroundColour", theme.subtle)), hover_color: .Some(p.look.ink_of("header", "hovered", "foregroundColour", theme.text)), text_align: .Some(.Right), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } })
-    v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT * z }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0), style: v.style(p.look.header_style()) }) { mut v =>
-        let columns = p.shown_columns()
-        if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
-        for n in 0..columns.len() {
-            let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
-            cell(mut v, "head-$n", "${p.look.say(columns[n].name)}$mark", widths[n], ROW_HEIGHT * z, match columns[n].side { .Left => head, .Middle => head_middle, .Right => head_right })
-            v.on_click(.SortBy(n))
-            opens_menu(mut v, .Heading { column: n })
+    let head = v.style(ui.Style { font: f.plain(), color: .Some(l.ink_of("header", "normal", "foregroundColour", l.colours.text)), hover_color: .Some(l.ink_of("header", "hovered", "foregroundColour", l.colours.text)), text_align: .Some(.Center), clip_children: true })
+    let line = v.style(ui.Style { bg: .Some(l.head_line) })
+    let one = v.style(ui.Style { hover_bg: .Some(l.colours.accent.with_alpha(0.15)) })
+    let high = HEADER_HEIGHT * f.times()
+    v.col("header", ui.Box { w: .Fill, h: .Fixed { pt: high }, style: v.style(l.header_style()) }) { mut v =>
+        v.row("names", ui.Box { w: .Fill, h: .Fixed { pt: high - 1.0 }, align: .Center }) { mut v =>
+            let columns = p.shown_columns()
+            if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
+            for n in 0..columns.len() {
+                let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { "⌄" } else { "⌃" }
+                let wide = widths[n] + if n == 0 { ROW_PAD } else { 0.0 }
+                v.row("head-$n", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, style: one }) { mut v =>
+                    let said = p.look.say(columns[n].name)
+                    let room = std.num.max(wide - 5.0 - if mark.is_empty() { 0.0 } else { 14.0 }, 4.0)
+                    v.spacer("before", .Fixed { pt: 2.0 }, .Fixed { pt: 1.0 })
+                    v.text_box("name", cut_to(mut v, said, f.plain(), room), .Fixed { pt: room }, .Fixed { pt: 20.0 * f.times() }, head)
+                    if !mark.is_empty() { v.text_box("sorted", mark, .Fixed { pt: 14.0 }, .Fixed { pt: 20.0 }, head) }
+                }
+                v.on_click(.SortBy(n))
+                opens_menu(mut v, .Heading { column: n })
+                v.rect("line-$n", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: line })
+            }
         }
+        v.rect("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: line })
     }
+}
+
+/// `text` with an ellipsis at its end if it's wider than `room`.
+pub fn cut_to(mut v: ui.View<Msg>, text: str, font: ui.Font, room: f32) -> str {
+    if v.measure_text(text, font) <= room { return text.clone() }
+    let letters = [c for c in text.chars()]
+    let n = letters.len()
+    while n > 0 {
+        n -= 1
+        let out = ""
+        for i in 0..n { out.push_char(letters[i]) }
+        out = "${fycore.text.trimmed(out)}…"
+        if v.measure_text(out, font) <= room { return out }
+    }
+    "…"
 }
 
 /// Whether the row `id` in the current tab is the track that's playing.
@@ -292,8 +347,26 @@ pub fn Player.is_playing(p: Player, id: u64) -> bool {
     if play.place is .Entry { list, entry } { (p.tab == Tab.List { id: list }) && entry == id } else { false }
 }
 
+/// What the status bar says about the tracks that are selected, or else about the playlist.
+pub fn Player.status_tracks(p: Player) -> str {
+    let some = p.flag("StatusWidget/ShowSelection") && p.selected.len() > 0
+    if !some && !p.flag("StatusWidget/ShowPlaylist") { return "" }
+    let own: Map<str, str> = Map.new()
+    own.insert("TRACKCOUNT", "${if some { p.selected.len() } else { p.shown.len() }}")
+    let long = p.shown_ms
+    if some { long = if p.selected.len() > 1 { p.chosen_ms } else if p.first_selected() is .Some(t) { t.duration_ms } else { 0 } }
+    own.insert("PLAYTIME", fycore.format_duration(long))
+    without_marks(p.scripted(p.opt(if some { "StatusWidget/SelectionScript" } else { "StatusWidget/PlaylistScript" }), fycore.Track { path: "" }, fycore.script.Context { own, ..p.context() }))
+}
+
 /// What the bottom of the window says.
 pub fn Player.status(p: Player) -> str {
+    if p.free.apart {
+        if p.free.editing && !p.message_fresh { return p.look.say("Layout Editing Mode") }
+        if !p.message.is_empty() && p.message_fresh { return p.message.clone() }
+        if p.to_look > 0 { return p.look.fill("Scanning library: %1 of %2 files", ["${grouped(p.looked)}", "${grouped(p.to_look)}"]) }
+        return p.texts.bottom_now.clone()
+    }
     if !p.message.is_empty() { return p.message.clone() }
     let total = p.shown_ms
     let count = p.shown.len()
@@ -422,23 +495,26 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 priv fn field_spec(mut v: ui.View<Msg>, look: Look) -> ui.FieldSpec { field_like(mut v, look, "lineEdit") }
 
 /// A field, as the theme has those for text or for numbers.
-priv fn field_like(mut v: ui.View<Msg>, look: Look, control: str) -> ui.FieldSpec {
+priv fn field_like(mut v: ui.View<Msg>, look: Look, control: str) -> ui.FieldSpec { field_sized(mut v, look, control, std.num.clamp(look.size_of(control, "", "minimumHeight", 30.0), 20.0, 40.0)) }
+
+/// One that's this high, with its text in the middle.
+pub fn field_sized(mut v: ui.View<Msg>, look: Look, control: str, high: f32) -> ui.FieldSpec {
     let theme = look.colours.clone()
-    let bg = if look.on_of(control, "normal", "backgroundVisible", true) { look.ink_of(control, "normal", "backgroundColour", theme.surface) } else { ui.Color.clear() }
-    let edge = look.ink_of(control, "normal", "borderColour", theme.subtle.with_alpha(0.5))
+    let bg = if look.on_of(control, "normal", "backgroundVisible", true) { look.ink_of(control, "normal", "backgroundColour", theme.bg) } else { ui.Color.clear() }
+    let edge = look.ink_of(control, "normal", "borderColour", look.line)
     let style = v.style(ui.Style {
         bg: .Some(bg)
         hover_bg: .Some(look.ink_of(control, "hovered", "backgroundColour", bg))
         pressed_bg: .Some(look.ink_of(control, "focused", "backgroundColour", bg))
         color: .Some(theme.text)
         border: .Some(edge)
-        hover_border: .Some(look.ink_of(control, "hovered", "borderColour", edge))
-        pressed_border: .Some(look.ink_of(control, "focused", "borderColour", edge))
+        hover_border: .Some(look.ink_of(control, "hovered", "borderColour", theme.accent))
+        pressed_border: .Some(look.ink_of(control, "focused", "borderColour", theme.accent))
         border_w: look.size_of(control, "normal", "borderWidth", 1.0)
         radius: look.size_of(control, "", "radius", 5.0)
-        pad: ui.Insets.xy(look.size_of(control, "", "horizontalPadding", 8.0), 0.0)
+        pad: ui.Insets.xy(look.size_of(control, "", "horizontalPadding", 6.0), std.num.max((high - 20.0) / 2.0, 0.0))
     })
-    ui.FieldSpec { h: .Fixed { pt: std.num.clamp(look.size_of(control, "", "minimumHeight", 28.0), 20.0, 40.0) }, style }
+    ui.FieldSpec { h: .Fixed { pt: high }, style }
 }
 
 priv fn draw_bottom(p: Player, mut v: ui.View<Msg>, width: f32) {
@@ -466,10 +542,25 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
     draw_shortcuts(p, mut v)
     // While something is typed on another page, keys such as Enter mustn't reach the list.
     if p.on_list() && p.cell is .None { draw_keys(p, mut v) }
-    let whole = v.style(ui.Style { bg: .Some(theme.bg) })
+    let whole = v.style(ui.Style { bg: .Some(if p.free.layout is .None { theme.bg } else { p.look.window }) })
     let page = v.style(ui.Style { pad: ui.Insets.all(MARGIN) })
     v.stack("window", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v =>
         draw_behind(p, mut v)
+        if !(p.free.layout is .None) {
+            v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                draw_bar(p, mut v)
+                v.col("below", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets { left: p.free_margin(), right: p.free_margin(), top: p.free_above(), bottom: p.free_margin() } }) { mut v => draw_free(p, mut v, width + (MARGIN - p.free_margin()) * 2.0) }
+            }
+            draw_palette(p, mut v)
+            draw_carried(p, mut v)
+            if !p.is_free() { draw_dialog(p, mut v) }
+            draw_tip(p, mut v)
+            draw_drag(p, mut v)
+            draw_open_menu(p, mut v)
+            draw_ask(p, mut v)
+            draw_picker(p, mut v)
+            return
+        }
         v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
             draw_bar(p, mut v)
             if p.is_free() {
@@ -496,9 +587,9 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
 priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     let theme = p.look.colours.clone()
     let field = field_spec(mut v, p.look)
-    draw_tabs(p, mut v, width)
+    if p.free.layout is .None { draw_tabs(p, mut v, width) }
     // An empty library needs a folder, so the row for that is always there.
-    let empty = p.lists[0].entries.is_empty() && !p.scanning
+    let empty = p.lists[0].entries.is_empty() && !p.scanning && (p.free.layout is .None)
     if p.tools || empty { draw_tools(p, mut v, field) }
     if p.equaliser_open {
         draw_equaliser(p, mut v, width, field)

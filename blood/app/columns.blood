@@ -14,6 +14,8 @@ pub enum ColumnsMsg {
     /// Shows one of `READY_COLUMNS` in the list or takes it out, and takes out the one at a place.
     Toggle(u64)
     TakeOut(u64)
+    /// Where the text of a column of the list is.
+    Align { at: u64, side: Side }
     /// Adds one of `READY_COLUMNS`, or an empty one.
     Add(u64)
     AddOwn
@@ -39,14 +41,14 @@ pub struct ColumnsPage {
 
 /// Columns that can be added as they are, mostly the C++ version's.
 pub const READY_COLUMNS: [(str, str, u64); 34] = [
-    ("Track", "[%disc%.]$$num(%track%,2)", 2), ("Title", "%title%", 8), ("Artist", "%artist%", 6), ("Artist and album", "$$join( - ,%albumartist%,%album%)", 8)
-    ("Album artist", "%albumartist%", 6), ("Album", "%album%", 6), ("Length", "%duration%", 2), ("Date", "%date%", 3), ("Year", "%year%", 2), ("Genre", "%genre%", 4)
-    ("Composer", "%composer%", 5), ("Codec", "%codec%", 3), ("File type", "%extension%", 2), ("Bitrate", "%bitrate% kbps", 3), ("Sample rate", "%samplerate% Hz", 3)
-    ("Channels", "%channels%", 2), ("Bits", "%bitdepth%", 1), ("Size", "%filesize_natural%", 3), ("Changed", "%lastmodified%", 5), ("Added", "%addedtime%", 5)
-    ("Plays", "$$ifgreater(%playcount%,0,%playcount%)", 2), ("Rating", "%rating_editor%", 4), ("Loved", "%love_editor%", 1), ("First played", "%firstplayed%", 5)
-    ("Last played", "%lastplayed%", 5), ("File name", "%filename%", 7), ("Profile", "%codec_profile%", 2), ("Made with", "%tool%", 3), ("Kind of tags", "%tagtype%", 3)
-    ("Cover", "%frontcover%", 1), ("Back cover", "%backcover%", 1), ("Artist picture", "%artistpicture%", 1)
-    ("Playing", "%playingicon%", 1)
+    ("Track", "[%disc%.]$$num(%track%,2)", 2), ("Title", "%title%", 8), ("Artist", "%artist%", 6), ("Artist/Album", "$$join( - ,%albumartist%,%album%)", 8)
+    ("Album Artist", "%albumartist%", 6), ("Album", "%album%", 6), ("Duration", "%duration%", 2), ("Date", "%date%", 3), ("Year", "%year%", 2), ("Genre", "%genre%", 4)
+    ("Composer", "%composer%", 5), ("Codec", "%codec%", 3), ("Extension", "%extension%", 2), ("Bitrate", "%bitrate% kbps", 3), ("Sample Rate", "%samplerate% Hz", 3)
+    ("Channels", "%channels%", 2), ("Bit Depth", "%bitdepth%", 1), ("Size", "%filesize_natural%", 3), ("Last Modified", "%lastmodified%", 5), ("Added", "%addedtime%", 5)
+    ("Playcount", "$$ifgreater(%playcount%,0,%playcount%)", 2), ("Rating", "%rating_editor%", 4), ("Love", "%love_editor%", 1), ("First Played", "%firstplayed%", 5)
+    ("Last Played", "%lastplayed%", 5), ("File name", "%filename%", 7), ("Profile", "%codec_profile%", 2), ("Made with", "%tool%", 3), ("Kind of tags", "%tagtype%", 3)
+    ("Front Cover", "%frontcover%", 1), ("Back Cover", "%backcover%", 1), ("Artist Picture", "%artistpicture%", 1)
+    ("Playing", "$$if2(%playingicon%,[%queue_indexes%])", 6)
     ("Title above artist", "%title%$$crlf()%artist%", 8)
 ]
 
@@ -107,6 +109,11 @@ pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylib
             p.columns_page.drafts = column_drafts(if p.own_columns().is_empty() { p.columns_text.clone() } else { p.own_columns() })
             if at >= p.columns_page.drafts.len() || p.columns_page.drafts.len() < 2 { return }
             let _ = (try p.columns_page.drafts.remove(at)).is_ok()
+        }
+        .Align { at, side } => {
+            p.columns_page.drafts = column_drafts(if p.own_columns().is_empty() { p.columns_text.clone() } else { p.own_columns() })
+            if at >= p.columns_page.drafts.len() { return }
+            p.columns_page.drafts[at].side = side
         }
         .Remove(at) => { let _ = (try p.columns_page.drafts.remove(at)).is_ok() }
         .Add(n) => {

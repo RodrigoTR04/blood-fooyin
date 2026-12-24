@@ -74,12 +74,13 @@ pub fn Look.role(l: Look, name: str) -> Option<u32> {
     // The theme can have one of its own for each.
     if !l.skin.said.is_empty() { if l.skin.said.lookup(skin_key("palette", "", name)) is .Some(own) { if fycore.formatting.read_colour(own) is .Some(x) { return .Some(x.0) } } }
     .Some(match name.clone() {
-        "Window" | "Base" => c.bg
+        "Window" => c.surface
+        "Base" => c.bg
         "WindowText" | "Text" | "ButtonText" | "ToolTipText" => c.text
-        "AlternateBase" => blend(c.bg, c.text, 5)
+        "AlternateBase" => other_ink(c)
         "PlaceholderText" => c.muted
         "BrightText" => 0xff0000
-        "Button" | "ToolTipBase" => c.surface
+        "Button" | "ToolTipBase" => button_ink(c)
         "Light" => blend(c.border, c.text, 10)
         "Midlight" => c.border
         "Mid" => blend(c.bg, c.subtle, 60)
@@ -171,19 +172,28 @@ pub struct RowLooks {
 
 pub fn Look.rows(l: Look, side: f32) -> RowLooks {
     let t = l.colours
-    let radius = l.size_of("itemView", "", "radius", 4.0)
+    let radius = l.size_of("itemView", "", "radius", 5.0)
     let pad = ui.Insets.xy(side, 0.0)
     let clear = ui.Color.clear()
-    let over = l.wash_of("itemView", "hovered", t.border, 30.0)
+    let over = l.wash_of("itemView", "hovered", ui.Color.over_srgb(t.bg, t.accent, 0.13), 30.0)
     let edge = if l.dresses("itemView") { l.ink_of("itemView", "hovered", "borderColour", t.accent).with_alpha(l.size_of("itemView", "hovered", "borderOpacity", 80.0) / 100.0) } else { clear }
     let usual = l.ink_of("itemView", "normal", "borderColour", t.border).with_alpha(l.size_of("itemView", "normal", "borderOpacity", 0.0) / 100.0)
     let wide = l.size_of("itemView", "normal", "borderWidth", 0.0)
     RowLooks {
         plain: ui.Style { bg: .Some(l.wash_of("itemView", "normal", clear, 0.0)), hover_bg: .Some(over), border: .Some(usual), hover_border: .Some(edge), border_w: wide, radius, pad }
-        other: ui.Style { bg: .Some(l.wash_of("itemView", "alternate", t.text.with_alpha(0.009), 100.0)), hover_bg: .Some(over), border: .Some(usual), hover_border: .Some(edge), border_w: wide, radius, pad }
+        other: ui.Style { bg: .Some(l.wash_of("itemView", "alternate", l.other, 100.0)), hover_bg: .Some(over), border: .Some(usual), hover_border: .Some(edge), border_w: wide, radius: if l.dresses("itemView") { radius } else { 0.0 }, pad }
         chosen: ui.Style { bg: .Some(l.wash_of("itemView", "selected", l.chosen, 100.0)), border: .Some(l.ink_of("itemView", "selected", "borderColour", t.accent).with_alpha(l.size_of("itemView", "selected", "borderOpacity", 100.0) / 100.0)), border_w: if l.says("itemView", "selected", "borderColour", "") is .None && l.says("itemView", "selected", "borderWidth", "") is .None { 0.0 } else { l.size_of("itemView", "selected", "borderWidth", 1.0) }, radius, pad }
     }
 }
+
+/// The row of what's playing.
+pub fn Look.playing_row(l: Look, side: f32) -> ui.Style {
+    let t = l.colours
+    ui.Style { bg: .Some(ui.Color.over_srgb(t.bg, t.accent, 0.217)), hover_bg: .Some(ui.Color.over_srgb(t.bg, t.accent, 0.3)), border: .Some(ui.Color.over_srgb(t.bg, t.accent, 0.276)), border_w: 1.0, radius: 5.0, pad: ui.Insets.xy(side, 0.0) }
+}
+
+/// The frame around a list, and what's behind it.
+pub fn Look.frame(l: Look, focused: bool) -> ui.Style { ui.Style { bg: .Some(l.colours.bg), border: .Some(if focused { l.colours.accent } else { l.line }), border_w: 1.0, radius: 5.0, clip_children: true } }
 
 /// The rectangle that rows are selected with.
 pub fn Look.band_style(l: Look) -> ui.Style {
@@ -199,7 +209,7 @@ pub fn Look.tip_style(l: Look) -> ui.Style {
 }
 
 pub fn Look.header_style(l: Look) -> ui.Style {
-    let bg = l.wash_of("header", "normal", ui.Color.clear(), 100.0)
+    let bg = l.wash_of("header", "normal", l.colours.surface, 100.0)
     let tint = l.size_of("header", "normal", "tintOpacity", 0.0)
     if tint > 0.0 { bg = ui.Color.over_srgb(bg, l.ink_of("header", "normal", "tintColour", l.colours.accent), std.num.min(tint, 100.0) / 100.0) }
     let line = if l.says("header", "border", "width", "") is .None { 0.0 } else { l.size_of("header", "border", "width", 1.0) }

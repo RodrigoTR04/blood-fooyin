@@ -7,6 +7,8 @@ pub enum ChooseFor {
     /// Music, playlists and listening histories to open.
     Open
     OpenFolder
+    /// A folder whose music goes in the playlist that's shown.
+    FolderToList
     /// Where to save the list that's shown, one of the playlists, or the listening history.
     Save
     SaveList(u64)
@@ -52,6 +54,7 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
             for e in lists { all.push(e.clone()) }
             c.kinds = [(p.look.say("Everything that can be opened"), all), (p.look.say("Music"), music), (p.look.say("Playlists"), lists), (p.look.say("All files"), every)]
         }
+        .FolderToList => { c.choice = .Folder; c.title = p.look.say("Add folder") }
         .OpenFolder | .AddFolder => { c.choice = .Folder; c.title = p.look.say("Add a folder to the library") }
         .Save | .SaveList(_) => {
             c.choice = .Save
@@ -97,6 +100,10 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
         .OpenFolder => {
             p.message = p.look.fill("Looking through %1…", ["$path"])
             jobs.push(.Open { path })
+            return
+        }
+        .FolderToList => {
+            jobs.push(.Gather { paths: [path.clone()], into: .Does { what: 1, plays: false, name: fycore.archive.last_name(path) } })
             return
         }
         .AddFolder => {
