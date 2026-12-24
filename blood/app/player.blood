@@ -198,6 +198,8 @@ pub struct Heard {
     pub duration_ms: u64 = 0
     pub ended: u64
     pub failed: u64
+    /// How many times there was no device to play on.
+    pub lost: u64 = 0
     /// How the device is open.
     pub out_rate: u64 = 0
     pub out_channels: u64 = 0
@@ -489,6 +491,9 @@ pub struct Player {
     priv last_serial: u64 = 0
     priv last_ended: u64 = 0
     priv last_failed: u64 = 0
+    priv last_lost: u64 = 0
+    /// Whether that's what the message is about.
+    priv no_device: bool = false
     /// How many tracks in a row couldn't be played.
     priv failures: u64 = 0
 }
@@ -1103,6 +1108,14 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
     if h.failed != p.last_failed {
         p.last_failed = h.failed
         failed(mut p, h.failed, mut out)
+    }
+    if h.lost != p.last_lost {
+        p.last_lost = h.lost
+        p.no_device = true
+        p.message = p.look.say("There's no sound device now. The music waits for one")
+    } else if p.no_device && h.state == fyaudio.PLAYING {
+        p.no_device = false
+        p.message = ""
     }
     let moved_on = if p.upcoming is .Some(next) { h.serial == next.serial } else { false }
     if moved_on && stays(mut p, h) {

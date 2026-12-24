@@ -39,10 +39,10 @@ lists that were used for that.
 - Build: A pending-writes queue for the playing path, flushed on track change and quit; make the scanner yield between files to a priority queue, and accept a cancel.
 - Depends on: Nothing.
 
-### 10. A lost output device runs through the list marking tracks broken
-- C++: Reopens the output or stays paused on the same track; shows an error with continue or stop (src/gui/guiapplication.cpp:2338, "always continue" box; SkipUnavailable default false).
-- Port: Treats it as a broken track: marks it unplayable for the session and tries the next (NEW0012, blood/audio/engine.blood:926). "Can't play" only, no dialog.
-- Build: Separate device errors from file errors; pause and reopen on device errors; offer Continue or Stop for unreadable files.
+### 10. Files that can't be played
+- C++: Asks whether to continue or stop, with an "always continue" box (src/gui/guiapplication.cpp:2338; SkipUnavailable is off by default).
+- Port: Goes on with the next track, and says "Can't play" at the bottom. A lost sound device is waited for.
+- Build: A choice of stopping there instead.
 - Depends on: Nothing.
 
 ### 11. M3U and PLS lose which subsong was meant

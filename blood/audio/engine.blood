@@ -63,6 +63,8 @@ pub struct Status {
     pub ended: Atomic<u64>
     /// The last play whose file couldn't be opened.
     pub failed: Atomic<u64>
+    /// How many times there was no device to play on.
+    pub lost: Atomic<u64>
     /// Millionths of full volume.
     pub volume: Atomic<u32>
     /// The sample rate and number of channels that the device was opened with, or 0 before that.
@@ -84,6 +86,7 @@ pub fn Status.new() -> Status {
         duration_ms: Atomic.new(0)
         ended: Atomic.new(0)
         failed: Atomic.new(0)
+        lost: Atomic.new(0)
         volume: Atomic.new(FULL_VOLUME)
         out_rate: Atomic.new(0)
         out_channels: Atomic.new(0)
@@ -183,6 +186,9 @@ priv struct Engine {
     /// The next frame to decode.
     frame: u64 = 0
     paused: bool = false
+    /// How many more times to look for a device, while there's none to play on. Then how often one has just gone away.
+    waiting: u64 = 0
+    breaks: u64 = 0
     samples: Vec<f32> = []
     /// What the equaliser should do, and everything the sound goes through.
     curve: Curve = Curve {}
@@ -424,12 +430,6 @@ priv fn start(mut e: Engine, move p: Playing, follows: bool, st: Status) needs {
         }
     }
     if e.output is .None { e.output = Output.open(device_rate(e, rate), channels, p.decoder.speakers, e.device, e.bits, e.effects.ready_ms) }
-    if e.output is .None {
-        st.failed.store(p.serial, .Release)
-        p.decoder.close()
-        st.state.store(STOPPED, .Release)
-        return
-    }
     tell_output(e, st)
     e.own_rate = rate
     if follows && e.effects.blend.out_ms == 0 && e.effects.blend.in_ms > 0 && p.blend {
@@ -449,6 +449,41 @@ priv fn start(mut e: Engine, move p: Playing, follows: bool, st: Status) needs {
     st.duration_ms.store(p.length_ms(), .Release)
     st.serial.store(p.serial, .Release)
     e.current = .Some(move p)
+    // That's not the track's fault.
+    if e.output is .None { wait_for_device(mut e, st) }
+}
+
+/// How often a device is looked for, in nanoseconds, and how many times. Music shouldn't start by itself much later.
+priv const LOOK_EVERY: u64 = 500_000_000
+priv const MOST_LOOKS: u64 = 20
+
+/// Holds what plays until there's a device again.
+priv fn wait_for_device(mut e: Engine, st: Status) needs { Ffmpeg, Pulse } {
+    close_output(mut e)
+    clear_chain(mut e)
+    e.paused = true
+    e.waiting = MOST_LOOKS
+    st.state.store(PAUSED, .Release)
+    let _ = st.lost.fetch_add(1, .AcqRel)
+}
+
+/// Opens a device for what plays if there's none. Gives whether there is one then.
+priv fn find_device(mut e: Engine, st: Status) -> bool needs { Pulse } {
+    if !(e.output is .None) { return true }
+    let kind = if e.current is .Some(p) { (p.decoder.channels, p.decoder.speakers) } else { return false }
+    e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms)
+    tell_output(e, st)
+    !(e.output is .None)
+}
+
+/// Looks for a device once more, and goes on if there is one.
+priv fn look_for_device(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe } {
+    if e.waiting > 0 { e.waiting -= 1 }
+    if !find_device(mut e, st) { return }
+    e.waiting = 0
+    e.paused = false
+    st.state.store(PLAYING, .Release)
+    if is_live(e) { reconnect(mut e, st) }
 }
 
 /// Whether tracks fade out and in without overlapping.
@@ -709,7 +744,7 @@ priv fn reopen(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs, Pul
     close_output(mut e)
     move_to(mut e, heard, st)
     e.output = Output.open(device_rate(e, rate_of(e)), kind.0, kind.1, e.device, e.bits, e.effects.ready_ms)
-    if e.output is .None { stop(mut e, st) }
+    if e.output is .None && !(e.current is .None) { wait_for_device(mut e, st) }
     tell_output(e, st)
 }
 
@@ -737,6 +772,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             drop_leaving(mut e)
             if e.output is .Some(o) { o.flush() }
             clear_chain(mut e)
+            e.waiting = 0
             if move open(path, part, serial, gain, e.songs, e.effects.stereo, st) is .Some(p) {
                 e.paused = false
                 e.settle = .None
@@ -809,7 +845,7 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             if name == e.device && bits == e.bits { return true }
             e.device = name.clone()
             e.bits = bits
-            reopen(mut e, st)
+            if e.waiting > 0 { look_for_device(mut e, st) } else { reopen(mut e, st) }
         }
         .Repeat { serial, from_ms, to_ms } => {
             e.repeat_serial = serial
@@ -819,9 +855,17 @@ priv fn apply(mut e: Engine, command: Command, st: Status) -> bool needs { Ffmpe
             let from: Option<u64> = if e.current is .Some(p) { if p.serial == serial && e.frame >= p.first + to_ms * p.decoder.rate / 1000 { .Some(p.first + from_ms * p.decoder.rate / 1000) } else { .None } } else { .None }
             if from is .Some(frame) { glide_to(mut e, frame, st) }
         }
-        .Pause => pause(mut e, st)
+        .Pause => {
+            e.waiting = 0
+            pause(mut e, st)
+        }
         .Resume => {
             if e.current is .Some(_) {
+                e.waiting = 0
+                if !find_device(mut e, st) {
+                    wait_for_device(mut e, st)
+                    return true
+                }
                 let again = e.paused && is_live(e)
                 if (e.paused || is_falling(e)) && !again { rise(mut e, if e.settle == .Some(.Stop) { e.effects.stop } else { e.effects.pause }, rate_of(e)) }
                 e.paused = false
@@ -923,11 +967,16 @@ priv fn play_chunk(mut e: Engine, st: Status) needs { Ffmpeg, Libarchive, Songs,
     let samples: Vec<f32> = [e.samples[i] for i in 0..frames * o.channels]
     let written = shape(mut e, o.channels, move samples, st)
     if !written {
-        // The server went away.
-        stop(mut e, st)
-        st.failed.store(serial, .Release)
+        // The device or the whole server went away, with what was queued there.
+        let late = e.effects.ready_ms * rate / 1000
+        let heard = std.num.max(e.frame - std.num.min(late, e.frame), first)
+        close_output(mut e)
+        move_to(mut e, heard, st)
+        e.breaks += 1
+        if e.breaks > 3 || !find_device(mut e, st) { wait_for_device(mut e, st) }
         return
     }
+    e.breaks = 0
     e.frame += frames
     let queued = behind(e)
     if section == .Some(e.frame) {
@@ -972,7 +1021,15 @@ pub fn run(commands: std.sync.Channel<Command>, st: Status, news: std.sync.Chann
     let running = true
     while running {
         let busy = !(e.current is .None) && !e.paused && !is_interrupted(st)
-        if busy {
+        if e.waiting > 0 && !(e.current is .None) {
+            match commands.recv_timeout(LOOK_EVERY) {
+                .Ok(command) => {
+                    calm_down(st)
+                    running = apply(mut e, command, st)
+                }
+                .Err(x) => if x is .Timeout { look_for_device(mut e, st) } else { running = false }
+            }
+        } else if busy {
             match commands.try_recv() {
                 .Ok(command) => {
                     calm_down(st)
