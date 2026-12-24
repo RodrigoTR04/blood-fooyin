@@ -45,5 +45,5 @@ with tempfile.TemporaryDirectory() as d:
         c = ' '.join('%06x' % rnd.getrandbits(24) for _ in range(8)); f = f'{d}/out{i}.fyt'; fonts = [rnd.choice(['', 'Noto Sans', 'A "b" \\ c']) for _ in range(2)]
         subprocess.run([O + '/parity', 'theme-out', f'Näme {i}|{c}', f, *fonts], check=True)
         p = subprocess.run([O + '/theme_oracle', f], capture_output=True, text=True).stdout.rstrip('\n').split('\t'); q = subprocess.run([O + '/parity', 'theme', f], capture_output=True, text=True).stdout.rstrip('\n').split('\t')
-        if p[0] != f'Näme {i}' or q[0] != p[0] or q[2:] != fonts or [x for k, x in enumerate(q[1].split()) if k != 5] != [x for k, x in enumerate(c.split()) if k != 5] or (fonts[0] and f'={fonts[0]};' not in p[2]): bad += 1; print('written', p, q, c, fonts)
+        if p[0] != f'Näme {i}' or q[0] != p[0] or q[2:] != fonts or [x for k, x in enumerate(q[1].split()[:8]) if k != 5] != [x for k, x in enumerate(c.split()[:8]) if k != 5] or (fonts[0] and f'={fonts[0]};' not in p[2]): bad += 1; print('written', p, q, c, fonts)
 print('theme files 1560 refused by the C++ version', refused, 'different', bad, b.stderr[-300:]); sys.exit(bool(bad))

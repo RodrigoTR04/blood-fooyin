@@ -47,7 +47,8 @@ The plan is a small working player first, then the remaining features and plugin
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. A whole ripped CD can be compared with what others got, through AccurateRip (`core/rip.blood`, `app/rip.blood`), also for other pressings. Its sums are the C++ version's, but the site itself hasn't been asked yet |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Parts of a layout can have fonts and sizes of their own (`app/part_looks.blood`). The artwork can be behind everything, sharp or blurred (`app/behind.blood`) |
-| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 39 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`). Rows of controls stay while a page is open, like the C++ version's toolbars (`app/bars.blood`) |
+| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`, `app/editing.blood`) | The window is a layout, as in the C++ version, whose eight are there and whose files can be opened and saved. In the editing mode every part has a menu for splitting, replacing, moving, locking and removing it, parts are dragged to another place or out of a list of all of them, and changes can be undone. Most parts can be there any number of times, but those with a place of their own to scroll to all show the same. Search bars can be connected to other parts (`app/search_bar.blood`), and the tag editor follows what's selected. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`) |
+| How it looks (`app/look.blood`, `app/desktop_look.blood`, `app/icon_pictures.blood`, `app/bar.blood`, `app/menu.blood`) | It's meant to look like the C++ version: the same menus, icons, tabs, tree lines, headers and distances, with the desktop's own colours and font unless a theme is chosen. The settings window is drawn from a description of the C++ version's pages (`app/pages_table.blood`), which was taken from the running program, so each control is where it is there. Those that nothing is behind yet are greyed out. Properties (`app/properties.blood`), the Playlist Manager, the statistics (`app/charts.blood`, `app/records.blood`), searching and the radio guide follow it too. What are windows of their own there are inside the one window here |
 | Menus and the mouse (`app/menu.blood`, `app/bar.blood`, `app/drag.blood`, `app/menu_page.blood`, `desktop/pointer.c`) | Menus for the right mouse button on tracks, tabs, the tree, filters, columns, the queue and the artwork, whose entries can be hidden, and a menu bar that F10 shows. Tracks are dragged in a list and to tabs, new playlists and the queue. The wheel works over the volume and seek bar, and the side buttons go to the track before and after. |
 | Choosing files (`desktop/chooser.blood`, `app/choose.blood`) | The desktop's own window for files and folders wherever a path can be typed, through its portal. |
 | Changing tags in the list, making themes (`app/cells.blood`, `app/paint.blood`) | F2 or pressing a selected track changes what a column shows. Every colour of the window can be mixed and kept as a theme. |
@@ -63,7 +64,7 @@ A lot, see [GAPS.md](GAPS.md).
 
 Settings has the languages in `translations/`, which has to be next to the program, or in `~/.local/share/fooyin-blood/`. The
 files are like the C++ version's, so Qt Linguist opens them. They start with what that has translated already, which is at most
-160 of about 1,170 texts, since most are worded differently here. The rest is in English, and so is the window unless another
+1,200 of about 3,100 texts, as the settings and menus have the same words. The rest is in English, and so is the window unless another
 language is chosen. `python3 tools/translations.py de` puts everything that can be translated in that language's file, and
 without a language it brings all of them up to date after texts changed.
 
@@ -108,9 +109,11 @@ interface" below for why.
 
 ## Differences from the C++ version
 
-- In a layout, the list, the queue, the library tree and others that scroll are only shown once, and one visual moves at a time.
-  Each filter is a column of the same search, and choosing something in it always shows the library. Without an icon,
-  what a layout has no part for is behind the Menu button or F10.
+- Library trees, folder lists, queues and others that scroll can be in a layout several times, but all of them show the same
+  place, and one visual moves at a time.
+- Properties, settings and what else is a window of its own in the C++ version is a panel over the one window.
+- A search bar looks as soon as its delay is over, but not on another thread, so a large library can hold up typing.
+- What's dragged to or from other programs isn't noticed, since Blood's window doesn't tell.
 - Overlaps can have any shape. The C++ version always uses its sine for them.
 - Sound is sent as 32-bit floats unless something else is chosen, where the C++ version goes by the file. 24 bits are really
   24, where the C++ version sends 32.
@@ -127,7 +130,7 @@ interface" below for why.
 - Each effect is there once and works on what the tracks sound like together, where the C++ version can also have it twice or
   before they're mixed. For the channels and the equaliser that sounds the same. Tracks with other sample rates overlap if a
   fixed one is chosen and they have the same number of channels. With another speed, overlaps get shorter or longer too.
-- Only the buttons for playing can have icons, which are drawn in the theme's colours. The desktop's icons aren't used.
+- Icons are the C++ version's own, drawn in the theme's colours. The desktop's icons aren't used.
 - F11 is handled by the window library, which doesn't pass it on. The desktop only knows of full screen that it or another
   shortcut turned on.
 - Mixing surround sound down to stereo always comes before the other effects, and isn't done for files that are converted.
@@ -140,6 +143,7 @@ interface" below for why.
 - What another program opens goes in a new playlist, or the one that's open, and plays. The C++ version puts it in one called
   "Default" in place of what was there.
 - An open quote after `<` in a function's arguments, as in `$if(<"x`, is a parse error. The C++ parser never returns.
+- `ß` is `ss` for every search. In the C++ version it isn't for some in quotes, so `"se"` finds `Straße` only here.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
 - The library is in `~/.local/share/fooyin-blood/`, apart from the C++ version's, so neither can damage the other's.

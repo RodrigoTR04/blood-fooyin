@@ -7,6 +7,8 @@ pub struct Song {
     pub artist: str
     pub album: str
     pub seconds: u64
+    /// How alike names have to be, in percent.
+    pub alike: u64 = ALIKE
 }
 
 /// Lyrics that were found, and what the site says they belong to.
@@ -102,9 +104,9 @@ priv fn read_ovh(body: str) -> Found {
 }
 
 /// Whether lyrics seem to be those of `song`. A name that isn't known fits anything.
-priv fn is_of(f: Found, song: Song) -> bool { are_alike(song.title, f.title) && are_alike(song.artist, f.artist) && are_alike(song.album, f.album) }
+priv fn is_of(f: Found, song: Song) -> bool { are_alike(song.title, f.title, song.alike) && are_alike(song.artist, f.artist, song.alike) && are_alike(song.album, f.album, song.alike) }
 
-priv fn are_alike(a: str, b: str) -> bool { a.is_empty() || b.is_empty() || fycore.lyrics.similarity(a, b) >= ALIKE }
+priv fn are_alike(a: str, b: str, least: u64) -> bool { a.is_empty() || b.is_empty() || fycore.lyrics.similarity(a, b) >= least }
 
 /// The names of `sites` as they're used and shown, in their order.
 priv fn in_order(sites: Vec<str>) -> Vec<(str, str)> {

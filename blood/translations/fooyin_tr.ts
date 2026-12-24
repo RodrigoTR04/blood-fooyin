@@ -2,13 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="tr" sourcelanguage="en">
 <context>
-    <name>art_part</name>
-    <message>
-        <source>Loading artwork…</source>
-        <translation>Albüm kapağı yükleniyor…</translation>
-    </message>
-</context>
-<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -84,6 +77,10 @@
         <translation>Görüntü</translation>
     </message>
     <message>
+        <source>Layout</source>
+        <translation>Düzen</translation>
+    </message>
+    <message>
         <source>Playback</source>
         <translation type="unfinished">Oynatma</translation>
     </message>
@@ -96,16 +93,28 @@
         <translation>Yardım</translation>
     </message>
     <message>
-        <source>Playback…</source>
-        <translation type="unfinished">Oynatma…</translation>
+        <source>Add files…</source>
+        <translation>Dosya ekle…</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Sütunlar…</translation>
+        <source>New playlist</source>
+        <translation>Yeni oynatma listesi</translation>
     </message>
     <message>
-        <source>New autoplaylist…</source>
-        <translation>Yeni otomatik oynatma listesi…</translation>
+        <source>Load playlist…</source>
+        <translation>Oynatma listesi yükle…</translation>
+    </message>
+    <message>
+        <source>Save playlist…</source>
+        <translation>Oynatma listesini kaydet…</translation>
+    </message>
+    <message>
+        <source>Save all playlists…</source>
+        <translation>Tüm oynatma listelerini kaydet…</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Çık</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -116,15 +125,27 @@
         <translation>İleri al</translation>
     </message>
     <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtreler</translation>
+        <source>Search</source>
+        <translation>Ara</translation>
     </message>
     <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Albüm kapağı</translation>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
     </message>
     <message>
-        <source>play</source>
+        <source>Script editor</source>
+        <translation type="unfinished">Betik editörü</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Düzeni dışarı aktar…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Dur</translation>
+    </message>
+    <message>
+        <source>Play</source>
         <translation>Oynat</translation>
     </message>
 </context>
@@ -143,17 +164,26 @@
     </message>
 </context>
 <context>
-    <name>cds</name>
+    <name>charts</name>
     <message>
-        <source>Play</source>
-        <translation>Oynat</translation>
+        <source>Genre</source>
+        <translation type="unfinished">Tarz</translation>
     </message>
-</context>
-<context>
-    <name>check</name>
     <message>
-        <source>Stop</source>
-        <translation type="unfinished">Dur</translation>
+        <source>Album artist</source>
+        <translation>Albüm Sanatçısı</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Albüm</translation>
+    </message>
+    <message>
+        <source>Tracks</source>
+        <translation>Parçalar</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>En çok oynatılan</translation>
     </message>
 </context>
 <context>
@@ -166,27 +196,19 @@
 <context>
     <name>columns</name>
     <message>
-        <source>Album artist</source>
+        <source>Album Artist</source>
         <translation>Albüm Sanatçısı</translation>
-    </message>
-    <message>
-        <source>Album</source>
-        <translation>Albüm</translation>
-    </message>
-    <message>
-        <source>Length</source>
-        <translation type="unfinished">Uzunluk</translation>
     </message>
     <message>
         <source>Date</source>
         <translation type="unfinished">Tarih</translation>
     </message>
     <message>
-        <source>Genre</source>
-        <translation type="unfinished">Tarz</translation>
+        <source>Front Cover</source>
+        <translation type="unfinished">Albüm kapağı (ön)</translation>
     </message>
     <message>
-        <source>Back cover</source>
+        <source>Back Cover</source>
         <translation type="unfinished">Albüm kapağı (arka)</translation>
     </message>
     <message>
@@ -215,24 +237,43 @@
         <source>Settings…</source>
         <translation>Ayarlar…</translation>
     </message>
+</context>
+<context>
+    <name>desktop_look</name>
     <message>
-        <source>Search</source>
-        <translation>Ara</translation>
+        <source>General</source>
+        <translation type="unfinished">Genel</translation>
     </message>
 </context>
 <context>
-    <name>editor</name>
+    <name>editing</name>
     <message>
-        <source>Title</source>
-        <translation>Şarkı adı</translation>
+        <source>Filters</source>
+        <translation type="unfinished">Filtreler</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Ayır</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Yerleştir</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation type="unfinished">Taşı</translation>
+    </message>
+    <message>
+        <source>Right-click to add a new widget</source>
+        <translation>Yeni araç eklemek için çift tıkla</translation>
+    </message>
+    <message>
+        <source>Filter…</source>
+        <translation type="unfinished">Filtrele…</translation>
     </message>
 </context>
 <context>
     <name>filters</name>
-    <message>
-        <source>Album Artist</source>
-        <translation>Albüm Sanatçısı</translation>
-    </message>
     <message>
         <source>Rating</source>
         <translation type="unfinished">Puanlama</translation>
@@ -248,27 +289,70 @@
 <context>
     <name>free_draw</name>
     <message>
-        <source>Text</source>
-        <translation type="unfinished">Yazı</translation>
+        <source>Go back</source>
+        <translation>Geri git</translation>
     </message>
-</context>
-<context>
-    <name>keys</name>
+    <message>
+        <source>Go forwards</source>
+        <translation>İleri git</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Yukarı çık</translation>
+    </message>
     <message>
         <source>Mute</source>
         <translation type="unfinished">Sesi kıs</translation>
     </message>
     <message>
-        <source>Settings</source>
-        <translation>Ayarlar</translation>
+        <source>Text</source>
+        <translation type="unfinished">Yazı</translation>
+    </message>
+</context>
+<context>
+    <name>gain</name>
+    <message>
+        <source>Title</source>
+        <translation>Şarkı adı</translation>
+    </message>
+</context>
+<context>
+    <name>keys</name>
+    <message>
+        <source>Seek forward (small step)</source>
+        <translation type="unfinished">İleri atla (küçük)</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Çık</translation>
+        <source>Seek backward (small step)</source>
+        <translation type="unfinished">Geri atla (küçük)</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Yeni oynatma listesi</translation>
+        <source>Seek forward (large step)</source>
+        <translation type="unfinished">İleri atla (büyük)</translation>
+    </message>
+    <message>
+        <source>Seek backward (large step)</source>
+        <translation type="unfinished">Geri atla (büyük)</translation>
+    </message>
+    <message>
+        <source>Volume up</source>
+        <translation type="unfinished">Sesi artır</translation>
+    </message>
+    <message>
+        <source>Volume down</source>
+        <translation type="unfinished">Sesi azalt</translation>
+    </message>
+    <message>
+        <source>Directory Browser</source>
+        <translation type="unfinished">Dosya Tarayıcısı</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Oynatma sırasına ekle</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Sırada oynat</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -277,6 +361,18 @@
     <message>
         <source>Move down</source>
         <translation type="unfinished">Aşağı taşı</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Dosyalardan etiketleri tekrar yükle</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Klasör ekle…</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Albüm kapağı ara…</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -293,102 +389,599 @@
 <context>
     <name>menu</name>
     <message>
-        <source>remove</source>
-        <translation type="unfinished">kaldır</translation>
+        <source>Artwork</source>
+        <translation type="unfinished">Albüm kapağı</translation>
     </message>
     <message>
-        <source>Edit autoplaylist…</source>
-        <translation>Otomatik oynatma listesini düzenle…</translation>
+        <source>Tagging</source>
+        <translation type="unfinished">Etiketlemek</translation>
+    </message>
+    <message>
+        <source>Copy to…</source>
+        <translation>Hedefe kopyala…</translation>
+    </message>
+    <message>
+        <source>Move to…</source>
+        <translation>Hedefe taşı…</translation>
     </message>
     <message>
         <source>Rename…</source>
         <translation>İsmini değiştir…</translation>
     </message>
     <message>
+        <source>Utilities</source>
+        <translation type="unfinished">Yardımcı programlar</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">kaldır</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Önayarlar</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Oynatma listesini sil</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Daha fazla…</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation type="unfinished">Hizalama</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Orta</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Sütunlar…</translation>
+    </message>
+    <message>
         <source>Front cover</source>
         <translation type="unfinished">Albüm kapağı (ön)</translation>
+    </message>
+    <message>
+        <source>Back cover</source>
+        <translation type="unfinished">Albüm kapağı (arka)</translation>
     </message>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Searching</source>
+        <translation>Aranıyor</translation>
+    </message>
     <message>
         <source>Background</source>
         <translation type="unfinished">Arkaplan</translation>
     </message>
 </context>
 <context>
-    <name>options_looks</name>
+    <name>options_filters</name>
     <message>
-        <source>Front Cover</source>
-        <translation type="unfinished">Albüm kapağı (ön)</translation>
+        <source>Display options</source>
+        <translation type="unfinished">Görüntü Ayarları</translation>
     </message>
     <message>
-        <source>Back Cover</source>
-        <translation type="unfinished">Albüm kapağı (arka)</translation>
+        <source>Source</source>
+        <translation type="unfinished">Kaynak</translation>
+    </message>
+    <message>
+        <source>Artwork (no labels)</source>
+        <translation type="unfinished">Albüm kapağı (etiketsiz)</translation>
+    </message>
+    <message>
+        <source>Artwork (bottom labels)</source>
+        <translation type="unfinished">Albüm kapağı (alt etiketler)</translation>
+    </message>
+    <message>
+        <source>Artwork (right labels)</source>
+        <translation type="unfinished">Albüm kapağı (sağ etiketler)</translation>
+    </message>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Başlık göster</translation>
+    </message>
+    <message>
+        <source>Show scrollbar</source>
+        <translation type="unfinished">Kaydırma çubuğunu göster</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Farklı sıra renkleri</translation>
+    </message>
+    <message>
+        <source>Override row height</source>
+        <translation type="unfinished">Satır yüksekliğini yoksay</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Genişlik</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished">Yükseklik</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Tepe</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Dip</translation>
+    </message>
+    <message>
+        <source>Add to front of playback queue</source>
+        <translation type="unfinished">Oynatma sırasının başına ekle</translation>
     </message>
 </context>
 <context>
-    <name>organise</name>
+    <name>options_lists</name>
     <message>
-        <source>Move</source>
-        <translation type="unfinished">Taşı</translation>
-    </message>
-</context>
-<context>
-    <name>places_part</name>
-    <message>
-        <source>Type</source>
-        <translation>Tür</translation>
+        <source>Appearance</source>
+        <translation type="unfinished">Görünüm</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Oynatma sırasına ekle</translation>
+        <source>Click Behaviour</source>
+        <translation type="unfinished">Tıklama Davranışı</translation>
     </message>
     <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Sırada oynat</translation>
+        <source>Show controls</source>
+        <translation type="unfinished">Kontrolleri göster</translation>
+    </message>
+    <message>
+        <source>Browser Mode</source>
+        <translation type="unfinished">Tarayıcı Modu</translation>
     </message>
     <message>
         <source>Tree</source>
         <translation type="unfinished">Ağaç</translation>
     </message>
     <message>
-        <source>Go up</source>
-        <translation>Yukarı çık</translation>
+        <source>List</source>
+        <translation type="unfinished">Liste</translation>
     </message>
     <message>
-        <source>Go back</source>
-        <translation>Geri git</translation>
+        <source>Show hidden</source>
+        <translation type="unfinished">Gizlileri göster</translation>
     </message>
     <message>
-        <source>Go forwards</source>
-        <translation>İleri git</translation>
+        <source>Display Options</source>
+        <translation type="unfinished">Görüntü Ayarları</translation>
     </message>
     <message>
-        <source>Set as root</source>
-        <translation type="unfinished">Kök olarak ayarla</translation>
+        <source>Show icons</source>
+        <translation type="unfinished">İkonlar göster</translation>
+    </message>
+    <message>
+        <source>Show indent</source>
+        <translation type="unfinished">Satırbaşı boşlukları göster</translation>
+    </message>
+    <message>
+        <source>Show location</source>
+        <translation type="unfinished">Konumu göster</translation>
     </message>
 </context>
 <context>
-    <name>radio</name>
+    <name>options_looks</name>
+    <message>
+        <source>Double-click</source>
+        <translation type="unfinished">Çift tıklama</translation>
+    </message>
+    <message>
+        <source>Middle-click</source>
+        <translation type="unfinished">Orta tıklama</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold</source>
+        <translation>Minimum eşleşme eşiği</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size</source>
+        <translation>Küçük resim boyutu</translation>
+    </message>
+    <message>
+        <source>Size of thumbnails in Artwork Finder when searching for artwork</source>
+        <translation>Albüm kapağı aranırken küçük resimlerin boyutu</translation>
+    </message>
+</context>
+<context>
+    <name>options_play</name>
+    <message>
+        <source>Window behaviour</source>
+        <translation>Pencere davranışı</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <source>Start maximised</source>
+        <translation>Tam ekran başlat</translation>
+    </message>
+    <message>
+        <source>Start hidden to tray</source>
+        <translation>Sistem tepsisine küçültülmüş başlat</translation>
+    </message>
+    <message>
+        <source>Remember from last run</source>
+        <translation>Son çalıştırmadan hatırla</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Client ID</source>
+        <translation>Kullanıcı kimliği</translation>
+    </message>
+</context>
+<context>
+    <name>pages</name>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">Tamam</translation>
+    </message>
     <message>
         <source>More</source>
         <translation>Daha fazla</translation>
     </message>
 </context>
 <context>
-    <name>theme_files</name>
+    <name>pages_table</name>
+    <message>
+        <source>Startup</source>
+        <translation>Başlangıç</translation>
+    </message>
+    <message>
+        <source>Window behaviour:</source>
+        <translation>Pencere davranışı:</translation>
+    </message>
+    <message>
+        <source>Delay opening fooyin until all tracks have been loaded</source>
+        <translation>Tüm parçalar yüklenene kadar programın açılmasını geciktir</translation>
+    </message>
+    <message>
+        <source>Show system tray icon</source>
+        <translation>Sistem tepsisinde simge göster</translation>
+    </message>
+    <message>
+        <source>Minimise to tray on close</source>
+        <translation>Sistem tepsisine küçült</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>Dil:</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Arayüz</translation>
+    </message>
+    <message>
+        <source>Export Layout</source>
+        <translation>Düzeni dışarı aktar</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Bul…</translation>
+    </message>
+    <message>
+        <source>Fade length:</source>
+        <translation type="unfinished">Ses azalma uzunluğu:</translation>
+    </message>
+    <message>
+        <source>Source:</source>
+        <translation type="unfinished">Kaynak:</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation type="unfinished">Hizalama:</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Önbelleğe al</translation>
+    </message>
+    <message>
+        <source>Pixmap cache size:</source>
+        <translation>Pixmap önbellek boyutu:</translation>
+    </message>
+    <message>
+        <source>Clear Cache</source>
+        <translation>Önbelleği Temizle</translation>
+    </message>
+    <message>
+        <source>Automatically search for missing artwork on starting playback</source>
+        <translation>Oynatmayı başladığında eksik albüm kapağını otomatik olarak ara</translation>
+    </message>
+    <message>
+        <source>Search parameters</source>
+        <translation>Arama parametreleri</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>Şarkı adı:</translation>
+    </message>
+    <message>
+        <source>Artist:</source>
+        <translation type="unfinished">Sanatçı:</translation>
+    </message>
+    <message>
+        <source>Album:</source>
+        <translation>Albüm:</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold:</source>
+        <translation>Minimum eşleşme eşiği:</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size:</source>
+        <translation>Küçük resim boyutu:</translation>
+    </message>
+    <message>
+        <source>Sources</source>
+        <translation>Kaynaklar</translation>
+    </message>
+    <message>
+        <source>Local paths:</source>
+        <translation>Yerel dizinler:</translation>
+    </message>
+    <message>
+        <source>Download sources:</source>
+        <translation>Kaynakları indir:</translation>
+    </message>
+    <message>
+        <source>Artwork will be searched for in the above order.</source>
+        <translation>Albüm kapağı yukarıdaki sıraya göre aranacaktır.</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>İndir</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Kayıt Metodu</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Dosyaya gömülü</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Klasöre kaydet</translation>
+    </message>
+    <message>
+        <source>Save Location</source>
+        <translation>Kayıt yeri</translation>
+    </message>
+    <message>
+        <source>Directory:</source>
+        <translation>Dizin:</translation>
+    </message>
+    <message>
+        <source>Filename:</source>
+        <translation type="unfinished">Dosya adı:</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Kütüphane Filtresi</translation>
+    </message>
+    <message>
+        <source>Left:</source>
+        <translation>Sol:</translation>
+    </message>
+    <message>
+        <source>Top:</source>
+        <translation type="unfinished">Tepe:</translation>
+    </message>
+    <message>
+        <source>Right:</source>
+        <translation>Sağ:</translation>
+    </message>
+    <message>
+        <source>Bottom:</source>
+        <translation type="unfinished">Dip:</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Göster</translation>
+    </message>
+    <message>
+        <source>Double-click:</source>
+        <translation type="unfinished">Çift tıklama:</translation>
+    </message>
+    <message>
+        <source>Middle-click:</source>
+        <translation type="unfinished">Orta tıklama:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Sistem varsayılanı</translation>
+    </message>
+    <message>
+        <source>Foreground</source>
+        <translation>Yazı rengi</translation>
+    </message>
+    <message>
+        <source>Foreground (Bright)</source>
+        <translation>Yazı rengi (Parlak)</translation>
+    </message>
+    <message>
+        <source>Placeholder text</source>
+        <translation>Yer tutucu metni</translation>
+    </message>
     <message>
         <source>Base</source>
         <translation>Zemin</translation>
+    </message>
+    <message>
+        <source>Base (Alternate)</source>
+        <translation>Zemin (Alternatif)</translation>
     </message>
     <message>
         <source>Highlight</source>
         <translation>Vurgula</translation>
     </message>
     <message>
+        <source>Highlighted text</source>
+        <translation>Vurgulanan metin</translation>
+    </message>
+    <message>
+        <source>Button (Background)</source>
+        <translation>Buton (Arkaplan)</translation>
+    </message>
+    <message>
+        <source>Button (Foreground)</source>
+        <translation>Buton (Yazı rengi)</translation>
+    </message>
+    <message>
+        <source>RATING</source>
+        <translation type="unfinished">Puanlama</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Çözümleme</translation>
+    </message>
+    <message>
+        <source>Decoders:</source>
+        <translation>Çözümleyiciler:</translation>
+    </message>
+    <message>
+        <source>Tag readers:</source>
+        <translation>Etiket okuyucular:</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Yükle</translation>
+    </message>
+    <message>
+        <source>Seek</source>
+        <translation type="unfinished">Şarkıda gezin</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Etkin</translation>
+    </message>
+    <message>
+        <source>Path:</source>
+        <translation type="unfinished">Yol:</translation>
+    </message>
+    <message>
+        <source>Length:</source>
+        <translation type="unfinished">Uzunluk:</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Background:</source>
+        <translation type="unfinished">Arkaplan:</translation>
+    </message>
+    <message>
+        <source>Override height:</source>
+        <translation>Yüksekliğin üzerine yaz:</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation type="unfinished">Alanlar</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>Tür:</translation>
+    </message>
+    <message>
+        <source>Discord</source>
+        <translation>Discord</translation>
+    </message>
+    <message>
+        <source>Enable</source>
+        <translation>Etkinleştir</translation>
+    </message>
+    <message>
+        <source>Client ID:</source>
+        <translation>Kullanıcı kimliği:</translation>
+    </message>
+    <message>
+        <source>Show playstate</source>
+        <translation>Çalma durumunu göster</translation>
+    </message>
+    <message>
+        <source>Display a small icon in Discord showing the current playback state</source>
+        <translation>Discord'da geçerli oynatma durumunu gösteren küçük bir simge görüntüle</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation type="unfinished">Ad:</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation type="unfinished">Sorgu:</translation>
+    </message>
+</context>
+<context>
+    <name>picker</name>
+    <message>
+        <source>Select Colour</source>
+        <translation>Renk Seç</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Kök olarak ayarla</translation>
+    </message>
+</context>
+<context>
+    <name>properties</name>
+    <message>
+        <source>No artwork present</source>
+        <translation>Albüm kapağı yok</translation>
+    </message>
+</context>
+<context>
+    <name>skin</name>
+    <message>
         <source>Link</source>
         <translation>Bağlantı</translation>
+    </message>
+</context>
+<context>
+    <name>skin_page</name>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Varsayılana dön</translation>
+    </message>
+</context>
+<context>
+    <name>skin_table</name>
+    <message>
+        <source>alignment</source>
+        <translation type="unfinished">hizalama</translation>
+    </message>
+    <message>
+        <source>width</source>
+        <translation type="unfinished">genişlik</translation>
+    </message>
+    <message>
+        <source>height</source>
+        <translation type="unfinished">yükseklik</translation>
+    </message>
+    <message>
+        <source>enabled</source>
+        <translation type="unfinished">etkin</translation>
+    </message>
+    <message>
+        <source>length</source>
+        <translation type="unfinished">uzunluk</translation>
+    </message>
+    <message>
+        <source>layout</source>
+        <translation>düzen</translation>
     </message>
 </context>
 <context>

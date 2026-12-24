@@ -18,48 +18,91 @@
 <context>
     <name>bar</name>
     <message>
-        <source>play</source>
-        <translation>αναπαραγωγή</translation>
+        <source>Paste</source>
+        <translation>Επικόλληση</translation>
     </message>
-</context>
-<context>
-    <name>cds</name>
     <message>
         <source>Play</source>
         <translation>Αναπαραγωγή</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Παραμετροποίηση</translation>
+    </message>
+</context>
+<context>
+    <name>charts</name>
+    <message>
+        <source>Album artist</source>
+        <translation>Καλλιτέχνης άλμπουμ</translation>
     </message>
 </context>
 <context>
     <name>columns</name>
     <message>
-        <source>Album artist</source>
+        <source>Album Artist</source>
         <translation>Καλλιτέχνης άλμπουμ</translation>
     </message>
     <message>
-        <source>Sample rate</source>
+        <source>Sample Rate</source>
         <translation>Ρυθμός δειγματοληψίας</translation>
+    </message>
+    <message>
+        <source>Bit Depth</source>
+        <translation>Βάθος bit</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
+    <message>
+        <source>Configure…</source>
+        <translation>Παραμετροποίηση…</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Αντικατάσταση</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Διαίρεση</translation>
+    </message>
+    <message>
+        <source>Remove split</source>
+        <translation>Αφαίρεση διαίρεσης</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Εισαγωγή</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Μεταφορά</translation>
     </message>
 </context>
 <context>
     <name>editor</name>
     <message>
-        <source>Track number</source>
+        <source>Track Title</source>
+        <translation>Τίτλος κομματιού</translation>
+    </message>
+    <message>
+        <source>Album Title</source>
+        <translation>Άλμπουμ</translation>
+    </message>
+    <message>
+        <source>Track Number</source>
         <translation>Αριθμός κομματιού</translation>
     </message>
     <message>
-        <source>Disc number</source>
+        <source>Disc Number</source>
         <translation>Αριθμός δίσκου</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Επικόλληση</translation>
     </message>
 </context>
 <context>
-    <name>filters</name>
+    <name>equaliser</name>
     <message>
-        <source>Album Artist</source>
-        <translation>Καλλιτέχνης άλμπουμ</translation>
+        <source>Sample rate</source>
+        <translation>Ρυθμός δειγματοληψίας</translation>
     </message>
 </context>
 <context>
@@ -70,24 +113,10 @@
     </message>
 </context>
 <context>
-    <name>menu</name>
+    <name>keys</name>
     <message>
-        <source>remove</source>
-        <translation>αφαίρεση</translation>
-    </message>
-</context>
-<context>
-    <name>organise</name>
-    <message>
-        <source>Move</source>
-        <translation>Μεταφορά</translation>
-    </message>
-</context>
-<context>
-    <name>places_part</name>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Αντικατάσταση τρέχουσας λίστας αναπαραγωγής</translation>
+        <source>Directory Browser</source>
+        <translation>Εξερευνητής Φακέλων</translation>
     </message>
     <message>
         <source>Add to playback queue</source>
@@ -102,8 +131,82 @@
         <translation>Αντικατάσταση ουράς αναπαραγωγής</translation>
     </message>
     <message>
+        <source>Remove from playback queue</source>
+        <translation>Αφαίρεση από την ουρά αναπαραγωγής</translation>
+    </message>
+</context>
+<context>
+    <name>menu</name>
+    <message>
+        <source>Add to playlist</source>
+        <translation>Προσθήκη σε λίστα αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>αφαίρεση</translation>
+    </message>
+</context>
+<context>
+    <name>options_filters</name>
+    <message>
+        <source>View mode</source>
+        <translation>Λειτουργία προβολής</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Αντικατάσταση τρέχουσας λίστας αναπαραγωγής</translation>
+    </message>
+</context>
+<context>
+    <name>pages_table</name>
+    <message>
+        <source>Unchecked items will be hidden from the directory browser context menu.</source>
+        <translation>Τα μη επιλεγμένα στοιχεία θα μείνουν κρυμμένα από το μενού πλαισίου του εξερευνητή φακέλων.</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Επεξεργασία διαρρύθμισης</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the layout editing context menu.</source>
+        <translation>Τα μη επιλεγμένα στοιχεία θα μείνουν κρυμμένα από το μενού πλαισίου της επεξεργασία διαρρύθμισης.</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Φίλτρο Βιβλιοθήκης</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the library filter context menu.</source>
+        <translation>Τα μη επιλεγμένα στοιχεία θα μείνουν κρυμμένα από το μενού πλαισίου του φίλτρου βιβλιοθήκης.</translation>
+    </message>
+    <message>
+        <source>Metadata</source>
+        <translation>Μεταδεδομένα</translation>
+    </message>
+    <message>
+        <source>Bit depth:</source>
+        <translation>Βάθος bit:</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
         <source>Set as root</source>
         <translation type="unfinished">Ορισμός ως "ρίζα"</translation>
+    </message>
+</context>
+<context>
+    <name>records</name>
+    <message>
+        <source>Bit depth</source>
+        <translation>Βάθος bit</translation>
+    </message>
+</context>
+<context>
+    <name>spots</name>
+    <message>
+        <source>Track number</source>
+        <translation>Αριθμός κομματιού</translation>
     </message>
 </context>
 </TS>

@@ -15,10 +15,6 @@
 <context>
     <name>art_part</name>
     <message>
-        <source>Loading artwork…</source>
-        <translation>Загрузка обложки…</translation>
-    </message>
-    <message>
         <source>Fit to window</source>
         <translation>По размеру окна</translation>
     </message>
@@ -69,6 +65,14 @@
         <translation>Создать новую пустую группу</translation>
     </message>
     <message>
+        <source>New layout</source>
+        <translation>Новый макет</translation>
+    </message>
+    <message>
+        <source>Add and arrange widgets to customise your layout.</source>
+        <translation>Добавляйте и упорядочивайте виджеты, чтобы настроить свой макет.</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
@@ -99,6 +103,10 @@
     <message>
         <source>Cancel</source>
         <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Don't show this again</source>
+        <translation>Больше не показывать это</translation>
     </message>
 </context>
 <context>
@@ -163,6 +171,10 @@
         <translation>Вид</translation>
     </message>
     <message>
+        <source>Layout</source>
+        <translation>Макет</translation>
+    </message>
+    <message>
         <source>Playback</source>
         <translation>Воспроизведение</translation>
     </message>
@@ -175,40 +187,36 @@
         <translation>Справка</translation>
     </message>
     <message>
-        <source>Playback…</source>
-        <translation>Воспроизведение…</translation>
+        <source>Add files…</source>
+        <translation>Добавить файлы…</translation>
     </message>
     <message>
-        <source>Playlists…</source>
-        <translation>Плейлисты…</translation>
+        <source>Add stream URL…</source>
+        <translation>Добавить адрес потока…</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>Столбцы…</translation>
+        <source>Open audio CD…</source>
+        <translation>Открыть аудио-CD…</translation>
     </message>
     <message>
-        <source>ReplayGain…</source>
-        <translation>Громкость ReplayGain…</translation>
+        <source>New playlist</source>
+        <translation>Новый плейлист</translation>
     </message>
     <message>
-        <source>Convert…</source>
-        <translation>Преобразовать…</translation>
+        <source>Load playlist…</source>
+        <translation>Загрузить плейлист…</translation>
     </message>
     <message>
-        <source>Scrobbling…</source>
-        <translation>Скробблинг…</translation>
+        <source>Save playlist…</source>
+        <translation>Сохранить плейлист…</translation>
     </message>
     <message>
-        <source>Keyboard shortcuts…</source>
-        <translation>Сочетания клавиш…</translation>
+        <source>Save all playlists…</source>
+        <translation>Сохранить все плейлисты…</translation>
     </message>
     <message>
-        <source>Colours…</source>
-        <translation>Цвета…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Новый автоплейлист…</translation>
+        <source>Quit</source>
+        <translation>Выход</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -223,32 +231,212 @@
         <translation>Вырезать</translation>
     </message>
     <message>
-        <source>Filters</source>
-        <translation>Фильтры</translation>
+        <source>Paste</source>
+        <translation>Вставить</translation>
     </message>
     <message>
-        <source>Artwork</source>
-        <translation>Обложка</translation>
+        <source>Clear</source>
+        <translation>Очистить</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>Очередь</translation>
+        <source>Remove duplicates</source>
+        <translation>Убрать дубликаты</translation>
+    </message>
+    <message>
+        <source>Remove unavailable tracks</source>
+        <translation>Удалить недоступные дорожки</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Выбрать все</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Поиск</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Настройки</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Быстрая настройка</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation>Редактор скриптов</translation>
+    </message>
+    <message>
+        <source>Playlist Manager</source>
+        <translation>Менеджер плейлистов</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Дерево фонотеки</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Очередь воспроизведения</translation>
     </message>
     <message>
         <source>Lyrics</source>
         <translation>Текст песни</translation>
     </message>
     <message>
-        <source>play</source>
-        <translation>играть</translation>
+        <source>Radio Browser</source>
+        <translation>Обозреватель радио</translation>
+    </message>
+    <message>
+        <source>Visualisations</source>
+        <translation>Визуализации</translation>
+    </message>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>Осциллограф</translation>
+    </message>
+    <message>
+        <source>Peak Meter</source>
+        <translation>Измеритель пиков</translation>
+    </message>
+    <message>
+        <source>Spectrogram</source>
+        <translation>Спектрограмма</translation>
+    </message>
+    <message>
+        <source>Spectrum</source>
+        <translation>Спектр</translation>
+    </message>
+    <message>
+        <source>VU Meter</source>
+        <translation>Уровнемер</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Waveform панель перемотки</translation>
+    </message>
+    <message>
+        <source>projectM</source>
+        <translation>projectM</translation>
+    </message>
+    <message>
+        <source>Equaliser</source>
+        <translation>Эквалайзер</translation>
+    </message>
+    <message>
+        <source>Focus Search Bar</source>
+        <translation>Фокус на строку поиска</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Показать проигрываемый трек</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Режим редактора</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Фиксировать разделители</translation>
+    </message>
+    <message>
+        <source>New layout…</source>
+        <translation>Новый макет…</translation>
+    </message>
+    <message>
+        <source>Clear layout</source>
+        <translation>Очистить макет</translation>
+    </message>
+    <message>
+        <source>Reset layout</source>
+        <translation>Сбросить макет</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Импорт макета…</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Экспорт макета…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Играть</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Следующий</translation>
     </message>
     <message>
         <source>Previous</source>
         <translation>Предыдущий</translation>
     </message>
     <message>
-        <source>Next</source>
-        <translation>Следующий</translation>
+        <source>Random</source>
+        <translation>Случайный</translation>
+    </message>
+    <message>
+        <source>Random track</source>
+        <translation>Случайная дорожка</translation>
+    </message>
+    <message>
+        <source>Random album</source>
+        <translation>Случайный альбом</translation>
+    </message>
+    <message>
+        <source>Skip to</source>
+        <translation>Перейти к</translation>
+    </message>
+    <message>
+        <source>Next album</source>
+        <translation>Следующий альбом</translation>
+    </message>
+    <message>
+        <source>Previous album</source>
+        <translation>Предыдущий альбом</translation>
+    </message>
+    <message>
+        <source>A–B repeat</source>
+        <translation>Повтор A–B</translation>
+    </message>
+    <message>
+        <source>Set A</source>
+        <translation>Задать A</translation>
+    </message>
+    <message>
+        <source>Set B</source>
+        <translation>Задать B</translation>
+    </message>
+    <message>
+        <source>Clear A–B repeat</source>
+        <translation>Сбросить повтор A–B</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Повторить трек</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Повторить альбом</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Повторить плейлист</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -259,7 +447,83 @@
         <translation>Перемешать альбомы</translation>
     </message>
     <message>
-        <source>About fooyin</source>
+        <source>Cursor follows playback</source>
+        <translation>Выделение курсора следует за воспроизведением</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>Воспроизведение следует за выделением курсора</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Остановить после текущего</translation>
+    </message>
+    <message>
+        <source>Reset the above after stopping</source>
+        <translation>Сбросить вышеуказанное после остановки</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Проверить изменения</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Перезагрузить треки</translation>
+    </message>
+    <message>
+        <source>Cancel current scan</source>
+        <translation>Отменить текущую проверку</translation>
+    </message>
+    <message>
+        <source>Database</source>
+        <translation>База данных</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Очистить</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Оптимизировать</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Быстрый поиск</translation>
+    </message>
+    <message>
+        <source>Show Recently Played</source>
+        <translation>Показать недавно воспроизведённые</translation>
+    </message>
+    <message>
+        <source>Show Recently Added</source>
+        <translation>Показать недавно добавленные</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Настроить</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Знакомство с программой</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Справка по скриптам</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Справка по поиску</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Часто задаваемые вопросы</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts…</source>
+        <translation>Сочетания клавиш…</translation>
+    </message>
+    <message>
+        <source>About</source>
         <translation>О программе</translation>
     </message>
 </context>
@@ -280,8 +544,8 @@
 <context>
     <name>browse</name>
     <message>
-        <source>Search library</source>
-        <translation>Поиск в фонотеке</translation>
+        <source>Search library…</source>
+        <translation>Поиск в фонотеке…</translation>
     </message>
     <message>
         <source>Enter a display script</source>
@@ -294,10 +558,6 @@
     <message>
         <source>Use the grouping script</source>
         <translation>Использовать скрипт группировки</translation>
-    </message>
-    <message>
-        <source>All music</source>
-        <translation>Вся музыка</translation>
     </message>
     <message>
         <source>Loading Library…</source>
@@ -315,19 +575,55 @@
         <translation>Аудио-CD</translation>
     </message>
     <message>
-        <source>Play</source>
-        <translation>Играть</translation>
-    </message>
-    <message>
         <source>All</source>
         <translation>Все</translation>
     </message>
 </context>
 <context>
-    <name>check</name>
+    <name>charts</name>
     <message>
-        <source>Stop</source>
-        <translation>Стоп</translation>
+        <source>Genre</source>
+        <translation>Жанр</translation>
+    </message>
+    <message>
+        <source>Album artist</source>
+        <translation>Исполнитель альбома</translation>
+    </message>
+    <message>
+        <source>Composer</source>
+        <translation>Композитор</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Альбом</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Устройства</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Загрузка…</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation>Аудио</translation>
+    </message>
+    <message>
+        <source>Tracks</source>
+        <translation>Треки</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>Самые проигрываемые</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Другое</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Битрейт</translation>
     </message>
 </context>
 <context>
@@ -337,12 +633,12 @@
         <translation>Плейлисты</translation>
     </message>
     <message>
-        <source>Themes</source>
-        <translation>Темы</translation>
+        <source>Queue</source>
+        <translation>Очередь</translation>
     </message>
     <message>
-        <source>Equaliser</source>
-        <translation>Эквалайзер</translation>
+        <source>Themes</source>
+        <translation>Темы</translation>
     </message>
     <message>
         <source>Choose where to extract this embedded artwork</source>
@@ -360,16 +656,12 @@
         <translation>Дорожка</translation>
     </message>
     <message>
-        <source>Album artist</source>
+        <source>Album Artist</source>
         <translation>Исполнитель альбома</translation>
     </message>
     <message>
-        <source>Album</source>
-        <translation>Альбом</translation>
-    </message>
-    <message>
-        <source>Length</source>
-        <translation>Длина</translation>
+        <source>Duration</source>
+        <translation>Длительность</translation>
     </message>
     <message>
         <source>Date</source>
@@ -380,27 +672,15 @@
         <translation>Год</translation>
     </message>
     <message>
-        <source>Genre</source>
-        <translation>Жанр</translation>
-    </message>
-    <message>
-        <source>Composer</source>
-        <translation>Композитор</translation>
-    </message>
-    <message>
         <source>Codec</source>
         <translation>Кодек</translation>
     </message>
     <message>
-        <source>File type</source>
-        <translation>Тип файла</translation>
+        <source>Extension</source>
+        <translation>Расширение</translation>
     </message>
     <message>
-        <source>Bitrate</source>
-        <translation>Битрейт</translation>
-    </message>
-    <message>
-        <source>Sample rate</source>
+        <source>Sample Rate</source>
         <translation>Частота дискретизации</translation>
     </message>
     <message>
@@ -408,15 +688,27 @@
         <translation>Каналы</translation>
     </message>
     <message>
+        <source>Bit Depth</source>
+        <translation>Разрядность</translation>
+    </message>
+    <message>
         <source>Size</source>
         <translation>Размер</translation>
+    </message>
+    <message>
+        <source>Last Modified</source>
+        <translation>Последнее изменение</translation>
     </message>
     <message>
         <source>Added</source>
         <translation>Время добавления</translation>
     </message>
     <message>
-        <source>Last played</source>
+        <source>Playcount</source>
+        <translation>Число прослушиваний</translation>
+    </message>
+    <message>
+        <source>Last Played</source>
         <translation>Последнее воспроизведение</translation>
     </message>
     <message>
@@ -424,11 +716,15 @@
         <translation>Имя файла</translation>
     </message>
     <message>
-        <source>Back cover</source>
+        <source>Front Cover</source>
+        <translation>Лицевая обложка</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
         <translation>Задняя обложка</translation>
     </message>
     <message>
-        <source>Artist picture</source>
+        <source>Artist Picture</source>
         <translation>Изображение исполнителя</translation>
     </message>
     <message>
@@ -522,10 +818,6 @@
         <translation>Настройки…</translation>
     </message>
     <message>
-        <source>Search</source>
-        <translation>Поиск</translation>
-    </message>
-    <message>
         <source>Ask</source>
         <translation>Спросить</translation>
     </message>
@@ -538,6 +830,13 @@
     </message>
 </context>
 <context>
+    <name>desktop_look</name>
+    <message>
+        <source>General</source>
+        <translation>Основное</translation>
+    </message>
+</context>
+<context>
     <name>details</name>
     <message>
         <source>Details</source>
@@ -545,56 +844,152 @@
     </message>
 </context>
 <context>
-    <name>devices</name>
-    <message>
-        <source>Devices</source>
-        <translation>Устройства</translation>
-    </message>
-</context>
-<context>
     <name>edit_more</name>
     <message>
-        <source>Track gain</source>
+        <source>Track Gain</source>
         <translation>Усиление дорожки</translation>
     </message>
     <message>
-        <source>Track peak</source>
+        <source>Track Peak</source>
         <translation>Пик трека</translation>
     </message>
     <message>
-        <source>Album gain</source>
+        <source>Album Gain</source>
         <translation>Усиление альбома</translation>
     </message>
     <message>
-        <source>Album peak</source>
+        <source>Album Peak</source>
         <translation>Пик альбома</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
+    <message>
+        <source>Controls</source>
+        <translation>Элементы управления</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Фильтры</translation>
+    </message>
+    <message>
+        <source>Internet</source>
+        <translation>Интернет</translation>
+    </message>
+    <message>
+        <source>Splitters</source>
+        <translation>Разделители</translation>
+    </message>
+    <message>
+        <source>Parent: %1</source>
+        <translation>Родитель: %1</translation>
+    </message>
+    <message>
+        <source>Switch orientation</source>
+        <translation>Выбрать ориентацию</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Настроить…</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Заменить</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Разделить</translation>
+    </message>
+    <message>
+        <source>Splitter (Left/Right)</source>
+        <translation>Разделитель (лево/право)</translation>
+    </message>
+    <message>
+        <source>Splitter (Top/Bottom)</source>
+        <translation>Разделитель (верх/низ)</translation>
+    </message>
+    <message>
+        <source>Tab Stack</source>
+        <translation>Стопка вкладок</translation>
+    </message>
+    <message>
+        <source>Remove split</source>
+        <translation>Убрать разделение</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Вставить</translation>
+    </message>
+    <message>
+        <source>Before</source>
+        <translation>До</translation>
+    </message>
+    <message>
+        <source>After</source>
+        <translation>После</translation>
+    </message>
+    <message>
+        <source>Insert before</source>
+        <translation>Вставить до</translation>
+    </message>
+    <message>
+        <source>Insert after</source>
+        <translation>Вставить после</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Переместить</translation>
+    </message>
+    <message>
+        <source>Right-click to add a new widget</source>
+        <translation>Щёлкните правой кнопкой для добавления нового виджета</translation>
+    </message>
+    <message>
+        <source>Widgets</source>
+        <translation>Виджеты</translation>
+    </message>
+    <message>
+        <source>Filter…</source>
+        <translation>Фильтр…</translation>
     </message>
 </context>
 <context>
     <name>editor</name>
     <message>
-        <source>Title</source>
-        <translation>Название</translation>
+        <source>Artist Name</source>
+        <translation>Имя исполнителя</translation>
+    </message>
+    <message>
+        <source>Track Title</source>
+        <translation>Название дорожки</translation>
+    </message>
+    <message>
+        <source>Album Title</source>
+        <translation>Название альбома</translation>
     </message>
     <message>
         <source>Performer</source>
         <translation>Исполнитель</translation>
     </message>
     <message>
-        <source>Track number</source>
+        <source>Track Number</source>
         <translation>Номер дорожки</translation>
     </message>
     <message>
-        <source>Disc number</source>
+        <source>Total Tracks</source>
+        <translation>Всего дорожек</translation>
+    </message>
+    <message>
+        <source>Disc Number</source>
         <translation>Номер диска</translation>
+    </message>
+    <message>
+        <source>Total Discs</source>
+        <translation>Всего дисков</translation>
     </message>
     <message>
         <source>Comment</source>
         <translation>Комментарий</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Вставить</translation>
     </message>
 </context>
 <context>
@@ -610,6 +1005,10 @@
     <message>
         <source>Pitch</source>
         <translation>Высота тона</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Частота дискретизации</translation>
     </message>
     <message>
         <source>Linear</source>
@@ -643,10 +1042,6 @@
 <context>
     <name>filters</name>
     <message>
-        <source>Album Artist</source>
-        <translation>Исполнитель альбома</translation>
-    </message>
-    <message>
         <source>Rating</source>
         <translation>Оценка</translation>
     </message>
@@ -658,23 +1053,63 @@
         <translation>Пустышка</translation>
     </message>
     <message>
-        <source>Tabs</source>
-        <translation>Вкладки</translation>
+        <source>Saved Filter Tabs</source>
+        <translation>Вкладки сохранённых фильтров</translation>
+    </message>
+    <message>
+        <source>DSP Selector</source>
+        <translation>Выбор DSP</translation>
     </message>
 </context>
 <context>
     <name>free_draw</name>
     <message>
+        <source>Live</source>
+        <translation>Прямой эфир</translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>Позиция</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Вперёд</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Наверх</translation>
+    </message>
+    <message>
+        <source>Playlist empty</source>
+        <translation>Плейлист пуст</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Приглушить звук</translation>
     </message>
     <message>
         <source>Menu</source>
         <translation>Меню</translation>
     </message>
     <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Вывод</translation>
+    </message>
+    <message>
         <source>ReplayGain</source>
         <translation>Громкость ReplayGain</translation>
+    </message>
+    <message>
+        <source>ReplayGain disabled</source>
+        <translation>ReplayGain отключён</translation>
     </message>
     <message>
         <source>Scrobbling</source>
@@ -690,11 +1125,14 @@
     </message>
 </context>
 <context>
-    <name>gram</name>
+    <name>gain</name>
     <message>
-        <source>Spectrogram</source>
-        <translation>Спектрограмма</translation>
+        <source>Title</source>
+        <translation>Название</translation>
     </message>
+</context>
+<context>
+    <name>gram</name>
     <message>
         <source>Window</source>
         <translation>Окно</translation>
@@ -711,7 +1149,7 @@
         <translation>Жанры</translation>
     </message>
     <message>
-        <source>More genres</source>
+        <source>More Genres</source>
         <translation>Прочие жанры</translation>
     </message>
     <message>
@@ -722,6 +1160,30 @@
         <source>Talk</source>
         <translation>Разговорное</translation>
     </message>
+    <message>
+        <source>Popular</source>
+        <translation>Популярное</translation>
+    </message>
+    <message>
+        <source>Trending</source>
+        <translation>Набирает популярность</translation>
+    </message>
+    <message>
+        <source>Now Listening</source>
+        <translation>Слушают сейчас</translation>
+    </message>
+    <message>
+        <source>Newest</source>
+        <translation>Новые</translation>
+    </message>
+    <message>
+        <source>My Stations</source>
+        <translation>Мои станции</translation>
+    </message>
+    <message>
+        <source>Latest Search</source>
+        <translation>Последний поиск</translation>
+    </message>
 </context>
 <context>
     <name>icons</name>
@@ -730,43 +1192,107 @@
         <translation>Значки</translation>
     </message>
     <message>
-        <source>Pause</source>
-        <translation>Пауза</translation>
+        <source>Random Track</source>
+        <translation>Случайная дорожка</translation>
     </message>
 </context>
 <context>
     <name>keys</name>
     <message>
-        <source>Next track</source>
-        <translation>Следующая дорожка</translation>
+        <source>Play/Pause</source>
+        <translation>Воспроизведение/пауза</translation>
     </message>
     <message>
-        <source>Previous track</source>
-        <translation>Предыдущая дорожка</translation>
+        <source>Next preset</source>
+        <translation>Следующая предустановка</translation>
     </message>
     <message>
-        <source>Mute</source>
-        <translation>Приглушить звук</translation>
+        <source>Previous preset</source>
+        <translation>Предыдущая предустановка</translation>
     </message>
     <message>
-        <source>Settings</source>
-        <translation>Настройки</translation>
+        <source>Seek forward (small step)</source>
+        <translation>Перемотать вперёд (малый шаг)</translation>
     </message>
     <message>
-        <source>Full screen</source>
+        <source>Seek backward (small step)</source>
+        <translation>Перемотать назад (малый шаг)</translation>
+    </message>
+    <message>
+        <source>Seek forward (large step)</source>
+        <translation>Перемотать вперёд (большой шаг)</translation>
+    </message>
+    <message>
+        <source>Seek backward (large step)</source>
+        <translation>Перемотать назад (большой шаг)</translation>
+    </message>
+    <message>
+        <source>Volume up</source>
+        <translation>Увеличить громкость</translation>
+    </message>
+    <message>
+        <source>Volume down</source>
+        <translation>Уменьшить громкость</translation>
+    </message>
+    <message>
+        <source>Enable A–B repeat</source>
+        <translation>Включить повтор A–B</translation>
+    </message>
+    <message>
+        <source>Search Playlist</source>
+        <translation>Поиск в плейлисте</translation>
+    </message>
+    <message>
+        <source>Search Library</source>
+        <translation>Поиск в фонотеке</translation>
+    </message>
+    <message>
+        <source>Directory Browser</source>
+        <translation>Обзор каталогов</translation>
+    </message>
+    <message>
+        <source>Show Menu Bar</source>
+        <translation>Показывать панель меню</translation>
+    </message>
+    <message>
+        <source>Full Screen</source>
         <translation>Полный экран</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Выход</translation>
+        <source>Add to playback queue</source>
+        <translation>Добавить в очередь воспроизведения</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Новый плейлист</translation>
+        <source>Randomise</source>
+        <translation>Перемешать</translation>
     </message>
     <message>
-        <source>Copy the selected tracks</source>
-        <translation>Копировать выбранные дорожки</translation>
+        <source>Reverse</source>
+        <translation>Обратить</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Поставить следующим в очереди</translation>
+    </message>
+    <message>
+        <source>Previous Album</source>
+        <translation>Предыдущий альбом</translation>
+    </message>
+    <message>
+        <source>Next Album</source>
+        <translation>Следующий альбом</translation>
+    </message>
+    <message>
+        <source>Random Album</source>
+        <translation>Случайный альбом</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Свойства</translation>
+    </message>
+    <message>
+        <source>Quick Tagger</source>
+        <translation>Быстрое тегирование</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -777,20 +1303,120 @@
         <translation>Переместить вниз</translation>
     </message>
     <message>
-        <source>Love</source>
-        <translation>Избранное</translation>
+        <source>Toggle Loved for selected tracks</source>
+        <translation>Переключить статус «избранное» для выбранных дорожек</translation>
     </message>
     <message>
-        <source>Keyboard shortcuts</source>
+        <source>Open containing folder</source>
+        <translation>Открыть папку расположения</translation>
+    </message>
+    <message>
+        <source>Copy file path</source>
+        <translation>Копировать путь к файлу</translation>
+    </message>
+    <message>
+        <source>Copy directory path</source>
+        <translation>Копировать путь к каталогу</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation>Перезагрузить теги из файлов</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>Остановить после этого</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Добавить папки…</translation>
+    </message>
+    <message>
+        <source>Remove Current Playlist</source>
+        <translation>Удалить текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Lock Current Playlist</source>
+        <translation>Блокировать текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Crop</source>
+        <translation>Обрезать</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Заменить очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation>Убрать из очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Love selected tracks</source>
+        <translation>Отметить выбранные дорожки избранными</translation>
+    </message>
+    <message>
+        <source>Unlove selected tracks</source>
+        <translation>Снять отметку «избранное» с выбранных дорожек</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Поиск обложек…</translation>
+    </message>
+    <message>
+        <source>Auto-extract artwork to files</source>
+        <translation>Автоизвлечение изображений в файлы</translation>
+    </message>
+    <message>
+        <source>Converter setup…</source>
+        <translation>Настройка преобразователя…</translation>
+    </message>
+    <message>
+        <source>Verify integrity</source>
+        <translation>Проверить целостность</translation>
+    </message>
+    <message>
+        <source>File operations…</source>
+        <translation>Операции с файлами…</translation>
+    </message>
+    <message>
+        <source>Delete currently playing file (deprecated)</source>
+        <translation>Удалить воспроизводимый файл (устарело)</translation>
+    </message>
+    <message>
+        <source>Keyboard Shortcuts</source>
         <translation>Сочетания клавиш</translation>
+    </message>
+    <message>
+        <source>Scrobbling settings</source>
+        <translation>Настройки скробблинга</translation>
+    </message>
+    <message>
+        <source>Toggle scrobbling</source>
+        <translation>Переключить скробблинг</translation>
+    </message>
+    <message>
+        <source>Search for lyrics…</source>
+        <translation>Поиск текстов песен…</translation>
     </message>
     <message>
         <source>Edit lyrics</source>
         <translation>Изменить текст песни</translation>
     </message>
     <message>
+        <source>Reset ‘Stop after current’ after stopping</source>
+        <translation>Сбросить «Остановить после текущего» после остановки</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
+    </message>
+    <message>
+        <source>Scrobbler</source>
+        <translation>Скробблер</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>Сочетания клавиш</translation>
     </message>
 </context>
 <context>
@@ -821,14 +1447,6 @@
 <context>
     <name>lyrics_looks</name>
     <message>
-        <source>Before</source>
-        <translation>До</translation>
-    </message>
-    <message>
-        <source>After</source>
-        <translation>После</translation>
-    </message>
-    <message>
         <source>Colours</source>
         <translation>Цвета</translation>
     </message>
@@ -836,58 +1454,204 @@
 <context>
     <name>menu</name>
     <message>
-        <source>Extract as…</source>
-        <translation>Извлечь как…</translation>
+        <source>Add to playlist</source>
+        <translation>Добавить в плейлист</translation>
     </message>
     <message>
-        <source>Reverse</source>
-        <translation>Обратить</translation>
+        <source>Calculate ReplayGain values per-file</source>
+        <translation>Рассчитать значения ReplayGain для каждого файла</translation>
     </message>
     <message>
-        <source>remove</source>
-        <translation>удалить</translation>
+        <source>Calculate ReplayGain values as a single album</source>
+        <translation>Рассчитать значения ReplayGain как единого альбома</translation>
     </message>
     <message>
-        <source>New group…</source>
-        <translation>Новая группа…</translation>
+        <source>Calculate ReplayGain values as albums (by tags)</source>
+        <translation>Рассчитать значения ReplayGain как альбомы (по тегам)</translation>
     </message>
     <message>
-        <source>Remove the selected playlists</source>
-        <translation>Удалить выбранные плейлисты</translation>
+        <source>Remove ReplayGain information from files</source>
+        <translation>Удалить информацию ReplayGain из файлов</translation>
     </message>
     <message>
-        <source>Restore playlist order</source>
-        <translation>Восстановить порядок плейлистов</translation>
+        <source>Artwork</source>
+        <translation>Обложка</translation>
     </message>
     <message>
-        <source>Edit autoplaylist…</source>
-        <translation>Изменить автоплейлист…</translation>
+        <source>View full size</source>
+        <translation>Просмотр в полном размере</translation>
+    </message>
+    <message>
+        <source>Attach image</source>
+        <translation>Прикрепить изображение</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Удалить все обложки</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation>Тегирование</translation>
+    </message>
+    <message>
+        <source>Look up metadata by artist and album…</source>
+        <translation>Поиск метаданных по исполнителю и альбому…</translation>
+    </message>
+    <message>
+        <source>Unlove</source>
+        <translation>Неизбранное</translation>
+    </message>
+    <message>
+        <source>Love</source>
+        <translation>Избранное</translation>
+    </message>
+    <message>
+        <source>Custom conversion…</source>
+        <translation>Пользовательское преобразование…</translation>
+    </message>
+    <message>
+        <source>File operations</source>
+        <translation>Операции с файлами</translation>
+    </message>
+    <message>
+        <source>Copy to…</source>
+        <translation>Копировать в…</translation>
+    </message>
+    <message>
+        <source>Move to…</source>
+        <translation>Переместить в…</translation>
     </message>
     <message>
         <source>Rename…</source>
         <translation>Переименовать…</translation>
     </message>
     <message>
+        <source>Utilities</source>
+        <translation>Инструменты</translation>
+    </message>
+    <message>
+        <source>Track list</source>
+        <translation>Список треков</translation>
+    </message>
+    <message>
+        <source>Copy stream URL</source>
+        <translation>Копировать адрес потока</translation>
+    </message>
+    <message>
+        <source>Open homepage</source>
+        <translation>Открыть домашнюю страницу</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>удалить</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Предустановки</translation>
+    </message>
+    <message>
+        <source>Grouping</source>
+        <translation>Группировка</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Добавить новый плейлист</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Добавить новый автоплейлист</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>Восстановить порядок плейлистов</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Переименовать плейлист</translation>
+    </message>
+    <message>
+        <source>Lock playlist</source>
+        <translation>Блокировать плейлист</translation>
+    </message>
+    <message>
+        <source>Apply preset</source>
+        <translation>Применить предустановку</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>Переместить влево</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Переместить вправо</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation>Удалить плейлист</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>Удалить группу</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Больше…</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation>Выравнивание</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Reset columns to default</source>
+        <translation>Сбросить столбцы к значениям по умолчанию</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation>Столбцы…</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Случайный порядок</translation>
+    </message>
+    <message>
         <source>Front cover</source>
         <translation>Лицевая обложка</translation>
     </message>
-</context>
-<context>
-    <name>messages</name>
     <message>
-        <source>Clear</source>
-        <translation>Очистить</translation>
+        <source>Back cover</source>
+        <translation>Задняя обложка</translation>
     </message>
-</context>
-<context>
-    <name>meters</name>
     <message>
-        <source>Oscilloscope</source>
-        <translation>Осциллограф</translation>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation>Горизонтальный</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation>Вертикальный</translation>
+    </message>
+    <message>
+        <source>Orientation</source>
+        <translation>Ориентация</translation>
     </message>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Searching</source>
+        <translation>Идёт поиск</translation>
+    </message>
+    <message>
+        <source>Splitter</source>
+        <translation>Разделитель</translation>
+    </message>
     <message>
         <source>Background</source>
         <translation>Фон</translation>
@@ -906,25 +1670,3106 @@
     </message>
 </context>
 <context>
-    <name>options_looks</name>
+    <name>options_filters</name>
     <message>
-        <source>Front Cover</source>
-        <translation>Лицевая обложка</translation>
+        <source>Display options</source>
+        <translation>Параметры отображения</translation>
     </message>
     <message>
-        <source>Back Cover</source>
-        <translation>Задняя обложка</translation>
+        <source>Source</source>
+        <translation>Источник</translation>
+    </message>
+    <message>
+        <source>Current playlist mode uses the displayed playlist as its source and selects the matching tracks in that playlist.</source>
+        <translation>Режим текущего плейлиста использует отображаемый плейлист как источник и выделяет в нём подходящие дорожки.</translation>
+    </message>
+    <message>
+        <source>Current playlist</source>
+        <translation>Текущий плейлист</translation>
+    </message>
+    <message>
+        <source>View mode</source>
+        <translation>Режим обзора</translation>
+    </message>
+    <message>
+        <source>Cover flow</source>
+        <translation>Поток обложек</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Подписи</translation>
+    </message>
+    <message>
+        <source>Artwork (no labels)</source>
+        <translation>Обложка (без текста)</translation>
+    </message>
+    <message>
+        <source>Artwork (bottom labels)</source>
+        <translation>Обложка (текст снизу)</translation>
+    </message>
+    <message>
+        <source>Artwork (right labels)</source>
+        <translation>Обложка (текст справа)</translation>
+    </message>
+    <message>
+        <source>Artwork (overlay labels)</source>
+        <translation>Обложка (наложенные подписи)</translation>
+    </message>
+    <message>
+        <source>Show summary item</source>
+        <translation>Показывать сводный элемент</translation>
+    </message>
+    <message>
+        <source>Show header</source>
+        <translation>Показывать заголовок</translation>
+    </message>
+    <message>
+        <source>Show scrollbar</source>
+        <translation>Показывать полосу прокрутки</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation>Чередование цветов строк</translation>
+    </message>
+    <message>
+        <source>Override row height</source>
+        <translation>Переопределить высоту строки</translation>
+    </message>
+    <message>
+        <source>Restore state on startup</source>
+        <translation>Восстановить состояние при запуске</translation>
+    </message>
+    <message>
+        <source>Artwork source</source>
+        <translation>Источник обложек</translation>
+    </message>
+    <message>
+        <source>Embedded covers</source>
+        <translation>Встроенные обложки</translation>
+    </message>
+    <message>
+        <source>Directory covers</source>
+        <translation>Обложки из каталога</translation>
+    </message>
+    <message>
+        <source>Stretch</source>
+        <translation>Растянуть</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Ширина</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <source>Fit artwork to available width</source>
+        <translation>Вписать обложку в доступную ширину</translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <translation>Радиус углов</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>Сверху</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Снизу</translation>
+    </message>
+    <message>
+        <source>Expansion</source>
+        <translation>Развёртывание</translation>
+    </message>
+    <message>
+        <source>Expand selected group</source>
+        <translation>Развернуть выбранную группу</translation>
+    </message>
+    <message>
+        <source>Below</source>
+        <translation>Снизу</translation>
+    </message>
+    <message>
+        <source>Above</source>
+        <translation>Сверху</translation>
+    </message>
+    <message>
+        <source>Maximum number of columns</source>
+        <translation>Максимальное число столбцов</translation>
+    </message>
+    <message>
+        <source>Set to 0 for unlimited columns.</source>
+        <translation>Установите 0 для неограниченного числа столбцов.</translation>
+    </message>
+    <message>
+        <source>Minimum rows per column</source>
+        <translation>Минимум строк в столбце</translation>
+    </message>
+    <message>
+        <source>The final column may contain fewer rows.</source>
+        <translation>Последний столбец может содержать меньше строк.</translation>
+    </message>
+    <message>
+        <source>Minimum column width</source>
+        <translation>Минимальная ширина столбца</translation>
+    </message>
+    <message>
+        <source>Show close button</source>
+        <translation>Показывать кнопку закрытия</translation>
+    </message>
+    <message>
+        <source>Use filter action</source>
+        <translation>Использовать действие фильтра</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation>Воспроизвести сейчас</translation>
+    </message>
+    <message>
+        <source>Add to front of playback queue</source>
+        <translation>Поставить в начало очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Заменить текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Show artwork in expanded groups</source>
+        <translation>Показывать обложки в развёрнутых группах</translation>
+    </message>
+    <message>
+        <source>Artwork shrinks to leave room for track text and is hidden when space is too limited.</source>
+        <translation>Обложка уменьшается, чтобы освободить место для текста дорожки, и скрывается, когда места слишком мало.</translation>
+    </message>
+    <message>
+        <source>Artwork size</source>
+        <translation>Размер обложки</translation>
+    </message>
+    <message>
+        <source>Remove margins when artwork fills the height</source>
+        <translation>Убирать поля, когда обложка занимает всю высоту</translation>
+    </message>
+    <message>
+        <source>Use the configured margins only when the track content is taller than the artwork.</source>
+        <translation>Использовать заданные поля только тогда, когда содержимое дорожки выше обложки.</translation>
+    </message>
+    <message>
+        <source>Show artwork reflection</source>
+        <translation>Показывать отражение обложки</translation>
+    </message>
+    <message>
+        <source>Hidden when there isn’t enough space below the artwork</source>
+        <translation>Скрыто, если под обложкой недостаточно места</translation>
+    </message>
+    <message>
+        <source>Reflection height as a percentage of the artwork height</source>
+        <translation>Высота отражения в процентах от высоты обложки</translation>
+    </message>
+    <message>
+        <source>Opacity at the top of the reflection, fading to transparent</source>
+        <translation>Непрозрачность в верхней части отражения с переходом в прозрачность</translation>
+    </message>
+    <message>
+        <source>Gap below artwork</source>
+        <translation>Промежуток под обложкой</translation>
+    </message>
+    <message>
+        <source>Space between the artwork and its reflection</source>
+        <translation>Промежуток между обложкой и её отражением</translation>
+    </message>
+    <message>
+        <source>Header</source>
+        <translation>Заголовок</translation>
+    </message>
+    <message>
+        <source>Grouping script</source>
+        <translation>Сценарий группировки</translation>
+    </message>
+    <message>
+        <source>Use display script when empty</source>
+        <translation>Использовать скрипт отображения, если пусто</translation>
+    </message>
+    <message>
+        <source>Subheader</source>
+        <translation>Подзаголовок</translation>
+    </message>
+    <message>
+        <source>Leave empty to disable subheaders</source>
+        <translation>Оставьте пустым, чтобы отключить подзаголовки</translation>
+    </message>
+    <message>
+        <source>Footer</source>
+        <translation>Нижний колонтитул</translation>
+    </message>
+    <message>
+        <source>Leave empty to hide the footer</source>
+        <translation>Оставьте пустым, чтобы скрыть нижний колонтитул</translation>
+    </message>
+    <message>
+        <source>Use a custom font for the currently playing row</source>
+        <translation type="unfinished">Использовать пользовательский шрифт для строки с воспроизводимой дорожкой</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Цвет</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Стиль</translation>
+    </message>
+    <message>
+        <source>Fit artwork to available space</source>
+        <translation>Вписать обложку в доступное пространство</translation>
+    </message>
+    <message>
+        <source>Automatically size artwork to fit the widget.</source>
+        <translation>Автоматически подгонять размер обложки под виджет.</translation>
+    </message>
+    <message>
+        <source>Side artwork tilt</source>
+        <translation>Наклон боковых обложек</translation>
+    </message>
+    <message>
+        <source>Tilt the artwork on either side of the current item. Negative values reverse the tilt; 0° keeps artwork flat.</source>
+        <translation>Наклонять обложки по обе стороны от текущего элемента.
+Отрицательные значения меняют наклон на противоположный; 0° оставляет обложки плоскими.</translation>
+    </message>
+    <message>
+        <source>Centre spacing</source>
+        <translation>Отступ по центру</translation>
+    </message>
+    <message>
+        <source>Distance between the centres of the current artwork and its nearest neighbour, as a percentage of the current artwork’s width</source>
+        <translation>Расстояние между центрами текущей обложки и ближайшей соседней в процентах от ширины текущей обложки</translation>
+    </message>
+    <message>
+        <source>Side spacing</source>
+        <translation>Боковой отступ</translation>
+    </message>
+    <message>
+        <source>Distance between successive images on each side, as a percentage of the current artwork’s width</source>
+        <translation>Расстояние между соседними изображениями с каждой стороны в процентах от ширины текущей обложки</translation>
+    </message>
+    <message>
+        <source>Items on each side</source>
+        <translation>Элементов с каждой стороны</translation>
+    </message>
+    <message>
+        <source>Size progression</source>
+        <translation>Изменение размера</translation>
+    </message>
+    <message>
+        <source>Set each image’s size relative to the previous image, moving away from the centre. At 100%, all artwork stays the same size.</source>
+        <translation>Задать размер каждого изображения относительно предыдущего по мере удаления от центра.
+При 100% все обложки остаются одного размера.</translation>
+    </message>
+    <message>
+        <source>Minimum artwork size</source>
+        <translation>Минимальный размер обложки</translation>
+    </message>
+    <message>
+        <source>Smallest side artwork size as a percentage of the current artwork size</source>
+        <translation>Наименьший размер боковой обложки в процентах от размера текущей обложки</translation>
+    </message>
+    <message>
+        <source>Perspective</source>
+        <translation>Перспектива</translation>
+    </message>
+    <message>
+        <source>Adjust the depth effect of tilted artwork. At 0%, tilted artwork has no perspective distortion.</source>
+        <translation>Настроить эффект глубины наклонённых обложек. При 0% наклонённые обложки не имеют перспективных искажений.</translation>
+    </message>
+    <message>
+        <source>Side artwork fading</source>
+        <translation>Затухание боковых обложек</translation>
+    </message>
+    <message>
+        <source>Artwork fades progressively with distance from the centre. Higher values make side artwork fainter.</source>
+        <translation>Обложки постепенно затухают по мере удаления от центра.
+Чем выше значение, тем бледнее боковые обложки.</translation>
+    </message>
+    <message>
+        <source>Animate scrolling</source>
+        <translation>Анимировать прокрутку</translation>
+    </message>
+    <message>
+        <source>Animate scrolling when selecting artwork or using the mouse wheel, touchpad or keyboard.</source>
+        <translation>Анимировать прокрутку при выборе обложки или использовании колеса мыши, тачпада или клавиатуры.</translation>
+    </message>
+    <message>
+        <source>Animation duration</source>
+        <translation>Длительность анимации</translation>
+    </message>
+    <message>
+        <source>Duration of the scrolling animation</source>
+        <translation>Длительность анимации прокрутки</translation>
+    </message>
+    <message>
+        <source>Scroll sensitivity</source>
+        <translation>Чувствительность прокрутки</translation>
+    </message>
+    <message>
+        <source>Distance moved by the mouse wheel or touchpad, relative to the default scrolling distance</source>
+        <translation>Расстояние, пройденное колесом мыши или тачпадом, относительно расстояния прокрутки по умолчанию</translation>
+    </message>
+    <message>
+        <source>Show labels</source>
+        <translation>Показывать подписи</translation>
+    </message>
+    <message>
+        <source>Show text from the displayed filter columns for the current item</source>
+        <translation>Показывать текст отображаемых столбцов фильтра для текущего элемента</translation>
+    </message>
+    <message>
+        <source>Above artwork</source>
+        <translation>Над обложкой</translation>
+    </message>
+    <message>
+        <source>Position of the current item’s labels relative to its artwork</source>
+        <translation>Положение подписей текущего элемента относительно его обложки</translation>
+    </message>
+    <message>
+        <source>On artwork</source>
+        <translation>На обложке</translation>
+    </message>
+    <message>
+        <source>Overlay labels on reflections</source>
+        <translation>Накладывать подписи на отражения</translation>
+    </message>
+    <message>
+        <source>Draw labels in the reflection area when positioned below the artwork.</source>
+        <translation>Рисовать подписи в области отражения при расположении под обложкой.</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation>Интервал</translation>
+    </message>
+    <message>
+        <source>Space between the artwork area and its labels</source>
+        <translation>Пространство между областью обложки и её подписями</translation>
+    </message>
+    <message>
+        <source>Draw a fading reflection below the artwork</source>
+        <translation>Рисовать затухающее отражение под обложкой</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Непрозрачность</translation>
+    </message>
+    <message>
+        <source>Rename ‘All’ filter</source>
+        <translation>Переименовать фильтр «Все»</translation>
+    </message>
+    <message>
+        <source>Remember last filter</source>
+        <translation>Запоминать последний фильтр</translation>
+    </message>
+    <message>
+        <source>Show label</source>
+        <translation>Показывать метку</translation>
+    </message>
+</context>
+<context>
+    <name>options_lists</name>
+    <message>
+        <source>Appearance</source>
+        <translation>Внешний вид</translation>
+    </message>
+    <message>
+        <source>Show queue indexes in playlists</source>
+        <translation>Показывать индексы очереди в плейлистах</translation>
+    </message>
+    <message>
+        <source>Scrolling</source>
+        <translation>Прокрутка</translation>
+    </message>
+    <message>
+        <source>Keep group headers in view</source>
+        <translation>Удерживать заголовки групп в поле зрения</translation>
+    </message>
+    <message>
+        <source>Keep subheaders in view</source>
+        <translation>Держать подзаголовки в поле зрения</translation>
+    </message>
+    <message>
+        <source>Keep artwork in view</source>
+        <translation>Удерживать обложку в поле зрения</translation>
+    </message>
+    <message>
+        <source>Horizontal padding</source>
+        <translation>Горизонтальные отступы</translation>
+    </message>
+    <message>
+        <source>Top padding</source>
+        <translation>Верхний отступ</translation>
+    </message>
+    <message>
+        <source>Show reflection</source>
+        <translation>Показывать отражение</translation>
+    </message>
+    <message>
+        <source>Click Behaviour</source>
+        <translation>Поведение щелчка мыши</translation>
+    </message>
+    <message>
+        <source>Start playback immediately</source>
+        <translation>Начинать воспроизведение немедленно</translation>
+    </message>
+    <message>
+        <source>After adding tracks to the front of or replacing the playback queue, start playback immediately</source>
+        <translation>После добавления дорожек в начало очереди воспроизведения или замены очереди начинать воспроизведение немедленно</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>Перетаскивать только после выделения</translation>
+    </message>
+    <message>
+        <source>Tab title</source>
+        <translation>Заголовок вкладки</translation>
+    </message>
+    <message>
+        <source>Tab position</source>
+        <translation>Положение вкладок</translation>
+    </message>
+    <message>
+        <source>Expand tabs to fill empty space</source>
+        <translation>Расширить вкладки на всё доступное пространство</translation>
+    </message>
+    <message>
+        <source>Show add button</source>
+        <translation>Показывать кнопку для добавления</translation>
+    </message>
+    <message>
+        <source>Show clear button</source>
+        <translation>Показывать кнопку для очистки</translation>
+    </message>
+    <message>
+        <source>Show delete button on tabs</source>
+        <translation>Показывать кнопку удаления на вкладках</translation>
+    </message>
+    <message>
+        <source>Delete playlists on middle click</source>
+        <translation>Удалять плейлисты щелчком средней кнопки</translation>
+    </message>
+    <message>
+        <source>Show splitter handles</source>
+        <translation>Показывать разделители</translation>
+    </message>
+    <message>
+        <source>Remember last tab</source>
+        <translation>Запоминать последнюю вкладку</translation>
+    </message>
+    <message>
+        <source>Display script</source>
+        <translation>Скрипт отображения</translation>
+    </message>
+    <message>
+        <source>Playing text</source>
+        <translation>Текст воспроизведения</translation>
+    </message>
+    <message>
+        <source>Playing background</source>
+        <translation>Фон воспроизведения</translation>
+    </message>
+    <message>
+        <source>Single-click expands/collapses nodes</source>
+        <translation>Одиночный щелчок разворачивает/сворачивает узлы</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Показать элементы управления</translation>
+    </message>
+    <message>
+        <source>Controls position</source>
+        <translation>Положение элементов управления</translation>
+    </message>
+    <message>
+        <source>Auto-expand if matching track count is at most</source>
+        <translation>Автоматически разворачивать, если число совпадающих треков не превышает</translation>
+    </message>
+    <message>
+        <source>Expand/collapse animation</source>
+        <translation>Анимация разворачивания/сворачивания</translation>
+    </message>
+    <message>
+        <source>Show summary node</source>
+        <translation>Показать узел сводки</translation>
+    </message>
+    <message>
+        <source>Summary title</source>
+        <translation>Краткое название</translation>
+    </message>
+    <message>
+        <source>Supports &lt;right&gt; for right-aligned text, %trackcount% for tracks, and %childcount% for child nodes.</source>
+        <translation>Поддерживает &lt;right&gt; для текста, выровненного по правому краю, %trackcount% для дорожек и %childcount% для дочерних узлов.</translation>
+    </message>
+    <message>
+        <source>Queue view</source>
+        <translation>Представление очереди</translation>
+    </message>
+    <message>
+        <source>Playing Tracks</source>
+        <translation>Воспроизводимые треки</translation>
+    </message>
+    <message>
+        <source>Upcoming Tracks</source>
+        <translation>Предстоящие треки</translation>
+    </message>
+    <message>
+        <source>Show playing queue track</source>
+        <translation>Показать дорожку очереди воспроизведения</translation>
+    </message>
+    <message>
+        <source>Scroll the current track to the top</source>
+        <translation>Прокручивать текущий трек вверх</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Значок</translation>
+    </message>
+    <message>
+        <source>Browser Mode</source>
+        <translation>Режим обзора</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Дерево</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Список</translation>
+    </message>
+    <message>
+        <source>Browser Filters</source>
+        <translation>Фильтры браузера</translation>
+    </message>
+    <message>
+        <source>Show symlinks</source>
+        <translation>Показать символьные ссылки</translation>
+    </message>
+    <message>
+        <source>Show hidden</source>
+        <translation>Скрывать</translation>
+    </message>
+    <message>
+        <source>Display Options</source>
+        <translation>Параметры отображения</translation>
+    </message>
+    <message>
+        <source>Show icons</source>
+        <translation>Показать значки</translation>
+    </message>
+    <message>
+        <source>Show indent</source>
+        <translation>Показать отступ</translation>
+    </message>
+    <message>
+        <source>Remember sort column</source>
+        <translation>Запоминать столбец сортировки</translation>
+    </message>
+    <message>
+        <source>Restore the sort column on startup and when changing directories.</source>
+        <translation>Восстанавливать столбец сортировки при запуске и при смене каталогов.</translation>
+    </message>
+    <message>
+        <source>Show location</source>
+        <translation>Показать расположение</translation>
+    </message>
+    <message>
+        <source>Path and controls position</source>
+        <translation>Положение пути и элементов управления</translation>
+    </message>
+    <message>
+        <source>Playing Row</source>
+        <translation>Строка воспроизведения</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">Шрифт</translation>
+    </message>
+    <message>
+        <source>Preserve library viewer order</source>
+        <translation>Сохранять порядок просмотра фонотеки</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Artwork type</source>
+        <translation>Тип обложки</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Сверху слева</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Сверху справа</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Снизу слева</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Снизу справа</translation>
+    </message>
+    <message>
+        <source>Fade cover changes</source>
+        <translation>Затухание при смене обложки</translation>
+    </message>
+    <message>
+        <source>Double-click</source>
+        <translation>Двойной щелчок</translation>
+    </message>
+    <message>
+        <source>Next available artwork type</source>
+        <translation>Следующий доступный тип иллюстрации</translation>
+    </message>
+    <message>
+        <source>Show track</source>
+        <translation>Показать трек</translation>
+    </message>
+    <message>
+        <source>Open properties</source>
+        <translation>Открыть свойства</translation>
+    </message>
+    <message>
+        <source>Middle-click</source>
+        <translation>Щелчок средней кнопкой</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold</source>
+        <translation>Минимальный порог совпадения</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size</source>
+        <translation>Размер эскизов поисковика</translation>
+    </message>
+    <message>
+        <source>Size of thumbnails in Artwork Finder when searching for artwork</source>
+        <translation>Размер эскизов в поисковике обложек при поиске обложек</translation>
+    </message>
+    <message>
+        <source>Groups artwork thumbnails that should share the same cached image</source>
+        <translation>Группирует миниатюры обложек, которые должны использовать одно и то же кэшированное изображение</translation>
+    </message>
+</context>
+<context>
+    <name>options_play</name>
+    <message>
+        <source>Show Previous</source>
+        <translation>Показать предыдущий</translation>
+    </message>
+    <message>
+        <source>Show Play</source>
+        <translation>Показать воспроизведение</translation>
+    </message>
+    <message>
+        <source>Show Pause</source>
+        <translation>Показать паузу</translation>
+    </message>
+    <message>
+        <source>Show Play/Pause</source>
+        <translation>Показать воспроизведение/паузу</translation>
+    </message>
+    <message>
+        <source>Show Stop</source>
+        <translation>Показывать остановку</translation>
+    </message>
+    <message>
+        <source>Show Next</source>
+        <translation>Показать следующий</translation>
+    </message>
+    <message>
+        <source>Show Random Track</source>
+        <translation>Показать случайную дорожку</translation>
+    </message>
+    <message>
+        <source>Show played threshold</source>
+        <translation>Показывать порог проигранного</translation>
+    </message>
+    <message>
+        <source>A–B repeat settings for all seekbars</source>
+        <translation>Настройки повтора A–B для всех полос перемотки</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Ширина линии</translation>
+    </message>
+    <message>
+        <source>A colour</source>
+        <translation>Цвет A</translation>
+    </message>
+    <message>
+        <source>Override the default colour for the A marker</source>
+        <translation>Переопределить цвет маркера A по умолчанию</translation>
+    </message>
+    <message>
+        <source>B colour</source>
+        <translation>Цвет B</translation>
+    </message>
+    <message>
+        <source>Override the default colour for the B marker</source>
+        <translation>Переопределить цвет маркера B по умолчанию</translation>
+    </message>
+    <message>
+        <source>Seek to A after adjusting the A marker</source>
+        <translation>Переходить к A после настройки маркера A</translation>
+    </message>
+    <message>
+        <source>Wait for tracks to load before showing the window</source>
+        <translation>Ждать загрузки треков перед показом окна</translation>
+    </message>
+    <message>
+        <source>Window behaviour</source>
+        <translation>Поведение окна</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Нормальное</translation>
+    </message>
+    <message>
+        <source>Start maximised</source>
+        <translation>Запускать развёрнутым</translation>
+    </message>
+    <message>
+        <source>Start hidden to tray</source>
+        <translation>Запускать свёрнутым в трей</translation>
+    </message>
+    <message>
+        <source>Remember from last run</source>
+        <translation>Как в прошлый раз</translation>
+    </message>
+    <message>
+        <source>Auto-detect theme</source>
+        <translation>Автоопределение темы</translation>
+    </message>
+    <message>
+        <source>Use system icons</source>
+        <translation>Использовать системные значки</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмная</translation>
+    </message>
+    <message>
+        <source>Override root margin</source>
+        <translation>Переопределить базовый отступ</translation>
+    </message>
+    <message>
+        <source>Override splitter handle size</source>
+        <translation>Переопределить размер разделителя</translation>
+    </message>
+    <message>
+        <source>Tool buttons</source>
+        <translation>Кнопки инструментов</translation>
+    </message>
+    <message>
+        <source>Raise</source>
+        <translation>Добавить объём</translation>
+    </message>
+    <message>
+        <source>Use custom rating symbols</source>
+        <translation>Использовать пользовательские символы рейтинга</translation>
+    </message>
+    <message>
+        <source>Star size</source>
+        <translation>Размер звёзд</translation>
+    </message>
+    <message>
+        <source>Unrated</source>
+        <translation>Без оценки</translation>
+    </message>
+    <message>
+        <source>1 star</source>
+        <translation>1 звезда</translation>
+    </message>
+    <message>
+        <source>2 stars</source>
+        <translation>2 звезды</translation>
+    </message>
+    <message>
+        <source>3 stars</source>
+        <translation>3 звезды</translation>
+    </message>
+    <message>
+        <source>4 stars</source>
+        <translation>4 звезды</translation>
+    </message>
+    <message>
+        <source>5 stars</source>
+        <translation>5 звёзд</translation>
+    </message>
+    <message>
+        <source>Loved</source>
+        <translation>Избранное</translation>
+    </message>
+    <message>
+        <source>Use custom love symbols</source>
+        <translation>Использовать пользовательские символы «любимых»</translation>
+    </message>
+    <message>
+        <source>Heart size</source>
+        <translation>Размер сердец</translation>
+    </message>
+    <message>
+        <source>Unloved heart colour</source>
+        <translation>Цвет сердечка для избранного</translation>
+    </message>
+    <message>
+        <source>Heart colour</source>
+        <translation>Цвет сердечка</translation>
+    </message>
+    <message>
+        <source>Show icon</source>
+        <translation>Показывать значок</translation>
+    </message>
+    <message>
+        <source>Show selection info</source>
+        <translation>Показывать информацию о выделении</translation>
+    </message>
+    <message>
+        <source>Show current playlist info</source>
+        <translation>Показывать информацию о текущем плейлисте</translation>
+    </message>
+    <message>
+        <source>Save all</source>
+        <translation>Сохранить все</translation>
+    </message>
+    <message>
+        <source>Synced only</source>
+        <translation>Только синхронно</translation>
+    </message>
+    <message>
+        <source>Unsynced only</source>
+        <translation>Только несинхронно</translation>
+    </message>
+    <message>
+        <source>Client ID</source>
+        <translation>Идентификатор клиента</translation>
+    </message>
+    <message>
+        <source>Update events</source>
+        <translation>События обновления</translation>
+    </message>
+    <message>
+        <source>Slider</source>
+        <translation>Ползунок</translation>
+    </message>
+    <message>
+        <source>Seek step (small)</source>
+        <translation>Шаг перемотки (малый)</translation>
+    </message>
+    <message>
+        <source>Seek step (large)</source>
+        <translation>Шаг перемотки (большой)</translation>
+    </message>
+    <message>
+        <source>Volume control step (small)</source>
+        <translation>Шаг регулировки громкости (малый)</translation>
+    </message>
+    <message>
+        <source>Volume control step (large)</source>
+        <translation>Шаг регулировки громкости (большой)</translation>
+    </message>
+    <message>
+        <source>Limit recent track history</source>
+        <translation>Ограничивать историю недавних треков</translation>
+    </message>
+    <message>
+        <source>History limit</source>
+        <translation>Лимит истории</translation>
+    </message>
+    <message>
+        <source>Number of played tracks to retain before the current track</source>
+        <translation>Количество воспроизведённых треков для сохранения перед текущим треком</translation>
+    </message>
+    <message>
+        <source>Show remaining time</source>
+        <translation>Показывать оставшееся время</translation>
+    </message>
+    <message>
+        <source>Set A here</source>
+        <translation>Задать A здесь</translation>
+    </message>
+    <message>
+        <source>Set B here</source>
+        <translation>Задать B здесь</translation>
+    </message>
+    <message>
+        <source>Configure listed devices…</source>
+        <translation>Настроить перечисленные устройства…</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation>Отключено</translation>
+    </message>
+    <message>
+        <source>Prefer track gain</source>
+        <translation>Предпочитать усиление дорожки</translation>
+    </message>
+    <message>
+        <source>Prefer album gain</source>
+        <translation>Предпочитать усиление альбома</translation>
+    </message>
+    <message>
+        <source>By playback order</source>
+        <translation>По порядку воспроизведения</translation>
+    </message>
+    <message>
+        <source>Configure ReplayGain…</source>
+        <translation>Настроить ReplayGain…</translation>
+    </message>
+    <message>
+        <source>No presets</source>
+        <translation>Нет предустановок</translation>
     </message>
 </context>
 <context>
     <name>organise</name>
     <message>
-        <source>Move</source>
-        <translation>Переместить</translation>
-    </message>
-    <message>
         <source>Preview</source>
         <translation>Предпросмотр</translation>
+    </message>
+</context>
+<context>
+    <name>page_views</name>
+    <message>
+        <source>Scanning</source>
+        <translation>Сканирование</translation>
+    </message>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Сдвиг высоты тона</translation>
+    </message>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;не задано&gt;</translation>
+    </message>
+    <message>
+        <source>Use display script</source>
+        <translation>Использовать скрипт отображения</translation>
+    </message>
+</context>
+<context>
+    <name>pages</name>
+    <message>
+        <source>Reset All</source>
+        <translation>Сбросить все</translation>
+    </message>
+    <message>
+        <source>Reset Page</source>
+        <translation>Сбросить страницу</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
+    <message>
+        <source>Select a page from this category.</source>
+        <translation>Выберите страницу из этой категории.</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Больше</translation>
+    </message>
+</context>
+<context>
+    <name>pages_table</name>
+    <message>
+        <source>Startup</source>
+        <translation>Запуск</translation>
+    </message>
+    <message>
+        <source>Window behaviour:</source>
+        <translation>Поведение окна:</translation>
+    </message>
+    <message>
+        <source>Delay opening fooyin until all tracks have been loaded</source>
+        <translation>Задерживать открытие fooyin до полной загрузки всех дорожек</translation>
+    </message>
+    <message>
+        <source>System Tray</source>
+        <translation>Системный лоток</translation>
+    </message>
+    <message>
+        <source>Show system tray icon</source>
+        <translation>Показывать значок в трее</translation>
+    </message>
+    <message>
+        <source>Minimise to tray on close</source>
+        <translation>Сворачивать в трей при закрытии</translation>
+    </message>
+    <message>
+        <source>User Folders</source>
+        <translation>Пользовательские папки</translation>
+    </message>
+    <message>
+        <source>Open Configuration Folder</source>
+        <translation>Открыть папку конфигурации</translation>
+    </message>
+    <message>
+        <source>Open Data Folder</source>
+        <translation>Открыть папку с данными</translation>
+    </message>
+    <message>
+        <source>Open Cache Folder</source>
+        <translation>Открыть папку кэша</translation>
+    </message>
+    <message>
+        <source>Open State Folder</source>
+        <translation>Открыть папку состояния</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>Язык:</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Интерфейс</translation>
+    </message>
+    <message>
+        <source>Layout animation</source>
+        <translation>Анимация компоновки</translation>
+    </message>
+    <message>
+        <source>Effect:</source>
+        <translation>Эффект:</translation>
+    </message>
+    <message>
+        <source>Crossfade</source>
+        <translation>Плавное затухание</translation>
+    </message>
+    <message>
+        <source>Fade through background</source>
+        <translation>Затухание через фон</translation>
+    </message>
+    <message>
+        <source>Duration:</source>
+        <translation>Длительность:</translation>
+    </message>
+    <message>
+        <source>Setup</source>
+        <translation>Настройка</translation>
+    </message>
+    <message>
+        <source>Quick Setup</source>
+        <translation>Быстрая настройка</translation>
+    </message>
+    <message>
+        <source>Import Layout</source>
+        <translation>Импорт макета</translation>
+    </message>
+    <message>
+        <source>Export Layout</source>
+        <translation>Экспорт макета</translation>
+    </message>
+    <message>
+        <source>Application icon:</source>
+        <translation>Значок приложения:</translation>
+    </message>
+    <message>
+        <source>Dragon</source>
+        <translation>Дракон</translation>
+    </message>
+    <message>
+        <source>Typographic</source>
+        <translation>Типографский</translation>
+    </message>
+    <message>
+        <source>Custom icon:</source>
+        <translation>Пользовательский значок:</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Обзор…</translation>
+    </message>
+    <message>
+        <source>Show menu bar</source>
+        <translation>Показывать панель меню</translation>
+    </message>
+    <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>Разместить строку меню на панели инструментов</translation>
+    </message>
+    <message>
+        <source>Override root margin:</source>
+        <translation>Переопределить базовый отступ:</translation>
+    </message>
+    <message>
+        <source>Override splitter handle size:</source>
+        <translation>Переопределить размер разделителя:</translation>
+    </message>
+    <message>
+        <source>Only resize locked widgets using adjacent handles</source>
+        <translation>Изменять размер заблокированных виджетов только через соседние разделители</translation>
+    </message>
+    <message>
+        <source>Prevent other splitter handles and parent splitters from changing the size of a locked widget.</source>
+        <translation>Предотвращать изменение размера заблокированного виджета другими разделителями и родительскими разделителями.</translation>
+    </message>
+    <message>
+        <source>Tool Buttons</source>
+        <translation>Кнопки инструментов</translation>
+    </message>
+    <message>
+        <source>Track Display</source>
+        <translation>Отображение дорожек</translation>
+    </message>
+    <message>
+        <source>Track Labels</source>
+        <translation>Подписи дорожек</translation>
+    </message>
+    <message>
+        <source>Window title:</source>
+        <translation>Заголовок окна:</translation>
+    </message>
+    <message>
+        <source>Properties sidebar:</source>
+        <translation>Боковая панель свойств:</translation>
+    </message>
+    <message>
+        <source>Controls how individual tracks are labelled in the properties sidebar.</source>
+        <translation>Определяет, как отдельные дорожки подписываются на боковой панели свойств.</translation>
+    </message>
+    <message>
+        <source>Rating Symbols</source>
+        <translation>Символы рейтинга</translation>
+    </message>
+    <message>
+        <source>Full star symbol:</source>
+        <translation>Символ полной звезды:</translation>
+    </message>
+    <message>
+        <source>Half star symbol:</source>
+        <translation>Символ половины звезды:</translation>
+    </message>
+    <message>
+        <source>Empty star symbol:</source>
+        <translation>Символ пустой звезды:</translation>
+    </message>
+    <message>
+        <source>Preview:</source>
+        <translation>Предпросмотр:</translation>
+    </message>
+    <message>
+        <source>Preview of %rating_stars_padded% using the current font</source>
+        <translation>Предпросмотр %rating_stars_padded% с текущим шрифтом</translation>
+    </message>
+    <message>
+        <source>Rating Editor</source>
+        <translation>Редактор рейтинга</translation>
+    </message>
+    <message>
+        <source>Symbol font:</source>
+        <translation>Шрифт символов:</translation>
+    </message>
+    <message>
+        <source>Font used for custom symbols in rating editors. Star size controls the symbol size.</source>
+        <translation>Шрифт для пользовательских символов в редакторах рейтинга. Размер звезды управляет размером символа.</translation>
+    </message>
+    <message>
+        <source>Star size:</source>
+        <translation>Размер звёзд:</translation>
+    </message>
+    <message>
+        <source>Size of each star or custom symbol in rating editors</source>
+        <translation>Размер каждой звезды или пользовательского символа в редакторах рейтинга</translation>
+    </message>
+    <message>
+        <source>Unrated:</source>
+        <translation>Без оценки:</translation>
+    </message>
+    <message>
+        <source>1 star:</source>
+        <translation>1 звезда:</translation>
+    </message>
+    <message>
+        <source>2 stars:</source>
+        <translation>2 звезды:</translation>
+    </message>
+    <message>
+        <source>3 stars:</source>
+        <translation>3 звезды:</translation>
+    </message>
+    <message>
+        <source>4 stars:</source>
+        <translation>4 звезды:</translation>
+    </message>
+    <message>
+        <source>5 stars:</source>
+        <translation>5 звёзд:</translation>
+    </message>
+    <message>
+        <source>Love Symbols</source>
+        <translation>Символы «любимых»</translation>
+    </message>
+    <message>
+        <source>Loved symbol:</source>
+        <translation>Символ «любимой»:</translation>
+    </message>
+    <message>
+        <source>Symbol shown for loved tracks when custom love symbols are enabled</source>
+        <translation>Символ, отображаемый для «любимых» дорожек при включённых пользовательских символах</translation>
+    </message>
+    <message>
+        <source>Unloved symbol:</source>
+        <translation>Символ «нелюбимой»:</translation>
+    </message>
+    <message>
+        <source>Symbol shown for unloved tracks when custom love symbols are enabled</source>
+        <translation>Символ, отображаемый для «нелюбимых» дорожек при включённых пользовательских символах</translation>
+    </message>
+    <message>
+        <source>Love Editor</source>
+        <translation>Редактор отметок «нравится»</translation>
+    </message>
+    <message>
+        <source>Font used for custom symbols in love editors. Heart size controls the symbol size.</source>
+        <translation>Шрифт для пользовательских символов в редакторах «любимых». Размер сердечка управляет размером символа.</translation>
+    </message>
+    <message>
+        <source>Heart size:</source>
+        <translation>Размер сердец:</translation>
+    </message>
+    <message>
+        <source>Size of the heart or custom symbol in love editors</source>
+        <translation>Размер сердечка или пользовательского символа в редакторах «любимых»</translation>
+    </message>
+    <message>
+        <source>Unloved heart colour:</source>
+        <translation>Цвет сердечка для избранного:</translation>
+    </message>
+    <message>
+        <source>Heart colour:</source>
+        <translation>Цвет сердечка:</translation>
+    </message>
+    <message>
+        <source>Select which image source to use for the background</source>
+        <translation>Выберите источник изображения для фона</translation>
+    </message>
+    <message>
+        <source>No background image</source>
+        <translation>Нет фонового изображения</translation>
+    </message>
+    <message>
+        <source>Track artwork</source>
+        <translation>Обложка дорожки</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation>Пользовательское изображение</translation>
+    </message>
+    <message>
+        <source>Controls how the background image is scaled to the panel area</source>
+        <translation>Управляет масштабированием фонового изображения под область панели</translation>
+    </message>
+    <message>
+        <source>Scaled and cropped</source>
+        <translation>Масштабировано и обрезано</translation>
+    </message>
+    <message>
+        <source>Scaled</source>
+        <translation>Масштабировано</translation>
+    </message>
+    <message>
+        <source>Scaled, keep proportions</source>
+        <translation>Масштабировано с сохранением пропорций</translation>
+    </message>
+    <message>
+        <source>Original size</source>
+        <translation>Исходный размер</translation>
+    </message>
+    <message>
+        <source>Alignment for original-size background images</source>
+        <translation>Выравнивание для фоновых изображений исходного размера</translation>
+    </message>
+    <message>
+        <source>Maximum width or height for original-size background images</source>
+        <translation>Максимальная ширина или высота для фоновых изображений исходного размера</translation>
+    </message>
+    <message>
+        <source>Blur:</source>
+        <translation>Размытие:</translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation>Непрозрачность:</translation>
+    </message>
+    <message>
+        <source>Fade length:</source>
+        <translation>Длительность затухания:</translation>
+    </message>
+    <message>
+        <source>Image source</source>
+        <translation>Источник изображения</translation>
+    </message>
+    <message>
+        <source>Source:</source>
+        <translation>Источник:</translation>
+    </message>
+    <message>
+        <source>Scale mode:</source>
+        <translation>Режим масштабирования:</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>Выравнивание:</translation>
+    </message>
+    <message>
+        <source>Maximum size:</source>
+        <translation>Максимальный размер:</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Эффекты</translation>
+    </message>
+    <message>
+        <source>Use a shared base colour</source>
+        <translation>Использовать общий базовый цвет</translation>
+    </message>
+    <message>
+        <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
+        <translation>Выберите «Глобальный фон» в настройках фона виджета, чтобы использовать это изображение.</translation>
+    </message>
+    <message>
+        <source>Local Source</source>
+        <translation>Локальный источник</translation>
+    </message>
+    <message>
+        <source>Prefer directory artwork</source>
+        <translation>Предпочитать обложки из папки</translation>
+    </message>
+    <message>
+        <source>Prefer embedded artwork</source>
+        <translation>Предпочитать встроенные обложки</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>Миниатюры</translation>
+    </message>
+    <message>
+        <source>Grouping script:</source>
+        <translation>Сценарий группировки:</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Кэш</translation>
+    </message>
+    <message>
+        <source>Pixmap cache size:</source>
+        <translation>Размер кэша изображений:</translation>
+    </message>
+    <message>
+        <source>Cover flow cache size:</source>
+        <translation>Размер кэша обложек:</translation>
+    </message>
+    <message>
+        <source>Maximum memory used for scaled artwork and reflections in each cover flow widget</source>
+        <translation>Максимальный объём памяти для масштабированных обложек и отражений в каждом виджете обложек</translation>
+    </message>
+    <message>
+        <source>Clear Cache</source>
+        <translation>Очистить кэш</translation>
+    </message>
+    <message>
+        <source>Automatically search for missing artwork on starting playback</source>
+        <translation>Автоматически искать недоступные обложки при запуске проигрывания</translation>
+    </message>
+    <message>
+        <source>Search parameters</source>
+        <translation>Параметры поиска</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>Название:</translation>
+    </message>
+    <message>
+        <source>Artist:</source>
+        <translation>Исполнитель:</translation>
+    </message>
+    <message>
+        <source>Album:</source>
+        <translation>Альбом:</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold:</source>
+        <translation>Минимальный порог совпадения:</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size:</source>
+        <translation>Размер эскизов поисковика:</translation>
+    </message>
+    <message>
+        <source>Sources</source>
+        <translation>Источники</translation>
+    </message>
+    <message>
+        <source>Placeholder</source>
+        <translation>Заполнитель</translation>
+    </message>
+    <message>
+        <source>Image file:</source>
+        <translation>Файл изображения:</translation>
+    </message>
+    <message>
+        <source>Path to an image file to use when artwork of this type is missing; leave empty to use the default icon</source>
+        <translation>Путь к файлу изображения, используемого при отсутствии иллюстраций данного типа; оставьте пустым, чтобы использовать значок по умолчанию</translation>
+    </message>
+    <message>
+        <source>Local paths:</source>
+        <translation>Локальные пути:</translation>
+    </message>
+    <message>
+        <source>Download sources:</source>
+        <translation>Источники загрузки:</translation>
+    </message>
+    <message>
+        <source>Artwork will be searched for in the above order.</source>
+        <translation>Поиск обложек будет производиться в показанном выше порядке.</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Скачать</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Метод сохранения</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Встроить в файл</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Сохранять в каталог</translation>
+    </message>
+    <message>
+        <source>File type:</source>
+        <translation>Тип файла:</translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation>Качество:</translation>
+    </message>
+    <message>
+        <source>Save Location</source>
+        <translation>Место сохранения</translation>
+    </message>
+    <message>
+        <source>Directory:</source>
+        <translation>Каталог:</translation>
+    </message>
+    <message>
+        <source>Filename:</source>
+        <translation>Имя файла:</translation>
+    </message>
+    <message>
+        <source>Cover type:</source>
+        <translation>Тип обложки:</translation>
+    </message>
+    <message>
+        <source>Context Menu</source>
+        <translation>Контекстное меню</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from track selection context menus.</source>
+        <translation>Неотмеченные элементы будут скрыты в контекстных меню выделения дорожек.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the library tree context menu.</source>
+        <translation>Неотмеченные элементы будут скрыты в контекстном меню дерева фонотеки.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the playlist context menu.</source>
+        <translation>Неотмеченные элементы будут скрыты в контекстном меню плейлиста.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the directory browser context menu.</source>
+        <translation>Отключённые элементы будут спрятаны из контекстного меню обозревателя каталога.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the playback queue context menu.</source>
+        <translation>Отключённые элементы будут скрыты из контекстного меню очереди воспроизведения.</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Редактор макета</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the layout editing context menu.</source>
+        <translation>Неотмеченные пункты будут скрыты из контекстного меню редактора макета.</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Фильтр фонотеки</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the library filter context menu.</source>
+        <translation>Неотмеченные элементы будут скрыты в контекстном меню фильтра фонотеки.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the radio browser context menu.</source>
+        <translation>Элементы без отметок будут скрыты из контекстного меню обозревателя радиостанций.</translation>
+    </message>
+    <message>
+        <source>Margins</source>
+        <translation>Поля</translation>
+    </message>
+    <message>
+        <source>Use custom margins</source>
+        <translation>Использовать собственные поля</translation>
+    </message>
+    <message>
+        <source>Left:</source>
+        <translation>Слева:</translation>
+    </message>
+    <message>
+        <source>Top:</source>
+        <translation>Сверху:</translation>
+    </message>
+    <message>
+        <source>Right:</source>
+        <translation>Справа:</translation>
+    </message>
+    <message>
+        <source>Bottom:</source>
+        <translation>Снизу:</translation>
+    </message>
+    <message>
+        <source>Layout options</source>
+        <translation>Параметры макета</translation>
+    </message>
+    <message>
+        <source>Show in Layout menu</source>
+        <translation>Показывать в меню «Макет»</translation>
+    </message>
+    <message>
+        <source>Restore theme when switching to this layout</source>
+        <translation>Восстанавливать тему при переключении на этот макет</translation>
+    </message>
+    <message>
+        <source>Restore window size when switching to this layout</source>
+        <translation>Восстанавливать размер окна при переключении на этот макет</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <source>Selection Info</source>
+        <translation>Сведения о выделенном</translation>
+    </message>
+    <message>
+        <source>Enabled fields use the configured name and order. Other tags are shown as &lt;TAG&gt; when extended metadata is enabled.</source>
+        <translation>Включённые поля используют настроенное имя и порядок. Другие теги отображаются как &lt;TAG&gt;, когда включены расширенные метаданные.</translation>
+    </message>
+    <message>
+        <source>Status Bar</source>
+        <translation>Строка состояния</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Отображение</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Показывать подсказки для действий</translation>
+    </message>
+    <message>
+        <source>Double-click:</source>
+        <translation>Двойной щелчок:</translation>
+    </message>
+    <message>
+        <source>Middle-click:</source>
+        <translation>Щелчок средней кнопкой:</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Скрипты</translation>
+    </message>
+    <message>
+        <source>Playing track:</source>
+        <translation>Воспроизводимая дорожка:</translation>
+    </message>
+    <message>
+        <source>Track selection:</source>
+        <translation>Выделенный трек:</translation>
+    </message>
+    <message>
+        <source>Current playlist:</source>
+        <translation>Текущий плейлист:</translation>
+    </message>
+    <message>
+        <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
+        <translation>Отображается в строке состояния, когда не выбрано ни одного трека, или когда информация о выделении отключена.</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>По умолчанию для системы</translation>
+    </message>
+    <message>
+        <source>Foreground</source>
+        <translation>Передний план</translation>
+    </message>
+    <message>
+        <source>Foreground (Bright)</source>
+        <translation>Передний план (светлый)</translation>
+    </message>
+    <message>
+        <source>Placeholder text</source>
+        <translation>Текст-заполнитель</translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation>Основной</translation>
+    </message>
+    <message>
+        <source>Base (Alternate)</source>
+        <translation>Основной (альтернативный)</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделение</translation>
+    </message>
+    <message>
+        <source>Highlighted text</source>
+        <translation>Выделенный текст</translation>
+    </message>
+    <message>
+        <source>Button (Background)</source>
+        <translation>Кнопка (фон)</translation>
+    </message>
+    <message>
+        <source>Button (Foreground)</source>
+        <translation>Кнопка (текст)</translation>
+    </message>
+    <message>
+        <source>File Types</source>
+        <translation>Типы файлов</translation>
+    </message>
+    <message>
+        <source>Restrict to:</source>
+        <translation>Ограничить до:</translation>
+    </message>
+    <message>
+        <source>Exclude:</source>
+        <translation>Исключить:</translation>
+    </message>
+    <message>
+        <source>Auto refresh on startup</source>
+        <translation>Автообновлять при запуске</translation>
+    </message>
+    <message>
+        <source>Scan libraries for changes on startup</source>
+        <translation>Проверять изменения в фонотеках при запуске</translation>
+    </message>
+    <message>
+        <source>Monitor library directories</source>
+        <translation>Отслеживать каталоги библиотеки</translation>
+    </message>
+    <message>
+        <source>Watch library directories for external changes such as new or removed files</source>
+        <translation>Отслеживать изменения в каталогах библиотеки (добавление или удаление файлов)</translation>
+    </message>
+    <message>
+        <source>Monitor track files</source>
+        <translation>Отслеживать файлы треков</translation>
+    </message>
+    <message>
+        <source>Watch individual track files for tag changes</source>
+        <translation>Отслеживать изменения тегов в отдельных файлах треков</translation>
+    </message>
+    <message>
+        <source>Availability</source>
+        <translation>Доступность</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on playback</source>
+        <translation>Метить недоступные треки при проигрывании</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Метить недоступные треки при запуске</translation>
+    </message>
+    <message>
+        <source>Metadata</source>
+        <translation>Метаданные</translation>
+    </message>
+    <message>
+        <source>Use ‘Various Artists’ for compilations</source>
+        <translation>Использовать «Various Artists» для сборников</translation>
+    </message>
+    <message>
+        <source>Save playcounts to file tags when possible</source>
+        <translation>Сохранять число прослушиваний в теги файлов по возможности</translation>
+    </message>
+    <message>
+        <source>Save ratings to file tags when possible</source>
+        <translation>Сохранять оценки в теги файлов по возможности</translation>
+    </message>
+    <message>
+        <source>Overwrite playcount in database when files are re-read</source>
+        <translation>Перезаписывать число прослушиваний в БД при повторном чтении файлов</translation>
+    </message>
+    <message>
+        <source>Overwrite rating in database when songs are re-read</source>
+        <translation>Перезаписывать оценку в БД при повторном чтении песен</translation>
+    </message>
+    <message>
+        <source>Rating Tags</source>
+        <translation>Теги оценок</translation>
+    </message>
+    <message>
+        <source>Read text rating from:</source>
+        <translation>Читать текстовую оценку из:</translation>
+    </message>
+    <message>
+        <source>Tag field to read rating values from. Automatic detection prefers FMPS_RATING, then RATING.</source>
+        <translation>Поле с тегом, из которого считывается значение оценки. При автоопределении предпочитается FMPS_RATING, а затем RATING.</translation>
+    </message>
+    <message>
+        <source>Automatic detection</source>
+        <translation>Автоматическое определение</translation>
+    </message>
+    <message>
+        <source>RATING</source>
+        <translation>Оценка</translation>
+    </message>
+    <message>
+        <source>Read value scale:</source>
+        <translation>Шкала читаемых значений:</translation>
+    </message>
+    <message>
+        <source>How text rating values are interpreted. Automatic detection handles common rating formats; other choices use the selected scale exactly.</source>
+        <translation>Как интерпретируются текстовые значения оценок. Автоопределение обрабатывает распространённые форматы; остальные варианты используют выбранную шкалу напрямую.</translation>
+    </message>
+    <message>
+        <source>Write text rating to:</source>
+        <translation>Записывать текстовую оценку в:</translation>
+    </message>
+    <message>
+        <source>Tag field used when saving ratings as text metadata. Unrated tracks remove this tag.</source>
+        <translation>Поле тега, используемое при сохранении оценок в виде текстовых метаданных. Для дорожек без оценок этот тег удаляется.</translation>
+    </message>
+    <message>
+        <source>Write value scale:</source>
+        <translation>Шкала записываемых значений:</translation>
+    </message>
+    <message>
+        <source>Value range used when saving rated values as text metadata. Unrated tracks remove the rating tag instead of writing zero.</source>
+        <translation>Диапазон значений при сохранении оценок в виде текстовых метаданных. Для дорожек без оценок тег оценки удаляется вместо записи нуля.</translation>
+    </message>
+    <message>
+        <source>Playcount Tags</source>
+        <translation>Теги количества воспроизведений</translation>
+    </message>
+    <message>
+        <source>Read playcount from:</source>
+        <translation>Читать количество воспроизведений из:</translation>
+    </message>
+    <message>
+        <source>Tag field to read playcount values from. Automatic detection prefers FMPS_PLAYCOUNT, then PLAYCOUNT.</source>
+        <translation>Поле тега для чтения количества воспроизведений. При автоопределении предпочитается FMPS_PLAYCOUNT, затем PLAYCOUNT.</translation>
+    </message>
+    <message>
+        <source>PLAYCOUNT</source>
+        <translation>Число прослушиваний</translation>
+    </message>
+    <message>
+        <source>Write playcount to:</source>
+        <translation>Записывать количество воспроизведений в:</translation>
+    </message>
+    <message>
+        <source>Tag field used when saving playcounts as text metadata.</source>
+        <translation>Поле тега, используемое при сохранении количества воспроизведений в виде текстовых метаданных.</translation>
+    </message>
+    <message>
+        <source>ID3 POPM</source>
+        <translation>ID3 POPM</translation>
+    </message>
+    <message>
+        <source>Read ratings from ID3 POPM</source>
+        <translation>Читать оценки из ID3 POPM</translation>
+    </message>
+    <message>
+        <source>Read ratings from ID3 POPM frames in MP3 files when no text rating was read.</source>
+        <translation>Читать оценки из фреймов ID3 POPM в MP3-файлах, если текстовая оценка не была прочитана.</translation>
+    </message>
+    <message>
+        <source>Write ratings to ID3 POPM</source>
+        <translation>Записывать оценки в ID3 POPM</translation>
+    </message>
+    <message>
+        <source>Read playcounts from ID3 POPM</source>
+        <translation>Читать количество воспроизведений из ID3 POPM</translation>
+    </message>
+    <message>
+        <source>Read playcounts from ID3 POPM frames in MP3 files when no text playcount was read.</source>
+        <translation>Читать количество воспроизведений из фреймов ID3 POPM в MP3-файлах, если текстовое значение не было прочитано.</translation>
+    </message>
+    <message>
+        <source>Write playcounts to ID3 POPM</source>
+        <translation>Записывать количество воспроизведений в ID3 POPM</translation>
+    </message>
+    <message>
+        <source>Additionally save playcounts to ID3 POPM frames when writing MP3 files. Other formats are unaffected.</source>
+        <translation>Дополнительно сохранять количество воспроизведений во фреймы ID3 POPM при записи MP3-файлов. Другие форматы не затрагиваются.</translation>
+    </message>
+    <message>
+        <source>Owner:</source>
+        <translation>Владелец:</translation>
+    </message>
+    <message>
+        <source>Mapping:</source>
+        <translation>Сопоставление:</translation>
+    </message>
+    <message>
+        <source>Conversion table used between fooyin ratings and POPM byte values.</source>
+        <translation>Таблица преобразования между оценками fooyin и байтовыми значениями POPM.</translation>
+    </message>
+    <message>
+        <source>Five star compatibility</source>
+        <translation>Совместимость с пятизвёздочной шкалой</translation>
+    </message>
+    <message>
+        <source>Raw 0–255 byte scale</source>
+        <translation>Сырая байтовая шкала 0–255</translation>
+    </message>
+    <message>
+        <source>ASF/WMA</source>
+        <translation>ASF/WMA</translation>
+    </message>
+    <message>
+        <source>Read WM/SharedUserRating</source>
+        <translation>Читать WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Read ratings from WM/SharedUserRating attributes in ASF/WMA files after text rating tags.</source>
+        <translation>Читать оценки из атрибутов WM/SharedUserRating во фреймах ASF/WMA после текстовых тегов оценок.</translation>
+    </message>
+    <message>
+        <source>Write WM/SharedUserRating</source>
+        <translation>Записать WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Search Matching</source>
+        <translation>Сопоставление при поиске</translation>
+    </message>
+    <message>
+        <source>Search mode:</source>
+        <translation>Режим поиска:</translation>
+    </message>
+    <message>
+        <source>Match beginnings of words</source>
+        <translation>Совпадение с начала слов</translation>
+    </message>
+    <message>
+        <source>Match anywhere</source>
+        <translation>Совпадение в любом месте</translation>
+    </message>
+    <message>
+        <source>Search script:</source>
+        <translation>Скрипт поиска:</translation>
+    </message>
+    <message>
+        <source>These settings are used for plain text searches, not query expressions.</source>
+        <translation>Эти настройки используются для поиска по простому тексту, а не по поисковым выражениям.</translation>
+    </message>
+    <message>
+        <source>Clear search string when successful</source>
+        <translation>Очистить строку поиска при успешном результате</translation>
+    </message>
+    <message>
+        <source>Close quick search when successful</source>
+        <translation>Закрыть быстрый поиск при успешном результате</translation>
+    </message>
+    <message>
+        <source>Only applies when autosearch is disabled.</source>
+        <translation>Применяется только при отключённом автоматическом поиске.</translation>
+    </message>
+    <message>
+        <source>Autosearch delay:</source>
+        <translation>Задержка автопоиска:</translation>
+    </message>
+    <message>
+        <source>Error background:</source>
+        <translation>Фон ошибки:</translation>
+    </message>
+    <message>
+        <source>Error foreground:</source>
+        <translation>Передний план ошибки:</translation>
+    </message>
+    <message>
+        <source>Results Playlist</source>
+        <translation>Плейлист результатов</translation>
+    </message>
+    <message>
+        <source>Playlist name:</source>
+        <translation>Имя плейлиста:</translation>
+    </message>
+    <message>
+        <source>Append search string to the playlist name</source>
+        <translation>Добавить строку поиска к названию списка воспроизведения</translation>
+    </message>
+    <message>
+        <source>Switch focus to playlist on successful search</source>
+        <translation>Переключить фокус на плейлист после успешного поиска</translation>
+    </message>
+    <message>
+        <source>Sorting</source>
+        <translation>Сортировка</translation>
+    </message>
+    <message>
+        <source>Sort tracks in library by:</source>
+        <translation>Сортировка треков в фонотеке:</translation>
+    </message>
+    <message>
+        <source>Sort tracks added to playlists from library viewers by:</source>
+        <translation>Сортировать дорожки, добавляемые в плейлисты из просмотрщиков фонотеки, по:</translation>
+    </message>
+    <message>
+        <source>Save/restore active playlist state</source>
+        <translation>Запоминать состояние активного плейлиста</translation>
+    </message>
+    <message>
+        <source>Save active playlist state on exit and restore it on next startup</source>
+        <translation>Сохранить состояние активного плейлиста на выходе и восстановить его при следующем запуске</translation>
+    </message>
+    <message>
+        <source>Stop playback after the current track</source>
+        <translation>Остановить проигрывание после текущего трека</translation>
+    </message>
+    <message>
+        <source>Save/restore playback state</source>
+        <translation>Запоминать состояние воспроизведения</translation>
+    </message>
+    <message>
+        <source>Save playback state on exit and restore it on next startup</source>
+        <translation>Сохранять состояние при выходе и восстанавливать при запуске</translation>
+    </message>
+    <message>
+        <source>Rewind track on previous</source>
+        <translation>Играть трек с начала при нажатии «Предыдущий»</translation>
+    </message>
+    <message>
+        <source>If the current track has been playing for more than 5 s, restart it instead of moving to the previous track</source>
+        <translation>Если текущая дорожка играет более 5 с, перезапустить её вместо перехода к предыдущей</translation>
+    </message>
+    <message>
+        <source>Skip unavailable tracks</source>
+        <translation>Пропускать недоступные дорожки</translation>
+    </message>
+    <message>
+        <source>If the current track in a playlist is unavailable, silently continue to the next track</source>
+        <translation>Если текущая дорожка в плейлисте недоступна, бесшумно переходить к следующей</translation>
+    </message>
+    <message>
+        <source>Stop playback if the active playlist is deleted</source>
+        <translation>Остановить воспроизведение, если активный плейлист удалён</translation>
+    </message>
+    <message>
+        <source>Played threshold (%):</source>
+        <translation>Порог воспроизведения (%):</translation>
+    </message>
+    <message>
+        <source>Played threshold (time):</source>
+        <translation>Порог воспроизведения (время):</translation>
+    </message>
+    <message>
+        <source>Seek step (small):</source>
+        <translation>Шаг перемотки (малый):</translation>
+    </message>
+    <message>
+        <source>Seek step (large):</source>
+        <translation>Шаг перемотки (большой):</translation>
+    </message>
+    <message>
+        <source>Volume shortcut step:</source>
+        <translation>Шаг изменения громкости сочетаниями клавиш:</translation>
+    </message>
+    <message>
+        <source>Volume control step (small):</source>
+        <translation>Шаг регулировки громкости (малый):</translation>
+    </message>
+    <message>
+        <source>Volume control step (large):</source>
+        <translation>Шаг регулировки громкости (большой):</translation>
+    </message>
+    <message>
+        <source>Seek on release when dragging A while A–B repeat is enabled</source>
+        <translation>Перематывать при отпускании во время перетаскивания A, когда включён повтор A–B</translation>
+    </message>
+    <message>
+        <source>Line width:</source>
+        <translation>Ширина линии:</translation>
+    </message>
+    <message>
+        <source>A colour:</source>
+        <translation>Цвет A:</translation>
+    </message>
+    <message>
+        <source>B colour:</source>
+        <translation>Цвет B:</translation>
+    </message>
+    <message>
+        <source>Album grouping pattern:</source>
+        <translation>Шаблон группировки альбомов:</translation>
+    </message>
+    <message>
+        <source>Album sorting pattern:</source>
+        <translation>Шаблон сортировки альбомов:</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Декодирование</translation>
+    </message>
+    <message>
+        <source>Decoders:</source>
+        <translation>Декодеры:</translation>
+    </message>
+    <message>
+        <source>Tag readers:</source>
+        <translation>Считыватели тегов:</translation>
+    </message>
+    <message>
+        <source>DSP Manager</source>
+        <translation>Менеджер DSP</translation>
+    </message>
+    <message>
+        <source>Per-Track DSPs</source>
+        <translation>DSP для каждой дорожки</translation>
+    </message>
+    <message>
+        <source>Master DSPs</source>
+        <translation>Мастер-DSP</translation>
+    </message>
+    <message>
+        <source>Available DSPs</source>
+        <translation>Доступные модули DSP</translation>
+    </message>
+    <message>
+        <source>DSP chain presets</source>
+        <translation>Предустановки цепочек DSP</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Загрузить</translation>
+    </message>
+    <message>
+        <source>Fading</source>
+        <translation>Затухание</translation>
+    </message>
+    <message>
+        <source>Pause, stop, and between-tracks fades without overlap. Between-tracks fades are used instead of auto track-change crossfades.</source>
+        <translation>Затухания при паузе, остановке и между треками без наложения. Затухания между треками используются вместо автокроссфейдов при смене треков.</translation>
+    </message>
+    <message>
+        <source>Fade In</source>
+        <translation>Нарастание</translation>
+    </message>
+    <message>
+        <source>Fade Out</source>
+        <translation>Затухание</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>Кривая</translation>
+    </message>
+    <message>
+        <source>Ease Out (Sine)</source>
+        <translation>Затухание (синусоидально)</translation>
+    </message>
+    <message>
+        <source>Ease In (Cosine)</source>
+        <translation>Нарастание (косинусоидально)</translation>
+    </message>
+    <message>
+        <source>Ease Out (Exponential)</source>
+        <translation>Затухание (экспоненциально)</translation>
+    </message>
+    <message>
+        <source>Ease In (Exponential)</source>
+        <translation>Нарастание (экспоненциально)</translation>
+    </message>
+    <message>
+        <source>Smooth S-Curve</source>
+        <translation>Плавная S-образная кривая</translation>
+    </message>
+    <message>
+        <source>Between tracks</source>
+        <translation>Между дорожками</translation>
+    </message>
+    <message>
+        <source>Crossfading</source>
+        <translation>Перекрёстное затухание</translation>
+    </message>
+    <message>
+        <source>Overlapping fades for seek and track changes. Auto track change uses overlap; use Between tracks above for non-overlapping fades.</source>
+        <translation>Затухания с наложением при перемотке и смене треков. Автоматическая смена треков использует наложение; включите параметр «Между дорожками» выше для затуханий без наложения.</translation>
+    </message>
+    <message>
+        <source>Seek</source>
+        <translation>Перемотка</translation>
+    </message>
+    <message>
+        <source>Manual track change</source>
+        <translation>Ручная смена дорожки</translation>
+    </message>
+    <message>
+        <source>Auto track change</source>
+        <translation>Автоматическая смена дорожки</translation>
+    </message>
+    <message>
+        <source>Auto switch policy:</source>
+        <translation>Политика автопереключения:</translation>
+    </message>
+    <message>
+        <source>Controls when the UI switches tracks during automatic crossfade transitions</source>
+        <translation>Управляет моментом переключения дорожек в интерфейсе во время автоматических кроссфейдов</translation>
+    </message>
+    <message>
+        <source>Overlap start</source>
+        <translation>Начало перекрытия</translation>
+    </message>
+    <message>
+        <source>Overlap midpoint</source>
+        <translation>Середина наложения</translation>
+    </message>
+    <message>
+        <source>End of track</source>
+        <translation>Конец дорожки</translation>
+    </message>
+    <message>
+        <source>Don’t crossfade within the same album</source>
+        <translation>Не выполнять кроссфейд в пределах одного альбома</translation>
+    </message>
+    <message>
+        <source>Album matching pattern:</source>
+        <translation>Шаблон сопоставления альбомов:</translation>
+    </message>
+    <message>
+        <source>Tracks with the same non-empty result are treated as part of the same album</source>
+        <translation>Треки с одинаковым непустым результатом считаются частью одного альбома</translation>
+    </message>
+    <message>
+        <source>Now Playing</source>
+        <translation>Сейчас играет</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Включено</translation>
+    </message>
+    <message>
+        <source>Track changes</source>
+        <translation>Изменение дорожек</translation>
+    </message>
+    <message>
+        <source>Play and pause</source>
+        <translation>Воспроизведение и пауза</translation>
+    </message>
+    <message>
+        <source>Every second</source>
+        <translation>Каждую секунду</translation>
+    </message>
+    <message>
+        <source>Played threshold reached</source>
+        <translation>Достигнут порог воспроизведения</translation>
+    </message>
+    <message>
+        <source>Clipboard</source>
+        <translation>Буфер обмена</translation>
+    </message>
+    <message>
+        <source>Path:</source>
+        <translation>Путь:</translation>
+    </message>
+    <message>
+        <source>Append instead of overwrite</source>
+        <translation>Добавлять вместо перезаписи</translation>
+    </message>
+    <message>
+        <source>Maximum lines:</source>
+        <translation>Максимум строк:</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation>Устройство</translation>
+    </message>
+    <message>
+        <source>Output:</source>
+        <translation>Вывод:</translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation>Устройство:</translation>
+    </message>
+    <message>
+        <source>Gapless playback</source>
+        <translation>Воспроизведение без пауз</translation>
+    </message>
+    <message>
+        <source>Try to play consecutive tracks with no silence or disruption at the point of file change</source>
+        <translation>Пытаться воспроизводить треки последовательно без тишины в момент переключения треков</translation>
+    </message>
+    <message>
+        <source>Bit depth:</source>
+        <translation>Разрядность:</translation>
+    </message>
+    <message>
+        <source>Override the output sample format. Devices may choose a compatible format.</source>
+        <translation>Переопределить формат сэмплов на выходе. Устройства могут выбирать совместимый формат.</translation>
+    </message>
+    <message>
+        <source>16-bit (dithered)</source>
+        <translation>16-бит (с дизерингом)</translation>
+    </message>
+    <message>
+        <source>Buffer</source>
+        <translation>Буфер</translation>
+    </message>
+    <message>
+        <source>Length:</source>
+        <translation>Длина:</translation>
+    </message>
+    <message>
+        <source>Low watermark:</source>
+        <translation>Нижний уровень:</translation>
+    </message>
+    <message>
+        <source>Decode starts/resumes when buffered audio drops below this watermark</source>
+        <translation>Декодирование запускается/возобновляется, когда буферизованное аудио падает ниже этого уровня</translation>
+    </message>
+    <message>
+        <source>High watermark:</source>
+        <translation>Верхний уровень:</translation>
+    </message>
+    <message>
+        <source>Decode pauses when buffered audio reaches this watermark</source>
+        <translation>Декодирование приостанавливается, когда буферизованное аудио достигает этого уровня</translation>
+    </message>
+    <message>
+        <source>Only checked devices will appear in the output device selector widget.</source>
+        <translation>Только отмеченные устройства отобразятся в виджете выбора выходного устройства.</translation>
+    </message>
+    <message>
+        <source>Queue mode</source>
+        <translation>Режим очереди</translation>
+    </message>
+    <message>
+        <source>Playlist-led</source>
+        <translation>Управляется плейлистом</translation>
+    </message>
+    <message>
+        <source>The active playlist drives playback, with queued tracks temporarily taking priority</source>
+        <translation>Активный плейлист управляет воспроизведением, при этом треки в очереди временно получают приоритет</translation>
+    </message>
+    <message>
+        <source>Queue-led</source>
+        <translation>Управляется очередью</translation>
+    </message>
+    <message>
+        <source>The queue drives playback, containing the played, current, and upcoming tracks</source>
+        <translation>Очередь управляет воспроизведением, содержа воспроизведённые, текущие и предстоящие треки</translation>
+    </message>
+    <message>
+        <source>Start with an empty playback queue</source>
+        <translation>Начинать с пустой очередью воспроизведения</translation>
+    </message>
+    <message>
+        <source>Start fooyin without restoring the saved queue or current track</source>
+        <translation>Запускать fooyin без восстановления сохранённой очереди или текущего трека</translation>
+    </message>
+    <message>
+        <source>Playlist-led options</source>
+        <translation>Параметры управления плейлистом</translation>
+    </message>
+    <message>
+        <source>Show the position of each queued override beside its source track in playlists</source>
+        <translation>Показывать позицию каждого переопределения в очереди рядом с его исходным треком в плейлистах</translation>
+    </message>
+    <message>
+        <source>Continue from the playlist after queued tracks finish</source>
+        <translation>Продолжать из плейлиста после завершения треков в очереди</translation>
+    </message>
+    <message>
+        <source>After the queue empties, continue after the last queued track in its source playlist</source>
+        <translation>После опустошения очереди продолжать после последнего трека из очереди в его исходном плейлисте</translation>
+    </message>
+    <message>
+        <source>Stop playback after queued tracks finish</source>
+        <translation>Останавливать воспроизведение после завершения треков в очереди</translation>
+    </message>
+    <message>
+        <source>Stop when the final queued override finishes instead of returning to playlist playback</source>
+        <translation>Останавливаться, когда завершается последнее переопределение в очереди, вместо возврата к воспроизведению плейлиста</translation>
+    </message>
+    <message>
+        <source>Queue-led options</source>
+        <translation>Параметры управления очередью</translation>
+    </message>
+    <message>
+        <source>Play now action</source>
+        <translation>Действие «Воспроизвести сейчас»</translation>
+    </message>
+    <message>
+        <source>Replace with selected tracks</source>
+        <translation>Заменить выбранными треками</translation>
+    </message>
+    <message>
+        <source>Replace Playing Tracks with the selected tracks and start playback at the first selection</source>
+        <translation>Заменить воспроизводимые треки выбранными и начать воспроизведение с первого выбранного</translation>
+    </message>
+    <message>
+        <source>Replace with the containing group</source>
+        <translation>Заменить содержащей группой</translation>
+    </message>
+    <message>
+        <source>Replace Playing Tracks with the first selected track’s group and start playback at that track</source>
+        <translation>Заменить воспроизводимые треки группой первого выбранного трека и начать воспроизведение с этого трека</translation>
+    </message>
+    <message>
+        <source>Replace with all tracks in the current view</source>
+        <translation>Заменить всеми треками в текущем представлении</translation>
+    </message>
+    <message>
+        <source>Replace Playing Tracks with the current view and start playback at the first selected track</source>
+        <translation>Заменить воспроизводимые треки текущим представлением и начать воспроизведение с первого выбранного трека</translation>
+    </message>
+    <message>
+        <source>Insert selected tracks next and play now</source>
+        <translation>Вставить выбранные треки следующими и воспроизвести сейчас</translation>
+    </message>
+    <message>
+        <source>Keep Playing Tracks, insert the selected tracks next, and play the first selection immediately</source>
+        <translation>Сохранить воспроизводимые треки, вставить выбранные треки следующими и немедленно воспроизвести первый выбранный</translation>
+    </message>
+    <message>
+        <source>Display and history</source>
+        <translation>Отображение и история</translation>
+    </message>
+    <message>
+        <source>Keep the current track at the top of the Playing Tracks view</source>
+        <translation>Держать текущий трек вверху представления воспроизводимых треков</translation>
+    </message>
+    <message>
+        <source>Automatically remove played tracks beyond the retained history</source>
+        <translation>Автоматически удалять воспроизведённые треки за пределами сохранённой истории</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Apply gain</source>
+        <translation>Применять усиление</translation>
+    </message>
+    <message>
+        <source>Apply gain and prevent clipping according to peak</source>
+        <translation>Применять усиление и предотвращать отсечение по пику</translation>
+    </message>
+    <message>
+        <source>Only prevent clipping according to peak</source>
+        <translation>Предотвращать клиппинг в соответствии с пиком</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Use track-based gain</source>
+        <translation>Усиление на основе трека</translation>
+    </message>
+    <message>
+        <source>Base normalisation on track loudness</source>
+        <translation>Нормализация по громкости трека</translation>
+    </message>
+    <message>
+        <source>Use album-based gain</source>
+        <translation>Усиление на основе альбома</translation>
+    </message>
+    <message>
+        <source>Base normalisation on album loudness</source>
+        <translation>Нормализация по громкости альбома</translation>
+    </message>
+    <message>
+        <source>Use gain based on playback order</source>
+        <translation>Использовать усиление на основе порядка воспроизведения</translation>
+    </message>
+    <message>
+        <source>Base normalisation on track loudness if shuffling tracks, else album loudness</source>
+        <translation>Нормализация, основанная на громкости трека при перемешивании треков, или на громкости альбома</translation>
+    </message>
+    <message>
+        <source>Pre-amplification</source>
+        <translation>Предусиление</translation>
+    </message>
+    <message>
+        <source>With RG info:</source>
+        <translation>С данными о RG:</translation>
+    </message>
+    <message>
+        <source>Without RG info:</source>
+        <translation>Без данных о RG:</translation>
+    </message>
+    <message>
+        <source>Amount of gain to apply for tracks without ReplayGain info</source>
+        <translation>Величина усиления, применяемая для треков без информации ReplayGain</translation>
+    </message>
+    <message>
+        <source>Calculation</source>
+        <translation>Вычисление</translation>
+    </message>
+    <message>
+        <source>Scanner</source>
+        <translation>Сканер</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Параметры</translation>
+    </message>
+    <message>
+        <source>Use true peak for calculating peaks</source>
+        <translation>Использовать истинный пик для вычисления пиков</translation>
+    </message>
+    <message>
+        <source>Use sample peak for calculating peaks</source>
+        <translation>Использовать пик сэмпла для вычисления пиков</translation>
+    </message>
+    <message>
+        <source>Used with the ‘Calculate as albums (by tags)’ action</source>
+        <translation>Используется с действием «Рассчитать как альбомы (по тегам)»</translation>
+    </message>
+    <message>
+        <source>Behaviour</source>
+        <translation>Поведение</translation>
+    </message>
+    <message>
+        <source>Tracks to preload:</source>
+        <translation>Дорожки для предзагрузки:</translation>
+    </message>
+    <message>
+        <source>Number of tracks used to preload the playlist before loading the rest of the playlist</source>
+        <translation>Число дорожек, используемых для предзагрузки плейлиста перед загрузкой остальной части плейлиста</translation>
+    </message>
+    <message>
+        <source>Set to ‘0’ to disable preloading.</source>
+        <translation>Укажите «0» для отключения предзагрузки.</translation>
+    </message>
+    <message>
+        <source>Enable inline tag editing</source>
+        <translation>Включить встроенную правку тегов</translation>
+    </message>
+    <message>
+        <source>Allow editing writable track tag columns directly from the playlist</source>
+        <translation>Разрешить редактирование изменяемых столбцов тегов дорожек прямо из плейлиста</translation>
+    </message>
+    <message>
+        <source>Playing row</source>
+        <translation>Строка воспроизведения</translation>
+    </message>
+    <message>
+        <source>Background:</source>
+        <translation>Фон:</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation type="unfinished">Шрифт:</translation>
+    </message>
+    <message>
+        <source>Loading</source>
+        <translation>Загрузка</translation>
+    </message>
+    <message>
+        <source>Skip missing tracks</source>
+        <translation>Пропускать недоступные дорожки</translation>
+    </message>
+    <message>
+        <source>Skip unavailable tracks when loading playlists</source>
+        <translation>Пропускать недоступные дорожки при загрузке плейлистов</translation>
+    </message>
+    <message>
+        <source>Ignore playlist files when adding folders</source>
+        <translation>Игнорировать файлы плейлиста при добавлении папки</translation>
+    </message>
+    <message>
+        <source>Only add media files from folders, without loading playlist files found inside</source>
+        <translation>Добавлять только медиафайлы из папок, не загружая найденные внутри файлы плейлистов</translation>
+    </message>
+    <message>
+        <source>Prevent duplicate tracks when loading playlists</source>
+        <translation>Предотвратить дублирование треков во время загрузки плейлистов</translation>
+    </message>
+    <message>
+        <source>Skip playlist entries that are already present in the target playlist</source>
+        <translation>Пропускать записи плейлиста, которые уже существуют в целевом плейлисте</translation>
+    </message>
+    <message>
+        <source>Open search bar instead of pop-up playlist search</source>
+        <translation>Открывать строку поиска вместо всплывающего поиска по плейлисту</translation>
+    </message>
+    <message>
+        <source>Saving</source>
+        <translation>Сохранение</translation>
+    </message>
+    <message>
+        <source>Auto-export</source>
+        <translation>Автоматический экспорт</translation>
+    </message>
+    <message>
+        <source>Export and synchronise playlists in the specified format and location</source>
+        <translation>Экспорт и синхронизация плейлистов в отдельном месте в собственном формате</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Формат:</translation>
+    </message>
+    <message>
+        <source>Location:</source>
+        <translation>Расположение:</translation>
+    </message>
+    <message>
+        <source>Move deleted or empty playlists to trash</source>
+        <translation>Перемещать удалённые или пустые плейлисты в корзину</translation>
+    </message>
+    <message>
+        <source>Save last state of deleted playlists</source>
+        <translation>Сохранять последнее состояние удалённых плейлистов</translation>
+    </message>
+    <message>
+        <source>Save any changes made to a playlist before it was deleted</source>
+        <translation>Сохранять любые изменения, внесённые в плейлист до его удаления</translation>
+    </message>
+    <message>
+        <source>Path type:</source>
+        <translation>Тип пути:</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>Авто</translation>
+    </message>
+    <message>
+        <source>Absolute</source>
+        <translation>Абсолютный</translation>
+    </message>
+    <message>
+        <source>Relative</source>
+        <translation>Относительный</translation>
+    </message>
+    <message>
+        <source>Write metadata</source>
+        <translation>Записывать метаданные</translation>
+    </message>
+    <message>
+        <source>Albums grouped by disc</source>
+        <translation>Альбомы, сгруппированные по дискам</translation>
+    </message>
+    <message>
+        <source>Albums with disc headers</source>
+        <translation>Альбомы с заголовками дисков</translation>
+    </message>
+    <message>
+        <source>Compact album headers</source>
+        <translation>Компактные заголовки альбомов</translation>
+    </message>
+    <message>
+        <source>Show cover</source>
+        <translation>Показывать обложку</translation>
+    </message>
+    <message>
+        <source>Left/Right:</source>
+        <translation>Слева/справа:</translation>
+    </message>
+    <message>
+        <source>Top/Bottom:</source>
+        <translation>Сверху/Снизу:</translation>
+    </message>
+    <message>
+        <source>Override height:</source>
+        <translation>Переопределить высоту:</translation>
+    </message>
+    <message>
+        <source>Display script:</source>
+        <translation>Скрипт отображения:</translation>
+    </message>
+    <message>
+        <source>Use &lt;code&gt;lt;rightgt;&lt;/code&gt; for right-aligned text and &lt;code&gt;lt;hr/gt;&lt;/code&gt; to draw a separator.</source>
+        <translation>Используйте &lt;code&gt;lt;rightgt;&lt;/code&gt; для текста с выравниванием по правому краю и &lt;code&gt;lt;hr/gt;&lt;/code&gt; для рисования разделителя.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Clone</source>
+        <translation>Клонировать</translation>
+    </message>
+    <message>
+        <source>Shortcuts</source>
+        <translation>Сочетания клавиш</translation>
+    </message>
+    <message>
+        <source>Reset to default</source>
+        <translation>Сброс к значению по умолчанию</translation>
+    </message>
+    <message>
+        <source>Add shortcut</source>
+        <translation>Добавить сочетание клавиш</translation>
+    </message>
+    <message>
+        <source>Separate multiple values with semicolons.</source>
+        <translation>Разделяйте несколько значений точками с запятой.</translation>
+    </message>
+    <message>
+        <source>Ask for confirmation when changing more than this many tracks. Set to 0 to disable confirmation.</source>
+        <translation>Запрашивать подтверждение при изменении более чем указанного числа дорожек. Установите 0, чтобы отключить подтверждение.</translation>
+    </message>
+    <message>
+        <source>Confirmation threshold:</source>
+        <translation>Порог подтверждения:</translation>
+    </message>
+    <message>
+        <source>Tag Editor</source>
+        <translation>Редактор тегов</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation>Поля</translation>
+    </message>
+    <message>
+        <source>Edit values on single click</source>
+        <translation>Редактировать значения одним щелчком</translation>
+    </message>
+    <message>
+        <source>Automatically search for lyrics on starting playback</source>
+        <translation>Автоматически искать тексты при воспроизведении</translation>
+    </message>
+    <message>
+        <source>Only local lyrics will be used if unchecked</source>
+        <translation>Если флажок не установлен, будут использованы только локальные тексты песен</translation>
+    </message>
+    <message>
+        <source>Skip automatic searches if:</source>
+        <translation>Пропускать автоматический поиск, если:</translation>
+    </message>
+    <message>
+        <source>Skip remaining sources when lyrics are found</source>
+        <translation>Пропускать оставшиеся источники, если текст песни найден</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Пропускать внешние источники, если текст песни найден локально</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Схема сохранения</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Ручное сохранение</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Автосохранение</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Автосохранение через 60 с или 1/3 длины трека</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Сохранять в тег метаданных</translation>
+    </message>
+    <message>
+        <source>Autosave Preference</source>
+        <translation>Параметры автосохранения</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Формат сохранения</translation>
+    </message>
+    <message>
+        <source>Collapse duplicate lines</source>
+        <translation>Сворачивать повторяющиеся строки</translation>
+    </message>
+    <message>
+        <source>Save metadata</source>
+        <translation>Сохранять метаданные</translation>
+    </message>
+    <message>
+        <source>Save Options</source>
+        <translation>Параметры сохранения</translation>
+    </message>
+    <message>
+        <source>Conflict policy:</source>
+        <translation>Политика при конфликтах:</translation>
+    </message>
+    <message>
+        <source>Keep Original</source>
+        <translation>Сохранять исходник</translation>
+    </message>
+    <message>
+        <source>Remove original</source>
+        <translation>Удалять исходник</translation>
+    </message>
+    <message>
+        <source>Lyrics sources:</source>
+        <translation>Источники текстов:</translation>
+    </message>
+    <message>
+        <source>Lyrics will be searched for in the above order.</source>
+        <translation>Поиск текстов песен выполняется в показанном выше порядке.</translation>
+    </message>
+    <message>
+        <source>Metadata tags:</source>
+        <translation>Теги метаданных:</translation>
+    </message>
+    <message>
+        <source>Local files:</source>
+        <translation>Локальные файлы:</translation>
+    </message>
+    <message>
+        <source>Networking</source>
+        <translation>Сеть</translation>
+    </message>
+    <message>
+        <source>Proxy</source>
+        <translation>Прокси</translation>
+    </message>
+    <message>
+        <source>No proxy</source>
+        <translation>Без прокси</translation>
+    </message>
+    <message>
+        <source>Use system proxy</source>
+        <translation>Использовать системный прокси</translation>
+    </message>
+    <message>
+        <source>Manual proxy</source>
+        <translation>Ручная настройка прокси</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>Тип:</translation>
+    </message>
+    <message>
+        <source>Host:</source>
+        <translation>Хост:</translation>
+    </message>
+    <message>
+        <source>Port:</source>
+        <translation>Порт:</translation>
+    </message>
+    <message>
+        <source>Authentication</source>
+        <translation>Аутентификация</translation>
+    </message>
+    <message>
+        <source>Username:</source>
+        <translation>Имя пользователя:</translation>
+    </message>
+    <message>
+        <source>Password:</source>
+        <translation>Пароль:</translation>
+    </message>
+    <message>
+        <source>Plugins</source>
+        <translation>Модули</translation>
+    </message>
+    <message>
+        <source>Install…</source>
+        <translation>Установить…</translation>
+    </message>
+    <message>
+        <source>Discord</source>
+        <translation>Discord</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Подключение</translation>
+    </message>
+    <message>
+        <source>Enable</source>
+        <translation>Включить</translation>
+    </message>
+    <message>
+        <source>Client ID:</source>
+        <translation>Идентификатор клиента:</translation>
+    </message>
+    <message>
+        <source>Rich Presence</source>
+        <translation>Статус активности Rich Presence</translation>
+    </message>
+    <message>
+        <source>Show playstate</source>
+        <translation>Показывать состояние воспроизведения</translation>
+    </message>
+    <message>
+        <source>Display a small icon in Discord showing the current playback state</source>
+        <translation>Показывать в Discord маленький значок с текущим состоянием воспроизведения</translation>
+    </message>
+    <message>
+        <source>Clear on pause</source>
+        <translation>Очищать при паузе</translation>
+    </message>
+    <message>
+        <source>Clear status when paused</source>
+        <translation>Очистить состояние при приостановке</translation>
+    </message>
+    <message>
+        <source>Show artwork</source>
+        <translation>Показывать обложку</translation>
+    </message>
+    <message>
+        <source>Search for artwork via MusicBrainz ID only</source>
+        <translation>Искать обложку только по MusicBrainz ID</translation>
+    </message>
+    <message>
+        <source>Search via MusicBrainz ID, or upload if not found</source>
+        <translation>Искать по MusicBrainz ID или загрузить, если не найдено</translation>
+    </message>
+    <message>
+        <source>Upload artwork only</source>
+        <translation>Только загружать обложку</translation>
+    </message>
+    <message>
+        <source>Upload artwork, or search via MusicBrainz ID if not found</source>
+        <translation>Загружать обложку или искать по MusicBrainz ID, если не найдена</translation>
+    </message>
+    <message>
+        <source>Retention:</source>
+        <translation>Срок хранения:</translation>
+    </message>
+    <message>
+        <source>1 hour</source>
+        <translation>1 час</translation>
+    </message>
+    <message>
+        <source>12 hours</source>
+        <translation>12 часов</translation>
+    </message>
+    <message>
+        <source>24 hours</source>
+        <translation>24 часа</translation>
+    </message>
+    <message>
+        <source>72 hours</source>
+        <translation>72 часа</translation>
+    </message>
+    <message>
+        <source>Logarithmic dB</source>
+        <translation type="unfinished">Логарифмическая, дБ</translation>
+    </message>
+    <message>
+        <source>Linear dB</source>
+        <translation type="unfinished">Линейная, дБ</translation>
+    </message>
+    <message>
+        <source>Linear amplitude</source>
+        <translation type="unfinished">Линейная амплитуда</translation>
+    </message>
+    <message>
+        <source>Quadratic</source>
+        <translation type="unfinished">Квадратичная</translation>
+    </message>
+    <message>
+        <source>Cubic</source>
+        <translation>Кубический</translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation>Уведомления</translation>
+    </message>
+    <message>
+        <source>Enable notifications</source>
+        <translation>Включить уведомления</translation>
+    </message>
+    <message>
+        <source>Notify when repeating a track</source>
+        <translation>Уведомлять при повторении дорожки</translation>
+    </message>
+    <message>
+        <source>Timeout:</source>
+        <translation>Тайм-аут:</translation>
+    </message>
+    <message>
+        <source>Notification timeout is not available for the active notification backend</source>
+        <translation>Тайм-аут уведомлений недоступен для активного бэкенда уведомлений</translation>
+    </message>
+    <message>
+        <source>Content</source>
+        <translation>Содержимое</translation>
+    </message>
+    <message>
+        <source>Body:</source>
+        <translation>Тело:</translation>
+    </message>
+    <message>
+        <source>Show album art</source>
+        <translation>Показывать обложку альбома</translation>
+    </message>
+    <message>
+        <source>Album art is not available for the active notification backend</source>
+        <translation>Обложка альбома недоступна для активного бэкенда уведомлений</translation>
+    </message>
+    <message>
+        <source>Maximum album art size:</source>
+        <translation>Максимальный размер обложки альбома:</translation>
+    </message>
+    <message>
+        <source>Playback Controls</source>
+        <translation>Управление воспроизведением</translation>
+    </message>
+    <message>
+        <source>Show previous</source>
+        <translation>Показать предыдущий</translation>
+    </message>
+    <message>
+        <source>Playback controls are not available for the active notification backend</source>
+        <translation>Элементы управления воспроизведением недоступны для активного бэкенда уведомлений</translation>
+    </message>
+    <message>
+        <source>Show play/pause</source>
+        <translation>Показать воспроизведение/паузу</translation>
+    </message>
+    <message>
+        <source>Show next</source>
+        <translation>Показать следующий</translation>
+    </message>
+    <message>
+        <source>Run Services</source>
+        <translation>Службы запуска</translation>
+    </message>
+    <message>
+        <source>Service properties</source>
+        <translation>Свойства службы</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Имя:</translation>
+    </message>
+    <message>
+        <source>Simultaneous runs:</source>
+        <translation>Одновременные запуски:</translation>
+    </message>
+    <message>
+        <source>Run the service for up to this many selected tracks</source>
+        <translation>Запускать службу не более чем для такого числа выбранных треков</translation>
+    </message>
+    <message>
+        <source>Checked services are shown in the Run menu.</source>
+        <translation>Отмеченные службы отображаются в меню «Запуск».</translation>
+    </message>
+    <message>
+        <source>Enable scrobbling</source>
+        <translation>Включить скробблинг</translation>
+    </message>
+    <message>
+        <source>Scrobble delay:</source>
+        <translation>Задержка скробблинга:</translation>
+    </message>
+    <message>
+        <source>Time to wait before submitting scrobbles</source>
+        <translation>Ожидание перед подтверждением скробблинга</translation>
+    </message>
+    <message>
+        <source>Synchronisation</source>
+        <translation>Синхронизация</translation>
+    </message>
+    <message>
+        <source>Synchronise playback statistics</source>
+        <translation>Синхронизировать статистику воспроизведения</translation>
+    </message>
+    <message>
+        <source>Filtering</source>
+        <translation>Фильтрация</translation>
+    </message>
+    <message>
+        <source>Filter scrobbles</source>
+        <translation>Фильтровать скробблы</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>Запрос:</translation>
+    </message>
+    <message>
+        <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
+        <translation>Введите запрос — дорожки, соответствующие запросу, НЕ будут скробблиться</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation>Службы</translation>
+    </message>
+    <message>
+        <source>Not signed in</source>
+        <translation>Вход не выполнен</translation>
+    </message>
+    <message>
+        <source>Sign In</source>
+        <translation>Войти</translation>
+    </message>
+    <message>
+        <source>Submit loved changes</source>
+        <translation>Отправлять изменения «избранного»</translation>
+    </message>
+    <message>
+        <source>Submit Love and Unlove changes to this service</source>
+        <translation>Отправлять изменения «избранного» и «неизбранного» в эту службу</translation>
+    </message>
+    <message>
+        <source>Import play counts and Loved status from this service when a track starts playing</source>
+        <translation>Импортировать счётчики прослушиваний и статус «избранное» из этой службы при старте воспроизведения дорожки</translation>
+    </message>
+    <message>
+        <source>Token:</source>
+        <translation>Токен:</translation>
+    </message>
+    <message>
+        <source>Add Service</source>
+        <translation>Добавить службу</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Система</translation>
+    </message>
+    <message>
+        <source>Always replace playlist</source>
+        <translation>Всегда заменять плейлист</translation>
+    </message>
+    <message>
+        <source>Load files from the same folder when opening one file</source>
+        <translation>Загружать файлы из той же папки при открытии одного файла</translation>
+    </message>
+    <message>
+        <source>When opening one file from the file manager, add all supported files from the same folder and play the opened file</source>
+        <translation>При открытии одного файла из файлового менеджера добавлять все поддерживаемые файлы из той же папки и воспроизводить открытый файл</translation>
+    </message>
+    <message>
+        <source>When opening files, always replace the playlist contents with the incoming tracks</source>
+        <translation>При открытии файлов всегда заменять содержимое плейлиста новыми дорожками</translation>
+    </message>
+    <message>
+        <source>Sort incoming tracks by:</source>
+        <translation>Сортировать полученные треки по:</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
     </message>
 </context>
 <context>
@@ -935,53 +4780,32 @@
     </message>
 </context>
 <context>
-    <name>part_looks</name>
+    <name>part_frames</name>
     <message>
-        <source>Font</source>
-        <translation type="unfinished">Шрифт</translation>
+        <source>Value</source>
+        <translation>Значение</translation>
+    </message>
+    <message>
+        <source>No Selection</source>
+        <translation>Нет выбранного</translation>
+    </message>
+</context>
+<context>
+    <name>picker</name>
+    <message>
+        <source>Select Colour</source>
+        <translation>Выбрать цвет</translation>
+    </message>
+    <message>
+        <source>Custom colours</source>
+        <translation>Пользовательские цвета</translation>
     </message>
 </context>
 <context>
     <name>places_part</name>
     <message>
-        <source>Type</source>
-        <translation>Тип</translation>
-    </message>
-    <message>
         <source>Modified</source>
         <translation>Изменено</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Заменить текущий плейлист</translation>
-    </message>
-    <message>
-        <source>Add to playback queue</source>
-        <translation>Добавить в очередь воспроизведения</translation>
-    </message>
-    <message>
-        <source>Queue to play next</source>
-        <translation>Поставить следующим в очереди</translation>
-    </message>
-    <message>
-        <source>Replace playback queue</source>
-        <translation>Заменить очередь воспроизведения</translation>
-    </message>
-    <message>
-        <source>Tree</source>
-        <translation>Дерево</translation>
-    </message>
-    <message>
-        <source>Go up</source>
-        <translation>Наверх</translation>
-    </message>
-    <message>
-        <source>Go back</source>
-        <translation>Назад</translation>
-    </message>
-    <message>
-        <source>Go forwards</source>
-        <translation>Вперёд</translation>
     </message>
     <message>
         <source>Set as root</source>
@@ -989,15 +4813,58 @@
     </message>
 </context>
 <context>
+    <name>properties</name>
+    <message>
+        <source>Tools</source>
+        <translation>Инструменты</translation>
+    </message>
+    <message>
+        <source>Auto track number</source>
+        <translation>Автонумерация дорожек</translation>
+    </message>
+    <message>
+        <source>Automatically fill values…</source>
+        <translation>Автоматически заполнить значения…</translation>
+    </message>
+    <message>
+        <source>Paste fields</source>
+        <translation>Вставить поля</translation>
+    </message>
+    <message>
+        <source>Capitalise</source>
+        <translation>Заглавные буквы</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Нет обложки</translation>
+    </message>
+    <message>
+        <source>When shuffling</source>
+        <translation>При перемешивании</translation>
+    </message>
+    <message>
+        <source>Track overrides</source>
+        <translation>Переопределения дорожек</translation>
+    </message>
+    <message>
+        <source>Exclude from automatic playback</source>
+        <translation>Исключить из автоматического воспроизведения</translation>
+    </message>
+    <message>
+        <source>Multiple values</source>
+        <translation>Несколько значений</translation>
+    </message>
+    <message>
+        <source>Disable crossfading</source>
+        <translation>Отключить кроссфейд</translation>
+    </message>
+    <message>
+        <source>Reset to defaults</source>
+        <translation>Сбросить к значениям по умолчанию</translation>
+    </message>
+</context>
+<context>
     <name>queue_part</name>
-    <message>
-        <source>Upcoming Tracks</source>
-        <translation>Предстоящие треки</translation>
-    </message>
-    <message>
-        <source>Playing Tracks</source>
-        <translation>Воспроизводимые треки</translation>
-    </message>
     <message>
         <source>Empty Queue</source>
         <translation>Очередь пуста</translation>
@@ -1006,16 +4873,16 @@
 <context>
     <name>radio</name>
     <message>
-        <source>Popular</source>
-        <translation>Популярное</translation>
-    </message>
-    <message>
         <source>Top voted</source>
         <translation>Самые оцениваемые</translation>
     </message>
     <message>
-        <source>More</source>
-        <translation>Больше</translation>
+        <source>Search stations</source>
+        <translation>Поиск станций</translation>
+    </message>
+    <message>
+        <source>Save search</source>
+        <translation>Сохранить поиск</translation>
     </message>
 </context>
 <context>
@@ -1024,12 +4891,79 @@
         <source>Played</source>
         <translation>Проигранное</translation>
     </message>
+    <message>
+        <source>Bit depth</source>
+        <translation>Разрядность</translation>
+    </message>
 </context>
 <context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
         <translation>Подключить</translation>
+    </message>
+</context>
+<context>
+    <name>search_bar</name>
+    <message>
+        <source>Autosearch</source>
+        <translation>Автопоиск</translation>
+    </message>
+    <message>
+        <source>Show all when search is empty</source>
+        <translation>Показывать всё, когда поиск пуст</translation>
+    </message>
+    <message>
+        <source>Search in</source>
+        <translation>Поиск в</translation>
+    </message>
+    <message>
+        <source>All Playlists</source>
+        <translation>Все плейлисты</translation>
+    </message>
+    <message>
+        <source>Autosearch delay</source>
+        <translation>Задержка автопоиска</translation>
+    </message>
+    <message>
+        <source>Auto-select on search</source>
+        <translation>Выделить найденные</translation>
+    </message>
+    <message>
+        <source>Search mode</source>
+        <translation>Режим поиска</translation>
+    </message>
+    <message>
+        <source>Change placeholder text</source>
+        <translation>Изменить текст местозаполнителя</translation>
+    </message>
+    <message>
+        <source>Manage connected widgets</source>
+        <translation>Управление подключёнными виджетами</translation>
+    </message>
+    <message>
+        <source>Artist/Album</source>
+        <translation>Исполнитель/альбом</translation>
+    </message>
+    <message>
+        <source>Start typing to search</source>
+        <translation>Начните вводить текста для поиска</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation>Нет результатов</translation>
+    </message>
+    <message>
+        <source>Search playlist</source>
+        <translation>Поиск в плейлисте</translation>
+    </message>
+    <message>
+        <source>Previous match</source>
+        <translation>Предыдущее совпадение</translation>
+    </message>
+    <message>
+        <source>Next match</source>
+        <translation>Следующее совпадение</translation>
     </message>
 </context>
 <context>
@@ -1047,21 +4981,128 @@
     </message>
 </context>
 <context>
-    <name>sharing</name>
+    <name>setup</name>
     <message>
-        <source>Loved</source>
-        <translation>Избранное</translation>
+        <source>Playlist Layout</source>
+        <translation>Макет плейлиста</translation>
+    </message>
+</context>
+<context>
+    <name>skin</name>
+    <message>
+        <source>Midlight</source>
+        <translation>Полусветлая</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Средний</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Тень</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+</context>
+<context>
+    <name>skin_page</name>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Восстановить по умолчанию</translation>
+    </message>
+    <message>
+        <source>Tooltip</source>
+        <translation>Подсказка</translation>
+    </message>
+</context>
+<context>
+    <name>skin_table</name>
+    <message>
+        <source>spacing</source>
+        <translation>интервал</translation>
+    </message>
+    <message>
+        <source>alignment</source>
+        <translation>выравнивание</translation>
+    </message>
+    <message>
+        <source>gap</source>
+        <translation>промежуток</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation>Граница</translation>
+    </message>
+    <message>
+        <source>width</source>
+        <translation>ширина</translation>
+    </message>
+    <message>
+        <source>colour</source>
+        <translation>цвет</translation>
+    </message>
+    <message>
+        <source>opacity</source>
+        <translation>непрозрачность</translation>
+    </message>
+    <message>
+        <source>size</source>
+        <translation>размер</translation>
+    </message>
+    <message>
+        <source>height</source>
+        <translation>высота</translation>
+    </message>
+    <message>
+        <source>duration</source>
+        <translation>длительность</translation>
+    </message>
+    <message>
+        <source>position</source>
+        <translation>позиция</translation>
+    </message>
+    <message>
+        <source>enabled</source>
+        <translation>включено</translation>
+    </message>
+    <message>
+        <source>length</source>
+        <translation>длина</translation>
+    </message>
+    <message>
+        <source>layout</source>
+        <translation>макет</translation>
+    </message>
+    <message>
+        <source>Tabs</source>
+        <translation>Вкладки</translation>
+    </message>
+    <message>
+        <source>Toolbars</source>
+        <translation>Панели инструментов</translation>
     </message>
 </context>
 <context>
     <name>spectrum</name>
     <message>
-        <source>Spectrum</source>
-        <translation>Спектр</translation>
-    </message>
-    <message>
         <source>Bands</source>
         <translation>Полосы</translation>
+    </message>
+</context>
+<context>
+    <name>spots</name>
+    <message>
+        <source>Track number</source>
+        <translation>Номер дорожки</translation>
+    </message>
+</context>
+<context>
+    <name>switcher</name>
+    <message>
+        <source>Playlist name</source>
+        <translation>Имя плейлиста</translation>
     </message>
 </context>
 <context>
@@ -1073,29 +5114,6 @@
     <message>
         <source>Yes</source>
         <translation>Да</translation>
-    </message>
-</context>
-<context>
-    <name>theme_files</name>
-    <message>
-        <source>Base</source>
-        <translation>Основной</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Выделение</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Ссылка</translation>
-    </message>
-    <message>
-        <source>Midlight</source>
-        <translation>Полусветлая</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Средний</translation>
     </message>
 </context>
 <context>
@@ -1115,6 +5133,10 @@
 </context>
 <context>
     <name>window</name>
+    <message>
+        <source>Layout Editing Mode</source>
+        <translation>Режим редактора макета</translation>
+    </message>
     <message>
         <source>Browse</source>
         <translation>Обзор</translation>

@@ -9,13 +9,6 @@
     </message>
 </context>
 <context>
-    <name>art_part</name>
-    <message>
-        <source>Loading artwork…</source>
-        <translation>Ladataan kuvamateriaalia…</translation>
-    </message>
-</context>
-<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -75,6 +68,10 @@
         <translation>Näytä</translation>
     </message>
     <message>
+        <source>Layout</source>
+        <translation>Asettelu</translation>
+    </message>
+    <message>
         <source>Playback</source>
         <translation>Toisto</translation>
     </message>
@@ -87,20 +84,44 @@
         <translation>Apua</translation>
     </message>
     <message>
-        <source>Playback…</source>
-        <translation>Toisto…</translation>
+        <source>Paste</source>
+        <translation>Liitä</translation>
     </message>
     <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Kuvamateriaali</translation>
+        <source>Clear</source>
+        <translation>Tyhjennä</translation>
     </message>
     <message>
-        <source>Queue</source>
-        <translation>Jono</translation>
+        <source>Search</source>
+        <translation>Haku</translation>
     </message>
     <message>
-        <source>play</source>
-        <translation>toista</translation>
+        <source>Settings</source>
+        <translation>Asetukset</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation type="unfinished">Kirjastopuu</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation type="unfinished">Toistojono</translation>
+    </message>
+    <message>
+        <source>Radio Browser</source>
+        <translation type="unfinished">Radio Selain</translation>
+    </message>
+    <message>
+        <source>Visualisations</source>
+        <translation>Visualisoinnit</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Toista</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation>Asetukset</translation>
     </message>
 </context>
 <context>
@@ -111,14 +132,7 @@
     </message>
 </context>
 <context>
-    <name>cds</name>
-    <message>
-        <source>Play</source>
-        <translation>Toista</translation>
-    </message>
-</context>
-<context>
-    <name>columns</name>
+    <name>charts</name>
     <message>
         <source>Album artist</source>
         <translation>Albumin artisti</translation>
@@ -128,15 +142,37 @@
         <translation>Albumi</translation>
     </message>
     <message>
-        <source>File type</source>
-        <translation>Tiedostomuoto</translation>
+        <source>Most played</source>
+        <translation>Eniten Toistettu</translation>
+    </message>
+</context>
+<context>
+    <name>choose</name>
+    <message>
+        <source>Queue</source>
+        <translation>Jono</translation>
+    </message>
+</context>
+<context>
+    <name>columns</name>
+    <message>
+        <source>Album Artist</source>
+        <translation>Albumin artisti</translation>
     </message>
     <message>
-        <source>Sample rate</source>
+        <source>Sample Rate</source>
         <translation>Näytteenottotaajuus</translation>
     </message>
     <message>
-        <source>Back cover</source>
+        <source>Bit Depth</source>
+        <translation>Bittisyvyys</translation>
+    </message>
+    <message>
+        <source>Front Cover</source>
+        <translation>Etukansi</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
         <translation>Takakansi</translation>
     </message>
     <message>
@@ -165,10 +201,6 @@
         <source>Settings…</source>
         <translation>Asetukset…</translation>
     </message>
-    <message>
-        <source>Search</source>
-        <translation>Haku</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -178,22 +210,56 @@
     </message>
 </context>
 <context>
-    <name>editor</name>
+    <name>desktop_look</name>
     <message>
-        <source>Title</source>
-        <translation>Kappale</translation>
+        <source>General</source>
+        <translation>Yleiset</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
+    <message>
+        <source>Configure…</source>
+        <translation>Asetukset…</translation>
     </message>
     <message>
-        <source>Track number</source>
+        <source>Replace</source>
+        <translation>Korvaa</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Jaa</translation>
+    </message>
+    <message>
+        <source>Remove split</source>
+        <translation>Poista jako</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Sijoita</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Siirrä</translation>
+    </message>
+</context>
+<context>
+    <name>editor</name>
+    <message>
+        <source>Track Title</source>
+        <translation>Kappaleen nimi</translation>
+    </message>
+    <message>
+        <source>Album Title</source>
+        <translation>Albumin nimi</translation>
+    </message>
+    <message>
+        <source>Track Number</source>
         <translation>Kappaleen numero</translation>
     </message>
     <message>
-        <source>Disc number</source>
+        <source>Disc Number</source>
         <translation>Levy numero</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Liitä</translation>
     </message>
 </context>
 <context>
@@ -202,16 +268,38 @@
         <source>Pitch</source>
         <translation type="unfinished">Äänenkorkeus</translation>
     </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Näytteenottotaajuus</translation>
+    </message>
 </context>
 <context>
     <name>filters</name>
     <message>
-        <source>Album Artist</source>
-        <translation>Albumin artisti</translation>
-    </message>
-    <message>
         <source>Rating</source>
         <translation type="unfinished">Arvio</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Go back</source>
+        <translation>Mene takaisin</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Mene eteenpäin</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Mene ylös</translation>
+    </message>
+</context>
+<context>
+    <name>gain</name>
+    <message>
+        <source>Title</source>
+        <translation>Kappale</translation>
     </message>
 </context>
 <context>
@@ -224,59 +312,8 @@
 <context>
     <name>keys</name>
     <message>
-        <source>Settings</source>
-        <translation>Asetukset</translation>
-    </message>
-</context>
-<context>
-    <name>menu</name>
-    <message>
-        <source>remove</source>
-        <translation>poista</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Nimeä uudelleen…</translation>
-    </message>
-    <message>
-        <source>Front cover</source>
-        <translation>Etukansi</translation>
-    </message>
-</context>
-<context>
-    <name>messages</name>
-    <message>
-        <source>Clear</source>
-        <translation>Tyhjennä</translation>
-    </message>
-</context>
-<context>
-    <name>options_looks</name>
-    <message>
-        <source>Front Cover</source>
-        <translation>Etukansi</translation>
-    </message>
-    <message>
-        <source>Back Cover</source>
-        <translation>Takakansi</translation>
-    </message>
-</context>
-<context>
-    <name>organise</name>
-    <message>
-        <source>Move</source>
-        <translation>Siirrä</translation>
-    </message>
-</context>
-<context>
-    <name>places_part</name>
-    <message>
-        <source>Type</source>
-        <translation>Tyyppi</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Korvaa nykyinen soittolista</translation>
+        <source>Directory Browser</source>
+        <translation>Tiedostoselain</translation>
     </message>
     <message>
         <source>Add to playback queue</source>
@@ -287,24 +324,471 @@
         <translation>Toista seuraavaksi</translation>
     </message>
     <message>
+        <source>Quick Tagger</source>
+        <translation type="unfinished">Nopea Tagger</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation>Pysäytä tämän jälkeen</translation>
+    </message>
+    <message>
+        <source>Crop</source>
+        <translation>Rajaa</translation>
+    </message>
+    <message>
         <source>Replace playback queue</source>
         <translation>Korvaa toistojono</translation>
     </message>
     <message>
-        <source>Go up</source>
-        <translation>Mene ylös</translation>
+        <source>Remove from playback queue</source>
+        <translation>Poisto toistojonosta</translation>
+    </message>
+</context>
+<context>
+    <name>menu</name>
+    <message>
+        <source>Add to playlist</source>
+        <translation>Lisää soittolistalle</translation>
     </message>
     <message>
-        <source>Go back</source>
-        <translation>Mene takaisin</translation>
+        <source>Artwork</source>
+        <translation type="unfinished">Kuvamateriaali</translation>
     </message>
     <message>
-        <source>Go forwards</source>
-        <translation>Mene eteenpäin</translation>
+        <source>View full size</source>
+        <translation>Näytä täysikokoinen</translation>
     </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Taggaaminen</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Nimeä uudelleen…</translation>
+    </message>
+    <message>
+        <source>Copy stream URL</source>
+        <translation type="unfinished">Kopioi streamin URL</translation>
+    </message>
+    <message>
+        <source>Open homepage</source>
+        <translation type="unfinished">Avaa kotisivu</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>poista</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Esiasetukset</translation>
+    </message>
+    <message>
+        <source>Grouping</source>
+        <translation type="unfinished">Ryhmitys</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation type="unfinished">Sijoitus</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Keskellä</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation>Etukansi</translation>
+    </message>
+    <message>
+        <source>Back cover</source>
+        <translation>Takakansi</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automaattinen</translation>
+    </message>
+</context>
+<context>
+    <name>options</name>
+    <message>
+        <source>Searching</source>
+        <translation>Haetaan</translation>
+    </message>
+</context>
+<context>
+    <name>options_filters</name>
+    <message>
+        <source>View mode</source>
+        <translation>Tarkastele-tila</translation>
+    </message>
+    <message>
+        <source>Play now</source>
+        <translation type="unfinished">Toista nyt</translation>
+    </message>
+    <message>
+        <source>Add to front of playback queue</source>
+        <translation>Lisää toistojonon ensimmäiseksi</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Korvaa nykyinen soittolista</translation>
+    </message>
+    <message>
+        <source>Grouping script</source>
+        <translation>Ryhmitys skripta</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Väri</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Tyyli</translation>
+    </message>
+</context>
+<context>
+    <name>options_lists</name>
+    <message>
+        <source>List</source>
+        <translation>Lista</translation>
+    </message>
+    <message>
+        <source>Show hidden</source>
+        <translation>Näytä piiloitetut</translation>
+    </message>
+    <message>
+        <source>Show icons</source>
+        <translation>Näytä kuvakkeet</translation>
+    </message>
+    <message>
+        <source>Show location</source>
+        <translation>Näytä sijainti</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Double-click</source>
+        <translation>Tuplaklikkaus</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold</source>
+        <translation>Osuman vähimmäiskynnys</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size</source>
+        <translation>Haun esikatselun koko</translation>
+    </message>
+    <message>
+        <source>Size of thumbnails in Artwork Finder when searching for artwork</source>
+        <translation>Esikatselukuvien koko kansikuva haussa</translation>
+    </message>
+    <message>
+        <source>Groups artwork thumbnails that should share the same cached image</source>
+        <translation>Ryhmittelee teosten pikkukuvat, joiden tulisi käyttää samaa välimuistissa olevaa kuvaa</translation>
+    </message>
+</context>
+<context>
+    <name>page_views</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Sävelkorkeuden muutos</translation>
+    </message>
+</context>
+<context>
+    <name>pages_table</name>
+    <message>
+        <source>Interface</source>
+        <translation>Käyttöliittymä</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation type="unfinished">Sijoitus:</translation>
+    </message>
+    <message>
+        <source>Local Source</source>
+        <translation>Paikallinen lähde</translation>
+    </message>
+    <message>
+        <source>Prefer directory artwork</source>
+        <translation>Suosi hakemiston kansitaidetta</translation>
+    </message>
+    <message>
+        <source>Prefer embedded artwork</source>
+        <translation>Suosi upotettua kansitaidetta</translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation>Esikatselukuvat</translation>
+    </message>
+    <message>
+        <source>Grouping script:</source>
+        <translation>Ryhmitys skripta:</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Välimuisti</translation>
+    </message>
+    <message>
+        <source>Pixmap cache size:</source>
+        <translation>Pixmap välimuistin koko:</translation>
+    </message>
+    <message>
+        <source>Clear Cache</source>
+        <translation>Tyhjennä Välimuisti</translation>
+    </message>
+    <message>
+        <source>Automatically search for missing artwork on starting playback</source>
+        <translation>Etsi puuttuva kansitaide automaattisesti toiston alkaessa</translation>
+    </message>
+    <message>
+        <source>Search parameters</source>
+        <translation>Hakuparametrit</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>Kappale:</translation>
+    </message>
+    <message>
+        <source>Artist:</source>
+        <translation>Artisti:</translation>
+    </message>
+    <message>
+        <source>Album:</source>
+        <translation>Albumi:</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold:</source>
+        <translation>Osuman vähimmäiskynnys:</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size:</source>
+        <translation>Haun esikatselun koko:</translation>
+    </message>
+    <message>
+        <source>Sources</source>
+        <translation>Lähteet</translation>
+    </message>
+    <message>
+        <source>Placeholder</source>
+        <translation>Oletuskuva</translation>
+    </message>
+    <message>
+        <source>Image file:</source>
+        <translation>Kuva tiedosto:</translation>
+    </message>
+    <message>
+        <source>Local paths:</source>
+        <translation>Paikalliset reitit:</translation>
+    </message>
+    <message>
+        <source>Download sources:</source>
+        <translation>Lataa lähteet:</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Lataa</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation>Tallennustapa</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Upota tiedostoon</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation>Tallenna hakemistoon</translation>
+    </message>
+    <message>
+        <source>File type:</source>
+        <translation>Tiedostomuoto:</translation>
+    </message>
+    <message>
+        <source>Quality:</source>
+        <translation>Laatu:</translation>
+    </message>
+    <message>
+        <source>Save Location</source>
+        <translation>Tallennussijainti</translation>
+    </message>
+    <message>
+        <source>Directory:</source>
+        <translation>Hakemisto:</translation>
+    </message>
+    <message>
+        <source>Filename:</source>
+        <translation>Tiedostonimi:</translation>
+    </message>
+    <message>
+        <source>Cover type:</source>
+        <translation>Kannen tyyppi:</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the library tree context menu.</source>
+        <translation>Jos kohdetta ei ole valittu, se piilotetaan kirjastopuun kontekstivalikosta.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the playlist context menu.</source>
+        <translation>Jos kohdetta ei ole valittu, se piilotetaan soittolistan kontekstivalikosta.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the directory browser context menu.</source>
+        <translation>Merkkaamattomat valinnat jätetään näyttämättä tiedostoselaimen konteksti menusta.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the playback queue context menu.</source>
+        <translation>Jos kohdetta ei ole valittu, se piilotetaan toistojonon kontekstivalikosta.</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Ulkoasun muokkaus</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the layout editing context menu.</source>
+        <translation>Merkkaamattomat valinnat jätetään näyttämättä ulkoasun muokkaus-valikosta.</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Kirjasto suodatin</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the library filter context menu.</source>
+        <translation>Merkkaamattomat valinnat jätetään näyttämättä kirjasto suodatin valikosta.</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the radio browser context menu.</source>
+        <translation>Jos kohdetta ei ole valittu, se piilotetaan radio selaimen kontekstivalikosta.</translation>
+    </message>
+    <message>
+        <source>Left:</source>
+        <translation>Vasemmalla:</translation>
+    </message>
+    <message>
+        <source>Right:</source>
+        <translation>Oikealla:</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Näytä</translation>
+    </message>
+    <message>
+        <source>Double-click:</source>
+        <translation>Tuplaklikkaus:</translation>
+    </message>
+    <message>
+        <source>Metadata</source>
+        <translation>Metadata</translation>
+    </message>
+    <message>
+        <source>Automatic detection</source>
+        <translation type="unfinished">Automaattinen tunnistus</translation>
+    </message>
+    <message>
+        <source>RATING</source>
+        <translation type="unfinished">Arvio</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Dekoodaus</translation>
+    </message>
+    <message>
+        <source>Decoders:</source>
+        <translation>Dekooderit:</translation>
+    </message>
+    <message>
+        <source>Tag readers:</source>
+        <translation>Tunniste lukijat:</translation>
+    </message>
+    <message>
+        <source>Clipboard</source>
+        <translation type="unfinished">Leikepöytä</translation>
+    </message>
+    <message>
+        <source>Path:</source>
+        <translation>Tiedostopolku:</translation>
+    </message>
+    <message>
+        <source>Bit depth:</source>
+        <translation>Bittisyvyys:</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tyyppi</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation type="unfinished">Valinnat</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Formaatti:</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation>Tyyppi:</translation>
+    </message>
+    <message>
+        <source>Run Services</source>
+        <translation type="unfinished">Käynnistä palvelut</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nimi:</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Järjestelmä</translation>
+    </message>
+</context>
+<context>
+    <name>picker</name>
+    <message>
+        <source>Select Colour</source>
+        <translation>Valitse väri</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation>Aseta root-käyttäjäksi</translation>
+    </message>
+</context>
+<context>
+    <name>properties</name>
+    <message>
+        <source>No artwork present</source>
+        <translation>Ei kuvamateriaalia</translation>
+    </message>
+</context>
+<context>
+    <name>records</name>
+    <message>
+        <source>Bit depth</source>
+        <translation>Bittisyvyys</translation>
+    </message>
+</context>
+<context>
+    <name>skin_table</name>
+    <message>
+        <source>alignment</source>
+        <translation type="unfinished">sijoitus</translation>
+    </message>
+    <message>
+        <source>colour</source>
+        <translation>väri</translation>
+    </message>
+    <message>
+        <source>layout</source>
+        <translation>asettelu</translation>
+    </message>
+</context>
+<context>
+    <name>spots</name>
+    <message>
+        <source>Track number</source>
+        <translation>Kappaleen numero</translation>
     </message>
 </context>
 </TS>

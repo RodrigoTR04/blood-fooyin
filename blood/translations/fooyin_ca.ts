@@ -9,13 +9,6 @@
     </message>
 </context>
 <context>
-    <name>art_part</name>
-    <message>
-        <source>Loading artwork…</source>
-        <translation>S'està carregant l'art gràfic…</translation>
-    </message>
-</context>
-<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -111,6 +104,10 @@
         <translation>Veure</translation>
     </message>
     <message>
+        <source>Layout</source>
+        <translation type="unfinished">Disseny</translation>
+    </message>
+    <message>
         <source>Playback</source>
         <translation type="unfinished">Reproducció</translation>
     </message>
@@ -123,32 +120,28 @@
         <translation>Ajuda</translation>
     </message>
     <message>
-        <source>Playback…</source>
-        <translation type="unfinished">Reproducció…</translation>
+        <source>Add files…</source>
+        <translation>Afegeix fitxers…</translation>
     </message>
     <message>
-        <source>Playlists…</source>
-        <translation type="unfinished">Llistes de reproducció…</translation>
+        <source>New playlist</source>
+        <translation>Nova llista de reproducció</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Columna…</translation>
+        <source>Load playlist…</source>
+        <translation>Carrega la llista de reproducció…</translation>
     </message>
     <message>
-        <source>ReplayGain…</source>
-        <translation type="unfinished">Guany de volum…</translation>
+        <source>Save playlist…</source>
+        <translation>Desa la llista de reproducció…</translation>
     </message>
     <message>
-        <source>Scrobbling…</source>
-        <translation>Scrobbling…</translation>
+        <source>Save all playlists…</source>
+        <translation>Desa totes les llistes de reproducció…</translation>
     </message>
     <message>
-        <source>Colours…</source>
-        <translation type="unfinished">Colors…</translation>
-    </message>
-    <message>
-        <source>New autoplaylist…</source>
-        <translation>Nova llista de reproducció automàtica…</translation>
+        <source>Quit</source>
+        <translation>Surt</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -163,28 +156,124 @@
         <translation type="unfinished">Retalla</translation>
     </message>
     <message>
-        <source>Filters</source>
-        <translation type="unfinished">Filtres</translation>
+        <source>Paste</source>
+        <translation type="unfinished">Enganxa</translation>
     </message>
     <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Art gràfic</translation>
+        <source>Clear</source>
+        <translation>Esborra</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation type="unfinished">Selecciona-ho tot</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation type="unfinished">Cerca</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Configuració</translation>
+    </message>
+    <message>
+        <source>Quick setup</source>
+        <translation>Configuració ràpida</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Registre</translation>
+    </message>
+    <message>
+        <source>Script editor</source>
+        <translation type="unfinished">Editor de scripts</translation>
+    </message>
+    <message>
+        <source>Library Tree</source>
+        <translation>Arbre de la Biblioteca</translation>
+    </message>
+    <message>
+        <source>Playback Queue</source>
+        <translation>Cua de reproducció</translation>
     </message>
     <message>
         <source>Lyrics</source>
         <translation type="unfinished">Lletres</translation>
     </message>
     <message>
-        <source>play</source>
-        <translation type="unfinished">reprodueix</translation>
+        <source>Visualisations</source>
+        <translation type="unfinished">Visualitzacions</translation>
+    </message>
+    <message>
+        <source>Peak Meter</source>
+        <translation type="unfinished">Mesurador de pics</translation>
+    </message>
+    <message>
+        <source>VU Meter</source>
+        <translation type="unfinished">Mesurador de VU</translation>
+    </message>
+    <message>
+        <source>Waveform Seekbar</source>
+        <translation>Barra de cerca de forma d'ona</translation>
+    </message>
+    <message>
+        <source>Show playing track</source>
+        <translation>Mostra la pista en reproducció</translation>
+    </message>
+    <message>
+        <source>Editing mode</source>
+        <translation>Mode d'edició</translation>
+    </message>
+    <message>
+        <source>Lock splitters</source>
+        <translation>Bloqueja divisions</translation>
+    </message>
+    <message>
+        <source>Import layout…</source>
+        <translation>Importa el disseny…</translation>
+    </message>
+    <message>
+        <source>Export layout…</source>
+        <translation>Exportar disseny…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Atura</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Reprodueix</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished">Pausa</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Següent</translation>
     </message>
     <message>
         <source>Previous</source>
         <translation>Anterior</translation>
     </message>
     <message>
-        <source>Next</source>
-        <translation>Següent</translation>
+        <source>Random</source>
+        <translation>Aleatori</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">Per defecte</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Repetir la pista</translation>
+    </message>
+    <message>
+        <source>Repeat album</source>
+        <translation>Repeteix l'àlbum</translation>
+    </message>
+    <message>
+        <source>Repeat playlist</source>
+        <translation>Repeteix la llista de reproducció</translation>
     </message>
     <message>
         <source>Shuffle tracks</source>
@@ -193,6 +282,66 @@
     <message>
         <source>Shuffle albums</source>
         <translation>Reprodueix aleatòriament els àlbums</translation>
+    </message>
+    <message>
+        <source>Cursor follows playback</source>
+        <translation>El cursor segueix la reproducció</translation>
+    </message>
+    <message>
+        <source>Playback follows cursor</source>
+        <translation>La reproducció segueix el cursor</translation>
+    </message>
+    <message>
+        <source>Stop after current</source>
+        <translation>Atura després de l'actual pista</translation>
+    </message>
+    <message>
+        <source>Scan for changes</source>
+        <translation>Escaneja per detectar canvis</translation>
+    </message>
+    <message>
+        <source>Reload tracks</source>
+        <translation>Recarrega les pistes</translation>
+    </message>
+    <message>
+        <source>Database</source>
+        <translation>Base de dades</translation>
+    </message>
+    <message>
+        <source>Clean</source>
+        <translation>Neteja</translation>
+    </message>
+    <message>
+        <source>Optimise</source>
+        <translation>Optimitza</translation>
+    </message>
+    <message>
+        <source>Quick Search</source>
+        <translation>Cerca ràpida</translation>
+    </message>
+    <message>
+        <source>Configure</source>
+        <translation type="unfinished">Configura</translation>
+    </message>
+    <message>
+        <source>Quick start</source>
+        <translation>Inici ràpid</translation>
+    </message>
+    <message>
+        <source>Scripting help</source>
+        <translation>Ajuda amb scripts</translation>
+    </message>
+    <message>
+        <source>Searching help</source>
+        <translation>Ajuda de cerca</translation>
+    </message>
+    <message>
+        <source>Frequently asked questions</source>
+        <translation>Preguntes freqüents</translation>
+    </message>
+    <message>
+        <source>About</source>
+        <translation>Quant a</translation>
     </message>
 </context>
 <context>
@@ -212,8 +361,8 @@
 <context>
     <name>browse</name>
     <message>
-        <source>Search library</source>
-        <translation>Cerca a la biblioteca</translation>
+        <source>Search library…</source>
+        <translation>Cerca a la biblioteca…</translation>
     </message>
     <message>
         <source>Loading Library…</source>
@@ -225,17 +374,38 @@
     </message>
 </context>
 <context>
-    <name>cds</name>
+    <name>charts</name>
     <message>
-        <source>Play</source>
-        <translation type="unfinished">Reprodueix</translation>
+        <source>Genre</source>
+        <translation type="unfinished">Gènere</translation>
     </message>
-</context>
-<context>
-    <name>check</name>
     <message>
-        <source>Stop</source>
-        <translation type="unfinished">Atura</translation>
+        <source>Album artist</source>
+        <translation>Artista de l'àlbum</translation>
+    </message>
+    <message>
+        <source>Composer</source>
+        <translation type="unfinished">Compositor</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation type="unfinished">Àlbum</translation>
+    </message>
+    <message>
+        <source>Tracks</source>
+        <translation>Pistes</translation>
+    </message>
+    <message>
+        <source>Most played</source>
+        <translation>Més Reproduït</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation type="unfinished">Altres</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation type="unfinished">Taxa de bits</translation>
     </message>
 </context>
 <context>
@@ -256,39 +426,27 @@
         <translation type="unfinished">Pista</translation>
     </message>
     <message>
-        <source>Album artist</source>
+        <source>Album Artist</source>
         <translation>Artista de l'àlbum</translation>
     </message>
     <message>
-        <source>Album</source>
-        <translation type="unfinished">Àlbum</translation>
-    </message>
-    <message>
-        <source>Length</source>
-        <translation type="unfinished">Duració</translation>
+        <source>Duration</source>
+        <translation type="unfinished">Durada</translation>
     </message>
     <message>
         <source>Date</source>
         <translation type="unfinished">Data</translation>
     </message>
     <message>
-        <source>Genre</source>
-        <translation type="unfinished">Gènere</translation>
-    </message>
-    <message>
-        <source>Composer</source>
-        <translation type="unfinished">Compositor</translation>
-    </message>
-    <message>
         <source>Codec</source>
         <translation type="unfinished">Còdec</translation>
     </message>
     <message>
-        <source>Bitrate</source>
-        <translation type="unfinished">Taxa de bits</translation>
+        <source>Extension</source>
+        <translation>Extensió</translation>
     </message>
     <message>
-        <source>Sample rate</source>
+        <source>Sample Rate</source>
         <translation>Freqüència de mostreig</translation>
     </message>
     <message>
@@ -296,11 +454,23 @@
         <translation>Canals</translation>
     </message>
     <message>
+        <source>Bit Depth</source>
+        <translation>Profunditat de bits</translation>
+    </message>
+    <message>
+        <source>Last Modified</source>
+        <translation>Última modificació</translation>
+    </message>
+    <message>
         <source>Added</source>
         <translation>Afegit</translation>
     </message>
     <message>
-        <source>Last played</source>
+        <source>Playcount</source>
+        <translation type="unfinished">Reproduccions</translation>
+    </message>
+    <message>
+        <source>Last Played</source>
         <translation type="unfinished">Última reproducció</translation>
     </message>
     <message>
@@ -308,11 +478,15 @@
         <translation>Nom del fitxer</translation>
     </message>
     <message>
-        <source>Back cover</source>
+        <source>Front Cover</source>
+        <translation type="unfinished">Portada</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
         <translation type="unfinished">Contraportada</translation>
     </message>
     <message>
-        <source>Artist picture</source>
+        <source>Artist Picture</source>
         <translation>Imatge de l'artista</translation>
     </message>
     <message>
@@ -349,16 +523,19 @@
         <source>Settings…</source>
         <translation>Configuració…</translation>
     </message>
-    <message>
-        <source>Search</source>
-        <translation type="unfinished">Cerca</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
     <message>
         <source>Playlist</source>
         <translation type="unfinished">Llista de reproducció</translation>
+    </message>
+</context>
+<context>
+    <name>desktop_look</name>
+    <message>
+        <source>General</source>
+        <translation type="unfinished">General</translation>
     </message>
 </context>
 <context>
@@ -371,47 +548,114 @@
 <context>
     <name>edit_more</name>
     <message>
-        <source>Track gain</source>
+        <source>Track Gain</source>
         <translation>Guany de pista</translation>
     </message>
     <message>
-        <source>Track peak</source>
+        <source>Track Peak</source>
         <translation>Pic de la pista</translation>
     </message>
     <message>
-        <source>Album gain</source>
+        <source>Album Gain</source>
         <translation>Guany de l'àlbum</translation>
     </message>
     <message>
-        <source>Album peak</source>
+        <source>Album Peak</source>
         <translation>Pic de l'àlbum</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
+    <message>
+        <source>Controls</source>
+        <translation type="unfinished">Controls</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished">Filtres</translation>
+    </message>
+    <message>
+        <source>Splitters</source>
+        <translation>Divisors</translation>
+    </message>
+    <message>
+        <source>Switch orientation</source>
+        <translation>Orientació de l'interruptor</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation type="unfinished">Configura…</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Divideix</translation>
+    </message>
+    <message>
+        <source>Splitter (Left/Right)</source>
+        <translation>Divisor (esquerra/dreta)</translation>
+    </message>
+    <message>
+        <source>Splitter (Top/Bottom)</source>
+        <translation>Divisor (superior/inferior)</translation>
+    </message>
+    <message>
+        <source>Tab Stack</source>
+        <translation>Pila de pestanyes</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Insereix</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation type="unfinished">Mou</translation>
+    </message>
+    <message>
+        <source>Right-click to add a new widget</source>
+        <translation>Feu clic amb el botó dret per afegir un widget nou</translation>
+    </message>
+    <message>
+        <source>Filter…</source>
+        <translation type="unfinished">Filtre…</translation>
     </message>
 </context>
 <context>
     <name>editor</name>
     <message>
-        <source>Title</source>
-        <translation type="unfinished">Títol</translation>
+        <source>Artist Name</source>
+        <translation type="unfinished">Nom de l'artista</translation>
+    </message>
+    <message>
+        <source>Track Title</source>
+        <translation type="unfinished">Títol de la pista</translation>
+    </message>
+    <message>
+        <source>Album Title</source>
+        <translation type="unfinished">Títol de l'àlbum</translation>
     </message>
     <message>
         <source>Performer</source>
         <translation type="unfinished">Intèrpret</translation>
     </message>
     <message>
-        <source>Track number</source>
+        <source>Track Number</source>
         <translation type="unfinished">Número de pista</translation>
     </message>
     <message>
-        <source>Disc number</source>
+        <source>Total Tracks</source>
+        <translation type="unfinished">Total de pistes</translation>
+    </message>
+    <message>
+        <source>Disc Number</source>
         <translation type="unfinished">Número de disc</translation>
+    </message>
+    <message>
+        <source>Total Discs</source>
+        <translation type="unfinished">Discs totals</translation>
     </message>
     <message>
         <source>Comment</source>
         <translation type="unfinished">Comentari</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Enganxa</translation>
     </message>
 </context>
 <context>
@@ -425,16 +669,16 @@
         <translation type="unfinished">Mono</translation>
     </message>
     <message>
+        <source>Sample rate</source>
+        <translation>Freqüència de mostreig</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation type="unfinished">Lineal</translation>
     </message>
 </context>
 <context>
     <name>filters</name>
-    <message>
-        <source>Album Artist</source>
-        <translation>Artista de l'àlbum</translation>
-    </message>
     <message>
         <source>Rating</source>
         <translation type="unfinished">Puntuació</translation>
@@ -446,16 +690,36 @@
         <source>Dummy</source>
         <translation>Simulació</translation>
     </message>
-    <message>
-        <source>Tabs</source>
-        <translation>Pestanyes</translation>
-    </message>
 </context>
 <context>
     <name>free_draw</name>
     <message>
         <source>Position</source>
         <translation>Posició</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Vés enrere</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vés endavant</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Vés amunt</translation>
+    </message>
+    <message>
+        <source>Playlist empty</source>
+        <translation type="unfinished">Llista de reproducció buida</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation type="unfinished">Silencia</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Sortida</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -475,37 +739,60 @@
     </message>
 </context>
 <context>
+    <name>gain</name>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished">Títol</translation>
+    </message>
+</context>
+<context>
     <name>icons</name>
     <message>
         <source>Icons</source>
         <translation type="unfinished">Icones</translation>
     </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished">Pausa</translation>
-    </message>
 </context>
 <context>
     <name>keys</name>
     <message>
-        <source>Mute</source>
-        <translation type="unfinished">Silencia</translation>
+        <source>Play/Pause</source>
+        <translation>Reprodueix/Pausa</translation>
     </message>
     <message>
-        <source>Settings</source>
-        <translation>Configuració</translation>
+        <source>Volume up</source>
+        <translation type="unfinished">Puja el volum</translation>
     </message>
     <message>
-        <source>Quit</source>
-        <translation>Surt</translation>
+        <source>Volume down</source>
+        <translation type="unfinished">Baixa el volum</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Nova llista de reproducció</translation>
+        <source>Search Playlist</source>
+        <translation>Cerca a la llista de reproducció</translation>
     </message>
     <message>
-        <source>Copy the selected tracks</source>
-        <translation type="unfinished">Copiar les pistes seleccionades</translation>
+        <source>Search Library</source>
+        <translation>Cerca a la biblioteca</translation>
+    </message>
+    <message>
+        <source>Directory Browser</source>
+        <translation type="unfinished">Navegador de directoris</translation>
+    </message>
+    <message>
+        <source>Show Menu Bar</source>
+        <translation>Mostra la barra de menú</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Afegeix a la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Cua per reproduir a continuació</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished">Propietats</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -516,12 +803,48 @@
         <translation type="unfinished">Mou avall</translation>
     </message>
     <message>
+        <source>Open containing folder</source>
+        <translation type="unfinished">Obre la carpeta que conté</translation>
+    </message>
+    <message>
+        <source>Reload tags from files</source>
+        <translation type="unfinished">Torna a carregar les etiquetes dels fitxers</translation>
+    </message>
+    <message>
+        <source>Stop after this</source>
+        <translation type="unfinished">Atura després d'això</translation>
+    </message>
+    <message>
+        <source>Add folders…</source>
+        <translation>Afegeix carpetes…</translation>
+    </message>
+    <message>
+        <source>Crop</source>
+        <translation type="unfinished">Retalla</translation>
+    </message>
+    <message>
+        <source>Remove from playback queue</source>
+        <translation type="unfinished">Elimina de la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Search for artwork…</source>
+        <translation>Cerca art gràfic…</translation>
+    </message>
+    <message>
+        <source>Toggle scrobbling</source>
+        <translation>Activa/desactiva l'scrobbling</translation>
+    </message>
+    <message>
         <source>Edit lyrics</source>
         <translation type="unfinished">Edita la lletra</translation>
     </message>
     <message>
         <source>Tab</source>
         <translation>Pestanya</translation>
+    </message>
+    <message>
+        <source>Scrobbler</source>
+        <translation>Scrobbler</translation>
     </message>
 </context>
 <context>
@@ -555,95 +878,1229 @@
 <context>
     <name>menu</name>
     <message>
-        <source>remove</source>
-        <translation type="unfinished">elimina</translation>
+        <source>Calculate ReplayGain values per-file</source>
+        <translation>Calcula els valors de ReplayGain per fitxer</translation>
     </message>
     <message>
-        <source>New group…</source>
-        <translation>Grup nou…</translation>
+        <source>Calculate ReplayGain values as a single album</source>
+        <translation>Calcula els valors de ReplayGain com un sol àlbum</translation>
     </message>
     <message>
-        <source>Remove the selected playlists</source>
-        <translation>Elimina les llistes de reproducció seleccionades</translation>
+        <source>Calculate ReplayGain values as albums (by tags)</source>
+        <translation>Calcula els valors de ReplayGain com a àlbums (per etiquetes)</translation>
     </message>
     <message>
-        <source>Edit autoplaylist…</source>
-        <translation>Edita la llista de reproducció automàtica…</translation>
+        <source>Remove ReplayGain information from files</source>
+        <translation>Elimina la informació de ReplayGain dels fitxers</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Art gràfic</translation>
+    </message>
+    <message>
+        <source>Remove all artwork</source>
+        <translation>Elimina tot l'art gràfic</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Etiquetatge</translation>
+    </message>
+    <message>
+        <source>Copy to…</source>
+        <translation>Copia a…</translation>
+    </message>
+    <message>
+        <source>Move to…</source>
+        <translation>Moure a…</translation>
     </message>
     <message>
         <source>Rename…</source>
         <translation>Canvia el nom…</translation>
     </message>
     <message>
+        <source>Utilities</source>
+        <translation type="unfinished">Utilitats</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation type="unfinished">elimina</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Preajustos</translation>
+    </message>
+    <message>
+        <source>Grouping</source>
+        <translation type="unfinished">Agrupant</translation>
+    </message>
+    <message>
+        <source>Add new playlist</source>
+        <translation>Afegeix una nova llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Add new autoplaylist</source>
+        <translation>Afegeix una nova llista de reproducció automàtica</translation>
+    </message>
+    <message>
+        <source>Rename playlist</source>
+        <translation>Canvia el nom de la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Move left</source>
+        <translation>Moure a l'esquerra</translation>
+    </message>
+    <message>
+        <source>Move right</source>
+        <translation>Moure a la dreta</translation>
+    </message>
+    <message>
+        <source>Remove playlist</source>
+        <translation type="unfinished">Elimina la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>More…</source>
+        <translation>Més…</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation type="unfinished">Alineació</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Centre</translation>
+    </message>
+    <message>
+        <source>Reset columns to default</source>
+        <translation type="unfinished">Restableix les columnes a l'estat predeterminat</translation>
+    </message>
+    <message>
+        <source>Columns…</source>
+        <translation type="unfinished">Columna…</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Aleatori</translation>
+    </message>
+    <message>
         <source>Front cover</source>
         <translation type="unfinished">Portada</translation>
     </message>
-</context>
-<context>
-    <name>messages</name>
     <message>
-        <source>Clear</source>
-        <translation>Esborra</translation>
+        <source>Back cover</source>
+        <translation type="unfinished">Contraportada</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automàtic</translation>
+    </message>
+    <message>
+        <source>Horizontal</source>
+        <translation type="unfinished">Horitzontal</translation>
+    </message>
+    <message>
+        <source>Vertical</source>
+        <translation type="unfinished">Vertical</translation>
+    </message>
+    <message>
+        <source>Orientation</source>
+        <translation type="unfinished">Orientació</translation>
     </message>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Searching</source>
+        <translation type="unfinished">Cercant</translation>
+    </message>
+    <message>
+        <source>Splitter</source>
+        <translation type="unfinished">Divisor</translation>
+    </message>
     <message>
         <source>Background</source>
         <translation type="unfinished">Fons</translation>
     </message>
 </context>
 <context>
-    <name>options_looks</name>
+    <name>options_filters</name>
     <message>
-        <source>Front Cover</source>
-        <translation type="unfinished">Portada</translation>
+        <source>Display options</source>
+        <translation type="unfinished">Opcions de visualització</translation>
     </message>
     <message>
-        <source>Back Cover</source>
-        <translation type="unfinished">Contraportada</translation>
+        <source>Source</source>
+        <translation type="unfinished">Font</translation>
+    </message>
+    <message>
+        <source>Artwork (no labels)</source>
+        <translation type="unfinished">Art gràfic (sense etiquetes)</translation>
+    </message>
+    <message>
+        <source>Artwork (bottom labels)</source>
+        <translation type="unfinished">Art gràfic (etiquetes inferiors)</translation>
+    </message>
+    <message>
+        <source>Artwork (right labels)</source>
+        <translation type="unfinished">Art gràfic (etiquetes de la dreta)</translation>
+    </message>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Mostra la capçalera</translation>
+    </message>
+    <message>
+        <source>Show scrollbar</source>
+        <translation type="unfinished">Mostra la barra de desplaçament</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Colors de fila alternats</translation>
+    </message>
+    <message>
+        <source>Override row height</source>
+        <translation type="unfinished">Substitueix l'alçada de la fila</translation>
+    </message>
+    <message>
+        <source>Restore state on startup</source>
+        <translation type="unfinished">Restaura l'estat a l'inici</translation>
+    </message>
+    <message>
+        <source>Stretch</source>
+        <translation>Estirament</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Amplada</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished">Alçada</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Avall de tot</translation>
+    </message>
+    <message>
+        <source>Add to front of playback queue</source>
+        <translation type="unfinished">Afegeix al principi de la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Header</source>
+        <translation type="unfinished">Capçalera</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation type="unfinished">Estil</translation>
+    </message>
+    <message>
+        <source>Show labels</source>
+        <translation type="unfinished">Mostra les etiquetes</translation>
     </message>
 </context>
 <context>
-    <name>organise</name>
+    <name>options_lists</name>
     <message>
-        <source>Move</source>
-        <translation type="unfinished">Mou</translation>
-    </message>
-</context>
-<context>
-    <name>places_part</name>
-    <message>
-        <source>Type</source>
-        <translation type="unfinished">Tipus</translation>
+        <source>Appearance</source>
+        <translation type="unfinished">Aspecte</translation>
     </message>
     <message>
-        <source>Add to playback queue</source>
-        <translation type="unfinished">Afegeix a la cua de reproducció</translation>
+        <source>Scrolling</source>
+        <translation type="unfinished">Desplaçament</translation>
     </message>
     <message>
-        <source>Queue to play next</source>
-        <translation type="unfinished">Cua per reproduir a continuació</translation>
+        <source>Click Behaviour</source>
+        <translation type="unfinished">Comportament dels clics</translation>
+    </message>
+    <message>
+        <source>Expand tabs to fill empty space</source>
+        <translation type="unfinished">Expandeix les pestanyes per omplir l'espai buit</translation>
+    </message>
+    <message>
+        <source>Show add button</source>
+        <translation type="unfinished">Mostra el botó Afegeix</translation>
+    </message>
+    <message>
+        <source>Show clear button</source>
+        <translation type="unfinished">Mostra el botó Esborra</translation>
+    </message>
+    <message>
+        <source>Show delete button on tabs</source>
+        <translation type="unfinished">Mostra el botó d'eliminar a les pestanyes</translation>
+    </message>
+    <message>
+        <source>Delete playlists on middle click</source>
+        <translation type="unfinished">Suprimeix les llistes de reproducció amb un clic amb el botó central</translation>
+    </message>
+    <message>
+        <source>Show splitter handles</source>
+        <translation>Mostra els controls de divisió</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Mostra els controls</translation>
+    </message>
+    <message>
+        <source>Expand/collapse animation</source>
+        <translation type="unfinished">Animació d'expansió/contracció</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation type="unfinished">Icona</translation>
+    </message>
+    <message>
+        <source>Browser Mode</source>
+        <translation type="unfinished">Mode de navegador</translation>
     </message>
     <message>
         <source>Tree</source>
         <translation type="unfinished">Arbre</translation>
     </message>
     <message>
-        <source>Go up</source>
-        <translation>Vés amunt</translation>
+        <source>List</source>
+        <translation type="unfinished">Llista</translation>
     </message>
     <message>
-        <source>Go back</source>
-        <translation>Vés enrere</translation>
+        <source>Show hidden</source>
+        <translation>Mostra fitxers ocults</translation>
     </message>
     <message>
-        <source>Go forwards</source>
-        <translation>Vés endavant</translation>
+        <source>Display Options</source>
+        <translation type="unfinished">Opcions de visualització</translation>
     </message>
+    <message>
+        <source>Show icons</source>
+        <translation type="unfinished">Mostra icones</translation>
+    </message>
+    <message>
+        <source>Show indent</source>
+        <translation type="unfinished">Mostra la sagnia</translation>
+    </message>
+    <message>
+        <source>Show location</source>
+        <translation type="unfinished">Mostra la ubicació</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Double-click</source>
+        <translation type="unfinished">Doble clic</translation>
+    </message>
+    <message>
+        <source>Middle-click</source>
+        <translation type="unfinished">Clic amb el botó central</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold</source>
+        <translation type="unfinished">Llindar mínim de coincidència</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size</source>
+        <translation>Mida de la miniatura del Cercador</translation>
+    </message>
+    <message>
+        <source>Size of thumbnails in Artwork Finder when searching for artwork</source>
+        <translation>Mida de les miniatures al Cercador d'art gràfic quan es busca art gràfic</translation>
+    </message>
+</context>
+<context>
+    <name>options_play</name>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <source>Start maximised</source>
+        <translation>Inicia maximitzat</translation>
+    </message>
+    <message>
+        <source>Start hidden to tray</source>
+        <translation>Inicia ocult a la safata</translation>
+    </message>
+    <message>
+        <source>Remember from last run</source>
+        <translation>Recorda l'últim inici de l'aplicació</translation>
+    </message>
+    <message>
+        <source>Auto-detect theme</source>
+        <translation type="unfinished">Autodetecta tema</translation>
+    </message>
+    <message>
+        <source>Use system icons</source>
+        <translation type="unfinished">Utilitza icones del sistema</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Clar</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Fosc</translation>
+    </message>
+    <message>
+        <source>Override root margin</source>
+        <translation>Substitueix el marge arrel</translation>
+    </message>
+    <message>
+        <source>Override splitter handle size</source>
+        <translation>Sobreescriu la mida dels divisors</translation>
+    </message>
+    <message>
+        <source>Tool buttons</source>
+        <translation>Botons d'eines</translation>
+    </message>
+    <message>
+        <source>Raise</source>
+        <translation>Augmenta</translation>
+    </message>
+    <message>
+        <source>Show icon</source>
+        <translation>Mostra la icona</translation>
+    </message>
+    <message>
+        <source>Save all</source>
+        <translation>Desa-ho tot</translation>
+    </message>
+    <message>
+        <source>Synced only</source>
+        <translation type="unfinished">Només sincronitzat</translation>
+    </message>
+    <message>
+        <source>Unsynced only</source>
+        <translation>Només no sincronitzats</translation>
+    </message>
+    <message>
+        <source>Slider</source>
+        <translation>Control lliscant</translation>
+    </message>
+    <message>
+        <source>Disabled</source>
+        <translation type="unfinished">Desactivat</translation>
+    </message>
+</context>
+<context>
+    <name>pages</name>
+    <message>
+        <source>Reset All</source>
+        <translation>Restableix-ho tot</translation>
+    </message>
+    <message>
+        <source>Reset Page</source>
+        <translation>Restableix la pàgina</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">D'acord</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Més</translation>
+    </message>
+</context>
+<context>
+    <name>pages_table</name>
+    <message>
+        <source>Startup</source>
+        <translation>A l'iniciar</translation>
+    </message>
+    <message>
+        <source>Delay opening fooyin until all tracks have been loaded</source>
+        <translation>Retarda l'obertura de fooyin fins que s'hagin carregat totes les pistes</translation>
+    </message>
+    <message>
+        <source>Show system tray icon</source>
+        <translation>Mostra la icona de la safata del sistema</translation>
+    </message>
+    <message>
+        <source>Minimise to tray on close</source>
+        <translation>Minimitza a la safata en tancar</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>Idioma:</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Interfície</translation>
+    </message>
+    <message>
+        <source>Duration:</source>
+        <translation type="unfinished">Durada:</translation>
+    </message>
+    <message>
+        <source>Setup</source>
+        <translation>Configuració</translation>
+    </message>
+    <message>
+        <source>Quick Setup</source>
+        <translation>Configuració ràpida</translation>
+    </message>
+    <message>
+        <source>Import Layout</source>
+        <translation>Importa el disseny</translation>
+    </message>
+    <message>
+        <source>Export Layout</source>
+        <translation>Exportar disseny</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Navega…</translation>
+    </message>
+    <message>
+        <source>Show menu bar</source>
+        <translation>Mostra la barra de menú</translation>
+    </message>
+    <message>
+        <source>Override root margin:</source>
+        <translation>Substitueix el marge arrel:</translation>
+    </message>
+    <message>
+        <source>Override splitter handle size:</source>
+        <translation>Sobreescriu la mida dels divisors:</translation>
+    </message>
+    <message>
+        <source>Tool Buttons</source>
+        <translation>Botons d'eines</translation>
+    </message>
+    <message>
+        <source>Window title:</source>
+        <translation type="unfinished">Títol de la finestra:</translation>
+    </message>
+    <message>
+        <source>Fade length:</source>
+        <translation type="unfinished">Durada de l'esvaïment:</translation>
+    </message>
+    <message>
+        <source>Source:</source>
+        <translation type="unfinished">Font:</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation type="unfinished">Alineació:</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Memòria cau</translation>
+    </message>
+    <message>
+        <source>Pixmap cache size:</source>
+        <translation>Mida de la memòria cau del mapa de píxels:</translation>
+    </message>
+    <message>
+        <source>Clear Cache</source>
+        <translation>Esborra la memòria cau</translation>
+    </message>
+    <message>
+        <source>Automatically search for missing artwork on starting playback</source>
+        <translation>Cerca automàticament les il·lustracions que falten en iniciar la reproducció</translation>
+    </message>
+    <message>
+        <source>Search parameters</source>
+        <translation type="unfinished">Paràmetres de cerca</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation type="unfinished">Títol:</translation>
+    </message>
+    <message>
+        <source>Artist:</source>
+        <translation type="unfinished">Artista:</translation>
+    </message>
+    <message>
+        <source>Album:</source>
+        <translation type="unfinished">Àlbum:</translation>
+    </message>
+    <message>
+        <source>Minimum match threshold:</source>
+        <translation type="unfinished">Llindar mínim de coincidència:</translation>
+    </message>
+    <message>
+        <source>Finder thumbnail size:</source>
+        <translation>Mida de la miniatura del Cercador:</translation>
+    </message>
+    <message>
+        <source>Sources</source>
+        <translation type="unfinished">Fonts</translation>
+    </message>
+    <message>
+        <source>Local paths:</source>
+        <translation>Rutes locals:</translation>
+    </message>
+    <message>
+        <source>Download sources:</source>
+        <translation>Descarregar fonts:</translation>
+    </message>
+    <message>
+        <source>Artwork will be searched for in the above order.</source>
+        <translation>L'art gràfic es buscarà en l'ordre anterior.</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Descàrrega</translation>
+    </message>
+    <message>
+        <source>Save Method</source>
+        <translation type="unfinished">Desa el mètode</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Incrusta al fitxer</translation>
+    </message>
+    <message>
+        <source>Save to directory</source>
+        <translation type="unfinished">Desa al directori</translation>
+    </message>
+    <message>
+        <source>Save Location</source>
+        <translation type="unfinished">Desa la ubicació</translation>
+    </message>
+    <message>
+        <source>Directory:</source>
+        <translation type="unfinished">Directori:</translation>
+    </message>
+    <message>
+        <source>Filename:</source>
+        <translation type="unfinished">Nom del fitxer:</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation type="unfinished">Filtre de la biblioteca</translation>
+    </message>
+    <message>
+        <source>Margins</source>
+        <translation type="unfinished">Marges</translation>
+    </message>
+    <message>
+        <source>Left:</source>
+        <translation>Esquerra:</translation>
+    </message>
+    <message>
+        <source>Right:</source>
+        <translation>Dreta:</translation>
+    </message>
+    <message>
+        <source>Bottom:</source>
+        <translation type="unfinished">Avall de tot:</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation type="unfinished">Nou</translation>
+    </message>
+    <message>
+        <source>Selection Info</source>
+        <translation>Informació de selecció</translation>
+    </message>
+    <message>
+        <source>Status Bar</source>
+        <translation>Barra d'estat</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Visualització</translation>
+    </message>
+    <message>
+        <source>Show action tips</source>
+        <translation>Mostra consells d'acció</translation>
+    </message>
+    <message>
+        <source>Double-click:</source>
+        <translation type="unfinished">Doble clic:</translation>
+    </message>
+    <message>
+        <source>Middle-click:</source>
+        <translation type="unfinished">Clic amb el botó central:</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished">Scripts</translation>
+    </message>
+    <message>
+        <source>Playing track:</source>
+        <translation type="unfinished">Reproduint la pista:</translation>
+    </message>
+    <message>
+        <source>Track selection:</source>
+        <translation>Selecció de pistes:</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Per defecte del sistema</translation>
+    </message>
+    <message>
+        <source>Foreground</source>
+        <translation>Primer pla</translation>
+    </message>
+    <message>
+        <source>Foreground (Bright)</source>
+        <translation>Primer pla (Clar)</translation>
+    </message>
+    <message>
+        <source>Placeholder text</source>
+        <translation>Text de marcador de posició</translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation>Base</translation>
+    </message>
+    <message>
+        <source>Base (Alternate)</source>
+        <translation>Base (Alterna)</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Destacat</translation>
+    </message>
+    <message>
+        <source>Highlighted text</source>
+        <translation>Text destacat</translation>
+    </message>
+    <message>
+        <source>Button (Background)</source>
+        <translation>Botó (Fons)</translation>
+    </message>
+    <message>
+        <source>Button (Foreground)</source>
+        <translation>Botó (Primer pla)</translation>
+    </message>
+    <message>
+        <source>File Types</source>
+        <translation>Tipus de fitxer</translation>
+    </message>
+    <message>
+        <source>Restrict to:</source>
+        <translation>Restringeix a:</translation>
+    </message>
+    <message>
+        <source>Exclude:</source>
+        <translation>Exclou:</translation>
+    </message>
+    <message>
+        <source>Auto refresh on startup</source>
+        <translation>Actualització automàtica a l'inici</translation>
+    </message>
+    <message>
+        <source>Scan libraries for changes on startup</source>
+        <translation>Escaneja les biblioteques per detectar canvis a l'inici</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on playback</source>
+        <translation>Marca les pistes no disponibles a la reproducció</translation>
+    </message>
+    <message>
+        <source>Mark unavailable tracks on startup</source>
+        <translation>Marca les pistes no disponibles a l'inici</translation>
+    </message>
+    <message>
+        <source>Metadata</source>
+        <translation type="unfinished">Metadades</translation>
+    </message>
+    <message>
+        <source>Use ‘Various Artists’ for compilations</source>
+        <translation type="unfinished">Utilitzeu "Diversos artistes" per a les recopilacions</translation>
+    </message>
+    <message>
+        <source>RATING</source>
+        <translation type="unfinished">Puntuació</translation>
+    </message>
+    <message>
+        <source>PLAYCOUNT</source>
+        <translation type="unfinished">Reproduccions</translation>
+    </message>
+    <message>
+        <source>Clear search string when successful</source>
+        <translation>Esborra la cadena de cerca quan tingui èxit</translation>
+    </message>
+    <message>
+        <source>Close quick search when successful</source>
+        <translation>Tanca la cerca ràpida quan tingui èxit</translation>
+    </message>
+    <message>
+        <source>Autosearch delay:</source>
+        <translation>Retard de la cerca automàtica:</translation>
+    </message>
+    <message>
+        <source>Error background:</source>
+        <translation>Error de fons:</translation>
+    </message>
+    <message>
+        <source>Error foreground:</source>
+        <translation>Error en primer pla:</translation>
+    </message>
+    <message>
+        <source>Playlist name:</source>
+        <translation type="unfinished">Nom de la llista de reproducció:</translation>
+    </message>
+    <message>
+        <source>Append search string to the playlist name</source>
+        <translation>Afegeix la cadena de cerca al nom de la llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Switch focus to playlist on successful search</source>
+        <translation>Canvia el focus a la llista de reproducció si la cerca és correcta</translation>
+    </message>
+    <message>
+        <source>Sorting</source>
+        <translation>Ordenació</translation>
+    </message>
+    <message>
+        <source>Sort tracks in library by:</source>
+        <translation>Ordena les pistes de la biblioteca per:</translation>
+    </message>
+    <message>
+        <source>Save/restore playback state</source>
+        <translation>Desa/restaura l'estat de reproducció</translation>
+    </message>
+    <message>
+        <source>Save playback state on exit and restore it on next startup</source>
+        <translation>Desa l'estat de reproducció en sortir i restaura'l al proper inici</translation>
+    </message>
+    <message>
+        <source>Rewind track on previous</source>
+        <translation>Rebobinar la pista anterior</translation>
+    </message>
+    <message>
+        <source>Skip unavailable tracks</source>
+        <translation>Omet les pistes no disponibles</translation>
+    </message>
+    <message>
+        <source>If the current track in a playlist is unavailable, silently continue to the next track</source>
+        <translation>Si la pista actual d'una llista de reproducció no està disponible, continua silenciosament a la pista següent</translation>
+    </message>
+    <message>
+        <source>Album grouping pattern:</source>
+        <translation>Patró d'agrupació d'àlbums:</translation>
+    </message>
+    <message>
+        <source>Album sorting pattern:</source>
+        <translation>Patró de classificació d'àlbums:</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Descodificació</translation>
+    </message>
+    <message>
+        <source>Decoders:</source>
+        <translation>Descodificadors:</translation>
+    </message>
+    <message>
+        <source>Tag readers:</source>
+        <translation>Lectors d'etiquetes:</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Carrega</translation>
+    </message>
+    <message>
+        <source>Fading</source>
+        <translation type="unfinished">Esvaïment</translation>
+    </message>
+    <message>
+        <source>Fade In</source>
+        <translation type="unfinished">Inici de l'esvaïment</translation>
+    </message>
+    <message>
+        <source>Fade Out</source>
+        <translation type="unfinished">Final de l'esvaïment</translation>
+    </message>
+    <message>
+        <source>Seek</source>
+        <translation type="unfinished">Cerca</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activat</translation>
+    </message>
+    <message>
+        <source>Path:</source>
+        <translation type="unfinished">Ruta:</translation>
+    </message>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Dispositiu</translation>
+    </message>
+    <message>
+        <source>Output:</source>
+        <translation type="unfinished">Sortida:</translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation type="unfinished">Dispositiu:</translation>
+    </message>
+    <message>
+        <source>Gapless playback</source>
+        <translation>Reproducció sense interrupcions</translation>
+    </message>
+    <message>
+        <source>Try to play consecutive tracks with no silence or disruption at the point of file change</source>
+        <translation>Intenta reproduir pistes consecutives sense silencis ni interrupcions en el punt de canvi de fitxer</translation>
+    </message>
+    <message>
+        <source>Bit depth:</source>
+        <translation>Profunditat de bits:</translation>
+    </message>
+    <message>
+        <source>Length:</source>
+        <translation type="unfinished">Duració:</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation type="unfinished">Mode</translation>
+    </message>
+    <message>
+        <source>Apply gain</source>
+        <translation>Aplica la ganància</translation>
+    </message>
+    <message>
+        <source>Apply gain and prevent clipping according to peak</source>
+        <translation>Aplica el guany i evita el retall segons el pic</translation>
+    </message>
+    <message>
+        <source>Only prevent clipping according to peak</source>
+        <translation>Només s'evita el retall segons el pic</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipus</translation>
+    </message>
+    <message>
+        <source>Use track-based gain</source>
+        <translation>Utilitza el guany basat en la pista</translation>
+    </message>
+    <message>
+        <source>Base normalisation on track loudness</source>
+        <translation>Normalització basada en el volum de la pista</translation>
+    </message>
+    <message>
+        <source>Use album-based gain</source>
+        <translation>Utilitza el guany basat en l'àlbum</translation>
+    </message>
+    <message>
+        <source>Base normalisation on album loudness</source>
+        <translation>Normalització basada en el volum de l'àlbum</translation>
+    </message>
+    <message>
+        <source>Use gain based on playback order</source>
+        <translation>Utilitza el guany segons l'ordre de reproducció</translation>
+    </message>
+    <message>
+        <source>Base normalisation on track loudness if shuffling tracks, else album loudness</source>
+        <translation>Normalització basada en el volum de les pistes que es reprodueixen aleatòriament, o bé en el volum de l'àlbum</translation>
+    </message>
+    <message>
+        <source>Pre-amplification</source>
+        <translation>Preamplificació</translation>
+    </message>
+    <message>
+        <source>With RG info:</source>
+        <translation>Amb informació RG:</translation>
+    </message>
+    <message>
+        <source>Without RG info:</source>
+        <translation>Sense informació RG:</translation>
+    </message>
+    <message>
+        <source>Amount of gain to apply for tracks without ReplayGain info</source>
+        <translation>Quantitat de guany a aplicar per a pistes sense informació de ReplayGain</translation>
+    </message>
+    <message>
+        <source>Calculation</source>
+        <translation>Càlcul</translation>
+    </message>
+    <message>
+        <source>Scanner</source>
+        <translation>Escàner</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation type="unfinished">Opcions</translation>
+    </message>
+    <message>
+        <source>Use true peak for calculating peaks</source>
+        <translation>Utilitza el pic real per calcular els pics de volum</translation>
+    </message>
+    <message>
+        <source>Use sample peak for calculating peaks</source>
+        <translation>Utilitzeu el pic de mostra per calcular els pics de volum</translation>
+    </message>
+    <message>
+        <source>Behaviour</source>
+        <translation type="unfinished">Comportament</translation>
+    </message>
+    <message>
+        <source>Background:</source>
+        <translation type="unfinished">Fons:</translation>
+    </message>
+    <message>
+        <source>Saving</source>
+        <translation>Desant</translation>
+    </message>
+    <message>
+        <source>Auto-export</source>
+        <translation type="unfinished">Exportació automàtica</translation>
+    </message>
+    <message>
+        <source>Export and synchronise playlists in the specified format and location</source>
+        <translation type="unfinished">Exporta i sincronitza llistes de reproducció en el format i la ubicació especificats</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation type="unfinished">Format:</translation>
+    </message>
+    <message>
+        <source>Location:</source>
+        <translation type="unfinished">Ubicació:</translation>
+    </message>
+    <message>
+        <source>Path type:</source>
+        <translation type="unfinished">Tipus de ruta:</translation>
+    </message>
+    <message>
+        <source>Write metadata</source>
+        <translation type="unfinished">Escriu metadades</translation>
+    </message>
+    <message>
+        <source>Show cover</source>
+        <translation>Mostra la portada</translation>
+    </message>
+    <message>
+        <source>Left/Right:</source>
+        <translation type="unfinished">Esquerra/Dreta:</translation>
+    </message>
+    <message>
+        <source>Override height:</source>
+        <translation>Substitueix alçada:</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Actualitza</translation>
+    </message>
+    <message>
+        <source>Clone</source>
+        <translation>Clona</translation>
+    </message>
+    <message>
+        <source>Shortcuts</source>
+        <translation>Dreceres</translation>
+    </message>
+    <message>
+        <source>Tag Editor</source>
+        <translation>Editor d'etiquetes</translation>
+    </message>
+    <message>
+        <source>Fields</source>
+        <translation type="unfinished">Camps</translation>
+    </message>
+    <message>
+        <source>Automatically search for lyrics on starting playback</source>
+        <translation>Cerca automàticament la lletra en iniciar la reproducció</translation>
+    </message>
+    <message>
+        <source>Only local lyrics will be used if unchecked</source>
+        <translation>Només s'utilitzaran les lletres locals si no es marca aquesta opció</translation>
+    </message>
+    <message>
+        <source>Skip remaining sources when lyrics are found</source>
+        <translation>Omet les fonts restants quan es trobin les lletres</translation>
+    </message>
+    <message>
+        <source>Skip external sources if local lyrics are found</source>
+        <translation>Omet les fonts externes si es troben lletres locals</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>Desa l'esquema</translation>
+    </message>
+    <message>
+        <source>Manual save</source>
+        <translation>Desament manual</translation>
+    </message>
+    <message>
+        <source>Autosave</source>
+        <translation>Desa automàticament</translation>
+    </message>
+    <message>
+        <source>Autosave after 60 seconds or 1/3 of track duration</source>
+        <translation>Desa automàticament després de 60 segons o 1/3 de la durada de la pista</translation>
+    </message>
+    <message>
+        <source>Save to metadata tag</source>
+        <translation>Desa a l'etiqueta de metadades</translation>
+    </message>
+    <message>
+        <source>Autosave Preference</source>
+        <translation>Preferència de desament automàtic</translation>
+    </message>
+    <message>
+        <source>Save Format</source>
+        <translation>Format al desar</translation>
+    </message>
+    <message>
+        <source>Collapse duplicate lines</source>
+        <translation>Reduir les línies duplicades</translation>
+    </message>
+    <message>
+        <source>Save metadata</source>
+        <translation>Desa les metadades</translation>
+    </message>
+    <message>
+        <source>Lyrics sources:</source>
+        <translation>Fonts de lletres:</translation>
+    </message>
+    <message>
+        <source>Lyrics will be searched for in the above order.</source>
+        <translation>Es cercaran les lletres en l'ordre anterior.</translation>
+    </message>
+    <message>
+        <source>Metadata tags:</source>
+        <translation>Etiquetes de metadades:</translation>
+    </message>
+    <message>
+        <source>Local files:</source>
+        <translation>Fitxers locals:</translation>
+    </message>
+    <message>
+        <source>Networking</source>
+        <translation>Xarxes</translation>
+    </message>
+    <message>
+        <source>Proxy</source>
+        <translation>Proxy</translation>
+    </message>
+    <message>
+        <source>No proxy</source>
+        <translation>Sense intermediari</translation>
+    </message>
+    <message>
+        <source>Use system proxy</source>
+        <translation>Utilitza el proxy del sistema</translation>
+    </message>
+    <message>
+        <source>Manual proxy</source>
+        <translation>Proxy manual</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation type="unfinished">Tipus:</translation>
+    </message>
+    <message>
+        <source>Host:</source>
+        <translation>Amfitrió:</translation>
+    </message>
+    <message>
+        <source>Port:</source>
+        <translation>Port:</translation>
+    </message>
+    <message>
+        <source>Authentication</source>
+        <translation>Autenticació</translation>
+    </message>
+    <message>
+        <source>Username:</source>
+        <translation>Nom d'usuari:</translation>
+    </message>
+    <message>
+        <source>Password:</source>
+        <translation>Contrasenya:</translation>
+    </message>
+    <message>
+        <source>Plugins</source>
+        <translation>Complements</translation>
+    </message>
+    <message>
+        <source>Install…</source>
+        <translation>Instal·la…</translation>
+    </message>
+    <message>
+        <source>Cubic</source>
+        <translation type="unfinished">Cúbic</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation type="unfinished">Nom:</translation>
+    </message>
+    <message>
+        <source>Enable scrobbling</source>
+        <translation>Activa l'scrobbling</translation>
+    </message>
+    <message>
+        <source>Scrobble delay:</source>
+        <translation>Retard de Scrobble:</translation>
+    </message>
+    <message>
+        <source>Time to wait before submitting scrobbles</source>
+        <translation>Temps d'espera abans d'enviar scrobbles</translation>
+    </message>
+    <message>
+        <source>Filter scrobbles</source>
+        <translation>Filtrar Scrobbles</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation type="unfinished">Consulta:</translation>
+    </message>
+    <message>
+        <source>Services</source>
+        <translation type="unfinished">Serveis</translation>
+    </message>
+    <message>
+        <source>Not signed in</source>
+        <translation type="unfinished">No has iniciat la sessió</translation>
+    </message>
+    <message>
+        <source>Sign In</source>
+        <translation type="unfinished">Inicia la sessió</translation>
+    </message>
+    <message>
+        <source>Sort incoming tracks by:</source>
+        <translation>Ordena les pistes entrants per:</translation>
+    </message>
+</context>
+<context>
+    <name>part_frames</name>
+    <message>
+        <source>Value</source>
+        <translation>Valor</translation>
+    </message>
+    <message>
+        <source>No Selection</source>
+        <translation>Sense selecció</translation>
+    </message>
+</context>
+<context>
+    <name>picker</name>
+    <message>
+        <source>Select Colour</source>
+        <translation>Selecciona el Color</translation>
+    </message>
+    <message>
+        <source>Custom colours</source>
+        <translation type="unfinished">Colors personalitzats</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation type="unfinished">Estableix com a directori arrel</translation>
+    </message>
+</context>
+<context>
+    <name>properties</name>
+    <message>
+        <source>Tools</source>
+        <translation type="unfinished">Eines</translation>
+    </message>
+    <message>
+        <source>Auto track number</source>
+        <translation type="unfinished">Número de pista automàtic</translation>
+    </message>
+    <message>
+        <source>Paste fields</source>
+        <translation>Enganxa els camps</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Sense art gràfic present</translation>
     </message>
 </context>
 <context>
@@ -654,17 +2111,14 @@
     </message>
 </context>
 <context>
-    <name>radio</name>
-    <message>
-        <source>More</source>
-        <translation>Més</translation>
-    </message>
-</context>
-<context>
     <name>records</name>
     <message>
         <source>Played</source>
         <translation type="unfinished">Reproduït</translation>
+    </message>
+    <message>
+        <source>Bit depth</source>
+        <translation>Profunditat de bits</translation>
     </message>
 </context>
 <context>
@@ -672,6 +2126,49 @@
     <message>
         <source>Connect</source>
         <translation>Connecta</translation>
+    </message>
+</context>
+<context>
+    <name>search_bar</name>
+    <message>
+        <source>Autosearch</source>
+        <translation>Cerca automàtica</translation>
+    </message>
+    <message>
+        <source>Search in</source>
+        <translation>Cerca a</translation>
+    </message>
+    <message>
+        <source>All Playlists</source>
+        <translation>Totes les llistes de reproducció</translation>
+    </message>
+    <message>
+        <source>Autosearch delay</source>
+        <translation>Retard de la cerca automàtica</translation>
+    </message>
+    <message>
+        <source>Auto-select on search</source>
+        <translation>Selecció automàtica a la cerca</translation>
+    </message>
+    <message>
+        <source>Change placeholder text</source>
+        <translation>Canvia el text del marcador de posició</translation>
+    </message>
+    <message>
+        <source>Artist/Album</source>
+        <translation>Artista/Àlbum</translation>
+    </message>
+    <message>
+        <source>Start typing to search</source>
+        <translation>Comença a escriure per cercar</translation>
+    </message>
+    <message>
+        <source>No results</source>
+        <translation type="unfinished">Sense resultats</translation>
+    </message>
+    <message>
+        <source>Search playlist</source>
+        <translation>Cerca a la llista de reproducció</translation>
     </message>
 </context>
 <context>
@@ -689,19 +2186,7 @@
     </message>
 </context>
 <context>
-    <name>theme_files</name>
-    <message>
-        <source>Base</source>
-        <translation>Base</translation>
-    </message>
-    <message>
-        <source>Highlight</source>
-        <translation>Destacat</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Enllaç</translation>
-    </message>
+    <name>skin</name>
     <message>
         <source>Midlight</source>
         <translation>Mitja llum</translation>
@@ -710,9 +2195,89 @@
         <source>Mid</source>
         <translation>Mig</translation>
     </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Ombra</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Enllaç</translation>
+    </message>
+</context>
+<context>
+    <name>skin_page</name>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Restaura els valors predeterminats</translation>
+    </message>
+    <message>
+        <source>Tooltip</source>
+        <translation type="unfinished">Descripció emergent</translation>
+    </message>
+</context>
+<context>
+    <name>skin_table</name>
+    <message>
+        <source>alignment</source>
+        <translation type="unfinished">alineació</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished">Vora</translation>
+    </message>
+    <message>
+        <source>width</source>
+        <translation type="unfinished">amplada</translation>
+    </message>
+    <message>
+        <source>height</source>
+        <translation type="unfinished">alçada</translation>
+    </message>
+    <message>
+        <source>duration</source>
+        <translation type="unfinished">durada</translation>
+    </message>
+    <message>
+        <source>position</source>
+        <translation>Posició</translation>
+    </message>
+    <message>
+        <source>enabled</source>
+        <translation type="unfinished">activat</translation>
+    </message>
+    <message>
+        <source>length</source>
+        <translation type="unfinished">duració</translation>
+    </message>
+    <message>
+        <source>layout</source>
+        <translation type="unfinished">disseny</translation>
+    </message>
+    <message>
+        <source>Tabs</source>
+        <translation>Pestanyes</translation>
+    </message>
+</context>
+<context>
+    <name>spots</name>
+    <message>
+        <source>Track number</source>
+        <translation type="unfinished">Número de pista</translation>
+    </message>
+</context>
+<context>
+    <name>switcher</name>
+    <message>
+        <source>Playlist name</source>
+        <translation type="unfinished">Nom de la llista de reproducció</translation>
+    </message>
 </context>
 <context>
     <name>window</name>
+    <message>
+        <source>Layout Editing Mode</source>
+        <translation>Mode d'edició de disseny</translation>
+    </message>
     <message>
         <source>Browse</source>
         <translation>Navega</translation>

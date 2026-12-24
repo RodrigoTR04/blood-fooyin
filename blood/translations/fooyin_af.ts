@@ -42,12 +42,8 @@
         <translation>Help</translation>
     </message>
     <message>
-        <source>Playback…</source>
-        <translation>Terugspeel…</translation>
-    </message>
-    <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Kunswerk</translation>
+        <source>Settings</source>
+        <translation>Instellings</translation>
     </message>
 </context>
 <context>
@@ -76,6 +72,28 @@
     </message>
 </context>
 <context>
+    <name>desktop_look</name>
+    <message>
+        <source>General</source>
+        <translation type="unfinished">Generaal</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
+    <message>
+        <source>Split</source>
+        <translation>Verdeel</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Invoeg</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Skuif</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -83,31 +101,78 @@
     </message>
 </context>
 <context>
-    <name>keys</name>
-    <message>
-        <source>Settings</source>
-        <translation>Instellings</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Kunswerk</translation>
+    </message>
     <message>
         <source>remove</source>
         <translation type="unfinished">verwyder</translation>
     </message>
 </context>
 <context>
-    <name>organise</name>
+    <name>options_filters</name>
     <message>
-        <source>Move</source>
-        <translation>Skuif</translation>
+        <source>Top</source>
+        <translation type="unfinished">Top</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Onder</translation>
     </message>
 </context>
 <context>
-    <name>places_part</name>
+    <name>options_lists</name>
     <message>
         <source>Tree</source>
         <translation type="unfinished">Boom</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation type="unfinished">Lys</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Double-click</source>
+        <translation type="unfinished">Dubbel kliek</translation>
+    </message>
+    <message>
+        <source>Middle-click</source>
+        <translation type="unfinished">Middelste klik</translation>
+    </message>
+</context>
+<context>
+    <name>pages_table</name>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Koppelvlak</translation>
+    </message>
+    <message>
+        <source>Left:</source>
+        <translation type="unfinished">Links:</translation>
+    </message>
+    <message>
+        <source>Top:</source>
+        <translation type="unfinished">Top:</translation>
+    </message>
+    <message>
+        <source>Right:</source>
+        <translation type="unfinished">Reg:</translation>
+    </message>
+    <message>
+        <source>Bottom:</source>
+        <translation type="unfinished">Onder:</translation>
+    </message>
+    <message>
+        <source>Double-click:</source>
+        <translation type="unfinished">Dubbel kliek:</translation>
+    </message>
+    <message>
+        <source>Middle-click:</source>
+        <translation type="unfinished">Middelste klik:</translation>
     </message>
 </context>
 </TS>

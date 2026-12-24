@@ -31,6 +31,9 @@ def texts():
             continue
         name = os.path.basename(path)
         for n, line in enumerate(open(path, encoding="utf-8"), 1):
+            for text in of_table(name, line):
+                if not re.search(r"^\W*$|^%", text):
+                    out.setdefault(plain(text.replace("$$", "$")), (name, n))
             for m in re.finditer(r"\.(?:say|fill)\(" + TEXT, line):
                 out.setdefault(plain(m[1]), (name, n))
             # Lines of menus.
@@ -42,6 +45,24 @@ def texts():
                         out.setdefault(plain(m[1]), (name, n))
     out.pop("", None)
     return out
+
+
+def of_table(name, line):
+    """The texts in a line of the tables about settings: names, what's said about them, and what can be chosen."""
+    if name in ("pages_table.blood", "skin_table.blood"):
+        cells = line.strip().strip('",').split("\\t")
+        if name == "skin_table.blood":
+            return cells[-2:] if cells[0] == "!" else cells[2:3]
+        if cells[0] == "#":
+            return cells[1].split("/")[-1:] + cells[2:3]
+        choices = [x.split("=", 1)[1] for x in cells[16].split(";") if "=" in x] if len(cells) > 16 and cells[0] == "combo" else []
+        return cells[13:15] + choices if len(cells) > 14 else []
+    row = re.match(r'\s+\(' + ", ".join([TEXT] * 6) + r"\)", line)
+    if not row or not re.match(r"flag|number|real|word|pick|text|script|colour|brush|font|title", row[3]):
+        return []
+    kind, _, choices = row[3].partition(" ")
+    some = [x.split(":", 1)[-1] for x in choices.split("|")] if kind in ("word", "pick") else []
+    return [row[5], row[6]] + some
 
 
 def plain(s):

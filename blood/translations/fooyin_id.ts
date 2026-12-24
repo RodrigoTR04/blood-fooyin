@@ -2,13 +2,6 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="id" sourcelanguage="en">
 <context>
-    <name>art_part</name>
-    <message>
-        <source>Loading artwork…</source>
-        <translation>Memuat Sampul…</translation>
-    </message>
-</context>
-<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -72,6 +65,10 @@
         <translation>Lihat</translation>
     </message>
     <message>
+        <source>Layout</source>
+        <translation>Tata letak</translation>
+    </message>
+    <message>
         <source>Playback</source>
         <translation>Pemutaran</translation>
     </message>
@@ -84,24 +81,16 @@
         <translation>Bantuan</translation>
     </message>
     <message>
-        <source>Playback…</source>
-        <translation>Pemutaran…</translation>
+        <source>Paste</source>
+        <translation>Tempel</translation>
     </message>
     <message>
-        <source>ReplayGain…</source>
-        <translation>ReplayGain…</translation>
+        <source>Play</source>
+        <translation>Putar</translation>
     </message>
     <message>
-        <source>Artwork</source>
-        <translation type="unfinished">Karya seni</translation>
-    </message>
-    <message>
-        <source>Queue</source>
-        <translation>Antrian</translation>
-    </message>
-    <message>
-        <source>play</source>
-        <translation>putar</translation>
+        <source>Configure</source>
+        <translation>Konfigurasikan</translation>
     </message>
 </context>
 <context>
@@ -112,24 +101,43 @@
     </message>
 </context>
 <context>
-    <name>cds</name>
-    <message>
-        <source>Play</source>
-        <translation>Putar</translation>
-    </message>
-</context>
-<context>
-    <name>columns</name>
+    <name>charts</name>
     <message>
         <source>Album artist</source>
         <translation>Artis album</translation>
     </message>
     <message>
-        <source>Sample rate</source>
+        <source>Most played</source>
+        <translation>Paling Dimainkan</translation>
+    </message>
+</context>
+<context>
+    <name>choose</name>
+    <message>
+        <source>Queue</source>
+        <translation>Antrian</translation>
+    </message>
+</context>
+<context>
+    <name>columns</name>
+    <message>
+        <source>Album Artist</source>
+        <translation>Artis album</translation>
+    </message>
+    <message>
+        <source>Sample Rate</source>
         <translation>Rate sampel</translation>
     </message>
     <message>
-        <source>Back cover</source>
+        <source>Bit Depth</source>
+        <translation>Bit depth</translation>
+    </message>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Sampul Depan</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
         <translation type="unfinished">Sampul Belakang</translation>
     </message>
     <message>
@@ -149,6 +157,13 @@
     </message>
 </context>
 <context>
+    <name>desktop_look</name>
+    <message>
+        <source>General</source>
+        <translation type="unfinished">Umum</translation>
+    </message>
+</context>
+<context>
     <name>details</name>
     <message>
         <source>Details</source>
@@ -158,49 +173,96 @@
 <context>
     <name>edit_more</name>
     <message>
-        <source>Track gain</source>
+        <source>Track Gain</source>
         <translation>Trek Gain</translation>
     </message>
     <message>
-        <source>Track peak</source>
+        <source>Track Peak</source>
         <translation type="unfinished">Tingkat Trek</translation>
     </message>
     <message>
-        <source>Album gain</source>
+        <source>Album Gain</source>
         <translation>Album Gain</translation>
     </message>
     <message>
-        <source>Album peak</source>
+        <source>Album Peak</source>
         <translation type="unfinished">Tingkat Album</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
+    <message>
+        <source>Configure…</source>
+        <translation>Konfigurasikan…</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Timpa</translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation>Pisah</translation>
+    </message>
+    <message>
+        <source>Remove split</source>
+        <translation>Hapus pemisah</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Sisipkan</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>Pindahkan</translation>
     </message>
 </context>
 <context>
     <name>editor</name>
     <message>
-        <source>Track number</source>
+        <source>Track Title</source>
+        <translation>Judul trek</translation>
+    </message>
+    <message>
+        <source>Album Title</source>
+        <translation>Judul album</translation>
+    </message>
+    <message>
+        <source>Track Number</source>
         <translation>Nomer trek</translation>
     </message>
     <message>
-        <source>Disc number</source>
+        <source>Disc Number</source>
         <translation>Nomer disk</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation>Tempel</translation>
     </message>
 </context>
 <context>
-    <name>filters</name>
+    <name>equaliser</name>
     <message>
-        <source>Album Artist</source>
-        <translation>Artis album</translation>
+        <source>Sample rate</source>
+        <translation>Rate sampel</translation>
     </message>
 </context>
 <context>
     <name>free_draw</name>
     <message>
+        <source>Go back</source>
+        <translation>Kembali</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Selanjutnya</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Ke atas</translation>
+    </message>
+    <message>
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>ReplayGain disabled</source>
+        <translation>ReplayGain mati</translation>
     </message>
 </context>
 <context>
@@ -211,58 +273,10 @@
     </message>
 </context>
 <context>
-    <name>lists</name>
+    <name>keys</name>
     <message>
-        <source>Name of the playlist</source>
-        <translation>Nama daftar putar</translation>
-    </message>
-</context>
-<context>
-    <name>menu</name>
-    <message>
-        <source>remove</source>
-        <translation>hapus</translation>
-    </message>
-    <message>
-        <source>Edit autoplaylist…</source>
-        <translation type="unfinished">Sunting Autoplaylist…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation type="unfinished">Ubah nama…</translation>
-    </message>
-    <message>
-        <source>Front cover</source>
-        <translation type="unfinished">Sampul Depan</translation>
-    </message>
-</context>
-<context>
-    <name>options_looks</name>
-    <message>
-        <source>Front Cover</source>
-        <translation type="unfinished">Sampul Depan</translation>
-    </message>
-    <message>
-        <source>Back Cover</source>
-        <translation type="unfinished">Sampul Belakang</translation>
-    </message>
-</context>
-<context>
-    <name>organise</name>
-    <message>
-        <source>Move</source>
-        <translation>Pindahkan</translation>
-    </message>
-</context>
-<context>
-    <name>places_part</name>
-    <message>
-        <source>Type</source>
-        <translation type="unfinished">Tipe</translation>
-    </message>
-    <message>
-        <source>Replace current playlist</source>
-        <translation>Timpa dengan daftar putar saat ini</translation>
+        <source>Directory Browser</source>
+        <translation>Penjelajah Direktori</translation>
     </message>
     <message>
         <source>Add to playback queue</source>
@@ -277,20 +291,335 @@
         <translation>Timpa antrian pemutaran</translation>
     </message>
     <message>
-        <source>Go up</source>
-        <translation>Ke atas</translation>
+        <source>Remove from playback queue</source>
+        <translation>Hapus dari antrian pemutaran</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Name of the playlist</source>
+        <translation>Nama daftar putar</translation>
+    </message>
+</context>
+<context>
+    <name>menu</name>
+    <message>
+        <source>Add to playlist</source>
+        <translation>Tambahkan ke daftar putar</translation>
     </message>
     <message>
-        <source>Go back</source>
-        <translation>Kembali</translation>
+        <source>Calculate ReplayGain values per-file</source>
+        <translation>Kalkulasikan value ReplayGain per-berkas</translation>
     </message>
     <message>
-        <source>Go forwards</source>
-        <translation>Selanjutnya</translation>
+        <source>Calculate ReplayGain values as a single album</source>
+        <translation>Kalkulasikan value ReplayGain sebagai album singel</translation>
     </message>
+    <message>
+        <source>Calculate ReplayGain values as albums (by tags)</source>
+        <translation>Kalkulasikan value ReplayGain sebagai album (oleh tag)</translation>
+    </message>
+    <message>
+        <source>Remove ReplayGain information from files</source>
+        <translation>Hapus informasi ReplayGain dari berkas</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Karya seni</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation type="unfinished">Ubah nama…</translation>
+    </message>
+    <message>
+        <source>remove</source>
+        <translation>hapus</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation type="unfinished">Penyelarasan</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Kanan</translation>
+    </message>
+    <message>
+        <source>Front cover</source>
+        <translation type="unfinished">Sampul Depan</translation>
+    </message>
+    <message>
+        <source>Back cover</source>
+        <translation type="unfinished">Sampul Belakang</translation>
+    </message>
+</context>
+<context>
+    <name>options_filters</name>
+    <message>
+        <source>View mode</source>
+        <translation>Mode lihat</translation>
+    </message>
+    <message>
+        <source>Show header</source>
+        <translation type="unfinished">Tampilkan tajuk</translation>
+    </message>
+    <message>
+        <source>Alternating row colours</source>
+        <translation type="unfinished">Warna row alternatif</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Timpa dengan daftar putar saat ini</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Warna</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Style</translation>
+    </message>
+    <message>
+        <source>Show label</source>
+        <translation type="unfinished">Tampilkan label</translation>
+    </message>
+</context>
+<context>
+    <name>options_lists</name>
+    <message>
+        <source>Show hidden</source>
+        <translation type="unfinished">Tampilkan tersembunyi</translation>
+    </message>
+</context>
+<context>
+    <name>options_play</name>
+    <message>
+        <source>Disabled</source>
+        <translation type="unfinished">Nonaktif</translation>
+    </message>
+    <message>
+        <source>Prefer track gain</source>
+        <translation>Utamakan trek gain</translation>
+    </message>
+    <message>
+        <source>Prefer album gain</source>
+        <translation>Utamakan album gain</translation>
+    </message>
+    <message>
+        <source>By playback order</source>
+        <translation>Berdasarkan urutan pemutaran</translation>
+    </message>
+    <message>
+        <source>Configure ReplayGain…</source>
+        <translation>Konfigurasikan ReplayGain…</translation>
+    </message>
+</context>
+<context>
+    <name>pages_table</name>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Antarmuka</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation type="unfinished">Penyelarasan:</translation>
+    </message>
+    <message>
+        <source>Cache</source>
+        <translation>Tembolok</translation>
+    </message>
+    <message>
+        <source>Pixmap cache size:</source>
+        <translation>Ukuran tembolok Pixmap:</translation>
+    </message>
+    <message>
+        <source>Clear Cache</source>
+        <translation>Bersihkan Tembolok</translation>
+    </message>
+    <message>
+        <source>Artist:</source>
+        <translation type="unfinished">Artis:</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the directory browser context menu.</source>
+        <translation>Batal centang item akan menyembunyikan dari menu konteks peramban direktori.</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Menyunting Tampilan</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the layout editing context menu.</source>
+        <translation>Item yang tidak dipilih akan disembunyikan dari menu konteks penyuntingan tata letak.</translation>
+    </message>
+    <message>
+        <source>Library Filter</source>
+        <translation>Filter Pustaka</translation>
+    </message>
+    <message>
+        <source>Unchecked items will be hidden from the library filter context menu.</source>
+        <translation>Item yang tidak dipilih akan disembunyikan dari menu konteks filer pustaka.</translation>
+    </message>
+    <message>
+        <source>Left:</source>
+        <translation>Kiri:</translation>
+    </message>
+    <message>
+        <source>Right:</source>
+        <translation>Kanan:</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Tampilan</translation>
+    </message>
+    <message>
+        <source>Metadata</source>
+        <translation>Metadata</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Dekode</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Muat</translation>
+    </message>
+    <message>
+        <source>Bit depth:</source>
+        <translation>Bit depth:</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation type="unfinished">Mode</translation>
+    </message>
+    <message>
+        <source>Apply gain</source>
+        <translation>Terapkan gain</translation>
+    </message>
+    <message>
+        <source>Apply gain and prevent clipping according to peak</source>
+        <translation>Terapkan gain dan cegah kliping berdasarkan tingkatan</translation>
+    </message>
+    <message>
+        <source>Only prevent clipping according to peak</source>
+        <translation>Hanya cegah kliping berdasarkan tingkatan</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipe</translation>
+    </message>
+    <message>
+        <source>Use track-based gain</source>
+        <translation>Gunakan gain track-based</translation>
+    </message>
+    <message>
+        <source>Base normalisation on track loudness</source>
+        <translation>Normalisasi dasar di trek loudness</translation>
+    </message>
+    <message>
+        <source>Use album-based gain</source>
+        <translation>Gunakan gain album-based</translation>
+    </message>
+    <message>
+        <source>Base normalisation on album loudness</source>
+        <translation>Normalisasi dasar di album loudness</translation>
+    </message>
+    <message>
+        <source>Use gain based on playback order</source>
+        <translation>Gunakan gain berdasarkan urutan pemutaran</translation>
+    </message>
+    <message>
+        <source>Base normalisation on track loudness if shuffling tracks, else album loudness</source>
+        <translation>Normalisasi dasar di trek loudness jika pengacakan trek, jika tidak gunakan loudness album</translation>
+    </message>
+    <message>
+        <source>Pre-amplification</source>
+        <translation>Pra-amplifikasi</translation>
+    </message>
+    <message>
+        <source>With RG info:</source>
+        <translation>Dengan info RG:</translation>
+    </message>
+    <message>
+        <source>Without RG info:</source>
+        <translation>Tanpa info RG:</translation>
+    </message>
+    <message>
+        <source>Amount of gain to apply for tracks without ReplayGain info</source>
+        <translation>Besaran gain yang diterapkan untuk info trek tanpa ReplayGain</translation>
+    </message>
+    <message>
+        <source>Type:</source>
+        <translation type="unfinished">Tipe:</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation type="unfinished">Nama:</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation type="unfinished">Cari:</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+</context>
+<context>
+    <name>part_frames</name>
+    <message>
+        <source>Value</source>
+        <translation>Value</translation>
+    </message>
+</context>
+<context>
+    <name>picker</name>
+    <message>
+        <source>Select Colour</source>
+        <translation>Pilih Warna</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation>Atur sebagai root</translation>
+    </message>
+</context>
+<context>
+    <name>properties</name>
+    <message>
+        <source>No artwork present</source>
+        <translation type="unfinished">Tidak ada sampul</translation>
+    </message>
+</context>
+<context>
+    <name>records</name>
+    <message>
+        <source>Bit depth</source>
+        <translation>Bit depth</translation>
+    </message>
+</context>
+<context>
+    <name>skin_table</name>
+    <message>
+        <source>alignment</source>
+        <translation type="unfinished">penyelarasan</translation>
+    </message>
+    <message>
+        <source>colour</source>
+        <translation>warna</translation>
+    </message>
+    <message>
+        <source>layout</source>
+        <translation>tata letak</translation>
+    </message>
+</context>
+<context>
+    <name>spots</name>
+    <message>
+        <source>Track number</source>
+        <translation>Nomer trek</translation>
     </message>
 </context>
 </TS>

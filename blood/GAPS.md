@@ -30,9 +30,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 18. Toolbars
-- C++: Movable, lockable toolbars saved with layouts (src/gui/toolbarmanager.cpp).
-- Port: A menu bar, which F10 shows (blood/app/bar.blood), and layouts with buttons for any command.
-- Build: Only if wanted, since a layout can have rows of buttons already.
+- C++: Movable, lockable toolbars saved with layouts, and a menu bar that can be moved (src/gui/toolbarmanager.cpp).
+- Port: A menu bar that Ctrl+M shows and hides (blood/app/bar.blood), and layouts with buttons for any command.
+- Build: Toolbars as a part around the layout.
 - Depends on: Nothing.
 
 ### 19. Dragging from and to other programs
@@ -65,16 +65,10 @@ lists that were used for that.
 - Build: Placeholders for editors in scripts; the cursor in layouts.
 - Depends on: Nothing.
 
-### 24. Search windows and bars for parts
-- C++: A search window and a popup, a typing delay, search bars tied to chosen parts, colours for when nothing is found, the last search remembered, the search's text in the playlist's name (src/gui/search/searchwidget.cpp:54, settings/searchpage.cpp).
-- Port: One field that shows only what it finds or goes to it, with next and before, and puts it in a playlist "Search results" (blood/app/searches.blood).
-- Build: Connecting a bar to parts; colours.
-- Depends on: Nothing.
-
 ### 25. Fields of the details and the editor
-- C++: Configurable detail fields and editor fields (multi-line, several values, separators, edit on a single click), a list of the tracks beside them, where changes to CUE tracks go for each edit (src/gui/dialog/propertiesdialog.cpp, selectioninfo/, plugins/tageditor).
-- Port: Separate pages for details and tags, which go from track to track and ask about changes that aren't saved. Every tag and ReplayGain can be typed, copied and filled by a script (blood/app/editor.blood, blood/app/edit_more.blood). Which fields there are is fixed; several values are always separated by ";".
-- Build: Choosing the fields; fields with several lines; the list of tracks.
+- C++: Configurable detail fields and editor fields (multi-line, several values, separators, edit on a single click), a list of the tracks beside them, where changes to CUE tracks go for each edit, a preview of filling in (src/gui/dialog/propertiesdialog.cpp, selectioninfo/, plugins/tageditor).
+- Port: The same window with the same tabs (blood/app/properties.blood), and the editor as a part of a layout. Which fields there are is fixed; several values are always separated by ";". ReplayGain is typed for all selected tracks together. Its picture tab shows one kind of picture at a time, and its lyrics tab leads to the page for changing them.
+- Build: Choosing the fields; fields with several lines; the list of tracks beside them; ReplayGain for each track.
 - Depends on: Nothing.
 
 ### 26. Seeing what filling in tags would do
@@ -122,10 +116,10 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 33. Layout editing
-- C++: Drag parts from a palette with drop zones, insert before/after, move in four directions and to the ends, copy and paste parts, lock width or height, margins, splitter handle size and visibility, turn splitters, tab position, animated switching, an introduction, quick setup, import options, reorder and rename layouts, restore built-ins, save fonts and size with a layout (src/gui/layout/layoutdragcontroller.cpp:119).
-- Port: Arranging rows with put left/right/above/below, another part, tabs, swap, size kept, undo/redo; layouts kept, opened and saved by path (blood/app/free_draw.blood:441-600, blood/app/free.blood:360-380).
-- Build: Copy/paste and move commands, margins, handle size, tab position, rename and reorder of kept layouts, new empty layout, confirmation on forget, import options.
-- Depends on: Context menus help.
+- C++: Switching layouts moves the parts there, and what's imported can be chosen (src/gui/layout/layoutdragcontroller.cpp:119).
+- Port: Everything else about arranging (blood/app/editing.blood). A part that has a place of its own to scroll to, such as the library's tree, can be there several times but all of them show the same.
+- Build: A state of its own for each tree, folder list, queue and lyrics part; the movement; import options.
+- Depends on: Nothing.
 
 ### 34. Settings per widget
 - C++: Every visual, list and panel part has its own settings dialog, saved in the layout, with save and reset of defaults (src/gui/dialog/configdialog.cpp:1). Command buttons have icon, style and target.
@@ -188,9 +182,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 45. Internet radio: stations and lists
-- C++: A details view, the directory page, sortable and hideable columns including language, votes, clicks, icon grid with captions, filter bar with country, language, tag, codec and bit-rate lists, hide broken, import options (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
-- Port: Search typed as name, tag:, country:, language:, codec:; add by address; save, remove, rename, order and give another address; popular, top voted (blood/app/radio.blood:296-325).
-- Build: Details; filter lists; rename of kept searches.
+- C++: A details view, the directory page, columns for language, votes and clicks, an icon grid with captions, a filter bar with lists of countries, languages, tags, codecs and bit rates, hide broken, import options, renaming kept searches (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
+- Port: The guide, search and columns look the same (blood/app/guide.blood, blood/app/radio.blood). "Filters" opens a menu, where country:, language:, tag: and codec: are typed.
+- Build: The filter bar; details; the icon grid; rename of kept searches.
 - Depends on: Nothing.
 
 ### 46. Fonts, appearance and adaptive colours of themes
@@ -218,10 +212,10 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 50. Listening statistics and year in review
-- C++: Lossless share, library reach, "not listened since", longest session, image export of charts and year review, show more and less, art in cards, saved breakdown scripts (src/gui/statistics/chartsdialog.cpp:681, dialog/statisticsdialog.cpp).
-- Port: Any number of days and every year, highlights as sentences, hover descriptions, show more, breakdown by a typed script (blood/app/statistics.blood:108-126, blood/app/records.blood:141-189).
-- Build: Missing figures and highlights, saved breakdowns, image export.
-- Depends on: Every-play history for some figures.
+- C++: Cards with art, "never played", exporting them as a picture, a range between two dates, the year in review as pages of its own, saved breakdown scripts, listening time by period (src/gui/statistics/chartsdialog.cpp, yearinreviewdialog.cpp, dialog/statisticsdialog.cpp).
+- Port: The same cards and tables (blood/app/charts.blood, blood/app/records.blood) without those. Another range is a number of days, and the year is the port's own page.
+- Build: Those.
+- Depends on: Nothing.
 
 ### 51. Listening history devices
 - C++: Table with app and last-imported columns, asks which device a Namida backup is from, lists unmatched tracks, clear per device (src/gui/statistics/listeninghistorydevicesdialog.cpp).
@@ -241,10 +235,10 @@ lists that were used for that.
 - Build: The variables, the remaining styles, and asking before a program is started.
 - Depends on: Nothing.
 
-### 54. Settings window, startup and folders
-- C++: A searchable category tree with apply, reset page and reset all, remembered size and page; an advanced page; open maximised or as last time (default); wait for tracks before showing (src/utils/settings/settingsdialog.cpp:264, src/gui/settings/generalpage.cpp).
-- Port: Separate pages reached by buttons, changes at once; size remembered, start hidden, closing to the tray or not; settings can be saved, opened and reset (blood/app/settings.blood:176-305).
-- Build: Position and maximised memory; a search for settings.
+### 54. Settings that nothing is behind yet
+- C++: Each control of its settings pages works (src/gui/settings).
+- Port: All pages are there with all controls (blood/app/pages.blood), but these are greyed out: moving between layouts, another icon of the program, a movable menu bar, resizing only next to locked parts, fonts for star and heart symbols, a shared base colour behind the window's picture, sizes of caches, where artwork is looked for as a table, tips in the status bar, watching single files, marking what's unavailable, reading play counts from one tag, `POPM` for play counts and its owner, the script for albums when crossfading, the output as a list, watermarks for decoding, how many tracks are prepared, ignoring playlists in folders, what happens to files of removed playlists, the order of presets, editing on a single click, when to skip lyrics sites and how alike lyrics have to be, how and where lyrics are saved, a proxy, Discord's pictures, the size of notification pictures, and asking single services for play counts. The page for playlist presets is the port's own.
+- Build: What's behind each.
 - Depends on: Nothing.
 
 ### 55. ReplayGain scanning

@@ -344,7 +344,7 @@ priv fn song_key(t: fycore.Track) -> str { "${t.key()}\n${t.title}\n${t.artist()
 
 priv fn search_for(mut p: Player, t: fycore.Track) {
     p.lyrics.searching = true
-    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone() })
+    p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: p.lyrics_words(t), sites: p.lyrics.sites.clone(), alike: p.num("Lyrics/MatchThreshold").to_u64() })
 }
 
 /// A track with what's looked for in place of its title, artist and album, if scripts say something else.
@@ -589,6 +589,7 @@ pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found:
             artist: song_field(r.track, "%artist%")
             album: song_field(r.track, "%album%")
             seconds: r.track.duration_ms / 1000
+            alike: r.alike
         }, r.sites)
         busy.store(false, .Release)
         let all: Vec<fylibrary.TrackLyrics> = []
