@@ -90,19 +90,18 @@ priv fn rename_folder(mut s: Store, path: str, name: str) needs { std.sys.Fs } f
 }
 
 /// Takes the tracks with some keys out of the library. Their files, ratings and history stay.
-priv fn drop_tracks(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn drop_tracks(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
     if paths.is_empty() { return }
     s.begin()?
     for path in paths {
-        s.remove(path)?
-        forget(mut x, path)
+        let_go(mut s, mut x, path)?
     }
     s.commit()?
     let _ = found.send(.Removed { paths: paths.clone() })
 }
 
 /// Takes a folder out of the library, along with its tracks, except those that are in another folder of it too.
-priv fn remove_folder(mut s: Store, mut x: Index, mut w: Watcher, path: str, found: std.sync.Channel<Found>) needs { std.sys.Fs, Inotify } fails { bsqlite.Error } {
+priv fn remove_folder(mut s: Store, mut x: Index, mut w: Watcher, path: str, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, Inotify } fails { bsqlite.Error } {
     let _ = s.db.exec_params("DELETE FROM Libraries WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
     rename_folder(mut s, path, "")?
     let rest = s.folders()?
@@ -122,7 +121,7 @@ priv fn remove_folder(mut s: Store, mut x: Index, mut w: Watcher, path: str, fou
 }
 
 /// Leaves files and folders out of the library from now on.
-priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
     s.begin()?
     for path in paths {
         let clean = if fycore.archive.is_inside(path) { path.clone() } else { tidy(path) }
@@ -133,7 +132,7 @@ priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.C
     drop_left_out(mut s, mut x, found)?
 }
 
-priv fn drop_left_out(mut s: Store, mut x: Index, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn drop_left_out(mut s: Store, mut x: Index, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
     let gone = [file.clone() for file in x.files.keys_view() if x.left_out.has(fycore.key_path(file)) || x.left_out.has(fycore.key_cue(file)) || x.left_out.has(file)]
     let count = gone.len()
     drop_tracks(mut s, mut x, gone, found)?

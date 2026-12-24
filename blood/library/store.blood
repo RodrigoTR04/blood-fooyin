@@ -11,6 +11,10 @@ priv const TAG_SEPARATOR: str = "\u{1e}"
 
 priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding, CodecProfile, Tool, TagTypes"
 
+/// The table with what's known about tracks that aren't in the library: those in playlists and the queue, and those that
+/// were in it before.
+const ELSEWHERE: str = "Elsewhere"
+
 /// How long to wait for another program that's writing in the database, in milliseconds.
 priv const MOST_WAIT: i64 = 3000
 
@@ -23,11 +27,13 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Libraries (Path TEXT PRIMARY KEY)")?
     // Tracks come from their files, so a table from before some columns existed is simply filled again.
     if (try db.query("SELECT ExtraTags FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("DROP TABLE IF EXISTS Tracks")? }
-    let _ = db.exec("CREATE TABLE IF NOT EXISTS Tracks (FilePath TEXT PRIMARY KEY, ModifiedDate INTEGER, AddedDate INTEGER, FileSize INTEGER, Title TEXT, Artists TEXT, Album TEXT, AlbumArtist TEXT, Genres TEXT, Composer TEXT, Performer TEXT, Comment TEXT, Date TEXT, TrackNumber TEXT, TrackTotal TEXT, DiscNumber TEXT, DiscTotal TEXT, ExtraTags TEXT, Duration INTEGER, BitRate INTEGER, SampleRate INTEGER, Channels INTEGER)")?
-    // For a part of a file, `FilePath` is its key and `Cue` has the rest.
-    if (try db.query("SELECT Cue FROM Tracks LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN Cue TEXT")? }
-    if (try db.query("SELECT Codec FROM Tracks LIMIT 1")).is_err() { for column in ["Codec TEXT", "BitDepth INTEGER", "Encoding TEXT"] { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN $column")? } }
-    if (try db.query("SELECT CodecProfile FROM Tracks LIMIT 1")).is_err() { for column in ["CodecProfile TEXT", "Tool TEXT", "TagTypes TEXT"] { let _ = db.exec("ALTER TABLE Tracks ADD COLUMN $column")? } }
+    for table in ["Tracks", ELSEWHERE] {
+        let _ = db.exec("CREATE TABLE IF NOT EXISTS $table (FilePath TEXT PRIMARY KEY, ModifiedDate INTEGER, AddedDate INTEGER, FileSize INTEGER, Title TEXT, Artists TEXT, Album TEXT, AlbumArtist TEXT, Genres TEXT, Composer TEXT, Performer TEXT, Comment TEXT, Date TEXT, TrackNumber TEXT, TrackTotal TEXT, DiscNumber TEXT, DiscTotal TEXT, ExtraTags TEXT, Duration INTEGER, BitRate INTEGER, SampleRate INTEGER, Channels INTEGER)")?
+        // For a part of a file, `FilePath` is its key and `Cue` has the rest.
+        if (try db.query("SELECT Cue FROM $table LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE $table ADD COLUMN Cue TEXT")? }
+        if (try db.query("SELECT Codec FROM $table LIMIT 1")).is_err() { for column in ["Codec TEXT", "BitDepth INTEGER", "Encoding TEXT"] { let _ = db.exec("ALTER TABLE $table ADD COLUMN $column")? } }
+        if (try db.query("SELECT CodecProfile FROM $table LIMIT 1")).is_err() { for column in ["CodecProfile TEXT", "Tool TEXT", "TagTypes TEXT"] { let _ = db.exec("ALTER TABLE $table ADD COLUMN $column")? } }
+    }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Settings (Name TEXT PRIMARY KEY, Value TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
     if (try db.query("SELECT Query FROM Playlists LIMIT 1")).is_err() {
@@ -93,8 +99,14 @@ priv fn read_tags_text(s: str) -> Vec<fycore.Tag> {
     out
 }
 
-pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
-    let rows = s.db.query("SELECT $COLUMNS FROM Tracks")?
+pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } { read_tracks(s.db.query("SELECT $COLUMNS FROM Tracks")?) }
+
+/// What's known about tracks that aren't in the library, or about the one with the key `only`.
+fn Store.elsewhere(mut s: Store, only: str) -> Vec<fycore.Track> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    read_tracks(if only.is_empty() { s.db.query("SELECT $COLUMNS FROM $ELSEWHERE")? } else { s.db.query_params("SELECT $COLUMNS FROM $ELSEWHERE WHERE FilePath = ?", [bsqlite.OwnedVal.text(only)])? })
+}
+
+priv fn read_tracks(rows: bsqlite.RowSet) -> Vec<fycore.Track> needs { std.sys.Clock } {
     let out: Vec<fycore.Track> = []
     for i in 0..rows.len() {
         let key = text_at(rows, i, 0)
@@ -140,8 +152,11 @@ pub fn Store.tracks(mut s: Store) -> Vec<fycore.Track> needs { std.sys.Clock, st
     out
 }
 
-pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
-    let values: Vec<bsqlite.OwnedVal> = [
+pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } { save_in(mut s, "Tracks", t)? }
+
+/// What's stored about a track, in the order of `COLUMNS`.
+fn row_of(t: fycore.Track) -> Vec<bsqlite.OwnedVal> {
+    [
         bsqlite.OwnedVal.text(t.key())
         bsqlite.OwnedVal.Int(t.modified.ms)
         bsqlite.OwnedVal.Int(t.added.ms)
@@ -172,7 +187,10 @@ pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bs
         bsqlite.OwnedVal.text(t.tool)
         bsqlite.OwnedVal.text(std.text.join(t.tag_types, SEPARATOR))
     ]
-    let _ = s.db.exec_params("INSERT OR REPLACE INTO Tracks ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)?
+}
+
+fn save_in(mut s: Store, table: str, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO $table ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row_of(t))?
 }
 
 pub fn Store.setting(mut s: Store, name: str) -> str needs { std.sys.Fs } fails { bsqlite.Error } {

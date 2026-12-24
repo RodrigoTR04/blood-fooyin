@@ -168,6 +168,25 @@ test "tracks whose files are gone are marked" {
     assert p.broken.contains("/One") && !p.broken.contains("/Two")
 }
 
+test "what has no file can be taken out of playlists" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Arrange(.ToNew))
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Enqueue)
+    let _ = p.take_unsaved()
+    let out: Vec<fyaudio.Command> = []
+    let id = p.lists[1].id
+    provide { std.sys.Clock.Fixed } { p.library([.Unavailable { keys: ["/One"], list: id, everywhere: false, kept: 0 }], mut out) }
+    assert p.lists[1].entries.len() == 2 && p.queue.items.len() == 3 && p.message == "Took 1 track out" && p.lists[0].entries.len() == 3
+    provide { std.sys.Clock.Fixed } { p.library([.Unavailable { keys: ["/One", "/Two"], list: 0, everywhere: true, kept: 2 }], mut out) }
+    assert p.lists[1].entries.len() == 1 && p.queue.items.len() == 1 && p.message.starts_with("Took 3 tracks out. 2 were kept")
+    // What isn't in the library is known from here.
+    assert (if move p.take_unsaved() is .Some(job) { if job is .SavePlaylists { others, .. } { others.len() == 1 } else { false } } else { false })
+    let _ = doing(mut p, .Arrange(.Undo))
+    assert p.lists[1].entries.len() == 2
+}
+
 test "the window can stay with a track while the next overlaps it" {
     for x in [(0u64, 0u64), (1, 1000), (2, 2000)] {
         let p = with_songs()

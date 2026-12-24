@@ -1,0 +1,50 @@
+namespace fylibrary
+
+/// The titles in the first playlist that was loaded, with when each was added.
+priv fn listed(events: Vec<Found>) -> str {
+    for e in events { if e is .Playlists { playlists, .. } { if !playlists.is_empty() { return std.text.join(["${t.title}@${t.added.ms}" for t in playlists[0].tracks], ", ") } } }
+    ""
+}
+
+priv fn dropped(events: Vec<Found>) -> str {
+    for e in events { if e is .Unavailable { keys, kept, .. } { return "${std.text.join([own_name(fycore.key_path(k)) for k in keys], " ")} ($kept)" } }
+    ""
+}
+
+test "what's known about tracks stays when their files are gone" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let at = dir.path()
+        let db = "$at/library.db"
+        for d in ["$at/music", "$at/else"] { std.sys.Fs.make_dir_all(d)? }
+        for f in [("music/a.flac", "flac"), ("music/b.ogg", "ogg"), ("else/c.mp3", "mp3")] { std.sys.Fs.write("$at/${f.0}", song(f.1))? }
+        let first = found_tracks(events(db, [.Open { path: "$at/music" }]))
+        let added: i64 = 0
+        for t in first { if t.path.ends_with("a.flac") { added = t.added.ms } }
+        let other = fycore.Track { path: "$at/else/c.mp3", title: "As it was opened" }
+        let _ = events(db, [.SavePlaylists { playlists: [StoredPlaylist { name: "P", paths: ["$at/music/a.flac", "$at/else/c.mp3", "$at/else/never.mp3"] }], queue: [], remote: [], others: [other, fycore.Track { path: "$at/else/never.mp3", title: "Only in a list" }] }])
+
+        // The one outside is read again, as it isn't from when it was opened.
+        let _ = events(db, [])
+        assert added > 0 && listed(events(db, [])) == "FLAC Test@$added, MP3 Test@0, Only in a list@0"
+
+        // Both are gone, but still known.
+        std.sys.Fs.remove("$at/music/a.flac")?
+        std.sys.Fs.remove("$at/else/c.mp3")?
+        assert removed_count(events(db, [])) == 1
+        assert listed(events(db, [])) == "FLAC Test@$added, MP3 Test@0, Only in a list@0"
+
+        // It's back, and was added when it was.
+        std.sys.Fs.write("$at/music/a.flac", song("flac"))?
+        let again = found_tracks(events(db, []))
+        assert again[again.len() - 1].added.ms == added
+
+        // Forgetting what isn't there leaves the rest.
+        assert dropped(events(db, [.DropUnavailable { keys: ["$at/music/a.flac", "$at/else/never.mp3", "http://example.org/live"], list: 0, everywhere: true }])) == "never.mp3 c.mp3 (0)"
+        assert listed(events(db, [])) == "FLAC Test@$added, @0, @0"
+        // A drive that's away isn't forgotten.
+        std.sys.Fs.remove_tree("$at/music")?
+        assert dropped(events(db, [.DropUnavailable { keys: ["$at/music/a.flac"], list: 0, everywhere: true }])) == " (1)"
+    }
+}

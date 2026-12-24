@@ -1,0 +1,109 @@
+/// What's known about tracks that aren't in the library: those in playlists and the queue, and those whose files are gone.
+/// Their tags and when they were added are kept, for as long as they're wanted or until their files are back.
+namespace fylibrary
+
+/// Whether two are the same as far as they're stored.
+priv fn is_stored_alike(a: fycore.Track, b: fycore.Track) -> bool {
+    let one = row_of(a)
+    let other = row_of(b)
+    for i in 0..one.len() {
+        let same = match one[i] {
+            .Int(n) => if other[i] is .Int(m) { n == m } else { false }
+            .Text(s) => if other[i] is .Text(u) { s == u } else { false }
+            _ => false
+        }
+        if !same { return false }
+    }
+    true
+}
+
+/// Takes a track out of the library, but not what's known about it.
+priv fn let_go(mut s: Store, mut x: Index, key: str) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO $ELSEWHERE ($COLUMNS) SELECT $COLUMNS FROM Tracks WHERE FilePath = ?", [bsqlite.OwnedVal.text(key)])?
+    s.remove(key)?
+    forget(mut x, key)
+    for t in s.elsewhere(key)? { x.elsewhere.insert(key.clone(), t.clone()) }
+}
+
+/// Forgets what's known about a track that isn't in the library.
+priv fn forget_elsewhere(mut s: Store, mut x: Index, key: str) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if x.elsewhere.remove(key) is .None { return }
+    let _ = s.db.exec_params("DELETE FROM $ELSEWHERE WHERE FilePath = ?", [bsqlite.OwnedVal.text(key)])?
+}
+
+/// Keeps what's known about tracks that aren't in the library, out of `tracks`.
+priv fn keep_elsewhere(mut s: Store, mut x: Index, tracks: Vec<fycore.Track>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let new: Vec<fycore.Track> = []
+    for t in tracks {
+        let key = t.key()
+        if fycore.playlist.is_remote(t.path) || x.files.contains(key) { continue }
+        if x.elsewhere.lookup(key) is .Some(before) { if is_stored_alike(before, t) { continue } }
+        new.push(t.clone())
+    }
+    if new.is_empty() { return }
+    s.begin()?
+    for t in new {
+        save_in(mut s, ELSEWHERE, t)?
+        x.elsewhere.insert(t.key(), t.clone())
+    }
+    s.commit()?
+}
+
+/// Tells the window about tracks that have changed and aren't in the library.
+priv fn send_changed(mut s: Store, mut x: Index, move tracks: Vec<fycore.Track>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    if tracks.is_empty() { return }
+    for t in mut tracks {
+        describe(x, mut t)
+        // One that was in the library stays from when it was.
+        if x.elsewhere.lookup(t.key()) is .Some(before) { if t.added.ms == 0 { t.added = before.added.clone() } }
+    }
+    keep_elsewhere(mut s, mut x, [t.clone() for t in tracks if x.elsewhere.contains(t.key())])?
+    let _ = found.send(.Changed { tracks })
+}
+
+/// Reads what's known about them. What nothing has in it any more goes, unless it was in the library.
+priv fn load_elsewhere(mut s: Store, mut x: Index) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let _ = s.db.exec("DELETE FROM $ELSEWHERE WHERE AddedDate <= 0 AND FilePath NOT IN (SELECT FilePath FROM PlaylistTracks) AND FilePath NOT IN (SELECT FilePath FROM PlaybackQueue)")?
+    for t in s.elsewhere("")? { x.elsewhere.insert(t.key(), t.clone()) }
+}
+
+/// Reads the ones whose files have changed since again, out of those with some keys.
+priv fn check_elsewhere(mut s: Store, mut x: Index, keys: Vec<str>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+    let changed: Vec<fycore.Track> = []
+    for key in keys {
+        if jobs.is_closed() { break }
+        let Some(before) = x.elsewhere.lookup(key) else { continue }
+        let modified = modified_of(fycore.key_path(key))
+        if modified == 0 || modified == before.modified.ms || (!before.cue.is_empty() && before.cue != fycore.cue.EMBEDDED && before.modified.ms == std.num.max(modified, modified_of(before.cue))) { continue }
+        changed.push(read_key(x, key))
+    }
+    send_changed(mut s, mut x, changed, found)?
+}
+
+/// Finds out which tracks have files that aren't there. If it's `everywhere`, what's known about those goes as well. Files
+/// in folders of the library that can't be read now don't count, as their drive may only be unplugged.
+priv fn drop_unavailable(mut s: Store, mut x: Index, keys: Vec<str>, list: u64, everywhere: bool, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let away = [folder.clone() for folder in s.folders()? if !is_there(folder)]
+    let all = [key.clone() for key in keys]
+    if everywhere { for key in x.elsewhere.keys_view() { all.push(key.clone()) } }
+    let seen: Set<str> = Set.new()
+    let files: Map<str, bool> = Map.new()
+    let gone: Vec<str> = []
+    let kept: u64 = 0
+    for key in all {
+        let path = fycore.key_path(key)
+        if !seen.insert(key.clone()) || fycore.playlist.is_remote(path) { continue }
+        let here = files.lookup(path) ?? is_present(path)
+        files.insert(path.clone(), here)
+        if here { continue }
+        let unsure = false
+        for folder in away { if is_in(path, folder) { unsure = true } }
+        if unsure { kept += 1 } else { gone.push(key.clone()) }
+    }
+    if everywhere && !gone.is_empty() {
+        s.begin()?
+        for key in gone { forget_elsewhere(mut s, mut x, key)? }
+        s.commit()?
+    }
+    let _ = found.send(.Unavailable { keys: gone, list, everywhere, kept })
+}

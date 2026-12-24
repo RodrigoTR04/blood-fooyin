@@ -15,6 +15,9 @@ pub enum ListEdit {
     /// Leaves only what's selected, or nothing twice.
     Crop
     DropRepeats
+    /// Takes out what has no file any more, here or in every playlist.
+    DropUnavailable
+    DropAllUnavailable
     Copy
     Cut
     Paste
@@ -152,6 +155,22 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
             if !tracks.is_empty() { jobs.push(.ReadAgain { tracks }) }
             return
         }
+        .DropUnavailable => {
+            let .Some(at) = tab_list(p) else { return }
+            if p.is_fixed(p.lists[at].id) {
+                p.message = p.look.say("This list can't be changed by hand")
+                return
+            }
+            jobs.push(.DropUnavailable { keys: [e.track.key() for e in p.lists[at].entries], list: p.lists[at].id, everywhere: false })
+            return
+        }
+        .DropAllUnavailable => {
+            let keys: Vec<str> = []
+            for list in p.lists { if list.id != LIBRARY { for e in list.entries { keys.push(e.track.key()) } } }
+            for q in p.queue.items { keys.push(q.track.key()) }
+            jobs.push(.DropUnavailable { keys, list: 0, everywhere: true })
+            return
+        }
         .AddedLately => { p.look_for(ADDED_LATELY); return }
         .PlayedLately => { p.look_for(PLAYED_LATELY); return }
         _ => {}
@@ -192,6 +211,36 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
     }
     p.sorted_by = .None
     edited(mut p, mut out)
+}
+
+/// Takes tracks without files out of a playlist, or out of all that can be changed and the queue.
+pub fn Player.drop_unavailable(mut p: Player, keys: Vec<str>, list: u64, everywhere: bool, kept: u64) {
+    let gone: Set<str> = Set.new()
+    for key in keys {
+        let _ = gone.insert(key.clone())
+        let _ = p.broken.insert(key.clone())
+    }
+    let count: u64 = 0
+    for at in 0..p.lists.len() {
+        let id = p.lists[at].id
+        if id == LIBRARY || p.is_fixed(id) || (!everywhere && id != list) { continue }
+        let ids = [e.id for e in p.lists[at].entries if gone.contains(e.track.key())]
+        if ids.is_empty() { continue }
+        count += ids.len()
+        p.remember_list(at)
+        p.lists[at].remove(ids)
+        p.unsaved = true
+    }
+    if everywhere {
+        let ids = [q.id for q in p.queue.items if gone.contains(q.track.key())]
+        if !ids.is_empty() {
+            count += ids.len()
+            p.queue.remove(ids)
+            p.unsaved = true
+        }
+    }
+    p.message = if count == 0 { p.look.say("Nothing had to go") } else if count == 1 { p.look.say("Took 1 track out") } else { p.look.fill("Took %1 tracks out", ["${count}"]) }
+    if kept > 0 { p.message = "${p.message}. ${p.look.fill("%1 were kept, as their drive may only be unplugged", ["$kept"])}" }
 }
 
 /// Plays the start of another album, or another track, in what's playing or else what's shown.
@@ -249,6 +298,7 @@ pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         ("Order", [ArrangeButton { key: "mix", label: "Mix", msg: .Mix, list: true }, ArrangeButton { key: "reverse", label: "Reverse", msg: .Reverse, list: true }])
         ("Take out", [
             ArrangeButton { key: "repeats", label: "What's in it twice", msg: .DropRepeats, list: true }
+            ArrangeButton { key: "unavailable", label: "What has no file", msg: .DropUnavailable, list: true }
             ArrangeButton { key: "crop", label: "Everything but the selected", msg: .Crop, list: true, some: true }
             ArrangeButton { key: "clear", label: "Everything", msg: .Clear, list: true }
         ])

@@ -1264,7 +1264,10 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
     let elsewhere: Map<str, fycore.Track> = Map.new()
     let places: Map<str, fycore.Track> = Map.new()
     for event in events {
-        if event is .Tracks { tracks: some } { for t in some { tracks.insert(t.key(), t.clone()) } }
+        if event is .Tracks { tracks: some } { for t in some {
+            if p.broken.len() > 0 { let _ = p.broken.remove(t.key()) }
+            tracks.insert(t.key(), t.clone())
+        } }
         if event is .Moved { moves } {
             for m in moves { places.insert(m.from.clone(), m.track.clone()) }
         }
@@ -1329,6 +1332,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 for key in gone { let _ = p.broken.insert(key.clone()) }
                 for key in there { let _ = p.broken.remove(key) }
             }
+            .Unavailable { keys, list, everywhere, kept } => p.drop_unavailable(keys, list, everywhere, kept)
             .Playlists { playlists, queue } => {
                 for saved in playlists {
                     let id = add_list(mut p, saved.name, saved.tracks)
@@ -1455,7 +1459,11 @@ pub fn Player.take_unsaved(mut p: Player) -> Option<fylibrary.Job> {
     let remote: Map<str, fycore.Track> = Map.new()
     for list in p.lists { for e in list.entries { if is_remote(e.track) { remote.insert(e.track.path.clone(), e.track.clone()) } } }
     for q in p.queue.items { if is_remote(q.track) { remote.insert(q.track.path.clone(), q.track.clone()) } }
-    .Some(.SavePlaylists { remote: [t.clone() for t in remote.values_view()], playlists, queue: [q.track.key() for q in p.queue.items] })
+    // The library knows its own tracks, which are those with a time they were added.
+    let others: Map<str, fycore.Track> = Map.new()
+    for list in p.lists { if list.id != LIBRARY { for e in list.entries { if e.track.added.ms <= 0 && !is_remote(e.track) { others.insert(e.track.key(), e.track.clone()) } } } }
+    for q in p.queue.items { if q.track.added.ms <= 0 && !is_remote(q.track) { others.insert(q.track.key(), q.track.clone()) } }
+    .Some(.SavePlaylists { others: [t.clone() for t in others.values_view()], remote: [t.clone() for t in remote.values_view()], playlists, queue: [q.track.key() for q in p.queue.items] })
 }
 
 /// Scrolls just far enough to show the row at `at`.

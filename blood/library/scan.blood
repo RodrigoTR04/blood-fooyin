@@ -104,8 +104,10 @@ pub enum Job {
     MergeDevice { from: i64, to: i64 }
     RemoveDevice { id: i64 }
     ExportHistory { path: str }
-    /// `remote` has what's known about the addresses in them.
-    SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str>, remote: Vec<fycore.Track> }
+    /// `remote` has what's known about the addresses in them, and `others` about files that may not be in the library.
+    SavePlaylists { playlists: Vec<StoredPlaylist>, queue: Vec<str>, remote: Vec<fycore.Track>, others: Vec<fycore.Track> = [] }
+    /// Asks which tracks of the playlist `list`, or of all of them if it's `everywhere`, have files that aren't there.
+    DropUnavailable { keys: Vec<str>, list: u64, everywhere: bool }
     /// Keeps the stored playlists as files.
     Mirror { mirror: Mirror }
     /// Works out what organising files would do.
@@ -151,6 +153,8 @@ pub enum Found {
     /// Which tracks in playlists and the queue have files that aren't there, and which do, out of those that aren't in the
     /// library.
     Checked { gone: Vec<str>, there: Vec<str> }
+    /// What `DropUnavailable` found. `kept` is how many are on a drive that may only be unplugged.
+    Unavailable { keys: Vec<str>, list: u64, everywhere: bool, kept: u64 }
     /// What having other tracks share their statistics does, or did.
     Regrouped { outcome: fycore.regroup.Outcome, rules: fycore.regroup.Rules, done: bool }
     /// What was last `Set`. Each is empty if it never was.
@@ -401,6 +405,8 @@ priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tra
                 n.moves.push(Move { from: o, track: t })
                 continue
             }
+            // It's back, or something had it already.
+            if x.elsewhere.lookup(key) is .Some(k) { if k.added.ms > 0 { t.added = k.added.clone() } }
         }
         remember(mut x, t)
         if before is .Some(k) { n.changes.push(change_to(x, k.hash, k.counts_as, t)) }
@@ -536,17 +542,18 @@ priv fn take_in(
             remember(mut x, m.track)
         }
         for m in moves { store.save(m.track)? }
-        for key in removed {
-            store.remove(key)?
-            forget(mut x, key)
-        }
+        for key in removed { let_go(mut store, mut x, key)? }
         store.commit()?
     }
     if !n.batch.is_empty() { save_batch(mut store, mut x, mut n.batch, mut n.changes, found)? }
     for c in n.changes { follow(mut store, mut x, c)? }
     for m in mut moves { describe(x, mut m.track) }
     if !moves.is_empty() { let _ = found.send(.Moved { moves }) }
-    if !removed.is_empty() { let _ = found.send(.Removed { paths: removed }) }
+    if !removed.is_empty() {
+        let dead = [key.clone() for key in removed if !is_present(fycore.key_path(key))]
+        let _ = found.send(.Removed { paths: removed })
+        if !dead.is_empty() { let _ = found.send(.Checked { gone: dead, there: [] }) }
+    }
 }
 
 /// Where a new file was before, out of the places that have the same track and are gone. One with the same file name is
@@ -661,7 +668,7 @@ priv fn look_for_lost(
 /// Looks for the files of tracks in playlists and the queue that aren't in the library. What is in the library has been
 /// looked through already. Nothing is said about files in its folders that can't be read now, as their drive may only be
 /// unplugged.
-priv fn check_listed(mut store: Store, x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Fs } fails { bsqlite.Error } {
+priv fn check_listed(mut store: Store, mut x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let away = [folder.clone() for folder in store.folders()? if !is_there(folder)]
     let keys = store.queue()?
     for list in store.playlists()? { for key in list.paths { keys.push(key.clone()) } }
@@ -681,7 +688,8 @@ priv fn check_listed(mut store: Store, x: Index, jobs: std.sync.Channel<Job>, fo
         files.insert(path, here)
         if here { there.push(key.clone()) } else { gone.push(key.clone()) }
     }
-    if !gone.is_empty() || !there.is_empty() { let _ = found.send(.Checked { gone, there }) }
+    if !gone.is_empty() || !there.is_empty() { let _ = found.send(.Checked { gone, there: there.clone() }) }
+    check_elsewhere(mut store, mut x, there, jobs, found)?
 }
 
 /// Whether there's a file. One that can't be looked at, such as for not being allowed to, counts as there.
@@ -696,7 +704,10 @@ priv fn save_batch(
 ) needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
     if batch.is_empty() { return }
     store.begin()?
-    for item in batch { store.save(item)? }
+    for item in batch {
+        store.save(item)?
+        forget_elsewhere(mut store, mut x, item.key())?
+    }
     for c in std.mem.take(mut changes) { follow(mut store, mut x, c)? }
     store.commit()?
     for item in mut batch { describe(x, mut item) }
@@ -716,9 +727,18 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
         describe(x, mut t)
     }
     // Files that were read before this version could read as much are read again.
-    if store.setting("TagsRead")? != TAGS_READ { x.files.for_each_mut { _, mut k => k.modified = -1 } }
+    load_elsewhere(mut store, mut x)?
+    if store.setting("TagsRead")? != TAGS_READ {
+        x.files.for_each_mut { _, mut k => k.modified = -1 }
+        x.elsewhere.for_each_mut { _, mut t => t.modified = fycore.Moment { ms: -1 } }
+    }
     for hash in heard_tracks(mut store)? { let _ = x.heard.insert(hash.clone()) }
     let by_path: Map<str, fycore.Track> = Map.new()
+    for known in x.elsewhere.values_view() {
+        let t = known.clone()
+        describe(x, mut t)
+        by_path.insert(t.key(), t)
+    }
     for t in tracks { by_path.insert(t.key(), t.clone()) }
     for t in store.addresses(false)? { by_path.insert(t.key(), t.clone()) }
     let _ = found.send(.Stations { stations: store.addresses(true)? })
@@ -733,8 +753,8 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     if store.setting("Watching")? != "off" { w.turn_on() }
     try {
         scan_all(mut store, mut x, mut w, jobs, found)?
+        check_listed(mut store, mut x, jobs, found)?
         if !jobs.is_closed() { store.set_setting("TagsRead", TAGS_READ)? }
-        check_listed(mut store, x, jobs, found)?
     } catch {
         std.sys.IoError { .. } => {}
         e => { store.give_up(e, found) }
@@ -886,7 +906,7 @@ priv fn do_job(
         }
         .LookAgain => {
             scan_all(mut store, mut x, mut w, jobs, found)?
-            check_listed(mut store, x, jobs, found)?
+            check_listed(mut store, mut x, jobs, found)?
             let _ = found.send(.Note { message: "Everything is up to date" })
         }
         .ReadAgain { tracks } => {
@@ -966,10 +986,12 @@ priv fn do_job(
             let _ = found.send(.Note { message: export_history(mut store, path)? })
         }
         .Set { name, value } => store.set_setting(name, value)?
-        .SavePlaylists { playlists, queue, remote } => {
+        .SavePlaylists { playlists, queue, remote, others } => {
             store.save_playlists(playlists, queue)?
             store.save_listed(remote)?
+            keep_elsewhere(mut store, mut x, others)?
         }
+        .DropUnavailable { keys, list, everywhere } => drop_unavailable(mut store, mut x, keys, list, everywhere, found)?
         .Mirror { mirror } => mirror_playlists(mut store, x, mirror, found)?
         .Plan { organising } => {
             let known: Map<str, fycore.Track> = Map.new()
@@ -1039,8 +1061,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         outside.push(t)
     }
     for c in changes { follow(mut store, mut x, c)? }
-    for t in mut outside { describe(x, mut t) }
-    if !outside.is_empty() { let _ = found.send(.Changed { tracks: outside }) }
+    send_changed(mut store, mut x, outside, found)?
     let _ = found.send(.Note { message: if failed > 0 {
         "${count_of(failed, "file", "files")} couldn't be changed. $problem"
     } else {
@@ -1074,8 +1095,7 @@ priv fn read_again(mut store: Store, mut x: Index, tracks: Vec<fycore.Track>, jo
     }
     doubt(mut x, units)
     if !units.is_empty() { take_in(mut store, mut x, units, [], jobs, found)? }
-    for t in mut outside { describe(x, mut t) }
-    if !outside.is_empty() { let _ = found.send(.Changed { tracks: outside }) }
+    send_changed(mut store, mut x, outside, found)?
     let _ = found.send(.Note { message: "Read the tags of ${count_of(count, "track", "tracks")} again" })
 }
 

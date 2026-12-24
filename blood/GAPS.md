@@ -21,12 +21,6 @@ lists that were used for that.
 - Build: Show those songs under the listen they belong to.
 - Depends on: Nothing.
 
-### 7. Data kept for files that are not there
-- C++: Playlist and queue entries are stored whole and vanished library tracks are only marked unavailable, so tags, date added and statistics survive (src/core/database/playlistdatabase.cpp:116). A step "remove unavailable tracks" is the user's choice.
-- Port: Entries are stored as keys and vanished files are dropped as noticed (NEW0011). Playlist entries can be kept by a switch worded "keep entries whose files aren't there".
-- Build: Keep the track row and mark it unavailable (C++ marks on playback by default off, on startup by default off); offer "remove unavailable" for library and playlist.
-- Depends on: Database migration. Do before more data is written.
-
 ### 9. Writes collide with playback and wait behind scans
 - C++: Tag, rating, play count and cover writes to the playing file are held until another file plays (src/core/library/librarythreadhandler.cpp:1451); a scan is paused for urgent work (:366, :393) and can be cancelled.
 - Port: Writes go at once (NEW0015); one job at a time, so opening, rating and saving wait for a scan to end (NEW0016). Scans cannot be cancelled.
