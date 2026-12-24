@@ -183,6 +183,10 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
         .PlayedLately => { p.look_for(PLAYED_LATELY); return }
         _ => {}
     }
+    if p.tab is .Queue {
+        p.arrange_queue(msg, mut out)
+        return
+    }
     let there = tab_list(p)
     let .Some(at) = there else { return }
     if !p.can_edit() {
@@ -218,6 +222,50 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
         _ => {}
     }
     p.sorted_by = .None
+    edited(mut p, mut out)
+}
+
+/// Whether what's shown can be put in another order: a playlist, or the queue.
+pub fn Player.can_order(p: Player) -> bool { p.can_edit() && (!(tab_list(p) is .None) || p.tab is .Queue) }
+
+/// Does to the queue what can be done to a playlist.
+fn Player.arrange_queue(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+    let ids = p.selected.clone()
+    let list = fycore.playlist.Playlist.new(0, "")
+    list.entries = [e.clone() for e in p.queue.items]
+    match msg {
+        .Mix => {
+            let random = p.random
+            list.mix(ids, mut random)
+            p.random = random
+        }
+        .Reverse => list.reverse(ids)
+        .Sort => {
+            let script = fycore.script.parse(p.arrange.script, .IgnoreLayout)
+            if script.errors.is_empty() && !fycore.text.trimmed(p.arrange.script).is_empty() { list.sort_some(ids, script, p.context()) }
+        }
+        .Paste => {
+            p.queue.add(p.arrange.copied)
+            edited(mut p, mut out)
+            return
+        }
+        .Clear | .Crop | .DropRepeats | .Cut => {
+            if msg is .Cut { p.arrange.copied = selected_tracks(p) }
+            let gone = match msg {
+                .Clear => [e.id for e in list.entries]
+                .Crop => [e.id for e in list.entries if ids.len() > 0 && !ids.contains(e.id)]
+                .Cut => [id for id in ids.items_view()]
+                _ => list.repeats()
+            }
+            p.queue.remove(gone)
+            edited(mut p, mut out)
+            return
+        }
+        _ => return
+    }
+    p.queue.items = [e.clone() for e in list.entries]
+    // This has it forget the order that it was going through.
+    p.queue.put_by(Set.new(), .None)
     edited(mut p, mut out)
 }
 
@@ -298,7 +346,7 @@ pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
-    let can = p.can_edit() && !(tab_list(p) is .None)
+    let can = p.can_order()
     let some = p.selected.len() > 0
     let several = p.selected.len() > 1
     let rows: Vec<(str, Vec<ArrangeButton>)> = [

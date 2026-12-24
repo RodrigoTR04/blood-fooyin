@@ -60,6 +60,9 @@ pub enum FreeMsg {
     SaveFile
     /// Shows or hides the rows with everything a layout has no part for.
     Menu
+    /// Has one of the queue be the next, and puts the queue in any order.
+    QueueFirst(u64)
+    MixQueue
     HoldEdges
     ScrollQueue(f32)
     PlayQueued(u64)
@@ -557,6 +560,25 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
                 return
             }
             p.free.wish = .Some(.Save(if std.text.lower(path).ends_with(".fyl") { path } else { "$path.fyl" }))
+        }
+        .QueueFirst(id) => {
+            let one: Set<u64> = Set.new()
+            let _ = one.insert(id)
+            let first: Option<(u64, bool)> = .None
+            // After the one that's playing, if they stay in the queue.
+            if p.queue.keeps { if p.queue.current is .Some(now) { first = .Some((now, true)) } }
+            if first is .None && !p.queue.items.is_empty() { first = .Some((p.queue.items[0].id, false)) }
+            p.queue.put_by(one, first)
+            p.unsaved = true
+            p.upcoming = .None
+            refresh(mut p)
+            prepare_next(mut p, mut out)
+        }
+        .MixQueue => {
+            let kept = p.selected.clone()
+            p.selected = Set.new()
+            p.arrange_queue(.Mix, mut out)
+            p.selected = kept
         }
         .Menu => { p.free.menu = !p.free.menu }
         .HoldEdges => { p.free.held = !p.free.held }

@@ -42,6 +42,10 @@
         <translation>Ouvrir</translation>
     </message>
     <message>
+        <source>Reset</source>
+        <translation>Réinitialiser</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
@@ -368,10 +372,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Détails</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Réinitialiser</translation>
     </message>
 </context>
 <context>

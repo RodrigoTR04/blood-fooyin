@@ -5,6 +5,7 @@ pub shareable extern service Dbus {
     fn connect(kind: i32, error: u64) -> u64 = "dbus_bus_get_private";
     fn stay_after_loss(connection: u64, exit: u32) = "dbus_connection_set_exit_on_disconnect";
     fn request_name(connection: u64, name: std.ffi.CStr, flags: u32, error: u64) -> i32 = "dbus_bus_request_name";
+    fn release_name(connection: u64, name: std.ffi.CStr, error: u64) -> i32 = "dbus_bus_release_name";
     fn exchange(connection: u64, wait_ms: i32) -> u32 = "dbus_connection_read_write";
     fn next(connection: u64) -> u64 = "dbus_connection_pop_message";
     fn send(connection: u64, message: u64, serial: u64) -> u32 = "dbus_connection_send";
@@ -74,19 +75,24 @@ priv fn bytes_of(m: u64) -> Vec<u8> needs { Dbus, std.Unsafe } {
     out
 }
 
+/// Has the desktop find the player, or not any more. It goes by its name.
+priv fn show_controls(connection: u64, on: bool) needs { Dbus } {
+    let own = "org.mpris.MediaPlayer2.fooyin.instance${Dbus.own_number()}"
+    if !on {
+        let _ = Dbus.release_name(connection, c"org.mpris.MediaPlayer2.fooyin", 0)
+        provide { std.mem.Arena } { try { let _ = Dbus.release_name(connection, std.ffi.CStr.from_str(own)?, 0) } catch { std.Malformed { .. } => {} } }
+        return
+    }
+    // Another player with this name, such as the C++ version, keeps it, and then this one is told apart by a number.
+    if Dbus.request_name(connection, c"org.mpris.MediaPlayer2.fooyin", DO_NOT_QUEUE, 0) == IS_OWNER { return }
+    provide { std.mem.Arena } { try { let _ = Dbus.request_name(connection, std.ffi.CStr.from_str(own)?, DO_NOT_QUEUE, 0) } catch { std.Malformed { .. } => {} } }
+}
+
 priv fn connect() -> Option<Link> needs { Dbus } {
     let connection = Dbus.connect(SESSION, 0)
     if connection == 0 { return .None }
     Dbus.stay_after_loss(connection, 0)
-    // Another player with this name, such as the C++ version, keeps it, and then this one is told apart by a number.
-    let named = Dbus.request_name(connection, c"org.mpris.MediaPlayer2.fooyin", DO_NOT_QUEUE, 0) == IS_OWNER
-    if !named {
-        provide { std.mem.Arena } {
-            try {
-                let _ = Dbus.request_name(connection, std.ffi.CStr.from_str("org.mpris.MediaPlayer2.fooyin.instance${Dbus.own_number()}")?, DO_NOT_QUEUE, 0)
-            } catch { std.Malformed { .. } => {} }
-        }
-    }
+    show_controls(connection, true)
     .Some(Link { connection })
 }
 
@@ -164,6 +170,7 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
                 let serial = l.send(e.header, e.body)
                 if e.header.interface == FILE_CHOOSER { chooser.asked = serial }
             }
+            if next.controls != now.controls { show_controls(l.connection, next.controls) }
             let changed = changes(now, art, next, next_art)
             let turned = now.full_screen != next.full_screen
             now = next

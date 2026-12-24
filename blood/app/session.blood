@@ -17,6 +17,8 @@ pub struct Session {
     pub filters: str = fycore.filter.DEFAULT_FILTERS
     pub stop_after: bool = false
     pub menu_bar: bool = false
+    pub closes_to_tray: bool = true
+    pub desktop_controls: bool = true
     pub menu_hides: str = ""
     pub only_finds: bool = false
     pub use_queue: bool = false
@@ -114,6 +116,8 @@ pub fn Session.text(s: Session) -> str {
     let options: Vec<str> = []
     if s.stop_after { options.push("stop-after") }
     if s.menu_bar { options.push("menu-bar") }
+    if !s.closes_to_tray { options.push("close-quits") }
+    if !s.desktop_controls { options.push("no-controls") }
     if s.only_finds { options.push("only-finds") }
     if s.rewind { options.push("rewind") }
     if s.use_queue { options.push("play-from-queue") }
@@ -226,6 +230,8 @@ pub fn read_session(text: str) -> Session {
                 let on = value.split(" ")
                 s.stop_after = on.contains("stop-after")
                 s.menu_bar = on.contains("menu-bar")
+                s.closes_to_tray = !on.contains("close-quits")
+                s.desktop_controls = !on.contains("no-controls")
                 s.only_finds = on.contains("only-finds")
                 s.rewind = on.contains("rewind")
                 s.use_queue = on.contains("play-from-queue")
@@ -296,7 +302,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
     }
     // A layout has panels of its own, and the usual window keeps those it had.
     let usual = if p.free.layout is .None { UsualWindow { browsing: p.browse.open, filtering: p.filters.open, filters: p.filters.text.clone(), visual: p.visual.kind, guide: p.radio.guide.open } } else { p.free.usual.clone() }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: usual.browsing, group: p.browse.group, stop_after: p.stop_after, menu_bar: p.menu_bar, menu_hides: hides_text(p.menu_hides), only_finds: p.finding.on, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, resume_paused: p.resume_paused, habits: p.habits, ask_first: p.list_page.ask_first, place: p.places_page.folder.clone(), album_group: p.albums_used.0.clone(), album_sort: p.albums_used.1.clone(), texts: p.texts.texts.clone(), quick: Quick { tags: p.quick.tags.clone(), services: p.quick.services.clone(), ask: p.quick.ask }, various: p.various, no_duplicates: p.list_page.no_duplicates, mirror: p.mirroring.mirror.clone(), stay_awake: p.stay_awake, always_awake: p.always_awake, screen_on: p.screen_on, guide: usual.guide, station_pictures: p.radio.pictures, station_counts: p.radio.counts, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style, cover_sites: p.covers.sites.clone(), picture: picture_text(p.covers.kind_out, p.covers.quality), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, list_pictures: p.list_pictures, visual: usual.visual, spectrum: p.visual.style, gram: p.visual.roll.style, tall: p.visual.tall, meters: p.visual.meter_style, shape: p.visual.shape_style, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), lyrics_places: p.lyrics.places.clone(), lyrics_looks: p.lyrics.looks.clone(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: usual.filtering, filters: usual.filters.clone(), playing: p.resumption(), scanner: p.scanner, disc: p.disc.settings, layout: if p.free.layout is .Some(l) { l.text() } else { "" }, layouts: [l.text() for l in p.free.kept], edges_held: p.free.held, language: p.language.clone(), scenes: p.scenes.settings.clone(), search_rules: p.search_rules.clone(), starts_hidden: p.starts_hidden, list_style: p.list_style.clone(), drives: p.cds.kept.clone(), favourite_scenes: p.scenes.favourites.clone(), only_favourites: p.scenes.only_favourites }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: usual.browsing, group: p.browse.group, stop_after: p.stop_after, menu_bar: p.menu_bar, closes_to_tray: p.closes_to_tray, desktop_controls: p.desktop_controls, menu_hides: hides_text(p.menu_hides), only_finds: p.finding.on, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, resume_paused: p.resume_paused, habits: p.habits, ask_first: p.list_page.ask_first, place: p.places_page.folder.clone(), album_group: p.albums_used.0.clone(), album_sort: p.albums_used.1.clone(), texts: p.texts.texts.clone(), quick: Quick { tags: p.quick.tags.clone(), services: p.quick.services.clone(), ask: p.quick.ask }, various: p.various, no_duplicates: p.list_page.no_duplicates, mirror: p.mirroring.mirror.clone(), stay_awake: p.stay_awake, always_awake: p.always_awake, screen_on: p.screen_on, guide: usual.guide, station_pictures: p.radio.pictures, station_counts: p.radio.counts, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style, cover_sites: p.covers.sites.clone(), picture: picture_text(p.covers.kind_out, p.covers.quality), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, list_pictures: p.list_pictures, visual: usual.visual, spectrum: p.visual.style, gram: p.visual.roll.style, tall: p.visual.tall, meters: p.visual.meter_style, shape: p.visual.shape_style, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), lyrics_places: p.lyrics.places.clone(), lyrics_looks: p.lyrics.looks.clone(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: usual.filtering, filters: usual.filters.clone(), playing: p.resumption(), scanner: p.scanner, disc: p.disc.settings, layout: if p.free.layout is .Some(l) { l.text() } else { "" }, layouts: [l.text() for l in p.free.kept], edges_held: p.free.held, language: p.language.clone(), scenes: p.scenes.settings.clone(), search_rules: p.search_rules.clone(), starts_hidden: p.starts_hidden, list_style: p.list_style.clone(), drives: p.cds.kept.clone(), favourite_scenes: p.scenes.favourites.clone(), only_favourites: p.scenes.only_favourites }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -306,6 +312,8 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.browse.group = s.group
     p.stop_after = s.stop_after
     p.menu_bar = s.menu_bar
+    p.closes_to_tray = s.closes_to_tray
+    p.desktop_controls = s.desktop_controls
     p.menu_hides = read_hides(s.menu_hides)
     p.finding.on = s.only_finds
     p.queue.keeps = s.use_queue

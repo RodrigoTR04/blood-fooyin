@@ -140,6 +140,10 @@ pub enum Msg {
     Menu(MenuMsg)
     Drag(DragMsg)
     Ask(AskMsg)
+    /// Shows the folder with the player's own files.
+    OpenData
+    /// How many days the statistics are for, as it's typed.
+    TypeDays(str)
     Tip(TipMsg)
     MenuPage(MenuPageMsg)
     /// Changing a tag in the list.
@@ -441,6 +445,7 @@ pub struct Player {
     priv ran_out: bool = false
     /// The menu and the question that are open over the window, and whether the question should get the keyboard.
     pub menu: Option<Menu> = .None
+    pub typed_days: str = ""
     pub tip: Tip = Tip {}
     /// The entries of menus that aren't wanted.
     pub menu_hides: Set<str> = Set.new()
@@ -520,6 +525,8 @@ pub struct Player {
     pub notify: bool = false
     /// Whether there's an icon in the tray, whether a tray has it, whether the window is hidden, and what it was told last.
     pub tray: bool = false
+    pub closes_to_tray: bool = true
+    pub desktop_controls: bool = true
     pub tray_there: bool = false
     pub hidden: bool = false
     pub told_tray: str = ""
@@ -1930,6 +1937,12 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
+        .OpenData => { if !p.organise.data.is_empty() { p.quick.to_run.push("${p.organise.data}/fooyin-blood") } }
+        .TypeDays(text) => {
+            p.typed_days = text.clone()
+            let n = fycore.leading_number(fycore.text.trimmed(text))
+            if n > 0 && n <= 36_500 { p.update(.ShowDays(n), mut out, mut jobs) }
+        }
         .Tip(m) => p.update_tip(m)
         .MenuPage(m) => p.update_menu_page(m)
         .Cell(m) => p.update_cell(m)
@@ -1938,7 +1951,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Ask(m) => p.update_ask(m, mut out, mut jobs)
         .Back => { if !(p.cell is .None) { p.cell = .None } else if p.drag.on { p.drag = Drag {} } else if !p.asks_first(.Close) { close_pages(mut p) } }
         // The music goes on if there's a way to get the window back.
-        .CloseWindow => { if p.tray && p.tray_there { p.hidden = true } else { p.quitting = true } }
+        .CloseWindow => { if p.tray && p.tray_there && p.closes_to_tray { p.hidden = true } else { p.quitting = true } }
         .Devices(m) => p.update_devices(m, mut jobs)
         .ShowYear(year) => {
             p.records.library = false

@@ -58,6 +58,10 @@
         <translation>Otevřít</translation>
     </message>
     <message>
+        <source>Reset</source>
+        <translation>Obnovit</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Zrušit</translation>
     </message>
@@ -468,10 +472,6 @@
     <message>
         <source>Details</source>
         <translation>Podrobnosti</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Obnovit</translation>
     </message>
 </context>
 <context>

@@ -58,6 +58,10 @@
         <translation>開啟</translation>
     </message>
     <message>
+        <source>Reset</source>
+        <translation>重設</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -464,10 +468,6 @@
     <message>
         <source>Details</source>
         <translation>詳細資訊</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>重設</translation>
     </message>
 </context>
 <context>

@@ -58,6 +58,10 @@
         <translation>Öppna</translation>
     </message>
     <message>
+        <source>Reset</source>
+        <translation>Återställ</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Avbryt</translation>
     </message>
@@ -460,10 +464,6 @@
     <message>
         <source>Details</source>
         <translation>Detaljer</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Återställ</translation>
     </message>
 </context>
 <context>

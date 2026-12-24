@@ -14,3 +14,22 @@ test "a search is taken apart into its rules and put together again" {
     assert own.rules.len() == 1 && own.rules[0].starts_with("genre")
     assert rules_of("").rules.is_empty() && rules_of("(a) AND (b").rules.len() == 1 && rules_of("(x IS 1)").rules == ["x IS 1"]
 }
+
+test "comparisons and their opposites find opposite tracks" {
+    provide { std.sys.Clock.Fixed } {
+        let t = fycore.Track { path: "/a.flac", title: "4", bitrate: 4 }
+        for f in rule_fields() {
+            if f.name != "title" && f.name != "bitrate" { continue }
+            let all = comparisons(f.kind)
+            for c in all {
+                if !c.text.starts_with("NOT ") { continue }
+                let found: Vec<bool> = []
+                for text in [c.text.clone(), c.text[4..].clone()] {
+                    let .Some(rule) = rule_text(f, Comparison { label: "", text: text.clone(), value: c.value }, "4") else { assert false }
+                    found.push(fycore.script.Query.parse(rule).matches(t, fycore.script.Context {}))
+                }
+                assert found == [false, true]
+            }
+        }
+    }
+}

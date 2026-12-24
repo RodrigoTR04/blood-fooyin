@@ -24,6 +24,8 @@ pub enum SettingMsg {
     Notify
     Discord
     Tray
+    ClosesToTray
+    DesktopControls
     Wave
     PlaysInFiles
     Tags(fyaudio.TagStyle)
@@ -149,6 +151,8 @@ pub fn Player.update_settings(mut p: Player, msg: SettingMsg, mut out: Vec<fyaud
         .AlwaysAwake => { p.always_awake = !p.always_awake }
         .ScreenOn => { p.screen_on = !p.screen_on }
         .Tray => { p.tray = !p.tray }
+        .ClosesToTray => { p.closes_to_tray = !p.closes_to_tray }
+        .DesktopControls => { p.desktop_controls = !p.desktop_controls }
         .Discord => { p.discord = !p.discord }
         .Notify => { p.notify = !p.notify }
         .Visual(n) => {
@@ -177,7 +181,9 @@ priv fn choices(p: Player) -> Vec<Choice> {
         Choice { key: "always-awake", title: "Keep it awake without music too", about: if p.stay_awake { "For as long as the player is open." } else { "Only if the computer is kept awake." }, on: p.always_awake, msg: .Setting(.AlwaysAwake) }
         Choice { key: "screen", title: "Keep the screen on too", about: if p.stay_awake { "Such as for reading along with lyrics." } else { "Only if the computer is kept awake." }, on: p.screen_on, msg: .Setting(.ScreenOn) }
         Choice { key: "notify", title: "Show each track", about: "A notification from your desktop says what starts playing.", on: p.notify, msg: .Setting(.Notify) }
-        Choice { key: "tray", title: "Icon in the system tray", about: "Closing the window only hides it then, and the music goes on. Quit in the icon's menu ends the player.", on: p.tray, msg: .Setting(.Tray) }
+        Choice { key: "tray", title: "Icon in the system tray", about: "It has the controls in its menu.", on: p.tray, msg: .Setting(.Tray) }
+        Choice { key: "closes-to-tray", title: "Closing the window only hides it", about: if p.tray { "The music goes on, and Quit in the icon's menu ends the player." } else { "Only with the icon in the system tray." }, on: p.closes_to_tray, msg: .Setting(.ClosesToTray) }
+        Choice { key: "controls", title: "Let the desktop control the player", about: "Media keys, and the controls in the panel and on the lock screen.", on: p.desktop_controls, msg: .Setting(.DesktopControls) }
         Choice { key: "start-hidden", title: "Start in the system tray", about: if p.tray { "Without the window, which the icon brings." } else { "Only with the icon in the system tray." }, on: p.starts_hidden, msg: .Setting(.StartHidden) }
         Choice { key: "discord", title: "Show what's playing on Discord", about: "Others see the title, artist and album on your profile while Discord is running.", on: p.discord, msg: .Setting(.Discord) }
         Choice { key: "albums", title: "Show albums with their covers", about: "Above the first track of each album in the library and playlists.", on: p.show_albums, msg: .Setting(.Albums) }
@@ -298,6 +304,8 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
             let none = ui.kit.ButtonStyle { size: .Sm }
             button(mut v, p.look, "settings-open", p.look.say("Use those in it"), none, .SettingsFile(.Open))
             button(mut v, p.look, "settings-save", p.look.say("Save them there"), none, .SettingsFile(.Save))
+            button(mut v, p.look, "settings-usual", p.look.say("Back to the usual ones"), none, .Ask(.Open(.UsualSettings)))
+            button(mut v, p.look, "settings-data", p.look.say("Open their folder"), none, .OpenData)
         }
         v.text("font-title", p.look.say("Fonts"), plain)
         v.row("fonts", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 720.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>

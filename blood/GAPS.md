@@ -152,9 +152,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 38. Queue view
-- C++: Settings dialog (icon, artwork, header, scripts, show current, display mode), follow current, clear, move to front, randomise, reverse, sort, stop after here, drag; queue positions can be hidden; each item remembers its playlist and origin and is restored with them (src/gui/queueviewer/).
-- Port: Rows with play, remove and reorder; select all and remove clears (blood/app/free_draw.blood:68-100).
-- Build: Clear, sort, randomise, stop-after-here; row script and artwork; store origin with each item.
+- C++: Settings dialog (icon, artwork, header, scripts, show current, display mode), follow current, dragging in the part of a layout; queue positions can be hidden; each item remembers its playlist and origin and is restored with them (src/gui/queueviewer/).
+- Port: The queue as a tab can do all that a playlist can: order, mix, drag, copy, stop after one, and more (blood/app/arrange.blood). In a layout its rows play, go first and are taken out (blood/app/free_draw.blood).
+- Build: Row script and artwork; the origin with each item.
 - Depends on: Nothing.
 
 ### 39. Global shortcuts without a portal
@@ -218,8 +218,8 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 50. Listening statistics and year in review
-- C++: Periods 7/30 days, custom and every year, comparison with the period before, clickable charts, lossless share, library reach, "not listened since", longest session, image export of charts and year review, show more and less, art in cards, saved breakdown scripts (src/gui/statistics/chartsdialog.cpp:681, dialog/statisticsdialog.cpp).
-- Port: Fixed periods, highlights as sentences, hover descriptions, show more, breakdown by a typed script (blood/app/statistics.blood:108-126, blood/app/records.blood:141-189).
+- C++: Comparison with the period before, clickable charts, lossless share, library reach, "not listened since", longest session, image export of charts and year review, show more and less, art in cards, saved breakdown scripts (src/gui/statistics/chartsdialog.cpp:681, dialog/statisticsdialog.cpp).
+- Port: Any number of days and every year, highlights as sentences, hover descriptions, show more, breakdown by a typed script (blood/app/statistics.blood:108-126, blood/app/records.blood:141-189).
 - Build: Missing figures and highlights, comparison, saved breakdowns, image export.
 - Depends on: Every-play history for some figures.
 
@@ -230,9 +230,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 52. Autoplaylists
-- C++: Nested rule groups with and/or/xor, "match any", limit and randomise controls, any-tag field, bit depth and file created, negated comparisons, editing a value list, full preview table, saved queries with overwrite prompt, reset (src/gui/autoplaylist/).
+- C++: Nested rule groups with and/or/xor, "match any", limit and randomise controls, any-tag field, file created, editing a value list, full preview table, saved queries with overwrite prompt, reset (src/gui/autoplaylist/).
 - Port: One level of and/or, the common fields and comparisons, count and a few examples; the rest can be typed as a query (blood/app/auto.blood:278-330, blood/core/playlist/rules.blood:15-50).
-- Build: Negated comparisons, a random choice, any-tag field, nested groups.
+- Build: A random choice, any-tag field, nested groups.
 - Depends on: Nothing.
 
 ### 53. Scripting: variables and links that give nothing
@@ -242,9 +242,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 54. Settings window, startup and folders
-- C++: A searchable category tree with apply, reset page and reset all, remembered size and page; an advanced page; open maximised, hidden or as last time (default); wait for tracks before showing; tray on close separate from the tray icon; buttons opening the program's folders (src/utils/settings/settingsdialog.cpp:264, src/gui/settings/generalpage.cpp).
-- Port: Separate pages reached by buttons, changes at once; size remembered, start hidden; export and import of settings (blood/app/settings.blood:176-305).
-- Build: Reset to defaults first; position/maximised memory; separate close-to-tray; open-folder buttons.
+- C++: A searchable category tree with apply, reset page and reset all, remembered size and page; an advanced page; open maximised or as last time (default); wait for tracks before showing (src/utils/settings/settingsdialog.cpp:264, src/gui/settings/generalpage.cpp).
+- Port: Separate pages reached by buttons, changes at once; size remembered, start hidden, closing to the tray or not; settings can be saved, opened and reset (blood/app/settings.blood:176-305).
+- Build: Position and maximised memory; a search for settings.
 - Depends on: Nothing.
 
 ### 55. ReplayGain scanning
@@ -340,9 +340,9 @@ lists that were used for that.
 - Depends on: Nothing.
 
 ### 71. Notifications, MPRIS and sleep
-- C++: Each notification button chosen (default play/pause and next), largest art size, any timeout to 60 s, portal backend; MPRIS can be switched off and carries xesam fields (src/plugins/notify, mpris, sleepinhibitor).
-- Port: One switch for buttons, timeouts from a list, MPRIS always on (blood/app/telling.blood:88-95).
-- Build: Per-button switches and MPRIS switch.
+- C++: Each notification button chosen (default play/pause and next), largest art size, any timeout to 60 s, portal backend (src/plugins/notify, mpris, sleepinhibitor).
+- Port: One switch for buttons, timeouts from a list (blood/app/telling.blood:88-95).
+- Build: Per-button switches.
 - Depends on: Nothing.
 
 ### 72. Audio CD

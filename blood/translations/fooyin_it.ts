@@ -38,6 +38,10 @@
         <translation>Cancella</translation>
     </message>
     <message>
+        <source>Reset</source>
+        <translation>Reimposta</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancella</translation>
     </message>
@@ -318,10 +322,6 @@
     <message>
         <source>Details</source>
         <translation>Dettagli</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Reimposta</translation>
     </message>
 </context>
 <context>

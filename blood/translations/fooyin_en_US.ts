@@ -54,6 +54,10 @@
         <translation>Open</translation>
     </message>
     <message>
+        <source>Reset</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
@@ -420,10 +424,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Details</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Reset</translation>
     </message>
 </context>
 <context>
