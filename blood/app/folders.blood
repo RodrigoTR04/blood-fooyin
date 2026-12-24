@@ -73,7 +73,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             let path = fycore.text.trimmed(p.page.new_folder)
             if path.is_empty() { return }
             p.page.new_folder = ""
-            p.message = "Looking through $path…"
+            p.message = p.look.fill("Looking through %1…", ["${path}"])
             jobs.push(.Open { path })
         }
         .Rename(path) => {
@@ -94,7 +94,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             let inside = path.starts_with("~/")
             for f in p.folders { if fylibrary.is_in(path, f.path) { inside = true } }
             if !inside {
-                p.message = "$path isn't in any of the library's folders"
+                p.message = p.look.fill("%1 isn't in any of the library's folders", ["${path}"])
                 return
             }
             p.page.leave_out = ""
@@ -109,7 +109,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
         .SheetFirst(side) => {
             if side == p.cue_rules.first { return }
             p.cue_rules.first = side
-            p.message = "Reading what has CUE sheets again…"
+            p.message = p.look.say("Reading what has CUE sheets again…")
             jobs.push(.UseSheets { rules: p.cue_rules.clone() })
         }
         .SheetSave(side) => {
@@ -140,7 +140,7 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             jobs.push(.UseSheets { rules: p.cue_rules.clone() })
         }
         .LookAgain => {
-            p.message = "Looking for changes…"
+            p.message = p.look.say("Looking for changes…")
             jobs.push(.LookAgain)
         }
     }
@@ -162,7 +162,7 @@ priv fn side_row(p: Player, mut v: ui.View<Msg>, key: str, label: str, now: fyco
         v.text_box("label", label, .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
         for i in 0..choices.len() {
             let side = choices[i].1
-            button(mut v, p.look, "side-$i", choices[i].0, ui.kit.ButtonStyle { kind: if side == now { .Secondary } else { .Ghost }, size: .Sm }, .Folders(if saving { .SheetSave(side) } else { .SheetFirst(side) }))
+            button(mut v, p.look, "side-$i", p.look.say(choices[i].0), ui.kit.ButtonStyle { kind: if side == now { .Secondary } else { .Ghost }, size: .Sm }, .Folders(if saving { .SheetSave(side) } else { .SheetFirst(side) }))
         }
     }
 }
@@ -177,20 +177,20 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let room = width - 14.0
     let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }
     v.row("folders-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("folders-title", "Library folders", strong)
+        v.text("folders-title", p.look.say("Library folders"), strong)
         v.space()
-        button(mut v, p.look, "watching", "Notice changes: ${if p.watching { "on" } else { "off" }}", small, .ToggleWatching)
-        button(mut v, p.look, "again", "Look for changes now", small, .Folders(.LookAgain))
-        button(mut v, p.look, "close", "Close", small, .Folders(.Close))
+        button(mut v, p.look, "watching", p.look.fill("Notice changes: %1", ["${if p.watching { p.look.say("on") } else { p.look.say("off") }}"]), small, .ToggleWatching)
+        button(mut v, p.look, "again", p.look.say("Look for changes now"), small, .Folders(.LookAgain))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Folders(.Close))
     }
     v.scroll("folders", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-        if p.folders.is_empty() { v.text("no-folders", "There are no folders yet.", muted) }
+        if p.folders.is_empty() { v.text("no-folders", p.look.say("There are no folders yet."), muted) }
         for i in 0..p.folders.len() {
             let f = p.folders[i].clone()
             v.row_at("folder", i, line) { mut v =>
                 if p.page.naming == f.path {
-                    v.field("name", "Name", p.page.new_name, field) { move text => Msg.Folders(.TypeName(text)) }
-                    button(mut v, p.look, "save-name", "Save name", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Rename(f.path.clone())))
+                    v.field("name", p.look.say("Name"), p.page.new_name, field) { move text => Msg.Folders(.TypeName(text)) }
+                    button(mut v, p.look, "save-name", p.look.say("Save name"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Rename(f.path.clone())))
                     return
                 }
                 let count = if !f.present { "Not there now" } else if f.tracks == 1 { "1 track" } else { "${grouped(f.tracks)} tracks" }
@@ -200,54 +200,54 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                 v.space()
                 let sure = p.page.removing == f.path
                 let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
-                button(mut v, p.look, "remove", if sure { "Really remove?" } else { "Remove" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Folders(.Remove(f.path.clone())))
+                button(mut v, p.look, "remove", if sure { p.look.say("Really remove?") } else { p.look.say("Remove") }, ui.kit.ButtonStyle { kind, size: .Sm }, .Folders(.Remove(f.path.clone())))
                 // This one is last, so that it stays where it is when the other gets wider to ask.
-                button(mut v, p.look, "rename", "Rename", small, .Folders(.Rename(f.path.clone())))
+                button(mut v, p.look, "rename", p.look.say("Rename"), small, .Folders(.Rename(f.path.clone())))
             }
         }
         v.row("add-folder", line) { mut v =>
-            v.field("new-folder", "Path of a folder with music", p.page.new_folder, field) { move text => Msg.Folders(.TypeFolder(text)) }
-            button(mut v, p.look, "add", "Add folder", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Add))
+            v.field("new-folder", p.look.say("Path of a folder with music"), p.page.new_folder, field) { move text => Msg.Folders(.TypeFolder(text)) }
+            button(mut v, p.look, "add", p.look.say("Add folder"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Add))
         }
-        v.text("left-title", "Left out", strong)
-        v.text("left-hint", "Removing a folder or leaving something out never deletes files, and keeps ratings and listening history.", muted)
+        v.text("left-title", p.look.say("Left out"), strong)
+        v.text("left-hint", p.look.say("Removing a folder or leaving something out never deletes files, and keeps ratings and listening history."), muted)
         for i in 0..p.left_out.len() {
             v.row_at("left", i, line) { mut v =>
                 v.text_box("path", p.left_out[i], .Fixed { pt: std.num.max(room - 130.0, 80.0) }, .Fixed { pt: 20.0 }, quiet)
                 v.space()
-                button(mut v, p.look, "back", "Take back in", small, .Folders(.TakeBack(p.left_out[i].clone())))
+                button(mut v, p.look, "back", p.look.say("Take back in"), small, .Folders(.TakeBack(p.left_out[i].clone())))
             }
         }
         v.row("leave-out", line) { mut v =>
-            v.field("leave-path", "Path of a file or folder to leave out", p.page.leave_out, field) { move text => Msg.Folders(.TypeLeaveOut(text)) }
-            button(mut v, p.look, "leave", "Leave out", small, .Folders(.LeaveOut))
+            v.field("leave-path", p.look.say("Path of a file or folder to leave out"), p.page.leave_out, field) { move text => Msg.Folders(.TypeLeaveOut(text)) }
+            button(mut v, p.look, "leave", p.look.say("Leave out"), small, .Folders(.LeaveOut))
             let count = p.selected.len()
             let style = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
-            button(mut v, p.look, "leave-selected", if count == 0 { "Leave out selected tracks" } else if count == 1 { "Leave out the selected track" } else { "Leave out the $count selected tracks" }, style, .Folders(.LeaveOutSelected))
+            button(mut v, p.look, "leave-selected", if count == 0 { p.look.say("Leave out selected tracks") } else if count == 1 { p.look.say("Leave out the selected track") } else { p.look.fill("Leave out the %1 selected tracks", ["${count}"]) }, style, .Folders(.LeaveOutSelected))
         }
         v.row("types", line) { mut v =>
-            v.field("types-field", "File types to leave out, such as wma; ogg", p.page.types, field) { move text => Msg.Folders(.TypeTypes(text)) }
-            button(mut v, p.look, "save-types", "Leave out these types", ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types }, .Folders(.SaveTypes))
+            v.field("types-field", p.look.say("File types to leave out, such as wma; ogg"), p.page.types, field) { move text => Msg.Folders(.TypeTypes(text)) }
+            button(mut v, p.look, "save-types", p.look.say("Leave out these types"), ui.kit.ButtonStyle { size: .Sm, disabled: p.page.types == p.left_types }, .Folders(.SaveTypes))
         }
         let r = p.cue_rules
-        v.text("sheets-title", "CUE sheets", strong)
-        side_row(p, mut v, "sheets-first", "What goes first", r.first, line, false)
-        side_row(p, mut v, "sheets-save", "Changes are saved in", r.save, line, true)
-        v.text("sheets-hint", sheet_hint(r), muted)
+        v.text("sheets-title", p.look.say("CUE sheets"), strong)
+        side_row(p, mut v, "sheets-first", p.look.say("What goes first"), r.first, line, false)
+        side_row(p, mut v, "sheets-save", p.look.say("Changes are saved in"), r.save, line, true)
+        v.text("sheets-hint", p.look.say(sheet_hint(r)), muted)
         v.row("sheets-album", line) { mut v =>
-            v.text_box("label", "Always the album's", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
-            v.field("album-fields", "Fields, such as ALBUM; DISCNUMBER", p.page.album_fields, field) { move text => Msg.Folders(.TypeAlbumFields(text)) }
+            v.text_box("label", p.look.say("Always the album's"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+            v.field("album-fields", p.look.say("Fields, such as ALBUM; DISCNUMBER"), p.page.album_fields, field) { move text => Msg.Folders(.TypeAlbumFields(text)) }
         }
         v.row("sheets-shared", line) { mut v =>
-            v.text_box("label", "The album's if it has them", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
-            v.field("shared-fields", "Fields, such as DATE; GENRE", p.page.shared_fields, field) { move text => Msg.Folders(.TypeSharedFields(text)) }
+            v.text_box("label", p.look.say("The album's if it has them"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, quiet)
+            v.field("shared-fields", p.look.say("Fields, such as DATE; GENRE"), p.page.shared_fields, field) { move text => Msg.Folders(.TypeSharedFields(text)) }
         }
         v.row("sheets-buttons", line) { mut v =>
-            v.text_box("rest", "Changes to other fields are for the one track.", .Fixed { pt: std.num.max(room - 260.0, 100.0) }, .Fixed { pt: 20.0 }, quiet)
+            v.text_box("rest", p.look.say("Changes to other fields are for the one track."), .Fixed { pt: std.num.max(room - 260.0, 100.0) }, .Fixed { pt: 20.0 }, quiet)
             v.space()
             let same = fycore.cue.read_fields(p.page.album_fields) == r.album && fycore.cue.read_fields(p.page.shared_fields) == r.shared
-            button(mut v, p.look, "usual-fields", "Use the usual ones", small, .Folders(.UsualFields))
-            button(mut v, p.look, "save-fields", "Save fields", ui.kit.ButtonStyle { size: .Sm, disabled: same }, .Folders(.SaveFields))
+            button(mut v, p.look, "usual-fields", p.look.say("Use the usual ones"), small, .Folders(.UsualFields))
+            button(mut v, p.look, "save-fields", p.look.say("Save fields"), ui.kit.ButtonStyle { size: .Sm, disabled: same }, .Folders(.SaveFields))
         }
     }
 }

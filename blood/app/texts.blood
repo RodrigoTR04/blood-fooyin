@@ -175,40 +175,40 @@ pub fn draw_texts(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
     let small = ui.kit.ButtonStyle { size: .Sm }
     let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     v.row("texts-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Titles and stars", strong)
+        v.text("title", p.look.say("Titles and stars"), strong)
         v.space()
-        if x != (Texts { path: x.path.clone() }) { button(mut v, p.look, "usual", "Use the usual ones", small, .Texts(.Usual)) }
-        button(mut v, p.look, "close", "Close", small, .Texts(.Close))
+        if x != (Texts { path: x.path.clone() }) { button(mut v, p.look, "usual", p.look.say("Use the usual ones"), small, .Texts(.Usual)) }
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Texts(.Close))
     }
     v.scroll("texts-page", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
         v.row("title-row", line) { mut v =>
-            v.text_box("label", "The window's title", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
-            v.field("title", "Script", x.title, field) { move text => Msg.Texts(.Title(text)) }
+            v.text_box("label", p.look.say("The window's title"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("title", p.look.say("Script"), x.title, field) { move text => Msg.Texts(.Title(text)) }
         }
         v.row("bottom-row", line) { mut v =>
-            v.text_box("label", "At the bottom", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", p.look.say("At the bottom"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("bottom", "Script, such as %codec% | %bitrate% kbps", x.bottom, field) { move text => Msg.Texts(.Bottom(text)) }
         }
         v.row("stars-row", line) { mut v =>
-            v.text_box("label", "Stars: whole, half, none", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", p.look.say("Stars: whole, half, none"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
             let now: Vec<str> = [x.stars.full.clone(), x.stars.half.clone(), x.stars.empty.clone()]
             for i in 0..3 { v.field("star-$i", ["★", "⯪", "☆"][i], now[i], field) { move text => Msg.Texts(.Star { at: i, text }) } }
         }
-        v.text("out-title", "A file with what's playing, for other programs", strong)
+        v.text("out-title", p.look.say("A file with what's playing, for other programs"), strong)
         v.row("path-row", line) { mut v =>
-            v.text_box("label", "File", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
-            v.field("path", "Its path. Nothing is written without one", x.path, field) { move text => Msg.Texts(.Path(text)) }
+            v.text_box("label", p.look.say("File"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("path", p.look.say("Its path. Nothing is written without one"), x.path, field) { move text => Msg.Texts(.Path(text)) }
         }
         v.row("script-row", line) { mut v =>
-            v.text_box("label", "What's in it", .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
-            v.field("script", "Script", x.script, field) { move text => Msg.Texts(.Script(text)) }
+            v.text_box("label", p.look.say("What's in it"), .Fixed { pt: 190.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("script", p.look.say("Script"), x.script, field) { move text => Msg.Texts(.Script(text)) }
         }
         draw_choices(mut v, p.look, "when", moment_names(), .Some(x.moments_at())) { i => Msg.Texts(.When(MOMENTS[i])) }
-        draw_switch(mut v, p.look, "append", "Each goes below the others", x.append, .Texts(.Append))
+        draw_switch(mut v, p.look, "append", p.look.say("Each goes below the others"), x.append, .Texts(.Append))
         if x.append {
             let counts: [u64; 9] = [0, 1, 5, 10, 25, 50, 100, 500, 1000]
-            draw_steps(mut v, p.look, "most", "Lines that stay", if x.most == 0 { "All" } else { "${x.most}" }, .Texts(.Most(next_to(counts, x.most, false))), .Texts(.Most(next_to(counts, x.most, true))))
+            draw_steps(mut v, p.look, "most", p.look.say("Lines that stay"), if x.most == 0 { "All" } else { "${x.most}" }, .Texts(.Most(next_to(counts, x.most, false))), .Texts(.Most(next_to(counts, x.most, true))))
         }
-        v.text("out-hint", if x.path.is_empty() { "" } else { "It's written once this page is closed. What was in the file goes, unless each goes below the others." }, muted)
+        v.text("out-hint", if x.path.is_empty() { "" } else { p.look.say("It's written once this page is closed. What was in the file goes, unless each goes below the others.") }, muted)
     }
 }

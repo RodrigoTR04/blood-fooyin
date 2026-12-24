@@ -188,10 +188,10 @@ priv fn draw_choice(p: Player, mut v: ui.View<Msg>, c: Choice, width: f32) {
     let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
         let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }
-        button(mut v, p.look, "switch", if c.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind, size: .Sm }, c.msg.clone())
+        button(mut v, p.look, "switch", if c.on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind, size: .Sm }, c.msg.clone())
         v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
-            v.text_box("title", c.title, .Fill, .Fixed { pt: 18.0 }, plain)
-            v.text_box("more", c.about, .Fill, .Fixed { pt: 18.0 }, muted)
+            v.text_box("title", p.look.say(c.title), .Fill, .Fixed { pt: 18.0 }, plain)
+            v.text_box("more", p.look.say(c.about), .Fill, .Fixed { pt: 18.0 }, muted)
         }
     }
 }
@@ -202,9 +202,9 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let muted = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
     let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     v.row("settings-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("settings-title", "Settings", strong)
+        v.text("settings-title", p.look.say("Settings"), strong)
         v.space()
-        button(mut v, p.look, "settings-close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Setting(.Close))
+        button(mut v, p.look, "settings-close", p.look.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Setting(.Close))
     }
     v.scroll("settings", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         // Each has a name, what it says and where it goes.
@@ -216,105 +216,106 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         ]
         for n in 0..(pages.len() + PAGES_IN_ROW - 1) / PAGES_IN_ROW {
             v.row_at("more-pages", n, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-                for i in 0..pages.len() { if i / PAGES_IN_ROW == n { button(mut v, p.look, "open-${pages[i].0}", pages[i].1, ui.kit.ButtonStyle { size: .Sm }, pages[i].2.clone()) } }
+                for i in 0..pages.len() { if i / PAGES_IN_ROW == n { button(mut v, p.look, "open-${pages[i].0}", p.look.say(pages[i].1), ui.kit.ButtonStyle { size: .Sm }, pages[i].2.clone()) } }
             }
         }
+        draw_languages(p, mut v, width - 14.0, plain, muted)
         let names = p.wanted_look.names()
         let chosen: Option<u64> = .None
         for i in 0..names.len() { if names[i] == p.wanted_look.name { chosen = .Some(i) } }
-        v.text("colours-title", "Colours", plain)
+        v.text("colours-title", p.look.say("Colours"), plain)
         draw_choices(mut v, p.look, "look", names, chosen) { i => Msg.Look(.Use(i)) }
         v.row("theme-file", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 720.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            if !p.wanted_look.is_built_in(p.wanted_look.name) { button(mut v, p.look, "theme-forget", "Take out of the list", ui.kit.ButtonStyle { size: .Sm }, .Look(.Forget)) }
-            v.field("theme-path", "Path of a theme file, which ends in .fyt", p.theme_path, field) { move text => Msg.Look(.File(text)) }
+            if !p.wanted_look.is_built_in(p.wanted_look.name) { button(mut v, p.look, "theme-forget", p.look.say("Take out of the list"), ui.kit.ButtonStyle { size: .Sm }, .Look(.Forget)) }
+            v.field("theme-path", p.look.say("Path of a theme file, which ends in .fyt"), p.theme_path, field) { move text => Msg.Look(.File(text)) }
             let none = ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.theme_path).is_empty() }
-            button(mut v, p.look, "theme-open", "Open", none, .Look(.OpenFile))
-            button(mut v, p.look, "theme-save", "Save this one", none, .Look(.SaveFile))
+            button(mut v, p.look, "theme-open", p.look.say("Open"), none, .Look(.OpenFile))
+            button(mut v, p.look, "theme-save", p.look.say("Save this one"), none, .Look(.SaveFile))
         }
         if p.wanted_look.name == OWN {
             v.row("own-colours", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 620.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
                 for i in 0..3 {
-                    v.text("own-label-$i", ["Background", "Text", "Accent"][i].clone(), muted)
+                    v.text("own-label-$i", p.look.say(["Background", "Text", "Accent"][i]), muted)
                     v.field("own-$i", "#rrggbb", p.wanted_look.own[i], field) { move text => Msg.Look(.Own { at: i, text }) }
                 }
             }
         }
         v.row("visual-colours", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 720.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
             for i in 0..3 {
-                v.text("visual-label-$i", ["Visuals", "Their peaks", "Waveform"][i].clone(), muted)
-                v.field("visual-$i", "As in the theme", p.wanted_look.visuals[i], field) { move text => Msg.Look(.Visual { at: i, text }) }
+                v.text("visual-label-$i", p.look.say(["Visuals", "Their peaks", "Waveform"][i]), muted)
+                v.field("visual-$i", p.look.say("As in the theme"), p.wanted_look.visuals[i], field) { move text => Msg.Look(.Visual { at: i, text }) }
             }
         }
-        v.text("tint-title", "Colours from the artwork", plain)
+        v.text("tint-title", p.look.say("Colours from the artwork"), plain)
         draw_choices(mut v, p.look, "tint", ["None", "For what stands out", "For everything"], .Some(p.wanted_look.tinted)) { i => Msg.Look(.Tint(i)) }
-        v.text("behind-title", "The artwork behind everything", plain)
+        v.text("behind-title", p.look.say("The artwork behind everything"), plain)
         draw_choices(mut v, p.look, "behind", behind_names(), .Some(p.wanted_look.behind)) { i => Msg.Look(.Behind(i)) }
-        v.text("disc-title", "The artwork is shown as", plain)
+        v.text("disc-title", p.look.say("The artwork is shown as"), plain)
         v.row("disc", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
             let d = p.disc.settings
-            for i in 0..DISC_NAMES.len() { button(mut v, p.look, "disc-$i", DISC_NAMES[i], ui.kit.ButtonStyle { kind: if d.style == i { .Secondary } else { .Ghost }, size: .Sm }, .Look(.Disc(DiscSettings { style: i, ..d }))) }
+            for i in 0..DISC_NAMES.len() { button(mut v, p.look, "disc-$i", p.look.say(DISC_NAMES[i]), ui.kit.ButtonStyle { kind: if d.style == i { .Secondary } else { .Ghost }, size: .Sm }, .Look(.Disc(DiscSettings { style: i, ..d }))) }
             if d.style > 0 {
-                button(mut v, p.look, "disc-turns", if d.spins { "Turns" } else { "Doesn't turn" }, ui.kit.ButtonStyle { kind: if d.spins { .Primary } else { .Secondary }, size: .Sm }, .Look(.Disc(DiscSettings { spins: !d.spins, ..d })))
+                button(mut v, p.look, "disc-turns", if d.spins { p.look.say("Turns") } else { p.look.say("Doesn't turn") }, ui.kit.ButtonStyle { kind: if d.spins { .Primary } else { .Secondary }, size: .Sm }, .Look(.Disc(DiscSettings { spins: !d.spins, ..d })))
                 button(mut v, p.look, "disc-slower", "−", ui.kit.ButtonStyle { size: .Sm }, .Look(.Disc(DiscSettings { rpm: next_to(SPEEDS, d.rpm, false), ..d })))
-                v.text("disc-speed", "${d.rpm} times a minute", muted)
+                v.text("disc-speed", p.look.fill("%1 times a minute", ["${d.rpm}"]), muted)
                 button(mut v, p.look, "disc-faster", "+", ui.kit.ButtonStyle { size: .Sm }, .Look(.Disc(DiscSettings { rpm: next_to(SPEEDS, d.rpm, true), ..d })))
             }
         }
-        v.text("font-title", "Fonts", plain)
+        v.text("font-title", p.look.say("Fonts"), plain)
         v.row("fonts", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 720.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text("font-label", if p.no_font { "Not there" } else { "Everything" }, muted)
-            v.field("font", "Such as Noto Sans", p.wanted_look.font, field) { move text => Msg.Look(.Font(text)) }
-            v.text("lyrics-font-label", if p.no_lyrics_font { "Not there" } else { "Lyrics" }, muted)
-            v.field("lyrics-font", "Such as Noto Serif", p.wanted_look.lyrics_font, field) { move text => Msg.Look(.LyricsFont(text)) }
+            v.text("font-label", if p.no_font { p.look.say("Not there") } else { p.look.say("Everything") }, muted)
+            v.field("font", p.look.say("Such as Noto Sans"), p.wanted_look.font, field) { move text => Msg.Look(.Font(text)) }
+            v.text("lyrics-font-label", if p.no_lyrics_font { p.look.say("Not there") } else { p.look.say("Lyrics") }, muted)
+            v.field("lyrics-font", p.look.say("Such as Noto Serif"), p.wanted_look.lyrics_font, field) { move text => Msg.Look(.LyricsFont(text)) }
         }
         v.row("scale", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text("scale-label", "Size of everything", plain)
+            v.text("scale-label", p.look.say("Size of everything"), plain)
             button(mut v, p.look, "scale-less", "−", ui.kit.ButtonStyle { size: .Sm }, .Look(.Scale(next_to(SCALES_BY, p.wanted_look.scale, false))))
             v.text("scale-now", "${p.wanted_look.scale}%", muted)
             button(mut v, p.look, "scale-more", "+", ui.kit.ButtonStyle { size: .Sm }, .Look(.Scale(next_to(SCALES_BY, p.wanted_look.scale, true))))
         }
         v.row("art-head", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text("art-title", "Where pictures are, with ; in between", plain)
+            v.text("art-title", p.look.say("Where pictures are, with ; in between"), plain)
             v.space()
-            button(mut v, p.look, "inside-first", if p.places.inside_first { "Those inside files first" } else { "Those next to files first" }, ui.kit.ButtonStyle { size: .Sm }, .Look(.InsideFirst))
-            if places_text(p.places) != places_text(fylibrary.ArtPlaces {}) { button(mut v, p.look, "usual-places", "Use the usual ones", ui.kit.ButtonStyle { size: .Sm }, .Look(.UsualPlaces)) }
+            button(mut v, p.look, "inside-first", if p.places.inside_first { p.look.say("Those inside files first") } else { p.look.say("Those next to files first") }, ui.kit.ButtonStyle { size: .Sm }, .Look(.InsideFirst))
+            if places_text(p.places) != places_text(fylibrary.ArtPlaces {}) { button(mut v, p.look, "usual-places", p.look.say("Use the usual ones"), ui.kit.ButtonStyle { size: .Sm }, .Look(.UsualPlaces)) }
         }
         let kinds: Vec<(str, fyaudio.Cover, str)> = [("Front", .Front, p.places.front.clone()), ("Back", .Back, p.places.back.clone()), ("Artist", .Artist, p.places.artist.clone())]
         for k in kinds {
             v.row("art-${k.0}", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("label", k.0, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+                v.text_box("label", p.look.say(k.0), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
                 let cover = k.1
                 v.field("places", "Such as %path%/cover.*", k.2, field) { move text => Msg.Look(.Places { cover, text }) }
             }
         }
         v.row("standing-head", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text("standing-title", "Pictures for when there's none", plain)
+            v.text("standing-title", p.look.say("Pictures for when there's none"), plain)
             v.space()
-            button(mut v, p.look, "front-for-artist", if p.places.front_for_artist { "The front for artists without one: yes" } else { "The front for artists without one: no" }, ui.kit.ButtonStyle { size: .Sm }, .Look(.FrontForArtist))
+            button(mut v, p.look, "front-for-artist", if p.places.front_for_artist { p.look.say("The front for artists without one: yes") } else { p.look.say("The front for artists without one: no") }, ui.kit.ButtonStyle { size: .Sm }, .Look(.FrontForArtist))
         }
         let standing: Vec<(str, fyaudio.Cover, str)> = [("Front", .Front, p.places.no_front.clone()), ("Back", .Back, p.places.no_back.clone()), ("Artist", .Artist, p.places.no_artist.clone())]
         for k in standing {
             v.row("standing-${k.0}", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("label", k.0, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+                v.text_box("label", p.look.say(k.0), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
                 let cover = k.1
-                v.field("path", "Path of a picture", k.2, field) { move text => Msg.Look(.Standing { cover, text }) }
+                v.field("path", p.look.say("Path of a picture"), k.2, field) { move text => Msg.Look(.Standing { cover, text }) }
             }
         }
         v.row("words-head", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text("words-title", "Where lyrics are, with ; in between", plain)
+            v.text("words-title", p.look.say("Where lyrics are, with ; in between"), plain)
             v.space()
-            button(mut v, p.look, "tags-first", if p.lyrics.places.tags_first { "Those in tags first" } else { "Those in files first" }, ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.TagsFirst))
-            if lyrics_places_text(p.lyrics.places) != lyrics_places_text(fylibrary.LyricsPlaces {}) { button(mut v, p.look, "usual-words", "Use the usual ones", ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.UsualPlaces)) }
+            button(mut v, p.look, "tags-first", if p.lyrics.places.tags_first { p.look.say("Those in tags first") } else { p.look.say("Those in files first") }, ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.TagsFirst))
+            if lyrics_places_text(p.lyrics.places) != lyrics_places_text(fylibrary.LyricsPlaces {}) { button(mut v, p.look, "usual-words", p.look.say("Use the usual ones"), ui.kit.ButtonStyle { size: .Sm }, .Lyrics(.UsualPlaces)) }
         }
         v.row("words-files", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("label", "Files", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", p.look.say("Files"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("places", "Such as %path%/%filename%.lrc", p.lyrics.places.files, field) { move text => Msg.Lyrics(.Files(text)) }
         }
         v.row("words-tags", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("label", "Tags", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-            v.field("places", "Such as LYRICS", p.lyrics.places.tags, field) { move text => Msg.Lyrics(.Tags(text)) }
+            v.text_box("label", p.look.say("Tags"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("places", p.look.say("Such as LYRICS"), p.lyrics.places.tags, field) { move text => Msg.Lyrics(.Tags(text)) }
         }
-        v.text("visual-title", "Moving with the music", plain)
+        v.text("visual-title", p.look.say("Moving with the music"), plain)
         let kind: Option<u64> = .None
         for i in 0..visual_names().len() { if visual_at(i) == (if p.free.layout is .None { p.visual.kind } else { p.free.usual.visual }) { kind = .Some(i) } }
         draw_choices(mut v, p.look, "visual", visual_names(), kind) { i => Msg.Setting(.Visual(i)) }

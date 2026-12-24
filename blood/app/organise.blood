@@ -86,11 +86,11 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
             let o = organising(p)
             if o.tracks.is_empty() { return }
             if o.pattern.is_empty() {
-                p.message = "Type how the files should be called"
+                p.message = p.look.say("Type how the files should be called")
                 return
             }
             if o.operation != fylibrary.Operation.Rename && !o.folder.starts_with("/") && !o.folder.starts_with("~/") {
-                p.message = "The folder has to start with / or ~/"
+                p.message = p.look.say("The folder has to start with / or ~/")
                 return
             }
             p.organise.busy = true
@@ -131,7 +131,7 @@ pub fn Player.planned(mut p: Player, steps: Vec<fylibrary.Step>) {
     if !p.organise.busy { return }
     p.organise.busy = false
     p.organise.steps = .Some(steps.clone())
-    p.message = if steps.is_empty() { "They're all where they should be" } else { "" }
+    p.message = if steps.is_empty() { p.look.say("They're all where they should be") } else { "" }
 }
 
 pub fn Player.organised(mut p: Player, result: fylibrary.Organised) {
@@ -152,41 +152,41 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     let count = p.selected.len()
     v.row("organise-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("organise-title", "Rename and move files", strong)
+        v.text("organise-title", p.look.say("Rename and move files"), strong)
         v.space()
-        button(mut v, p.look, "check", "Check for damage", small, .Check(.Start))
-        button(mut v, p.look, "organise-close", "Close", small, .Organise(.Close))
+        button(mut v, p.look, "check", p.look.say("Check for damage"), small, .Check(.Start))
+        button(mut v, p.look, "organise-close", p.look.say("Close"), small, .Organise(.Close))
     }
     v.scroll("organise", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         v.row("operation", line) { mut v =>
             for one in [("Rename", fylibrary.Operation.Rename), ("Move", fylibrary.Operation.Move), ("Copy", fylibrary.Operation.Copy), ("Extract from archives", fylibrary.Operation.Extract)] {
-                button(mut v, p.look, "operation-${one.0}", one.0, ui.kit.ButtonStyle { kind: if o.operation == one.1 { .Primary } else { .Ghost }, size: .Sm }, .Organise(.Use(one.1)))
+                button(mut v, p.look, "operation-${one.0}", p.look.say(one.0), ui.kit.ButtonStyle { kind: if o.operation == one.1 { .Primary } else { .Ghost }, size: .Sm }, .Organise(.Use(one.1)))
             }
-            v.text("organise-count", if count == 0 { "Select tracks in the list first." } else if count == 1 { "1 track is selected." } else { "${grouped(count)} tracks are selected." }, muted)
+            v.text("organise-count", if count == 0 { p.look.say("Select tracks in the list first.") } else if count == 1 { p.look.say("1 track is selected.") } else { p.look.fill("%1 tracks are selected.", ["${grouped(count)}"]) }, muted)
         }
         if o.operation != fylibrary.Operation.Rename {
             v.row("organise-folder", line) { mut v =>
-                v.text_box("label", "Folder", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-                v.field("folder", "Such as ~/Music", o.folder, field) { move text => Msg.Organise(.Folder(text)) }
+                v.text_box("label", p.look.say("Folder"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+                v.field("folder", p.look.say("Such as ~/Music"), o.folder, field) { move text => Msg.Organise(.Folder(text)) }
             }
         }
         v.row("organise-pattern", line) { mut v =>
-            v.text_box("label", "Name", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", p.look.say("Name"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("pattern", if o.operation == fylibrary.Operation.Rename { "Such as $$num(%track%,2) - %title%" } else { "Such as %albumartist%/%album%/$$num(%track%,2) - %title%" }, o.pattern, field) { move text => Msg.Organise(.Pattern(text)) }
         }
         draw_presets(p, mut v, .Organise, room, field)
         v.row("organise-options", line) { mut v =>
-            if o.operation != fylibrary.Operation.Rename { button(mut v, p.look, "whole", "${if o.operation == fylibrary.Operation.Extract { "Everything in the archives" } else { "Take everything in their folders along" }}: ${if o.whole { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.whole { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleWhole)) }
-            if o.operation == fylibrary.Operation.Move { button(mut v, p.look, "tidy", "Remove folders that are empty then: ${if o.tidy { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.tidy { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleTidy)) }
-            if o.operation == fylibrary.Operation.Extract && o.whole { button(mut v, p.look, "bin", "Put the archives in the trash then: ${if o.bin { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.bin { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleBin)) }
-            button(mut v, p.look, "preview", if o.busy { "Working…" } else { "Preview" }, ui.kit.ButtonStyle { kind: if o.steps is .None { .Primary } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Preview))
+            if o.operation != fylibrary.Operation.Rename { button(mut v, p.look, "whole", "${if o.operation == fylibrary.Operation.Extract { p.look.say("Everything in the archives") } else { p.look.say("Take everything in their folders along") }}: ${if o.whole { p.look.say("yes") } else { p.look.say("no") }}", ui.kit.ButtonStyle { kind: if o.whole { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleWhole)) }
+            if o.operation == fylibrary.Operation.Move { button(mut v, p.look, "tidy", p.look.fill("Remove folders that are empty then: %1", ["${if o.tidy { p.look.say("yes") } else { p.look.say("no") }}"]), ui.kit.ButtonStyle { kind: if o.tidy { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleTidy)) }
+            if o.operation == fylibrary.Operation.Extract && o.whole { button(mut v, p.look, "bin", p.look.fill("Put the archives in the trash then: %1", ["${if o.bin { p.look.say("yes") } else { p.look.say("no") }}"]), ui.kit.ButtonStyle { kind: if o.bin { .Primary } else { .Secondary }, size: .Sm }, .Organise(.ToggleBin)) }
+            button(mut v, p.look, "preview", if o.busy { p.look.say("Working…") } else { p.look.say("Preview") }, ui.kit.ButtonStyle { kind: if o.steps is .None { .Primary } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Preview))
             v.space()
             let files = if o.throwing.is_empty() { [] } else { files_of(p) }
             let sure = !files.is_empty() && files == o.throwing
             let some = if files.len() == 1 { "1 file" } else { "${files.len()} files" }
             for forever in [false, true] {
                 let this = sure && o.forever == forever
-                button(mut v, p.look, if forever { "delete" } else { "trash" }, if this { if forever { "Really delete $some for good?" } else { "Really put $some in the trash?" } } else if forever { "Delete" } else { "Trash" }, ui.kit.ButtonStyle { kind: if this { .Danger } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Trash { forever }))
+                button(mut v, p.look, if forever { "delete" } else { "trash" }, if this { if forever { p.look.fill("Really delete %1 for good?", ["${some}"]) } else { p.look.fill("Really put %1 in the trash?", ["${some}"]) } } else if forever { p.look.say("Delete") } else { p.look.say("Trash") }, ui.kit.ButtonStyle { kind: if this { .Danger } else { .Secondary }, size: .Sm, disabled: count == 0 || o.busy }, .Organise(.Trash { forever }))
             }
         }
         if o.steps is .Some(steps) {
@@ -195,16 +195,16 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
             if able > 0 {
                 v.row("organise-start", line) { mut v =>
                     let word = if o.operation == fylibrary.Operation.Rename { "Rename" } else if o.operation == fylibrary.Operation.Move { "Move" } else if o.operation == fylibrary.Operation.Copy { "Copy" } else { "Extract" }
-                    button(mut v, p.look, "start", "$word ${if able == 1 { "1 file" } else { "$able files" }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Organise(.Start))
-                    v.text("start-hint", "Nothing has been changed yet. This is what would happen:", muted)
+                    button(mut v, p.look, "start", "${word} ${if able == 1 { p.look.say("1 file") } else { p.look.fill("%1 files", ["${able}"]) }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Organise(.Start))
+                    v.text("start-hint", p.look.say("Nothing has been changed yet. This is what would happen:"), muted)
                 }
             }
             for i in 0..std.num.min(steps.len(), 200) {
                 let s = steps[i].clone()
                 v.text_box("from-$i", fycore.archive.readable(s.from), .Fixed { pt: room }, .Fixed { pt: 18.0 }, muted)
-                if s.why.is_empty() { v.text_box("to-$i", "→ ${s.to}", .Fixed { pt: room }, .Fixed { pt: 22.0 }, plain) } else { v.text_box("to-$i", "It stays, since ${s.why}", .Fixed { pt: room }, .Fixed { pt: 22.0 }, bad) }
+                if s.why.is_empty() { v.text_box("to-$i", "→ ${s.to}", .Fixed { pt: room }, .Fixed { pt: 22.0 }, plain) } else { v.text_box("to-$i", p.look.fill("It stays, since %1", ["${s.why}"]), .Fixed { pt: room }, .Fixed { pt: 22.0 }, bad) }
             }
-            if steps.len() > 200 { v.text("more-steps", "And ${steps.len() - 200} more", muted) }
+            if steps.len() > 200 { v.text("more-steps", p.look.fill("And %1 more", ["${steps.len() - 200}"]), muted) }
         } else {
             for i in 0..std.num.min(o.failed.len(), 200) { v.text_box("failed-$i", "${fycore.archive.readable(o.failed[i].from)}: ${o.failed[i].why}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, bad) }
         }

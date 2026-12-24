@@ -31,17 +31,17 @@ priv fn draw_year(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, widt
     let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
     let tile = v.style(ui.Style { bg: .Some(t.surface), radius: 6.0, pad: ui.Insets.all(8.0) })
     v.col("year", ui.Box { w: .Fixed { pt: width }, gap: 6.0 }) { mut v =>
-        v.text("year-title", "Your ${p.year}", title)
+        v.text("year-title", p.look.fill("Your %1", ["${p.year}"]), title)
         let words = year_words(r, p.year_before)
-        for i in 0..words.len() { v.text_box("words-$i", words[i], .Fixed { pt: width }, .Fixed { pt: 20.0 }, plain) }
-        v.text("songs-title", "The year in songs", bold)
+        for i in 0..words.len() { v.text_box("words-$i", p.look.say(words[i]), .Fixed { pt: width }, .Fixed { pt: 20.0 }, plain) }
+        v.text("songs-title", p.look.say("The year in songs"), bold)
         let each = (width - 5.0 * 8.0) / 6.0
         for row in 0..2 {
             v.row("months-$row", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
                 for i in row * 6..row * 6 + 6 {
                     let song: Option<fycore.history.RankedTrack> = if i < r.month_songs.len() { r.month_songs[i].clone() } else { .None }
                     v.col("month-$i", ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: 74.0 }, gap: 2.0, style: tile }) { mut v =>
-                        v.text_box("name", MONTHS[i], .Fixed { pt: each - 16.0 }, .Fixed { pt: 18.0 }, muted)
+                        v.text_box("name", p.look.say(MONTHS[i]), .Fixed { pt: each - 16.0 }, .Fixed { pt: 18.0 }, muted)
                         v.text_box("song", if song is .Some(s) { s.title.clone() } else { "–" }, .Fixed { pt: each - 16.0 }, .Fixed { pt: 19.0 }, bold)
                         v.text_box("who", if song is .Some(s) { "${s.artist}${if s.count > 1 { " · ${s.count}×" } else { "" }}" } else { "" }, .Fixed { pt: each - 16.0 }, .Fixed { pt: 18.0 }, muted)
                     }

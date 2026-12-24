@@ -131,7 +131,7 @@ pub fn Player.ripped(mut p: Player, events: Vec<RipFound>) {
             .Done { id, offset, tracks } => {
                 let good: u64 = 0
                 for t in tracks { if t.confirmed > 0 { good += 1 } }
-                p.message = if good == tracks.len() { "Others got exactly the same from this CD" } else { "$good of ${tracks.len()} tracks are the same as others'" }
+                p.message = if good == tracks.len() { p.look.say("Others got exactly the same from this CD") } else { p.look.fill("%1 of %2 tracks are the same as others'", ["${good}", "${tracks.len()}"]) }
                 p.check_page.rip = RipPage { id, offset, tracks: tracks.clone() }
                 p.check_page.stopping = false
             }
@@ -181,20 +181,20 @@ priv fn draw_rip(p: Player, mut v: ui.View<Msg>, room: f32) {
     let bad = v.style(ui.Style { color: .Some(t.accent), clip_children: true })
     if r.total > 0 {
         v.row("rip-progress", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("text", if p.check_page.stopping { "Stopping…" } else { "${if r.done >= r.total { "Going through it again for another pressing" } else { "Track ${r.done + 1} of ${r.total}" }}   ${r.name}" }, .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
+            v.text_box("text", if p.check_page.stopping { p.look.say("Stopping…") } else { "${if r.done >= r.total { p.look.say("Going through it again for another pressing") } else { p.look.fill("Track %1 of %2", ["${r.done + 1}", "${r.total}"]) }}   ${r.name}" }, .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
             v.space()
-            button(mut v, p.look, "rip-stop", "Stop", ui.kit.ButtonStyle { size: .Sm }, .Check(.Stop))
+            button(mut v, p.look, "rip-stop", p.look.say("Stop"), ui.kit.ButtonStyle { size: .Sm }, .Check(.Stop))
         }
         return
     }
     if !r.why.is_empty() { v.text_box("rip-why", r.why, .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
     if r.tracks.is_empty() { return }
-    v.text_box("rip-about", "Compared with AccurateRip${if r.offset != 0 { ", with a pressing that starts ${if r.offset > 0 { "+" } else { "" }}${r.offset} samples away" } else { "" }}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+    v.text_box("rip-about", p.look.fill("Compared with AccurateRip%1", ["${if r.offset != 0 { p.look.fill(", with a pressing that starts %1%2 samples away", ["${if r.offset > 0 { "+" } else { "" }}", "${r.offset}"]) } else { "" }}"]), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
     for i in 0..r.tracks.len() {
         let one = r.tracks[i].clone()
         v.row("ripped-$i", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 22.0 }, gap: 10.0, align: .Center }) { mut v =>
             v.text_box("name", one.track.display_title(), .Fixed { pt: room * 0.4 }, .Fixed { pt: 18.0 }, plain)
-            v.text_box("state", if one.confirmed == 1 { "1 other got the same" } else if one.confirmed > 0 { "${one.confirmed} others got the same" } else { "Nobody got the same" }, .Fixed { pt: 200.0 }, .Fixed { pt: 18.0 }, if one.confirmed > 0 { muted } else { bad })
+            v.text_box("state", if one.confirmed == 1 { p.look.say("1 other got the same") } else if one.confirmed > 0 { p.look.fill("%1 others got the same", ["${one.confirmed}"]) } else { p.look.say("Nobody got the same") }, .Fixed { pt: 200.0 }, .Fixed { pt: 18.0 }, if one.confirmed > 0 { muted } else { bad })
             v.text_box("sums", "${sum_text(one.sums.old)}  ${sum_text(one.sums.new)}", .Fixed { pt: room * 0.6 - 220.0 }, .Fixed { pt: 18.0 }, muted)
         }
     }

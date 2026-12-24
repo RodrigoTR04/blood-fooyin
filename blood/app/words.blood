@@ -217,24 +217,24 @@ priv fn draw_words(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
     v.key(.Enter, ui.Mods { cmd: true }, .Words(.Time))
     v.key(.Delete, ui.Mods { cmd: true }, .Words(.Remove))
     v.row("words-head", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text_box("words-title", if w.track is .Some(track) { "Lyrics of ${track.display_title()}" } else { "Lyrics" }, .Fixed { pt: std.num.max(width - 480.0, 60.0) }, .Fixed { pt: 20.0 }, strong)
+        v.text_box("words-title", if w.track is .Some(track) { p.look.fill("Lyrics of %1", ["${track.display_title()}"]) } else { p.look.say("Lyrics") }, .Fixed { pt: std.num.max(width - 480.0, 60.0) }, .Fixed { pt: 20.0 }, strong)
         v.space()
-        button(mut v, p.look, "words-paste", "Paste", small, .Words(.Paste))
-        button(mut v, p.look, "words-reset", "Undo all", ui.kit.ButtonStyle { size: .Sm, disabled: w.text() == w.start }, .Words(.Reset))
+        button(mut v, p.look, "words-paste", p.look.say("Paste"), small, .Words(.Paste))
+        button(mut v, p.look, "words-reset", p.look.say("Undo all"), ui.kit.ButtonStyle { size: .Sm, disabled: w.text() == w.start }, .Words(.Reset))
         let can_tag = if w.track is .Some(track) { fyaudio.can_write(track.path) && !track.is_part() } else { false }
-        button(mut v, p.look, "words-file", if w.replacing == "file" { "Replace the file?" } else { "Save as a file" }, ui.kit.ButtonStyle { kind: if w.replacing == "file" { .Danger } else { .Primary }, size: .Sm }, .Words(.Save { tag: false }))
-        button(mut v, p.look, "words-tag", if w.replacing == "tag" { "Replace the tag?" } else { "Save in tags" }, ui.kit.ButtonStyle { kind: if w.replacing == "tag" { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Words(.Save { tag: true }))
-        button(mut v, p.look, "words-cancel", "Cancel", small, .Words(.Cancel))
+        button(mut v, p.look, "words-file", if w.replacing == "file" { p.look.say("Replace the file?") } else { p.look.say("Save as a file") }, ui.kit.ButtonStyle { kind: if w.replacing == "file" { .Danger } else { .Primary }, size: .Sm }, .Words(.Save { tag: false }))
+        button(mut v, p.look, "words-tag", if w.replacing == "tag" { p.look.say("Replace the tag?") } else { p.look.say("Save in tags") }, ui.kit.ButtonStyle { kind: if w.replacing == "tag" { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Words(.Save { tag: true }))
+        button(mut v, p.look, "words-cancel", p.look.say("Cancel"), small, .Words(.Cancel))
     }
     v.row("words-tools", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
-        button(mut v, p.look, "words-time", "Time: ${fycore.words.clock(p.position_ms)}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !timing }, .Words(.Time))
-        button(mut v, p.look, "words-hear", "Play from here", ui.kit.ButtonStyle { size: .Sm, disabled: !timed || !timing }, .Words(.Hear))
+        button(mut v, p.look, "words-time", p.look.fill("Time: %1", ["${fycore.words.clock(p.position_ms)}"]), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !timing }, .Words(.Time))
+        button(mut v, p.look, "words-hear", p.look.say("Play from here"), ui.kit.ButtonStyle { size: .Sm, disabled: !timed || !timing }, .Words(.Hear))
         button(mut v, p.look, "words-earlier", "−0.1 s", on_timed, .Words(.Shift(-100)))
         button(mut v, p.look, "words-later", "+0.1 s", on_timed, .Words(.Shift(100)))
-        button(mut v, p.look, "words-untime", "No time", on_timed, .Words(.Untime))
-        button(mut v, p.look, "words-untime-all", "No times at all", small, .Words(.UntimeAll))
-        button(mut v, p.look, "words-remove", "Remove line", small, .Words(.Remove))
-        v.text("words-hint", if timing { "Ctrl+Enter times a line and goes on" } else { "Play the track to take times from it" }, muted)
+        button(mut v, p.look, "words-untime", p.look.say("No time"), on_timed, .Words(.Untime))
+        button(mut v, p.look, "words-untime-all", p.look.say("No times at all"), small, .Words(.UntimeAll))
+        button(mut v, p.look, "words-remove", p.look.say("Remove line"), small, .Words(.Remove))
+        v.text("words-hint", if timing { p.look.say("Ctrl+Enter times a line and goes on") } else { p.look.say("Play the track to take times from it") }, muted)
     }
     v.col("words", ui.Box { w: .Fill, h: .Fill, gap: WORDS_GAP }) { mut v =>
         for i in w.top..std.num.min(w.top + w.room, w.lines.len()) {

@@ -472,10 +472,10 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
     let e = s.effects
     let spec = ui.kit.SliderSpec { width: 240.0, step: 0.01 }
     v.row("fades", line) { mut v =>
-        v.text_box("label", "Fades", .Fixed { pt: 200.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(t.text), clip_children: true }))
-        v.text_box("in", "In", .Fixed { pt: FADE_WIDTH + 58.0 }, .Fixed { pt: 20.0 }, muted)
-        v.text_box("out", "Out", .Fixed { pt: FADE_WIDTH + 58.0 }, .Fixed { pt: 20.0 }, muted)
-        v.text_box("curve", "Shape", .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("label", p.look.say("Fades"), .Fixed { pt: 200.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(t.text), clip_children: true }))
+        v.text_box("in", p.look.say("In"), .Fixed { pt: FADE_WIDTH + 58.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("out", p.look.say("Out"), .Fixed { pt: FADE_WIDTH + 58.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("curve", p.look.say("Shape"), .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, muted)
     }
     let short = ui.kit.SliderSpec { width: FADE_WIDTH, step: 0.01 }
     for i in 0..FADES.len() {
@@ -483,80 +483,80 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
         let most = FADES[i].2
         let f = fade_of(e, kind)
         v.row_at("fade", i, line) { mut v =>
-            v.text_box("label", FADES[i].0, .Fixed { pt: 200.0 }, .Fixed { pt: 20.0 }, muted)
-            slider(mut v, p.look, "in", "${FADES[i].0}, in", fade_ratio(f.in_ms, most), short) { x => Msg.Equaliser(.FadeIn { kind, x }) }
+            v.text_box("label", p.look.say(FADES[i].0), .Fixed { pt: 200.0 }, .Fixed { pt: 20.0 }, muted)
+            slider(mut v, p.look, "in", p.look.fill("%1, in", ["${FADES[i].0}"]), fade_ratio(f.in_ms, most), short) { x => Msg.Equaliser(.FadeIn { kind, x }) }
             v.text_box("in-time", shown_time(f.in_ms), .Fixed { pt: 50.0 }, .Fixed { pt: 20.0 }, muted)
-            slider(mut v, p.look, "out", "${FADES[i].0}, out", fade_ratio(f.out_ms, most), short) { x => Msg.Equaliser(.FadeOut { kind, x }) }
+            slider(mut v, p.look, "out", p.look.fill("%1, out", ["${FADES[i].0}"]), fade_ratio(f.out_ms, most), short) { x => Msg.Equaliser(.FadeOut { kind, x }) }
             v.text_box("out-time", shown_time(f.out_ms), .Fixed { pt: 50.0 }, .Fixed { pt: 20.0 }, muted)
-            if f.is_on() { button(mut v, p.look, "curve", curve_name(f.curve), ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.FadeCurve(kind))) }
-            if kind == .Blend && f.is_on() { sound_switch(mut v, p.look, "albums", "Within albums too", s.blend_albums, .ToggleAlbums) }
+            if f.is_on() { button(mut v, p.look, "curve", p.look.say(curve_name(f.curve)), ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.FadeCurve(kind))) }
+            if kind == .Blend && f.is_on() { sound_switch(mut v, p.look, "albums", p.look.say("Within albums too"), s.blend_albums, .ToggleAlbums) }
         }
     }
     v.row("mixing", line) { mut v =>
-        sound_switch(mut v, p.look, "silence", "Skip long silences", e.skip_silence, .ToggleSilence)
-        sound_switch(mut v, p.look, "mono", "Mono", e.mono, .ToggleMono)
-        sound_switch(mut v, p.look, "stereo", "Surround as stereo", e.stereo, .ToggleStereo)
-        sound_switch(mut v, p.look, "swapped", "Swap left and right", e.swapped, .ToggleSwapped)
+        sound_switch(mut v, p.look, "silence", p.look.say("Skip long silences"), e.skip_silence, .ToggleSilence)
+        sound_switch(mut v, p.look, "mono", p.look.say("Mono"), e.mono, .ToggleMono)
+        sound_switch(mut v, p.look, "stereo", p.look.say("Surround as stereo"), e.stereo, .ToggleStereo)
+        sound_switch(mut v, p.look, "swapped", p.look.say("Swap left and right"), e.swapped, .ToggleSwapped)
     }
     // Two rows, since they'd be too long for one.
     for half in 0..2 {
         v.row_at("order", half, line) { mut v =>
-            v.text_box("label", if half == 0 { "One after the other" } else { "" }, .Fixed { pt: 140.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", if half == 0 { p.look.say("One after the other") } else { "" }, .Fixed { pt: 140.0 }, .Fixed { pt: 20.0 }, muted)
             for i in half * 3..half * 3 + 3 {
                 v.row_at("effect", i, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 2.0, align: .Center }) { mut v =>
                     button(mut v, p.look, "earlier", "<", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: i == 0 }, .Equaliser(.Order { at: i, later: false }))
-                    v.text_box("name", "${i + 1}. ${effect_name(e.order[i]).1}", .Fixed { pt: 124.0 }, .Fixed { pt: 20.0 }, muted)
+                    v.text_box("name", "${i + 1}. ${p.look.say(effect_name(e.order[i]).1)}", .Fixed { pt: 124.0 }, .Fixed { pt: 20.0 }, muted)
                     button(mut v, p.look, "later", ">", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: i + 1 == fyaudio.EFFECTS }, .Equaliser(.Order { at: i, later: true }))
                 }
             }
         }
     }
     v.row("speed", line) { mut v =>
-        v.text_box("label", "Speed", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
-        slider(mut v, p.look, "slider", "Speed", ((e.speed - 0.5) / 1.5).to_f32(), spec) { x => Msg.Equaliser(.Speed(x)) }
+        v.text_box("label", p.look.say("Speed"), .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+        slider(mut v, p.look, "slider", p.look.say("Speed"), ((e.speed - 0.5) / 1.5).to_f32(), spec) { x => Msg.Equaliser(.Speed(x)) }
         v.text_box("times", "${std.text.fmt_f64_fixed(e.speed, 2)} ×", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-        if e.speed != 1.0 { sound_switch(mut v, p.look, "pitch", "Keep the pitch", e.keep_pitch, .ToggleKeepPitch) }
+        if e.speed != 1.0 { sound_switch(mut v, p.look, "pitch", p.look.say("Keep the pitch"), e.keep_pitch, .ToggleKeepPitch) }
     }
     v.row("pitch", line) { mut v =>
-        v.text_box("label", "Pitch", .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
-        slider(mut v, p.look, "slider", "Pitch", ((e.pitch + 12.0) / 24.0).to_f32(), spec) { x => Msg.Equaliser(.Pitch(x)) }
-        v.text_box("steps", if e.pitch == 0.0 { "as it is" } else { "${if e.pitch > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(e.pitch, 1)} semitones" }, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("label", p.look.say("Pitch"), .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, muted)
+        slider(mut v, p.look, "slider", p.look.say("Pitch"), ((e.pitch + 12.0) / 24.0).to_f32(), spec) { x => Msg.Equaliser(.Pitch(x)) }
+        v.text_box("steps", if e.pitch == 0.0 { p.look.say("as it is") } else { p.look.fill("%1%2 semitones", ["${if e.pitch > 0.0 { "+" } else { "" }}", "${std.text.fmt_f64_fixed(e.pitch, 1)}"]) }, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted)
     }
     v.row("rate", line) { mut v =>
-        v.text_box("label", "Sample rate", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-        for i in 0..FIXED_RATES.len() { button(mut v, p.look, "rate-$i", if i == 0 { "Each track's own" } else { "${FIXED_RATES[i]} Hz" }, ui.kit.ButtonStyle { kind: if e.fixed_rate == FIXED_RATES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Rate(i))) }
+        v.text_box("label", p.look.say("Sample rate"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..FIXED_RATES.len() { button(mut v, p.look, "rate-$i", if i == 0 { p.look.say("Each track's own") } else { "${FIXED_RATES[i]} Hz" }, ui.kit.ButtonStyle { kind: if e.fixed_rate == FIXED_RATES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Rate(i))) }
     }
     if e.fixed_rate > 0 {
         v.row("kept", line) { mut v =>
-            button(mut v, p.look, "only", if e.only_kept { "Only from" } else { "Except from" }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ToggleOnly))
+            button(mut v, p.look, "only", if e.only_kept { p.look.say("Only from") } else { p.look.say("Except from") }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ToggleOnly))
             v.text_box("label", "", .Fixed { pt: 4.0 }, .Fixed { pt: 20.0 }, muted)
             for i in 0..fyaudio.KEPT_RATES.len() { if fyaudio.KEPT_RATES[i] != e.fixed_rate { button(mut v, p.look, "kept-$i", "${fyaudio.KEPT_RATES[i]} Hz", ui.kit.ButtonStyle { kind: if e.kept >> i & 1 == 1 { .Primary } else { .Secondary }, size: .Sm }, .Equaliser(.KeepRate(i))) } }
         }
     }
     if e.fixed_rate > 0 || e.speed != 1.0 || e.pitch != 0.0 {
         v.row("precision", line) { mut v =>
-            v.text_box("label", "Quality", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-            for i in 0..PRECISIONS.len() { button(mut v, p.look, "precision-$i", PRECISIONS[i].0, ui.kit.ButtonStyle { kind: if e.precision == PRECISIONS[i].1 { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Precision(i))) }
+            v.text_box("label", p.look.say("Quality"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            for i in 0..PRECISIONS.len() { button(mut v, p.look, "precision-$i", p.look.say(PRECISIONS[i].0), ui.kit.ButtonStyle { kind: if e.precision == PRECISIONS[i].1 { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Precision(i))) }
         }
     }
     if (e.fixed_rate > 0 || e.speed != 1.0 || e.pitch != 0.0) && e.precision > 0 {
         v.row("band", line) { mut v =>
-            v.text_box("label", "Highs", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", p.look.say("Highs"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
             let band = if e.soxr.band == 0 { fyaudio.USUAL_BAND } else { e.soxr.band }
-            slider(mut v, p.look, "slider", "How much of the highs stays", (band - LEAST_BAND).to_f32() / (MOST_BAND - LEAST_BAND).to_f32(), spec) { x => Msg.Equaliser(.Band(x)) }
-            v.text_box("much", if e.soxr.band == 0 { "as usual" } else { "${std.text.fmt_f64_fixed(band.to_f64() / 10.0, 1)} %" }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-            if e.soxr.band > 0 { button(mut v, p.look, "usual-band", "As usual", ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.UsualBand)) }
-            sound_switch(mut v, p.look, "images", "Allow added highs when it goes up", e.soxr.images, .ToggleImages)
+            slider(mut v, p.look, "slider", p.look.say("How much of the highs stays"), (band - LEAST_BAND).to_f32() / (MOST_BAND - LEAST_BAND).to_f32(), spec) { x => Msg.Equaliser(.Band(x)) }
+            v.text_box("much", if e.soxr.band == 0 { p.look.say("as usual") } else { "${std.text.fmt_f64_fixed(band.to_f64() / 10.0, 1)} %" }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+            if e.soxr.band > 0 { button(mut v, p.look, "usual-band", p.look.say("As usual"), ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.UsualBand)) }
+            sound_switch(mut v, p.look, "images", p.look.say("Allow added highs when it goes up"), e.soxr.images, .ToggleImages)
         }
         v.row("phase", line) { mut v =>
-            v.text_box("label", "Phase", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-            for x in PHASES { button(mut v, p.look, "phase-${x.0}", if x.1 == .Linear { "Linear" } else if x.1 == .Between { "Intermediate" } else { "Minimum" }, ui.kit.ButtonStyle { kind: if e.soxr.phase == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Phase(x.1))) }
+            v.text_box("label", p.look.say("Phase"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            for x in PHASES { button(mut v, p.look, "phase-${x.0}", if x.1 == .Linear { p.look.say("Linear") } else if x.1 == .Between { p.look.say("Intermediate") } else { p.look.say("Minimum") }, ui.kit.ButtonStyle { kind: if e.soxr.phase == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Phase(x.1))) }
         }
     }
     v.row("ready", line) { mut v =>
-        v.text_box("label", "Kept ready", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("label", p.look.say("Kept ready"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..READIES.len() { button(mut v, p.look, "ready-$i", if READIES[i] < 1000 { "${READIES[i]} ms" } else { "${READIES[i] / 1000} s" }, ui.kit.ButtonStyle { kind: if e.ready_ms == READIES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Ready(i))) }
-        v.text("ready-hint", "More helps if it stutters, but the volume changes later.", muted)
+        v.text("ready-hint", p.look.say("More helps if it stutters, but the volume changes later."), muted)
     }
     draw_device_choice(p, mut v, line, width, muted)
     draw_sending(p, mut v, line, muted)
@@ -589,11 +589,11 @@ priv fn draw_device_choice(p: Player, mut v: ui.View<Msg>, line: ui.Box, width: 
     let count = offered.len() + 2
     for r in 0..(count + across - 1) / across {
         v.row_at("device", r, line) { mut v =>
-            v.text_box("label", if r > 0 { "" } else if p.choosing_devices { "Listed" } else { "Play through" }, .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", if r > 0 { "" } else if p.choosing_devices { p.look.say("Listed") } else { p.look.say("Play through") }, .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
             for n in r * across..std.num.min((r + 1) * across, count) {
                 v.row_at("one", n, ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: 28.0 }, align: .Center }) { mut v =>
-                    if n == 0 { button(mut v, p.look, "usual", "The usual device", choice(p.sound.device.is_empty()), .Equaliser(.Device(p.devices.len()))) } else if n == count - 1 {
-                        if !p.devices.is_empty() { button(mut v, p.look, "choose", if p.choosing_devices { "Done" } else { "Hide some…" }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ChooseDevices)) }
+                    if n == 0 { button(mut v, p.look, "usual", p.look.say("The usual device"), choice(p.sound.device.is_empty()), .Equaliser(.Device(p.devices.len()))) } else if n == count - 1 {
+                        if !p.devices.is_empty() { button(mut v, p.look, "choose", if p.choosing_devices { p.look.say("Done") } else { p.look.say("Hide some…") }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ChooseDevices)) }
                     } else {
                         let d = p.devices[offered[n - 1]]
                         let title = shortened(d.title, 28)
@@ -611,19 +611,19 @@ priv fn draw_sending(p: Player, mut v: ui.View<Msg>, line: ui.Box, muted: ui.Sty
     let here = s.here()
     let all = fyaudio.all_bits()
     v.row("send-as", line) { mut v =>
-        v.text_box("label", "Send", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-        for i in 0..all.len() { button(mut v, p.look, "bits-$i", BITS_TITLES[i], choice(s.bits == all[i].1), .Equaliser(.SendAs(i))) }
+        v.text_box("label", p.look.say("Send"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        for i in 0..all.len() { button(mut v, p.look, "bits-$i", p.look.say(BITS_TITLES[i]), choice(s.bits == all[i].1), .Equaliser(.SendAs(i))) }
     }
     v.row("send-here", line) { mut v =>
-        v.text_box("label", "To this one", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-        button(mut v, p.look, "same", "The same", choice(here.bits is .None), .Equaliser(.SendHere(0)))
-        for i in 0..all.len() { button(mut v, p.look, "here-$i", BITS_TITLES[i], choice(here.bits == .Some(all[i].1)), .Equaliser(.SendHere(i + 1))) }
+        v.text_box("label", p.look.say("To this one"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        button(mut v, p.look, "same", p.look.say("The same"), choice(here.bits is .None), .Equaliser(.SendHere(0)))
+        for i in 0..all.len() { button(mut v, p.look, "here-$i", p.look.say(BITS_TITLES[i]), choice(here.bits == .Some(all[i].1)), .Equaliser(.SendHere(i + 1))) }
     }
     let presets: Vec<str> = [x.name.clone() for x in p.presets if x.kind == "sound"]
     if presets.is_empty() { return }
     v.row("preset-here", line) { mut v =>
-        v.text_box("label", "Its preset", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-        button(mut v, p.look, "none", "None", choice(here.preset.is_empty()), .Equaliser(.PresetHere("")))
+        v.text_box("label", p.look.say("Its preset"), .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+        button(mut v, p.look, "none", p.look.say("None"), choice(here.preset.is_empty()), .Equaliser(.PresetHere("")))
         for i in 0..presets.len() { button(mut v, p.look, "use-here-$i", presets[i], choice(here.preset == presets[i]), .Equaliser(.PresetHere(presets[i].clone()))) }
     }
 }
@@ -631,7 +631,7 @@ priv fn draw_sending(p: Player, mut v: ui.View<Msg>, line: ui.Box, muted: ui.Sty
 priv fn shown_time(ms: u64) -> str { if ms == 0 { "off" } else if ms < 1000 { "$ms ms" } else { "${std.text.fmt_f64_fixed(ms.to_f64() / 1000.0, if ms % 1000 == 0 { 0 } else if ms % 100 == 0 { 1 } else { 2 })} s" } }
 
 priv fn sound_switch(mut v: ui.View<Msg>, look: Look, key: str, title: str, on: bool, msg: EqualiserMsg) {
-    button(mut v, look, key, "$title: ${if on { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Equaliser(msg.clone()))
+    button(mut v, look, key, "${title}: ${if on { look.say("yes") } else { look.say("no") }}", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Equaliser(msg.clone()))
 }
 
 priv fn draw_band(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
@@ -640,7 +640,7 @@ priv fn draw_band(p: Player, mut v: ui.View<Msg>, at: u64, width: f32) {
     let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Right), clip_children: true })
     let name = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     v.row("band-$at", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 32.0 }, gap: 10.0, align: .Center }) { mut v =>
-        v.text_box("name", if at == 0 { "Everything" } else { BAND_NAMES[at - 1].clone() }, .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, name)
+        v.text_box("name", if at == 0 { p.look.say("Everything") } else { BAND_NAMES[at - 1].clone() }, .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, name)
         let spec = ui.kit.SliderSpec { width: std.num.max(width - 164.0, 80.0), step: 0.0125 }
         slider(mut v, p.look, "slider", BAND_NAMES[if at == 0 { 0 } else { at - 1 }], ((db + 20.0) / 40.0).to_f32(), spec) { x => Msg.Equaliser(.Move { at, ratio: x }) }
         v.text_box("db", "${if db > 0.0 { "+" } else { "" }}${std.text.fmt_f64_fixed(db, 1)} dB", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, quiet)
@@ -651,12 +651,12 @@ pub fn draw_equaliser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fiel
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("equaliser-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("equaliser-title", "Sound", strong)
+        v.text("equaliser-title", p.look.say("Sound"), strong)
         let kind: ui.kit.ButtonKind = if p.equaliser.on { .Primary } else { .Secondary }
-        button(mut v, p.look, "equaliser-on", if p.equaliser.on { "Equaliser: on" } else { "Equaliser: off" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Equaliser(.Toggle))
+        button(mut v, p.look, "equaliser-on", if p.equaliser.on { p.look.say("Equaliser: on") } else { p.look.say("Equaliser: off") }, ui.kit.ButtonStyle { kind, size: .Sm }, .Equaliser(.Toggle))
         v.space()
-        button(mut v, p.look, "equaliser-reset", "Set all to zero", small, .Equaliser(.Reset))
-        button(mut v, p.look, "equaliser-close", "Close", small, .Equaliser(.Close))
+        button(mut v, p.look, "equaliser-reset", p.look.say("Set all to zero"), small, .Equaliser(.Reset))
+        button(mut v, p.look, "equaliser-close", p.look.say("Close"), small, .Equaliser(.Close))
     }
     draw_choices(mut v, p.look, "equaliser-preset", [x.name.clone() for x in fyaudio.equaliser_presets()], .None) { i => Msg.Equaliser(.UsePreset(i)) }
     draw_presets(p, mut v, .Equaliser, width, field)

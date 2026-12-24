@@ -1,0 +1,748 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="sv" sourcelanguage="en">
+<context>
+    <name>arrange</name>
+    <message>
+        <source>Close</source>
+        <translation>Stäng</translation>
+    </message>
+    <message>
+        <source>Sort</source>
+        <translation>Sortering</translation>
+    </message>
+</context>
+<context>
+    <name>artwork</name>
+    <message>
+        <source>Extract</source>
+        <translation>Extrahera</translation>
+    </message>
+    <message>
+        <source>Front</source>
+        <translation>Fram</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Bak</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Artist</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>Ändring</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>New autoplaylist</source>
+        <translation>Ny autospellista</translation>
+    </message>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation>Redigera autospellista</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Skapa</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Spara</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <source>Autoplaylist</source>
+        <translation>Autospellista</translation>
+    </message>
+    <message>
+        <source>off</source>
+        <translation>av</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Ordning</translation>
+    </message>
+    <message>
+        <source>Rules</source>
+        <translation>Regler</translation>
+    </message>
+    <message>
+        <source>and</source>
+        <translation>och</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Ta bort</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Lägg till</translation>
+    </message>
+</context>
+<context>
+    <name>bars</name>
+    <message>
+        <source>Spacer</source>
+        <translation>Tomrum</translation>
+    </message>
+</context>
+<context>
+    <name>behind</name>
+    <message>
+        <source>None</source>
+        <translation>Av</translation>
+    </message>
+</context>
+<context>
+    <name>check</name>
+    <message>
+        <source>Stop</source>
+        <translation>Stopp</translation>
+    </message>
+</context>
+<context>
+    <name>columns</name>
+    <message>
+        <source>Track</source>
+        <translation>Spår</translation>
+    </message>
+    <message>
+        <source>Album artist</source>
+        <translation>Albumartist</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Längd</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Year</source>
+        <translation>År</translation>
+    </message>
+    <message>
+        <source>Genre</source>
+        <translation>Genre</translation>
+    </message>
+    <message>
+        <source>Composer</source>
+        <translation>Kompositör</translation>
+    </message>
+    <message>
+        <source>Codec</source>
+        <translation>Kodek</translation>
+    </message>
+    <message>
+        <source>File type</source>
+        <translation>Filtyp</translation>
+    </message>
+    <message>
+        <source>Bitrate</source>
+        <translation>Bittakt</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Samplingsfrekvens</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanaler</translation>
+    </message>
+    <message>
+        <source>Added</source>
+        <translation>Tillagd</translation>
+    </message>
+    <message>
+        <source>Last played</source>
+        <translation>Senast spelat</translation>
+    </message>
+    <message>
+        <source>File name</source>
+        <translation>Filnamn</translation>
+    </message>
+    <message>
+        <source>Back cover</source>
+        <translation>Baksidsomslag</translation>
+    </message>
+    <message>
+        <source>Artist picture</source>
+        <translation>Artistbild</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Kolumner</translation>
+    </message>
+    <message>
+        <source>Script</source>
+        <translation>Skript</translation>
+    </message>
+    <message>
+        <source>Up</source>
+        <translation>Upp</translation>
+    </message>
+    <message>
+        <source>Down</source>
+        <translation>Ner</translation>
+    </message>
+</context>
+<context>
+    <name>convert</name>
+    <message>
+        <source>yes</source>
+        <translation>ja</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>nej</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Konvertera</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>Kvalitet</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>Samplar</translation>
+    </message>
+    <message>
+        <source>Dither</source>
+        <translation>Gittring</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>Aldrig</translation>
+    </message>
+    <message>
+        <source>Always</source>
+        <translation>Alltid</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Mapp</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>Taggar</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volym</translation>
+    </message>
+</context>
+<context>
+    <name>covers</name>
+    <message>
+        <source>Search</source>
+        <translation>Sök</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>Fråga</translation>
+    </message>
+</context>
+<context>
+    <name>desktop</name>
+    <message>
+        <source>Playlist</source>
+        <translation>Spellista</translation>
+    </message>
+</context>
+<context>
+    <name>details</name>
+    <message>
+        <source>Details</source>
+        <translation>Detaljer</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Devices</source>
+        <translation>Enheter</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Döp om</translation>
+    </message>
+</context>
+<context>
+    <name>editor</name>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Performer</source>
+        <translation>Uppträdande</translation>
+    </message>
+    <message>
+        <source>Track number</source>
+        <translation>Spårnummer</translation>
+    </message>
+    <message>
+        <source>Disc number</source>
+        <translation>Skivnummer</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Kommentar</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Ångra</translation>
+    </message>
+</context>
+<context>
+    <name>equaliser</name>
+    <message>
+        <source>Medium</source>
+        <translation>Medium</translation>
+    </message>
+    <message>
+        <source>Mono</source>
+        <translation>Mono</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Tönhöjd</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linjär</translation>
+    </message>
+    <message>
+        <source>Intermediate</source>
+        <translation>Intermediär</translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>32-bit float</source>
+        <translation>32-bitars flyttal</translation>
+    </message>
+    <message>
+        <source>16-bit</source>
+        <translation>16-bitars</translation>
+    </message>
+    <message>
+        <source>24-bit</source>
+        <translation>24-bitars</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-bitars</translation>
+    </message>
+</context>
+<context>
+    <name>filters</name>
+    <message>
+        <source>Album Artist</source>
+        <translation>Albumartist</translation>
+    </message>
+    <message>
+        <source>Rating</source>
+        <translation>Betyg</translation>
+    </message>
+</context>
+<context>
+    <name>free</name>
+    <message>
+        <source>Dummy</source>
+        <translation>Dummy</translation>
+    </message>
+    <message>
+        <source>Tabs</source>
+        <translation>Flikar</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Position</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Spela</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Kö</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Ny spellista</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Föregående</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Paus</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Nästa</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Meny</translation>
+    </message>
+    <message>
+        <source>Playlists</source>
+        <translation>Spellistor</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>Scrobbling</source>
+        <translation>Skrobbling</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Gör om</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliotek</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Av</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öppna</translation>
+    </message>
+</context>
+<context>
+    <name>gram</name>
+    <message>
+        <source>Spectrogram</source>
+        <translation>Spektrogram</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>Fönster</translation>
+    </message>
+</context>
+<context>
+    <name>guide</name>
+    <message>
+        <source>Selections</source>
+        <translation>Selektioner</translation>
+    </message>
+    <message>
+        <source>Genres</source>
+        <translation>Genrer</translation>
+    </message>
+    <message>
+        <source>More genres</source>
+        <translation>Fler genrer</translation>
+    </message>
+    <message>
+        <source>Eras</source>
+        <translation>Eror</translation>
+    </message>
+    <message>
+        <source>Talk</source>
+        <translation>Prat</translation>
+    </message>
+</context>
+<context>
+    <name>habits</name>
+    <message>
+        <source>Playback</source>
+        <translation>Uppspelning</translation>
+    </message>
+</context>
+<context>
+    <name>keys</name>
+    <message>
+        <source>Next track</source>
+        <translation>Nästa spår</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>Föregående spår</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Tystna</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Inställningar</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Helskärm</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>Avsluta</translation>
+    </message>
+    <message>
+        <source>Copy the selected tracks</source>
+        <translation>Kopiera de valda spåren</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Flytta upp</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Flytta ner</translation>
+    </message>
+    <message>
+        <source>Love</source>
+        <translation>Älska</translation>
+    </message>
+    <message>
+        <source>Tab</source>
+        <translation>Flik</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Radera</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Vänster</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Höger</translation>
+    </message>
+</context>
+<context>
+    <name>language</name>
+    <message>
+        <source>Language</source>
+        <translation>Språk</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Edit</source>
+        <translation>Redigera</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Lyrics</source>
+        <translation>Låttext</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Clear</source>
+        <translation>Rensa</translation>
+    </message>
+</context>
+<context>
+    <name>meters</name>
+    <message>
+        <source>Oscilloscope</source>
+        <translation>Oscilloskop</translation>
+    </message>
+</context>
+<context>
+    <name>organise</name>
+    <message>
+        <source>Move</source>
+        <translation>Flytta</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiera</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Förhandsvisning</translation>
+    </message>
+</context>
+<context>
+    <name>part_looks</name>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">Typsnitt</translation>
+    </message>
+</context>
+<context>
+    <name>radio</name>
+    <message>
+        <source>Popular</source>
+        <translation>Populärt</translation>
+    </message>
+    <message>
+        <source>Top voted</source>
+        <translation>Toppröstade</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Mer</translation>
+    </message>
+</context>
+<context>
+    <name>records</name>
+    <message>
+        <source>Tracks</source>
+        <translation>Spår</translation>
+    </message>
+</context>
+<context>
+    <name>scrobble</name>
+    <message>
+        <source>Connect</source>
+        <translation>Koppla</translation>
+    </message>
+</context>
+<context>
+    <name>settings</name>
+    <message>
+        <source>Colours</source>
+        <translation>Färger</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Typsnitt</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Loved</source>
+        <translation>Älskad</translation>
+    </message>
+</context>
+<context>
+    <name>spectrum</name>
+    <message>
+        <source>Spectrum</source>
+        <translation>Spektrum</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Band</translation>
+    </message>
+</context>
+<context>
+    <name>tagging</name>
+    <message>
+        <source>No</source>
+        <translation>Nej</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Ja</translation>
+    </message>
+</context>
+<context>
+    <name>texts</name>
+    <message>
+        <source>File</source>
+        <translation>Arkiv</translation>
+    </message>
+</context>
+<context>
+    <name>theme_files</name>
+    <message>
+        <source>Base</source>
+        <translation>Bas</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Markerat</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Länk</translation>
+    </message>
+    <message>
+        <source>Button</source>
+        <translation>Knapp</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Mellanljust</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Mellan</translation>
+    </message>
+</context>
+<context>
+    <name>wave</name>
+    <message>
+        <source>Bars</source>
+        <translation>Stolpar</translation>
+    </message>
+    <message>
+        <source>smoothed average</source>
+        <translation>utjämnat medelvärde</translation>
+    </message>
+    <message>
+        <source>average</source>
+        <translation>medelvärde</translation>
+    </message>
+</context>
+<context>
+    <name>window</name>
+    <message>
+        <source>Browse</source>
+        <translation>Bläddra</translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Artwork</source>
+        <translation>Konstverk</translation>
+    </message>
+</context>
+<context>
+    <name>words</name>
+    <message>
+        <source>Paste</source>
+        <translation>Klistra in</translation>
+    </message>
+</context>
+</TS>

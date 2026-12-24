@@ -1,0 +1,61 @@
+/// Which language the window is in.
+namespace fooyin
+
+/// What languages call themselves. Files for others are listed by their code.
+priv const LANGUAGES: [(str, str); 32] = [
+    ("af", "Afrikaans"), ("ca", "Català"), ("cs", "Čeština"), ("da", "Dansk"), ("de", "Deutsch"), ("el", "Ελληνικά"), ("en_US", "American English"), ("es", "Español")
+    ("fi", "Suomi"), ("fr", "Français"), ("hu", "Magyar"), ("id", "Bahasa Indonesia"), ("ie", "Interlingue"), ("it", "Italiano"), ("ja", "日本語"), ("ko", "한국어")
+    ("lt", "Lietuvių"), ("nb_NO", "Norsk bokmål"), ("nl", "Nederlands"), ("pl", "Polski"), ("pt", "Português"), ("pt_BR", "Português do Brasil"), ("ro", "Română"), ("ru", "Русский")
+    ("sk", "Slovenčina"), ("sv", "Svenska"), ("ta", "தமிழ்"), ("th", "ไทย"), ("tr", "Türkçe"), ("uk", "Українська"), ("zh_CN", "简体中文"), ("zh_Hant", "繁體中文")
+]
+
+/// A file with a translation.
+pub struct Language {
+    pub code: str
+    pub path: str
+}
+
+pub fn Language.name(l: Language) -> str {
+    for x in LANGUAGES { if x.0 == l.code { return x.1.clone() } }
+    l.code.clone()
+}
+
+/// The code in a name such as `fooyin_pt_BR.ts`, if it's the name of such a file.
+pub fn language_code(file: str) -> Option<str> {
+    if !file.starts_with("fooyin_") || !file.ends_with(".ts") { return .None }
+    let code = file[7..file.len() - 3].clone()
+    if code.is_empty() || code.len() > 12 { return .None }
+    for b in std.bytes.of_str(code) { if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b == '_') { return .None } }
+    .Some(code)
+}
+
+pub const MOST_TRANSLATION_BYTES: u64 = 8_388_608
+
+/// Chooses one of `languages`, or English if it's past them. It's read a moment later.
+pub fn Player.choose_language(mut p: Player, n: u64) {
+    p.language = if n < p.languages.len() { p.languages[n].code.clone() } else { "" }
+    p.wants_language = true
+}
+
+/// Has everything be in this language from now on.
+pub fn Player.speak(mut p: Player, move words: fycore.translation.Words) { p.look.words = move words }
+
+pub fn draw_languages(p: Player, mut v: ui.View<Msg>, width: f32, plain: ui.StyleId, muted: ui.StyleId) {
+    if p.languages.is_empty() { return }
+    v.text("language-title", p.look.say("Language"), plain)
+    let names: Vec<str> = ["English"]
+    for l in p.languages { names.push(l.name()) }
+    let rows = rows_of_names(names, width)
+    for r in 0..rows.len() {
+        v.row("languages-$r", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+            for i in rows[r] {
+                let on = if i == 0 { p.language.is_empty() } else { p.languages[i - 1].code == p.language }
+                button(mut v, p.look, "language-$i", names[i], ui.kit.ButtonStyle { kind: if on { .Secondary } else { .Ghost }, size: .Sm }, .Language(if i == 0 { p.languages.len() } else { i - 1 }))
+            }
+        }
+    }
+    if !p.language.is_empty() { v.text("language-hint", p.look.say("What isn't translated yet is in English."), muted) }
+}
+
+/// What a playlist is called. The library isn't one that anybody named.
+pub fn Player.list_title(p: Player, l: fycore.playlist.Playlist) -> str { if l.id == LIBRARY { p.look.say(l.name) } else { l.name.clone() } }

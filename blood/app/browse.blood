@@ -168,7 +168,7 @@ pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio
         .UseOwn => {
             let script = fycore.script.parse(p.browse.typed, .IgnoreLayout)
             if !script.errors.is_empty() || script.exprs.is_empty() {
-                p.message = if script.errors.is_empty() { "Type how to group the library, with || between the levels" } else { script.errors[0].message.clone() }
+                p.message = if script.errors.is_empty() { p.look.say("Type how to group the library, with || between the levels") } else { script.errors[0].message.clone() }
                 return
             }
             p.browse.own = p.browse.typed.clone()
@@ -204,13 +204,13 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             all.push("Own")
             for i in 0..all.len() {
                 let kind: ui.kit.ButtonKind = if i == b.group { .Secondary } else { .Ghost }
-                button(mut v, p.look, "group-$i", all[i], ui.kit.ButtonStyle { kind, size: .Sm }, .Browse(.Group(i)))
+                button(mut v, p.look, "group-$i", p.look.say(all[i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Browse(.Group(i)))
             }
         }
         if b.group >= fycore.tree.groupings().len() {
             v.row("own", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
                 v.field("own-script", "Such as %genre%||%title%", b.typed, field) { move text => Msg.Browse(.Type(text)) }
-                button(mut v, p.look, "own-use", "Use", ui.kit.ButtonStyle { kind: if b.typed == b.own { .Secondary } else { .Primary }, size: .Sm }, .Browse(.UseOwn))
+                button(mut v, p.look, "own-use", p.look.say("Use"), ui.kit.ButtonStyle { kind: if b.typed == b.own { .Secondary } else { .Primary }, size: .Sm }, .Browse(.UseOwn))
             }
         }
         if b.group >= fycore.tree.groupings().len() {
@@ -222,12 +222,12 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                 }
             }
             v.row("name-row", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-                v.field("grouping-name", "Name, to keep it", p.preset_name, field) { move text => Msg.Presets(.Name(text)) }
-                button(mut v, p.look, "grouping-save", "Save", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(.Tree)))
+                v.field("grouping-name", p.look.say("Name, to keep it"), p.preset_name, field) { move text => Msg.Presets(.Name(text)) }
+                button(mut v, p.look, "grouping-save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(.Tree)))
             }
         }
         if !(b.chosen is .None) {
-            v.row("chosen", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v => button(mut v, p.look, "to-playlist", "Make a playlist of this", ui.kit.ButtonStyle { size: .Sm }, .Browse(.ToPlaylist)) }
+            v.row("chosen", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v => button(mut v, p.look, "to-playlist", p.look.say("Make a playlist of this"), ui.kit.ButtonStyle { size: .Sm }, .Browse(.ToPlaylist)) }
         }
         v.list("tree", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
             for row in at.first..at.end {
@@ -246,7 +246,7 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                     let title = if node.title.is_empty() { "Unknown" } else { node.title.clone() }
                     let wide = if has_more || row == 0 { 44.0 } else { 0.0 }
                     v.text_box("title", title, .Fixed { pt: std.num.max(width - shift - 24.0 - wide - p.picture_space(), 30.0) }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
-                    if wide > 0.0 { v.text_box("count", "$count", .Fixed { pt: wide }, .Fixed { pt: 20.0 * z }, quiet) }
+                    if wide > 0.0 { v.text_box("count", "${count}", .Fixed { pt: wide }, .Fixed { pt: 20.0 * z }, quiet) }
                 }
                 v.on_input { move e =>
                     match e.kind {

@@ -74,16 +74,16 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
     let small = ui.kit.ButtonStyle { size: .Sm }
     let play_label = if p.state == fyaudio.PLAYING { "Pause" } else { "Play" }
     v.row("controls", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        button(mut v, p.look, "previous", "Previous", small, .Previous)
-        button(mut v, p.look, "play", play_label, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
-        button(mut v, p.look, "stop", "Stop", small, .Stop)
-        button(mut v, p.look, "next", "Next", small, .Next)
-        button(mut v, p.look, "repeat", "Repeat: ${repeat_name(p.mode)}", small, .CycleRepeat)
-        button(mut v, p.look, "shuffle", "Shuffle: ${shuffle_name(p.mode)}", small, .CycleShuffle)
+        button(mut v, p.look, "previous", p.look.say("Previous"), small, .Previous)
+        button(mut v, p.look, "play", p.look.say(play_label), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .TogglePlay)
+        button(mut v, p.look, "stop", p.look.say("Stop"), small, .Stop)
+        button(mut v, p.look, "next", p.look.say("Next"), small, .Next)
+        button(mut v, p.look, "repeat", p.look.fill("Repeat: %1", ["${repeat_name(p.mode)}"]), small, .CycleRepeat)
+        button(mut v, p.look, "shuffle", p.look.fill("Shuffle: %1", ["${shuffle_name(p.mode)}"]), small, .CycleShuffle)
         button(mut v, p.look, "section", p.section_label(), ui.kit.ButtonStyle { kind: if p.section_now() is .None { .Secondary } else { .Primary }, size: .Sm, disabled: p.playing is .None || p.duration_ms() == 0 }, .RepeatSection)
         v.space()
-        v.text("volume-label", "Volume", v.style(ui.Style { color: .Some(p.look.colours.muted) }))
-        slider(mut v, p.look, "volume", "Volume", p.volume, ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) }
+        v.text("volume-label", p.look.say("Volume"), v.style(ui.Style { color: .Some(p.look.colours.muted) }))
+        slider(mut v, p.look, "volume", p.look.say("Volume"), p.volume, ui.kit.SliderSpec { width: 120.0, step: 0.05 }) { x => Msg.Volume(x) }
     }
     let duration = p.duration_ms()
     let ratio = if duration == 0 { 0.0 } else { (p.position_ms.to_f64() / duration.to_f64()).to_f32() }
@@ -91,7 +91,7 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         let time = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center) })
         v.text_box("position", fycore.format_duration(p.position_ms), .Fixed { pt: 56.0 }, .Hug, time)
         let spec = ui.kit.SliderSpec { width: seek_width(width), step: 0.05, disabled: p.playing is .None }
-        if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", "Position", ratio, spec) { x => Msg.Seek(x) } }
+        if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
         v.text_box("duration", if p.wave.remaining && duration > 0 { "−${fycore.format_duration(std.num.max(duration, p.position_ms) - p.position_ms)}" } else { fycore.format_duration(duration) }, .Fixed { pt: 56.0 }, .Hug, time)
         v.on_click(.WaveStyle(.Remaining))
     }
@@ -191,7 +191,7 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
         if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
         for n in 0..columns.len() {
             let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { " (Z–A)" } else { " (A–Z)" }
-            cell(mut v, "head-$n", "${columns[n].name}$mark", widths[n], ROW_HEIGHT * z, head)
+            cell(mut v, "head-$n", "${p.look.say(columns[n].name)}$mark", widths[n], ROW_HEIGHT * z, head)
             v.on_click(.SortBy(n))
         }
     }
@@ -215,17 +215,17 @@ pub fn Player.status(p: Player) -> str {
     if !p.message.is_empty() { return p.message.clone() }
     let total = p.shown_ms
     let count = p.shown.len()
-    let tracks = if p.tab is .Radio { if count == 1 { "1 station" } else { "$count stations" } } else { "${if count == 1 { "1 track" } else { "$count tracks" }}, ${fycore.format_duration(total)}" }
+    let tracks = if p.tab is .Radio { if count == 1 { p.look.say("1 station") } else { p.look.fill("%1 stations", ["${count}"]) } } else { "${if count == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${count}"]) }}, ${fycore.format_duration(total)}" }
     // It's worked out a moment after they're selected.
-    if p.selected.len() > 1 && p.on_list() && !(p.tab is .Radio) && p.chosen_ms > 0 { tracks = "${p.selected.len()} of $count tracks selected, ${fycore.format_duration(p.chosen_ms)} of ${fycore.format_duration(total)}" }
-    if p.scanning { return if p.tab is .Statistics || p.tab is .Lyrics { "Looking for more music…" } else { "$tracks, looking for more…" } }
-    let here = if p.tab is .Statistics || p.tab is .Lyrics { "" } else { "   ·   $tracks" }
+    if p.selected.len() > 1 && p.on_list() && !(p.tab is .Radio) && p.chosen_ms > 0 { tracks = p.look.fill("%1 of %2 tracks selected, %3 of %4", ["${p.selected.len()}", "${count}", "${fycore.format_duration(p.chosen_ms)}", "${fycore.format_duration(total)}"]) }
+    if p.scanning { return if p.tab is .Statistics || p.tab is .Lyrics { p.look.say("Looking for more music…") } else { p.look.fill("%1, looking for more…", ["${tracks}"]) } }
+    let here = if p.tab is .Statistics || p.tab is .Lyrics { "" } else { "   ·   ${tracks}" }
     let .Some(play) = p.playing else { return if here.is_empty() { "" } else { tracks } }
-    if !p.texts.bottom_now.is_empty() { return "${p.texts.bottom_now}$here" }
+    if !p.texts.bottom_now.is_empty() { return "${p.texts.bottom_now}${here}" }
     let t = play.track
     let who = if t.artists.is_empty() { t.display_title() } else { "${t.artist()} – ${t.display_title()}" }
     let format = if t.sample_rate == 0 { "" } else { "   ·   ${t.sample_rate} Hz${if t.bitrate > 0 { ", ${t.bitrate} kbps" } else { "" }}" }
-    "$who$format$here"
+    "${who}${format}${here}"
 }
 
 /// How much room everything but the playlists needs in the row of tabs.
@@ -237,30 +237,30 @@ priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
         for i in some {
             let list = p.lists[i]
             let kind: ui.kit.ButtonKind = if (p.tab == Tab.List { id: list.id }) { .Primary } else { .Ghost }
-            button(mut v, p.look, "list-${list.id}", list.name, ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
+            button(mut v, p.look, "list-${list.id}", p.list_title(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
         }
-        if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", "All (${p.lists.len() - 1})", ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
+        if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", p.look.fill("All (%1)", ["${p.lists.len() - 1}"]), ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
         button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
-        button(mut v, p.look, "new-auto", "+ Auto", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
+        button(mut v, p.look, "new-auto", p.look.say("+ Auto"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
         v.space()
         if p.free.layout is .None {
         let browse: ui.kit.ButtonKind = if p.browse.open { .Primary } else { .Secondary }
-        button(mut v, p.look, "browse", "Browse", ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Browse(.Toggle))
+        button(mut v, p.look, "browse", p.look.say("Browse"), ui.kit.ButtonStyle { kind: browse, size: .Sm }, .Browse(.Toggle))
         let filters: ui.kit.ButtonKind = if p.filters.open { .Primary } else { .Secondary }
-        button(mut v, p.look, "filter-toggle", "Filters", ui.kit.ButtonStyle { kind: filters, size: .Sm }, .Filter(.Toggle))
+        button(mut v, p.look, "filter-toggle", p.look.say("Filters"), ui.kit.ButtonStyle { kind: filters, size: .Sm }, .Filter(.Toggle))
         }
         let queue: ui.kit.ButtonKind = if p.tab is .Queue { .Primary } else { .Secondary }
-        button(mut v, p.look, "queue", "Queue (${p.queue.items.len()})", ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
+        button(mut v, p.look, "queue", p.look.fill("Queue (%1)", ["${p.queue.items.len()}"]), ui.kit.ButtonStyle { kind: queue, size: .Sm }, .Show(.Queue))
         let radio: ui.kit.ButtonKind = if p.tab is .Radio { .Primary } else { .Secondary }
-        button(mut v, p.look, "radio-tab", "Radio", ui.kit.ButtonStyle { kind: radio, size: .Sm }, .Show(.Radio))
+        button(mut v, p.look, "radio-tab", p.look.say("Radio"), ui.kit.ButtonStyle { kind: radio, size: .Sm }, .Show(.Radio))
         let lyrics: ui.kit.ButtonKind = if p.tab is .Lyrics { .Primary } else { .Secondary }
-        button(mut v, p.look, "lyrics-tab", "Lyrics", ui.kit.ButtonStyle { kind: lyrics, size: .Sm }, .Show(.Lyrics))
+        button(mut v, p.look, "lyrics-tab", p.look.say("Lyrics"), ui.kit.ButtonStyle { kind: lyrics, size: .Sm }, .Show(.Lyrics))
         let statistics: ui.kit.ButtonKind = if p.tab is .Statistics { .Primary } else { .Secondary }
-        button(mut v, p.look, "statistics", "Statistics", ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Show(.Statistics))
+        button(mut v, p.look, "statistics", p.look.say("Statistics"), ui.kit.ButtonStyle { kind: statistics, size: .Sm }, .Show(.Statistics))
         let artwork: ui.kit.ButtonKind = if p.artwork { .Primary } else { .Secondary }
-        button(mut v, p.look, "artwork", "Artwork", ui.kit.ButtonStyle { kind: artwork, size: .Sm }, .ToggleArtwork)
+        button(mut v, p.look, "artwork", p.look.say("Artwork"), ui.kit.ButtonStyle { kind: artwork, size: .Sm }, .ToggleArtwork)
         let tools: ui.kit.ButtonKind = if p.tools { .Primary } else { .Secondary }
-        button(mut v, p.look, "tools", "Files", ui.kit.ButtonStyle { kind: tools, size: .Sm }, .ToggleTools)
+        button(mut v, p.look, "tools", p.look.say("Files"), ui.kit.ButtonStyle { kind: tools, size: .Sm }, .ToggleTools)
     }
 }
 
@@ -272,7 +272,7 @@ priv fn draw_rating(p: Player, mut v: ui.View<Msg>) {
     let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
     v.row("rating", ui.Box { w: .Hug, align: .Center }) { mut v =>
         draw_stars(p, mut v)
-        button(mut v, p.look, "love", if loved { "♥ Loved" } else { "♡ Love" }, style, .ToggleLove)
+        button(mut v, p.look, "love", if loved { p.look.say("♥ Loved") } else { p.look.say("♡ Love") }, style, .ToggleLove)
     }
 }
 
@@ -292,25 +292,25 @@ priv fn draw_stars(p: Player, mut v: ui.View<Msg>) {
 priv fn draw_actions(p: Player, mut v: ui.View<Msg>) {
     let none = p.selected.len() == 0
     let style = ui.kit.ButtonStyle { size: .Sm, disabled: none }
-    button(mut v, p.look, "edit", "Edit tags", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags)
-    button(mut v, p.look, "details", "Details", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Details(.Open))
-    button(mut v, p.look, "quick", "Quick", ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Quick(.Open))
-    button(mut v, p.look, "enqueue", "Add to queue", style, .Enqueue)
+    button(mut v, p.look, "edit", p.look.say("Edit tags"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags)
+    button(mut v, p.look, "details", p.look.say("Details"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Details(.Open))
+    button(mut v, p.look, "quick", p.look.say("Quick"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .Quick(.Open))
+    button(mut v, p.look, "enqueue", p.look.say("Add to queue"), style, .Enqueue)
     let others = [i for i in 0..p.lists.len() if p.lists[i].id != LIBRARY && !p.is_fixed(p.lists[i].id) && p.tab != (Tab.List { id: p.lists[i].id })]
     if others.len() == 1 {
         let list = p.lists[others[0]]
-        button(mut v, p.look, "add-${list.id}", "Add to ${list.name}", style, .AddTo(list.id))
-    } else if others.len() > 1 { button(mut v, p.look, "add-to", "Add to…", style, .Switcher(.OpenToAdd)) }
-    if p.tab is .List { id } { if p.is_auto(id) { button(mut v, p.look, "edit-auto", "Edit autoplaylist", ui.kit.ButtonStyle { size: .Sm }, .Auto(.Edit)) } }
+        button(mut v, p.look, "add-${list.id}", p.look.fill("Add to %1", ["${list.name}"]), style, .AddTo(list.id))
+    } else if others.len() > 1 { button(mut v, p.look, "add-to", p.look.say("Add to…"), style, .Switcher(.OpenToAdd)) }
+    if p.tab is .List { id } { if p.is_auto(id) { button(mut v, p.look, "edit-auto", p.look.say("Edit autoplaylist"), ui.kit.ButtonStyle { size: .Sm }, .Auto(.Edit)) } }
     if p.can_move() {
-        button(mut v, p.look, "up", "Up", style, .ShiftSelected { down: false })
-        button(mut v, p.look, "down", "Down", style, .ShiftSelected { down: true })
+        button(mut v, p.look, "up", p.look.say("Up"), style, .ShiftSelected { down: false })
+        button(mut v, p.look, "down", p.look.say("Down"), style, .ShiftSelected { down: true })
     }
     if p.has_playlist() { if tab_list(p) is .Some(at) { if p.lists[at].auto is .None {
-        button(mut v, p.look, "lock", if p.lists[at].locked { "Unlock" } else { "Lock" }, ui.kit.ButtonStyle { kind: if p.lists[at].locked { .Primary } else { .Secondary }, size: .Sm }, .LockPlaylist)
+        button(mut v, p.look, "lock", if p.lists[at].locked { p.look.say("Unlock") } else { p.look.say("Lock") }, ui.kit.ButtonStyle { kind: if p.lists[at].locked { .Primary } else { .Secondary }, size: .Sm }, .LockPlaylist)
     } } }
-    button(mut v, p.look, "more", "More", ui.kit.ButtonStyle { size: .Sm }, .Arrange(.Open))
-    if p.can_edit() { button(mut v, p.look, "remove", "Remove", style, .RemoveSelected) }
+    button(mut v, p.look, "more", p.look.say("More"), ui.kit.ButtonStyle { size: .Sm }, .Arrange(.Open))
+    if p.can_edit() { button(mut v, p.look, "remove", p.look.say("Remove"), style, .RemoveSelected) }
 }
 
 /// Opening and saving files, and renaming and deleting the playlist.
@@ -320,21 +320,21 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     v.row("tools-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
         let history = p.tab is .Statistics
         let label = if history { "Path of a listening history or Namida backup" } else if list { "Path, new name or columns" } else { "Path, columns or order" }
-        v.field("entry", label, p.entry, field) { move text => Msg.Entry(text) }
-        button(mut v, p.look, "open", "Open", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .OpenEntry)
-        if !history { button(mut v, p.look, "places", "Look around", style, .Places(.Open)) }
-        if !(p.tab is .Lyrics) { button(mut v, p.look, "export", "Save as", style, .ExportEntry) }
+        v.field("entry", p.look.say(label), p.entry, field) { move text => Msg.Entry(text) }
+        button(mut v, p.look, "open", p.look.say("Open"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .OpenEntry)
+        if !history { button(mut v, p.look, "places", p.look.say("Look around"), style, .Places(.Open)) }
+        if !(p.tab is .Lyrics) { button(mut v, p.look, "export", p.look.say("Save as"), style, .ExportEntry) }
         if history { return }
-        button(mut v, p.look, "columns", "Columns", style, .SetColumns)
-        if !list { button(mut v, p.look, "sort", "Library order", style, .SortLibrary) }
-        button(mut v, p.look, "folders", "Folders", style, .Folders(.Open))
-        button(mut v, p.look, "organise", "Organise", style, .Organise(.Open))
-        button(mut v, p.look, "convert", "Convert", style, .Convert(.Open))
-        button(mut v, p.look, "equaliser", "Sound", style, .Equaliser(.Open))
-        button(mut v, p.look, "settings", "Settings", style, .Setting(.Open))
+        button(mut v, p.look, "columns", p.look.say("Columns"), style, .SetColumns)
+        if !list { button(mut v, p.look, "sort", p.look.say("Library order"), style, .SortLibrary) }
+        button(mut v, p.look, "folders", p.look.say("Folders"), style, .Folders(.Open))
+        button(mut v, p.look, "organise", p.look.say("Organise"), style, .Organise(.Open))
+        button(mut v, p.look, "convert", p.look.say("Convert"), style, .Convert(.Open))
+        button(mut v, p.look, "equaliser", p.look.say("Sound"), style, .Equaliser(.Open))
+        button(mut v, p.look, "settings", p.look.say("Settings"), style, .Setting(.Open))
         if list {
-            button(mut v, p.look, "rename", "Rename", style, .RenamePlaylist)
-            button(mut v, p.look, "delete", if p.is_deleting() { "Really delete?" } else { "Delete playlist" }, ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .DeletePlaylist)
+            button(mut v, p.look, "rename", p.look.say("Rename"), style, .RenamePlaylist)
+            button(mut v, p.look, "delete", if p.is_deleting() { p.look.say("Really delete?") } else { p.look.say("Delete playlist") }, ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .DeletePlaylist)
         }
     }
 }
@@ -579,7 +579,7 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
         return
     }
     if p.tab is .Radio { draw_radio_head(p, mut v, field) } else { v.row("search-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        v.field("search", "Search", p.search, field) { move text => Msg.Search(text) }
+        v.field("search", p.look.say("Search"), p.search, field) { move text => Msg.Search(text) }
         draw_actions(p, mut v)
     } }
     if p.has_searches() { draw_searches(p, mut v, width, field) }

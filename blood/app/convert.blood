@@ -149,7 +149,7 @@ priv fn Player.start_converting(mut p: Player) needs { std.sys.Clock } {
     if p.convert_page.total > 0 { return }
     let folder = fycore.text.trimmed(p.convert.folder)
     if !folder.is_empty() && !folder.starts_with("/") && !folder.starts_with("~/") {
-        p.message = "The folder has to start with / or ~/"
+        p.message = p.look.say("The folder has to start with / or ~/")
         return
     }
     let files: Vec<fylibrary.Conversion> = []
@@ -204,7 +204,7 @@ pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
 
 priv fn switch_button(mut v: ui.View<Msg>, look: Look, key: str, label: str, on: bool, msg: ConvertMsg) {
     let kind: ui.kit.ButtonKind = if on { .Primary } else { .Secondary }
-    button(mut v, look, key, "$label: ${if on { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(msg.clone()))
+    button(mut v, look, key, "${label}: ${if on { look.say("yes") } else { look.say("no") }}", ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(msg.clone()))
 }
 
 pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
@@ -220,19 +220,19 @@ pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let page = p.convert_page
     let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
     v.row("convert-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("convert-title", "Convert", strong)
+        v.text("convert-title", p.look.say("Convert"), strong)
         v.space()
-        if count == 0 && page.total == 0 { v.text("start-hint", "Select tracks in the list first.", muted) }
-        if page.total == 0 { button(mut v, p.look, "convert-start", if page.part < 100 { "Try with ${if count == 1 { "1 track" } else { "${grouped(count)} tracks" }}" } else if count == 1 { "Convert 1 track" } else { "Convert ${grouped(count)} tracks" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: count == 0 }, .Convert(.Start)) }
-        button(mut v, p.look, "convert-close", "Close", small, .Convert(.Close))
+        if count == 0 && page.total == 0 { v.text("start-hint", p.look.say("Select tracks in the list first."), muted) }
+        if page.total == 0 { button(mut v, p.look, "convert-start", if page.part < 100 { p.look.fill("Try with %1", ["${if count == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${grouped(count)}"]) }}"]) } else if count == 1 { p.look.say("Convert 1 track") } else { p.look.fill("Convert %1 tracks", ["${grouped(count)}"]) }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: count == 0 }, .Convert(.Start)) }
+        button(mut v, p.look, "convert-close", p.look.say("Close"), small, .Convert(.Close))
     }
     v.scroll("convert", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         if page.total > 0 {
             v.row("convert-progress", line) { mut v =>
                 let word = if page.stopping { "Stopping…" } else { "${page.done} of ${page.total} done, ${page.percent}%" }
-                v.text_box("convert-progress-text", "$word   ${page.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
+                v.text_box("convert-progress-text", "${word}   ${page.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
                 v.space()
-                button(mut v, p.look, "convert-stop", "Stop", small, .Convert(.Stop))
+                button(mut v, p.look, "convert-stop", p.look.say("Stop"), small, .Convert(.Stop))
             }
             return
         }
@@ -244,15 +244,15 @@ pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         let f = fycore.convert.format_of(s.choice.format)
         draw_presets(p, mut v, .Convert, room, field)
         v.row("format", line) { mut v =>
-            v.text_box("format-label", "Format", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("format-label", p.look.say("Format"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
             for i in 0..all.len() {
                 let kind: ui.kit.ButtonKind = if all[i].id == f.id { .Primary } else { .Ghost }
-                button(mut v, p.look, "format-$i", all[i].name, ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.UseFormat(i)))
+                button(mut v, p.look, "format-$i", p.look.say(all[i].name), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.UseFormat(i)))
             }
         }
         if f.rates.len() > 1 {
             v.row("rate", line) { mut v =>
-                v.text_box("rate-label", "Size", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+                v.text_box("rate-label", p.look.say("Size"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
                 for i in 0..f.rates.len() {
                     let kind: ui.kit.ButtonKind = if f.rates[i] == s.choice.rate { .Secondary } else { .Ghost }
                     button(mut v, p.look, "rate-$i", fycore.convert.rate_name(f.rates[i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.UseRate(i)))
@@ -263,93 +263,93 @@ pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         let by_quality = s.choice.rate == fycore.convert.Rate.Quality
         if if by_quality { f.quality.is_used() } else { f.kbps.is_used() } {
             v.row("amount", line) { mut v =>
-                v.text_box("amount-label", if by_quality { "Quality" } else { "Bitrate" }, .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                slider(mut v, p.look, "amount-slider", "Amount", if by_quality { f.quality.ratio(s.choice.quality) } else { f.kbps.ratio(s.choice.kbps.to_f64()) }, spec) { x => Msg.Convert(.Amount(x)) }
+                v.text_box("amount-label", if by_quality { p.look.say("Quality") } else { p.look.say("Bitrate") }, .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+                slider(mut v, p.look, "amount-slider", p.look.say("Amount"), if by_quality { f.quality.ratio(s.choice.quality) } else { f.kbps.ratio(s.choice.kbps.to_f64()) }, spec) { x => Msg.Convert(.Amount(x)) }
                 // MP3 counts the other way round.
-                v.text("amount-value", if !by_quality { "${s.choice.kbps} kbps" } else if f.id == "mp3" { "${std.text.fmt_f64_fixed(s.choice.quality, 0)}, where 0 is the best" } else { std.text.fmt_f64_fixed(s.choice.quality, if f.quality.step < 1.0 { 1 } else { 0 }) }, muted)
+                v.text("amount-value", if !by_quality { "${s.choice.kbps} kbps" } else if f.id == "mp3" { p.look.fill("%1, where 0 is the best", ["${std.text.fmt_f64_fixed(s.choice.quality, 0)}"]) } else { std.text.fmt_f64_fixed(s.choice.quality, if f.quality.step < 1.0 { 1 } else { 0 }) }, muted)
             }
         }
         if f.level.is_used() {
             v.row("level", line) { mut v =>
-                v.text_box("level-label", "Compression", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                slider(mut v, p.look, "level-slider", "Compression", f.level.ratio(s.choice.level.to_f64()), spec) { x => Msg.Convert(.Level(x)) }
+                v.text_box("level-label", p.look.say("Compression"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+                slider(mut v, p.look, "level-slider", p.look.say("Compression"), f.level.ratio(s.choice.level.to_f64()), spec) { x => Msg.Convert(.Level(x)) }
                 v.text("level-value", "${s.choice.level}", muted)
             }
         }
         if !f.bits.is_empty() {
             v.row("bits", line) { mut v =>
-                v.text_box("bits-label", "Samples", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+                v.text_box("bits-label", p.look.say("Samples"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
                 let choices: Vec<u64> = [0]
                 for b in f.bits { choices.push(b) }
                 for b in choices {
                     let kind: ui.kit.ButtonKind = if s.choice.bits == b { .Secondary } else { .Ghost }
-                    button(mut v, p.look, "bits-$b", if b == 0 { "As they are" } else { "$b bits" }, ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.Bits(b)))
+                    button(mut v, p.look, "bits-$b", if b == 0 { p.look.say("As they are") } else { p.look.fill("%1 bits", ["${b}"]) }, ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.Bits(b)))
                 }
             }
         }
         if !f.bits.is_empty() {
             v.row("dither", line) { mut v =>
-                v.text_box("dither-label", "Dither", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+                v.text_box("dither-label", p.look.say("Dither"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
                 let choices: Vec<(str, fycore.convert.Dither)> = [("When there are fewer bits", .Fitting), ("Never", .Never), ("For lossy files", .Lossy), ("Always", .Always)]
                 for i in 0..choices.len() {
                     let one = choices[i].1
-                    button(mut v, p.look, "dither-$i", choices[i].0, ui.kit.ButtonStyle { kind: if s.choice.dither == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Dither(one)))
+                    button(mut v, p.look, "dither-$i", p.look.say(choices[i].0), ui.kit.ButtonStyle { kind: if s.choice.dither == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Dither(one)))
                 }
             }
         }
         v.row("folder", line) { mut v =>
-            v.text_box("folder-label", "Folder", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            v.field("convert-folder", "Next to the old files, or a folder such as ~/Converted", s.folder, field) { move text => Msg.Convert(.Folder(text)) }
+            v.text_box("folder-label", p.look.say("Folder"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.field("convert-folder", p.look.say("Next to the old files, or a folder such as ~/Converted"), s.folder, field) { move text => Msg.Convert(.Folder(text)) }
         }
         v.row("pattern", line) { mut v =>
-            v.text_box("pattern-label", "Name", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("pattern-label", p.look.say("Name"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
             v.field("convert-pattern", "Such as %album%/%track% - %title%", s.pattern, field) { move text => Msg.Convert(.Pattern(text)) }
         }
         v.row("others", line) { mut v =>
-            v.text_box("others-label", "Bring along", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            v.field("convert-others", "Other files in the old folders, such as *.jpg; *.pdf", s.others, field) { move text => Msg.Convert(.Others(text)) }
+            v.text_box("others-label", p.look.say("Bring along"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.field("convert-others", p.look.say("Other files in the old folders, such as *.jpg; *.pdf"), s.others, field) { move text => Msg.Convert(.Others(text)) }
         }
         v.row("keep", line) { mut v =>
-            v.text_box("keep-label", "Keep", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            switch_button(mut v, p.look, "keep-tags", "Tags", s.tags, .ToggleTags)
-            switch_button(mut v, p.look, "keep-ratings", "Ratings", s.ratings, .ToggleRatings)
-            switch_button(mut v, p.look, "keep-pictures", "Pictures", s.pictures, .TogglePictures)
-            switch_button(mut v, p.look, "replace", "Replace files that are there", s.replace, .ToggleReplace)
+            v.text_box("keep-label", p.look.say("Keep"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            switch_button(mut v, p.look, "keep-tags", p.look.say("Tags"), s.tags, .ToggleTags)
+            switch_button(mut v, p.look, "keep-ratings", p.look.say("Ratings"), s.ratings, .ToggleRatings)
+            switch_button(mut v, p.look, "keep-pictures", p.look.say("Pictures"), s.pictures, .TogglePictures)
+            switch_button(mut v, p.look, "replace", p.look.say("Replace files that are there"), s.replace, .ToggleReplace)
         }
         v.row("join", line) { mut v =>
-            v.text_box("join-label", "Files", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("join-label", p.look.say("Files"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
             let joins: Vec<(str, fycore.convert.Join)> = [("One for each track", .Separate), ("One for each name", .ByName), ("All in one", .All)]
             for i in 0..joins.len() {
                 let one = joins[i].1
-                button(mut v, p.look, "join-$i", joins[i].0, ui.kit.ButtonStyle { kind: if s.join == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Join(one)))
+                button(mut v, p.look, "join-$i", p.look.say(joins[i].0), ui.kit.ButtonStyle { kind: if s.join == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Join(one)))
             }
             if s.join != fycore.convert.Join.Separate {
-                switch_button(mut v, p.look, "sheet", "CUE sheet", s.sheet, .ToggleSheet)
-                if f.id == "flac" { switch_button(mut v, p.look, "embed", "Sheet inside", s.embed, .ToggleEmbed) }
+                switch_button(mut v, p.look, "sheet", p.look.say("CUE sheet"), s.sheet, .ToggleSheet)
+                if f.id == "flac" { switch_button(mut v, p.look, "embed", p.look.say("Sheet inside"), s.embed, .ToggleEmbed) }
             }
-            switch_button(mut v, p.look, "verify", "Check afterwards", s.verify, .ToggleVerify)
+            switch_button(mut v, p.look, "verify", p.look.say("Check afterwards"), s.verify, .ToggleVerify)
         }
         v.row("volume", line) { mut v =>
-            v.text_box("volume-label", "Volume", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("volume-label", p.look.say("Volume"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
             for i in 0..3 {
                 let kind: ui.kit.ButtonKind = if s.gain == i { .Secondary } else { .Ghost }
-                button(mut v, p.look, "volume-$i", ["As it is", "Even by track, from ReplayGain", "Even by album"][i].clone(), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.Gain(i)))
+                button(mut v, p.look, "volume-$i", p.look.say(["As it is", "Even by track, from ReplayGain", "Even by album"][i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.Gain(i)))
             }
         }
         v.row("effects", line) { mut v =>
-            v.text_box("effects-label", "Sound", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            switch_button(mut v, p.look, "effects-on", "With the equaliser and effects", s.sound, .ToggleSound)
-            if s.sound { v.text("effects-hint", if p.file_sound().is_used() { "As they're set for playing now, without fading." } else { "None of them is on now, so nothing changes." }, muted) }
+            v.text_box("effects-label", p.look.say("Sound"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            switch_button(mut v, p.look, "effects-on", p.look.say("With the equaliser and effects"), s.sound, .ToggleSound)
+            if s.sound { v.text("effects-hint", if p.file_sound().is_used() { p.look.say("As they're set for playing now, without fading.") } else { p.look.say("None of them is on now, so nothing changes.") }, muted) }
         }
         v.row("part", line) { mut v =>
-            v.text_box("part-label", "How much", .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("part-label", p.look.say("How much"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
             let parts: Vec<(str, u64)> = [("Whole tracks", 100), ("The first 10%", 10), ("20%", 20), ("50%", 50)]
             for i in 0..parts.len() {
                 let n = parts[i].1
-                button(mut v, p.look, "part-$i", parts[i].0, ui.kit.ButtonStyle { kind: if page.part == n { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Part(n)))
+                button(mut v, p.look, "part-$i", p.look.say(parts[i].0), ui.kit.ButtonStyle { kind: if page.part == n { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Part(n)))
             }
-            if page.part < 100 { v.text("part-hint", "For trying the settings out.", muted) }
+            if page.part < 100 { v.text("part-hint", p.look.say("For trying the settings out."), muted) }
         }
-        if count > 0 && !page.example.is_empty() { v.text_box("example", "For example ${page.example}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
+        if count > 0 && !page.example.is_empty() { v.text_box("example", p.look.fill("For example %1", ["${page.example}"]), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
     }
 }

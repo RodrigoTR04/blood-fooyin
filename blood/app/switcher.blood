@@ -188,10 +188,10 @@ pub fn draw_switcher(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
     let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
     v.row("switcher-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", if s.adding { "Add ${if p.selected.len() == 1 { "the selected track" } else { "the ${p.selected.len()} selected tracks" }} to" } else { "Playlists" }, strong)
-        v.field("find", "Find by name", s.find, field) { move text => Msg.Switcher(.Find(text)) }
-        button(mut v, p.look, "sort", "Order by name", small, .Switcher(.SortNames))
-        button(mut v, p.look, "close", "Close", small, .Switcher(.Close))
+        v.text("title", if s.adding { p.look.fill("Add %1 to", ["${if p.selected.len() == 1 { p.look.say("the selected track") } else { p.look.fill("the %1 selected tracks", ["${p.selected.len()}"]) }}"]) } else { p.look.say("Playlists") }, strong)
+        v.field("find", p.look.say("Find by name"), s.find, field) { move text => Msg.Switcher(.Find(text)) }
+        button(mut v, p.look, "sort", p.look.say("Order by name"), small, .Switcher(.SortNames))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Switcher(.Close))
     }
     let wanted = fycore.text.upper(fycore.text.trimmed(s.find))
     let name = std.num.max(width - 330.0, 80.0)
@@ -218,28 +218,28 @@ pub fn draw_switcher(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
             v.row("list-$id", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                 v.row("open", ui.Box { w: .Fixed { pt: name + 140.0 }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center, style: row }) { mut v =>
                     v.on_click(if s.adding { Msg.AddTo(id) } else { Msg.Switcher(.Go(id)) })
-                    v.text_box("name", list.name, .Fixed { pt: name }, .Hug, if p.active == id && !(p.playing is .None) { playing } else { plain })
-                    v.text_box("count", "${if list.entries.len() == 1 { "1 track" } else { "${grouped(list.entries.len())} tracks" }}${if !(list.auto is .None) { ", auto" } else if list.locked { ", locked" } else { "" }}", .Fixed { pt: 120.0 }, .Hug, muted)
+                    v.text_box("name", p.list_title(list), .Fixed { pt: name }, .Hug, if p.active == id && !(p.playing is .None) { playing } else { plain })
+                    v.text_box("count", "${if list.entries.len() == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${grouped(list.entries.len())}"]) }}${if !(list.auto is .None) { p.look.say(", auto") } else if list.locked { p.look.say(", locked") } else { "" }}", .Fixed { pt: 120.0 }, .Hug, muted)
                 }
                 if i > 0 && !s.adding {
-                    button(mut v, p.look, "up", "Up", ui.kit.ButtonStyle { size: .Sm, disabled: k == 0 || (k == 1 && group.0.is_empty()) }, .Switcher(.Move { id, up: true }))
-                    button(mut v, p.look, "down", "Down", ui.kit.ButtonStyle { size: .Sm, disabled: k + 1 == group.1.len() }, .Switcher(.Move { id, up: false }))
-                    button(mut v, p.look, "group", "Group", ui.kit.ButtonStyle { kind: if s.typing == .Some(id) { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.GroupOf(id)))
+                    button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: k == 0 || (k == 1 && group.0.is_empty()) }, .Switcher(.Move { id, up: true }))
+                    button(mut v, p.look, "down", p.look.say("Down"), ui.kit.ButtonStyle { size: .Sm, disabled: k + 1 == group.1.len() }, .Switcher(.Move { id, up: false }))
+                    button(mut v, p.look, "group", p.look.say("Group"), ui.kit.ButtonStyle { kind: if s.typing == .Some(id) { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.GroupOf(id)))
                 }
             }
             if s.typing == .Some(id) { v.row("typing-$id", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 500.0) }, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.field("group", "Group for ${list.name}, such as Mine or Mine/Quiet", s.typed, field) { move text => Msg.Switcher(.TypeGroup(text)) }
-                button(mut v, p.look, "set", "Put it there", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Switcher(.SetGroup))
+                v.field("group", p.look.fill("Group for %1, such as Mine or Mine/Quiet", ["${list.name}"]), s.typed, field) { move text => Msg.Switcher(.TypeGroup(text)) }
+                button(mut v, p.look, "set", p.look.say("Put it there"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Switcher(.SetGroup))
             } }
             }
         }
         if s.adding { return }
-        if !s.gone.is_empty() { v.text_box("gone-title", "Deleted since the player started", .Fill, .Fixed { pt: 30.0 }, strong) }
+        if !s.gone.is_empty() { v.text_box("gone-title", p.look.say("Deleted since the player started"), .Fill, .Fixed { pt: 30.0 }, strong) }
         for i in 0..s.gone.len() {
             v.row("gone-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                 v.text_box("name", s.gone[i].name, .Fixed { pt: name }, .Hug, muted)
-                v.text_box("count", "${grouped(s.gone[i].entries.len())} tracks", .Fixed { pt: 120.0 }, .Hug, muted)
-                button(mut v, p.look, "back", "Bring it back", small, .Switcher(.Restore(i)))
+                v.text_box("count", p.look.fill("%1 tracks", ["${grouped(s.gone[i].entries.len())}"]), .Fixed { pt: 120.0 }, .Hug, muted)
+                button(mut v, p.look, "back", p.look.say("Bring it back"), small, .Switcher(.Restore(i)))
             }
         }
     }

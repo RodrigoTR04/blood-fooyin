@@ -41,7 +41,7 @@ priv fn read_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: 
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
         v.text_box("title", title, .Fixed { pt: 250.0 }, .Fixed { pt: 20.0 }, muted)
-        for i in 0..choices.len() { button(mut v, p.look, "$i", choices[i].label, ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .ReadRatings(choices[i].to.clone())) }
+        for i in 0..choices.len() { button(mut v, p.look, "$i", p.look.say(choices[i].label), ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .ReadRatings(choices[i].to.clone())) }
     }
 }
 
@@ -49,7 +49,7 @@ priv fn read_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices: 
 pub fn draw_opus_gain(p: Player, mut v: ui.View<Msg>) {
     let s = p.tag_style
     let choices: Vec<(str, fyaudio.OpusGain)> = [("Only in tags", .Tags), ("A track's in the header", .Track), ("An album's in the header", .Album), ("Taken out of the header", .Nothing)]
-    style_row(p, mut v, "opus-gain", "Gain of Opus files, when it's saved", [StyleChoice { label: c.0.clone(), on: s.opus == c.1, to: fyaudio.TagStyle { opus: c.1, ..s } } for c in choices])
+    style_row(p, mut v, "opus-gain", p.look.say("Gain of Opus files, when it's saved"), [StyleChoice { label: c.0.clone(), on: s.opus == c.1, to: fyaudio.TagStyle { opus: c.1, ..s } } for c in choices])
 }
 
 priv const READ_SCALES: [(str, u64); 5] = [("Find out", 0), ("Up to 1", 1), ("Up to 5", 5), ("Up to 10", 10), ("Up to 100", 100)]
@@ -58,29 +58,29 @@ priv const READ_SCALES: [(str, u64); 5] = [("Find out", 0), ("Up to 1", 1), ("Up
 pub fn draw_rating_read(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let r = p.rating_read.clone()
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
-    v.text("reading-title", "How ratings are read from tags", v.style(ui.Style { color: .Some(p.look.colours.text) }))
+    v.text("reading-title", p.look.say("How ratings are read from tags"), v.style(ui.Style { color: .Some(p.look.colours.text) }))
     v.row("reading-tag", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 760.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text_box("title", "Only from this tag", .Fixed { pt: 246.0 }, .Fixed { pt: 20.0 }, muted)
-        v.field("tag", "Any of FMPS_RATING and RATING", p.rating_tag, field) { move text => Msg.RatingTag(text) }
+        v.text_box("title", p.look.say("Only from this tag"), .Fixed { pt: 246.0 }, .Fixed { pt: 20.0 }, muted)
+        v.field("tag", p.look.say("Any of FMPS_RATING and RATING"), p.rating_tag, field) { move text => Msg.RatingTag(text) }
         let tag = fycore.text.upper(fycore.text.trimmed(p.rating_tag))
-        button(mut v, p.look, "use", "Use it", ui.kit.ButtonStyle { size: .Sm, disabled: tag == fycore.text.upper(r.tag) }, .ReadRatings(fycore.RatingRead { tag, ..r.clone() }))
+        button(mut v, p.look, "use", p.look.say("Use it"), ui.kit.ButtonStyle { size: .Sm, disabled: tag == fycore.text.upper(r.tag) }, .ReadRatings(fycore.RatingRead { tag, ..r.clone() }))
     }
-    read_row(p, mut v, "reading-scale", "The most it can say", [ReadChoice { label: x.0.clone(), on: r.scale == x.1, to: fycore.RatingRead { scale: x.1, ..r.clone() } } for x in READ_SCALES])
-    read_row(p, mut v, "reading-popm", "POPM frames of MP3 files, without a tag", [
+    read_row(p, mut v, "reading-scale", p.look.say("The most it can say"), [ReadChoice { label: x.0.clone(), on: r.scale == x.1, to: fycore.RatingRead { scale: x.1, ..r.clone() } } for x in READ_SCALES])
+    read_row(p, mut v, "reading-popm", p.look.say("POPM frames of MP3 files, without a tag"), [
         ReadChoice { label: "Not used", on: !r.popm, to: fycore.RatingRead { popm: false, ..r.clone() } }
         ReadChoice { label: "Half stars", on: r.popm && r.steps == .Usual, to: fycore.RatingRead { popm: true, steps: .Usual, ..r.clone() } }
         ReadChoice { label: "Whole stars", on: r.popm && r.steps == .WholeStars, to: fycore.RatingRead { popm: true, steps: .WholeStars, ..r.clone() } }
         ReadChoice { label: "A part of 255", on: r.popm && r.steps == .Even, to: fycore.RatingRead { popm: true, steps: .Even, ..r.clone() } }
     ])
-    read_row(p, mut v, "reading-shared", "Windows's ratings in WMA files, without a tag", [
+    read_row(p, mut v, "reading-shared", p.look.say("Windows's ratings in WMA files, without a tag"), [
         ReadChoice { label: "Not used", on: !r.shared, to: fycore.RatingRead { shared: false, ..r.clone() } }
         ReadChoice { label: "Used", on: r.shared, to: fycore.RatingRead { shared: true, ..r.clone() } }
     ])
-    read_row(p, mut v, "reading-over", "A rating in a file that has changed", [
+    read_row(p, mut v, "reading-over", p.look.say("A rating in a file that has changed"), [
         ReadChoice { label: "Only counts if there's none here", on: !r.over_rating, to: fycore.RatingRead { over_rating: false, ..r.clone() } }
         ReadChoice { label: "Goes first", on: r.over_rating, to: fycore.RatingRead { over_rating: true, ..r.clone() } }
     ])
-    read_row(p, mut v, "reading-plays", "The number of plays in one", [
+    read_row(p, mut v, "reading-plays", p.look.say("The number of plays in one"), [
         ReadChoice { label: "Counts if it's higher", on: !r.over_plays, to: fycore.RatingRead { over_plays: false, ..r.clone() } }
         ReadChoice { label: "Goes first", on: r.over_plays, to: fycore.RatingRead { over_plays: true, ..r.clone() } }
     ])
@@ -91,7 +91,7 @@ priv fn style_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices:
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
         v.text_box("title", title, .Fixed { pt: 250.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..choices.len() {
-            button(mut v, p.look, "$i", choices[i].label, ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .Setting(.Tags(choices[i].to)))
+            button(mut v, p.look, "$i", p.look.say(choices[i].label), ui.kit.ButtonStyle { kind: if choices[i].on { .Secondary } else { .Ghost }, size: .Sm }, .Setting(.Tags(choices[i].to)))
         }
     }
 }
@@ -99,26 +99,26 @@ priv fn style_row(p: Player, mut v: ui.View<Msg>, key: str, title: str, choices:
 /// The choices.
 pub fn draw_tag_style(p: Player, mut v: ui.View<Msg>) {
     let s = p.tag_style
-    v.text("tagging-title", "How tags are written", v.style(ui.Style { color: .Some(p.look.colours.text) }))
-    style_row(p, mut v, "tagging-version", "Kind of tag in MP3 files", [
+    v.text("tagging-title", p.look.say("How tags are written"), v.style(ui.Style { color: .Some(p.look.colours.text) }))
+    style_row(p, mut v, "tagging-version", p.look.say("Kind of tag in MP3 files"), [
         StyleChoice { label: "ID3v2.4", on: !s.older, to: fyaudio.TagStyle { older: false, ..s } }
         StyleChoice { label: "ID3v2.3, for older players", on: s.older, to: fyaudio.TagStyle { older: true, ..s } }
     ])
-    style_row(p, mut v, "tagging-short", "ID3v1 in MP3 files without tags", [
+    style_row(p, mut v, "tagging-short", p.look.say("ID3v1 in MP3 files without tags"), [
         StyleChoice { label: "Yes", on: s.short, to: fyaudio.TagStyle { short: true, ..s } }
         StyleChoice { label: "No", on: !s.short, to: fyaudio.TagStyle { short: false, ..s } }
     ])
-    style_row(p, mut v, "tagging-popm", "Ratings and plays in POPM frames", [
+    style_row(p, mut v, "tagging-popm", p.look.say("Ratings and plays in POPM frames"), [
         StyleChoice { label: "No", on: !s.popm, to: fyaudio.TagStyle { popm: false, ..s } }
         StyleChoice { label: "Half stars", on: s.popm && !s.whole, to: fyaudio.TagStyle { popm: true, whole: false, ..s } }
         StyleChoice { label: "Whole stars", on: s.popm && s.whole, to: fyaudio.TagStyle { popm: true, whole: true, ..s } }
     ])
-    style_row(p, mut v, "tagging-shared", "Ratings for Windows in WMA files", [
+    style_row(p, mut v, "tagging-shared", p.look.say("Ratings for Windows in WMA files"), [
         StyleChoice { label: "Yes", on: s.shared, to: fyaudio.TagStyle { shared: true, ..s } }
         StyleChoice { label: "No", on: !s.shared, to: fyaudio.TagStyle { shared: false, ..s } }
     ])
-    style_row(p, mut v, "tagging-scale", "Ratings in a RATING tag as well", [StyleChoice { label: x.0.clone(), on: s.scale == x.1, to: fyaudio.TagStyle { scale: x.1, ..s } } for x in SCALES])
-    style_row(p, mut v, "tagging-times", "When a file was changed", [
+    style_row(p, mut v, "tagging-scale", p.look.say("Ratings in a RATING tag as well"), [StyleChoice { label: x.0.clone(), on: s.scale == x.1, to: fyaudio.TagStyle { scale: x.1, ..s } } for x in SCALES])
+    style_row(p, mut v, "tagging-times", p.look.say("When a file was changed"), [
         StyleChoice { label: "Is now", on: !s.keep_times, to: fyaudio.TagStyle { keep_times: false, ..s } }
         StyleChoice { label: "Stays as it was", on: s.keep_times, to: fyaudio.TagStyle { keep_times: true, ..s } }
     ])

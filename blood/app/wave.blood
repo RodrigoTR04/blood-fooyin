@@ -59,9 +59,9 @@ pub fn draw_wave_choices(p: Player, mut v: ui.View<Msg>, width: f32) {
     let s = p.wave.style
     v.row("wave-choices", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
         for one in [("mixed", "One shape for all channels", s.mixed, WaveMsg.Mixed), ("bars", "Bars", s.bar > 0, WaveMsg.Bars), ("filled", "Full height", s.filled, WaveMsg.Filled), ("decibels", "Decibels", s.decibels, WaveMsg.Decibels)] {
-            button(mut v, p.look, one.0, "${one.1}: ${if one.2 { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .WaveStyle(one.3.clone()))
+            button(mut v, p.look, one.0, "${one.1}: ${if one.2 { p.look.say("yes") } else { p.look.say("no") }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .WaveStyle(one.3.clone()))
         }
-        button(mut v, p.look, "height", "Each piece: ${if s.smooth { "smoothed average" } else if s.average { "average" } else { "the loudest" }}", ui.kit.ButtonStyle { size: .Sm }, .WaveStyle(.Height))
+        button(mut v, p.look, "height", p.look.fill("Each piece: %1", ["${if s.smooth { p.look.say("smoothed average") } else if s.average { p.look.say("average") } else { p.look.say("the loudest") }}"]), ui.kit.ButtonStyle { size: .Sm }, .WaveStyle(.Height))
     }
 }
 
@@ -119,7 +119,7 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
     let at = std.f32.round(width * ratio)
     v.stack("seekbar", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: WAVE_HEIGHT }, style: clipped }) { mut v =>
         if !idle {
-            v.button_box("action", "Position", .Fill, .Fill, nothing, Msg.Seek(ratio))
+            v.button_box("action", p.look.say("Position"), .Fill, .Fill, nothing, Msg.Seek(ratio))
             v.describe_u64(0u8, (ratio * 100.0).to_u64())
             v.on_drag { e =>
                 if e.kind is .Cancel || e.rect.w <= 0.0 { return .None }

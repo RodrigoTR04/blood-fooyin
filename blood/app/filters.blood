@@ -306,7 +306,7 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
             for i in 0..count {
                 // Those that only have one name can still be put in the order of the others.
                 let title = if c.names[i].is_empty() { "–" } else { c.names[i].clone() }
-                v.text_box("head-$i", "$title${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
+                v.text_box("head-$i", "${p.look.say(title)}${if c.by == i && c.descending { " (Z–A)" } else if c.by == i && i > 0 { " (A–Z)" } else { "" }}", if i + 1 == count { .Fill } else { .Fixed { pt: each + if i == 0 { 6.0 } else { 0.0 } } }, .Fixed { pt: FILTER_HEAD - 4.0 }, head)
                 v.on_click(.Filter(.Flip { filter: n, column: i }))
             }
         }
@@ -324,7 +324,7 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
                 let names: Vec<str> = if row == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[row - 1].columns.clone() }
                 v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.filter_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
                     draw_row_picture(p, mut v, if row > 0 && !c.rows[row - 1].tracks.is_empty() { .Some(c.rows[row - 1].tracks[0]) } else { .None })
-                    for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 * z }, if i == 0 { text } else { quiet_left }) }
+                    for i in 0..names.len() { v.text_box("name-$i", p.look.say(names[i]), .Fixed { pt: if names.len() == 1 { std.num.max(wide - 12.0 - 44.0 - p.picture_space(), 20.0) } else { each } }, .Fixed { pt: 20.0 * z }, if i == 0 { text } else { quiet_left }) }
                     v.text_box("count", if row == 0 { "" } else { "${c.rows[row - 1].tracks.len()}" }, .Fixed { pt: 40.0 }, .Fixed { pt: 20.0 * z }, quiet)
                 }
                 v.on_input { move e =>
@@ -360,19 +360,19 @@ pub fn draw_filters(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
                 for i in 0..FILTER_PRESETS.len() {
                     let on = false
                     for c in f.columns { if c.names[0] == FILTER_PRESETS[i].0 { on = true } }
-                    button(mut v, p.look, "filter-preset-$i", FILTER_PRESETS[i].0, ui.kit.ButtonStyle { kind: if on { .Secondary } else { .Ghost }, size: .Sm }, .Filter(.Preset(i)))
+                    button(mut v, p.look, "filter-preset-$i", p.look.say(FILTER_PRESETS[i].0), ui.kit.ButtonStyle { kind: if on { .Secondary } else { .Ghost }, size: .Sm }, .Filter(.Preset(i)))
                 }
             }
             v.row("filter-edit", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
                 v.field("filter-text", "Name = script | Album, Year = %album% then %year% sorted by %date%", f.entry, field) { move t => Msg.Filter(.Text(t)) }
-                button(mut v, p.look, "filter-use", "Use", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Filter(.Use))
+                button(mut v, p.look, "filter-use", p.look.say("Use"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Filter(.Use))
             }
         }
         v.row("filter-lists", ui.Box { w: .Fill, h: .Fill, gap: FILTER_GAP }) { mut v =>
             for n in 0..f.columns.len() {
                 draw_filter(p, mut v, n, std.num.max(room * f.columns[n].width / total, 60.0))
             }
-            button(mut v, p.look, "filter-change", if f.editing { "Done" } else { "Change" }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Filter(.Edit))
+            button(mut v, p.look, "filter-change", if f.editing { p.look.say("Done") } else { p.look.say("Change") }, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Filter(.Edit))
         }
     }
 }

@@ -160,7 +160,7 @@ pub fn Player.update_quick(mut p: Player, msg: QuickMsg, mut jobs: Vec<fylibrary
         .Run(at) => p.run_service(at)
         .Press(n) => {
             let .Some(button) = p.quick.button_at(n) else {
-                p.message = "There's no quick button $n"
+                p.message = p.look.fill("There's no quick button %1", ["${n}"])
                 return
             }
             match button {
@@ -196,7 +196,7 @@ priv fn Player.quick_tag(mut p: Player, at: u64, value: str, sure: str, mut jobs
     let key = "$at $value"
     if p.quick.ask > 0 && tracks.len() > p.quick.ask && sure != key {
         p.quick.sure = key
-        p.message = "Press it again to change ${tracks.len()} tracks"
+        p.message = p.look.fill("Press it again to change %1 tracks", ["${tracks.len()}"])
         return
     }
     if stars_of(t.field, value) is .Some(n) {
@@ -218,7 +218,7 @@ priv fn Player.quick_tag(mut p: Player, at: u64, value: str, sure: str, mut jobs
         track.set_tag(name, if value.is_empty() { [] } else { [value.clone()] })
         if track.tag(name) != before { edits.push(fylibrary.TagEdit { track, names: [name.clone()] }) }
     }
-    if edits.is_empty() { p.message = "That's how it is already" } else { save_soon(mut p, edits) }
+    if edits.is_empty() { p.message = p.look.say("That's how it is already") } else { save_soon(mut p, edits) }
 }
 
 /// Has a service look at the tracks, as far as it's for that many.
@@ -227,7 +227,7 @@ priv fn Player.run_service(mut p: Player, at: u64) needs { std.sys.Clock } {
     let s = p.quick.services[at].clone()
     let script = fycore.script.parse(s.script, .IgnoreLayout)
     if !script.errors.is_empty() {
-        p.message = "Something's wrong with the script of ${s.name}"
+        p.message = p.look.fill("Something's wrong with the script of %1", ["${s.name}"])
         return
     }
     let done: u64 = 0
@@ -255,11 +255,11 @@ pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
     let none = p.first_rated() is .None
     let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     v.row("quick-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Quick", strong)
+        v.text("title", p.look.say("Quick"), strong)
         v.text_box("about", quick_about(p), .Fixed { pt: std.num.max(width - 260.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
         v.space()
-        button(mut v, p.look, "edit", if p.quick.editing { "Done" } else { "Change these" }, small, .Quick(.Edit))
-        button(mut v, p.look, "close", "Close", small, .Quick(.Close))
+        button(mut v, p.look, "edit", if p.quick.editing { p.look.say("Done") } else { p.look.say("Change these") }, small, .Quick(.Edit))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Quick(.Close))
     }
     v.scroll("quick-page", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         if !p.quick.editing {
@@ -272,7 +272,7 @@ pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
                     v.row("tag-$i-$row", line) { mut v =>
                         v.text_box("name", if row > 0 { "" } else if t.name.is_empty() { t.field.clone() } else { t.name.clone() }, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, plain)
                         for n in row * QUICK_ROW..std.num.min((row + 1) * QUICK_ROW, values.len()) { button(mut v, p.look, "value-$n", values[n], ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Quick(.Tag { at: i, value: values[n].clone() })) }
-                        if row == 0 { button(mut v, p.look, "away", "None", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: none }, .Quick(.Untag(i))) }
+                        if row == 0 { button(mut v, p.look, "away", p.look.say("None"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: none }, .Quick(.Untag(i))) }
                     }
                 }
             }
@@ -283,36 +283,36 @@ pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
             }
             return
         }
-        v.text("tags-title", "Tags", strong)
+        v.text("tags-title", p.look.say("Tags"), strong)
         for i in 0..p.quick.tags.len() {
             let t = p.quick.tags[i]
             v.row("edit-tag-$i", line) { mut v =>
-                v.field("name", "Name", t.name, field) { move text => Msg.Quick(.TagText { at: i, part: 0, text }) }
-                v.field("field", "Tag, such as MOOD", t.field, field) { move text => Msg.Quick(.TagText { at: i, part: 1, text }) }
-                v.field("values", "Values, with ; in between", t.values, field) { move text => Msg.Quick(.TagText { at: i, part: 2, text }) }
-                button(mut v, p.look, "drop", "Remove", small, .Quick(.DropTag(i)))
+                v.field("name", p.look.say("Name"), t.name, field) { move text => Msg.Quick(.TagText { at: i, part: 0, text }) }
+                v.field("field", p.look.say("Tag, such as MOOD"), t.field, field) { move text => Msg.Quick(.TagText { at: i, part: 1, text }) }
+                v.field("values", p.look.say("Values, with ; in between"), t.values, field) { move text => Msg.Quick(.TagText { at: i, part: 2, text }) }
+                button(mut v, p.look, "drop", p.look.say("Remove"), small, .Quick(.DropTag(i)))
             }
         }
-        v.row("add-tag", line) { mut v => button(mut v, p.look, "add", "Add a tag", small, .Quick(.AddTag)) }
+        v.row("add-tag", line) { mut v => button(mut v, p.look, "add", p.look.say("Add a tag"), small, .Quick(.AddTag)) }
         let counts: [u64; 8] = [0, 1, 5, 10, 25, 50, 100, 500]
-        draw_steps(mut v, p.look, "ask", "Ask before changing more than", if p.quick.ask == 0 { "Never" } else if p.quick.ask == 1 { "1 track" } else { "${p.quick.ask} tracks" }, .Quick(.Ask(next_to(counts, p.quick.ask, false))), .Quick(.Ask(next_to(counts, p.quick.ask, true))))
-        v.text("services-title", "Pages and programs", strong)
+        draw_steps(mut v, p.look, "ask", p.look.say("Ask before changing more than"), if p.quick.ask == 0 { "Never" } else if p.quick.ask == 1 { "1 track" } else { "${p.quick.ask} tracks" }, .Quick(.Ask(next_to(counts, p.quick.ask, false))), .Quick(.Ask(next_to(counts, p.quick.ask, true))))
+        v.text("services-title", p.look.say("Pages and programs"), strong)
         for i in 0..p.quick.services.len() {
             let s = p.quick.services[i]
             let runs: [u64; 5] = [1, 2, 5, 10, 0]
             let next: u64 = 1
             for n in 0..runs.len() - 1 { if runs[n] == s.most { next = runs[n + 1] } }
             v.row("edit-service-$i", line) { mut v =>
-                button(mut v, p.look, "on", if s.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind: if s.on { .Primary } else { .Secondary }, size: .Sm }, .Quick(.Switch(i)))
-                v.field("name", "Name", s.name, field) { move text => Msg.Quick(.ServiceText { at: i, part: 0, text }) }
-                v.field("script", "Address, file or program", s.script, field) { move text => Msg.Quick(.ServiceText { at: i, part: 1, text }) }
-                button(mut v, p.look, "most", if s.most == 0 { "For all" } else if s.most == 1 { "For one" } else { "For up to ${s.most}" }, small, .Quick(.Runs { at: i, most: next }))
-                button(mut v, p.look, "drop", "Remove", small, .Quick(.DropService(i)))
+                button(mut v, p.look, "on", if s.on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind: if s.on { .Primary } else { .Secondary }, size: .Sm }, .Quick(.Switch(i)))
+                v.field("name", p.look.say("Name"), s.name, field) { move text => Msg.Quick(.ServiceText { at: i, part: 0, text }) }
+                v.field("script", p.look.say("Address, file or program"), s.script, field) { move text => Msg.Quick(.ServiceText { at: i, part: 1, text }) }
+                button(mut v, p.look, "most", if s.most == 0 { p.look.say("For all") } else if s.most == 1 { p.look.say("For one") } else { p.look.fill("For up to %1", ["${s.most}"]) }, small, .Quick(.Runs { at: i, most: next }))
+                button(mut v, p.look, "drop", p.look.say("Remove"), small, .Quick(.DropService(i)))
             }
         }
-        v.row("add-service", line) { mut v => button(mut v, p.look, "add", "Add one", small, .Quick(.AddService)) }
+        v.row("add-service", line) { mut v => button(mut v, p.look, "add", p.look.say("Add one"), small, .Quick(.AddService)) }
         v.text("hint", "These are scripts, so they can have things like %artist%. A program gets what comes after its name. With \\\"%filepath%\\\", spaces stay.", muted)
-        v.text("keys-hint", "The first nine buttons can have keyboard shortcuts.", muted)
+        v.text("keys-hint", p.look.say("The first nine buttons can have keyboard shortcuts."), muted)
     }
 }
 

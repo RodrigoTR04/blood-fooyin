@@ -157,18 +157,18 @@ pub fn draw_columns(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let number = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Center) })
     let bad = v.style(ui.Style { color: .Some(c.accent), clip_children: true })
     v.row("columns-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Columns", strong)
+        v.text("title", p.look.say("Columns"), strong)
         v.text_box("problem", q.problem, .Fixed { pt: std.num.max(width - 330.0, 80.0) }, .Fixed { pt: 20.0 }, bad)
         v.space()
-        button(mut v, p.look, "usual", "Use the usual ones", small, .Columns(.Usual))
-        button(mut v, p.look, "close", "Close", small, .Columns(.Close))
+        button(mut v, p.look, "usual", p.look.say("Use the usual ones"), small, .Columns(.Usual))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Columns(.Close))
     }
     if tab_list(p) is .Some(at) { if p.lists[at].id != LIBRARY {
         let own = !p.own_columns().is_empty()
         v.row("columns-for", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text("for", "For", muted)
-            button(mut v, p.look, "for-all", "Every playlist", ui.kit.ButtonStyle { kind: if own { .Ghost } else { .Secondary }, size: .Sm }, .Columns(.ForThis(false)))
-            button(mut v, p.look, "for-this", "Only ${p.lists[at].name}", ui.kit.ButtonStyle { kind: if own { .Secondary } else { .Ghost }, size: .Sm }, .Columns(.ForThis(true)))
+            v.text("for", p.look.say("For"), muted)
+            button(mut v, p.look, "for-all", p.look.say("Every playlist"), ui.kit.ButtonStyle { kind: if own { .Ghost } else { .Secondary }, size: .Sm }, .Columns(.ForThis(false)))
+            button(mut v, p.look, "for-this", p.look.fill("Only %1", ["${p.lists[at].name}"]), ui.kit.ButtonStyle { kind: if own { .Secondary } else { .Ghost }, size: .Sm }, .Columns(.ForThis(true)))
         }
     } }
     draw_presets(p, mut v, .Columns, width, field)
@@ -176,21 +176,21 @@ pub fn draw_columns(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         for i in 0..q.drafts.len() {
             let d = q.drafts[i]
             v.row("column-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
-                v.row("name-part", ui.Box { w: .Fixed { pt: 170.0 }, h: .Fixed { pt: 32.0 }, align: .Center }) { mut v => v.field("name", "Name", d.name, field) { move text => Msg.Columns(.Name { at: i, text }) } }
-                v.field("script", "Script", d.script, field) { move text => Msg.Columns(.Script { at: i, text }) }
+                v.row("name-part", ui.Box { w: .Fixed { pt: 170.0 }, h: .Fixed { pt: 32.0 }, align: .Center }) { mut v => v.field("name", p.look.say("Name"), d.name, field) { move text => Msg.Columns(.Name { at: i, text }) } }
+                v.field("script", p.look.say("Script"), d.script, field) { move text => Msg.Columns(.Script { at: i, text }) }
                 button(mut v, p.look, "narrower", "−", small, .Columns(.Width { at: i, width: next_to(WIDTHS, d.width, false) }))
                 v.text_box("width", "${d.width}", .Fixed { pt: 26.0 }, .Hug, number)
                 button(mut v, p.look, "wider", "+", small, .Columns(.Width { at: i, width: next_to(WIDTHS, d.width, true) }))
-                button(mut v, p.look, "up", "Up", ui.kit.ButtonStyle { size: .Sm, disabled: i == 0 }, .Columns(.Move { at: i, up: true }))
-                button(mut v, p.look, "down", "Down", ui.kit.ButtonStyle { size: .Sm, disabled: i + 1 == q.drafts.len() }, .Columns(.Move { at: i, up: false }))
-                button(mut v, p.look, "remove", "Remove", ui.kit.ButtonStyle { size: .Sm, disabled: q.drafts.len() == 1 }, .Columns(.Remove(i)))
+                button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: i == 0 }, .Columns(.Move { at: i, up: true }))
+                button(mut v, p.look, "down", p.look.say("Down"), ui.kit.ButtonStyle { size: .Sm, disabled: i + 1 == q.drafts.len() }, .Columns(.Move { at: i, up: false }))
+                button(mut v, p.look, "remove", p.look.say("Remove"), ui.kit.ButtonStyle { size: .Sm, disabled: q.drafts.len() == 1 }, .Columns(.Remove(i)))
             }
         }
-        v.text_box("add-title", "Add", .Fill, .Fixed { pt: 26.0 }, strong)
+        v.text_box("add-title", p.look.say("Add"), .Fill, .Fixed { pt: 26.0 }, strong)
         draw_choices(mut v, p.look, "add", [r.0.clone() for r in READY_COLUMNS], .None) { i => Msg.Columns(.Add(i)) }
         v.row("own", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, gap: 8.0 }) { mut v =>
-            button(mut v, p.look, "add-own", "One of your own", small, .Columns(.AddOwn))
-            v.text("hint", "Widths are shares of the room there is. Settings has a page for trying scripts out.", muted)
+            button(mut v, p.look, "add-own", p.look.say("One of your own"), small, .Columns(.AddOwn))
+            v.text("hint", p.look.say("Widths are shares of the room there is. Settings has a page for trying scripts out."), muted)
         }
     }
 }

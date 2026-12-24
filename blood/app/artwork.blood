@@ -96,17 +96,17 @@ priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
     let small = ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }
     let files = if count == 1 { "1 file" } else { "$count files" }
-    v.field("cover-path", "Path of a picture", p.cover_path, field) { move text => Msg.CoverPath(text) }
+    v.field("cover-path", p.look.say("Path of a picture"), p.cover_path, field) { move text => Msg.CoverPath(text) }
     v.row("cover-buttons", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
-        button(mut v, p.look, "embed", "Put in $files", small, .EmbedCover)
-        button(mut v, p.look, "extract", "Extract", small, .ExtractCover)
+        button(mut v, p.look, "embed", p.look.fill("Put in %1", ["${files}"]), small, .EmbedCover)
+        button(mut v, p.look, "extract", p.look.say("Extract"), small, .ExtractCover)
     }
     v.row("cover-remove", ui.Box { w: .Fill, gap: 4.0, justify: .Center }) { mut v =>
         let sure = p.is_removing()
-        if !sure { button(mut v, p.look, "find-covers", "Find online", small, .Covers(.Open)) }
+        if !sure { button(mut v, p.look, "find-covers", p.look.say("Find online"), small, .Covers(.Open)) }
         let label = if sure { "Really remove from $files?" } else { "Remove from $files" }
         let kind: ui.kit.ButtonKind = if sure { .Danger } else { .Secondary }
-        button(mut v, p.look, "remove-cover", label, ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .RemoveCover)
+        button(mut v, p.look, "remove-cover", p.look.say(label), ui.kit.ButtonStyle { kind, size: .Sm, disabled: count == 0 }, .RemoveCover)
     }
 }
 
@@ -130,7 +130,7 @@ priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
             let part = std.num.min(width / art.width.to_f32(), height / art.height.to_f32())
             v.image("image", ui.Size { w: art.width.to_f32() * part, h: art.height.to_f32() * part }, art.image)
         } else {
-            v.text("none", "No artwork", muted)
+            v.text("none", p.look.say("No artwork"), muted)
         }
     }
     v.on_click(.Enlarge)
@@ -155,10 +155,10 @@ pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
             let kinds: Vec<(str, fyaudio.Cover)> = [("Front", .Front), ("Back", .Back), ("Artist", .Artist)]
             for k in kinds {
                 let kind: ui.kit.ButtonKind = if p.cover == k.1 { .Secondary } else { .Ghost }
-                button(mut v, p.look, "kind-${k.0}", k.0, ui.kit.ButtonStyle { kind, size: .Sm }, .ShowCover(k.1))
+                button(mut v, p.look, "kind-${k.0}", p.look.say(k.0), ui.kit.ButtonStyle { kind, size: .Sm }, .ShowCover(k.1))
             }
             let kind: ui.kit.ButtonKind = if p.cover_tools { .Secondary } else { .Ghost }
-            button(mut v, p.look, "cover-tools", "Change", ui.kit.ButtonStyle { kind, size: .Sm }, .ToggleCoverTools)
+            button(mut v, p.look, "cover-tools", p.look.say("Change"), ui.kit.ButtonStyle { kind, size: .Sm }, .ToggleCoverTools)
         }
         if p.cover_tools {
             // There's no room for both in a low window.
@@ -171,7 +171,7 @@ pub fn draw_panel(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
             let year = if t.date.len() >= 4 { " (${t.date[0..4]})" } else { "" }
             v.text_box("title", t.display_title(), .Fill, .Fixed { pt: 20.0 }, strong)
             v.text_box("artist", t.artist(), .Fill, .Fixed { pt: 20.0 }, plain)
-            v.text_box("album", if t.album.is_empty() { "" } else { "${t.album}$year" }, .Fill, .Fixed { pt: 20.0 }, plain)
+            v.text_box("album", if t.album.is_empty() { "" } else { "${t.album}${year}" }, .Fill, .Fixed { pt: 20.0 }, plain)
         }
     }
 }

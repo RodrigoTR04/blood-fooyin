@@ -34,7 +34,7 @@ pub fn Player.update_mirror(mut p: Player, msg: MirrorMsg) {
             let folder = fycore.text.trimmed(p.mirroring.typed)
             while folder.len() > 1 && folder.ends_with("/") { folder = folder[..folder.len() - 1].clone() }
             if !folder.starts_with("/") && !folder.starts_with("~/") {
-                p.message = "Write the whole path of the folder, starting with / or ~/"
+                p.message = p.look.say("Write the whole path of the folder, starting with / or ~/")
                 return
             }
             p.mirroring.mirror.folder = folder
@@ -66,19 +66,19 @@ priv fn draw_mirror(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let small = ui.kit.ButtonStyle { size: .Sm }
     let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     v.row("mirror-head", line) { mut v =>
-        v.text("title", "Playlists as files, for other players", plain)
+        v.text("title", p.look.say("Playlists as files, for other players"), plain)
         v.space()
-        button(mut v, p.look, "pls", if m.pls { "PLS files" } else { "M3U8 files" }, small, .Mirror(.Pls))
-        button(mut v, p.look, "whole", match m.paths { .Short => "Short paths", .Whole => "Whole paths", .Relative => "Paths from the folder" }, small, .Mirror(.Paths))
+        button(mut v, p.look, "pls", if m.pls { p.look.say("PLS files") } else { p.look.say("M3U8 files") }, small, .Mirror(.Pls))
+        button(mut v, p.look, "whole", match m.paths { .Short => p.look.say("Short paths"), .Whole => p.look.say("Whole paths"), .Relative => p.look.say("Paths from the folder") }, small, .Mirror(.Paths))
     }
     v.row("mirror-folder", line) { mut v =>
         if m.folder.is_empty() {
-            v.field("folder", "Folder that they're kept in, such as ~/Music/Playlists", p.mirroring.typed, field) { move text => Msg.Mirror(.Folder(text)) }
-            button(mut v, p.look, "start", "Keep them there", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.mirroring.typed).is_empty() }, .Mirror(.Start))
+            v.field("folder", p.look.say("Folder that they're kept in, such as ~/Music/Playlists"), p.mirroring.typed, field) { move text => Msg.Mirror(.Folder(text)) }
+            button(mut v, p.look, "start", p.look.say("Keep them there"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.mirroring.typed).is_empty() }, .Mirror(.Start))
         } else {
-            v.text("where", "They're kept in ${m.folder}", muted)
+            v.text("where", p.look.fill("They're kept in %1", ["${m.folder}"]), muted)
             v.space()
-            button(mut v, p.look, "stop", "Stop doing that", small, .Mirror(.Stop))
+            button(mut v, p.look, "stop", p.look.say("Stop doing that"), small, .Mirror(.Stop))
         }
     }
 }

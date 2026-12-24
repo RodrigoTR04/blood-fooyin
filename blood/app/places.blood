@@ -83,7 +83,7 @@ pub fn Player.update_places(mut p: Player, msg: PlacesMsg, mut jobs: Vec<fylibra
             let typed = fycore.text.trimmed(p.places_page.typed)
             let path = if typed == "~" { p.places_page.home.clone() } else if typed.starts_with("~/") { "${p.places_page.home}${typed[1..]}" } else { typed }
             while path.len() > 1 && path.ends_with("/") { path = path[..path.len() - 1].clone() }
-            if path.starts_with("/") { p.go_to(path) } else { p.message = "Write the whole path, starting with / or ~/" }
+            if path.starts_with("/") { p.go_to(path) } else { p.message = p.look.say("Write the whole path, starting with / or ~/") }
         }
         .Hidden => {
             p.places_page.hidden = !p.places_page.hidden
@@ -95,11 +95,11 @@ pub fn Player.update_places(mut p: Player, msg: PlacesMsg, mut jobs: Vec<fylibra
             if one.is_folder { p.go_to(std.path.join(p.places_page.folder, one.name)) } else if !p.places_page.chosen.remove(one.name) { let _ = p.places_page.chosen.insert(one.name) }
         }
         .Take(into) => {
-            p.message = "Reading…"
+            p.message = p.look.say("Reading…")
             jobs.push(.Gather { paths: p.places_page.paths(), into: into.clone() })
         }
         .AddFolder => {
-            p.message = "Adding ${p.places_page.folder}…"
+            p.message = p.look.fill("Adding %1…", ["${p.places_page.folder}"])
             p.scanning = true
             jobs.push(.Open { path: p.places_page.folder.clone() })
         }
@@ -109,25 +109,25 @@ pub fn Player.update_places(mut p: Player, msg: PlacesMsg, mut jobs: Vec<fylibra
 /// Puts tracks from outside the library where they're wanted.
 pub fn Player.gathered(mut p: Player, tracks: Vec<fycore.Track>, into: fylibrary.Into, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     if tracks.is_empty() {
-        p.message = "There's nothing in there that can be played"
+        p.message = p.look.say("There's nothing in there that can be played")
         return
     }
     let count = if tracks.len() == 1 { "1 track" } else { "${tracks.len()} tracks" }
     match into {
         .Queue => {
             p.queue.add(tracks)
-            p.message = "Added $count to the queue"
+            p.message = p.look.fill("Added %1 to the queue", ["${count}"])
         }
         .List(id) => {
             let .Some(at) = p.list_at(id) else { return }
             if p.is_fixed(id) || id == LIBRARY { return }
             p.remember_list(at)
             p.lists[at].append(p.new_ones(at, tracks))
-            p.message = "Added $count to ${p.lists[at].name}"
+            p.message = p.look.fill("Added %1 to %2", ["${count}", "${p.lists[at].name}"])
         }
         .New { name, plays } => {
             let id = add_list(mut p, if name.is_empty() { new_name(p) } else { name.clone() }, tracks)
-            p.message = "Put $count in a new playlist"
+            p.message = p.look.fill("Put %1 in a new playlist", ["${count}"])
             if plays {
                 close_pages(mut p)
                 open_tab(mut p, .List { id })
@@ -150,27 +150,27 @@ pub fn draw_places(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
     let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
     let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
     v.row("places-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-        button(mut v, p.look, "back", "Back", ui.kit.ButtonStyle { size: .Sm, disabled: q.before.is_empty() }, .Places(.Back))
-        button(mut v, p.look, "up", "Up", ui.kit.ButtonStyle { size: .Sm, disabled: q.folder == "/" || q.folder.is_empty() }, .Places(.Up))
-        v.field("path", "Path of a folder", q.typed, field) { move text => Msg.Places(.Type(text)) }
-        button(mut v, p.look, "go", "Go", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Places(.GoTyped))
-        button(mut v, p.look, "home", "Home", small, .Places(.Go(q.home.clone())))
-        button(mut v, p.look, "hidden", if q.hidden { "Hidden: shown" } else { "Hidden: left out" }, small, .Places(.Hidden))
-        button(mut v, p.look, "close", "Close", small, .Places(.Close))
+        button(mut v, p.look, "back", p.look.say("Back"), ui.kit.ButtonStyle { size: .Sm, disabled: q.before.is_empty() }, .Places(.Back))
+        button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: q.folder == "/" || q.folder.is_empty() }, .Places(.Up))
+        v.field("path", p.look.say("Path of a folder"), q.typed, field) { move text => Msg.Places(.Type(text)) }
+        button(mut v, p.look, "go", p.look.say("Go"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Places(.GoTyped))
+        button(mut v, p.look, "home", p.look.say("Home"), small, .Places(.Go(q.home.clone())))
+        button(mut v, p.look, "hidden", if q.hidden { p.look.say("Hidden: shown") } else { p.look.say("Hidden: left out") }, small, .Places(.Hidden))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Places(.Close))
     }
     let name = fycore.archive.last_name(q.folder)
     v.row("places-actions", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("what", if q.chosen.len() == 0 { "Everything in here:" } else if q.chosen.len() == 1 { "The chosen file:" } else { "The ${q.chosen.len()} chosen files:" }, muted)
+        v.text("what", if q.chosen.len() == 0 { p.look.say("Everything in here:") } else if q.chosen.len() == 1 { p.look.say("The chosen file:") } else { p.look.fill("The %1 chosen files:", ["${q.chosen.len()}"]) }, muted)
         let style = ui.kit.ButtonStyle { size: .Sm, disabled: q.folder.is_empty() }
-        button(mut v, p.look, "play", "Play", style, .Places(.Take(.New { name: name.clone(), plays: true })))
-        if p.tab is .List { id } { if p.has_playlist() && !p.is_fixed(id) { if tab_list(p) is .Some(at) { button(mut v, p.look, "current", "Add to ${p.lists[at].name}", style, .Places(.Take(.List(id)))) } } }
-        button(mut v, p.look, "new", "New playlist", style, .Places(.Take(.New { name: name.clone(), plays: false })))
-        button(mut v, p.look, "queue", "Add to the queue", style, .Places(.Take(.Queue)))
+        button(mut v, p.look, "play", p.look.say("Play"), style, .Places(.Take(.New { name: name.clone(), plays: true })))
+        if p.tab is .List { id } { if p.has_playlist() && !p.is_fixed(id) { if tab_list(p) is .Some(at) { button(mut v, p.look, "current", p.look.fill("Add to %1", ["${p.lists[at].name}"]), style, .Places(.Take(.List(id)))) } } }
+        button(mut v, p.look, "new", p.look.say("New playlist"), style, .Places(.Take(.New { name: name.clone(), plays: false })))
+        button(mut v, p.look, "queue", p.look.say("Add to the queue"), style, .Places(.Take(.Queue)))
         v.space()
-        button(mut v, p.look, "library", "Add this folder to the library", style, .Places(.AddFolder))
+        button(mut v, p.look, "library", p.look.say("Add this folder to the library"), style, .Places(.AddFolder))
     }
     v.scroll("places", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
-        if q.places.is_empty() { v.text("nothing", if q.waiting { "Looking…" } else { "There's no music right in here." }, muted) }
+        if q.places.is_empty() { v.text("nothing", if q.waiting { p.look.say("Looking…") } else { p.look.say("There's no music right in here.") }, muted) }
         for i in 0..std.num.min(q.places.len(), MOST_PLACES) {
             let one = q.places[i].clone()
             v.row("place-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 }, gap: 8.0, align: .Center, style: if q.chosen.contains(one.name) { picked } else { row } }) { mut v =>
@@ -179,6 +179,6 @@ pub fn draw_places(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
                 v.text_box("size", if one.is_folder { "" } else { fycore.script.size_text(one.bytes) }, .Fixed { pt: 100.0 }, .Hug, right)
             }
         }
-        if q.places.len() > MOST_PLACES { v.text("rest", "And ${grouped(q.places.len() - MOST_PLACES)} more", muted) }
+        if q.places.len() > MOST_PLACES { v.text("rest", p.look.fill("And %1 more", ["${grouped(q.places.len() - MOST_PLACES)}"]), muted) }
     }
 }

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="af" sourcelanguage="en">
+<context>
+    <name>auto</name>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">Verwyder</translation>
+    </message>
+</context>
+<context>
+    <name>behind</name>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">Geen</translation>
+    </message>
+</context>
+<context>
+    <name>free</name>
+    <message>
+        <source>Dummy</source>
+        <translation>Dummy</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteek</translation>
+    </message>
+</context>
+<context>
+    <name>habits</name>
+    <message>
+        <source>Playback</source>
+        <translation>Terugspeel</translation>
+    </message>
+</context>
+<context>
+    <name>keys</name>
+    <message>
+        <source>Settings</source>
+        <translation>Instellings</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation type="unfinished">Links</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Reg</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Edit</source>
+        <translation>Wysig</translation>
+    </message>
+</context>
+<context>
+    <name>organise</name>
+    <message>
+        <source>Move</source>
+        <translation>Skuif</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Kopieer</translation>
+    </message>
+</context>
+<context>
+    <name>texts</name>
+    <message>
+        <source>File</source>
+        <translation>Lêer</translation>
+    </message>
+</context>
+<context>
+    <name>window</name>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Kunswerk</translation>
+    </message>
+</context>
+</TS>

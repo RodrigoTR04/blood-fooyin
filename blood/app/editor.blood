@@ -270,28 +270,28 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
     for f in e.fields { if f.is_changed() { any = true } }
     let count = e.tracks.len()
     v.row("editor-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("editor-title", if count == 1 { "Tags of ${e.tracks[0].file_name()}" } else { "Tags of $count tracks" }, strong)
+        v.text("editor-title", if count == 1 { look.fill("Tags of %1", ["${e.tracks[0].file_name()}"]) } else { look.fill("Tags of %1 tracks", ["${count}"]) }, strong)
         v.space()
-        button(mut v, look, "lookup-toggle", if e.lookup.open { "Show the tags" } else { "Look up online" }, small, .Lookup(.Toggle))
-        button(mut v, look, "save", "Save", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !any }, .SaveTags)
-        button(mut v, look, "cancel", "Cancel", small, .CancelEditing)
+        button(mut v, look, "lookup-toggle", if e.lookup.open { look.say("Show the tags") } else { look.say("Look up online") }, small, .Lookup(.Toggle))
+        button(mut v, look, "save", look.say("Save"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !any }, .SaveTags)
+        button(mut v, look, "cancel", look.say("Cancel"), small, .CancelEditing)
     }
     if e.lookup.open {
         draw_lookup(e, mut v, look, width, field)
         return
     }
-    v.text("editor-hint", "Separate several values with a semicolon. Empty a field to remove the tag.", muted)
+    v.text("editor-hint", look.say("Separate several values with a semicolon. Empty a field to remove the tag."), muted)
     v.row("editor-tools", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text_box("tools-label", "From the file name", .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
+        v.text_box("tools-label", look.say("From the file name"), .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
         v.field("pattern", "Such as %artist%/%album%/%track% - %title%", e.pattern, field) { move text => Msg.EditorPattern(text) }
-        button(mut v, look, "fill", "Fill in", small, .FillTags)
-        if count > 1 { button(mut v, look, "number", "Number them 1 to $count", small, .NumberTracks) }
+        button(mut v, look, "fill", look.say("Fill in"), small, .FillTags)
+        if count > 1 { button(mut v, look, "number", look.fill("Number them 1 to %1", ["${count}"]), small, .NumberTracks) }
     }
     v.scroll("editor", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         for i in 0..e.fields.len() {
             let f = e.fields[i].clone()
             v.row_ix(i, ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("name", f.label, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, if f.is_changed() { changed } else { name })
+                v.text_box("name", look.say(f.label), .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, if f.is_changed() { changed } else { name })
                 let hint = if !f.own.is_empty() { "${f.own[0]}, ${f.own[1]}${if f.own.len() > 2 { "…" } else { "" }}" } else if f.mixed && !f.touched {
                     "Different values"
                 } else if f.is_changed() && f.text.is_empty() {
@@ -299,15 +299,15 @@ pub fn draw_editor(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
                 } else {
                     ""
                 }
-                v.field("value", hint, f.text, field) { move text => Msg.EditField { at: i, text } }
-                button(mut v, look, "capitals", "Aa", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Capitalise(i))
-                button(mut v, look, "undo", "Undo", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .UndoField(i))
+                v.field("value", look.say(hint), f.text, field) { move text => Msg.EditField { at: i, text } }
+                button(mut v, look, "capitals", look.say("Aa"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Capitalise(i))
+                button(mut v, look, "undo", look.say("Undo"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !f.is_changed() }, .UndoField(i))
             }
         }
         v.row("add", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("add-name", "Another tag", .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
-            v.field("new-name", "Name, such as MOOD", e.new_name, field) { move text => Msg.NewFieldName(text) }
-            button(mut v, look, "add-field", "Add", small, .AddField)
+            v.text_box("add-name", look.say("Another tag"), .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, name)
+            v.field("new-name", look.say("Name, such as MOOD"), e.new_name, field) { move text => Msg.NewFieldName(text) }
+            button(mut v, look, "add-field", look.say("Add"), small, .AddField)
         }
     }
 }

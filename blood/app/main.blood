@@ -306,7 +306,7 @@ priv fn follow_covers(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.s
         if !p.covers.wants(a) { continue }
         if a.done {
             p.covers.busy = false
-            if !a.failed.is_empty() && p.covers.wants(a) { p.message = "${std.text.join(a.failed, " and ")} can't be reached" }
+            if !a.failed.is_empty() && p.covers.wants(a) { p.message = p.look.fill("%1 can't be reached", ["${std.text.join(a.failed, " and ")}"]) }
         }
         let .Some(image) = a.image else { continue }
         let id = ui.ImageId.none()
@@ -461,6 +461,38 @@ priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<
 /// A kind of event that means nothing to the window, so it only wakes it.
 priv const WAKE_EVENT: u64 = 0x4f01
 
+/// The translations next to the program and in the player's own folder. The user's own come first.
+priv fn find_languages(own: str) -> Vec<Language> needs { std.sys.Fs } {
+    let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+    let beside = (try std.path.parent(program)).ok() ?? ""
+    let out: Vec<Language> = []
+    for folder in [std.path.join(own, "translations"), std.path.join(beside, "translations")] {
+        for e in (try std.sys.Fs.list(folder)).ok() ?? [] {
+            let code = language_code(e.name) ?? continue
+            let known = false
+            for l in out { if l.code == code { known = true } }
+            if !known { out.push(Language { code, path: std.path.join(folder, e.name) }) }
+        }
+    }
+    out.sort_by { a, b => if a.code < b.code { .Less } else { .Greater } }
+    out
+}
+
+/// Reads the language that was chosen, if that's wanted.
+priv fn do_language_wish(mut p: Player) -> bool needs { std.sys.Fs } {
+    if !p.wants_language { return false }
+    p.wants_language = false
+    let words = fycore.translation.none()
+    for l in p.languages {
+        if l.code != p.language { continue }
+        let size = if (try std.sys.Fs.stat(l.path)).ok() is .Some(st) { st.len } else { 0 }
+        let text: Option<str> = if size > MOST_TRANSLATION_BYTES { .None } else { (try std.sys.Fs.read_text(l.path)).ok() }
+        if text is .Some(some) { words = fycore.translation.read(some, l.code) } else { p.message = p.look.fill("%1 can't be read", [l.path.clone()]) }
+    }
+    p.speak(move words)
+    true
+}
+
 /// Reads or writes a theme file, if that's wanted.
 priv fn do_theme_wish(mut p: Player, home: str) needs { std.sys.Fs } {
     let .Some(wish) = move std.mem.take(mut p.theme_wish) else { return }
@@ -469,16 +501,16 @@ priv fn do_theme_wish(mut p: Player, home: str) needs { std.sys.Fs } {
             let place = full_path(path, home)
             let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
             let text: Option<str> = if size > MOST_THEME_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
-            p.message = if text is .Some(some) { p.take_theme(some) } else if size > MOST_THEME_BYTES { "That file is too large for a theme" } else { "$path can't be read" }
+            p.message = if text is .Some(some) { p.take_theme(some) } else if size > MOST_THEME_BYTES { p.look.say("That file is too large for a theme") } else { p.look.fill("%1 can't be read", ["${path}"]) }
         }
         .Save(path) => {
             let place = full_path(path, home)
             if (try std.sys.Fs.exists(place)).ok() ?? false {
-                p.message = "$path is there already"
+                p.message = p.look.fill("%1 is there already", ["${path}"])
                 return
             }
             let text = theme_file_text(p.wanted_look.look().raw, p.wanted_look.font, p.wanted_look.lyrics_font)
-            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(text))).is_ok() { "Saved the theme in $path" } else { "$path can't be written" }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(text))).is_ok() { p.look.fill("Saved the theme in %1", ["${path}"]) } else { p.look.fill("%1 can't be written", ["${path}"]) }
         }
     }
 }
@@ -491,16 +523,16 @@ priv fn do_layout_wish(mut p: Player, home: str) needs { std.sys.Fs, std.sys.Clo
             let place = full_path(path, home)
             let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
             let text: Option<str> = if size > MOST_LAYOUT_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
-            p.message = if text is .Some(some) { p.take_layout(some) } else if size > MOST_LAYOUT_BYTES { "That file is too large for a layout" } else { "$path can't be read" }
+            p.message = if text is .Some(some) { p.take_layout(some) } else if size > MOST_LAYOUT_BYTES { p.look.say("That file is too large for a layout") } else { p.look.fill("%1 can't be read", ["${path}"]) }
         }
         .Save(path) => {
             let place = full_path(path, home)
             if (try std.sys.Fs.exists(place)).ok() ?? false {
-                p.message = "$path is there already"
+                p.message = p.look.fill("%1 is there already", ["${path}"])
                 return
             }
             let .Some(l) = p.free.layout else { return }
-            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str("${l.text()}\n"))).is_ok() { "Saved the layout in $path" } else { "$path can't be written" }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str("${l.text()}\n"))).is_ok() { p.look.fill("Saved the layout in %1", ["${path}"]) } else { p.look.fill("%1 can't be written", ["${path}"]) }
         }
     }
 }
@@ -594,6 +626,8 @@ priv fn show(
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     p.restore_layout(session)
+    p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
+    let _ = do_language_wish(mut p)
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
     let _ = commands.send(.SetEffects { effects: p.sound.effects })
     let _ = commands.send(.SetDevice { name: p.sound.device.clone(), bits: p.sound.bits_now() })
@@ -690,6 +724,7 @@ priv fn show(
             }
         }
         do_theme_wish(mut p, home)
+        if do_language_wish(mut p) { r.invalidate(.Main) }
         do_layout_wish(mut p, home)
         if move std.mem.take(mut p.free.wants_size) is .Some(s) { resize_window(mut r, s.0, s.1) }
         set_fonts(mut r, mut p)

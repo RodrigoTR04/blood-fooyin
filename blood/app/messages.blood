@@ -61,11 +61,11 @@ pub fn Player.update_messages(mut p: Player, msg: MessagesMsg) {
         .Save => {
             let path = fycore.text.trimmed(p.messages.path)
             if !path.starts_with("/") && !path.starts_with("~/") {
-                p.message = "Write the whole path, starting with / or ~/"
+                p.message = p.look.say("Write the whole path, starting with / or ~/")
                 return
             }
             p.texts.to_write = .Some(Writing { path: path.clone(), text: p.messages_text(), append: false, most: 0 })
-            p.message = "Saved the messages in $path"
+            p.message = p.look.fill("Saved the messages in %1", ["${path}"])
         }
         .Clear => { p.messages.all = [] }
     }
@@ -79,17 +79,17 @@ pub fn draw_messages(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let plain = v.style(ui.Style { color: .Some(c.text) })
     let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
     v.row("messages-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Messages", strong)
-        v.field("find", "Find", m.find, field) { move text => Msg.Messages(.Find(text)) }
-        v.field("path", "Path of a file to save them in", m.path, field) { move text => Msg.Messages(.Path(text)) }
-        button(mut v, p.look, "save", "Save", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(m.path).is_empty() }, .Messages(.Save))
-        button(mut v, p.look, "clear", "Clear", ui.kit.ButtonStyle { size: .Sm, disabled: m.all.is_empty() }, .Messages(.Clear))
-        button(mut v, p.look, "close", "Close", small, .Messages(.Close))
+        v.text("title", p.look.say("Messages"), strong)
+        v.field("find", p.look.say("Find"), m.find, field) { move text => Msg.Messages(.Find(text)) }
+        v.field("path", p.look.say("Path of a file to save them in"), m.path, field) { move text => Msg.Messages(.Path(text)) }
+        button(mut v, p.look, "save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(m.path).is_empty() }, .Messages(.Save))
+        button(mut v, p.look, "clear", p.look.say("Clear"), ui.kit.ButtonStyle { size: .Sm, disabled: m.all.is_empty() }, .Messages(.Clear))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Messages(.Close))
     }
     v.text_box("facts", facts_text(p), .Fixed { pt: width }, .Hug, muted)
     let wanted = fycore.text.upper(fycore.text.trimmed(m.find))
     v.scroll("messages", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
-        if m.all.is_empty() { v.text("none", "The player hasn't said anything yet.", muted) }
+        if m.all.is_empty() { v.text("none", p.look.say("The player hasn't said anything yet."), muted) }
         let shown: u64 = 0
         // The last one is what someone looking for a fault has just seen.
         for n in 0..m.all.len() {

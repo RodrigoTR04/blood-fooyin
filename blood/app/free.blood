@@ -213,7 +213,7 @@ pub fn Player.is_free(p: Player) -> bool { !(p.free.layout is .None) && p.on_lis
 /// Says so if a layout is used, whose parts decide what's open.
 fn Player.layout_decides(mut p: Player) -> bool {
     if p.free.layout is .None { return false }
-    p.message = "Add or remove it by arranging the window"
+    p.message = p.look.say("Add or remove it by arranging the window")
     true
 }
 
@@ -433,7 +433,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
                 done = l.lock(at, !on, places)
                 at
             })
-            if !done { p.message = "Something next to it has to change its size with the window" }
+            if !done { p.message = p.look.say("Something next to it has to change its size with the window") }
         }
         .Remove => p.change_layout({ mut l, at => l.remove(at) })
         .Undo => go_back(mut p, true)
@@ -504,7 +504,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             p.free.kept.push(l.clone())
             p.free.name = name.clone()
             p.free.layout = .Some(move l)
-            p.message = "Kept it as $name"
+            p.message = p.look.fill("Kept it as %1", ["${name}"])
         }
         .Stay => p.change_layout({ mut l, at =>
             let on = bar_state(l, at).1

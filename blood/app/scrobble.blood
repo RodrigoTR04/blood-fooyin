@@ -197,7 +197,7 @@ pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
             p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
         }
         .Login(service) => {
-            p.message = "Opening ${fyonline.service_name(service)}…"
+            p.message = p.look.fill("Opening %1…", ["${fyonline.service_name(service)}"])
             p.scrobble.to_do.push(.Login { service: service.clone() })
         }
         .Finish(service) => p.scrobble.to_do.push(.Finish { service: service.clone() })
@@ -223,10 +223,10 @@ pub fn Player.update_scrobble(mut p: Player, msg: ScrobbleMsg) {
         .UseToken => {
             let key = fycore.text.trimmed(p.scrobble.token)
             let url = fycore.text.trimmed(p.scrobble.server)
-            if key.is_empty() { p.message = "Paste the token from your ListenBrainz settings first" } else if !url.is_empty() && !url.starts_with("http://") && !url.starts_with("https://") {
-                p.message = "The server's address has to start with https:// or http://"
+            if key.is_empty() { p.message = p.look.say("Paste the token from your ListenBrainz settings first") } else if !url.is_empty() && !url.starts_with("http://") && !url.starts_with("https://") {
+                p.message = p.look.say("The server's address has to start with https:// or http://")
             } else {
-                p.message = "Asking the server…"
+                p.message = p.look.say("Asking the server…")
                 p.scrobble.to_do.push(.Check { account: fyonline.Account { service: "listenbrainz", key, url } })
             }
         }
@@ -248,7 +248,7 @@ pub fn Player.scrobbler_said(mut p: Player, all: Vec<fyonline.ScrobbleFound>) {
             .Open { url, service } => {
                 p.scrobble.login = service.clone()
                 p.scrobble.url = url.clone()
-                p.message = "Allow the player in on the page that opens, then come back here"
+                p.message = p.look.say("Allow the player in on the page that opens, then come back here")
             }
             .Note { message } => { p.message = message.clone() }
             .Knows { key, known } => learn(mut p, key, known)
@@ -268,63 +268,63 @@ pub fn draw_scrobble(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let room = width - 14.0
     let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }
     v.row("scrobble-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("scrobble-title", "Scrobbling", strong)
+        v.text("scrobble-title", p.look.say("Scrobbling"), strong)
         v.space()
-        button(mut v, p.look, "scrobble-close", "Close", small, .Scrobble(.Close))
+        button(mut v, p.look, "scrobble-close", p.look.say("Close"), small, .Scrobble(.Close))
     }
     v.scroll("scrobble", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-        v.text_box("scrobble-about", "Keeps a list of what you listen to at these services. A track counts once you've heard enough of it, if it's at least half a minute long.", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("scrobble-about", p.look.say("Keeps a list of what you listen to at these services. A track counts once you've heard enough of it, if it's at least half a minute long."), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
         for service in ["lastfm", "librefm", "listenbrainz"] {
             let account = account_of(p, service)
             v.row("service-$service", line) { mut v =>
                 v.text_box("name", fyonline.service_name(service), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, plain)
                 if account is .Some(a) {
-                    if a.key.is_empty() { v.text("state", "${a.user} is logged out", muted) } else {
-                        button(mut v, p.look, "on", if a.on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind: if a.on { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(.Toggle(service.clone())))
-                        v.text("state", "as ${a.user}${if a.url.is_empty() { "" } else { " at ${a.url}" }}", muted)
+                    if a.key.is_empty() { v.text("state", p.look.fill("%1 is logged out", ["${a.user}"]), muted) } else {
+                        button(mut v, p.look, "on", if a.on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind: if a.on { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(.Toggle(service.clone())))
+                        v.text("state", p.look.fill("as %1%2", ["${a.user}", "${if a.url.is_empty() { "" } else { p.look.fill(" at %1", ["${a.url}"]) }}"]), muted)
                     }
                     v.space()
-                    button(mut v, p.look, "logout", "Forget", small, .Scrobble(.Logout(service.clone())))
+                    button(mut v, p.look, "logout", p.look.say("Forget"), small, .Scrobble(.Logout(service.clone())))
                 }
                 if service == "listenbrainz" && account is .None {
-                    v.field("listenbrainz-token", "Token, from listenbrainz.org/settings", s.token, field) { move text => Msg.Scrobble(.Token(text)) }
-                    v.field("listenbrainz-server", "Another server, if it's not listenbrainz.org", s.server, field) { move text => Msg.Scrobble(.Server(text)) }
-                    button(mut v, p.look, "use-token", "Connect", main, .Scrobble(.UseToken))
+                    v.field("listenbrainz-token", p.look.say("Token, from listenbrainz.org/settings"), s.token, field) { move text => Msg.Scrobble(.Token(text)) }
+                    v.field("listenbrainz-server", p.look.say("Another server, if it's not listenbrainz.org"), s.server, field) { move text => Msg.Scrobble(.Server(text)) }
+                    button(mut v, p.look, "use-token", p.look.say("Connect"), main, .Scrobble(.UseToken))
                 }
                 if service != "listenbrainz" {
-                    if s.login == service { button(mut v, p.look, "finish", "I've allowed it", main, .Scrobble(.Finish(service.clone()))) }
-                    if account is .None || s.login == service { button(mut v, p.look, "login", if s.login == service { "Open the page again" } else { "Log in" }, small, .Scrobble(.Login(service.clone()))) }
+                    if s.login == service { button(mut v, p.look, "finish", p.look.say("I've allowed it"), main, .Scrobble(.Finish(service.clone()))) }
+                    if account is .None || s.login == service { button(mut v, p.look, "login", if s.login == service { p.look.say("Open the page again") } else { p.look.say("Log in") }, small, .Scrobble(.Login(service.clone()))) }
                 }
             }
-            if s.login == service { v.text_box("login-url-$service", "If no page opens, go to ${s.url}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
+            if s.login == service { v.text_box("login-url-$service", p.look.fill("If no page opens, go to %1", ["${s.url}"]), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
         }
         let o = s.settings
         v.row("tell", line) { mut v =>
-            v.text_box("tell-label", "Tell them", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("tell-label", p.look.say("Tell them"), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
             for one in [("now", "What's playing", o.now, ScrobbleMsg.ToggleNow), ("loves", "What's loved", o.loves, ScrobbleMsg.ToggleLoves), ("album-artist", "Album artists", o.album_artist, ScrobbleMsg.ToggleAlbumArtist)] {
-                button(mut v, p.look, one.0, "${one.1}: ${if one.2 { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(one.3.clone()))
+                button(mut v, p.look, one.0, "${one.1}: ${if one.2 { p.look.say("yes") } else { p.look.say("no") }}", ui.kit.ButtonStyle { kind: if one.2 { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(one.3.clone()))
             }
         }
         v.row("tell-wait", line) { mut v =>
-            v.text_box("wait-label", "Send tracks", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
-            for w in WAITS { button(mut v, p.look, "wait-${w.1}", w.0, ui.kit.ButtonStyle { kind: if o.wait == w.1 { .Secondary } else { .Ghost }, size: .Sm }, .Scrobble(.Wait(w.1))) }
+            v.text_box("wait-label", p.look.say("Send tracks"), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            for w in WAITS { button(mut v, p.look, "wait-${w.1}", p.look.say(w.0), ui.kit.ButtonStyle { kind: if o.wait == w.1 { .Secondary } else { .Ghost }, size: .Sm }, .Scrobble(.Wait(w.1))) }
             v.space()
-            button(mut v, p.look, "ask", "Take plays and loves from them: ${if o.ask { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if o.ask { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(.ToggleAsk))
+            button(mut v, p.look, "ask", p.look.fill("Take plays and loves from them: %1", ["${if o.ask { p.look.say("yes") } else { p.look.say("no") }}"]), ui.kit.ButtonStyle { kind: if o.ask { .Primary } else { .Secondary }, size: .Sm }, .Scrobble(.ToggleAsk))
         }
         v.row("tell-radio", line) { mut v =>
-            v.text_box("radio-label", "From the radio", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
-            for i in 0..3 { button(mut v, p.look, "radio-$i", ["Nothing", "What's playing", "Songs that were heard"][i].clone(), ui.kit.ButtonStyle { kind: if o.radio == i { .Secondary } else { .Ghost }, size: .Sm }, .Scrobble(.Radio(i))) }
+            v.text_box("radio-label", p.look.say("From the radio"), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            for i in 0..3 { button(mut v, p.look, "radio-$i", p.look.say(["Nothing", "What's playing", "Songs that were heard"][i]), ui.kit.ButtonStyle { kind: if o.radio == i { .Secondary } else { .Ghost }, size: .Sm }, .Scrobble(.Radio(i))) }
         }
         v.row("tell-not", line) { mut v =>
-            v.text_box("not-label", "Leave out", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("not-label", p.look.say("Leave out"), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("scrobble-not", "A search, such as genre:audiobook OR %path% HAS podcasts", o.left_out, field) { move text => Msg.Scrobble(.LeftOut(text)) }
         }
         v.row("tell-fields", line) { mut v =>
-            v.text_box("fields-label", "What to send", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
-            v.field("scrobble-title", "Title", o.title, field) { move text => Msg.Scrobble(.TitleField(text)) }
-            v.field("scrobble-artist", "Artist", o.artist, field) { move text => Msg.Scrobble(.ArtistField(text)) }
-            v.field("scrobble-album", "Album", o.album, field) { move text => Msg.Scrobble(.AlbumField(text)) }
+            v.text_box("fields-label", p.look.say("What to send"), .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("scrobble-title", p.look.say("Title"), o.title, field) { move text => Msg.Scrobble(.TitleField(text)) }
+            v.field("scrobble-artist", p.look.say("Artist"), o.artist, field) { move text => Msg.Scrobble(.ArtistField(text)) }
+            v.field("scrobble-album", p.look.say("Album"), o.album, field) { move text => Msg.Scrobble(.AlbumField(text)) }
         }
-        if s.waiting > 0 { v.text("waiting", "${if s.waiting == 1 { "1 track is" } else { "${s.waiting} tracks are" }} waiting to be sent.", muted) }
+        if s.waiting > 0 { v.text("waiting", p.look.fill("%1 waiting to be sent.", ["${if s.waiting == 1 { p.look.say("1 track is") } else { p.look.fill("%1 tracks are", ["${s.waiting}"]) }}"]), muted) }
     }
 }

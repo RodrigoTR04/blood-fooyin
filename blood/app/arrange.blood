@@ -92,7 +92,7 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
         .Script(text) => { p.arrange.script = text.clone(); return }
         .Copy => {
             p.arrange.copied = selected_tracks(p)
-            p.message = if p.arrange.copied.len() == 1 { "Copied 1 track" } else { "Copied ${p.arrange.copied.len()} tracks" }
+            p.message = if p.arrange.copied.len() == 1 { p.look.say("Copied 1 track") } else { p.look.fill("Copied %1 tracks", ["${p.arrange.copied.len()}"]) }
             return
         }
         .ToNew => {
@@ -118,7 +118,7 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
     let there = tab_list(p)
     let .Some(at) = there else { return }
     if !p.can_edit() {
-        p.message = "This list can't be changed by hand"
+        p.message = p.look.say("This list can't be changed by hand")
         return
     }
     let ids = p.selected.clone()
@@ -140,7 +140,7 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
         .DropRepeats => {
             p.lists[at].remove(p.lists[at].repeats())
             let gone = before - p.lists[at].entries.len()
-            p.message = if gone == 0 { "Nothing is in it twice" } else if gone == 1 { "Took 1 track out" } else { "Took $gone tracks out" }
+            p.message = if gone == 0 { p.look.say("Nothing is in it twice") } else if gone == 1 { p.look.say("Took 1 track out") } else { p.look.fill("Took %1 tracks out", ["${gone}"]) }
         }
         .Cut => {
             p.arrange.copied = selected_tracks(p)
@@ -214,10 +214,10 @@ pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         ])
     ]
     v.row("arrange-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "This list", strong)
-        v.text_box("about", if !can { "It can't be changed by hand" } else if several { "Its order changes for the ${p.selected.len()} selected tracks only" } else { "" }, .Fixed { pt: std.num.max(width - 160.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
+        v.text("title", p.look.say("This list"), strong)
+        v.text_box("about", if !can { p.look.say("It can't be changed by hand") } else if several { p.look.fill("Its order changes for the %1 selected tracks only", ["${p.selected.len()}"]) } else { "" }, .Fixed { pt: std.num.max(width - 160.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
         v.space()
-        button(mut v, p.look, "close", "Close", small, .Arrange(.Close))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Arrange(.Close))
     }
     v.scroll("arrange", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
         for i in 0..rows.len() {
@@ -225,11 +225,11 @@ pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                 v.text_box("name", rows[i].0, .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted)
                 for b in rows[i].1 {
                     let empty = (b.key == "undo" && p.arrange.undo.is_empty()) || (b.key == "redo" && p.arrange.redo.is_empty()) || (b.key == "paste" && p.arrange.copied.is_empty()) || (b.key == "showing" && p.playing is .None)
-                    button(mut v, p.look, b.key, b.label, ui.kit.ButtonStyle { size: .Sm, disabled: empty || (b.list && !can) || (b.some && !some) }, .Arrange(b.msg.clone()))
+                    button(mut v, p.look, b.key, p.look.say(b.label), ui.kit.ButtonStyle { size: .Sm, disabled: empty || (b.list && !can) || (b.some && !some) }, .Arrange(b.msg.clone()))
                 }
                 if i == 1 {
                     v.field("script", "Or by a script, such as %date% %track%", p.arrange.script, field) { move text => Msg.Arrange(.Script(text)) }
-                    button(mut v, p.look, "sort", "Sort", ui.kit.ButtonStyle { size: .Sm, disabled: !can }, .Arrange(.Sort))
+                    button(mut v, p.look, "sort", p.look.say("Sort"), ui.kit.ButtonStyle { size: .Sm, disabled: !can }, .Arrange(.Sort))
                 }
             }
         }

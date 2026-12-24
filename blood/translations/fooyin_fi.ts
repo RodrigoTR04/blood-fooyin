@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="fi" sourcelanguage="en">
+<context>
+    <name>arrange</name>
+    <message>
+        <source>Sort</source>
+        <translation type="unfinished">Järjestä</translation>
+    </message>
+</context>
+<context>
+    <name>artwork</name>
+    <message>
+        <source>Artist</source>
+        <translation>Artisti</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>Create</source>
+        <translation>Luo</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nimi</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Järjestys</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Poista</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Lisää</translation>
+    </message>
+</context>
+<context>
+    <name>columns</name>
+    <message>
+        <source>Album artist</source>
+        <translation>Albumin artisti</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Albumi</translation>
+    </message>
+    <message>
+        <source>File type</source>
+        <translation>Tiedostomuoto</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Näytteenottotaajuus</translation>
+    </message>
+    <message>
+        <source>Back cover</source>
+        <translation>Takakansi</translation>
+    </message>
+</context>
+<context>
+    <name>convert</name>
+    <message>
+        <source>Format</source>
+        <translation>Formaatti</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>Laatu</translation>
+    </message>
+</context>
+<context>
+    <name>covers</name>
+    <message>
+        <source>Search</source>
+        <translation>Haku</translation>
+    </message>
+</context>
+<context>
+    <name>desktop</name>
+    <message>
+        <source>Playlist</source>
+        <translation>Soittolista</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Rename</source>
+        <translation>Nimeä uudelleen</translation>
+    </message>
+</context>
+<context>
+    <name>editor</name>
+    <message>
+        <source>Title</source>
+        <translation>Kappale</translation>
+    </message>
+    <message>
+        <source>Track number</source>
+        <translation>Kappaleen numero</translation>
+    </message>
+    <message>
+        <source>Disc number</source>
+        <translation>Levy numero</translation>
+    </message>
+</context>
+<context>
+    <name>equaliser</name>
+    <message>
+        <source>Pitch</source>
+        <translation type="unfinished">Äänenkorkeus</translation>
+    </message>
+</context>
+<context>
+    <name>filters</name>
+    <message>
+        <source>Album Artist</source>
+        <translation>Albumin artisti</translation>
+    </message>
+    <message>
+        <source>Rating</source>
+        <translation type="unfinished">Arvio</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Play</source>
+        <translation>Toista</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Jono</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Kirjasto</translation>
+    </message>
+</context>
+<context>
+    <name>guide</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genret</translation>
+    </message>
+</context>
+<context>
+    <name>habits</name>
+    <message>
+        <source>Playback</source>
+        <translation>Toisto</translation>
+    </message>
+</context>
+<context>
+    <name>keys</name>
+    <message>
+        <source>Settings</source>
+        <translation>Asetukset</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Poista</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Vasemmalla</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Oikealla</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Edit</source>
+        <translation>Muokkaa</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Clear</source>
+        <translation>Tyhjennä</translation>
+    </message>
+</context>
+<context>
+    <name>organise</name>
+    <message>
+        <source>Move</source>
+        <translation>Siirrä</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopioi</translation>
+    </message>
+</context>
+<context>
+    <name>texts</name>
+    <message>
+        <source>File</source>
+        <translation>Tiedosto</translation>
+    </message>
+</context>
+<context>
+    <name>window</name>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Kuvamateriaali</translation>
+    </message>
+</context>
+<context>
+    <name>words</name>
+    <message>
+        <source>Paste</source>
+        <translation>Liitä</translation>
+    </message>
+</context>
+</TS>

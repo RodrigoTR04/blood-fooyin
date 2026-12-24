@@ -73,21 +73,21 @@ priv fn draw_devices(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let muted = v.style(ui.Style { color: .Some(t.muted), clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
     let room = width - 14.0
-    v.text("devices-title", "Devices", strong)
-    v.text("devices-hint", if d.merging is .None { "Where listens came from. Those of a phone or another computer are here after their history has been opened." } else { "Choose the device that these listens should belong to." }, muted)
+    v.text("devices-title", p.look.say("Devices"), strong)
+    v.text("devices-hint", if d.merging is .None { p.look.say("Where listens came from. Those of a phone or another computer are here after their history has been opened.") } else { p.look.say("Choose the device that these listens should belong to.") }, muted)
     v.scroll("devices", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         for i in 0..d.all.len() {
             let one = d.all[i].clone()
             let same = if d.merging is .Some(from) { from != one.id && one.id != 0 && device_kind(d, from) == one.kind } else { false }
             let when = if one.first is .Some(first) { if one.last is .Some(last) { " · ${first.text[0..std.num.min(first.text.len(), 10)]} to ${last.text[0..std.num.min(last.text.len(), 10)]}" } else { "" } } else { "" }
             v.row("device-$i", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.col("name-box", ui.Box { w: .Fixed { pt: 220.0 }, h: .Hug }) { mut v => v.field("name", "Name", if d.typing == one.id { d.typed.clone() } else { one.name.clone() }, field) { move text => Msg.Devices(.Name { id: one.id, text }) } }
-                if d.typing == one.id && fycore.text.trimmed(d.typed) != one.name { button(mut v, p.look, "rename", "Rename", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Devices(.Rename(one.id))) }
-                v.text_box("about", "${if one.id == 0 { "This computer" } else if one.kind == "namida" { "Phone" } else { "Computer" }} · ${times(one.listens)}$when", .Fixed { pt: std.num.max(room - 560.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
+                v.col("name-box", ui.Box { w: .Fixed { pt: 220.0 }, h: .Hug }) { mut v => v.field("name", p.look.say("Name"), if d.typing == one.id { d.typed.clone() } else { one.name.clone() }, field) { move text => Msg.Devices(.Name { id: one.id, text }) } }
+                if d.typing == one.id && fycore.text.trimmed(d.typed) != one.name { button(mut v, p.look, "rename", p.look.say("Rename"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Devices(.Rename(one.id))) }
+                v.text_box("about", "${if one.id == 0 { p.look.say("This computer") } else if one.kind == "namida" { p.look.say("Phone") } else { p.look.say("Computer") }} · ${times(one.listens)}${when}", .Fixed { pt: std.num.max(room - 560.0, 80.0) }, .Fixed { pt: 20.0 }, muted)
                 v.space()
-                if one.id == 0 {} else if d.merging is .None { button(mut v, p.look, "merge", "Merge…", small, .Devices(.Merge(one.id))) } else if same { button(mut v, p.look, "into", "Into this one", ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Devices(.Merge(one.id))) } else if d.merging == .Some(one.id) { button(mut v, p.look, "merge-cancel", "Cancel", small, .Devices(.Merge(one.id))) }
+                if one.id == 0 {} else if d.merging is .None { button(mut v, p.look, "merge", p.look.say("Merge…"), small, .Devices(.Merge(one.id))) } else if same { button(mut v, p.look, "into", p.look.say("Into this one"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Devices(.Merge(one.id))) } else if d.merging == .Some(one.id) { button(mut v, p.look, "merge-cancel", p.look.say("Cancel"), small, .Devices(.Merge(one.id))) }
                 let sure = d.removing == .Some(one.id)
-                if one.listens > 0 || one.id != 0 { button(mut v, p.look, "remove", if sure { "Really forget its ${times(one.listens)}?" } else { "Remove" }, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Secondary }, size: .Sm }, .Devices(.Remove(one.id))) }
+                if one.listens > 0 || one.id != 0 { button(mut v, p.look, "remove", if sure { p.look.fill("Really forget its %1?", ["${times(one.listens)}"]) } else { p.look.say("Remove") }, ui.kit.ButtonStyle { kind: if sure { .Danger } else { .Secondary }, size: .Sm }, .Devices(.Remove(one.id))) }
             }
         }
     }

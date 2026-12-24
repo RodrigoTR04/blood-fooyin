@@ -83,45 +83,45 @@ pub fn draw_sharing(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     let muted = v.style(ui.Style { color: .Some(c.muted) })
     let bad = v.style(ui.Style { color: .Some(c.accent) })
     v.row("sharing-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Shared statistics", strong)
+        v.text("title", p.look.say("Shared statistics"), strong)
         v.space()
-        button(mut v, p.look, "close", "Close", small, .Sharing(.Close))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Sharing(.Close))
     }
     v.scroll("sharing-page", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
         let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }
-        v.text_box("about", "Tracks for which this script gives the same share their rating, love and plays. Without one, those with the same artist, album, numbers and title do.", .Fixed { pt: width - 14.0 }, .Hug, muted)
+        v.text_box("about", p.look.say("Tracks for which this script gives the same share their rating, love and plays. Without one, those with the same artist, album, numbers and title do."), .Fixed { pt: width - 14.0 }, .Hug, muted)
         v.row("script", line) { mut v =>
             v.field("script-field", "Such as %artist%%title%", d.script, field) { move text => Msg.Sharing(.Script(text)) }
-            button(mut v, p.look, "start", "Start from the usual one", small, .Sharing(.Start))
-            button(mut v, p.look, "usual", "Without", ui.kit.ButtonStyle { size: .Sm, disabled: d.script.is_empty() }, .Sharing(.Usual))
+            button(mut v, p.look, "start", p.look.say("Start from the usual one"), small, .Sharing(.Start))
+            button(mut v, p.look, "usual", p.look.say("Without"), ui.kit.ButtonStyle { size: .Sm, disabled: d.script.is_empty() }, .Sharing(.Usual))
         }
         if !s.problem.is_empty() { v.text_box("problem", s.problem, .Fixed { pt: width - 14.0 }, .Hug, bad) }
-        v.text("when", "When tracks come together", strong)
+        v.text("when", p.look.say("When tracks come together"), strong)
         v.row("plays", line) { mut v =>
-            v.text_box("label", "Plays", .Fixed { pt: 130.0 }, .Hug, plain)
-            for x in [("Those of the one with the most", fycore.regroup.Plays.Most), ("Added up", .Added), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if d.plays == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Plays(x.1))) }
+            v.text_box("label", p.look.say("Plays"), .Fixed { pt: 130.0 }, .Hug, plain)
+            for x in [("Those of the one with the most", fycore.regroup.Plays.Most), ("Added up", .Added), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, p.look.say(x.0), ui.kit.ButtonStyle { kind: if d.plays == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Plays(x.1))) }
         }
         v.row("ratings", line) { mut v =>
-            v.text_box("label", "Rating", .Fixed { pt: 130.0 }, .Hug, plain)
-            for x in [("The highest", fycore.regroup.Ratings.Highest), ("The lowest", .Lowest), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if d.ratings == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Ratings(x.1))) }
+            v.text_box("label", p.look.say("Rating"), .Fixed { pt: 130.0 }, .Hug, plain)
+            for x in [("The highest", fycore.regroup.Ratings.Highest), ("The lowest", .Lowest), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, p.look.say(x.0), ui.kit.ButtonStyle { kind: if d.ratings == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Ratings(x.1))) }
         }
         v.row("loves", line) { mut v =>
-            v.text_box("label", "Loved", .Fixed { pt: 130.0 }, .Hug, plain)
-            for x in [("If one of them is", fycore.regroup.Loves.Any), ("If all of them are", .All), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if d.loves == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Loves(x.1))) }
+            v.text_box("label", p.look.say("Loved"), .Fixed { pt: 130.0 }, .Hug, plain)
+            for x in [("If one of them is", fycore.regroup.Loves.Any), ("If all of them are", .All), ("Forgotten", .Forgotten)] { button(mut v, p.look, x.0, p.look.say(x.0), ui.kit.ButtonStyle { kind: if d.loves == x.1 { .Secondary } else { .Ghost }, size: .Sm }, .Sharing(.Loves(x.1))) }
         }
         v.row("forget", line) { mut v =>
-            v.text_box("label", "Forget", .Fixed { pt: 130.0 }, .Hug, plain)
+            v.text_box("label", p.look.say("Forget"), .Fixed { pt: 130.0 }, .Hug, plain)
             let all: Vec<(str, bool, Msg)> = [("When they were first played", d.forget_first, .Sharing(.ForgetFirst)), ("When they were last played", d.forget_last, .Sharing(.ForgetLast)), ("The plays of those that come apart", d.forget_split, .Sharing(.ForgetSplit))]
-            for x in all { button(mut v, p.look, x.0, x.0, ui.kit.ButtonStyle { kind: if x.1 { .Primary } else { .Secondary }, size: .Sm }, x.2.clone()) }
+            for x in all { button(mut v, p.look, x.0, p.look.say(x.0), ui.kit.ButtonStyle { kind: if x.1 { .Primary } else { .Secondary }, size: .Sm }, x.2.clone()) }
         }
         v.row("do", line) { mut v =>
             let not = s.waiting || !s.problem.is_empty()
-            button(mut v, p.look, "look", "See what it does", ui.kit.ButtonStyle { size: .Sm, disabled: not }, .Sharing(.Look))
+            button(mut v, p.look, "look", p.look.say("See what it does"), ui.kit.ButtonStyle { size: .Sm, disabled: not }, .Sharing(.Look))
             // It's only done after it's known what it does.
-            button(mut v, p.look, "apply", "Do it", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: not || s.said.is_empty() || s.said[0].starts_with("Done") }, .Sharing(.Do))
-            if s.waiting { v.text("wait", "Going through the library…", muted) }
+            button(mut v, p.look, "apply", p.look.say("Do it"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: not || s.said.is_empty() || s.said[0].starts_with("Done") }, .Sharing(.Do))
+            if s.waiting { v.text("wait", p.look.say("Going through the library…"), muted) }
         }
         for i in 0..s.said.len() { v.text_box("said-$i", s.said[i], .Fixed { pt: width - 14.0 }, .Hug, if i == 0 { strong } else { plain }) }
-        v.text_box("note", "The history of what was played isn't changed by this.", .Fixed { pt: width - 14.0 }, .Hug, muted)
+        v.text_box("note", p.look.say("The history of what was played isn't changed by this."), .Fixed { pt: width - 14.0 }, .Hug, muted)
     }
 }

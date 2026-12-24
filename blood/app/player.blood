@@ -18,6 +18,8 @@ pub enum Tab {
 pub enum Msg {
     /// Sent several times a second to follow the other threads.
     Tick
+    /// Which of the languages, or English past them.
+    Language(u64)
     TogglePlay
     Stop
     Next
@@ -421,6 +423,10 @@ pub struct Player {
     pub wished: Option<Place> = .None
     /// Whether the computer stays awake while music plays, and whether the desktop shows each track that starts.
     pub stay_awake: bool = true
+    /// The language's code, or empty for English, the ones there are, and whether to read it.
+    pub language: str = ""
+    pub languages: Vec<Language> = []
+    pub wants_language: bool = false
     pub always_awake: bool = false
     pub screen_on: bool = false
     pub notify: bool = false
@@ -930,7 +936,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
     let count = if p.list_at(p.active) is .Some(at) { p.lists[at].entries.len() } else { 0 }
     let give_up = p.mode.repeat_track || p.failures > count
     if is_current {
-        if p.playing is .Some(play) { p.message = "Can't play ${play.track.path}" }
+        if p.playing is .Some(play) { p.message = p.look.fill("Can't play %1", ["${play.track.path}"]) }
         p.upcoming = .None
         if give_up || !go_next(mut p, mut out) {
             stopped(mut p)
@@ -939,7 +945,7 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
         return
     }
     if move std.mem.take(mut p.upcoming) is .Some(next) {
-        p.message = "Can't play ${next.track.path}"
+        p.message = p.look.fill("Can't play %1", ["${next.track.path}"])
         // Passes over it, as if it had played.
         match next.place {
             .Entry { list, entry } => { if p.list_at(list) is .Some(at) { p.lists[at].current = .Some(entry) } }
@@ -1137,7 +1143,7 @@ priv fn order_library(mut p: Player) {
 priv fn use_sort(mut p: Player, text: str) -> bool needs { std.sys.Clock } {
     let script = fycore.script.parse(text, .IgnoreLayout)
     if !script.is_valid() {
-        p.message = if script.errors.is_empty() { "Type a script to sort by" } else { script.errors[0].message.clone() }
+        p.message = if script.errors.is_empty() { p.look.say("Type a script to sort by") } else { script.errors[0].message.clone() }
         return false
     }
     p.sort = script
@@ -1165,7 +1171,7 @@ priv fn sort_by(mut p: Player, column: u64) {
     let columns = p.shown_columns()
     if column >= columns.len() { return }
     if p.has_playlist() && !p.can_move() {
-        p.message = "This playlist is kept in the order that's set for it"
+        p.message = p.look.say("This playlist is kept in the order that's set for it")
         return
     }
     let same = p.sorted_by == .Some(column)
@@ -1601,17 +1607,18 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .CancelEditing => { p.editor = .None }
         .ToggleRatingsInFiles => {
             p.ratings_in_files = !p.ratings_in_files
-            p.message = if p.ratings_in_files { "Ratings you give from now on are saved in the files too" } else { "Ratings stay in the player" }
+            p.message = if p.ratings_in_files { p.look.say("Ratings you give from now on are saved in the files too") } else { p.look.say("Ratings stay in the player") }
             jobs.push(.Set { name: "RatingsInFiles", value: if p.ratings_in_files { "on" } else { "off" } })
         }
         .ToggleWatching => {
             p.watching = !p.watching
-            p.message = if p.watching { "Changes in your folders show up by themselves" } else { "Changes in your folders show up after a restart" }
+            p.message = if p.watching { p.look.say("Changes in your folders show up by themselves") } else { p.look.say("Changes in your folders show up after a restart") }
             jobs.push(.Watch { on: p.watching })
         }
         .Auto(m) => p.update_auto(m, mut out)
         .Convert(m) => p.update_convert(m)
         .Look(m) => p.update_look(m)
+        .Language(n) => p.choose_language(n)
         .Scrobble(m) => p.update_scrobble(m)
         .Tell(m) => p.update_telling(m)
         .WaveStyle(m) => p.update_wave(m)
@@ -1834,7 +1841,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if p.list_at(id) is .Some(at) && !p.is_fixed(id) {
                 p.remember_list(at)
                 p.lists[at].append(tracks)
-                p.message = "Added ${tracks.len()} to ${p.lists[at].name}"
+                p.message = p.look.fill("Added %1 to %2", ["${tracks.len()}", "${p.lists[at].name}"])
                 p.switcher.open = false
                 edited(mut p, mut out)
             }
@@ -1878,7 +1885,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.entry = p.sort_text.clone()
             } else if use_sort(mut p, p.entry.clone()) {
                 p.entry = ""
-                p.message = "Sorted the library"
+                p.message = p.look.say("Sorted the library")
                 jobs.push(.Set { name: "Sort", value: p.sort_text.clone() })
                 refresh(mut p)
                 prepare_next(mut p, mut out)
@@ -1891,7 +1898,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 let text = p.entry.clone()
                 if !p.take_columns(text, mut jobs) { return }
                 p.entry = ""
-                p.message = "Changed the columns"
+                p.message = p.look.say("Changed the columns")
             }
         }
         .Presets(m) => p.update_presets(m, mut out, mut jobs)
@@ -1906,7 +1913,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let path = fycore.text.trimmed(p.entry)
             if !path.is_empty() {
                 p.entry = ""
-                p.message = "Opening $path…"
+                p.message = p.look.fill("Opening %1…", ["${path}"])
                 jobs.push(.Open { path })
             }
         }

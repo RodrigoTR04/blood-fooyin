@@ -353,7 +353,7 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
             for i in 0..ACTIONS.len() {
                 if i == n || !p.keys.chords[i].split("|").contains(text) { continue }
                 p.keys.chords[i] = std.text.join([k.clone() for k in p.keys.chords[i].split("|") if k != text], "|")
-                p.message = if p.keys.chords[i].is_empty() { "\"${ACTIONS[i].1}\" has no shortcut any more" } else { "\"${ACTIONS[i].1}\" doesn't have $text any more" }
+                p.message = if p.keys.chords[i].is_empty() { p.look.fill("\"%1\" has no shortcut any more", ["${ACTIONS[i].1}"]) } else { p.look.fill("\"%1\" doesn't have %2 any more", ["${ACTIONS[i].1}", "${text}"]) }
             }
             let had = p.keys.chords[n].clone()
             if !p.keys.adding || had.is_empty() { p.keys.chords[n] = text } else if !had.split("|").contains(text) { p.keys.chords[n] = "$had|$text" }
@@ -407,17 +407,17 @@ pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
     let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("keys-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("keys-title", "Keyboard shortcuts", strong)
+        v.text("keys-title", p.look.say("Keyboard shortcuts"), strong)
         v.space()
-        button(mut v, p.look, "keys-reset", "Use the usual ones", small, .Keys(.Reset))
-        button(mut v, p.look, "keys-close", "Close", small, .Keys(.Close))
+        button(mut v, p.look, "keys-reset", p.look.say("Use the usual ones"), small, .Keys(.Reset))
+        button(mut v, p.look, "keys-close", p.look.say("Close"), small, .Keys(.Close))
     }
     let any = !p.keys.anywhere.is_empty()
     v.row("keys-anywhere", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
         let about = if !p.keys.anywhere_problem.is_empty() { p.keys.anywhere_problem.clone() } else { "What's on for \"Everywhere\" works while other programs have the keyboard. Your desktop asks which keys to use." }
         v.text_box("anywhere-about", about, .Fixed { pt: std.num.max(width - 210.0, 100.0) }, .Fixed { pt: 20.0 }, if p.keys.anywhere_problem.is_empty() { muted } else { strong })
         v.space()
-        if any { button(mut v, p.look, "anywhere-choose", if p.keys.anywhere_problem.is_empty() { "Choose those keys" } else { "Try again" }, small, .Keys(.ChooseKeys)) }
+        if any { button(mut v, p.look, "anywhere-choose", if p.keys.anywhere_problem.is_empty() { p.look.say("Choose those keys") } else { p.look.say("Try again") }, small, .Keys(.ChooseKeys)) }
     }
     let name_width = std.num.clamp(width * 0.28, 120.0, 260.0)
     v.scroll("keys", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
@@ -425,18 +425,18 @@ pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32) {
             let waiting = p.keys.changing == .Some(i)
             let keys = p.keys.chords[i].replace("|", ", ")
             v.row("action-$i", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("what", ACTIONS[i].1, .Fixed { pt: name_width }, .Fixed { pt: 20.0 }, plain)
-                v.text_box("keys", if waiting { "Press the keys…" } else { keys }, .Fixed { pt: std.num.max(width - name_width - 500.0, 90.0) }, .Fixed { pt: 20.0 }, if waiting { strong } else { muted })
-                button(mut v, p.look, "change", if waiting { "Cancel" } else { "Change" }, ui.kit.ButtonStyle { kind: if waiting { .Primary } else { .Secondary }, size: .Sm }, .Keys(.Change(i)))
+                v.text_box("what", p.look.say(ACTIONS[i].1), .Fixed { pt: name_width }, .Fixed { pt: 20.0 }, plain)
+                v.text_box("keys", if waiting { p.look.say("Press the keys…") } else { keys }, .Fixed { pt: std.num.max(width - name_width - 500.0, 90.0) }, .Fixed { pt: 20.0 }, if waiting { strong } else { muted })
+                button(mut v, p.look, "change", if waiting { p.look.say("Cancel") } else { p.look.say("Change") }, ui.kit.ButtonStyle { kind: if waiting { .Primary } else { .Secondary }, size: .Sm }, .Keys(.Change(i)))
                 if !keys.is_empty() && !waiting {
-                    button(mut v, p.look, "add", "Add", small, .Keys(.Add(i)))
-                    button(mut v, p.look, "clear", "None", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Keys(.Clear(i)))
+                    button(mut v, p.look, "add", p.look.say("Add"), small, .Keys(.Add(i)))
+                    button(mut v, p.look, "clear", p.look.say("None"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Keys(.Clear(i)))
                 }
                 v.space()
                 if !ACTIONS[i].3 {
                     let on = p.keys.anywhere.contains(ACTIONS[i].0)
                     if on { v.text_box("desktop-keys", p.keys.desktop_keys.get(ACTIONS[i].0) ?? "", .Fixed { pt: 130.0 }, .Fixed { pt: 20.0 }, muted) }
-                    button(mut v, p.look, "anywhere", "Everywhere", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Keys(.Anywhere(i)))
+                    button(mut v, p.look, "anywhere", p.look.say("Everywhere"), ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Keys(.Anywhere(i)))
                 }
             }
         }

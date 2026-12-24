@@ -127,7 +127,7 @@ pub fn Player.radio_found(mut p: Player, f: RadioFound) {
     if f.turn != p.radio.turn { return }
     p.radio.loading = false
     let .Some(all) = f.stations else {
-        p.message = "The station directory can't be reached"
+        p.message = p.look.say("The station directory can't be reached")
         return
     }
     if f.is_address {
@@ -138,13 +138,13 @@ pub fn Player.radio_found(mut p: Player, f: RadioFound) {
         p.radio.text = ""
         let saved = p.radio.saved.clone()
         show_stations(mut p, saved)
-        p.message = if all.len() == 1 { "Saved ${all[0].title}" } else { "Saved ${all.len()} stations" }
+        p.message = if all.len() == 1 { p.look.fill("Saved %1", ["${all[0].title}"]) } else { p.look.fill("Saved %1 stations", ["${all.len()}"]) }
         return
     }
     p.radio.more = all.len() >= fyonline.AT_ONCE
     if f.start == 0 {
         show_stations(mut p, all)
-        if all.is_empty() { p.message = "No stations were found" }
+        if all.is_empty() { p.message = p.look.say("No stations were found") }
         return
     }
     let known: Set<str> = Set.new()
@@ -202,14 +202,14 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
                 let gone: Set<str> = Set.new()
                 for t in chosen { let _ = gone.insert(t.path.clone()) }
                 p.radio.saved = [t.clone() for t in p.radio.saved if !gone.contains(t.path)]
-                p.message = "Took ${if chosen.len() == 1 { chosen[0].title.clone() } else { "${chosen.len()} stations" }} out of your stations"
+                p.message = p.look.fill("Took %1 out of your stations", ["${if chosen.len() == 1 { chosen[0].title.clone() } else { p.look.fill("%1 stations", ["${chosen.len()}"]) }}"])
                 if p.radio.showing_saved {
                     let saved = p.radio.saved.clone()
                     show_stations(mut p, saved)
                 }
             } else {
                 for t in chosen { if !is_saved(p, t.path) { p.radio.saved.push(t.clone()) } }
-                p.message = "Saved ${if chosen.len() == 1 { chosen[0].title.clone() } else { "${chosen.len()} stations" }}"
+                p.message = p.look.fill("Saved %1", ["${if chosen.len() == 1 { chosen[0].title.clone() } else { p.look.fill("%1 stations", ["${chosen.len()}"]) }}"])
             }
             p.radio.unsaved_stations = true
         }
@@ -294,19 +294,19 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     let small = ui.kit.ButtonStyle { size: .Sm }
     let none = ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }
     v.row("radio-head", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        v.field("radio-search", "Name, tag:jazz, country:France or an address", r.text, field) { move text => Msg.Radio(.Type(text)) }
-        button(mut v, p.look, "radio-go", if fycore.text.trimmed(r.text).starts_with("http") { "Add" } else { "Search" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Radio(.Search))
-        button(mut v, p.look, "radio-guide", "Guide", ui.kit.ButtonStyle { kind: if r.guide.open { .Primary } else { .Secondary }, size: .Sm }, .Radio(.Guide(.Toggle)))
-        if !r.guide.open { button(mut v, p.look, "radio-popular", "Popular", small, .Radio(.Popular)) }
-        button(mut v, p.look, "radio-voted", "Top voted", small, .Radio(.TopVoted))
+        v.field("radio-search", p.look.say("Name, tag:jazz, country:France or an address"), r.text, field) { move text => Msg.Radio(.Type(text)) }
+        button(mut v, p.look, "radio-go", if fycore.text.trimmed(r.text).starts_with("http") { p.look.say("Add") } else { p.look.say("Search") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Radio(.Search))
+        button(mut v, p.look, "radio-guide", p.look.say("Guide"), ui.kit.ButtonStyle { kind: if r.guide.open { .Primary } else { .Secondary }, size: .Sm }, .Radio(.Guide(.Toggle)))
+        if !r.guide.open { button(mut v, p.look, "radio-popular", p.look.say("Popular"), small, .Radio(.Popular)) }
+        button(mut v, p.look, "radio-voted", p.look.say("Top voted"), small, .Radio(.TopVoted))
         let kind: ui.kit.ButtonKind = if r.showing_saved { .Primary } else { .Secondary }
-        button(mut v, p.look, "radio-saved", "Saved (${r.saved.len()})", ui.kit.ButtonStyle { kind, size: .Sm }, .Radio(.ShowSaved))
-        button(mut v, p.look, "radio-save", if all_saved(p) { "Remove" } else { "Save" }, none, .Radio(.Save))
+        button(mut v, p.look, "radio-saved", p.look.fill("Saved (%1)", ["${r.saved.len()}"]), ui.kit.ButtonStyle { kind, size: .Sm }, .Radio(.ShowSaved))
+        button(mut v, p.look, "radio-save", if all_saved(p) { p.look.say("Remove") } else { p.look.say("Save") }, none, .Radio(.Save))
         for list in p.lists {
             if list.id == LIBRARY || p.is_fixed(list.id) { continue }
-            button(mut v, p.look, "radio-add-${list.id}", "Add to ${list.name}", none, .AddTo(list.id))
+            button(mut v, p.look, "radio-add-${list.id}", p.look.fill("Add to %1", ["${list.name}"]), none, .AddTo(list.id))
         }
-        if r.more { button(mut v, p.look, "radio-more", "More", ui.kit.ButtonStyle { size: .Sm, disabled: r.loading }, .Radio(.More)) }
+        if r.more { button(mut v, p.look, "radio-more", p.look.say("More"), ui.kit.ButtonStyle { size: .Sm, disabled: r.loading }, .Radio(.More)) }
     }
     let searched = r.searched.clone()
     let fresh = can_keep(p)
@@ -316,11 +316,11 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
             let text = r.searches[i].clone()
             button(mut v, p.look, "again-$i", text, ui.kit.ButtonStyle { kind: if fresh && text == searched { .Primary } else { .Ghost }, size: .Sm }, .Radio(.Again(text.clone())))
         }
-        if fresh { button(mut v, p.look, "keep-search", if r.searches.contains(searched) { "Forget “$searched”" } else { "Keep “$searched”" }, small, .Radio(.KeepSearch)) }
+        if fresh { button(mut v, p.look, "keep-search", if r.searches.contains(searched) { p.look.fill("Forget “%1”", ["${searched}"]) } else { p.look.fill("Keep “%1”", ["${searched}"]) }, small, .Radio(.KeepSearch)) }
     }
 }
 
 /// What to say when there are no stations.
 pub fn Player.radio_hint(p: Player) -> str {
-    if p.radio.loading { "Asking the directory…" } else if p.radio.showing_saved { "You have no saved stations yet. Search for some, or see which are popular." } else { "No stations were found." }
+    if p.radio.loading { p.look.say("Asking the directory…") } else if p.radio.showing_saved { p.look.say("You have no saved stations yet. Search for some, or see which are popular.") } else { p.look.say("No stations were found.") }
 }

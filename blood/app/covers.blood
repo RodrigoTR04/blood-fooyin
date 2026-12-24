@@ -194,28 +194,28 @@ pub fn draw_covers(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
         .Artist => "artist's"
     }
     v.row("covers-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("covers-title", "Find the $kind picture", strong)
+        v.text("covers-title", p.look.fill("Find the %1 picture", ["${kind}"]), strong)
         v.space()
         let none = c.chosen is .None || count == 0
-        button(mut v, p.look, "covers-embed", "Put in ${if count == 1 { "1 file" } else { "$count files" }}", ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: none }, .Covers(.Embed))
-        button(mut v, p.look, "covers-save", "Save next to the music", ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Covers(.Save))
-        button(mut v, p.look, "covers-close", "Close", small, .Covers(.Close))
+        button(mut v, p.look, "covers-embed", p.look.fill("Put in %1", ["${if count == 1 { p.look.say("1 file") } else { p.look.fill("%1 files", ["${count}"]) }}"]), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: none }, .Covers(.Embed))
+        button(mut v, p.look, "covers-save", p.look.say("Save next to the music"), ui.kit.ButtonStyle { size: .Sm, disabled: none }, .Covers(.Save))
+        button(mut v, p.look, "covers-close", p.look.say("Close"), small, .Covers(.Close))
     }
     v.row("covers-search", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.field("covers-artist", "Artist", c.artist, field) { move text => Msg.Covers(.Artist(text)) }
-        v.field("covers-album", "Album", c.album, field) { move text => Msg.Covers(.Album(text)) }
-        button(mut v, p.look, "covers-go", if c.busy { "Looking…" } else { "Search" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: c.busy || sites_asked(p).is_empty() }, .Covers(.Search))
+        v.field("covers-artist", p.look.say("Artist"), c.artist, field) { move text => Msg.Covers(.Artist(text)) }
+        v.field("covers-album", p.look.say("Album"), c.album, field) { move text => Msg.Covers(.Album(text)) }
+        button(mut v, p.look, "covers-go", if c.busy { p.look.say("Looking…") } else { p.look.say("Search") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: c.busy || sites_asked(p).is_empty() }, .Covers(.Search))
     }
     v.row("covers-sites", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("sites-label", "Ask", muted)
+        v.text("sites-label", p.look.say("Ask"), muted)
         for i in 0..fyonline.COVER_SITES.len() {
             let on = c.sites.contains(fyonline.COVER_SITES[i].0)
             button(mut v, p.look, "site-$i", fyonline.COVER_SITES[i].1, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm, disabled: !fyonline.site_has(fyonline.COVER_SITES[i].2, kind_wanted(p)) }, .Covers(.Site(i)))
         }
     }
     v.row("covers-kinds", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("kinds-label", "Turn those of the next search into", muted)
-        for i in 0..PICTURE_KINDS.len() { button(mut v, p.look, "kind-$i", PICTURE_KINDS[i].1, ui.kit.ButtonStyle { kind: if c.kind_out == PICTURE_KINDS[i].2 { .Secondary } else { .Ghost }, size: .Sm }, .Covers(.Kind(i))) }
+        v.text("kinds-label", p.look.say("Turn those of the next search into"), muted)
+        for i in 0..PICTURE_KINDS.len() { button(mut v, p.look, "kind-$i", p.look.say(PICTURE_KINDS[i].1), ui.kit.ButtonStyle { kind: if c.kind_out == PICTURE_KINDS[i].2 { .Secondary } else { .Ghost }, size: .Sm }, .Covers(.Kind(i))) }
         if c.kind_out == .Jpeg || c.kind_out == .Webp {
             button(mut v, p.look, "worse", "−", small, .Covers(.Quality(-5)))
             v.text("quality", "${c.quality}%", muted)
@@ -226,7 +226,7 @@ pub fn draw_covers(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
     v.scroll("covers", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         if c.found.is_empty() {
             let sites = std.text.join(sites_asked(p), ", ")
-            v.text("covers-hint", if c.busy { "Looking for pictures…" } else if c.searched { "No pictures were found." } else { if sites.is_empty() { "None of the chosen sites has such pictures." } else { "Searching sends the artist and album above to these, and nothing else: $sites." } }, muted)
+            v.text("covers-hint", if c.busy { p.look.say("Looking for pictures…") } else if c.searched { p.look.say("No pictures were found.") } else { if sites.is_empty() { p.look.say("None of the chosen sites has such pictures.") } else { p.look.fill("Searching sends the artist and album above to these, and nothing else: %1.", ["${sites}"]) } }, muted)
         }
         for row in 0..(c.found.len() + in_a_row - 1) / in_a_row {
             v.row("covers-row-$row", ui.Box { w: .Fill, h: .Fixed { pt: SMALL + 52.0 }, gap: 10.0 }) { mut v =>
@@ -240,7 +240,7 @@ pub fn draw_covers(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSp
                         v.col("frame", ui.Box { w: .Fixed { pt: SMALL }, h: .Fixed { pt: SMALL }, align: .Center, justify: .Center }) { mut v => v.image("picture", ui.Size { w: f.shown.width.to_f32() * part, h: f.shown.height.to_f32() * part }, f.shown.image) }
                         let middle = v.style(ui.Style { color: .Some(t.muted), text_align: .Some(.Center), clip_children: true })
                         v.text_box("name", if f.place.album.is_empty() { f.place.artist.clone() } else { f.place.album.clone() }, .Fixed { pt: SMALL }, .Fixed { pt: 18.0 }, middle)
-                        v.text_box("source", "${f.width} × ${f.height} · ${if f.place.source == "Cover Art Archive" { "Archive" } else { f.place.source.clone() }}", .Fixed { pt: SMALL }, .Fixed { pt: 18.0 }, middle)
+                        v.text_box("source", "${f.width} × ${f.height} · ${if f.place.source == "Cover Art Archive" { p.look.say("Archive") } else { f.place.source.clone() }}", .Fixed { pt: SMALL }, .Fixed { pt: 18.0 }, middle)
                     }
                 }
             }

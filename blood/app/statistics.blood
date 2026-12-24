@@ -160,7 +160,7 @@ priv fn draw_bars(mut v: ui.View<Msg>, look: Look, key: str, title: str, bars: V
             }
             v.text("start", start, muted)
             v.space()
-            v.text("note", note, muted)
+            v.text("note", look.say(note), muted)
             v.space()
             v.text("end", end, muted)
         }
@@ -177,7 +177,7 @@ priv fn draw_ranks(mut v: ui.View<Msg>, look: Look, key: str, title: str, ranks:
     let fill = v.style(ui.Style { bg: .Some(theme.accent), radii: .Some(ui.CornerRadii { tl: 0.0, tr: 2.0, br: 2.0, bl: 0.0 }) })
     v.col(key, ui.Box { w: .Fixed { pt: width }, gap: 6.0 }) { mut v =>
         v.text("title", title, bold)
-        if ranks.is_empty() { v.text("none", "Nothing yet", muted) }
+        if ranks.is_empty() { v.text("none", look.say("Nothing yet"), muted) }
         let most: u64 = 1
         for r in ranks { most = std.num.max(most, r.count) }
         for i in 0..std.num.min(ranks.len(), 10) {
@@ -205,12 +205,12 @@ priv fn draw_week(mut v: ui.View<Msg>, look: Look, counts: Vec<u64>, width: f32)
     let slot = (width - label) / 24.0
     let pointed: Option<u64> = .None
     v.col("week", ui.Box { w: .Fixed { pt: width }, gap: 2.0 }) { mut v =>
-        v.text("title", "Hours of the week", v.style(heading(look)))
+        v.text("title", look.say("Hours of the week"), v.style(heading(look)))
         // Weeks start on Monday here, and on Sunday in the report.
         for i in 0..7 {
             let day = (i + 1) % 7
             v.row_at("week-day", i, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 }, align: .Center }) { mut v =>
-                v.text_box("day", WEEKDAYS[day], .Fixed { pt: label }, .Fixed { pt: 18.0 }, muted)
+                v.text_box("day", look.say(WEEKDAYS[day]), .Fixed { pt: label }, .Fixed { pt: 18.0 }, muted)
                 for hour in 0..24 {
                     let at = day * 24 + hour
                     if v.hover_within(v.id_at("cell", hour)) { pointed = .Some(at) }
@@ -219,7 +219,7 @@ priv fn draw_week(mut v: ui.View<Msg>, look: Look, counts: Vec<u64>, width: f32)
                 }
             }
         }
-        v.text("week-note", if pointed is .Some(at) { "${WEEKDAYS[at / 24]} from ${at % 24}:00: ${times(counts[at])}" } else { "The strongest are for ${times(most)}" }, muted)
+        v.text("week-note", if pointed is .Some(at) { look.fill("%1 from %2:00: %3", ["${WEEKDAYS[at / 24]}", "${at % 24}", "${times(counts[at])}"]) } else { look.fill("The strongest are for %1", ["${times(most)}"]) }, muted)
     }
 }
 
@@ -242,7 +242,7 @@ priv fn draw_numbers(mut v: ui.View<Msg>, look: Look, r: fycore.history.Report, 
     v.row("numbers", ui.Box { w: .Fill, gap }) { mut v =>
         for i in 0..numbers.len() {
             v.col_ix(i, ui.Box { w: .Fixed { pt: each }, gap: 2.0, style: tile }) { mut v =>
-                v.text("label", numbers[i].0, muted)
+                v.text("label", look.say(numbers[i].0), muted)
                 v.text("value", numbers[i].1, big)
             }
         }
@@ -253,17 +253,17 @@ priv fn draw_ranges(p: Player, mut v: ui.View<Msg>) {
     v.row("ranges", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
         for days in RANGES {
             let kind: ui.kit.ButtonKind = if p.days == days && p.year == 0 && !p.records.library && !p.records.listens { .Primary } else { .Secondary }
-            button(mut v, p.look, "range-$days", range_name(days), ui.kit.ButtonStyle { kind, size: .Sm }, .ShowDays(days))
+            button(mut v, p.look, "range-$days", p.look.say(range_name(days)), ui.kit.ButtonStyle { kind, size: .Sm }, .ShowDays(days))
         }
         let now = if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { 0 }
         if p.first_year > 0 { for back in 0..std.num.clamp(now - p.first_year + 1, 0, 6) {
             let year = now - back
-            button(mut v, p.look, "year-$year", "$year", ui.kit.ButtonStyle { kind: if p.year == year { .Primary } else { .Ghost }, size: .Sm }, .ShowYear(year))
+            button(mut v, p.look, "year-$year", "${year}", ui.kit.ButtonStyle { kind: if p.year == year { .Primary } else { .Ghost }, size: .Sm }, .ShowYear(year))
         } }
         v.space()
-        button(mut v, p.look, "library", "The library", ui.kit.ButtonStyle { kind: if p.records.library { .Primary } else { .Secondary }, size: .Sm }, .Records(.Library))
-        button(mut v, p.look, "listens", "Listens", ui.kit.ButtonStyle { kind: if p.records.listens { .Primary } else { .Secondary }, size: .Sm }, .Records(.Listens))
-        button(mut v, p.look, "devices", "Devices", ui.kit.ButtonStyle { kind: if p.devices_page.open { .Primary } else { .Secondary }, size: .Sm }, .Devices(.Toggle))
+        button(mut v, p.look, "library", p.look.say("The library"), ui.kit.ButtonStyle { kind: if p.records.library { .Primary } else { .Secondary }, size: .Sm }, .Records(.Library))
+        button(mut v, p.look, "listens", p.look.say("Listens"), ui.kit.ButtonStyle { kind: if p.records.listens { .Primary } else { .Secondary }, size: .Sm }, .Records(.Listens))
+        button(mut v, p.look, "devices", p.look.say("Devices"), ui.kit.ButtonStyle { kind: if p.devices_page.open { .Primary } else { .Secondary }, size: .Sm }, .Devices(.Toggle))
     }
 }
 
@@ -283,12 +283,12 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
         return
     }
     let .Some(r) = p.report else {
-        v.text("wait", "Working it out…", muted)
+        v.text("wait", p.look.say("Working it out…"), muted)
         v.spacer("rest", .Fill, .Fill)
         return
     }
     if r.total == 0 {
-        v.text("nothing", "Nothing was played in this time. A track counts once half of it, or four minutes, has been heard.", muted)
+        v.text("nothing", p.look.say("Nothing was played in this time. A track counts once half of it, or four minutes, has been heard."), muted)
         v.spacer("rest", .Fill, .Fill)
         return
     }
@@ -300,38 +300,38 @@ pub fn draw_statistics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     v.scroll("statistics", ui.Box { w: .Fill, h: .Fill, gap }) { mut v =>
         if p.year > 0 { draw_year(p, mut v, r, room) }
         draw_numbers(mut v, p.look, r, room)
-        draw_bars(mut v, p.look, "time", "Listens over time", over_time(r), room, day_name(r.first_day), day_name(r.last_day))
+        draw_bars(mut v, p.look, "time", p.look.say("Listens over time"), over_time(r), room, day_name(r.first_day), day_name(r.last_day))
         v.row("habits", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_bars(mut v, p.look, "hours", "Time of day", [Bar { label: "from ${clock(i.to_i64() * 60)}", count: r.hours[i] } for i in 0..r.hours.len()], half, "0:00", "23:00")
+            draw_bars(mut v, p.look, "hours", p.look.say("Time of day"), [Bar { label: "from ${clock(i.to_i64() * 60)}", count: r.hours[i] } for i in 0..r.hours.len()], half, "0:00", "23:00")
             // Weeks start on Monday here, and on Sunday in the report.
-            draw_bars(mut v, p.look, "weekdays", "Day of the week", [Bar { label: WEEKDAYS[(i + 1) % 7].clone(), count: r.weekdays[(i + 1) % 7] } for i in 0..r.weekdays.len()], half, "Monday", "Sunday")
+            draw_bars(mut v, p.look, "weekdays", p.look.say("Day of the week"), [Bar { label: WEEKDAYS[(i + 1) % 7].clone(), count: r.weekdays[(i + 1) % 7] } for i in 0..r.weekdays.len()], half, "Monday", "Sunday")
         }
         v.row("top", ui.Box { w: .Fill, gap }) { mut v =>
             let tracks = [Bar { label: if t.artist.is_empty() { t.title.clone() } else { "${t.title} – ${t.artist}" }, count: t.count } for t in r.top_tracks]
-            draw_ranks(mut v, p.look, "tracks", "Top tracks", tracks, third)
-            draw_ranks(mut v, p.look, "artists", "Top artists", as_bars(r.artists.top), third)
-            draw_ranks(mut v, p.look, "albums", "Top albums", as_bars(r.albums.top), third)
+            draw_ranks(mut v, p.look, "tracks", p.look.say("Top tracks"), tracks, third)
+            draw_ranks(mut v, p.look, "artists", p.look.say("Top artists"), as_bars(r.artists.top), third)
+            draw_ranks(mut v, p.look, "albums", p.look.say("Top albums"), as_bars(r.albums.top), third)
         }
         v.row("other-people", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_ranks(mut v, p.look, "album-artists", "Top album artists", as_bars(r.album_artists.top), third)
-            draw_ranks(mut v, p.look, "composers", "Top composers", as_bars(r.composers.top), third)
+            draw_ranks(mut v, p.look, "album-artists", p.look.say("Top album artists"), as_bars(r.album_artists.top), third)
+            draw_ranks(mut v, p.look, "composers", p.look.say("Top composers"), as_bars(r.composers.top), third)
             let last = r.decades.len()
-            draw_bars(mut v, p.look, "decades", "Decades", [Bar { label: "the ${d.name}s", count: d.count } for d in r.decades], third, if last == 0 { "" } else { "${r.decades[0].name}s" }, if last < 2 { "" } else { "${r.decades[last - 1].name}s" })
+            draw_bars(mut v, p.look, "decades", p.look.say("Decades"), [Bar { label: "the ${d.name}s", count: d.count } for d in r.decades], third, if last == 0 { "" } else { "${r.decades[0].name}s" }, if last < 2 { "" } else { "${r.decades[last - 1].name}s" })
         }
         v.row("songs", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_ranks(mut v, p.look, "new-songs", "Heard for the first time", song_bars(r.new_tracks_top), third)
-            draw_ranks(mut v, p.look, "again", "Heard again after a long time", song_bars(r.rediscoveries), third)
-            draw_ranks(mut v, p.look, "obsessions", "Most in a day", song_bars(r.obsessions), third)
+            draw_ranks(mut v, p.look, "new-songs", p.look.say("Heard for the first time"), song_bars(r.new_tracks_top), third)
+            draw_ranks(mut v, p.look, "again", p.look.say("Heard again after a long time"), song_bars(r.rediscoveries), third)
+            draw_ranks(mut v, p.look, "obsessions", p.look.say("Most in a day"), song_bars(r.obsessions), third)
         }
         draw_week(mut v, p.look, r.week_hours, room)
         v.row("months-row", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_bars(mut v, p.look, "months", "Months of the year", [Bar { label: MONTHS[i].clone(), count: r.months[i] } for i in 0..r.months.len()], half, "January", "December")
-            draw_bars(mut v, p.look, "bitrates", "Bitrate", [Bar { label: ["below 128 kbps", "128 to 255 kbps", "256 to 319 kbps", "320 kbps and up"][i].clone(), count: r.bitrates[i] } for i in 0..r.bitrates.len()], half, "Low", "High")
+            draw_bars(mut v, p.look, "months", p.look.say("Months of the year"), [Bar { label: MONTHS[i].clone(), count: r.months[i] } for i in 0..r.months.len()], half, "January", "December")
+            draw_bars(mut v, p.look, "bitrates", p.look.say("Bitrate"), [Bar { label: ["below 128 kbps", "128 to 255 kbps", "256 to 319 kbps", "320 kbps and up"][i].clone(), count: r.bitrates[i] } for i in 0..r.bitrates.len()], half, "Low", "High")
         }
         v.row("more", ui.Box { w: .Fill, gap }) { mut v =>
-            draw_ranks(mut v, p.look, "genres", "Top genres", as_bars(r.genres.top), third)
+            draw_ranks(mut v, p.look, "genres", p.look.say("Top genres"), as_bars(r.genres.top), third)
             v.col("highlights", ui.Box { w: .Fixed { pt: third * 2.0 + gap }, gap: 6.0 }) { mut v =>
-                v.text("title", "Highlights", v.style(heading(p.look)))
+                v.text("title", p.look.say("Highlights"), v.style(heading(p.look)))
                 let lines = highlights(r)
                 for i in 0..lines.len() { v.item(i, lines[i], ui.Font.body()) }
             }

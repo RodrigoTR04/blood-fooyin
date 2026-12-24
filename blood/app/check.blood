@@ -70,7 +70,7 @@ pub fn Player.checked(mut p: Player, events: Vec<fylibrary.CheckFound>) {
             .Done { results, stopped } => {
                 let bad: u64 = 0
                 for r in results { if !r.check.problem.is_empty() { bad += 1 } }
-                p.message = "${if stopped { "Stopped. " } else { "" }}${if bad == 0 { "Found no problems" } else if bad == 1 { "1 track has a problem" } else { "$bad tracks have problems" }}"
+                p.message = "${if stopped { p.look.say("Stopped. ") } else { "" }}${if bad == 0 { p.look.say("Found no problems") } else if bad == 1 { p.look.say("1 track has a problem") } else { p.look.fill("%1 tracks have problems", ["${bad}"]) }}"
                 p.check_page = CheckPage { open: p.check_page.open, results: results.clone(), rip: p.check_page.rip.clone() }
             }
         }
@@ -126,31 +126,31 @@ pub fn draw_check(p: Player, mut v: ui.View<Msg>, width: f32) {
     let room = width - 14.0
     let c = p.check_page
     v.row("check-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("check-title", "Check files for damage", strong)
+        v.text("check-title", p.look.say("Check files for damage"), strong)
         v.space()
-        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-rip", "Compare the CD with others'", ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Rip)) }
-        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-again", "Check ${if p.selected.len() == 1 { "1 track" } else { "${p.selected.len()} tracks" }}", ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Start)) }
-        if !c.results.is_empty() || !c.rip.tracks.is_empty() { button(mut v, p.look, "check-save", "Save the report", small, .Check(.Save)) }
-        button(mut v, p.look, "check-close", "Close", small, .Check(.Close))
+        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-rip", p.look.say("Compare the CD with others'"), ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Rip)) }
+        if c.total == 0 && c.rip.total == 0 { button(mut v, p.look, "check-again", p.look.fill("Check %1", ["${if p.selected.len() == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${p.selected.len()}"]) }}"]), ui.kit.ButtonStyle { size: .Sm, disabled: p.selected.len() == 0 }, .Check(.Start)) }
+        if !c.results.is_empty() || !c.rip.tracks.is_empty() { button(mut v, p.look, "check-save", p.look.say("Save the report"), small, .Check(.Save)) }
+        button(mut v, p.look, "check-close", p.look.say("Close"), small, .Check(.Close))
     }
     v.scroll("check", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         if c.total > 0 {
             v.row("check-progress", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
                 let word = if c.stopping { "Stopping…" } else { "${c.done} of ${c.total} done, ${c.percent}%" }
-                v.text_box("check-progress-text", "$word   ${c.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
+                v.text_box("check-progress-text", "${word}   ${c.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
                 v.space()
-                button(mut v, p.look, "check-stop", "Stop", small, .Check(.Stop))
+                button(mut v, p.look, "check-stop", p.look.say("Stop"), small, .Check(.Stop))
             }
             return
         }
         draw_rip(p, mut v, room)
         if c.rip.total > 0 { return }
         if c.results.is_empty() {
-            v.text("rip-hint", "Comparing a whole album sends the length of each of its tracks to accuraterip.com, and shows how many others got the same sound from that CD.", muted)
-            v.text("check-hint", "Select tracks in the list first. All of their sound is decoded, and nothing is changed.", muted)
+            v.text("rip-hint", p.look.say("Comparing a whole album sends the length of each of its tracks to accuraterip.com, and shows how many others got the same sound from that CD."), muted)
+            v.text("check-hint", p.look.say("Select tracks in the list first. All of their sound is decoded, and nothing is changed."), muted)
             return
         }
-        v.text_box("check-about", "Formats such as FLAC and WavPack have checksums, so any damage is found. Small damage in others can go unnoticed.", .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("check-about", p.look.say("Formats such as FLAC and WavPack have checksums, so any damage is found. Small damage in others can go unnoticed."), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted)
         // Those with problems first.
         for pass in 0..2 {
             for i in 0..std.num.min(c.results.len(), 500) {
@@ -159,7 +159,7 @@ pub fn draw_check(p: Player, mut v: ui.View<Msg>, width: f32) {
                 if good == (pass == 0) { continue }
                 v.row("checked-$i", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 22.0 }, gap: 10.0, align: .Center }) { mut v =>
                     v.text_box("name", r.track.display_title(), .Fixed { pt: room * 0.4 }, .Fixed { pt: 18.0 }, plain)
-                    if good { v.text_box("state", if r.check.proven { "Exactly as it was made" } else { "No problems" }, .Fixed { pt: 160.0 }, .Fixed { pt: 18.0 }, muted) } else { v.text_box("state", "Problem: ${r.check.problem}", .Fixed { pt: room * 0.6 - 10.0 }, .Fixed { pt: 18.0 }, bad) }
+                    if good { v.text_box("state", if r.check.proven { p.look.say("Exactly as it was made") } else { p.look.say("No problems") }, .Fixed { pt: 160.0 }, .Fixed { pt: 18.0 }, muted) } else { v.text_box("state", p.look.fill("Problem: %1", ["${r.check.problem}"]), .Fixed { pt: room * 0.6 - 10.0 }, .Fixed { pt: 18.0 }, bad) }
                     if good { v.text_box("sums", "${fycore.text.upper(r.check.md5)}", .Fixed { pt: room * 0.6 - 180.0 }, .Fixed { pt: 18.0 }, muted) }
                 }
             }

@@ -46,7 +46,13 @@ pub struct Look {
     pub chosen: ui.Color
     /// The colours as they're written.
     raw: Colours
+    /// What everything is called in the language that's chosen.
+    pub words: fycore.translation.Words = fycore.translation.none()
 }
+
+/// A text of the window in that language, and one with parts for `%1` and so on.
+pub fn Look.say(l: Look, text: str) -> str { l.words.say(text) }
+pub fn Look.fill(l: Look, text: str, parts: Vec<str>) -> str { l.words.fill(text, parts) }
 
 priv fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
@@ -301,6 +307,7 @@ pub fn Player.lyrics_face(p: Player) -> u8 { if fycore.text.trimmed(p.wanted_loo
 pub fn Player.dress(mut p: Player) {
     let look = p.wanted_look.look()
     if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, p.wanted_look.tinted == 2) } } }
+    look.words = std.mem.take(mut p.look.words)
     p.look = look
 }
 

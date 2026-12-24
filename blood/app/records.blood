@@ -115,7 +115,7 @@ pub fn Player.divide_library(mut p: Player) {
     let script = album_script(p.records.script, "%<genre>%")
     p.records.parts = []
     if p.records.by == .Script && !script.errors.is_empty() {
-        p.message = "Something's wrong with the script"
+        p.message = p.look.say("Something's wrong with the script")
         return
     }
     p.records.parts = fycore.divide(tracks, p.records.by, script, [(f.path.clone(), f.name.clone()) for f in p.folders])
@@ -135,22 +135,22 @@ priv fn draw_library_numbers(p: Player, mut v: ui.View<Msg>, width: f32, field: 
     ]
     v.scroll("library-numbers", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         for i in 0..numbers.len() { v.row("number-$i", ui.Box { w: .Fill, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("name", numbers[i].0, .Fixed { pt: 190.0 }, .Hug, muted)
+            v.text_box("name", p.look.say(numbers[i].0), .Fixed { pt: 190.0 }, .Hug, muted)
             v.text_box("value", numbers[i].1, .Fixed { pt: 300.0 }, .Hug, plain)
         } }
-        v.text_box("divide-title", "Divided by", .Fill, .Fixed { pt: 26.0 }, strong)
+        v.text_box("divide-title", p.look.say("Divided by"), .Fill, .Fixed { pt: 26.0 }, strong)
         let now: Option<u64> = .None
         for i in 0..DIVISIONS.len() { if DIVISIONS[i] == r.by { now = .Some(i) } }
         draw_choices(mut v, p.look, "divide", division_names(), now) { i => Msg.Records(.Divide(i)) }
         if r.by == .Script { v.row("script", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 700.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
             v.field("field", "%<genre>%", r.script, field) { move text => Msg.Records(.Script(text)) }
-            button(mut v, p.look, "use", "Use it", ui.kit.ButtonStyle { size: .Sm }, .Records(.UseScript))
+            button(mut v, p.look, "use", p.look.say("Use it"), ui.kit.ButtonStyle { size: .Sm }, .Records(.UseScript))
         } }
         let name = std.num.max(width - 14.0 - 440.0, 100.0)
         let line = ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }
         v.row("heads", line) { mut v =>
             v.text_box("name", "", .Fixed { pt: name }, .Hug, muted)
-            for i in 0..4 { v.text_box("head-$i", ["Tracks", "Length", "Size", "Plays"][i], .Fixed { pt: 100.0 }, .Hug, quiet) }
+            for i in 0..4 { v.text_box("head-$i", p.look.say(["Tracks", "Length", "Size", "Plays"][i]), .Fixed { pt: 100.0 }, .Hug, quiet) }
         }
         for i in 0..std.num.min(r.parts.len(), MOST_PARTS) {
             let s = r.parts[i]
@@ -160,7 +160,7 @@ priv fn draw_library_numbers(p: Player, mut v: ui.View<Msg>, width: f32, field: 
                 for n in 0..4 { v.text_box("value-$n", values[n], .Fixed { pt: 100.0 }, .Hug, right) }
             }
         }
-        if r.parts.len() > MOST_PARTS { v.text("rest", "And ${grouped(r.parts.len() - MOST_PARTS)} more", muted) }
+        if r.parts.len() > MOST_PARTS { v.text("rest", p.look.fill("And %1 more", ["${grouped(r.parts.len() - MOST_PARTS)}"]), muted) }
     }
 }
 
@@ -170,11 +170,11 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("listens-head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.field("find", "Find in titles, artists and albums", r.find, field) { move text => Msg.Records(.Find(text)) }
-        button(mut v, p.look, "stations", if r.stations { "From stations" } else { "Tracks" }, small, .Records(.Stations))
-        button(mut v, p.look, "clear", if r.clearing { "Really forget every listen?" } else { "Clear the history" }, ui.kit.ButtonStyle { kind: if r.clearing { .Danger } else { .Secondary }, size: .Sm }, .Records(.Clear))
+        v.field("find", p.look.say("Find in titles, artists and albums"), r.find, field) { move text => Msg.Records(.Find(text)) }
+        button(mut v, p.look, "stations", if r.stations { p.look.say("From stations") } else { p.look.say("Tracks") }, small, .Records(.Stations))
+        button(mut v, p.look, "clear", if r.clearing { p.look.say("Really forget every listen?") } else { p.look.say("Clear the history") }, ui.kit.ButtonStyle { kind: if r.clearing { .Danger } else { .Secondary }, size: .Sm }, .Records(.Clear))
     }
-    v.text("listens-count", if r.waiting && r.found.is_empty() { "Looking…" } else if r.total == 0 { "There are none." } else if r.clearing { "How often each track has played stays, and so do ratings. This can't be undone." } else { "${grouped(r.found.len())} of ${grouped(r.total)}, the latest first" }, muted)
+    v.text("listens-count", if r.waiting && r.found.is_empty() { p.look.say("Looking…") } else if r.total == 0 { p.look.say("There are none.") } else if r.clearing { p.look.say("How often each track has played stays, and so do ratings. This can't be undone.") } else { p.look.fill("%1 of %2, the latest first", ["${grouped(r.found.len())}", "${grouped(r.total)}"]) }, muted)
     v.scroll("listens", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
         let room = std.num.max(width - 14.0 - 170.0 - 24.0, 150.0)
         for i in 0..r.found.len() {
@@ -186,6 +186,6 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                 v.text_box("album", l.album, .Fixed { pt: room * 0.3 }, .Hug, muted)
             }
         }
-        if r.found.len() < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", "Show more", small, .Records(.More)) } }
+        if r.found.len() < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", p.look.say("Show more"), small, .Records(.More)) } }
     }
 }

@@ -1,0 +1,13 @@
+namespace fycore.translation
+
+test "translations are read from Qt's files" {
+    let file = "<?xml version=\"1.0\"?><TS version=\"2.1\" language=\"xx\"><context><name>A</name><message><location line=\"1\"/><source>Play &amp; stop</source><translation>Los &amp;&quot;halt&quot;</translation></message><message><source>Old</source><translation type=\"vanished\">Alt</translation></message><message><source>Later</source><translation type=\"unfinished\"></translation></message><message><source>Empty</source><translation/></message><message><source>%1 of %2 tracks</source><translation type=\"unfinished\">Von %2 sind es %1, 50%</translation></message></context><context><message><source>Play &amp; stop</source><translation>Noch einmal</translation></message></context></TS>"
+    let w = read(file, "xx")
+    assert w.count() == 2 && w.language == "xx"
+    assert w.say("Play & stop") == "Los &\"halt\"" && w.say("Old") == "Old" && w.say("Later") == "Later" && w.say("Empty") == "Empty"
+    assert w.fill("%1 of %2 tracks", ["3", "%1"]) == "Von %1 sind es 3, 50%"
+    // What isn't there stays as it is.
+    assert w.fill("%1 left%2", ["ä", "!"]) == "ä left!" && w.fill("100%", []) == "100%"
+    assert Words {}.say("Play") == "Play" && Words {}.fill("%1%2", ["a", "b"]) == "ab"
+    assert read("", "").is_empty() && read("<message><source>a", "").is_empty() && read("<message><source>a</source></message>", "").is_empty()
+}

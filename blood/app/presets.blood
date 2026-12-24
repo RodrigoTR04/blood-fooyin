@@ -52,7 +52,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
         .Save(kind) => {
             let name = fycore.text.trimmed(p.preset_name)
             if name.is_empty() {
-                p.message = "Type a name for it first"
+                p.message = p.look.say("Type a name for it first")
                 return
             }
             let text = match kind {
@@ -66,7 +66,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
             }
             let new = Preset { kind: kind_name(kind), name, text }
             p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
-            p.message = "Saved “${new.name}”"
+            p.message = p.look.fill("Saved “%1”", ["${new.name}"])
             p.presets.push(new)
             p.preset_name = ""
         }
@@ -115,13 +115,13 @@ priv fn draw_presets(p: Player, mut v: ui.View<Msg>, kind: PresetKind, width: f3
     let which = kind_name(kind)
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     v.row("presets-$which", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
-        v.text_box("label", if kind == .Sound { "All of it" } else { "My presets" }, .Fixed { pt: 80.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text_box("label", if kind == .Sound { p.look.say("All of it") } else { p.look.say("My presets") }, .Fixed { pt: 80.0 }, .Fixed { pt: 20.0 }, muted)
         for i in 0..p.presets.len() {
             if p.presets[i].kind != which { continue }
             button(mut v, p.look, "use-$i", p.presets[i].name, ui.kit.ButtonStyle { size: .Sm }, .Presets(.Use(i)))
             button(mut v, p.look, "remove-$i", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Presets(.Remove(i)))
         }
-        v.col("name-box", ui.Box { w: .Fixed { pt: 150.0 }, h: .Hug }) { mut v => v.field("name", "Name for these settings", p.preset_name, field) { move text => Msg.Presets(.Name(text)) } }
-        button(mut v, p.look, "save", "Save", ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(kind)))
+        v.col("name-box", ui.Box { w: .Fixed { pt: 150.0 }, h: .Hug }) { mut v => v.field("name", p.look.say("Name for these settings"), p.preset_name, field) { move text => Msg.Presets(.Name(text)) } }
+        button(mut v, p.look, "save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(kind)))
     }
 }

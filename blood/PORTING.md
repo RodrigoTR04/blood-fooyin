@@ -56,7 +56,15 @@ The plan is a small working player first, then the remaining features and plugin
 Found by going through the C++ version's settings, widgets, menus and plugins. Smaller differences are under "Differences".
 
 - projectM.
-- Translations, and other icons.
+- Icons on the buttons. Most texts have no translation yet, see "Other languages".
+
+## Other languages
+
+Settings has the languages in `translations/`, which has to be next to the program, or in `~/.local/share/fooyin-blood/`. The
+files are like the C++ version's, so Qt Linguist opens them. They start with what that has translated already, which is at most
+160 of about 1,170 texts, since most are worded differently here. The rest is in English, and so is the window unless another
+language is chosen. `python3 tools/translations.py de` puts everything that can be translated in that language's file, and
+without a language it brings all of them up to date after texts changed.
 
 ## Building the player
 

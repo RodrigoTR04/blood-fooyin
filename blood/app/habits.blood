@@ -148,37 +148,37 @@ priv fn habit_choices(p: Player) -> Vec<Choice> {
 pub fn draw_playback(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
     v.row("playback-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Playback", strong)
+        v.text("title", p.look.say("Playback"), strong)
         v.space()
-        button(mut v, p.look, "close", "Close", ui.kit.ButtonStyle { size: .Sm }, .Setting(.ClosePlayback))
+        button(mut v, p.look, "close", p.look.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Setting(.ClosePlayback))
     }
     v.scroll("playback", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
         let h = p.habits
-        draw_steps(mut v, p.look, "step", "Seeking a little with the keys goes", "${h.step} s", with_habits(Habits { step: next_to(NEAR_STEPS, h.step, false), ..h }), with_habits(Habits { step: next_to(NEAR_STEPS, h.step, true), ..h }))
-        draw_steps(mut v, p.look, "far-step", "Seeking far with them goes", "${h.far_step} s", with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, false), ..h }), with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, true), ..h }))
-        draw_steps(mut v, p.look, "loudness", "The volume keys change it by", "${h.loudness}%", with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, false), ..h }), with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, true), ..h }))
+        draw_steps(mut v, p.look, "step", p.look.say("Seeking a little with the keys goes"), "${h.step} s", with_habits(Habits { step: next_to(NEAR_STEPS, h.step, false), ..h }), with_habits(Habits { step: next_to(NEAR_STEPS, h.step, true), ..h }))
+        draw_steps(mut v, p.look, "far-step", p.look.say("Seeking far with them goes"), "${h.far_step} s", with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, false), ..h }), with_habits(Habits { far_step: next_to(FAR_STEPS, h.far_step, true), ..h }))
+        draw_steps(mut v, p.look, "loudness", p.look.say("The volume keys change it by"), "${h.loudness}%", with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, false), ..h }), with_habits(Habits { loudness: next_to(LOUDNESSES, h.loudness, true), ..h }))
         if p.sound.effects.blend.is_on() {
             v.row("switches", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
-                v.text_box("label", "While two tracks overlap, show the next one", .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
+                v.text_box("label", p.look.say("While two tracks overlap, show the next one"), .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(p.look.colours.text) }))
                 let names: Vec<str> = ["From the start", "From halfway", "At the end"]
-                for i in 0..names.len() { button(mut v, p.look, "switches-$i", names[i], ui.kit.ButtonStyle { kind: if p.habits.switches == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(Habits { switches: i, ..p.habits })) }
+                for i in 0..names.len() { button(mut v, p.look, "switches-$i", p.look.say(names[i]), ui.kit.ButtonStyle { kind: if p.habits.switches == i { .Secondary } else { .Ghost }, size: .Sm }, with_habits(Habits { switches: i, ..p.habits })) }
             }
         }
-        draw_steps(mut v, p.look, "percent", "A track counts as played after", "${h.percent}%", with_habits(Habits { percent: next_to(PERCENTS, h.percent, false), ..h }), with_habits(Habits { percent: next_to(PERCENTS, h.percent, true), ..h }))
-        draw_steps(mut v, p.look, "longest", "Or, if that comes first, after", if h.longest % 60 == 0 { "${h.longest / 60} min" } else { "${h.longest} s" }, with_habits(Habits { longest: next_to(LONGESTS, h.longest, false), ..h }), with_habits(Habits { longest: next_to(LONGESTS, h.longest, true), ..h }))
+        draw_steps(mut v, p.look, "percent", p.look.say("A track counts as played after"), "${h.percent}%", with_habits(Habits { percent: next_to(PERCENTS, h.percent, false), ..h }), with_habits(Habits { percent: next_to(PERCENTS, h.percent, true), ..h }))
+        draw_steps(mut v, p.look, "longest", p.look.say("Or, if that comes first, after"), if h.longest % 60 == 0 { "${h.longest / 60} min" } else { "${h.longest} s" }, with_habits(Habits { longest: next_to(LONGESTS, h.longest, false), ..h }), with_habits(Habits { longest: next_to(LONGESTS, h.longest, true), ..h }))
         if p.queue.keeps {
             let plain = v.style(ui.Style { color: .Some(p.look.colours.text) })
-            v.text("takes-title", "What playing something puts in the queue", plain)
+            v.text("takes-title", p.look.say("What playing something puts in the queue"), plain)
             draw_choices(mut v, p.look, "takes", takes_names(), .Some(h.takes_at())) { i => with_habits(Habits { takes: TAKES[i], ..h }) }
-            draw_steps(mut v, p.look, "played", "Played tracks that stay in it", if h.played == ALL_PLAYED { "All" } else { "${h.played}" }, with_habits(Habits { played: next_to(PLAYED, h.played, false), ..h }), with_habits(Habits { played: next_to(PLAYED, h.played, true), ..h }))
+            draw_steps(mut v, p.look, "played", p.look.say("Played tracks that stay in it"), if h.played == ALL_PLAYED { "All" } else { "${h.played}" }, with_habits(Habits { played: next_to(PLAYED, h.played, false), ..h }), with_habits(Habits { played: next_to(PLAYED, h.played, true), ..h }))
         }
         let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
         v.row("albums", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("label", "Shuffled albums are", .Fixed { pt: 150.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("label", p.look.say("Shuffled albums are"), .Fixed { pt: 150.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("group", USUAL_GROUP, p.album_scripts.0, field) { move text => Msg.Setting(.AlbumGroup(text)) }
-            v.text_box("order", "in order of", .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, muted)
+            v.text_box("order", p.look.say("in order of"), .Fixed { pt: 74.0 }, .Fixed { pt: 20.0 }, muted)
             v.field("sort", USUAL_SORT, p.album_scripts.1, field) { move text => Msg.Setting(.AlbumSort(text)) }
-            button(mut v, p.look, "use", "Use", ui.kit.ButtonStyle { size: .Sm, disabled: p.album_scripts.0 == p.albums_used.0 && p.album_scripts.1 == p.albums_used.1 }, .Setting(.UseAlbums))
+            button(mut v, p.look, "use", p.look.say("Use"), ui.kit.ButtonStyle { size: .Sm, disabled: p.album_scripts.0 == p.albums_used.0 && p.album_scripts.1 == p.albums_used.1 }, .Setting(.UseAlbums))
         }
         for c in habit_choices(p) { draw_choice(p, mut v, c, width) }
     }

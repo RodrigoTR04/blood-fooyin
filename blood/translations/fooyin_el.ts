@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="el" sourcelanguage="en">
+<context>
+    <name>auto</name>
+    <message>
+        <source>Remove</source>
+        <translation>Αφαίρεση</translation>
+    </message>
+</context>
+<context>
+    <name>columns</name>
+    <message>
+        <source>Album artist</source>
+        <translation>Καλλιτέχνης άλμπουμ</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Ρυθμός δειγματοληψίας</translation>
+    </message>
+</context>
+<context>
+    <name>editor</name>
+    <message>
+        <source>Track number</source>
+        <translation>Αριθμός κομματιού</translation>
+    </message>
+    <message>
+        <source>Disc number</source>
+        <translation>Αριθμός δίσκου</translation>
+    </message>
+</context>
+<context>
+    <name>filters</name>
+    <message>
+        <source>Album Artist</source>
+        <translation>Καλλιτέχνης άλμπουμ</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Play</source>
+        <translation>Αναπαραγωγή</translation>
+    </message>
+</context>
+<context>
+    <name>guide</name>
+    <message>
+        <source>Genres</source>
+        <translation>Είδη</translation>
+    </message>
+</context>
+<context>
+    <name>organise</name>
+    <message>
+        <source>Move</source>
+        <translation>Μεταφορά</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Αντιγραφή</translation>
+    </message>
+</context>
+<context>
+    <name>words</name>
+    <message>
+        <source>Paste</source>
+        <translation>Επικόλληση</translation>
+    </message>
+</context>
+</TS>

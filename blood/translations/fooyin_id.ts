@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="id" sourcelanguage="en">
+<context>
+    <name>artwork</name>
+    <message>
+        <source>Artist</source>
+        <translation type="unfinished">Artis</translation>
+    </message>
+</context>
+<context>
+    <name>auto</name>
+    <message>
+        <source>Edit autoplaylist</source>
+        <translation type="unfinished">Sunting Autoplaylist</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation type="unfinished">Buat</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Simpan</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Nama</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Hapus</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Tambah</translation>
+    </message>
+</context>
+<context>
+    <name>columns</name>
+    <message>
+        <source>Album artist</source>
+        <translation>Artis album</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Rate sampel</translation>
+    </message>
+    <message>
+        <source>Back cover</source>
+        <translation type="unfinished">Sampul Belakang</translation>
+    </message>
+</context>
+<context>
+    <name>desktop</name>
+    <message>
+        <source>Playlist</source>
+        <translation>Daftar Putar</translation>
+    </message>
+</context>
+<context>
+    <name>details</name>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Rincian</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Rename</source>
+        <translation type="unfinished">Ubah nama</translation>
+    </message>
+</context>
+<context>
+    <name>editor</name>
+    <message>
+        <source>Track number</source>
+        <translation>Nomer trek</translation>
+    </message>
+    <message>
+        <source>Disc number</source>
+        <translation>Nomer disk</translation>
+    </message>
+</context>
+<context>
+    <name>filters</name>
+    <message>
+        <source>Album Artist</source>
+        <translation>Artis album</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Play</source>
+        <translation>Putar</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Antrian</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Pustaka</translation>
+    </message>
+</context>
+<context>
+    <name>guide</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genre</translation>
+    </message>
+</context>
+<context>
+    <name>habits</name>
+    <message>
+        <source>Playback</source>
+        <translation>Pemutaran</translation>
+    </message>
+</context>
+<context>
+    <name>keys</name>
+    <message>
+        <source>Delete</source>
+        <translation>Hapus</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation>Kiri</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation>Kanan</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Edit</source>
+        <translation>Sunting</translation>
+    </message>
+</context>
+<context>
+    <name>organise</name>
+    <message>
+        <source>Move</source>
+        <translation>Pindahkan</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished">Salin</translation>
+    </message>
+</context>
+<context>
+    <name>texts</name>
+    <message>
+        <source>File</source>
+        <translation>Berkas</translation>
+    </message>
+</context>
+<context>
+    <name>window</name>
+    <message>
+        <source>Artwork</source>
+        <translation type="unfinished">Karya seni</translation>
+    </message>
+</context>
+<context>
+    <name>words</name>
+    <message>
+        <source>Paste</source>
+        <translation>Tempel</translation>
+    </message>
+</context>
+</TS>

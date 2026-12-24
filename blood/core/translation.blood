@@ -1,0 +1,76 @@
+/// The texts of the window in other languages, from the files that Qt's tools for translating make.
+namespace fycore.translation
+
+@derive(std.Default)
+pub struct Words {
+    /// Such as `de` or `pt_BR`, or empty for English.
+    pub language: str = ""
+    priv known: Map<str, str> = Map.new()
+}
+
+/// Turns what XML has other signs for back into them.
+priv fn unescaped(s: str) -> str {
+    if !s.contains("&") { return s.clone() }
+    s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// What's between the tag `<name ...>` that comes next after `from` and its end, where that is, and what the tag says.
+priv fn between(text: str, name: str, from: u64, to: u64) -> Option<(str, str, u64)> {
+    let opened = (try text[from..to].find("<$name")).ok() ?? return .None
+    let start = from + opened + name.len() + 1
+    let head = (try text[start..to].find(">")).ok() ?? return .None
+    let inner = start + head + 1
+    // One that's empty can be a single tag.
+    if text[start..start + head].ends_with("/") { return .Some(("", text[start..start + head].clone(), inner)) }
+    let closed = (try text[inner..to].find("</$name>")).ok() ?? return .None
+    .Some((text[inner..inner + closed].clone(), text[start..start + head].clone(), inner + closed))
+}
+
+/// Reads a `.ts` file. Texts that aren't translated yet, or that nothing uses any more, are left out.
+pub fn read(text: str, language: str) -> Words {
+    let out = Words { language: language.clone() }
+    let at: u64 = 0
+    while (try text[at..].find("<message")).ok() is .Some(next) {
+        let from = at + next
+        let end = from + ((try text[from..].find("</message>")).ok() ?? break)
+        at = end + 1
+        let source = between(text, "source", from, end) ?? continue
+        let made = between(text, "translation", source.2, end) ?? continue
+        if made.0.is_empty() || made.1.contains("vanished") || made.1.contains("obsolete") { continue }
+        let key = unescaped(source.0)
+        if (try out.known.get(key)).ok() is .None { let _ = out.known.insert(key, unescaped(made.0)) }
+    }
+    out
+}
+
+/// English, which is what everything is written in.
+pub fn none() -> Words { Words {} }
+
+pub fn Words.is_empty(w: Words) -> bool { w.known.len() == 0 }
+
+/// How many texts there are.
+pub fn Words.count(w: Words) -> u64 { w.known.len() }
+
+/// The text in the language, or as it is if that isn't known.
+pub fn Words.say(w: Words, text: str) -> str {
+    if w.known.len() == 0 { return text.clone() }
+    if (try w.known.get(text)).ok() is .Some(x) { x.clone() } else { text.clone() }
+}
+
+/// The same with `parts` for `%1`, `%2` and so on, which another language can have in another order.
+pub fn Words.fill(w: Words, text: str, parts: Vec<str>) -> str {
+    let whole = w.say(text)
+    let bytes = std.bytes.of_str(whole)
+    let out = ""
+    let from: u64 = 0
+    let i: u64 = 0
+    while i + 1 < bytes.len() {
+        let n = bytes[i + 1].to_u64()
+        if bytes[i] == '%' && n > 48 && n <= 48 + parts.len() {
+            out = "$out${whole[from..i]}${parts[n - 49]}"
+            i += 2
+            from = i
+        } else { i += 1 }
+    }
+    "$out${whole[from..]}"
+}

@@ -108,66 +108,66 @@ pub fn draw_spectrum_page(p: Player, mut v: ui.View<Msg>) {
     let small = ui.kit.ButtonStyle { size: .Sm }
     let usual = fyaudio.SpectrumStyle {}
     v.row("spectrum-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Spectrum", strong)
+        v.text("title", p.look.say("Spectrum"), strong)
         v.space()
-        if s != usual { button(mut v, look, "usual", "Use the usual settings", small, with_style(usual)) }
-        button(mut v, look, "close", "Close", small, .Spectrum(.Close))
+        if s != usual { button(mut v, look, "usual", p.look.say("Use the usual settings"), small, with_style(usual)) }
+        button(mut v, look, "close", p.look.say("Close"), small, .Spectrum(.Close))
     }
     v.scroll("spectrum-page", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         draw_choices(mut v, look, "notes", ["By frequency", "By note"], .Some(if s.notes { 1 } else { 0 })) { i => with_style(fyaudio.SpectrumStyle { notes: i == 1, ..s }) }
         if s.notes {
             let low = s.lowest_note.to_i64()
             let high = s.highest_note.to_i64()
-            draw_steps(mut v, look, "low-note", "From", note_name(s.lowest_note), with_style(fyaudio.SpectrumStyle { lowest_note: stepped(low, -1, 0, high - 12).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { lowest_note: stepped(low, 1, 0, high - 12).to_u64(), ..s }))
-            draw_steps(mut v, look, "high-note", "To", note_name(s.highest_note), with_style(fyaudio.SpectrumStyle { highest_note: stepped(high, -1, low + 12, 125).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { highest_note: stepped(high, 1, low + 12, 125).to_u64(), ..s }))
+            draw_steps(mut v, look, "low-note", p.look.say("From"), note_name(s.lowest_note), with_style(fyaudio.SpectrumStyle { lowest_note: stepped(low, -1, 0, high - 12).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { lowest_note: stepped(low, 1, 0, high - 12).to_u64(), ..s }))
+            draw_steps(mut v, look, "high-note", p.look.say("To"), note_name(s.highest_note), with_style(fyaudio.SpectrumStyle { highest_note: stepped(high, -1, low + 12, 125).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { highest_note: stepped(high, 1, low + 12, 125).to_u64(), ..s }))
             let pitch = s.pitch_hz.to_i64()
-            draw_steps(mut v, look, "pitch", "The A above middle C is at", "${s.pitch_hz} Hz", with_style(fyaudio.SpectrumStyle { pitch_hz: stepped(pitch, -1, 220, 880).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { pitch_hz: stepped(pitch, 1, 220, 880).to_u64(), ..s }))
-            draw_steps(mut v, look, "transpose", "Moved by halftones", "${s.transpose}", with_style(fyaudio.SpectrumStyle { transpose: stepped(s.transpose, -1, -24, 24), ..s }), with_style(fyaudio.SpectrumStyle { transpose: stepped(s.transpose, 1, -24, 24), ..s }))
+            draw_steps(mut v, look, "pitch", p.look.say("The A above middle C is at"), "${s.pitch_hz} Hz", with_style(fyaudio.SpectrumStyle { pitch_hz: stepped(pitch, -1, 220, 880).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { pitch_hz: stepped(pitch, 1, 220, 880).to_u64(), ..s }))
+            draw_steps(mut v, look, "transpose", p.look.say("Moved by halftones"), "${s.transpose}", with_style(fyaudio.SpectrumStyle { transpose: stepped(s.transpose, -1, -24, 24), ..s }), with_style(fyaudio.SpectrumStyle { transpose: stepped(s.transpose, 1, -24, 24), ..s }))
         } else {
             let hertz: [u64; 14] = [20, 30, 50, 100, 200, 500, 1000, 2000, 5000, 8000, 12_000, 16_000, 20_000, 25_000]
             let lower = next_to(hertz, s.lowest_hz, true)
-            draw_steps(mut v, look, "low", "From", "${s.lowest_hz} Hz", with_style(fyaudio.SpectrumStyle { lowest_hz: next_to(hertz, s.lowest_hz, false), ..s }), with_style(fyaudio.SpectrumStyle { lowest_hz: if lower < s.highest_hz { lower } else { s.lowest_hz }, ..s }))
+            draw_steps(mut v, look, "low", p.look.say("From"), "${s.lowest_hz} Hz", with_style(fyaudio.SpectrumStyle { lowest_hz: next_to(hertz, s.lowest_hz, false), ..s }), with_style(fyaudio.SpectrumStyle { lowest_hz: if lower < s.highest_hz { lower } else { s.lowest_hz }, ..s }))
             let higher = next_to(hertz, s.highest_hz, false)
-            draw_steps(mut v, look, "high", "To", "${s.highest_hz} Hz", with_style(fyaudio.SpectrumStyle { highest_hz: if higher > s.lowest_hz { higher } else { s.highest_hz }, ..s }), with_style(fyaudio.SpectrumStyle { highest_hz: next_to(hertz, s.highest_hz, true), ..s }))
+            draw_steps(mut v, look, "high", p.look.say("To"), "${s.highest_hz} Hz", with_style(fyaudio.SpectrumStyle { highest_hz: if higher > s.lowest_hz { higher } else { s.highest_hz }, ..s }), with_style(fyaudio.SpectrumStyle { highest_hz: next_to(hertz, s.highest_hz, true), ..s }))
             let counts: [u64; 16] = [1, 5, 10, 20, 30, 40, 60, 80, 100, 120, 160, 240, 320, 640, 1024, 2048]
-            draw_steps(mut v, look, "bands", "Bands", "${s.bands}", with_style(fyaudio.SpectrumStyle { bands: next_to(counts, s.bands, false), ..s }), with_style(fyaudio.SpectrumStyle { bands: next_to(counts, s.bands, true), ..s }))
+            draw_steps(mut v, look, "bands", p.look.say("Bands"), "${s.bands}", with_style(fyaudio.SpectrumStyle { bands: next_to(counts, s.bands, false), ..s }), with_style(fyaudio.SpectrumStyle { bands: next_to(counts, s.bands, true), ..s }))
         }
-        draw_steps(mut v, look, "quiet", "The bottom is", "${s.min_db} dB", with_style(fyaudio.SpectrumStyle { min_db: stepped(s.min_db, -6, -120, s.max_db - 6), ..s }), with_style(fyaudio.SpectrumStyle { min_db: stepped(s.min_db, 6, -120, s.max_db - 6), ..s }))
-        draw_steps(mut v, look, "loud", "The top is", "${s.max_db} dB", with_style(fyaudio.SpectrumStyle { max_db: stepped(s.max_db, -6, s.min_db + 6, 12), ..s }), with_style(fyaudio.SpectrumStyle { max_db: stepped(s.max_db, 6, s.min_db + 6, 12), ..s }))
-        v.text("looks", "Looks", strong)
+        draw_steps(mut v, look, "quiet", p.look.say("The bottom is"), "${s.min_db} dB", with_style(fyaudio.SpectrumStyle { min_db: stepped(s.min_db, -6, -120, s.max_db - 6), ..s }), with_style(fyaudio.SpectrumStyle { min_db: stepped(s.min_db, 6, -120, s.max_db - 6), ..s }))
+        draw_steps(mut v, look, "loud", p.look.say("The top is"), "${s.max_db} dB", with_style(fyaudio.SpectrumStyle { max_db: stepped(s.max_db, -6, s.min_db + 6, 12), ..s }), with_style(fyaudio.SpectrumStyle { max_db: stepped(s.max_db, 6, s.min_db + 6, 12), ..s }))
+        v.text("looks", p.look.say("Looks"), strong)
         draw_choices(mut v, look, "curve", ["Bars", "A curve"], .Some(if s.curve { 1 } else { 0 })) { i => with_style(fyaudio.SpectrumStyle { curve: i == 1, ..s }) }
-        draw_switch(mut v, look, "filled", "Filled", s.filled, with_style(fyaudio.SpectrumStyle { filled: !s.filled, ..s }))
-        draw_switch(mut v, look, "labels", "Labels below", s.labels, with_style(fyaudio.SpectrumStyle { labels: !s.labels, ..s }))
-        draw_switch(mut v, look, "decibels", "Decibels beside it", s.decibels, with_style(fyaudio.SpectrumStyle { decibels: !s.decibels, ..s }))
+        draw_switch(mut v, look, "filled", p.look.say("Filled"), s.filled, with_style(fyaudio.SpectrumStyle { filled: !s.filled, ..s }))
+        draw_switch(mut v, look, "labels", p.look.say("Labels below"), s.labels, with_style(fyaudio.SpectrumStyle { labels: !s.labels, ..s }))
+        draw_switch(mut v, look, "decibels", p.look.say("Decibels beside it"), s.decibels, with_style(fyaudio.SpectrumStyle { decibels: !s.decibels, ..s }))
         if s.notes {
-            draw_switch(mut v, look, "white-keys", "White piano keys behind it", s.white_keys, with_style(fyaudio.SpectrumStyle { white_keys: !s.white_keys, ..s }))
-            draw_switch(mut v, look, "black-keys", "Black piano keys behind it", s.black_keys, with_style(fyaudio.SpectrumStyle { black_keys: !s.black_keys, ..s }))
+            draw_switch(mut v, look, "white-keys", p.look.say("White piano keys behind it"), s.white_keys, with_style(fyaudio.SpectrumStyle { white_keys: !s.white_keys, ..s }))
+            draw_switch(mut v, look, "black-keys", p.look.say("Black piano keys behind it"), s.black_keys, with_style(fyaudio.SpectrumStyle { black_keys: !s.black_keys, ..s }))
         }
-        draw_switch(mut v, look, "grid", "Lines behind it", s.grid, with_style(fyaudio.SpectrumStyle { grid: !s.grid, ..s }))
+        draw_switch(mut v, look, "grid", p.look.say("Lines behind it"), s.grid, with_style(fyaudio.SpectrumStyle { grid: !s.grid, ..s }))
         if !s.curve {
             let gap = s.gap.to_i64()
-            draw_steps(mut v, look, "gap", "Between bars", "$gap px", with_style(fyaudio.SpectrumStyle { gap: stepped(gap, -1, 0, 20).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { gap: stepped(gap, 1, 0, 20).to_u64(), ..s }))
+            draw_steps(mut v, look, "gap", p.look.say("Between bars"), "$gap px", with_style(fyaudio.SpectrumStyle { gap: stepped(gap, -1, 0, 20).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { gap: stepped(gap, 1, 0, 20).to_u64(), ..s }))
             let sections: [u64; 12] = [1, 2, 3, 4, 6, 8, 10, 12, 16, 20, 30, 40]
-            draw_steps(mut v, look, "sections", "Pieces of each bar", "${s.sections}", with_style(fyaudio.SpectrumStyle { sections: next_to(sections, s.sections, false), ..s }), with_style(fyaudio.SpectrumStyle { sections: next_to(sections, s.sections, true), ..s }))
+            draw_steps(mut v, look, "sections", p.look.say("Pieces of each bar"), "${s.sections}", with_style(fyaudio.SpectrumStyle { sections: next_to(sections, s.sections, false), ..s }), with_style(fyaudio.SpectrumStyle { sections: next_to(sections, s.sections, true), ..s }))
             if s.sections > 1 {
                 let between = s.section_gap.to_i64()
-                draw_steps(mut v, look, "section-gap", "Between pieces", "$between px", with_style(fyaudio.SpectrumStyle { section_gap: stepped(between, -1, 1, 20).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { section_gap: stepped(between, 1, 1, 20).to_u64(), ..s }))
+                draw_steps(mut v, look, "section-gap", p.look.say("Between pieces"), "$between px", with_style(fyaudio.SpectrumStyle { section_gap: stepped(between, -1, 1, 20).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { section_gap: stepped(between, 1, 1, 20).to_u64(), ..s }))
             }
         }
-        v.text("moves", "Movement", strong)
-        draw_switch(mut v, look, "falls", "Bars take their time to fall", s.falls, with_style(fyaudio.SpectrumStyle { falls: !s.falls, ..s }))
-        if s.falls { draw_steps(mut v, look, "hold", "They wait for", "${s.hold_ms} ms", with_style(fyaudio.SpectrumStyle { hold_ms: stepped(s.hold_ms.to_i64(), -100, 0, 5000).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { hold_ms: stepped(s.hold_ms.to_i64(), 100, 0, 5000).to_u64(), ..s })) }
-        draw_steps(mut v, look, "fall", if s.falls { "They fall by" } else { "After playing they fall by" }, "${s.fall_db} dB/s", with_style(fyaudio.SpectrumStyle { fall_db: stepped(s.fall_db.to_i64(), -10, 10, 500).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { fall_db: stepped(s.fall_db.to_i64(), 10, 10, 500).to_u64(), ..s }))
-        draw_switch(mut v, look, "peaks", "Show the peaks", s.peaks, with_style(fyaudio.SpectrumStyle { peaks: !s.peaks, ..s }))
+        v.text("moves", p.look.say("Movement"), strong)
+        draw_switch(mut v, look, "falls", p.look.say("Bars take their time to fall"), s.falls, with_style(fyaudio.SpectrumStyle { falls: !s.falls, ..s }))
+        if s.falls { draw_steps(mut v, look, "hold", p.look.say("They wait for"), "${s.hold_ms} ms", with_style(fyaudio.SpectrumStyle { hold_ms: stepped(s.hold_ms.to_i64(), -100, 0, 5000).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { hold_ms: stepped(s.hold_ms.to_i64(), 100, 0, 5000).to_u64(), ..s })) }
+        draw_steps(mut v, look, "fall", if s.falls { p.look.say("They fall by") } else { p.look.say("After playing they fall by") }, "${s.fall_db} dB/s", with_style(fyaudio.SpectrumStyle { fall_db: stepped(s.fall_db.to_i64(), -10, 10, 500).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { fall_db: stepped(s.fall_db.to_i64(), 10, 10, 500).to_u64(), ..s }))
+        draw_switch(mut v, look, "peaks", p.look.say("Show the peaks"), s.peaks, with_style(fyaudio.SpectrumStyle { peaks: !s.peaks, ..s }))
         if s.peaks {
-            draw_steps(mut v, look, "peak-hold", "They wait for", "${s.peak_hold_ms} ms", with_style(fyaudio.SpectrumStyle { peak_hold_ms: stepped(s.peak_hold_ms.to_i64(), -100, 0, 5000).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { peak_hold_ms: stepped(s.peak_hold_ms.to_i64(), 100, 0, 5000).to_u64(), ..s }))
-            draw_steps(mut v, look, "peak-fall", "They fall by", "${s.peak_fall_db} dB/s", with_style(fyaudio.SpectrumStyle { peak_fall_db: stepped(s.peak_fall_db.to_i64(), -10, 10, 500).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { peak_fall_db: stepped(s.peak_fall_db.to_i64(), 10, 10, 500).to_u64(), ..s }))
+            draw_steps(mut v, look, "peak-hold", p.look.say("They wait for"), "${s.peak_hold_ms} ms", with_style(fyaudio.SpectrumStyle { peak_hold_ms: stepped(s.peak_hold_ms.to_i64(), -100, 0, 5000).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { peak_hold_ms: stepped(s.peak_hold_ms.to_i64(), 100, 0, 5000).to_u64(), ..s }))
+            draw_steps(mut v, look, "peak-fall", p.look.say("They fall by"), "${s.peak_fall_db} dB/s", with_style(fyaudio.SpectrumStyle { peak_fall_db: stepped(s.peak_fall_db.to_i64(), -10, 10, 500).to_u64(), ..s }), with_style(fyaudio.SpectrumStyle { peak_fall_db: stepped(s.peak_fall_db.to_i64(), 10, 10, 500).to_u64(), ..s }))
         }
-        v.text("sound", "What it looks at", strong)
+        v.text("sound", p.look.say("What it looks at"), strong)
         let lengths: [u64; 8] = [6, 12, 23, 46, 100, 150, 250, 372]
-        draw_steps(mut v, look, "ms", "How much sound at once", "${s.ms} ms", with_style(fyaudio.SpectrumStyle { ms: next_to(lengths, s.ms, false), ..s }), with_style(fyaudio.SpectrumStyle { ms: next_to(lengths, s.ms, true), ..s }))
-        draw_switch(mut v, look, "smooth", "Smooth low bands", s.smooth, with_style(fyaudio.SpectrumStyle { smooth: !s.smooth, ..s }))
-        v.text("window", "Window", plain)
+        draw_steps(mut v, look, "ms", p.look.say("How much sound at once"), "${s.ms} ms", with_style(fyaudio.SpectrumStyle { ms: next_to(lengths, s.ms, false), ..s }), with_style(fyaudio.SpectrumStyle { ms: next_to(lengths, s.ms, true), ..s }))
+        draw_switch(mut v, look, "smooth", p.look.say("Smooth low bands"), s.smooth, with_style(fyaudio.SpectrumStyle { smooth: !s.smooth, ..s }))
+        v.text("window", p.look.say("Window"), plain)
         let windows: [fyaudio.Window; 3] = [.BlackmanHarris, .Hann, .None]
         draw_choices(mut v, look, "window", ["Blackman–Harris", "Hann", "None"], .Some(if s.window == .Hann { 1 } else if s.window == .None { 2 } else { 0 })) { i => with_style(fyaudio.SpectrumStyle { window: windows[i], ..s }) }
     }

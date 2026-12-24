@@ -64,7 +64,7 @@ pub fn Player.update_telling(mut p: Player, msg: TellMsg) {
 }
 
 priv fn tell_switch(p: Player, mut v: ui.View<Msg>, key: str, label: str, on: bool, msg: TellMsg) {
-    button(mut v, p.look, key, "$label: ${if on { "yes" } else { "no" }}", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Tell(msg.clone()))
+    button(mut v, p.look, key, "${label}: ${if on { p.look.say("yes") } else { p.look.say("no") }}", ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Tell(msg.clone()))
 }
 
 /// The rest of the settings for notifications or Discord, below their switch.
@@ -73,26 +73,26 @@ pub fn draw_telling(p: Player, mut v: ui.View<Msg>, discord: bool, width: f32, f
     let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     if discord {
         v.row("discord-fields", line) { mut v =>
-            v.field("discord-title", "Title", s.title, field) { move text => Msg.Tell(.Title(text)) }
-            v.field("discord-artist", "Artist", s.artist, field) { move text => Msg.Tell(.Artist(text)) }
-            v.field("discord-album", "Album", s.album, field) { move text => Msg.Tell(.Album(text)) }
+            v.field("discord-title", p.look.say("Title"), s.title, field) { move text => Msg.Tell(.Title(text)) }
+            v.field("discord-artist", p.look.say("Artist"), s.artist, field) { move text => Msg.Tell(.Artist(text)) }
+            v.field("discord-album", p.look.say("Album"), s.album, field) { move text => Msg.Tell(.Album(text)) }
         }
         v.row("discord-options", line) { mut v =>
-            tell_switch(p, mut v, "discord-icon", "Playing or paused", s.icon, .Icon)
-            tell_switch(p, mut v, "discord-hide", "Nothing while paused", s.hide_paused, .HidePaused)
-            tell_switch(p, mut v, "discord-pictures", "Covers", s.pictures, .Pictures)
-            if s.pictures { v.text("discord-pictures-hint", "From the Cover Art Archive, for albums with MusicBrainz numbers.", v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
+            tell_switch(p, mut v, "discord-icon", p.look.say("Playing or paused"), s.icon, .Icon)
+            tell_switch(p, mut v, "discord-hide", p.look.say("Nothing while paused"), s.hide_paused, .HidePaused)
+            tell_switch(p, mut v, "discord-pictures", p.look.say("Covers"), s.pictures, .Pictures)
+            if s.pictures { v.text("discord-pictures-hint", p.look.say("From the Cover Art Archive, for albums with MusicBrainz numbers."), v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
         }
         return
     }
     v.row("note-fields", line) { mut v =>
-        v.field("note-title", "Title", s.note.title, field) { move text => Msg.Tell(.NoteTitle(text)) }
-        v.field("note-body", "Text below it", s.note.body, field) { move text => Msg.Tell(.NoteBody(text)) }
+        v.field("note-title", p.look.say("Title"), s.note.title, field) { move text => Msg.Tell(.NoteTitle(text)) }
+        v.field("note-body", p.look.say("Text below it"), s.note.body, field) { move text => Msg.Tell(.NoteBody(text)) }
     }
     v.row("note-options", line) { mut v =>
-        tell_switch(p, mut v, "note-art", "Cover", s.note.art, .NoteArt)
-        tell_switch(p, mut v, "note-buttons", "Buttons", s.note.buttons, .NoteButtons)
-        tell_switch(p, mut v, "note-again", "When repeating", s.note.again, .NoteAgain)
-        for i in 0..STAYS.len() { button(mut v, p.look, "note-stays-$i", STAYS[i].0, ui.kit.ButtonStyle { kind: if STAYS[i].1 == s.note.stays { .Secondary } else { .Ghost }, size: .Sm }, .Tell(.NoteStays(i))) }
+        tell_switch(p, mut v, "note-art", p.look.say("Cover"), s.note.art, .NoteArt)
+        tell_switch(p, mut v, "note-buttons", p.look.say("Buttons"), s.note.buttons, .NoteButtons)
+        tell_switch(p, mut v, "note-again", p.look.say("When repeating"), s.note.again, .NoteAgain)
+        for i in 0..STAYS.len() { button(mut v, p.look, "note-stays-$i", p.look.say(STAYS[i].0), ui.kit.ButtonStyle { kind: if STAYS[i].1 == s.note.stays { .Secondary } else { .Ghost }, size: .Sm }, .Tell(.NoteStays(i))) }
     }
 }

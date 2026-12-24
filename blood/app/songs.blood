@@ -62,7 +62,7 @@ priv fn draw_switch(mut v: ui.View<Msg>, look: Look, key: str, label: str, on: b
     let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text_box("label", label, .Fixed { pt: 300.0 }, .Hug, plain)
-        button(mut v, look, "switch", if on { "On" } else { "Off" }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, other.clone())
+        button(mut v, look, "switch", if on { look.say("On") } else { look.say("Off") }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, other.clone())
     }
 }
 
@@ -76,35 +76,35 @@ pub fn draw_songs(p: Player, mut v: ui.View<Msg>) {
     let plain = v.style(ui.Style { color: .Some(look.colours.text) })
     let small = ui.kit.ButtonStyle { size: .Sm }
     v.row("songs-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("title", "Tracker and game music", strong)
+        v.text("title", p.look.say("Tracker and game music"), strong)
         v.space()
         let usual_style = fycore.songs.SongStyle {}
-        if s != usual_style { button(mut v, look, "usual", "Use the usual settings", small, .Songs(.Set(usual_style))) }
-        button(mut v, look, "close", "Close", small, .Songs(.Close))
+        if s != usual_style { button(mut v, look, "usual", p.look.say("Use the usual settings"), small, .Songs(.Set(usual_style))) }
+        button(mut v, look, "close", p.look.say("Close"), small, .Songs(.Close))
     }
     v.scroll("songs", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-        v.text("modules-title", "Tracker modules", strong)
+        v.text("modules-title", p.look.say("Tracker modules"), strong)
         let gain = s.gain.to_i64()
-        draw_steps(mut v, look, "gain", "Louder or quieter", shown_db(.Some(s.gain.to_f64() / 100.0)), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, -50, -1200, 1200).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, 50, -1200, 1200).to_i32(), ..s })))
+        draw_steps(mut v, look, "gain", p.look.say("Louder or quieter"), shown_db(.Some(s.gain.to_f64() / 100.0)), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, -50, -1200, 1200).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, 50, -1200, 1200).to_i32(), ..s })))
         let wide = s.width.to_i64()
-        draw_steps(mut v, look, "width", "How far apart left and right are", "${s.width}%", Msg.Songs(.Set(fycore.songs.SongStyle { width: stepped(wide, -10, 0, 200).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { width: stepped(wide, 10, 0, 200).to_u64(), ..s })))
+        draw_steps(mut v, look, "width", p.look.say("How far apart left and right are"), "${s.width}%", Msg.Songs(.Set(fycore.songs.SongStyle { width: stepped(wide, -10, 0, 200).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { width: stepped(wide, 10, 0, 200).to_u64(), ..s })))
         let ramp = s.ramping.to_i64()
-        draw_steps(mut v, look, "ramping", "Changes of volume take", if ramp < 0 { "the usual time" } else if ramp == 0 { "no time" } else { "$ramp ms" }, Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, -1, -1, 10).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, 1, -1, 10).to_i32(), ..s })))
+        draw_steps(mut v, look, "ramping", p.look.say("Changes of volume take"), if ramp < 0 { "the usual time" } else if ramp == 0 { "no time" } else { "$ramp ms" }, Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, -1, -1, 10).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, 1, -1, 10).to_i32(), ..s })))
         let again = s.again.to_i64()
-        draw_steps(mut v, look, "again", "At the end they start over", if s.again == 0 { "never" } else { how_often(s.again) }, Msg.Songs(.Set(fycore.songs.SongStyle { again: stepped(again, -1, 0, 16).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { again: stepped(again, 1, 0, 16).to_u64(), ..s })))
-        draw_switch(mut v, look, "amiga", "Sound like an Amiga if they're from one", s.amiga, Msg.Songs(.Set(fycore.songs.SongStyle { amiga: !s.amiga, ..s })))
-        v.text("smoothing-title", "How samples are smoothed", plain)
+        draw_steps(mut v, look, "again", p.look.say("At the end they start over"), if s.again == 0 { "never" } else { how_often(s.again) }, Msg.Songs(.Set(fycore.songs.SongStyle { again: stepped(again, -1, 0, 16).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { again: stepped(again, 1, 0, 16).to_u64(), ..s })))
+        draw_switch(mut v, look, "amiga", p.look.say("Sound like an Amiga if they're from one"), s.amiga, Msg.Songs(.Set(fycore.songs.SongStyle { amiga: !s.amiga, ..s })))
+        v.text("smoothing-title", p.look.say("How samples are smoothed"), plain)
         let chosen: Option<u64> = .None
         for i in 0..fycore.songs.SMOOTHINGS.len() { if fycore.songs.SMOOTHINGS[i] == s.smoothing { chosen = .Some(i) } }
         draw_choices(mut v, look, "smoothing", ["The usual way", "Not at all", "Linear", "Cubic", "Sinc"], chosen) { i => Msg.Songs(.Set(fycore.songs.SongStyle { smoothing: fycore.songs.SMOOTHINGS[i], ..s })) }
-        v.text("games-title", "Music from games", strong)
+        v.text("games-title", p.look.say("Music from games"), strong)
         let usual = s.usual_ms.to_i64()
-        draw_steps(mut v, look, "usual-length", "Songs that don't say how long they are play for", fycore.format_duration(s.usual_ms), Msg.Songs(.Set(fycore.songs.SongStyle { usual_ms: stepped(usual, -30_000, 60_000, 3_600_000).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { usual_ms: stepped(usual, 30_000, 60_000, 3_600_000).to_u64(), ..s })))
+        draw_steps(mut v, look, "usual-length", p.look.say("Songs that don't say how long they are play for"), fycore.format_duration(s.usual_ms), Msg.Songs(.Set(fycore.songs.SongStyle { usual_ms: stepped(usual, -30_000, 60_000, 3_600_000).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { usual_ms: stepped(usual, 30_000, 60_000, 3_600_000).to_u64(), ..s })))
         let loops = s.loops.to_i64()
-        draw_steps(mut v, look, "loops", "The part that repeats is played", how_often(s.loops), Msg.Songs(.Set(fycore.songs.SongStyle { loops: stepped(loops, -1, 1, 16).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { loops: stepped(loops, 1, 1, 16).to_u64(), ..s })))
+        draw_steps(mut v, look, "loops", p.look.say("The part that repeats is played"), how_often(s.loops), Msg.Songs(.Set(fycore.songs.SongStyle { loops: stepped(loops, -1, 1, 16).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { loops: stepped(loops, 1, 1, 16).to_u64(), ..s })))
         let fade = s.fade_ms.to_i64()
-        draw_steps(mut v, look, "fade", "Fading out takes", "${std.text.fmt_f64_fixed(s.fade_ms.to_f64() / 1000.0, 1)} s", Msg.Songs(.Set(fycore.songs.SongStyle { fade_ms: stepped(fade, -500, 0, 10_000).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { fade_ms: stepped(fade, 500, 0, 10_000).to_u64(), ..s })))
-        draw_switch(mut v, look, "fade-all", "Fade out songs that don't repeat too", s.fade_all, Msg.Songs(.Set(fycore.songs.SongStyle { fade_all: !s.fade_all, ..s })))
-        v.text("hint", "Repeating one track plays its song on and on, without a gap or fading out.", muted)
+        draw_steps(mut v, look, "fade", p.look.say("Fading out takes"), "${std.text.fmt_f64_fixed(s.fade_ms.to_f64() / 1000.0, 1)} s", Msg.Songs(.Set(fycore.songs.SongStyle { fade_ms: stepped(fade, -500, 0, 10_000).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { fade_ms: stepped(fade, 500, 0, 10_000).to_u64(), ..s })))
+        draw_switch(mut v, look, "fade-all", p.look.say("Fade out songs that don't repeat too"), s.fade_all, Msg.Songs(.Set(fycore.songs.SongStyle { fade_all: !s.fade_all, ..s })))
+        v.text("hint", p.look.say("Repeating one track plays its song on and on, without a gap or fading out."), muted)
     }
 }

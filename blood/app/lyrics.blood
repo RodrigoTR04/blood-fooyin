@@ -355,7 +355,7 @@ pub fn Player.lyrics_found(mut p: Player, f: fylibrary.LyricsFound) needs { std.
         if !p.lyrics.find.busy || f.key != song_key(t) { return }
         p.lyrics.find.busy = false
         p.lyrics.find.results = f.found.clone()
-        p.message = if !f.failed.is_empty() { "${std.text.join(f.failed, " and ")} can't be reached" } else { "" }
+        p.message = if !f.failed.is_empty() { p.look.fill("%1 can't be reached", ["${std.text.join(f.failed, " and ")}"]) } else { "" }
         return
     }
     if f.online {
@@ -365,7 +365,7 @@ pub fn Player.lyrics_found(mut p: Player, f: fylibrary.LyricsFound) needs { std.
         p.lyrics.searching = false
         if f.found.is_empty() {
             if f.failed.is_empty() { let _ = p.lyrics.missing.insert(f.key.clone()) }
-            if asked { p.message = if f.failed.is_empty() { "There are no lyrics online for this" } else { "${std.text.join(f.failed, " and ")} can't be reached" } }
+            if asked { p.message = if f.failed.is_empty() { p.look.say("There are no lyrics online for this") } else { p.look.fill("%1 can't be reached", ["${std.text.join(f.failed, " and ")}"]) } }
             return
         }
         let had_none = p.lyrics.choices.is_empty() && !p.lyrics.loading
@@ -432,7 +432,7 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
         .SearchOnline => {
             let .Some(play) = p.playing else { return }
             let t = play.track.clone()
-            p.message = "Looking for lyrics online…"
+            p.message = p.look.say("Looking for lyrics online…")
             search_for(mut p, t)
         }
         .Size(by) => {
@@ -602,19 +602,19 @@ pub fn draw_lyrics_head(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("lyrics-head", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text_box("lyrics-origin", origin(p), .Fixed { pt: std.num.max(width - 775.0, 60.0) }, .Hug, muted)
         v.space()
-        if count > 1 { button(mut v, p.look, "lyrics-other", "Others (${l.at + 1} of $count)", small, .Lyrics(.Other)) }
+        if count > 1 { button(mut v, p.look, "lyrics-other", p.look.fill("Others (%1 of %2)", ["${l.at + 1}", "${count}"]), small, .Lyrics(.Other)) }
         if shown is .Some(t) {
             let file = l.is_replacing("file")
             let tag = l.is_replacing("tag")
             let has_file = if t.place is .File { .. } { true } else { false }
             let can_tag = if p.playing is .Some(play) { fyaudio.can_write(play.track.path) && !play.track.is_part() && !(t.place is .Tag { .. }) } else { false }
-            button(mut v, p.look, "lyrics-file", if file { "Replace the file?" } else { "Save as a file" }, ui.kit.ButtonStyle { kind: if file { .Danger } else { .Secondary }, size: .Sm, disabled: has_file }, .Lyrics(.SaveFile))
-            button(mut v, p.look, "lyrics-tag", if tag { "Replace the tag?" } else { "Save in tags" }, ui.kit.ButtonStyle { kind: if tag { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Lyrics(.SaveTag))
+            button(mut v, p.look, "lyrics-file", if file { p.look.say("Replace the file?") } else { p.look.say("Save as a file") }, ui.kit.ButtonStyle { kind: if file { .Danger } else { .Secondary }, size: .Sm, disabled: has_file }, .Lyrics(.SaveFile))
+            button(mut v, p.look, "lyrics-tag", if tag { p.look.say("Replace the tag?") } else { p.look.say("Save in tags") }, ui.kit.ButtonStyle { kind: if tag { .Danger } else { .Secondary }, size: .Sm, disabled: !can_tag }, .Lyrics(.SaveTag))
         }
-        button(mut v, p.look, "lyrics-edit", if shown is .None { "Write" } else { "Edit" }, ui.kit.ButtonStyle { size: .Sm, disabled: p.playing is .None }, .Words(.Open))
-        button(mut v, p.look, "lyrics-find", "Find…", ui.kit.ButtonStyle { size: .Sm, kind: if l.find.open { .Primary } else { .Secondary }, disabled: p.playing is .None }, .Lyrics(.Find))
-        button(mut v, p.look, "lyrics-search", "Search online", ui.kit.ButtonStyle { size: .Sm, disabled: p.playing is .None || l.searching }, .Lyrics(.SearchOnline))
-        button(mut v, p.look, "lyrics-auto", "By itself: ${if l.auto { "on" } else { "off" }}", small, .Lyrics(.ToggleAuto))
+        button(mut v, p.look, "lyrics-edit", if shown is .None { p.look.say("Write") } else { p.look.say("Edit") }, ui.kit.ButtonStyle { size: .Sm, disabled: p.playing is .None }, .Words(.Open))
+        button(mut v, p.look, "lyrics-find", p.look.say("Find…"), ui.kit.ButtonStyle { size: .Sm, kind: if l.find.open { .Primary } else { .Secondary }, disabled: p.playing is .None }, .Lyrics(.Find))
+        button(mut v, p.look, "lyrics-search", p.look.say("Search online"), ui.kit.ButtonStyle { size: .Sm, disabled: p.playing is .None || l.searching }, .Lyrics(.SearchOnline))
+        button(mut v, p.look, "lyrics-auto", p.look.fill("By itself: %1", ["${if l.auto { p.look.say("on") } else { p.look.say("off") }}"]), small, .Lyrics(.ToggleAuto))
     }
 }
 
@@ -629,8 +629,8 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
     let room = width - 14.0
     let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
     v.row("find-options", line) { mut v =>
-        button(mut v, p.look, "lyrics-saving", "Save what's found: ${if l.saving == 1 { "in a file" } else if l.saving == 2 { "in tags" } else { "no" }}", small, .Lyrics(.CycleSaving))
-        v.text("size-label", "Size of the text", muted)
+        button(mut v, p.look, "lyrics-saving", p.look.fill("Save what's found: %1", ["${if l.saving == 1 { p.look.say("in a file") } else if l.saving == 2 { p.look.say("in tags") } else { p.look.say("no") }}"]), small, .Lyrics(.CycleSaving))
+        v.text("size-label", p.look.say("Size of the text"), muted)
         button(mut v, p.look, "smaller", "−", small, .Lyrics(.Size(-2)))
         v.text("size", "${l.size}", plain)
         button(mut v, p.look, "larger", "+", small, .Lyrics(.Size(2)))
@@ -638,28 +638,28 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
     }
     draw_lyrics_looks(p, mut v, field, room)
     v.row("find-sites", line) { mut v =>
-        v.text("sites-label", "Ask", muted)
+        v.text("sites-label", p.look.say("Ask"), muted)
         for i in 0..fyonline.SITES.len() {
             let on = l.sites.contains(fyonline.SITES[i].0)
             let place = 0u64
             for k in 0..l.sites.len() { if l.sites[k] == fyonline.SITES[i].0 { place = k + 1 } }
             // The number says when it's asked.
-            button(mut v, p.look, "site-$i", if on && l.sites.len() > 1 { "$place. ${fyonline.SITES[i].1}" } else { fyonline.SITES[i].1.clone() }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
+            button(mut v, p.look, "site-$i", if on && l.sites.len() > 1 { "${place}. ${fyonline.SITES[i].1}" } else { fyonline.SITES[i].1.clone() }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
         }
     }
     v.row("find-row", line) { mut v =>
-        v.field("find-title", "Title", f.title, field) { move text => Msg.Lyrics(.FindTitle(text)) }
-        v.field("find-artist", "Artist", f.artist, field) { move text => Msg.Lyrics(.FindArtist(text)) }
-        button(mut v, p.look, "find-go", if f.busy { "Looking…" } else { "Find" }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy || l.sites.is_empty() }, .Lyrics(.FindGo))
+        v.field("find-title", p.look.say("Title"), f.title, field) { move text => Msg.Lyrics(.FindTitle(text)) }
+        v.field("find-artist", p.look.say("Artist"), f.artist, field) { move text => Msg.Lyrics(.FindArtist(text)) }
+        button(mut v, p.look, "find-go", if f.busy { p.look.say("Looking…") } else { p.look.say("Find") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy || l.sites.is_empty() }, .Lyrics(.FindGo))
     }
     v.scroll("find-results", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
-        if f.asked && !f.busy && f.results.is_empty() { v.text("find-none", "Nothing was found.", muted) }
+        if f.asked && !f.busy && f.results.is_empty() { v.text("find-none", p.look.say("Nothing was found."), muted) }
         for i in 0..std.num.min(f.results.len(), 50) {
             let r = f.results[i].clone()
             v.row("result-$i", line) { mut v =>
-                button(mut v, p.look, "pick", "Use", small, .Lyrics(.Pick(i)))
-                v.text_box("kind", if r.lyrics.kind == .Words { "By word" } else if r.lyrics.is_synced() { "Timed" } else { "Plain" }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-                v.text_box("about", if r.place is .Online { site } { "$site: ${r.about}" } else { r.about.clone() }, .Fixed { pt: std.num.max(room - 130.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
+                button(mut v, p.look, "pick", p.look.say("Use"), small, .Lyrics(.Pick(i)))
+                v.text_box("kind", if r.lyrics.kind == .Words { p.look.say("By word") } else if r.lyrics.is_synced() { p.look.say("Timed") } else { p.look.say("Plain") }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+                v.text_box("about", if r.place is .Online { site } { "${site}: ${r.about}" } else { r.about.clone() }, .Fixed { pt: std.num.max(room - 130.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
             }
         }
     }
@@ -676,7 +676,7 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
     let .Some(shown) = l.shown() else {
         let hint = no_lyrics_text(p)
         v.col("no-lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
-            v.text("lyrics-hint", hint, v.style(ui.Style { color: .Some(theme.muted) }))
+            v.text("lyrics-hint", p.look.say(hint), v.style(ui.Style { color: .Some(theme.muted) }))
         }
         return
     }
