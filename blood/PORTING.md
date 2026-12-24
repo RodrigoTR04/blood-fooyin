@@ -113,6 +113,8 @@ interface" below for why.
   before they're mixed. For the channels and the equaliser that sounds the same. Tracks with other sample rates overlap if a
   fixed one is chosen, but with another speed, overlaps get shorter or longer too.
 - Only the buttons for playing can have icons, which are drawn in the theme's colours. The desktop's icons aren't used.
+- F11 is handled by the window library, which doesn't pass it on. The desktop only knows of full screen that it or another
+  shortcut turned on.
 - Mixing surround sound down to stereo always comes before the other effects, and isn't done for files that are converted.
 - One filter at a time can be a flow of covers. Frames, and names on or above the covers, aren't drawn there.
 - Of a theme in a layout file only the colours are used. A picture behind a part always fills it, and is either sharp or blurred.
