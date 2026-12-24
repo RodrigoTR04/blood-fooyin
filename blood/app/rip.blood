@@ -1,6 +1,12 @@
 /// Comparing ripped albums with what others got from the same CD, on the page for checking files.
 namespace fooyin
 
+/// What to compare, and how the drive is read if it's a CD.
+pub struct RipAsk {
+    pub tracks: Vec<fycore.Track>
+    pub drive: fycore.disc.DriveStyle = fycore.disc.DriveStyle {}
+}
+
 pub struct RipTrack {
     pub track: fycore.Track
     pub sums: fycore.rip.Sums
@@ -36,7 +42,7 @@ pub fn album_to_rip(tracks: Vec<fycore.Track>) -> Result<Vec<fycore.Track>, str>
     let disc = ""
     let first = tracks[0].clone()
     for t in tracks {
-        if fycore.playlist.is_remote(t.path) { return .Err("Tracks from the internet can't be compared") }
+        if fycore.playlist.is_remote(t.path) && !fycore.disc.is_disc(t.path) { return .Err("Tracks from the internet can't be compared") }
         if (t.sample_rate > 0 && t.sample_rate != 44100) || (t.channels > 0 && t.channels != 2) || fycore.history.is_lossy(t) { return .Err("Only lossless files with a CD's 44100 Hz and 16 bits can be compared") }
         let own = fycore.text.trimmed(t.disc_number)
         if disc.is_empty() { disc = own.clone() }
@@ -49,25 +55,26 @@ pub fn album_to_rip(tracks: Vec<fycore.Track>) -> Result<Vec<fycore.Track>, str>
     }
     let out: Vec<fycore.Track> = []
     for p in places { if p is .Some(t) { out.push(t.clone()) } }
+    if fycore.disc.is_disc(out[0].path) && out[0].cue_start != 0 { return .Err("CDs with something before the first track can't be compared") }
     .Ok(out)
 }
 
 /// Compares each of `requests` until that closes. Setting `stop` ends the one that's being done.
-pub fn run_rips(requests: std.sync.Channel<Vec<fycore.Track>>, stop: Atomic<bool>, busy: Atomic<u64>, found: std.sync.Channel<RipFound>) needs { http.Client, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
-    while (try requests.recv()).ok() is .Some(tracks) {
+pub fn run_rips(requests: std.sync.Channel<RipAsk>, stop: Atomic<bool>, busy: Atomic<u64>, found: std.sync.Channel<RipFound>) needs { http.Client, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    while (try requests.recv()).ok() is .Some(ask) {
         // Closing comes before this is set, so that isn't missed.
         stop.store(false, .Relaxed)
         if requests.is_closed() { return }
-        let _ = found.send(compare_rip(tracks, stop, busy, found))
+        let _ = found.send(compare_rip(ask.tracks, ask.drive, stop, busy, found))
     }
 }
 
-priv fn compare_rip(tracks: Vec<fycore.Track>, stop: Atomic<bool>, busy: Atomic<u64>, found: std.sync.Channel<RipFound>) -> RipFound needs { http.Client, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn compare_rip(tracks: Vec<fycore.Track>, drive: fycore.disc.DriveStyle, stop: Atomic<bool>, busy: Atomic<u64>, found: std.sync.Channel<RipFound>) -> RipFound needs { http.Client, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let sums: Vec<fycore.rip.TrackSum> = []
     for i in 0..tracks.len() {
         let t = tracks[i].clone()
         let _ = found.send(.Progress { done: i, name: t.display_title() })
-        let .Some(r) = move fyaudio.RipReader.open(t.path, fyaudio.part_of(t)) else { return .Failed { why: "${t.display_title()} isn't sound as CDs have it" } }
+        let .Some(r) = move fyaudio.RipReader.open(t.path, fyaudio.Part { drive, ..fyaudio.part_of(t) }) else { return .Failed { why: "${t.display_title()} isn't sound as CDs have it" } }
         let one = fycore.rip.TrackSum.new(i, tracks.len())
         while !stop.load(.Relaxed) {
             let some = r.read()
@@ -101,7 +108,7 @@ priv fn compare_rip(tracks: Vec<fycore.Track>, stop: Atomic<bool>, busy: Atomic<
         let again = fycore.rip.OffsetSum.new(frames, offset)
         for i in 0..tracks.len() {
             let _ = found.send(.Progress { done: tracks.len() + i, name: tracks[i].display_title() })
-            let .Some(r) = move fyaudio.RipReader.open(tracks[i].path, fyaudio.part_of(tracks[i])) else { return .Failed { why: "${tracks[i].display_title()} can't be read again" } }
+            let .Some(r) = move fyaudio.RipReader.open(tracks[i].path, fyaudio.Part { drive, ..fyaudio.part_of(tracks[i]) }) else { return .Failed { why: "${tracks[i].display_title()} can't be read again" } }
             while !stop.load(.Relaxed) {
                 let some = r.read()
                 if some.is_empty() { break }

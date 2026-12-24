@@ -1,0 +1,275 @@
+/// Reading audio CDs through libcdio, and with its paranoia library when they're copied. A whole CD is one long sound, whose
+/// tracks are parts of it.
+namespace fyaudio
+
+priv const DEVICES: i32 = 11
+priv const LEADOUT_TRACK: u8 = 170
+priv const NO_TRACK: u8 = 255
+priv const NO_PLACE: i32 = -45301
+priv const AUDIO_TRACK: i32 = 0
+priv const CAN_SLOW: u32 = 8
+/// libcdio's numbers for what a CD says about itself.
+priv const TEXT_FIELDS: [i32; 6] = [0, 1, 8, 3, 4, 6]
+/// How paranoia looks at what it reads, and how often it tries.
+priv const CARE_USUAL: i32 = 5
+priv const CARE_MOST: i32 = 223
+priv const TRIES_USUAL: i32 = 5
+priv const TRIES_MOST: i32 = 20
+
+/// How many sectors are read at once, and where they are in the block after four numbers.
+priv const AT_ONCE: u64 = 16
+priv const ROOM_AT: u64 = 32
+
+/// A drive, and the CD in it.
+pub struct DiscIn {
+    pub device: str
+    pub vendor: str = ""
+    pub model: str = ""
+    /// Whether its speed can be chosen.
+    pub slows: bool = false
+    pub contents: fycore.disc.Contents = fycore.disc.Contents {}
+    pub text: fycore.disc.Text = fycore.disc.Text {}
+    pub problem: str = ""
+}
+
+pub fn DiscIn.name(d: DiscIn) -> str {
+    let name = fycore.text.trimmed("${d.vendor} ${d.model}")
+    if name.is_empty() { d.device.clone() } else { name }
+}
+
+/// What settings for the drive are kept under, wherever it's plugged in.
+pub fn DiscIn.key(d: DiscIn) -> str { if d.model.is_empty() { d.device.clone() } else { d.name() } }
+
+/// A CD that's being read. What changes is in memory of its own: the frame that comes next, the first frame and the number
+/// of those that were read already, and the sector where careful reading goes on, plus one. The frames are after that.
+struct DiscPlayer {
+    handle: u64
+    contents: fycore.disc.Contents
+    room: u64
+    /// Whether it's copied, for which the drive's settings count.
+    copies: bool = false
+    style: fycore.disc.DriveStyle = fycore.disc.DriveStyle {}
+    drive: u64 = 0
+    careful: u64 = 0
+}
+
+priv fn text_or_none(address: u64) -> str needs { std.Unsafe } { if address == 0 { "" } else { string_at(address) } }
+
+priv fn cd_devices() -> Vec<str> needs { Songs, Libarchive, std.Unsafe } {
+    let out: Vec<str> = []
+    // Such as another place for a drive, or a CD that's an image in a file.
+    let own = text_or_none(Libarchive.variable(c"FOOYIN_CD"))
+    if !own.is_empty() { out.push(own) }
+    let all = Songs.cd_devices(DEVICES)
+    if all == 0 { return out }
+    let at: u64 = 0
+    while at < 64 {
+        let one = field<u64>(all, at * 8)
+        if one == 0 { break }
+        let name = string_at(one)
+        if !out.contains(name) { out.push(name) }
+        at += 1
+    }
+    Songs.cd_forget_devices(all)
+    out
+}
+
+priv fn open_device(device: str) -> u64 needs { Songs } { provide { std.mem.Arena } { try { Songs.cd_open(std.ffi.CStr.from_str(device)?, 0) } catch { std.Malformed { .. } => 0 } } }
+
+priv fn contents_in(handle: u64) -> fycore.disc.Contents needs { Songs } {
+    let c = fycore.disc.Contents {}
+    let first = Songs.cd_first(handle)
+    let last = Songs.cd_last(handle)
+    let leadout = Songs.cd_place(handle, LEADOUT_TRACK)
+    if first == NO_TRACK || last == NO_TRACK || last < first || leadout == NO_PLACE { return c }
+    c.first = first.to_u64()
+    c.last = last.to_u64()
+    c.leadout = leadout.to_i64()
+    for n in c.first..c.last + 1 {
+        let start = Songs.cd_place(handle, n.to_u8())
+        let end = if n < c.last { Songs.cd_place(handle, (n + 1).to_u8()) } else { leadout }
+        c.tracks.push(fycore.disc.Span { number: n, start: start.to_i64(), end: end.to_i64(), audio: Songs.cd_format(handle, n.to_u8()) == AUDIO_TRACK })
+    }
+    c
+}
+
+priv fn words_in(text: u64, track: u8) -> fycore.disc.Words needs { Songs, std.Unsafe } {
+    let w = [fycore.text.trimmed(text_or_none(Songs.cd_word(text, f, track))) for f in TEXT_FIELDS]
+    fycore.disc.Words { title: w[0].clone(), performer: w[1].clone(), genre: w[2].clone(), composer: w[3].clone(), message: w[4].clone(), isrc: w[5].clone() }
+}
+
+/// The text in a fixed number of bytes.
+priv fn fixed_text(b: Vec<u8>, from: u64, most: u64) -> str {
+    let out: Vec<u8> = []
+    for i in from..from + most {
+        if b[i] == 0 { break }
+        out.push(b[i])
+    }
+    fycore.text.trimmed(std.text.from_utf8_lossy(out.view_of()))
+}
+
+/// Every drive, with what's in it. That can take some seconds, since they have to start turning.
+pub fn find_discs() -> Vec<DiscIn> needs { Songs, Libarchive, std.Unsafe } {
+    let out: Vec<DiscIn> = []
+    for device in cd_devices() {
+        let d = DiscIn { device: device.clone() }
+        let handle = open_device(device)
+        if handle == 0 {
+            d.problem = "The drive can't be used. It may be empty, or its device not allowed for you"
+            out.push(d)
+            continue
+        }
+        let names: Vec<u8> = [0u8 for _ in 0..32]
+        if Songs.cd_hardware(handle, mut names.items.slice_mut(0, 32)) {
+            d.vendor = fixed_text(names, 0, 8)
+            d.model = fixed_text(names, 9, 16)
+        }
+        let reads: u32 = 0
+        let writes: u32 = 0
+        let other: u32 = 0
+        Songs.cd_abilities(handle, mut reads, mut writes, mut other)
+        d.slows = other & CAN_SLOW != 0
+        d.contents = contents_in(handle)
+        if d.contents.is_valid() {
+            let text = Songs.cd_text(handle)
+            if text != 0 {
+                d.text.whole = words_in(text, 0)
+                for t in d.contents.tracks {
+                    let w = words_in(text, t.number.to_u8())
+                    if !w.is_empty() { d.text.tracks.push((t.number, w)) }
+                }
+            }
+        } else { d.problem = "There's no CD with music in it" }
+        Songs.cd_close(handle)
+        out.push(d)
+    }
+    out
+}
+
+/// Opens the CD at an address, in whichever drive it is.
+fn open_disc(path: str, copies: bool, style: fycore.disc.DriveStyle) -> Option<DiscPlayer> needs { Ffmpeg, Songs, Libarchive, std.Unsafe } {
+    let id = fycore.disc.id_in(path)?
+    for device in cd_devices() {
+        let handle = open_device(device)
+        if handle == 0 { continue }
+        let contents = contents_in(handle)
+        if contents.id() == id {
+            if copies && style.speed > 0 { let _ = Songs.cd_slow(handle, style.speed.to_i32()) }
+            return .Some(DiscPlayer { handle, contents, room: Ffmpeg.zeroed(ROOM_AT + AT_ONCE * fycore.disc.SECTOR_BYTES), copies, style })
+        }
+        Songs.cd_close(handle)
+    }
+    .None
+}
+
+fn DiscPlayer.close(s: DiscPlayer) needs { Ffmpeg, Songs } {
+    if s.careful != 0 { Songs.careful_close(s.careful) }
+    // The drive has the handle once it's there.
+    if s.drive != 0 { let _ = Songs.drive_close(s.drive) } else { Songs.cd_close(s.handle) }
+    Ffmpeg.free_block(s.room)
+}
+
+/// Gets paranoia ready, if it's wanted. Without it, nothing damaged would be noticed.
+fn DiscPlayer.prepare(mut s: DiscPlayer) -> bool needs { Songs } {
+    if !s.copies || s.style.care == .None { return true }
+    let said: u64 = 0
+    s.drive = Songs.drive_of(s.handle, 0, mut said)
+    if said != 0 { Songs.drive_free_words(said) }
+    if s.drive == 0 { return false }
+    if Songs.drive_open(s.drive) != 0 { return false }
+    Songs.drive_be_quiet(s.drive, 0, 0)
+    s.careful = Songs.careful_open(s.drive)
+    if s.careful == 0 { return false }
+    Songs.careful_set(s.careful, if s.style.care == .Most { CARE_MOST } else { CARE_USUAL })
+    true
+}
+
+priv fn count_at(room: u64, at: u64) -> u64 needs { std.Unsafe } { field<u64>(room, at * 8) }
+priv fn keep_count(room: u64, at: u64, n: u64) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u64>(room + at * 8).write(n) }
+
+fn DiscPlayer.seek(s: DiscPlayer, frame: u64) needs { std.Unsafe } { keep_count(s.room, 0, frame) }
+
+/// Reads some sectors to `to`. Gives whether all of them came.
+priv fn DiscPlayer.sectors(s: DiscPlayer, first: u64, count: u64, to: u64) -> bool needs { Ffmpeg, Songs, std.Unsafe } {
+    if s.careful == 0 { return Songs.cd_read(s.handle, to, first.to_i32(), count.to_u32()) == 0 }
+    // It knows what it read before, unless it has to jump.
+    if count_at(s.room, 3) != first + 1 { let _ = Songs.careful_seek(s.careful, first.to_i32(), 0) }
+    keep_count(s.room, 3, 0)
+    for i in 0..count {
+        let one = Songs.careful_read(s.careful, 0, if s.style.care == .Most { TRIES_MOST } else { TRIES_USUAL })
+        if one == 0 { return false }
+        let _ = Songs.copy_block(to + i * fycore.disc.SECTOR_BYTES, one, fycore.disc.SECTOR_BYTES)
+    }
+    keep_count(s.room, 3, first + count + 1)
+    true
+}
+
+/// Reads on from frame `at`, which has to be in a track with music. Gives whether there's anything.
+priv fn DiscPlayer.fill(s: DiscPlayer, at: u64) -> bool needs { Ffmpeg, Songs, std.Unsafe } {
+    let track: Option<fycore.disc.Span> = .None
+    for t in s.contents.tracks { if t.audio && at >= t.start.to_u64() * fycore.disc.SECTOR_FRAMES && at < t.end.to_u64() * fycore.disc.SECTOR_FRAMES { track = .Some(t) } }
+    let t = track ?? return false
+    // Within the track, and up to the end of a sector, so that the next ones go on from there.
+    let offset = if s.copies { s.style.offset } else { 0 }
+    let into = (at.to_i64() + offset + (fycore.disc.MOST_OFFSET / 588 + 1) * 588).to_u64() % fycore.disc.SECTOR_FRAMES
+    let most = (AT_ONCE - 1) * fycore.disc.SECTOR_FRAMES
+    let count = std.num.min(most - into, t.end.to_u64() * fycore.disc.SECTOR_FRAMES - at)
+    let w = s.contents.wanted(t.number, at, count, offset)
+    let sound = s.room + ROOM_AT
+    keep_count(s.room, 2, 0)
+    if w.count > 0 {
+        let first = w.at / fycore.disc.SECTOR_FRAMES
+        let last = (w.at + w.count + fycore.disc.SECTOR_FRAMES - 1) / fycore.disc.SECTOR_FRAMES
+        if !s.sectors(first, last - first, sound) { return false }
+        let skip = w.at % fycore.disc.SECTOR_FRAMES
+        if skip != w.before { let _ = Songs.move_block(sound + w.before * 4, sound + skip * 4, w.count * 4) }
+    }
+    // Before and after the music there's only silence.
+    let _ = Songs.fill_block(sound, 0, w.before * 4)
+    let _ = Songs.fill_block(sound + (w.before + w.count) * 4, 0, w.after * 4)
+    keep_count(s.room, 1, at)
+    keep_count(s.room, 2, count)
+    true
+}
+
+/// Gives the next samples, at most `frames`, each as `kind`. There are none at the end or if the CD can't be read any further.
+fn DiscPlayer.read(s: DiscPlayer, plane: u64, frames: u64, kind: i32) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    let done: u64 = 0
+    while done < frames {
+        let at = count_at(s.room, 0)
+        let first = count_at(s.room, 1)
+        let count = count_at(s.room, 2)
+        if at < first || at >= first + count {
+            if !s.fill(at) { break }
+            continue
+        }
+        let n = std.num.min(frames - done, first + count - at)
+        let from = s.room + ROOM_AT + (at - first) * 4
+        if kind == S_16 { let _ = Songs.copy_block(plane + done * 4, from, n * 4) } else {
+            for i in 0..n * 2 {
+                let x = field<i16>(from, i * 2).to_f64() / 32768.0
+                if kind == SAMPLE_FLOAT { std.ffi.MutPtr.from_raw<f32>(plane + (done * 2 + i) * 4).write(x.to_f32()) } else { std.ffi.MutPtr.from_raw<f64>(plane + (done * 2 + i) * 8).write(x) }
+            }
+        }
+        keep_count(s.room, 0, at + n)
+        done += n
+    }
+    done
+}
+
+/// Finds the gap before each track of a CD, for a sheet that has them. The drive has to be able to tell.
+pub fn gaps_of(path: str) -> Vec<(u64, fycore.disc.Gap)> needs { Ffmpeg, Songs, Libarchive, std.Unsafe } {
+    let s = open_disc(path, false, fycore.disc.DriveStyle {}) ?? return []
+    let size = fycore.disc.SECTOR_BYTES + 16
+    let out: Vec<(u64, fycore.disc.Gap)> = []
+    for t in s.contents.audio() {
+        out.push((t.number, s.contents.gap(t.number, { sector =>
+            let b: Vec<u8> = [0u8 for _ in 0..size]
+            // Some drives only tell where they are along with the sound.
+            if Songs.cd_read_all(s.handle, mut b.items.slice_mut(0, size), sector.to_i32(), 0, false, false, 0, true, false, 0, 2, size.to_u16(), 1) != 0 { return [] }
+            [b[i] for i in size - 16..size]
+        })))
+    }
+    s.close()
+    out
+}

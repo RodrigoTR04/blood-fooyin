@@ -61,12 +61,14 @@ priv fn cue_text(record: str) -> str {
         let parts = text.split("\u{1f}")
         let tracks: Vec<fycore.Track> = []
         let starts: Vec<u64> = []
+        let gaps: Vec<Option<u64>> = []
         for i in 3..parts.len() {
             let a = parts[i].split("\u{1c}")
             starts.push((fycore.number.to_double(a[0]) ?? 0.0).to_u64())
             tracks.push(fycore.Track { path: "/x.flac", title: a[1].clone(), artists: values_in(a[2]), album: a[3].clone(), album_artists: values_in(a[4]), genres: values_in(a[5]), date: a[6].clone(), disc_number: a[7].clone(), composers: values_in(a[8]) })
+            gaps.push(if a.len() > 9 && !a[9].is_empty() { .Some((fycore.number.to_double(a[9]) ?? 0.0).to_u64()) } else { .None })
         }
-        let made = fycore.cue.sheet_for(parts[0], tracks, starts, fycore.leading_number(parts[1]), parts[2] == "1")
+        let made = fycore.cue.sheet_for(parts[0], tracks, starts, fycore.leading_number(parts[1]), parts[2] == "1", gaps)
         return if made.0.is_empty() { "refused" } else { made.0.clone() }
     }
     if record.is_empty() { return "" }
@@ -767,6 +769,10 @@ pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdi
         let side = fycore.leading_number(args[2])
         let m = fyaudio.Image { width: side, height: side, rgba: std.sys.Fs.read(args[1])? }
         std.sys.Stdio.write_out(m.disc(args[3] == "2").rgba)?
+        return 0
+    }
+    if args[0] == "cd" {
+        for line in std.sys.Fs.read_text(args[1])?.split("\u{1e}") { std.sys.Stdio.write_out("${cd_line(line)}\n")? }
         return 0
     }
     if args[0] == "qt-theme" {

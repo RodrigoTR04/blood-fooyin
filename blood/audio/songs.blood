@@ -1,4 +1,5 @@
-/// Playing tracker modules through libopenmpt, and music from games through Game_Music_Emu.
+/// Playing tracker modules through libopenmpt, and music from games through Game_Music_Emu. What reads CDs is here too, for
+/// `cd.blood`: everything that sound comes from besides FFmpeg.
 namespace fyaudio
 
 pub shareable extern service Songs {
@@ -39,6 +40,35 @@ pub shareable extern service Songs {
     fn sample_at(game: u64) -> i32 = "gme_tell_samples";
     fn is_over(game: u64) -> i32 = "gme_track_ended";
     fn play_game(game: u64, samples: i32, @ptr mut out: [i16]) -> u64 = "gme_play";
+
+    fn cd_devices(kind: i32) -> u64 = "cdio_get_devices";
+    fn cd_forget_devices(all: u64) = "cdio_free_device_list";
+    fn cd_open(device: std.ffi.CStr, kind: i32) -> u64 = "cdio_open";
+    fn cd_close(cd: u64) = "cdio_destroy";
+    fn cd_hardware(cd: u64, @ptr mut names: [u8]) -> bool = "cdio_get_hwinfo";
+    fn cd_abilities(cd: u64, mut reads: u32, mut writes: u32, mut other: u32) = "cdio_get_drive_cap";
+    fn cd_slow(cd: u64, speed: i32) -> i32 = "cdio_set_speed";
+    fn cd_first(cd: u64) -> u8 = "cdio_get_first_track_num";
+    fn cd_last(cd: u64) -> u8 = "cdio_get_last_track_num";
+    fn cd_place(cd: u64, track: u8) -> i32 = "cdio_get_track_lsn";
+    fn cd_format(cd: u64, track: u8) -> i32 = "cdio_get_track_format";
+    fn cd_text(cd: u64) -> u64 = "cdio_get_cdtext";
+    fn cd_word(text: u64, what: i32, track: u8) -> u64 = "cdtext_get_const";
+    fn cd_read(cd: u64, to: u64, first: i32, count: u32) -> i32 = "cdio_read_audio_sectors";
+    fn cd_read_all(cd: u64, @ptr mut to: [u8], first: i32, kind: i32, plays: bool, sync: bool, header: u8, data: bool, check: bool, errors: u8, places: u8, size: u16, count: u32) -> i32 = "mmc_read_cd";
+    fn drive_of(cd: u64, words: i32, mut said: u64) -> u64 = "cdio_cddap_identify_cdio";
+    fn drive_open(drive: u64) -> i32 = "cdio_cddap_open";
+    fn drive_close(drive: u64) -> i32 = "cdio_cddap_close";
+    fn drive_be_quiet(drive: u64, errors: i32, words: i32) = "cdio_cddap_verbose_set";
+    fn drive_free_words(said: u64) = "cdio_cddap_free_messages";
+    fn careful_open(drive: u64) -> u64 = "cdio_paranoia_init";
+    fn careful_close(careful: u64) = "cdio_paranoia_free";
+    fn careful_set(careful: u64, how: i32) = "cdio_paranoia_modeset";
+    fn careful_seek(careful: u64, sector: i32, from: i32) -> i32 = "cdio_paranoia_seek";
+    fn careful_read(careful: u64, tell: u64, tries: i32) -> u64 = "cdio_paranoia_read_limited";
+    fn copy_block(to: u64, from: u64, size: u64) -> u64 = "memcpy";
+    fn move_block(to: u64, from: u64, size: u64) -> u64 = "memmove";
+    fn fill_block(to: u64, with: i32, size: u64) -> u64 = "memset";
 }
 
 pub const SONG_RATE: u64 = 44100

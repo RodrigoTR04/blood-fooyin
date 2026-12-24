@@ -36,6 +36,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Prehrať</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -104,10 +111,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Prehrať</translation>
-    </message>
     <message>
         <source>Library</source>
         <translation type="unfinished">Knižnica</translation>

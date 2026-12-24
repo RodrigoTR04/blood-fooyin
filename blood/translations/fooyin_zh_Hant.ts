@@ -105,6 +105,21 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Audio CD</source>
+        <translation>音訊 CD</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>全部</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -390,10 +405,6 @@
     <message>
         <source>Position</source>
         <translation>位置</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>播放</translation>
     </message>
     <message>
         <source>Queue</source>

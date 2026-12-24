@@ -14,6 +14,8 @@ pub enum LookupMsg {
     Shift { at: u64, by: i64 }
     /// Opens the album whose number is in the tags.
     ByNumber
+    /// Asks for albums with the CD that the tracks are on.
+    ByDisc
     /// Whether tags that a track has already stay.
     ToggleKeep
 }
@@ -27,6 +29,8 @@ pub struct Lookup {
     pub busy: bool = false
     /// The number of the album that's in the tags, if they all have the same.
     pub number: str = ""
+    /// What the CD is known by that they're on.
+    pub disc: str = ""
     pub searched: bool = false
     pub releases: Vec<fyonline.Release> = []
     /// The album that's been opened, which of its tracks each one is, and which of those count.
@@ -42,6 +46,7 @@ pub fn lookup_for(tracks: Vec<fycore.Track>) -> Lookup {
         let number = fyonline.tidy_id(std.text.join(tracks[i].tag("MUSICBRAINZ_ALBUMID"), ""))
         l.number = if i == 0 || number == l.number { number } else { "" }
     }
+    if !tracks.is_empty() { l.disc = fycore.disc.id_in(tracks[0].path) ?? "" }
     for t in tracks {
         if l.album.is_empty() { l.album = t.album.clone() }
         if l.artist.is_empty() { l.artist = if t.album_artist().is_empty() { t.artist() } else { t.album_artist() } }
@@ -124,6 +129,17 @@ pub fn Player.update_lookup(mut p: Player, msg: LookupMsg) {
             let id = e.lookup.number.clone()
             if !id.is_empty() { open_album(mut p, mut e, id) }
         }
+        .ByDisc => {
+            let places = p.places_of(e.tracks[0])
+            if places.is_empty() { p.message = p.look.say("The CD isn't in a drive") } else {
+                p.lookup_turn += 1
+                p.to_look_up.push(.Disc { places, turn: p.lookup_turn })
+                e.lookup.busy = true
+                e.lookup.release = .None
+                e.lookup.releases = []
+                p.message = ""
+            }
+        }
         .Shift { at, by } => {
             e.lookup.shift(at, by)
             e.take_album()
@@ -154,7 +170,7 @@ pub fn Player.looked_up(mut p: Player, all: Vec<fyonline.LookupFound>) {
             }
             .Opened { release, turn } => {
                 if turn != p.lookup_turn { continue }
-                e.lookup.matches = fyonline.match_tracks(e.tracks, release)
+                e.lookup.matches = if e.lookup.disc.is_empty() { fyonline.match_tracks(e.tracks, release) } else { fyonline.match_disc(e.tracks, release, e.lookup.disc) }
                 e.lookup.used = [!(m.at is .None) for m in e.lookup.matches]
                 e.lookup.release = .Some(release.clone())
                 e.take_album()
@@ -192,6 +208,7 @@ pub fn draw_lookup(e: Editor, mut v: ui.View<Msg>, look: Look, width: f32, field
         v.field("lookup-album", look.say("Album, or its number or address at MusicBrainz"), l.album, field) { move text => Msg.Lookup(.Album(text)) }
         button(mut v, look, "lookup-go", if l.busy { look.say("Asking…") } else { look.say("Search") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: l.busy }, .Lookup(.Search))
         if !l.number.is_empty() { button(mut v, look, "lookup-number", look.say("The one in the tags"), ui.kit.ButtonStyle { size: .Sm, disabled: l.busy }, .Lookup(.ByNumber)) }
+        if !l.disc.is_empty() { button(mut v, look, "lookup-disc", look.say("By the CD"), ui.kit.ButtonStyle { size: .Sm, disabled: l.busy }, .Lookup(.ByDisc)) }
         button(mut v, look, "lookup-keep", look.fill("Only empty tags: %1", ["${if l.keep { look.say("yes") } else { look.say("no") }}"]), ui.kit.ButtonStyle { kind: if l.keep { .Primary } else { .Secondary }, size: .Sm }, .Lookup(.ToggleKeep))
     }
     v.scroll("lookup", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>

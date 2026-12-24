@@ -1,0 +1,441 @@
+/// Audio CDs: what's on them, how they're told apart, and where their tracks are. Places are in sectors of 1/75 of a second
+/// from the start of the first track.
+namespace fycore.disc
+
+pub const SECTORS_IN_SECOND: u64 = 75
+pub const SECTOR_FRAMES: u64 = 588
+pub const SECTOR_BYTES: u64 = 2352
+/// The two seconds before the first track, which count in some of the numbers.
+pub const LEAD_IN: u64 = 150
+priv const MOST_TRACKS: u64 = 99
+priv const LARGEST: u64 = 2_147_483_647
+pub const SCHEME: str = "cdda:///"
+priv const ID_LENGTH: u64 = 28
+
+/// Where a track is. `end` is the sector after its last.
+@derive(Copy, Eq)
+pub struct Span {
+    pub number: u64
+    pub start: i64
+    pub end: i64
+    pub audio: bool = true
+}
+
+@derive(Eq)
+pub struct Contents {
+    pub first: u64 = 0
+    pub last: u64 = 0
+    pub leadout: i64 = 0
+    pub tracks: Vec<Span> = []
+}
+
+/// What a CD says about itself or one of its tracks.
+@derive(Eq)
+pub struct Words {
+    pub title: str = ""
+    pub performer: str = ""
+    pub genre: str = ""
+    pub composer: str = ""
+    pub message: str = ""
+    pub isrc: str = ""
+}
+
+pub struct Text {
+    pub whole: Words = Words {}
+    pub tracks: Vec<(u64, Words)> = []
+}
+
+pub fn Words.is_empty(w: Words) -> bool { w == Words {} }
+
+/// How a drive is read when a CD is copied. Playing doesn't need any of it.
+@derive(Copy, Eq)
+pub struct DriveStyle {
+    /// How many frames too early the drive reads, so that those after them have to be asked for.
+    pub offset: i64 = 0
+    pub care: Care = .None
+    /// How many times faster than it plays, or 0 for as fast as it can.
+    pub speed: u64 = 0
+}
+
+/// How much is done to read a damaged CD right.
+@derive(Copy, Eq)
+pub enum Care { None, Usual, Most }
+
+pub const MOST_OFFSET: i64 = 44100
+pub const MOST_SPEED: u64 = 128
+
+pub fn DriveStyle.text(s: DriveStyle) -> str { "${s.offset} ${match s.care { .None => "none", .Usual => "usual", .Most => "most" }} ${s.speed}" }
+
+pub fn read_drive_style(text: str) -> DriveStyle {
+    let parts = text.split(" ")
+    if parts.len() != 3 { return DriveStyle {} }
+    let less = parts[0].starts_with("-")
+    let offset = std.num.min(fycore.leading_number(if less { parts[0][1..].clone() } else { parts[0].clone() }).to_i64(), MOST_OFFSET)
+    DriveStyle { offset: if less { -offset } else { offset }, care: match parts[1] { "usual" => .Usual, "most" => .Most, _ => .None }, speed: std.num.min(fycore.leading_number(parts[2]), MOST_SPEED) }
+}
+
+/// Whether it can be a CD with music on it.
+pub fn Contents.is_valid(c: Contents) -> bool {
+    if c.first < 1 || c.last < c.first || c.last > MOST_TRACKS || c.tracks.len() != c.last - c.first + 1 { return false }
+    if c.leadout <= 0 || c.leadout > (LARGEST - LEAD_IN).to_i64() { return false }
+    let audio = false
+    let before: i64 = -1
+    for i in 0..c.tracks.len() {
+        let t = c.tracks[i]
+        if t.number != c.first + i || t.start < 0 || t.end <= t.start || t.end > c.leadout { return false }
+        if i > 0 && t.start != before { return false }
+        before = t.end
+        if t.audio { audio = true }
+    }
+    before == c.leadout && audio
+}
+
+pub fn Contents.audio(c: Contents) -> Vec<Span> { [t for t in c.tracks if t.audio] }
+
+priv const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._"
+
+priv fn in_16(n: u64, width: u64) -> str {
+    let out = fycore.text.upper(std.text.fmt_hex_u64(n, width))
+    while out.len() < width { out = "0$out" }
+    out
+}
+
+/// What MusicBrainz knows it by. It's empty if it isn't a CD with music.
+pub fn Contents.id(c: Contents) -> str {
+    if !c.is_valid() { return "" }
+    let starts: Vec<u64> = [0 for _ in 0..MOST_TRACKS + 1]
+    starts[0] = c.leadout.to_u64() + LEAD_IN
+    for t in c.tracks { starts[t.number] = t.start.to_u64() + LEAD_IN }
+    let input = "${in_16(c.first, 2)}${in_16(c.last, 2)}${std.text.join([in_16(n, 8) for n in starts], "")}"
+    let h = std.crypto.Sha1.new()
+    h.update(std.bytes.of_str(input))
+    let sum = h.finish()
+    let out = ""
+    for at in 0..7 {
+        let n: u32 = 0
+        for i in 0..3 { n = n << 8 | if at * 3 + i < 20 { sum[at * 3 + i].to_u32() } else { 0 } }
+        for i in 0..4 {
+            if at * 3 + i > 20 { out.push("-") } else {
+                let letter = (n >> (18 - 6 * i.to_u32()) & 63).to_u64()
+                out.push(LETTERS[letter..letter + 1])
+            }
+        }
+    }
+    out
+}
+
+/// Where its tracks are, as MusicBrainz takes it.
+pub fn Contents.places(c: Contents) -> str {
+    if !c.is_valid() { return "" }
+    let out: Vec<str> = ["${c.first}", "${c.last}", "${c.leadout + LEAD_IN.to_i64()}"]
+    for t in c.tracks { out.push("${t.start + LEAD_IN.to_i64()}") }
+    std.text.join(out, "+")
+}
+
+priv fn is_id(id: str) -> bool {
+    if id.len() != ID_LENGTH { return false }
+    for b in std.bytes.of_str(id) { if !(b >= 'a' && b <= 'z') && !(b >= 'A' && b <= 'Z') && !(b >= '0' && b <= '9') && b != '.' && b != '_' && b != '-' { return false } }
+    true
+}
+
+/// The address of a CD, or nothing.
+pub fn address(id: str) -> str { if is_id(id) { "$SCHEME$id" } else { "" } }
+
+/// The CD that an address is of.
+pub fn id_in(path: str) -> Option<str> {
+    if !path.starts_with(SCHEME) { return .None }
+    let id = path[SCHEME.len()..].clone()
+    if is_id(id) { .Some(id) } else { .None }
+}
+
+pub fn is_disc(path: str) -> bool { path.starts_with(SCHEME) }
+
+priv fn either(a: str, b: str) -> str { if a.is_empty() { b.clone() } else { a.clone() } }
+
+/// Its tracks with music, with what it says about them. `Audio CD` and `Track 01` stand in for names.
+pub fn Contents.track_list(c: Contents, text: Text) -> Vec<fycore.Track> {
+    let path = address(c.id())
+    if path.is_empty() { return [] }
+    let spans = c.audio()
+    let out: Vec<fycore.Track> = []
+    for s in spans {
+        let w = Words {}
+        for x in text.tracks { if x.0 == s.number { w = x.1.clone() } }
+        let all = text.whole
+        let sectors = (s.end - s.start).to_u64()
+        let t = fycore.Track {
+            path: path.clone()
+            title: either(w.title, "Track ${if s.number < 10 { "0" } else { "" }}${s.number}")
+            album: either(all.title, "Audio CD")
+            comment: either(w.message, all.message)
+            track_number: "${s.number}"
+            track_total: "${spans.len()}"
+            duration_ms: sectors * 1000 / SECTORS_IN_SECOND
+            sample_rate: 44100
+            channels: 2
+            bit_depth: 16
+            bitrate: 1411
+            codec: "CDDA"
+            encoding: "Lossless"
+            cue: fycore.cue.EMBEDDED
+            cue_number: "${s.number}"
+            cue_start: s.start.to_u64()
+            cue_end: s.end.to_u64()
+        }
+        let artist = either(w.performer, all.performer)
+        if !artist.is_empty() { t.artists = [artist] }
+        if !all.performer.is_empty() { t.album_artists = [all.performer.clone()] }
+        let genre = either(w.genre, all.genre)
+        if !genre.is_empty() { t.genres = [genre] }
+        let composer = either(w.composer, all.composer)
+        if !composer.is_empty() { t.composers = [composer] }
+        if !w.isrc.is_empty() { t.extra.push(fycore.Tag { name: "ISRC", values: [w.isrc.clone()] }) }
+        out.push(t)
+    }
+    out
+}
+
+/// Where the drive is, as the CD itself says between the music.
+@derive(Copy, Eq)
+pub struct Spot {
+    pub track: u64
+    pub index: u64
+    pub sector: i64
+}
+
+/// What reading a place came to.
+@derive(Copy, Eq)
+pub enum Reading { Wrong, Other, At(Spot) }
+
+/// Two digits, or nothing if they aren't any.
+priv fn two_digits(b: u8) -> Option<u64> { if (b & 15) <= 9 && (b >> 4) <= 9 { .Some((b >> 4).to_u64() * 10 + (b & 15).to_u64()) } else { .None } }
+
+/// Reads the 16 bytes that go with a sector. Some sectors have something else there than where they are.
+pub fn read_spot(b: Vec<u8>, expected: i64) -> Reading {
+    if b.len() != 16 { return .Wrong }
+    let sum: u32 = 0
+    for i in 0..10 {
+        sum = sum ^ b[i].to_u32() << 8
+        for _ in 0..8 { sum = (if sum & 0x8000 != 0 { sum << 1 ^ 0x1021 } else { sum << 1 }) & 0xffff }
+    }
+    if (sum ^ 0xffff) != (b[10].to_u32() << 8 | b[11].to_u32()) { return .Wrong }
+    let kind = b[0] & 15
+    if kind == 2 || kind == 3 { return .Other }
+    if kind != 1 || (b[0] & 0x40) != 0 || b[6] != 0 { return .Wrong }
+    let n: Vec<u64> = []
+    for i in [1u64, 2, 3, 4, 5, 7, 8, 9] { if two_digits(b[i]) is .Some(x) { n.push(x) } else { return .Wrong } }
+    if n[0] < 1 || n[3] >= 60 || n[4] >= 75 || n[6] >= 60 || n[7] >= 75 { return .Wrong }
+    let sector = ((n[5] * 60 + n[6]) * SECTORS_IN_SECOND + n[7]).to_i64() - LEAD_IN.to_i64()
+    if sector != expected { return .Wrong }
+    .At(Spot { track: n[0], index: n[1], sector })
+}
+
+/// A place is only believed once it's read the same twice in a row.
+priv fn sure_spot(sector: i64, read: |i64| -> Vec<u8>) -> Reading {
+    let before: Reading = .Wrong
+    for _ in 0..4 {
+        let now = read_spot(read(sector), sector)
+        if now != .Wrong && now == before { return now }
+        before = now
+    }
+    .Wrong
+}
+
+/// The place of a sector, or of one near it that has it.
+priv fn near_spot(sector: i64, low: i64, high: i64, read: |i64| -> Vec<u8>) -> Option<Spot> {
+    let again = false
+    for n in 0..9 {
+        let far = n.to_i64()
+        for at in [sector + far, sector - far] {
+            if at < low || at > high || (far == 0 && again) { continue }
+            again = true
+            match sure_spot(at, { x => read(x) }) {
+                .Wrong => return .None
+                .Other => {}
+                .At(s) => return .Some(s)
+            }
+        }
+    }
+    .None
+}
+
+/// What was found out about the gap before a track.
+@derive(Copy, Eq)
+pub enum Gap { Unknown, None, From(i64) }
+
+/// Whether a sector near this one is in the gap before `number`, and which it was.
+priv fn in_gap(number: u64, before: u64, sector: i64, low: i64, high: i64, read: |i64| -> Vec<u8>) -> Option<(i64, bool)> {
+    let s = near_spot(sector, low, high, { x => read(x) })?
+    if s.track == number && s.index == 0 { return .Some((s.sector, true)) }
+    if s.track == before && s.index >= 1 { return .Some((s.sector, false)) }
+    .None
+}
+
+/// Finds where the gap before a track starts. `read` gives the 16 bytes of a sector, or nothing.
+pub fn Contents.gap(c: Contents, number: u64, read: |i64| -> Vec<u8>) -> Gap {
+    if !c.is_valid() || number < c.first || number > c.last { return .Unknown }
+    let at = number - c.first
+    let t = c.tracks[at]
+    if !t.audio { return .Unknown }
+    if at == 0 && t.start == 0 { return .None }
+    if at == 0 || !c.tracks[at - 1].audio { return .Unknown }
+    let start = near_spot(t.start, t.start, t.start, { x => read(x) }) ?? return .Unknown
+    if start.track != number || start.index != 1 { return .Unknown }
+    let before = c.tracks[at - 1].number
+    let high = t.start - 1
+    let last = in_gap(number, before, high, high, high, { x => read(x) }) ?? return .Unknown
+    if !last.1 { return .None }
+    let limit = c.tracks[at - 1].start
+    let low = high
+    let step: i64 = 150
+    while true {
+        let one = in_gap(number, before, std.num.max(limit, high - step), limit, high - 1, { x => read(x) }) ?? return .Unknown
+        low = one.0
+        if !one.1 { break }
+        if low == limit { return .Unknown }
+        high = low
+        step *= 2
+    }
+    while high - low > 1 {
+        let one = in_gap(number, before, low + (high - low) / 2, low + 1, high - 1, { x => read(x) }) ?? return .Unknown
+        if one.1 { high = one.0 } else { low = one.0 }
+    }
+    // Both sides once more, to be sure.
+    let left = in_gap(number, before, high - 1, high - 1, high - 1, { x => read(x) }) ?? return .Unknown
+    let right = in_gap(number, before, high, high, high, { x => read(x) }) ?? return .Unknown
+    if left.1 || !right.1 { .Unknown } else { .From(high) }
+}
+
+/// Which frames have to be read for some that are asked for, with a drive that reads `offset` frames too early.
+@derive(Copy, Eq)
+pub struct Wanted {
+    /// How many frames of silence come before and after, since there's nothing to read.
+    pub before: u64 = 0
+    pub after: u64 = 0
+    /// The first frame of the CD to read, and how many.
+    pub at: u64 = 0
+    pub count: u64 = 0
+}
+
+/// `frame` is counted from the start of the CD, and it's in the track `number`.
+pub fn Contents.wanted(c: Contents, number: u64, frame: u64, count: u64, offset: i64) -> Wanted {
+    let first = number - c.first
+    let last = first
+    while first > 0 && c.tracks[first - 1].audio { first -= 1 }
+    while last + 1 < c.tracks.len() && c.tracks[last + 1].audio { last += 1 }
+    let start = c.tracks[first].start * SECTOR_FRAMES.to_i64()
+    let end = c.tracks[last].end * SECTOR_FRAMES.to_i64()
+    let from = frame.to_i64() + offset
+    let n = count.to_i64()
+    let before = std.num.clamp(start - from, 0, n)
+    let after = std.num.clamp(from + n - end, 0, n - before)
+    Wanted { before: before.to_u64(), after: after.to_u64(), at: std.num.max(from, start).to_u64(), count: (n - before - after).to_u64() }
+}
+
+/// What others found for a drive, at AccurateRip.
+@derive(Eq)
+pub struct KnownDrive {
+    pub name: str
+    pub offset: i64 = 0
+    /// How many said so, and how many of a hundred agreed.
+    pub count: u64 = 0
+    pub agree: u64 = 0
+    /// Whether it was taken out since nobody can say.
+    pub gone: bool = false
+}
+
+/// The text between two tags of a page, without the tags in it.
+priv fn cells_of(row: str) -> Vec<str> {
+    let low = std.text.lower(row)
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while (try low[at..].find("<t")).ok() is .Some(next) {
+        let from = at + next
+        at = from + 2
+        if from + 4 > low.len() || (low[from + 2..from + 3] != "d" && low[from + 2..from + 3] != "h") { continue }
+        let after = low[from + 3..from + 4]
+        if after != ">" && after != " " && after != "\n" && after != "\t" { continue }
+        let open = from + ((try low[from..].find(">")).ok() ?? break) + 1
+        let close = open + (std.num.min((try low[open..].find("</td")).ok() ?? low.len(), (try low[open..].find("</th")).ok() ?? low.len()))
+        if close > row.len() { break }
+        out.push(plain_text(row[open..close]))
+        at = close
+    }
+    out
+}
+
+priv fn plain_text(s: str) -> str {
+    let out = ""
+    let inside = false
+    for c in s.chars() {
+        if c == '<' { inside = true } else if c == '>' && inside { inside = false } else if !inside { out.push_char(std.text.Char(c)) }
+    }
+    let plain = out.replace("&nbsp;", " ").replace("&#160;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+    std.text.join([w.clone() for w in plain.replace("\n", " ").replace("\t", " ").replace("\r", " ").replace("\u{a0}", " ").split(" ") if !w.is_empty()], " ")
+}
+
+priv fn whole_number(s: str) -> Option<u64> {
+    if s.is_empty() || s.len() > 9 { return .None }
+    for b in std.bytes.of_str(s) { if b < '0' || b > '9' { return .None } }
+    .Some(fycore.leading_number(s))
+}
+
+/// Reads AccurateRip's page of drives.
+pub fn read_drives(page: str) -> Vec<KnownDrive> {
+    let low = std.text.lower(page)
+    let out: Vec<KnownDrive> = []
+    if low.len() != page.len() { return out }
+    let at: u64 = 0
+    while (try low[at..].find("<tr")).ok() is .Some(next) {
+        let from = at + next
+        let end = from + ((try low[from..].find("</tr")).ok() ?? break)
+        at = end
+        let open = from + ((try low[from..].find(">")).ok() ?? break) + 1
+        if open > end { continue }
+        let c = cells_of(page[open..end])
+        if c.len() < 2 || c[0].is_empty() { continue }
+        if std.text.lower(c[1]) == "[purged]" {
+            out.push(KnownDrive { name: c[0].clone(), gone: true })
+            continue
+        }
+        if c.len() < 4 || !c[3].ends_with("%") { continue }
+        let less = c[1].starts_with("-")
+        let offset = whole_number(if less || c[1].starts_with("+") { c[1][1..].clone() } else { c[1].clone() }) ?? continue
+        let count = whole_number(c[2]) ?? continue
+        let agree = whole_number(fycore.text.trimmed(c[3][..c[3].len() - 1])) ?? continue
+        if agree > 100 { continue }
+        out.push(KnownDrive { name: c[0].clone(), offset: if less { -offset.to_i64() } else { offset.to_i64() }, count, agree })
+    }
+    out
+}
+
+/// Names of drives are written in several ways.
+priv fn drive_name(name: str) -> str {
+    let up = fycore.text.upper(std.text.join([w.clone() for w in name.split(" ") if !w.is_empty()], " ")).replace("HL-DT-ST", "LG ELECTRONICS").replace("MATSHITA", "PANASONIC").replace("JLMS", "LITE-ON")
+    let out = ""
+    for c in up.chars() { if c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' { out.push_char(std.text.Char(c)) } }
+    out
+}
+
+/// The one that's this drive, unless those that could be don't agree.
+pub fn find_drive(all: Vec<KnownDrive>, vendor: str, model: str) -> Option<KnownDrive> {
+    let name = drive_name("$vendor $model")
+    let best: Option<KnownDrive> = .None
+    for d in all {
+        if drive_name(d.name) != name { continue }
+        if best is .Some(b) {
+            if b.offset != d.offset || b.gone != d.gone { return .None }
+            if d.count <= b.count { continue }
+        }
+        best = .Some(d.clone())
+    }
+    best
+}
+
+/// AccurateRip's numbers for it, or what's wrong.
+pub fn Contents.rip_id(c: Contents) -> Result<fycore.rip.DiscId, str> {
+    if !c.is_valid() { return .Err("it isn't a CD with music") }
+    for t in c.tracks { if !t.audio { return .Err("CDs with something else than music on them can't be compared") } }
+    if c.tracks[0].start != 0 { return .Err("CDs with something before the first track can't be compared") }
+    fycore.rip.disc_of([(t.end - t.start).to_u64() * SECTOR_FRAMES for t in c.tracks])
+}

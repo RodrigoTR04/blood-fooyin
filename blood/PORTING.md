@@ -10,7 +10,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Script scanner, script and query parser, script dates | Ported and compared with the C++ code |
 | FFmpeg decoder (`audio/decoder.blood`) | Decodes local files exactly as `ffmpeg` does, and addresses |
 | Playback (`audio/`) | Works: play, pause, seek, volume, gapless when the format stays the same. A section can be repeated (`app/section.blood`), without a gap. ReplayGain by track, album or play order |
-| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names or from an album at MusicBrainz (`online/musicbrainz.blood`, `app/lookup.blood`), and tracks numbered. An album can be opened by its number or address, and tracks matched by hand. How tags, ratings and play counts are written can be chosen (`audio/id3.blood`, `app/tagging.blood`). Looking for discs, and APE tags for MP3 files without any, aren't ported |
+| Tags (`audio/tags.blood`, `audio/write.blood`, `app/editor.blood`) | Reads them, and changes them for one or many tracks. They can be filled in from file names or from an album at MusicBrainz (`online/musicbrainz.blood`, `app/lookup.blood`), and tracks numbered. An album can be opened by its number or address, and tracks matched by hand. How tags, ratings and play counts are written can be chosen (`audio/id3.blood`, `app/tagging.blood`). Looking for a CD works once it's in a drive. APE tags for MP3 files without any aren't ported |
 | Library (`library/`, `app/folders.blood`) | Scans folders at startup, remembers them and notices changes while it runs. Folders can be named and removed, and files, folders and types left out |
 | Archives (`core/archive.blood`, `audio/archive.blood`) | Music in zip, rar, tar, gz and 7z files is in the library, opens and plays without gaps, with the pictures next to it in there. As in the C++ version, nothing in an archive can be changed |
 | CUE sheets (`core/cue.blood`, `library/cue.blood`) | Next to music or in its tags, in the library and in playlists. Tracks join without a gap. Editing a track that shares its file changes the sheet. New ones are made for converted files that have several tracks (`core/cue_write.blood`). Whether the sheet or the files go first, where changes are saved and which fields belong to the album can be chosen (`app/folders.blood`) |
@@ -48,7 +48,8 @@ The plan is a small working player first, then the remaining features and plugin
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Parts of a layout can have fonts and sizes of their own (`app/part_looks.blood`). The artwork can be behind everything, sharp or blurred (`app/behind.blood`) |
 | Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 36 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`). Rows of controls stay while a page is open, like the C++ version's toolbars (`app/bars.blood`) |
-| Audio CDs, other operating systems | Not started |
+| Audio CDs (`core/disc.blood`, `audio/cd.blood`, `app/cds.blood`) | Playing them without gaps, and copying them through the converter, with exactly the samples that are on them. Names come from the CD itself or from MusicBrainz, which knows CDs by where their tracks are. A drive that reads too early or late is corrected, by hand or by what AccurateRip knows of it, its speed can be limited, and damaged CDs are read with libcdio's paranoia library. CDs and files can be compared with what others got. Sheets for a CD in one file have the gaps between tracks. Only tried with images of CDs, see "Audio CDs" |
+| Other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
 ## Not there yet
@@ -65,6 +66,19 @@ files are like the C++ version's, so Qt Linguist opens them. They start with wha
 language is chosen. `python3 tools/translations.py de` puts everything that can be translated in that language's file, and
 without a language it brings all of them up to date after texts changed.
 
+## Audio CDs
+
+They're on the page "Audio CD", in the settings or under "Look around". A CD is one long sound to the player, with an address
+such as `cdda:///49HHV7Eb8UKF3aQiNmu1GR8vKTY-`, and its tracks are parts of that. That's how gaps, converting, ReplayGain and
+AccurateRip work without anything of their own for CDs.
+
+There was no drive to try it with. Everything was tested with images of CDs, which libcdio reads as if they were in one, and the
+logic was compared with the C++ version's. To use an image, start the player with `FOOYIN_CD=/path/to/image.cue`. What only a
+real drive can show is how it does with scratches, how fast it is, and whether it can tell where gaps are.
+
+What's said about corrections while a damaged CD is read doesn't come through, and a CD isn't compared with AccurateRip while
+it's copied, but before or after.
+
 ## projectM
 
 Its scenes are one of the visuals, also in layouts. `fooyin-projectm` draws them and has to be next to the player, which works
@@ -80,7 +94,7 @@ choose from aren't there, and it draws 30 pictures a second, where the C++ versi
 
 ## Building the player
 
-Needs the FFmpeg (with `libswscale` and `libavfilter`), SoXR, PulseAudio, TagLib, libebur128, libarchive, libopenmpt, libgme and D-Bus development packages, and what Blood's `ui` package needs on Linux.
+Needs the FFmpeg (with `libswscale` and `libavfilter`), SoXR, PulseAudio, TagLib, libebur128, libarchive, libopenmpt, libgme, libcdio, libcdio-paranoia and D-Bus development packages, and what Blood's `ui` package needs on Linux.
 
 ```sh
 sh tools/fetch-wgpu.sh                      # once

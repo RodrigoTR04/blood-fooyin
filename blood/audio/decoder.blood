@@ -33,6 +33,8 @@ pub struct Decoder {
     priv wrong: u64 = 0
     /// What plays it, for a file with songs, and room for what comes out of that.
     priv song: Option<SongPlayer> = .None
+    /// The same for a CD.
+    disc: Option<DiscPlayer> = .None
     pub rate: u64 = 0
     pub channels: u64 = 0
     /// Which speakers those are for, as FFmpeg's bits, or 0 if that isn't known.
@@ -98,6 +100,7 @@ priv fn open_as(path: str, part: Part, flag: u64, move how: Decoder) -> Option<D
         return move d
     }
     if fycore.songs.is_song_file(path) { return open_song_file(path, path, part, move how) }
+    if fycore.disc.is_disc(path) { return open_whole_disc(path, part, move how) }
     Ffmpeg.set_log_level(LOG_FATAL)
     let d = move how
     if d.strict { d.wrong = Ffmpeg.zeroed(8) }
@@ -156,6 +159,23 @@ priv fn open_song_file(path: str, name: str, part: Part, move how: Decoder) -> O
     d.duration_ms = s.length_ms * (s.again + 1)
     d.song = .Some(s)
     .Some(d)
+}
+
+/// Opens a CD. As with songs, what isn't only played comes out as it is on there.
+priv fn open_whole_disc(path: str, part: Part, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let d = move how
+    let s = open_disc(path, d.exact || d.kind_out != SAMPLE_FLOAT, part.drive)?
+    if d.exact { d.kind_out = S_16 }
+    if d.strict { d.wrong = Ffmpeg.zeroed(8) }
+    d.rate = 44100
+    d.channels = 2
+    d.bits = 16
+    d.duration_ms = s.contents.leadout.to_u64() * 1000 / fycore.disc.SECTORS_IN_SECOND
+    let ready = s.prepare()
+    d.disc = .Some(s)
+    if ready { return .Some(d) }
+    d.close()
+    .None
 }
 
 priv fn open_stream(mut d: Decoder, path: str) -> bool needs { Ffmpeg, std.Unsafe } {
@@ -312,15 +332,26 @@ pub fn Decoder.read(d: Decoder, mut out: [f32]) -> u64 needs { Ffmpeg, Songs, st
     let frames = (out.len() / d.channels).to_i32()
     if frames == 0 { return 0 }
     if d.song is .Some(s) { return s.read(mut out) }
+    if d.disc is .Some(s) { return read_floats(s, mut out) }
     let plane: u64 = 0
     let line_size: i32 = 0
     if Ffmpeg.plane_of(mut plane, mut line_size, mut out, d.channels.to_i32(), frames, SAMPLE_FLOAT, 1) < 0 { return 0 }
     d.read_plane(plane, frames.to_u64())
 }
 
+/// The next of a CD, as they're played.
+priv fn read_floats(s: DiscPlayer, mut out: [f32]) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
+    let plane: u64 = 0
+    let line: i32 = 0
+    let frames = out.len() / 2
+    if Ffmpeg.plane_of(mut plane, mut line, mut out, 2, frames.to_i32(), SAMPLE_FLOAT, 1) < 0 { return 0 }
+    s.read(plane, frames, SAMPLE_FLOAT)
+}
+
 /// Fills the memory at `plane` with up to `frames`, of the kind that comes out.
 fn Decoder.read_plane(d: Decoder, plane: u64, frames: u64) -> u64 needs { Ffmpeg, Songs, std.Unsafe } {
     if d.song is .Some(s) { return read_song(d, s, plane, frames) }
+    if d.disc is .Some(s) { return s.read(plane, frames, d.kind_out) }
     while true {
         let to = plane
         let taken = Ffmpeg.take(d.converter, mut to, frames.to_i32(), 0, 0)
@@ -388,6 +419,10 @@ pub fn Decoder.seek(mut d: Decoder, frame: u64) -> u64 needs { Ffmpeg, Songs, st
         s.seek(frame)
         return frame
     }
+    if d.disc is .Some(s) {
+        s.seek(frame)
+        return frame
+    }
     let rate = d.rate.to_i64()
     let target = frame.to_i64()
     // Lossy decoders need to hear a little of what comes before to get the target right.
@@ -424,6 +459,7 @@ pub fn Decoder.close(move d: Decoder) needs { Ffmpeg, Songs } {
     // Each of these does nothing when it's given 0.
     let h = move d
     if h.song is .Some(s) { s.close() }
+    if h.disc is .Some(s) { s.close() }
     Ffmpeg.free_block(h.wrong)
     Ffmpeg.free_converter(mut h.converter)
     Ffmpeg.free_codec(mut h.codec)

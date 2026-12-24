@@ -35,7 +35,7 @@ int main(int, char** argv)
             if(kind == 'W') {
                 const auto parts = QString::fromUtf8(text).split(QChar{0x1f});
                 TrackList tracks;
-                std::vector<uint64_t> starts;
+                std::vector<uint64_t> starts; std::vector<std::optional<uint64_t>> gaps;
                 const auto list = [](const QString& s) { return s.isEmpty() ? QStringList{} : s.split(QChar{0x1d}); };
                 for(qsizetype i{3}; i < parts.size(); ++i) {
                     const auto a = parts[i].split(QChar{0x1c});
@@ -43,9 +43,9 @@ int main(int, char** argv)
                     starts.push_back(a[0].toULongLong());
                     t.setTitle(a[1]); t.setArtists(list(a[2])); t.setAlbum(a[3]); t.setAlbumArtists(list(a[4])); t.setGenres(list(a[5]));
                     t.setDate(a[6]); t.setDiscNumber(a[7]); t.setComposers(list(a[8]));
-                    tracks.push_back(t);
+                    tracks.push_back(t); gaps.push_back(a.size() > 9 && !a[9].isEmpty() ? std::optional<uint64_t>{a[9].toULongLong()} : std::nullopt);
                 }
-                const auto made = CueWriter::generate(parts[0], tracks, starts, parts[1].toInt(), parts[2] == u"1");
+                const auto made = CueWriter::generate(parts[0], tracks, starts, parts[1].toInt(), parts[2] == u"1", gaps);
                 out += made ? *made : QByteArray{"refused"};
             }
             else if(kind == 'E') {

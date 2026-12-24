@@ -22,7 +22,7 @@ priv fn check_some(tracks: Vec<fycore.Track>, next: Atomic<u64>, heard: Atomic<u
         let at = next.fetch_add(1, .Relaxed)
         if at >= tracks.len() || stop.load(.Relaxed) { return }
         let t = tracks[at].clone()
-        let check = if fycore.playlist.is_remote(t.path) { fyaudio.FileCheck { problem: "it's on the internet" } } else { fyaudio.check_file(t.path, fyaudio.part_of(t), heard, stop) }
+        let check = if fycore.disc.is_disc(t.path) { fyaudio.FileCheck { problem: "it's on a CD" } } else if fycore.playlist.is_remote(t.path) { fyaudio.FileCheck { problem: "it's on the internet" } } else { fyaudio.check_file(t.path, fyaudio.part_of(t), heard, stop) }
         let _ = out.send(Checked { at, check })
     }
 }

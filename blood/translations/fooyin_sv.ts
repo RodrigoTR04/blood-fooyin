@@ -105,6 +105,21 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Audio CD</source>
+        <translation>Ljud-CD</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Spela</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alla</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -386,10 +401,6 @@
     <message>
         <source>Position</source>
         <translation>Position</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Spela</translation>
     </message>
     <message>
         <source>Queue</source>

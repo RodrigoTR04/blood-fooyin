@@ -36,6 +36,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation>Putar</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Album artist</source>
@@ -91,10 +98,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Play</source>
-        <translation>Putar</translation>
-    </message>
     <message>
         <source>Queue</source>
         <translation>Antrian</translation>

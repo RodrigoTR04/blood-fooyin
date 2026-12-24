@@ -9,9 +9,10 @@ priv fn sector_text(sector: u64) -> str {
 }
 
 /// The sheet for a file called `name`, in which `tracks` start at the frames in `starts`. Without `fields` it only says
-/// that. Gives the sheet, or nothing and why there can't be one.
-pub fn sheet_for(name: str, tracks: Vec<fycore.Track>, starts: Vec<u64>, rate: u64, fields: bool) -> (str, str) {
-    if tracks.is_empty() || tracks.len() != starts.len() || rate == 0 || starts[0] != 0 { return ("", "the tracks can't be told apart") }
+/// that. `gaps` has where the gap before each track starts, if there's one, or is empty. Gives the sheet, or nothing and why
+/// there can't be one.
+pub fn sheet_for(name: str, tracks: Vec<fycore.Track>, starts: Vec<u64>, rate: u64, fields: bool, gaps: Vec<Option<u64>>) -> (str, str) {
+    if tracks.is_empty() || tracks.len() != starts.len() || rate == 0 || starts[0] != 0 || (!gaps.is_empty() && gaps.len() != tracks.len()) { return ("", "the tracks can't be told apart") }
     if tracks.len() > 99 { return ("", "a sheet can't have more than 99 tracks") }
     if name.contains("\"") || name.contains("\r") || name.contains("\n") || name.contains("\u{0}") { return ("", "a sheet can't have the name of this file") }
     let lower = fycore.text.lower(name)
@@ -32,7 +33,6 @@ pub fn sheet_for(name: str, tracks: Vec<fycore.Track>, starts: Vec<u64>, rate: u
         let sector = sector_of(starts[i], rate)
         if sector >= 4_500_000 { return ("", "a sheet can't have tracks that start this late") }
         if i > 0 && sector <= before { return ("", "a sheet can't have tracks this short") }
-        before = sector
         out.push("  TRACK ${two_digits(i + 1)} AUDIO\r\n")
         if fields {
             let t = tracks[i].clone()
@@ -41,6 +41,13 @@ pub fn sheet_for(name: str, tracks: Vec<fycore.Track>, starts: Vec<u64>, rate: u
             if artist != album_artist { add_line(mut out, "    PERFORMER", artist) }
             add_line(mut out, "    SONGWRITER", std.text.join(t.composers, "; "))
         }
+        if !gaps.is_empty() { if gaps[i] is .Some(gap) {
+            if i == 0 || gap < starts[i - 1] || gap >= starts[i] { return ("", "a gap isn't between two tracks") }
+            let from = sector_of(gap, rate)
+            if from < before || from >= sector { return ("", "a sheet can't have gaps this short") }
+            out.push("    INDEX 00 ${sector_text(from)}\r\n")
+        } }
+        before = sector
         out.push("    INDEX 01 ${sector_text(sector)}\r\n")
     }
     (out, "")

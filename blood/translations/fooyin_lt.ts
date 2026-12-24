@@ -43,6 +43,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation>Paleisti</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -156,10 +163,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Play</source>
-        <translation>Paleisti</translation>
-    </message>
     <message>
         <source>New playlist</source>
         <translation>Naujas grojaraštis</translation>

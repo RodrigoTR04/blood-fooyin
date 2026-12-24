@@ -89,6 +89,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation>Odtwarzaj</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -354,10 +361,6 @@
     <message>
         <source>Position</source>
         <translation>Pozycja</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Odtwarzaj</translation>
     </message>
     <message>
         <source>Queue</source>

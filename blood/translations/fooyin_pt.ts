@@ -77,6 +77,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation>Reproduzir</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -282,10 +289,6 @@
     <message>
         <source>Position</source>
         <translation>Posição</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Reproduzir</translation>
     </message>
     <message>
         <source>New playlist</source>

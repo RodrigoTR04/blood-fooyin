@@ -1,0 +1,12 @@
+namespace fycore.disc
+
+test "CDs are told apart by where their tracks are" {
+    // The example that MusicBrainz explains its numbers with.
+    let starts: Vec<i64> = [0, 15213, 32164, 46442, 63264, 80339]
+    let c = Contents { first: 1, last: 6, leadout: 95312, tracks: [Span { number: i + 1, start: starts[i], end: if i < 5 { starts[i + 1] } else { 95312 } } for i in 0..6] }
+    assert c.id() == "49HHV7Eb8UKF3aQiNmu1GR8vKTY-" && c.places() == "1+6+95462+150+15363+32314+46592+63414+80489"
+    assert id_in(address(c.id())) == .Some(c.id()) && id_in("cdda:///x") is .None && address("no").is_empty() && !is_disc("/cdda:///")
+    assert Contents {}.id().is_empty() && !Contents { leadout: 1, ..c.clone() }.is_valid()
+    for s in [DriveStyle {}, DriveStyle { offset: -667, care: .Usual, speed: 8 }, DriveStyle { offset: 6, care: .Most }] { assert read_drive_style(s.text()) == s }
+    assert read_drive_style("99999999 most 999") == DriveStyle { offset: MOST_OFFSET, care: .Most, speed: MOST_SPEED }
+}

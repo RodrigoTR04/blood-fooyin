@@ -65,6 +65,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Afspelen</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -192,10 +199,6 @@
     <message>
         <source>Position</source>
         <translation>Locatie</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Afspelen</translation>
     </message>
     <message>
         <source>Playlists</source>

@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation>Αναπαραγωγή</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Album artist</source>
@@ -35,13 +42,6 @@
     <message>
         <source>Album Artist</source>
         <translation>Καλλιτέχνης άλμπουμ</translation>
-    </message>
-</context>
-<context>
-    <name>free_draw</name>
-    <message>
-        <source>Play</source>
-        <translation>Αναπαραγωγή</translation>
     </message>
 </context>
 <context>

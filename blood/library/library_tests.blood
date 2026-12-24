@@ -162,3 +162,35 @@ test "stations and addresses in playlists come back" {
         }
     }
 }
+
+test "tracks of a CD in playlists come back with what they were called" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let c = fycore.disc.Contents { first: 1, last: 2, leadout: 30_000, tracks: [fycore.disc.Span { number: 1, start: 0, end: 10_000 }, fycore.disc.Span { number: 2, start: 10_000, end: 30_000 }] }
+        let tracks = c.track_list(fycore.disc.Text { whole: fycore.disc.Words { title: "Album", performer: "Them" } })
+        tracks[1].title = "Old"
+        let _ = events(db, [.SavePlaylists { playlists: [StoredPlaylist { name: "CD", paths: [t.key() for t in tracks] }], queue: [], remote: tracks.clone() }])
+        // Another name takes the old one's place.
+        tracks[1].title = "New"
+        tracks[1].genres = ["Rock", "Pop"]
+        tracks[1].date = "1999"
+        tracks[1].extra.push(fycore.Tag { name: "MOOD", values: ["Calm"] })
+        let _ = events(db, [.SavePlaylists { playlists: [StoredPlaylist { name: "CD", paths: [t.key() for t in tracks] }], queue: [], remote: tracks.clone() }])
+        let seen = false
+        for e in events(db, []) {
+            if e is .Playlists { playlists, .. } {
+                seen = true
+                assert playlists[0].tracks.len() == 2
+                for i in 0..2 {
+                    let a = playlists[0].tracks[i]
+                    let b = tracks[i]
+                    assert a.key() == b.key() && a.title == b.title && a.artists == b.artists && a.album == b.album && a.album_artists == b.album_artists && a.genres == b.genres && a.date == b.date
+                    assert a.cue_end == b.cue_end && a.cue_number == b.cue_number && a.duration_ms == b.duration_ms && a.track_number == b.track_number && a.codec == "CDDA" && a.tag("MOOD") == b.tag("MOOD")
+                }
+            }
+        }
+        assert seen
+    }
+}

@@ -70,6 +70,17 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Audio CD</source>
+        <translation>Audio CD</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Riproduci</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Track</source>
@@ -265,10 +276,6 @@
     <message>
         <source>Position</source>
         <translation>Posizione</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Riproduci</translation>
     </message>
     <message>
         <source>Queue</source>

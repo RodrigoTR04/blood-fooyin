@@ -1,0 +1,106 @@
+/// The logic for audio CDs, on the lines that `cpp/cd.cpp` reads.
+namespace parity
+
+priv fn signed(s: str) -> i64 { fycore.number.to_long(s) ?? 0 }
+
+priv fn contents(s: str) -> fycore.disc.Contents {
+    let p = s.split(" ")
+    let c = fycore.disc.Contents { first: std.num.max(signed(p[0]), 0).to_u64(), last: std.num.max(signed(p[1]), 0).to_u64(), leadout: signed(p[2]) }
+    for x in p[3].split(",") {
+        if x.is_empty() { continue }
+        let q = x.split(":")
+        c.tracks.push(fycore.disc.Span { number: fycore.leading_number(q[0]), start: signed(q[1]), end: signed(q[2]), audio: q[3] == "1" })
+    }
+    c
+}
+
+priv fn bcd(n: i64) -> u8 { (n / 10 * 16 + n % 10).to_u8() }
+
+/// What a drive would say about a sector, not always right.
+priv fn block(c: fycore.disc.Contents, gaps: Vec<i64>, sector: i64, attempt: i64, seed: i64) -> Vec<u8> {
+    let h = (sector * 7919 + attempt * 104_729 + seed * 1_299_709) % 101
+    let track: i64 = 0
+    let index: i64 = 1
+    for i in 0..c.tracks.len() { if sector >= c.tracks[i].start - gaps[i] {
+        track = c.tracks[i].number.to_i64()
+        index = if sector < c.tracks[i].start { 0 } else { 1 }
+    } }
+    let at = sector + 150
+    let b: Vec<u8> = [if seed % 3 == 1 && h % 9 == 4 { 2 } else { 1 }, bcd(track), bcd(index), 0, 0, 0, 0, bcd(at / 75 / 60), bcd(at / 75 % 60), bcd(at % 75), 0, 0, 0, 0, 0, 0]
+    let crc: u32 = 0
+    for i in 0..10 {
+        crc = crc ^ b[i].to_u32() << 8
+        for _ in 0..8 { crc = (if crc & 0x8000 != 0 { crc << 1 ^ 0x1021 } else { crc << 1 }) & 0xffff }
+    }
+    crc = crc ^ 0xffff
+    b[10] = (crc >> 8).to_u8()
+    b[11] = (crc & 255).to_u8()
+    if seed % 5 == 2 && h < 12 { b[9] = b[9] ^ 1 }
+    b
+}
+
+priv fn drive_text(d: fycore.disc.KnownDrive) -> str { "${d.name}/${d.offset}/${d.count}/${d.agree}/${if d.gone { "1" } else { "0" }}" }
+
+priv fn disc_words(s: str) -> fycore.disc.Words {
+    let q = s.split("~")
+    fycore.disc.Words { title: q[0].clone(), performer: q[1].clone(), genre: q[2].clone(), composer: q[3].clone(), message: q[4].clone(), isrc: q[5].clone() }
+}
+
+pub fn cd_line(line: str) -> str {
+    let s = line[1..].clone()
+    let p = s.split("|")
+    match line[..1].clone() {
+        "T" => {
+            let c = contents(s)
+            "${c.id()}|${c.places()}|${if c.rip_id() is .Ok(id) { id.address() } else { "" }}"
+        }
+        "Q" => {
+            let hex = "0123456789abcdef"
+            let b: Vec<u8> = []
+            for i in 0..p[0].len() / 2 { b.push(((try hex.find(p[0][i * 2..i * 2 + 1])).ok() ?? 0).to_u8() * 16 + ((try hex.find(p[0][i * 2 + 1..i * 2 + 2])).ok() ?? 0).to_u8()) }
+            match fycore.disc.read_spot(b, signed(p[1])) {
+                .Wrong => "wrong"
+                .Other => "other"
+                .At(x) => "${x.track} ${x.index} ${x.sector}"
+            }
+        }
+        "G" => {
+            let c = contents(p[0])
+            let gaps: Vec<i64> = [signed(x) for x in p[1].split(",")]
+            let seed = signed(p[3])
+            let tries: Map<i64, i64> = Map.new()
+            let reads: u64 = 0
+            let found = c.gap(fycore.leading_number(p[2]), { sector =>
+                let n = (try tries.get(sector)).ok() ?? 0
+                let _ = tries.insert(sector, n + 1)
+                reads += 1
+                block(c, gaps, sector, n, seed)
+            })
+            "${match found { .Unknown => "unknown", .None => "none", .From(x) => "$x" }} $reads"
+        }
+        "W" => {
+            let c = contents(p[0])
+            let number = fycore.leading_number(p[1])
+            let t = c.tracks[number - c.first]
+            let w = c.wanted(number, t.start.to_u64() * 588 + fycore.leading_number(p[2]), fycore.leading_number(p[3]), signed(p[4]))
+            if w.count == 0 { "${fycore.leading_number(p[3])} 0 0 0" } else { "${w.before} ${w.after} ${w.at} ${w.count}" }
+        }
+        "D" => {
+            let all = fycore.disc.read_drives(p[0])
+            "${std.text.join(["${drive_text(d)};" for d in all], "")}${if fycore.disc.find_drive(all, p[1], p[2]) is .Some(d) { drive_text(d) } else { "-" }}"
+        }
+        "L" => {
+            let c = contents(p[0])
+            let text = fycore.disc.Text { whole: disc_words(p[1]) }
+            for i in 2..p.len() { text.tracks.push((i - 1, disc_words(p[i]))) }
+            let out = ""
+            for t in c.track_list(text) {
+                let isrc = std.text.join(t.extra_tag("ISRC"), "/")
+                let all: Vec<str> = [t.path.clone(), t.title.clone(), t.album.clone(), std.text.join(t.artists, "/"), std.text.join(t.album_artists, "/"), std.text.join(t.genres, "/"), std.text.join(t.composers, "/"), t.comment.clone(), t.track_number.clone(), t.track_total.clone(), "${t.duration_ms}", "${t.bitrate}", t.codec.clone(), isrc]
+                out = "$out${std.text.join(all, "\u{1f}")};"
+            }
+            out
+        }
+        _ => ""
+    }
+}

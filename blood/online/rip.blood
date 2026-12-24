@@ -10,6 +10,14 @@ pub enum RipAnswer {
 
 priv const MOST_RIP_BYTES: u64 = 8_000_000
 
+/// The page with how much each kind of drive is off.
+pub fn ask_drive_offsets() -> Option<str> needs { http.Client } {
+    let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 20_000, total_ms: 40_000, idle_ms: 15_000 }
+    let options = http.RequestOptions { headers: [("User-Agent", AGENT)], timeout: .Some(timeout), max_response_bytes: .Some(MOST_RIP_BYTES) }
+    let reply = (try http.Client.get("https://www.accuraterip.com/driveoffsets.htm", options)).ok()?
+    if reply.status == 200 { .Some(std.text.from_utf8_lossy(reply.body.view_of())) } else { .None }
+}
+
 pub fn ask_accuraterip(id: fycore.rip.DiscId) -> RipAnswer needs { http.Client } {
     let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 20_000, total_ms: 40_000, idle_ms: 15_000 }
     let options = http.RequestOptions { headers: [("User-Agent", AGENT)], timeout: .Some(timeout), max_response_bytes: .Some(MOST_RIP_BYTES) }

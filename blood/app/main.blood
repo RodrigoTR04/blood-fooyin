@@ -614,7 +614,7 @@ priv fn show(
     checking: std.sync.Channel<Vec<fycore.Track>>,
     checked: std.sync.Channel<fylibrary.CheckFound>,
     stop_checking: Atomic<bool>,
-    rips: std.sync.Channel<Vec<fycore.Track>>,
+    rips: std.sync.Channel<RipAsk>,
     ripped: std.sync.Channel<RipFound>,
     stop_ripping: Atomic<bool>,
     lookups: std.sync.Channel<fyonline.LookupRequest>,
@@ -635,6 +635,8 @@ priv fn show(
     spectra_turn: Atomic<u64>,
     scene_asks: std.sync.Channel<SceneAsk>,
     scenes_found: std.sync.Channel<SceneFound>,
+    cd_asks: std.sync.Channel<CdAsk>,
+    cds_found: std.sync.Channel<CdFound>,
     scrobbles: std.sync.Channel<fyonline.ScrobbleJob>,
     scrobbler_said: std.sync.Channel<fyonline.ScrobbleFound>,
     launches: std.sync.Channel<str>,
@@ -724,7 +726,7 @@ priv fn show(
             if move std.mem.take(mut p.convert_page.to_convert) is .Some(request) { let _ = converting.send(expand_paths(request, home)) }
             if move std.mem.take(mut p.check_page.to_check) is .Some(tracks) { let _ = checking.send(move tracks) }
             if p.check_page.stopping { stop_checking.store(true, .Relaxed) }
-            if move std.mem.take(mut p.check_page.rip.to_do) is .Some(tracks) { let _ = rips.send(move tracks) } else if p.check_page.stopping { stop_ripping.store(true, .Relaxed) }
+            if move std.mem.take(mut p.check_page.rip.to_do) is .Some(tracks) { let _ = rips.send(RipAsk { drive: p.style_for(tracks), tracks }) } else if p.check_page.stopping { stop_ripping.store(true, .Relaxed) }
             if p.convert_page.stopping { stop_converting.store(true, .Relaxed) }
             for job in move work { let _ = jobs.send(expand_home(move job, home)) }
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
@@ -839,6 +841,12 @@ priv fn show(
         follow_covers(mut r, mut p, cover_asks, cover_answers)
         show_visual(mut r, mut p, heard, st, spectra, spectra_turn, spectra_found)
         show_scenes(mut r, mut p, scene_asks, scenes_found)
+        for ask in move std.mem.take(mut p.cds.to_ask) { let _ = cd_asks.send(move ask) }
+        let discs: Vec<CdFound> = []
+        if cds_found.drain(mut discs) > 0 {
+            p.cd_found(discs)
+            r.invalidate(.Main)
+        }
         show_lyrics_of(mut r, mut p, lyrics, lyrics_found, searches)
         if move std.mem.take(mut p.lyrics.to_save) is .Some(job) { let _ = jobs.send(move job) }
         follow_radio(mut r, mut p, radio, radio_found, news)
@@ -910,12 +918,14 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let spectra_turn = Atomic.new<u64>(0)
         let scene_asks = std.sync.Channel.new<SceneAsk>(0)
         let scenes_found = std.sync.Channel.new<SceneFound>(0)
+        let cd_asks = std.sync.Channel.new<CdAsk>(0)
+        let cds_found = std.sync.Channel.new<CdFound>(0)
         let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
         let scene_program = std.path.join((try std.path.parent(program)).ok() ?? "", "fooyin-projectm")
         let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
         let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
         let stop_checking = Atomic.new<bool>(false)
-        let rips = std.sync.Channel.new<Vec<fycore.Track>>(0)
+        let rips = std.sync.Channel.new<RipAsk>(0)
         let ripped = std.sync.Channel.new<RipFound>(0)
         let stop_ripping = Atomic.new<bool>(false)
         let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
@@ -958,6 +968,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
             let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
             let scenes = fork { run_scenes(scene_asks, scenes_found, scene_program) }
+            let discs = fork { run_cds(cd_asks, looking, cds_found) }
             let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
             let launcher = fork { run_launches(launches, launch_said, programs) }
             let guide = fork { fylibrary.run_places(wanted_places, places) }
@@ -971,7 +982,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
             let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
             let messenger = fork { pass_on(asks, orders, window) }
-            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
+            show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
             wanted_places.close()
             launches.close()
             curious.close()
@@ -996,6 +1007,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             waves.close()
             spectra.close()
             scene_asks.close()
+            cd_asks.close()
             scrobbles.close()
             let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
             let _ = spectra_turn.fetch_add(1_000_000, .Relaxed)
@@ -1014,6 +1026,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             shapes.join_ok()
             spectrograms.join_ok()
             scenes.join_ok()
+            discs.join_ok()
             launcher.join_ok()
             looker.join_ok()
             guide.join_ok()
@@ -1059,6 +1072,8 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         std.sync.Channel.release(move waves)
         std.sync.Channel.release(move spectra)
         std.sync.Channel.release(move scene_asks)
+        std.sync.Channel.release(move cd_asks)
+        std.sync.Channel.release(move cds_found)
         std.sync.Channel.release(move scenes_found)
         std.sync.Channel.release(move spectra_found)
         std.sync.Channel.release(move scrobbles)

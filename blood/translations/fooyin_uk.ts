@@ -73,6 +73,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Відтворити</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -258,10 +265,6 @@
     <message>
         <source>Position</source>
         <translation>Позиція</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">Відтворити</translation>
     </message>
     <message>
         <source>New playlist</source>

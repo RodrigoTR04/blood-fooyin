@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">เล่น</translation>
+    </message>
+</context>
+<context>
     <name>columns</name>
     <message>
         <source>Back cover</source>
@@ -17,10 +24,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Play</source>
-        <translation type="unfinished">เล่น</translation>
-    </message>
     <message>
         <source>Library</source>
         <translation>ไลบรารี</translation>

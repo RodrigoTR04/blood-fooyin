@@ -93,6 +93,21 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Audio CD</source>
+        <translation>Audio-CD</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Abspielen</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -358,10 +373,6 @@
     <message>
         <source>Position</source>
         <translation type="unfinished">Position</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Abspielen</translation>
     </message>
     <message>
         <source>Queue</source>

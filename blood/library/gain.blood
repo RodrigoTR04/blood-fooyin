@@ -31,7 +31,8 @@ priv struct Measured {
 }
 
 /// Measures the tracks that `next` counts off, until there are no more.
-priv fn measure_some(tracks: Vec<fycore.Track>, r: GainRequest, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn measure_some(tracks: Vec<fycore.Track>, r: GainRequest, next: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Measured>, helps: bool) needs { fyaudio.Ebur, fyaudio.Ffmpeg, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    if helps { for t in tracks { if fycore.disc.is_disc(t.path) { return } } }
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= tracks.len() || stop.load(.Relaxed) { return }
@@ -47,10 +48,10 @@ priv fn measure_group(tracks: Vec<fycore.Track>, r: GainRequest, stop: Atomic<bo
     let measured = std.sync.Channel.new<Measured>(0)
     let all: Vec<Option<fyaudio.Loudness>> = [.None for _ in 0..tracks.len()]
     scope {
-        let one = fork { measure_some(tracks, r, next, stop, measured) }
-        let two = fork { measure_some(tracks, r, next, stop, measured) }
-        let three = fork { measure_some(tracks, r, next, stop, measured) }
-        let four = fork { measure_some(tracks, r, next, stop, measured) }
+        let one = fork { measure_some(tracks, r, next, stop, measured, false) }
+        let two = fork { measure_some(tracks, r, next, stop, measured, true) }
+        let three = fork { measure_some(tracks, r, next, stop, measured, true) }
+        let four = fork { measure_some(tracks, r, next, stop, measured, true) }
         let done: u64 = 0
         while done < tracks.len() && !stop.load(.Relaxed) {
             match move measured.recv_timeout(100_000_000) {

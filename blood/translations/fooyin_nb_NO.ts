@@ -43,6 +43,13 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Play</source>
+        <translation>Spill av</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -114,10 +121,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Play</source>
-        <translation>Spill av</translation>
-    </message>
     <message>
         <source>ReplayGain</source>
         <translation type="unfinished">ReplayGain</translation>

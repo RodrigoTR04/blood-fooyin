@@ -105,6 +105,21 @@
     </message>
 </context>
 <context>
+    <name>cds</name>
+    <message>
+        <source>Audio CD</source>
+        <translation>Аудио-CD</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Играть</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+</context>
+<context>
     <name>check</name>
     <message>
         <source>Stop</source>
@@ -390,10 +405,6 @@
     <message>
         <source>Position</source>
         <translation>Позиция</translation>
-    </message>
-    <message>
-        <source>Play</source>
-        <translation>Играть</translation>
     </message>
     <message>
         <source>Queue</source>

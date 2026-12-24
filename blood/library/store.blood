@@ -218,7 +218,57 @@ pub fn Store.queue(mut s: Store) -> Vec<str> needs { std.sys.Fs } fails { bsqlit
     [text_at(rows, i, 0) for i in 0..rows.len()]
 }
 
-priv fn save_address(mut s: Store, t: fycore.Track, station: u64, listed: bool) needs { std.sys.Fs } fails { bsqlite.Error } {
+/// The tags that keep what an address has no place for, for tracks on CDs.
+priv const MORE: [str; 9] = ["_ALBUM_ARTISTS", "_GENRES", "_COMPOSERS", "_DATE", "_NUMBER", "_TOTAL", "_DISC", "_DISCS", "_PLACE"]
+
+/// A track on a CD as an address with everything in its tags, and back.
+priv fn packed_track(t: fycore.Track) -> fycore.Track {
+    let out = fycore.Track { path: t.key(), title: t.title.clone(), artists: t.artists.clone(), album: t.album.clone(), comment: t.comment.clone(), bitrate: t.bitrate, extra: [x.clone() for x in t.extra] }
+    let values: Vec<Vec<str>> = [t.album_artists.clone(), t.genres.clone(), t.composers.clone(), [t.date.clone()], [t.track_number.clone()], [t.track_total.clone()], [t.disc_number.clone()], [t.disc_total.clone()], [t.cue_number.clone(), "${t.cue_end}"]]
+    for i in 0..MORE.len() { out.extra.push(fycore.Tag { name: MORE[i].clone(), values: values[i].clone() }) }
+    out
+}
+
+priv fn unpacked_track(t: fycore.Track) -> fycore.Track {
+    if !fycore.disc.is_disc(t.path) { return t.clone() }
+    let from = t.path.split(SEPARATOR)
+    let out = t.clone()
+    out.path = from[0].clone()
+    out.cue = fycore.cue.EMBEDDED
+    out.cue_start = if from.len() == 3 { fycore.leading_number(from[2]) } else { 0 }
+    out.extra = []
+    for x in t.extra {
+        let one = if x.values.is_empty() { "" } else { x.values[0].clone() }
+        match x.name.clone() {
+            "_ALBUM_ARTISTS" => { out.album_artists = [v.clone() for v in x.values if !v.is_empty()] }
+            "_GENRES" => { out.genres = [v.clone() for v in x.values if !v.is_empty()] }
+            "_COMPOSERS" => { out.composers = [v.clone() for v in x.values if !v.is_empty()] }
+            "_DATE" => { out.date = one }
+            "_NUMBER" => { out.track_number = one }
+            "_TOTAL" => { out.track_total = one }
+            "_DISC" => { out.disc_number = one }
+            "_DISCS" => { out.disc_total = one }
+            "_PLACE" => {
+                out.cue_number = one
+                out.cue_end = if x.values.len() > 1 { fycore.leading_number(x.values[1]) } else { 0 }
+            }
+            _ => out.extra.push(x.clone())
+        }
+    }
+    out.duration_ms = (out.cue_end - std.num.min(out.cue_start, out.cue_end)) * 1000 / fycore.disc.SECTORS_IN_SECOND
+    out.sample_rate = 44100
+    out.channels = 2
+    out.bit_depth = 16
+    out.codec = "CDDA"
+    out.encoding = "Lossless"
+    out
+}
+
+priv fn save_address(mut s: Store, track: fycore.Track, station: u64, listed: bool) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let on_cd = fycore.disc.is_disc(track.path)
+    let t = if on_cd { packed_track(track) } else { track.clone() }
+    // What a CD's tracks are called can be changed.
+    if on_cd { let _ = s.db.exec_params("DELETE FROM Addresses WHERE Url = ?", [bsqlite.OwnedVal.text(t.path)])? }
     let values: Vec<bsqlite.OwnedVal> = [
         bsqlite.OwnedVal.text(t.path), bsqlite.OwnedVal.text(t.title), bsqlite.OwnedVal.text(std.text.join(t.artists, SEPARATOR)), bsqlite.OwnedVal.text(t.album)
         bsqlite.OwnedVal.text(t.comment), bsqlite.OwnedVal.Int(t.bitrate.to_i64()), bsqlite.OwnedVal.text(tags_text(t.extra)), bsqlite.OwnedVal.Int(station.to_i64())
@@ -232,10 +282,10 @@ priv fn save_address(mut s: Store, t: fycore.Track, station: u64, listed: bool) 
 /// What's known about addresses, only those of saved stations if `saved` is set. Those are in their order.
 pub fn Store.addresses(mut s: Store, saved: bool) -> Vec<fycore.Track> needs { std.sys.Fs } fails { bsqlite.Error } {
     let rows = s.db.query("SELECT Url, Title, Artists, Album, Comment, BitRate, ExtraTags FROM Addresses ${if saved { "WHERE Station > 0" } else { "" }} ORDER BY Station")?
-    [fycore.Track {
+    [unpacked_track(fycore.Track {
         path: text_at(rows, i, 0), title: text_at(rows, i, 1), artists: split_values(text_at(rows, i, 2)), album: text_at(rows, i, 3), comment: text_at(rows, i, 4)
         bitrate: int_at(rows, i, 5).to_u64(), extra: read_tags_text(text_at(rows, i, 6))
-    } for i in 0..rows.len()]
+    }) for i in 0..rows.len()]
 }
 
 /// Replaces the saved stations.

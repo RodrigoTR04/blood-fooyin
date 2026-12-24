@@ -46,8 +46,9 @@ recs=[k+rnd.choice('00012')+s for s in sheets for k in 'PF']+['\x1f'.join(['E%d'
 def joined():
     several=lambda: '\x1d'.join(rnd.choice(plain) or 'x' for _ in range(rnd.choice([0,1,1,2])))
     same=several(); at=0; out=[]; rate=rnd.choice([44100,48000,96000,37000,8000])
+    gaps=rnd.random()<.3
     for _ in range(rnd.choice([1,2,3,5,12,99,100]) if rnd.random()<.2 else rnd.randint(1,4)):
-        out.append('\x1c'.join([str(at),rnd.choice(plain),rnd.choice([same,several()]),rnd.choice(plain),several(),several(),rnd.choice(['','2001','1999-02-03']),rnd.choice(['','1','02']),several()]))
+        out.append('\x1c'.join([str(at),rnd.choice(plain),rnd.choice([same,several()]),rnd.choice(plain),several(),several(),rnd.choice(['','2001','1999-02-03']),rnd.choice(['','1','02']),several()]+([str(max(at-rnd.choice([1,588,88200,rnd.randint(0,10**6),-5]),0))] if gaps and out else [])))
         at+=rnd.choice([rnd.randint(1,2000),rnd.randint(1,10**7),rnd.randint(1,10**7),rnd.randint(1,10**7),rnd.randint(1,10**7),rate*59999 if rnd.random()<.1 else 12345])
     return '\x1f'.join([rnd.choice(['a.flac','a.MP3','b.aiff','c.d.aif','x','q\"x.flac','é.opus']),str(rate),rnd.choice('01')]+out)
 recs+=['W'+joined() for _ in range(6000)]

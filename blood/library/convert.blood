@@ -24,6 +24,8 @@ pub struct ConvertRequest {
     pub sound: Option<fyaudio.Sound> = .None
     /// How songs of modules and games are played.
     pub songs: fycore.songs.SongStyle = fycore.songs.SongStyle {}
+    /// How the drive is read if they're on a CD.
+    pub drive: fycore.disc.DriveStyle = fycore.disc.DriveStyle {}
     /// How much of each track to take, in hundredths, for trying the settings out.
     pub part: u64 = 100
     /// Whether files that are there already are replaced instead of left alone.
@@ -111,12 +113,31 @@ priv fn add_note(mut notes: str, note: str) {
 /// How much `part` hundredths of a track are, in milliseconds.
 pub fn preview_length(ms: u64, part: u64) -> u64 { std.num.max(ms / 100 * part + ms % 100 * part / 100, 1) }
 
+/// Where the gaps on a CD are between tracks that follow each other in one file, or nothing for others.
+priv fn gaps_between(tracks: Vec<fycore.Track>, starts: Vec<u64>) -> Vec<Option<u64>> needs { fyaudio.Ffmpeg, fyaudio.Songs, fyaudio.Libarchive, std.Unsafe } {
+    let path = tracks[0].path.clone()
+    if !fycore.disc.is_disc(path) || starts.len() != tracks.len() { return [] }
+    let out: Vec<Option<u64>> = [.None for _ in tracks]
+    let all = fyaudio.gaps_of(path)
+    for i in 1..tracks.len() {
+        let t = tracks[i]
+        let last = tracks[i - 1]
+        if t.path != path || last.path != path || last.cue_end != t.cue_start { continue }
+        for g in all { if g.0 == fycore.leading_number(t.cue_number) { if g.1 is .From(at) {
+            let from = at.to_u64()
+            let back = (t.cue_start - std.num.min(from, t.cue_start)) * fycore.disc.SECTOR_FRAMES
+            if from >= last.cue_start && from < t.cue_start && back <= starts[i] { out[i] = .Some(starts[i] - back) }
+        } } }
+    }
+    out
+}
+
 priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic<bool>) -> Outcome needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     let t = r.files[at].track.clone()
     let f = r.files[at].clone()
     let path = f.path.clone()
     let tracks = f.all()
-    for one in tracks { if fycore.playlist.is_remote(one.path) { return .Failed("it's on the internet") } }
+    for one in tracks { if fycore.playlist.is_remote(one.path) && !fycore.disc.is_disc(one.path) { return .Failed("it's on the internet") } }
     if (try std.sys.Fs.exists(path)).ok() ?? false {
         if !r.replace { return .Skipped }
         for one in tracks { if is_same_place(fycore.archive.on_disk(one.path), path) { return .Failed("it would replace the file it's made from") } }
@@ -128,7 +149,7 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     }
     if (try std.sys.Fs.make_dir_all(folder_of(path))).is_err() { return .Failed("the folder can't be made") }
     let hidden = hidden_beside(path, at)
-    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.styled_part(one, r.songs), gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None }, lossy: fycore.history.is_lossy(one), most_ms: if r.part < 100 { .Some(preview_length(one.duration_ms, r.part)) } else { .None } } for one in tracks]
+    let pieces = [fyaudio.Piece { path: one.path.clone(), part: fyaudio.Part { drive: r.drive, ..fyaudio.styled_part(one, r.songs) }, gain: if r.gain is .Some(s) { .Some(s.factor(one.gains(), false)) } else { .None }, lossy: fycore.history.is_lossy(one), most_ms: if r.part < 100 { .Some(preview_length(one.duration_ms, r.part)) } else { .None } } for one in tracks]
     let made = fyaudio.join_files(pieces, hidden, r.choice, r.sound, r.verify, heard, stop)
     let wrong = made.problem.clone()
     let notes = if wrong.is_empty() { carry_over(r, t, hidden) } else { "" }
@@ -136,7 +157,9 @@ priv fn convert_one(r: ConvertRequest, at: u64, heard: Atomic<u64>, stop: Atomic
     // Tracks start somewhere else then.
     if wrong.is_empty() && f.joined && (r.sheet || r.embed) && (r.part < 100 || !(r.sound is .None)) { add_note(mut notes, "without a sheet, since ${if r.part < 100 { "it's only a try" } else { "effects change where tracks start" }}") }
     if wrong.is_empty() && f.joined && (r.sheet || r.embed) && r.part == 100 && r.sound is .None {
-        let got = fycore.cue.sheet_for(fycore.archive.last_name(path), tracks, made.starts, made.rate, r.tags)
+        let gaps = gaps_between(tracks, made.starts)
+        let got = fycore.cue.sheet_for(fycore.archive.last_name(path), tracks, made.starts, made.rate, r.tags, gaps)
+        if got.0.is_empty() && !gaps.is_empty() { got = fycore.cue.sheet_for(fycore.archive.last_name(path), tracks, made.starts, made.rate, r.tags, []) }
         sheet = got.0.clone()
         if sheet.is_empty() { add_note(mut notes, "without a sheet, since ${got.1}") }
         if !sheet.is_empty() && r.embed && r.choice.format == "flac" {
@@ -184,7 +207,9 @@ priv fn copy_others(r: ConvertRequest, f: Conversion, mut done: Set<str>) -> Vec
     failed
 }
 
-priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>, helps: bool) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+    // Going back and forth between tracks would only slow a drive down.
+    if helps { for f in r.files { if fycore.disc.is_disc(f.track.path) { return } } }
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= r.files.len() || stop.load(.Relaxed) { return }
@@ -209,10 +234,10 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
         let failed: Vec<(str, str)> = []
         let name = ""
         scope {
-            let one = fork { convert_some(r, next, heard, stop, results) }
-            let two = fork { convert_some(r, next, heard, stop, results) }
-            let three = fork { convert_some(r, next, heard, stop, results) }
-            let four = fork { convert_some(r, next, heard, stop, results) }
+            let one = fork { convert_some(r, next, heard, stop, results, false) }
+            let two = fork { convert_some(r, next, heard, stop, results, true) }
+            let three = fork { convert_some(r, next, heard, stop, results, true) }
+            let four = fork { convert_some(r, next, heard, stop, results, true) }
             let done: u64 = 0
             while done < r.files.len() {
                 if move results.recv_timeout(200_000_000) is .Ok(c) {

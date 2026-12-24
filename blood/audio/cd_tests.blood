@@ -1,0 +1,54 @@
+namespace fyaudio
+
+/// A CD as an image, with a sheet that says where its three tracks are. Each frame says which one it is.
+priv fn make_cd(dir: str) -> Vec<i64> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let starts: Vec<i64> = [0, 310, 700, 1100]
+    let bytes: Vec<u8> = []
+    for i in 0..(starts[3] * 588).to_u64() { for shift in [0u64, 8, 16, 24] { bytes.push((((i + 1) * 2_654_435 % 4_294_967_296) >> shift & 0xff).to_u8()) } }
+    std.sys.Fs.write("$dir/cd.bin", bytes)?
+    std.sys.Fs.write("$dir/cd.cue", std.bytes.of_str("PERFORMER \"The Band\"\nTITLE \"Made up\"\nFILE \"cd.bin\" BINARY\n  TRACK 01 AUDIO\n    TITLE \"First\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Second\"\n    PERFORMER \"A guest\"\n    INDEX 01 00:04:10\n  TRACK 03 AUDIO\n    INDEX 00 00:09:00\n    INDEX 01 00:09:25\n"))?
+    starts
+}
+
+priv fn sample_of(frame: i64) -> u32 { if frame < 0 || frame >= 1100 * 588 { 0 } else { ((frame.to_u64() + 1) * 2_654_435 % 4_294_967_296).to_u32() } }
+
+test "a CD is one long sound" {
+    provide { Ffmpeg, Libarchive, Songs, std.Unsafe, std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let starts = make_cd(dir.path())?
+        let handle = open_device("${dir.path()}/cd.cue")
+        assert handle != 0
+        let c = contents_in(handle)
+        assert c.is_valid() && c.tracks.len() == 3 && c.leadout == 1100
+        for i in 0..3 { assert c.tracks[i].start == starts[i] && c.tracks[i].audio }
+        let text = Songs.cd_text(handle)
+        assert text != 0 && words_in(text, 0).title == "Made up" && words_in(text, 2).performer == "A guest"
+        // As it's played, and copied by a drive that's off, with more and less care.
+        for style in [fycore.disc.DriveStyle {}, fycore.disc.DriveStyle { offset: 667 }, fycore.disc.DriveStyle { offset: -1164 }, fycore.disc.DriveStyle { offset: 6, care: .Usual }, fycore.disc.DriveStyle { offset: 48, care: .Most }] {
+            for copies in [false, true] {
+                let own = if copies { open_device("${dir.path()}/cd.cue") } else { handle }
+                let s = DiscPlayer { handle: own, contents: c.clone(), room: Ffmpeg.zeroed(ROOM_AT + AT_ONCE * 2352), copies, style }
+                assert s.prepare()
+                let offset = if copies { style.offset } else { 0 }
+                let block = Ffmpeg.zeroed(5000 * 4)
+                for from in [0u64, 1000, 310 * 588 - 7, 1100 * 588 - 4200] {
+                    s.seek(from)
+                    let at = from
+                    for _ in 0..3 {
+                        let n = s.read(block, 5000, S_16)
+                        assert n == std.num.min(5000, 1100 * 588 - at)
+                        for i in 0..n { assert field<u32>(block, i * 4) == sample_of((at + i).to_i64() + offset) }
+                        at += n
+                        if n < 5000 { break }
+                    }
+                }
+                if copies { s.close() } else { Ffmpeg.free_block(s.room) }
+                Ffmpeg.free_block(block)
+            }
+        }
+        Songs.cd_close(handle)
+        // There's no drive with this one.
+        assert Decoder.open(fycore.disc.address(c.id())) is .None
+    }
+}
