@@ -8,12 +8,43 @@ pub struct LyricsLooks {
     /// Whether they follow the music, and whether pressing a line goes there.
     pub follows: bool = true
     pub seeks: bool = true
+    /// How much of the height fades out at each edge, in percent, and whether that's only for lyrics that follow the music.
+    pub fade: u64 = 0
+    pub fades_all: bool = false
+    /// The colours of what's sung now, of lines before and after it, and of a line whose words are sung one by one, or empty for
+    /// the theme's. They're written as `#rrggbb`.
+    pub colours: Vec<str> = ["", "", "", ""]
     /// What's shown for a track without any, as a script. It's the usual words if it's empty.
     pub none: str = ""
 }
 
 /// The settings on one line, and back.
 pub fn LyricsLooks.text(l: LyricsLooks) -> str { "${l.gap} ${l.glide_ms} -${if l.follows { "f" } else { "" }}${if l.seeks { "s" } else { "" }} ${l.none}" }
+
+/// What came later, on a line of its own, and back.
+pub fn LyricsLooks.more(l: LyricsLooks) -> str { "${l.fade} ${if l.fades_all { "1" } else { "0" }} ${std.text.join([if read_colour(c) is .Some(x) { std.text.fmt_hex_u64(x.to_u64(), 6) } else { "-" } for c in l.colours], " ")}" }
+
+pub fn LyricsLooks.read_more(mut l: LyricsLooks, text: str) {
+    let a = text.split(" ")
+    if a.len() != 6 { return }
+    l.fade = std.num.min(fycore.leading_number(a[0]), 50)
+    l.fades_all = a[1] == "1"
+    for i in 0..4 { l.colours[i] = if read_colour(a[i + 2]) is .None { "" } else { "#${a[i + 2]}" } }
+}
+
+priv const LYRICS_COLOURS: [str; 4] = ["Now", "Before", "After", "Its other words"]
+
+/// How much there is to see of a row that starts at `top` and is `height` high, in a view of `room` with `above` and `below`
+/// it that can be scrolled to.
+pub fn edge_part(top: f32, height: f32, room: f32, fade: f32, above: f32, below: f32) -> f32 {
+    let middle = top + height / 2.0
+    let upper = std.num.min(fade, above)
+    let lower = std.num.min(fade, below)
+    let part: f32 = 1.0
+    if upper > 0.0 { part = std.num.min(part, middle / upper) }
+    if lower > 0.0 { part = std.num.min(part, (room - middle) / lower) }
+    std.num.clamp(part, 0.0, 1.0)
+}
 
 pub fn read_lyrics_looks(text: str) -> LyricsLooks {
     let a = text.split(" ")
@@ -49,6 +80,18 @@ priv fn draw_lyrics_looks(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, w
         button(mut v, p.look, "glide-more", "+", small, with_looks(LyricsLooks { glide_ms: next_to(glides, l.glide_ms, true), ..l.clone() }))
         button(mut v, p.look, "follows", p.look.fill("Follow the music: %1", ["${if l.follows { p.look.say("yes") } else { p.look.say("no") }}"]), ui.kit.ButtonStyle { kind: if l.follows { .Primary } else { .Secondary }, size: .Sm }, with_looks(LyricsLooks { follows: !l.follows, ..l.clone() }))
         button(mut v, p.look, "seeks", p.look.fill("Press a line to go there: %1", ["${if l.seeks { p.look.say("yes") } else { p.look.say("no") }}"]), ui.kit.ButtonStyle { kind: if l.seeks { .Primary } else { .Secondary }, size: .Sm }, with_looks(LyricsLooks { seeks: !l.seeks, ..l.clone() }))
+    }
+    v.row("looks-edges", line) { mut v =>
+        v.text("fade-label", p.look.say("Fades at the edges"), muted)
+        let fades: [u64; 6] = [0, 5, 10, 20, 30, 50]
+        button(mut v, p.look, "fade-less", "−", small, with_looks(LyricsLooks { fade: next_to(fades, l.fade, false), ..l.clone() }))
+        v.text("fade", if l.fade == 0 { p.look.say("off") } else { "${l.fade}%" }, muted)
+        button(mut v, p.look, "fade-more", "+", small, with_looks(LyricsLooks { fade: next_to(fades, l.fade, true), ..l.clone() }))
+        if l.fade > 0 { button(mut v, p.look, "fades-all", if l.fades_all { p.look.say("For all lyrics") } else { p.look.say("For timed lyrics") }, small, with_looks(LyricsLooks { fades_all: !l.fades_all, ..l.clone() })) }
+    }
+    v.row("looks-colours", line) { mut v =>
+        v.text("colours-label", p.look.say("Colours"), muted)
+        for i in 0..4 { v.field("colour-$i", p.look.say(LYRICS_COLOURS[i]), l.colours[i], field) { move text => Msg.Lyrics(.Colour { at: i, text }) } }
     }
     v.row("looks-none", line) { mut v =>
         v.text("none-label", p.look.say("For tracks without any"), muted)

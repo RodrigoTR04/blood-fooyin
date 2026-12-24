@@ -25,6 +25,8 @@ pub enum LyricsMsg {
     CycleSaving
     Looks(LyricsLooks)
     NoneText(str)
+    /// One of the colours in `LyricsLooks`.
+    Colour { at: u64, text: str }
     /// Where they are, in files and tags.
     Files(str)
     Tags(str)
@@ -453,6 +455,7 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             // The rows are laid out again.
             p.lyrics.room = 0.0
         }
+        .Colour { at, text } => { if at < 4 { p.lyrics.looks.colours[at] = text.clone() } }
         .NoneText(text) => { p.lyrics.looks.none = text.clone() }
         .Files(text) => {
             p.lyrics.places.files = text.clone()
@@ -683,6 +686,11 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
     let lines = shown.lyrics.lines.clone()
     let synced = shown.lyrics.is_synced()
     let by_word = shown.lyrics.kind == .Words
+    let own: Vec<Option<ui.Color>> = [if read_colour(c) is .Some(x) { .Some(ui.Color.from_rgb(x, 1.0)) } else { .None } for c in l.looks.colours]
+    let fade = if l.looks.fade > 0 && (synced || l.looks.fades_all) { ui.engine.points(l.view.view) * l.looks.fade.to_f32() / 100.0 } else { 0.0 }
+    let room = ui.engine.points(l.view.view)
+    let above = ui.engine.points(l.view.offset())
+    let below = ui.engine.points(l.view.rows.total()) - above - room
     let at = l.view.shown()
     v.list("lyrics", ui.Box { w: .Fixed { pt: width }, h: .Fill }, at) { mut v =>
         for i in at.first..at.end {
@@ -693,6 +701,14 @@ pub fn draw_lyrics(p: Player, mut v: ui.View<Msg>, width: f32) {
                 let row = l.rows[i].clone()
                 let line = lines[row.line].clone()
                 let current = row.line >= l.now.0 && row.line < l.now.1
+                let there = if fade <= 0.0 { 1.0 } else { edge_part(ui.engine.points(l.view.rows.top(i)) - above, height, room, fade, above, below) }
+                // Only what differs from the theme or fades needs a look of its own.
+                let bright = if own[0] is .None && there >= 1.0 { bright } else { v.style(ui.Style { color: .Some((own[0] ?? theme.text)), font, text_align: .Some(side), opacity: there }) }
+                let kind = if current { 3 } else if row.line < l.now.0 { 1 } else { 2 }
+                let dim = if own[kind] is .None && there >= 1.0 { dim } else {
+                    let colour = own[kind] ?? theme.text.with_alpha(0.5)
+                    v.style(ui.Style { color: .Some(colour), hover_color: .Some(if own[kind] is .None { theme.text.with_alpha(0.8) } else { colour }), font, text_align: .Some(side), opacity: there })
+                }
                 if by_word {
                     for n in 0..row.pieces.len() {
                         let word = line.words[row.pieces[n].word].clone()

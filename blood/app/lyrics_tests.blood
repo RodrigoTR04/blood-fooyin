@@ -268,3 +268,15 @@ test "how lyrics look and move can be changed" {
     provide { std.sys.Clock.Fixed } { p.lyrics_found(fylibrary.LyricsFound { key: r.key.clone() }) }
     assert no_lyrics_text(p) == "No words: One"
 }
+
+test "lyrics can fade at the edges and have colours of their own" {
+    let l = LyricsLooks { fade: 20, fades_all: true, colours: ["#ff0000", "", "#00ff10", ""] }
+    let back = LyricsLooks {}
+    back.read_more(l.more())
+    assert back.fade == 20 && back.fades_all && back.colours == l.colours
+    back.read_more("nothing")
+    assert back.fade == 20
+    // In the middle everything's there, and less towards an edge that there's more behind.
+    assert edge_part(100.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 1.0 && edge_part(20.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 0.5
+    assert edge_part(0.0, 20.0, 300.0, 60.0, 0.0, 500.0) == 1.0 && edge_part(290.0, 20.0, 300.0, 60.0, 500.0, 500.0) == 0.0
+}
