@@ -29,6 +29,8 @@ pub enum ChooseFor {
     SaveSettings
     Bands
     SaveBands
+    /// Where to put the picture that's inside a file, and the file of that.
+    Extract
     Messages
     TextFile
 }
@@ -74,6 +76,7 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
         .SaveBands => { c.choice = .Save; c.title = p.look.say("Save the equaliser"); c.name = "preset.feq" }
         .Settings => { c.title = p.look.say("Open settings") }
         .SaveSettings => { c.choice = .Save; c.title = p.look.say("Save the settings"); c.name = "fooyin-settings" }
+        .Extract => { c.choice = .Save; c.title = p.look.say("Choose where to extract this embedded artwork"); c.name = "cover" }
         .Messages => { c.choice = .Save; c.title = p.look.say("Save the messages"); c.name = "fooyin-messages.txt" }
         .TextFile => { c.choice = .Save; c.title = p.look.say("A file for what's playing"); c.name = "playing.txt" }
     }
@@ -155,6 +158,11 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
         .SaveSettings => {
             p.update(.SettingsFile(.Path(path)), mut out, mut jobs)
             .SettingsFile(.Save)
+        }
+        .Extract => {
+            let tracks = p.pictured_tracks()
+            if !tracks.is_empty() { jobs.push(.ExtractTo { path: tracks[0].path.clone(), cover: p.cover, to: path }) }
+            return
         }
         .Messages => .Messages(.Path(path))
         .TextFile => .Texts(.Path(path))

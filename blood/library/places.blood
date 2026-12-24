@@ -5,6 +5,10 @@ pub struct Place {
     pub name: str
     pub is_folder: bool = false
     pub bytes: u64 = 0
+    pub is_link: bool = false
+    /// When it was changed, in milliseconds since the epoch.
+    pub changed: i64 = 0
+    pub date: str = ""
 }
 
 /// Where tracks from outside the library go.
@@ -13,6 +17,8 @@ pub enum Into {
     /// A playlist, by its number in the player.
     List(u64)
     New { name: str, plays: bool }
+    /// One of the things that pressing something can do, by the C++ version's numbers.
+    Does { what: i64, plays: bool, name: str }
 }
 
 pub struct Listing {
@@ -24,7 +30,7 @@ pub struct Listing {
 }
 
 /// What's in a folder. Hidden ones are left out unless they're wanted.
-pub fn look_in(folder: str, hidden: bool) -> Listing needs { std.sys.Fs } {
+pub fn look_in(folder: str, hidden: bool) -> Listing needs { std.sys.Clock, std.sys.Fs } {
     let .Ok(all) = try std.sys.Fs.list(folder) else { return Listing { folder: folder.clone(), problem: "$folder can't be read" } }
     let out: Vec<Place> = []
     for e in all {
@@ -32,7 +38,7 @@ pub fn look_in(folder: str, hidden: bool) -> Listing needs { std.sys.Fs } {
         // Links count as what they lead to.
         let .Some(st) = (try stat_file(std.path.join(folder, e.name))).ok() else { continue }
         let is_folder = st.kind is .Dir
-        if is_folder || is_music(e.name) || is_sheet(e.name) || is_playlist(e.name) || fycore.archive.is_archive(e.name) { out.push(Place { name: e.name.clone(), is_folder, bytes: if is_folder { 0 } else { st.len } }) }
+        if is_folder || is_music(e.name) || is_sheet(e.name) || is_playlist(e.name) || fycore.archive.is_archive(e.name) { out.push(Place { name: e.name.clone(), is_folder, bytes: if is_folder { 0 } else { st.len }, is_link: e.kind is .Symlink, changed: st.modified.ns / 1_000_000, date: moment(st.modified.ns / 1_000_000).text }) }
     }
     let keyed: Vec<(Vec<u8>, Place)> = [(fycore.text.sort_key(p.name), p.clone()) for p in out]
     keyed.sort_by { a, b => if a.1.is_folder != b.1.is_folder { if a.1.is_folder { .Less } else { .Greater } } else { fycore.text.compare_keys(a.0, b.0) } }
@@ -40,7 +46,7 @@ pub fn look_in(folder: str, hidden: bool) -> Listing needs { std.sys.Fs } {
 }
 
 /// Answers each folder with what's in it, until `wanted` closes. The second of the pair is whether hidden ones count.
-pub fn run_places(wanted: std.sync.Channel<(str, bool)>, found: std.sync.Channel<Listing>) needs { std.sys.Fs } {
+pub fn run_places(wanted: std.sync.Channel<(str, bool)>, found: std.sync.Channel<Listing>) needs { std.sys.Clock, std.sys.Fs } {
     while move (try wanted.recv()).ok() is .Some(w) { let _ = found.send(look_in(w.0, w.1)) }
 }
 

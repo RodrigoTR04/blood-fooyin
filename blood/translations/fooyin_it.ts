@@ -9,6 +9,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Caricamento delle immagini…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>Adatta alla finestra</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Dimensioni reali</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Riduci ingrandimento</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Front</source>
@@ -169,6 +192,10 @@
 <context>
     <name>choose</name>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Scegli dove estrarre questo artwork incorporato</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Scegli…</translation>
     </message>
@@ -302,6 +329,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Impostazioni…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Cerca</translation>
     </message>
@@ -398,10 +429,6 @@
         <translation>Testo</translation>
     </message>
     <message>
-        <source>Settings…</source>
-        <translation>Impostazioni…</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Spento</translation>
     </message>
@@ -467,6 +494,10 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>Estrai come…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>Inverti</translation>
     </message>
@@ -499,6 +530,17 @@
     </message>
 </context>
 <context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Copertina Frontale</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Copertina Posteriore</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -514,6 +556,49 @@
     <message>
         <source>Button</source>
         <translation>Pulsante</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Rimpiazza playlist attuale</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Aggiungi alla playlist di coda</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Accoda come prossimo</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Rimpiazza playlist di coda</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Albero</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Vai su</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Torna indietro</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vai avanti</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Imposta come radice</translation>
     </message>
 </context>
 <context>

@@ -279,3 +279,22 @@ pub fn run_thumbs(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let _ = found.send(CoverFound { key: r.key.clone(), image, square })
     }
 }
+
+/// Writes a picture to files with these names, which get the ending it needs. What's there already stays.
+priv fn save_pictures(files: Vec<str>, data: Vec<u8>) -> str needs { std.sys.Fs } {
+    let ending = fyaudio.image_ending(data)
+    if ending.is_empty() { return "That isn't a picture" }
+    let written: u64 = 0
+    let last = ""
+    for f in files {
+        // One that was typed with an ending keeps it.
+        let lower = std.text.lower(f)
+        let whole = if lower.ends_with(ending) || (ending == ".jpg" && lower.ends_with(".jpeg")) { f.clone() } else { "$f$ending" }
+        last = whole.clone()
+        if (try std.sys.Fs.exists(whole)).ok() ?? false { return "$whole is there already" }
+        let _ = (try std.sys.Fs.make_dir_all(folder_of(whole))).is_ok()
+        if (try save_file(whole, data)).is_err() { return "$whole can't be written" }
+        written += 1
+    }
+    if written == 1 { "Saved $last" } else { "Saved $written pictures" }
+}

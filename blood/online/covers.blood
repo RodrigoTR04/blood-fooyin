@@ -144,8 +144,11 @@ priv fn ask_discogs(artist: str, album: str, kind: CoverKind) -> Option<Vec<Cove
 pub fn find_covers(artist: str, album: str, kind: CoverKind, sites: Vec<str>, mut last_ms: i64) -> (Vec<CoverPlace>, Vec<str>) needs { http.Client, std.sys.Clock } {
     let out: Vec<CoverPlace> = []
     let failed: Vec<str> = []
-    for s in COVER_SITES {
-        if !sites.contains(s.0) || !site_has(s.2, kind) { continue }
+    for name in sites {
+        let found: Option<(str, str, str)> = .None
+        for x in COVER_SITES { if x.0 == name { found = .Some(x.clone()) } }
+        let .Some(s) = found else { continue }
+        if !site_has(s.2, kind) { continue }
         match s.0 {
             "archive" => {
                 if release_query(artist, album).is_empty() { continue }

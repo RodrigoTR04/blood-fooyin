@@ -62,6 +62,8 @@ pub enum Msg {
     PressList { id: u64, organiser: bool }
     /// Takes everything out of the playlist that's shown.
     ClearShown
+    /// A playlist's tab was dragged past the one next to it.
+    SlideTab { id: u64, left: bool, from: f32 }
     PlayAt(u64)
     /// A row was pressed twice, or else with the middle button.
     PressRow { at: u64, twice: bool }
@@ -226,6 +228,10 @@ pub enum Msg {
     CoverPath(str)
     /// Shows the artwork in place of the list, or the list again.
     Enlarge
+    /// The picture in a part, or in the player's own panel, was pressed twice or with the middle button.
+    PressArt { at: Option<u64>, twice: bool }
+    /// Shows it as it fits with 0, in its own size with 100, and otherwise larger or smaller.
+    Zoom(i64)
     /// The window's own button for closing it.
     CloseWindow
     /// Escape.
@@ -270,6 +276,7 @@ pub struct Play {
     pub station: str = ""
 }
 
+priv fn no_slide() -> (u64, f32) { (0, 0.0) }
 priv fn no_fonts() -> (str, str) { ("", "") }
 
 pub struct Player {
@@ -463,6 +470,15 @@ pub struct Player {
     pub part_page: PartPage = PartPage {}
     /// The playlist of the user's own that was shown last.
     pub last_own: u64 = LIBRARY
+    /// The tab that was moved last by dragging, and where the pointer was.
+    priv slid: (u64, f32) = no_slide()
+    /// What played last.
+    pub last_track: Option<fycore.Track> = .None
+    /// Which kind of picture parts were changed to, how large the picture is on its own, and how large it is as it fits.
+    pub cover_kinds: Map<str, i64> = Map.new()
+    pub zoom: u64 = 0
+    pub fitted: f32 = 1.0
+    pub art_scale: f32 = 1.0
     pub cell: Option<CellEdit> = .None
     pub focus_cell: bool = false
     /// A file with bands to read, or to write if it's true.
@@ -918,6 +934,7 @@ priv fn begin(mut p: Player, move play: Play) {
         if !id.is_empty() && p.radio.counts { p.radio.to_ask.push(RadioRequest { turn: 0, query: .None, listening: id[0].clone() }) }
     }
     p.tracker = fycore.history.Tracker.start(play.track.duration_ms, p.habits.enough())
+    p.last_track = .Some(play.track.clone())
     p.playing = .Some(move play)
     p.ran_out = false
     p.state = fyaudio.PLAYING
@@ -1842,7 +1859,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Messages(m) => p.update_messages(m)
         .Sharing(m) => p.update_sharing(m, mut jobs)
         .Switcher(m) => if m is .Play(id) { p.play_list(id, mut out) } else { p.update_switcher(m) }
-        .Places(m) => p.update_places(m, mut jobs)
+        .Places(m) => if m is .Press { at, twice } { p.press_place(at, twice, mut out, mut jobs) } else { p.update_places(m, mut jobs) }
         .Option(m) => p.update_options(m)
         .Arrange(m) => p.update_arrange(m, mut out, mut jobs)
         .Records(m) => p.update_records(m, mut jobs)
@@ -1954,7 +1971,12 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let tracks = p.pictured_tracks()
             if !tracks.is_empty() { jobs.push(.ExtractCovers { tracks, cover: p.cover }) }
         }
-        .Enlarge => { p.enlarged = !p.enlarged }
+        .Enlarge => {
+            p.enlarged = !p.enlarged
+            p.zoom = 0
+        }
+        .PressArt { at, twice } => p.press_art(at, twice, mut out, mut jobs)
+        .Zoom(by) => p.zoom_by(by)
         .Send(m) => p.update_send(m, mut out, mut jobs)
         .Menu(m) => p.update_menu(m, mut out, mut jobs)
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
@@ -2062,6 +2084,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .ScrollTo { what, part } => p.scroll_part_of(what, part)
         .PressList { id, organiser } => p.press_list(id, if organiser { "PlaylistOrganiser/DoubleClickAction" } else { "PlaylistTabs/DoubleClickAction" }, mut out, mut jobs)
+        .SlideTab { id, left, from } => p.slide_tab(id, left, from)
         .ClearShown => p.update(.Arrange(.Clear), mut out, mut jobs)
         .Press { at, toggle, extend, x, y, column, within, left } => {
             p.cell = .None

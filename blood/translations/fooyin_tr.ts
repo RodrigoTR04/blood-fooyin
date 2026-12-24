@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="tr" sourcelanguage="en">
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Albüm kapağı yükleniyor…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -30,6 +37,10 @@
         <source>Delete</source>
         <translation>Sil</translation>
     </message>
+    <message>
+        <source>Create</source>
+        <translation>Yarat</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -40,10 +51,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Otomatik oynatma listesini düzenle</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Yarat</translation>
     </message>
     <message>
         <source>Name</source>
@@ -205,6 +212,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Ayarlar…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Ara</translation>
     </message>
@@ -237,16 +248,8 @@
 <context>
     <name>free_draw</name>
     <message>
-        <source>New playlist</source>
-        <translation>Yeni oynatma listesi</translation>
-    </message>
-    <message>
         <source>Text</source>
         <translation type="unfinished">Yazı</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Ayarlar…</translation>
     </message>
 </context>
 <context>
@@ -262,6 +265,10 @@
     <message>
         <source>Quit</source>
         <translation>Çık</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Yeni oynatma listesi</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -303,10 +310,63 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Arkaplan</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Albüm kapağı (ön)</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Albüm kapağı (arka)</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Taşı</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Oynatma sırasına ekle</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Sırada oynat</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Ağaç</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Yukarı çık</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Geri git</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>İleri git</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Kök olarak ayarla</translation>
     </message>
 </context>
 <context>

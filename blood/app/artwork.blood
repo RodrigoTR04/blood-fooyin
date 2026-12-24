@@ -40,7 +40,7 @@ pub fn Player.list_width(p: Player, width: f32) -> f32 {
 pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> Option<fylibrary.CoverRequest> {
     let inner = width - MARGIN * 2.0
     let part: Option<(u64, fycore.layout.Place)> = if p.is_free() { p.shown_part("ArtworkPanel") } else { .None }
-    let behind = p.wanted_look.behind > 0 || p.artwork_behind()
+    let behind = p.wanted_look.behind > 0
     if !p.enlarged && !behind && part is .None && (p.is_free() || !p.has_panel(inner)) { return .None }
     let .Some(t) = p.pictured() else {
         let had = !(p.art is .None)
@@ -51,6 +51,7 @@ pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> 
         p.loading_art = false
         return .None
     }
+    if p.enlarged { if p.art is .Some(a) { p.fitted = std.num.min(inner / a.width.to_f32(), (list_space(p, height) + ROW_HEIGHT - 34.0) / a.height.to_f32()) } }
     let points = if p.enlarged { std.num.min(inner, list_space(p, height)) } else if part is .Some(x) { std.num.min(x.1.w, x.1.h).to_f32() } else { PANEL_WIDTH }
     // A sharp one behind the window is as large as that.
     if p.wanted_look.is_sharp() { points = std.num.max(points, std.num.max(width, height)) }
@@ -119,35 +120,16 @@ priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     }
 }
 
-/// Draws the picture as large as it fits in the middle of a `width` by `height` box. Clicking it enlarges it, or makes
-/// it small again.
+/// Draws the player's own picture in a `width` by `height` box.
 priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
-    let theme = p.look.colours.clone()
     if !p.enlarged && p.disc_now().style > 0 && !(p.disc.still is .None) && !p.disc.picture.is_none() {
         let side = std.num.min(width, height)
         v.col("picture", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .Center }) { mut v => v.image("disc", ui.Size { w: side, h: side }, p.disc.picture) }
-        v.on_click(.Enlarge)
-        opens_menu(mut v, .Picture)
-        return
-    }
-    let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0 })
-    let clear = v.style(ui.Style {})
-    let muted = v.style(ui.Style { color: .Some(theme.muted) })
-    let shown = p.art
-    let style = if shown is .None { empty } else { clear }
-    v.col("picture", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .Center, style }) { mut v =>
-        if shown is .Some(art) {
-            let part = std.num.min(width / art.width.to_f32(), height / art.height.to_f32())
-            v.image("image", ui.Size { w: art.width.to_f32() * part, h: art.height.to_f32() * part }, art.image)
-        } else {
-            v.text("none", p.look.say("No artwork"), muted)
-        }
-    }
-    v.on_click(.Enlarge)
-    opens_menu(mut v, .Picture)
+    } else { draw_art(p, mut v, reading(if p.is_free() { if p.shown_part("ArtworkPanel") is .Some(x) { .Some(x.0) } else { .None } } else { .None }), p.art, width, height) }
+    art_input(mut v, .None)
 }
 
-pub fn draw_enlarged(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) { draw_picture(p, mut v, width, height) }
+pub fn draw_enlarged(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) { v.col("enlarged", ui.Box { w: .Fill, h: .Fixed { pt: height }, gap: 6.0 }) { mut v => draw_zoomed(p, mut v, width, height) } }
 
 /// What the panel has below the picture.
 priv const PANEL_REST: f32 = 116.0

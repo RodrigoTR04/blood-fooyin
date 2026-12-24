@@ -50,47 +50,58 @@ fn Player.play_list(mut p: Player, id: u64, mut out: Vec<fyaudio.Command>) {
     start(mut p, .Entry { list: id, entry }, mut out)
 }
 
-/// Does one of those things with the selected tracks. `plays` is whether playing starts where that's a choice, and `results`
-/// what the playlist for results is called.
-fn Player.do_with(mut p: Player, does: i64, plays: bool, results: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
-    if p.selected.len() == 0 { return }
-    let tracks = p.sent_tracks()
+/// Puts tracks where one of those numbers says. `plays` is whether playing starts where that's a choice, `named` what a
+/// playlist of them is called and `results` what the one for results is.
+fn Player.place_tracks(mut p: Player, tracks: Vec<fycore.Track>, does: i64, plays: bool, named: str, results: str, mut out: Vec<fyaudio.Command>) {
+    if tracks.is_empty() { return }
     let stopped_now = p.playing is .None
     match does {
-        1 | 3 | 9 => {
-            let id = if p.current_own() is .Some(own) { own } else { add_list(mut p, "Default", []) }
+        1 | 2 | 3 | 9 => {
+            let own: Option<u64> = if does == 2 { if p.active == LIBRARY || p.is_fixed(p.active) { .None } else { .Some(p.active) } } else { p.current_own() }
+            if own is .None && does == 2 {
+                p.message = p.look.say("What's playing can't be added to")
+                return
+            }
+            let id = if own is .Some(x) { x } else { add_list(mut p, "Default", []) }
             let .Some(at) = p.list_at(id) else { return }
             p.remember_list(at)
             if does == 3 { p.lists[at].remove([e.id for e in p.lists[at].entries]) }
             let first = p.lists[at].entries.len()
-            p.lists[at].append(tracks)
+            p.lists[at].append(p.new_ones(at, tracks))
             p.message = p.look.fill("Added %1 to %2", ["${tracks.len()}", "${p.lists[at].name}"])
             edited(mut p, mut out)
             if (does == 3 && plays) || (does == 9 && stopped_now) { if first < p.lists[at].entries.len() { start(mut p, .Entry { list: id, entry: p.lists[at].entries[first].id }, mut out) } }
         }
-        2 => p.update(.Send(.ToPlaying), mut out, mut jobs)
-        4 => {
-            let name = common_name(tracks)
-            let id = p.fill_named(if name.is_empty() { new_name(p) } else { name }, tracks, false)
+        4 | 5 | 10 | 11 => {
+            let results_wanted = does == 10 || does == 11
+            let id = p.fill_named(if results_wanted { results.clone() } else if named.is_empty() { new_name(p) } else { named.clone() }, tracks, results_wanted)
             open_tab(mut p, .List { id })
             edited(mut p, mut out)
-            if plays { p.play_list(id, mut out) }
+            if does == 10 || does == 5 || plays { p.play_list(id, mut out) }
         }
+        6 | 7 | 8 => {
+            if does == 7 { p.queue.remove([e.id for e in p.queue.items]) }
+            if does == 8 { let _ = p.queue.put_next(tracks) } else { p.queue.add(tracks) }
+            p.upcoming = .None
+            p.message = p.look.fill("Added %1 to the queue", [if tracks.len() == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${tracks.len()}"]) }])
+            edited(mut p, mut out)
+            if plays && does != 6 && !p.queue.items.is_empty() { start(mut p, .Queued { item: p.queue.items[0].id }, mut out) }
+        }
+        _ => {}
+    }
+}
+
+/// Does one of those things with the selected tracks.
+fn Player.do_with(mut p: Player, does: i64, plays: bool, results: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if p.selected.len() == 0 { return }
+    match does {
         5 => { let _ = play_selected(mut p, mut out) }
-        6 => p.update(.Enqueue, mut out, mut jobs)
-        7 | 8 => {
-            p.update(if does == 7 { .Send(.ReplaceQueue) } else { .Arrange(.PlayNext) }, mut out, mut jobs)
-            if plays && !p.queue.items.is_empty() { start(mut p, .Queued { item: p.queue.items[0].id }, mut out) }
-        }
-        10 | 11 => {
-            let id = p.fill_named(results, tracks, true)
-            open_tab(mut p, .List { id })
-            edited(mut p, mut out)
-            if does == 10 || plays { p.play_list(id, mut out) }
-        }
         12 => p.update(.EditTags, mut out, mut jobs)
         13 => p.update(.Details(.Open), mut out, mut jobs)
-        _ => {}
+        _ => {
+            let tracks = p.sent_tracks()
+            p.place_tracks(tracks, does, plays, common_name(tracks), results, mut out)
+        }
     }
 }
 

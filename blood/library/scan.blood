@@ -70,6 +70,9 @@ pub enum Job {
     ExtractCovers { tracks: Vec<fycore.Track>, cover: fyaudio.Cover }
     /// Writes a picture to the folder of each of `tracks`, unless there's such a file.
     SaveCover { tracks: Vec<fycore.Track>, cover: fyaudio.Cover, data: Vec<u8> }
+    /// Writes a picture to each of `files`, whose names come without an ending, or what's inside a file.
+    SavePictures { files: Vec<str>, data: Vec<u8> }
+    ExtractTo { path: str, cover: fyaudio.Cover, to: str }
     /// Writes lyrics to a file next to a track. One that's there already stays unless `replace` is set.
     SaveLyrics { track: fycore.Track, text: str, replace: bool }
     /// Remembers that a track was played.
@@ -977,6 +980,11 @@ priv fn do_job(
         }
         .WriteTags { edits, style } => write_files(mut store, mut x, edits, style, jobs, found)?
         .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
+        .SavePictures { files, data } => { let _ = found.send(.Extracted { message: save_pictures(files, data) }) }
+        .ExtractTo { path, cover, to } => {
+            let data = fyaudio.read_cover(path, cover)
+            let _ = found.send(.Extracted { message: if data.is_empty() { "There's no such picture inside this file" } else { save_pictures([to.clone()], data) } })
+        }
         .SaveCover { tracks, cover, data } => { let _ = found.send(.Extracted { message: save_covers(tracks, cover, data) }) }
         .SaveLyrics { track, text, replace } => save_lyrics(track, text, replace, found)
         .Played { listen, counts_as, before, uncounted } => play(mut store, mut x, listen, counts_as, before, uncounted)?

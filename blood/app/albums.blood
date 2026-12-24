@@ -3,8 +3,6 @@ namespace fooyin
 
 pub const ALBUM_HEAD: f32 = 68.0
 priv const COVER_SIDE: f32 = 56.0
-/// How many small covers are kept.
-priv const KEPT_THUMBS: u64 = 300
 
 /// Tracks of the same album after each other. It's kept with the first of them, and the others have a `count` of 0.
 @derive(Copy)
@@ -74,7 +72,11 @@ priv fn list_view(p: Player, height: f32) -> ui.VList {
 }
 
 /// Which small cover a row's album has.
-priv fn thumb_key(p: Player, t: fycore.Track) -> str { "${p.art_version} ${t.modified.ms} ${t.path}" }
+priv fn thumb_key(p: Player, t: fycore.Track) -> str {
+    // Tracks that are the same by a script of the user's share one.
+    let group = p.opt("Artwork/ThumbnailGroupScript")
+    if group.is_empty() { "${p.art_version} ${t.modified.ms} ${t.path}" } else { "${p.art_version} group ${p.scripted(group, t, fycore.script.Context {})}" }
+}
 
 /// The covers to look for, of the albums that can be seen.
 pub fn Player.wanted_thumbs(mut p: Player, scale: f32) -> Vec<fylibrary.CoverRequest> {
@@ -102,10 +104,10 @@ pub fn Player.wanted_thumbs(mut p: Player, scale: f32) -> Vec<fylibrary.CoverReq
 /// Takes the covers that haven't been seen for longest away if there are too many, and gives their pictures.
 pub fn Player.old_thumbs(mut p: Player) -> Vec<ui.ImageId> {
     let out: Vec<ui.ImageId> = []
-    if p.thumbs.len() <= KEPT_THUMBS { return out }
+    if p.thumbs.len() <= p.num("Artwork/PixmapCache").to_u64() { return out }
     let ages = [t.used for t in p.thumbs.values_view()]
     ages.sort()
-    let limit = ages[ages.len() - KEPT_THUMBS * 2 / 3]
+    let limit = ages[ages.len() - p.num("Artwork/PixmapCache").to_u64() * 2 / 3]
     for key in [k.clone() for k in p.thumbs.keys_view()] {
         let old = if p.thumbs.lookup(key) is .Some(t) { t.used <= limit && t.used < p.thumb_turn } else { false }
         if !old { continue }

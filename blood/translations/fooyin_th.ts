@@ -76,4 +76,38 @@
         <translation type="unfinished">หน้าปก</translation>
     </message>
 </context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">หน้าปก</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">ปกหลัง</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">ต้น</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>ขึ้นไป</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>ย้อนกลับ</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>ไปข้างหน้า</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">ตั้งเป็นรูท</translation>
+    </message>
+</context>
 </TS>

@@ -1,0 +1,123 @@
+/// Pictures behind parts and behind the window, as their settings say.
+namespace fooyin
+
+@derive(Eq)
+pub struct Backdrop {
+    /// Nothing, artwork, a picture of one's own, or what's behind the window.
+    pub mode: i64 = 0
+    pub path: str = ""
+    pub cover: fyaudio.Cover = .Front
+    pub track: i64 = 0
+    pub scaling: i64 = 0
+    pub place: i64 = 4
+    pub most: f32 = 0.0
+    pub blur: i64 = 0
+    pub opacity: f32 = 0.4
+    pub fade: i64 = 0
+}
+
+priv fn Player.backdrop(p: Player, at: Option<u64>, key: str) -> Backdrop {
+    let r = reading(at)
+    Backdrop {
+        mode: r.number(p, "$key/ImageMode")
+        path: fycore.text.trimmed(r.text(p, "$key/CustomImage"))
+        cover: match r.number(p, "$key/CoverType") { 1 => .Back, 2 => .Artist, _ => .Front }
+        track: r.number(p, "$key/TrackPreference")
+        scaling: r.number(p, "$key/Scaling")
+        place: r.number(p, "$key/Position")
+        most: r.size(p, "$key/MaxSize")
+        blur: r.number(p, "$key/Blur")
+        opacity: r.size(p, "$key/Opacity") / 100.0
+        fade: r.number(p, "$key/FadeDuration")
+    }
+}
+
+pub fn Player.part_backdrop(p: Player, at: u64) -> Backdrop {
+    let .Some(l) = p.free.layout else { return Backdrop {} }
+    if at >= l.nodes.len() || l.nodes[at].holds() { return Backdrop {} }
+    p.backdrop(.Some(at), backdrop_key(window_part(l.nodes[at].widget)))
+}
+pub fn Player.window_backdrop(p: Player) -> Backdrop { p.backdrop(.None, "Interface/Background") }
+
+/// The track that something is about, by which one is wanted: what plays, what's selected, or one of those first.
+pub fn Player.track_for(p: Player, which: i64) -> Option<fycore.Track> {
+    let now: Option<fycore.Track> = if p.playing is .Some(play) { .Some(play.track.clone()) } else { .None }
+    match which {
+        1 => if p.selected.len() > 0 { p.first_selected() } else { now }
+        3 => if now is .None { p.last_track.clone() } else { now }
+        4 => now
+        _ => if now is .None { p.first_selected() } else { now }
+    }
+}
+
+/// A picture of any track in about this size, under the name it's asked for as.
+priv fn sized_key(p: Player, t: fycore.Track, cover: fyaudio.Cover, room: u64) -> str { "sized $room ${picture_key(p, t, cover)}" }
+
+/// How many pixels it's asked for with. Fewer of them look blurred.
+priv fn Backdrop.room(b: Backdrop) -> u64 {
+    if b.blur == 0 { return 1600 }
+    let sharp = 1.0 - b.blur.to_f64() / 100.0
+    std.num.max((400.0 * sharp * sharp * sharp).to_u64(), 8)
+}
+
+/// Asks for a picture, unless it's here.
+priv fn want_sized(mut p: Player, key: str, t: fycore.Track, cover: fyaudio.Cover, room: u64, places: fylibrary.ArtPlaces, mut out: Vec<fylibrary.CoverRequest>) {
+    if p.thumbs.remove(key) is .Some(old) {
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn, ..old })
+        return
+    }
+    p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
+    out.push(fylibrary.CoverRequest { key: key.clone(), track: t.clone(), cover, room, places: places.clone() })
+}
+
+priv fn Player.backdrop_key_of(p: Player, b: Backdrop) -> Option<str> {
+    if b.mode == 2 { return if b.path.starts_with("/") { .Some("behind ${b.room()} ${b.path}") } else { .None } }
+    if b.mode != 1 { return .None }
+    let t = p.track_for(b.track)?
+    if is_remote(t) { return .None }
+    .Some(sized_key(p, t, b.cover, b.room()))
+}
+
+/// Asks for all the pictures that are behind something.
+fn Player.want_backdrops(mut p: Player, mut out: Vec<fylibrary.CoverRequest>) {
+    let all: Vec<Backdrop> = [p.window_backdrop()]
+    if p.is_free() { if p.free.layout is .Some(l) { for at in 0..l.nodes.len() { if at < p.free.places.len() && p.free.places[at].shown { all.push(p.part_backdrop(at)) } } } }
+    for b in all {
+        let .Some(key) = p.backdrop_key_of(b) else { continue }
+        if b.mode == 2 { want_sized(mut p, key, fycore.Track { path: "" }, .Front, b.room(), fylibrary.ArtPlaces { front: "", back: "", artist: "", no_front: b.path.clone() }, mut out) } else if p.track_for(b.track) is .Some(t) { want_sized(mut p, key, t, b.cover, b.room(), p.places.clone(), mut out) }
+    }
+}
+
+/// Fading from one picture to the next in as many milliseconds.
+priv fn fade_style(ms: i64, opacity: f32, radius: f32) -> ui.Style {
+    if ms <= 0 { return ui.Style { opacity, radius, clip_children: radius > 0.0 } }
+    ui.Style { opacity, radius, clip_children: radius > 0.0, fade_enter: true, fade_exit: true, transition: .Curve(ui.motion.Spring { duration: ms.to_f32() / 1000.0, bounce: 0.0 }) }
+}
+
+priv fn side_of(place: i64) -> (ui.Align, ui.Justify) {
+    (match place % 3 { 0 => .Start, 1 => .Center, _ => .End }, match place / 3 { 0 => .Start, 1 => .Center, _ => .End })
+}
+
+/// Draws one, cut off where it has another shape.
+pub fn draw_backdrop(p: Player, mut v: ui.View<Msg>, b: Backdrop, width: f32, height: f32) {
+    let .Some(key) = p.backdrop_key_of(b) else { return }
+    let art: Option<Artwork> = if p.thumbs.lookup(key) is .Some(thumb) { thumb.art } else { .None }
+    let .Some(a) = art else { return }
+    let (aw, ah) = (std.num.max(a.width, 1), std.num.max(a.height, 1))
+    let size = match b.scaling {
+        1 => ui.Size { w: width, h: height }
+        2 => scaled_size(aw, ah, width, height, 0)
+        3 => {
+            let part = if b.most > 0.0 { std.num.min(b.most / std.num.max(aw, ah).to_f32(), 1.0) } else { 1.0 }
+            ui.Size { w: aw.to_f32() * part, h: ah.to_f32() * part }
+        }
+        _ => scaled_size(aw, ah, width, height, 1)
+    }
+    // Light is added up here, where the C++ version mixes the numbers of colours. This looks about the same.
+    let much = std.f32.pow(b.opacity, 2.2)
+    let place = if b.scaling == 3 { side_of(b.place) } else { side_of(4) }
+    v.col("behind", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: place.0, justify: place.1, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        v.decorative()
+        v.image_styled("picture ${if b.fade > 0 { key } else { "" }}", size, a.image, v.style(fade_style(b.fade, much, 0.0)))
+    }
+}

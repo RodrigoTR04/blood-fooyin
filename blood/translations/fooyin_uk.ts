@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Завантаження обкладинки…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -21,6 +28,14 @@
 </context>
 <context>
     <name>ask</name>
+    <message>
+        <source>New group</source>
+        <translation>Нова група</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Створити нову порожню групу</translation>
+    </message>
     <message>
         <source>Rename</source>
         <translation>Перейменувати</translation>
@@ -41,6 +56,10 @@
         <source>Open</source>
         <translation>Відчинено</translation>
     </message>
+    <message>
+        <source>Create</source>
+        <translation>Створити</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -51,10 +70,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Редагувати автоматичний список відтворення</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Створити</translation>
     </message>
     <message>
         <source>Name</source>
@@ -331,6 +346,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Налаштування…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Пошук</translation>
     </message>
@@ -439,10 +458,6 @@
         <translation>Позиція</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Новий список відтворення</translation>
-    </message>
-    <message>
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>
     </message>
@@ -453,10 +468,6 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Текст</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Налаштування…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -487,6 +498,10 @@
     <message>
         <source>Quit</source>
         <translation>Вийти</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Новий список відтворення</translation>
     </message>
     <message>
         <source>Copy the selected tracks</source>
@@ -544,6 +559,14 @@
         <translation type="unfinished">вилучити</translation>
     </message>
     <message>
+        <source>New group…</source>
+        <translation>Нова група…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Вилучити вибрані списки відтворення</translation>
+    </message>
+    <message>
         <source>Edit autoplaylist…</source>
         <translation>Редагувати автоматичний список відтворення…</translation>
     </message>
@@ -564,10 +587,63 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Тло</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Передня обкладинка</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Задня обкладинка</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Перемістити</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Додати до черги відтворення</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Додати до черги наступним</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Дерево</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Вгору</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Уперед</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Встановити в якості кореневого каталогу</translation>
     </message>
 </context>
 <context>

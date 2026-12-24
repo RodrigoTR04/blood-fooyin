@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>アートワークのロード中…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>ウィンドウに合わせる</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>実際のサイズ</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>拡大</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>縮小</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>新しいグループ</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>新しい空のグループを作成</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>名前の変更</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>開く</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>新規作成</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>リセット</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>オートプレイリストの編集</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>新規作成</translation>
     </message>
     <message>
         <source>Name</source>
@@ -314,6 +345,10 @@
         <translation>イコライザー</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>この埋め込みアートワークの抽出先を選択</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>選択…</translation>
     </message>
@@ -483,6 +518,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>設定…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>検索</translation>
     </message>
@@ -630,10 +669,6 @@
         <translation>位置</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>新規プレイリスト</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>メニュー</translation>
     </message>
@@ -648,10 +683,6 @@
     <message>
         <source>Text</source>
         <translation>テキスト</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>設定…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -730,6 +761,10 @@
         <translation>終了</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>新規プレイリスト</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>選択したトラックをコピー</translation>
     </message>
@@ -801,12 +836,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>名前を付けて抽出…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>逆順</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>削除</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>新しいグループ…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>選択したプレイリストを削除</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>プレイリストの再生順序を復元</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -838,6 +889,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation>背景</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>既定として保存</translation>
     </message>
@@ -848,6 +903,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>アプリのの既定値に戻す</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>表カバー</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>裏カバー</translation>
     </message>
 </context>
 <context>
@@ -873,6 +939,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">フォント</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>タイプ</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>変更済み</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>現在のプレイリストを置き換える</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>再生キューに追加</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>次の再生キューへ</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>再生キューを置き換える</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>ツリーモード</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>上へ</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>戻る</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>次へ</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>ルートとして設定</translation>
     </message>
 </context>
 <context>

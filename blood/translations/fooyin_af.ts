@@ -69,17 +69,17 @@
     </message>
 </context>
 <context>
+    <name>covers</name>
+    <message>
+        <source>Settings…</source>
+        <translation>Instellings…</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
         <translation>Dummy</translation>
-    </message>
-</context>
-<context>
-    <name>free_draw</name>
-    <message>
-        <source>Settings…</source>
-        <translation>Instellings…</translation>
     </message>
 </context>
 <context>
@@ -101,6 +101,13 @@
     <message>
         <source>Move</source>
         <translation>Skuif</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Boom</translation>
     </message>
 </context>
 </TS>

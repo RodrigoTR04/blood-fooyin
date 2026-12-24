@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Ladataan kuvamateriaalia…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -29,13 +36,13 @@
         <source>Delete</source>
         <translation>Poista</translation>
     </message>
-</context>
-<context>
-    <name>auto</name>
     <message>
         <source>Create</source>
         <translation>Luo</translation>
     </message>
+</context>
+<context>
+    <name>auto</name>
     <message>
         <source>Name</source>
         <translation>Nimi</translation>
@@ -155,6 +162,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Asetukset…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Haku</translation>
     </message>
@@ -204,13 +215,6 @@
     </message>
 </context>
 <context>
-    <name>free_draw</name>
-    <message>
-        <source>Settings…</source>
-        <translation>Asetukset…</translation>
-    </message>
-</context>
-<context>
     <name>guide</name>
     <message>
         <source>Genres</source>
@@ -247,10 +251,60 @@
     </message>
 </context>
 <context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Etukansi</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Takakansi</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Siirrä</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Tyyppi</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Korvaa nykyinen soittolista</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Lisää toistojonoon</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Toista seuraavaksi</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Korvaa toistojono</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Mene ylös</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Mene takaisin</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Mene eteenpäin</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Aseta root-käyttäjäksi</translation>
     </message>
 </context>
 </TS>

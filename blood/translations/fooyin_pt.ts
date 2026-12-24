@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>A carregar capa…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -41,6 +48,10 @@
         <source>Delete</source>
         <translation>Apagar</translation>
     </message>
+    <message>
+        <source>Create</source>
+        <translation>Criar</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -51,10 +62,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Editar playlist automática</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Criar</translation>
     </message>
     <message>
         <source>Name</source>
@@ -327,6 +334,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Configurações…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Pesquisar</translation>
     </message>
@@ -439,20 +450,12 @@
         <translation>Posição</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Nova lista de reprodução</translation>
-    </message>
-    <message>
         <source>ReplayGain</source>
         <translation type="unfinished">Ganho de repetição</translation>
     </message>
     <message>
         <source>Text</source>
         <translation type="unfinished">Texto</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Configurações…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -498,6 +501,10 @@
     <message>
         <source>Quit</source>
         <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nova lista de reprodução</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -579,6 +586,24 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Plano de fundo</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Capa da frente</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Contracapa</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -590,6 +615,41 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Fonte</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Adicionar à fila de reprodução</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Adicionar para tocar em seguida</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Árvore</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Subir</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Voltar</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Avançar</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Definir como raiz</translation>
     </message>
 </context>
 <context>

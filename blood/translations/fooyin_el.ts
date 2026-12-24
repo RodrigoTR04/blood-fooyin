@@ -83,4 +83,27 @@
         <translation>Μεταφορά</translation>
     </message>
 </context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Αντικατάσταση τρέχουσας λίστας αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Προσθήκη στην ουρά αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Προσθήκη για αναπαραγωγή στη συνέχεια</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Αντικατάσταση ουράς αναπαραγωγής</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Ορισμός ως "ρίζα"</translation>
+    </message>
+</context>
 </TS>

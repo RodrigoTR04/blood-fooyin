@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>S'està carregant l'art gràfic…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -21,6 +28,14 @@
 </context>
 <context>
     <name>ask</name>
+    <message>
+        <source>New group</source>
+        <translation>Grup nou</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Crea un nou grup buit</translation>
+    </message>
     <message>
         <source>Rename</source>
         <translation>Canvia el nom</translation>
@@ -41,6 +56,10 @@
         <source>Open</source>
         <translation>Obre</translation>
     </message>
+    <message>
+        <source>Create</source>
+        <translation>Crea</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -51,10 +70,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Edita la llista de reproducció automàtica</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Crea</translation>
     </message>
     <message>
         <source>Name</source>
@@ -331,6 +346,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Configuració…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation type="unfinished">Cerca</translation>
     </message>
@@ -439,10 +458,6 @@
         <translation>Posició</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Nova llista de reproducció</translation>
-    </message>
-    <message>
         <source>ReplayGain</source>
         <translation type="unfinished">Guany de volum</translation>
     </message>
@@ -453,10 +468,6 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Text</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Configuració…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -487,6 +498,10 @@
     <message>
         <source>Quit</source>
         <translation>Surt</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nova llista de reproducció</translation>
     </message>
     <message>
         <source>Copy the selected tracks</source>
@@ -544,6 +559,14 @@
         <translation type="unfinished">elimina</translation>
     </message>
     <message>
+        <source>New group…</source>
+        <translation>Grup nou…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Elimina les llistes de reproducció seleccionades</translation>
+    </message>
+    <message>
         <source>Edit autoplaylist…</source>
         <translation>Edita la llista de reproducció automàtica…</translation>
     </message>
@@ -564,10 +587,63 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Fons</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Portada</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Contraportada</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Mou</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipus</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Afegeix a la cua de reproducció</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Cua per reproduir a continuació</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Arbre</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Vés amunt</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Vés enrere</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vés endavant</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Estableix com a directori arrel</translation>
     </message>
 </context>
 <context>

@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Загрузка обложки…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>По размеру окна</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Реальный размер</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Увеличить</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Уменьшить</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>Новая группа</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Создать новую пустую группу</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Переименовать</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>Открыть</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Сбросить</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Изменить автоплейлист</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Создать</translation>
     </message>
     <message>
         <source>Name</source>
@@ -314,6 +345,10 @@
         <translation>Эквалайзер</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Выберите, куда извлечь это встроенное изображение</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Выбрать…</translation>
     </message>
@@ -483,6 +518,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Настройки…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Поиск</translation>
     </message>
@@ -630,10 +669,6 @@
         <translation>Позиция</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Новый плейлист</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>Меню</translation>
     </message>
@@ -648,10 +683,6 @@
     <message>
         <source>Text</source>
         <translation>Текст</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Настройки…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -730,6 +761,10 @@
         <translation>Выход</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>Новый плейлист</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>Копировать выбранные дорожки</translation>
     </message>
@@ -801,12 +836,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>Извлечь как…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>Обратить</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>удалить</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>Новая группа…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Удалить выбранные плейлисты</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>Восстановить порядок плейлистов</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -838,6 +889,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation>Фон</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Сохранить как по умолчанию</translation>
     </message>
@@ -848,6 +903,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>Восстановить заводские значения по умолчанию</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Лицевая обложка</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Задняя обложка</translation>
     </message>
 </context>
 <context>
@@ -873,6 +939,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Шрифт</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Изменено</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Заменить текущий плейлист</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Добавить в очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Поставить следующим в очереди</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Заменить очередь воспроизведения</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Дерево</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Наверх</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Вперёд</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Выбрать корневой папкой</translation>
     </message>
 </context>
 <context>

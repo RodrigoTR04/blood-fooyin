@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="nb_NO" sourcelanguage="en">
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Laster inn kunstverk…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -30,13 +37,13 @@
         <source>Delete</source>
         <translation type="unfinished">Slett</translation>
     </message>
-</context>
-<context>
-    <name>auto</name>
     <message>
         <source>Create</source>
         <translation>Opprett</translation>
     </message>
+</context>
+<context>
+    <name>auto</name>
     <message>
         <source>Name</source>
         <translation type="unfinished">Navn</translation>
@@ -244,10 +251,59 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Bakgrunn</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Frontomslag</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Baksideomslag</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Flytt</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Erstatt nåværende spilleliste</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Legg til i avspillingskø</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Legg til foran i køen</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Erstatt avspillingskø</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Gå tilbake</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation type="unfinished">Gå forover</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Sett som hovedmappe</translation>
     </message>
 </context>
 <context>

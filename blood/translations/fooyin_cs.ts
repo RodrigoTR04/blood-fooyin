@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Načítání přebalu alba…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>Přizpůsobit oknu</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Skutečná velikost</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zvětšit</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zmenšit</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>Nová skupina</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Vytvořit novou prázdnou skupinu</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Přejmenovat</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>Otevřít</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Vytvořit</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Obnovit</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Upravit dynamický seznam skladeb</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Vytvořit</translation>
     </message>
     <message>
         <source>Name</source>
@@ -314,6 +345,10 @@
         <translation>Ekvalizér</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Vybrat cíl pro extrakci vloženého přebalu alba</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Vybrat…</translation>
     </message>
@@ -483,6 +518,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Nastavení…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Hledat</translation>
     </message>
@@ -630,10 +669,6 @@
         <translation>Pozice</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Nový seznam skladeb</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>Nabídka</translation>
     </message>
@@ -648,10 +683,6 @@
     <message>
         <source>Text</source>
         <translation>Text</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Nastavení…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -730,6 +761,10 @@
         <translation>Ukončit</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>Nový seznam skladeb</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>Kopírovat vybrané skladby</translation>
     </message>
@@ -801,12 +836,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>Exportovat jako…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>Obrátit</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>odstranit</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>Nová skupina…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Odstranit vybrané seznamy skladeb</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>Obnovit pořadí seznamu skladeb</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -838,6 +889,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation>Pozadí</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Uložit nastavení</translation>
     </message>
@@ -848,6 +903,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>Obnovit výchozí nastavení</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Přední přebal</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Zadní přebal</translation>
     </message>
 </context>
 <context>
@@ -873,6 +939,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Písmo</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Změněno</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Nahradit vybraný seznam skladeb</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Přidat do fronty přehrávání</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Přidat na začátek fronty</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Nahradit frontu přehrávání</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Strom</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Nahoru</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vpřed</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Nastavit jako kořen</translation>
     </message>
 </context>
 <context>

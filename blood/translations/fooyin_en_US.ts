@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Loading artwork…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>Fit to window</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Actual size</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom out</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -34,6 +57,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>New group</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Create a new empty group</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Rename</translation>
     </message>
@@ -54,6 +85,10 @@
         <translation>Open</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Create</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Reset</translation>
     </message>
@@ -71,10 +106,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Edit Autoplaylist</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Create</translation>
     </message>
     <message>
         <source>Name</source>
@@ -273,6 +304,10 @@
         <source>Equaliser</source>
         <translation>Equalizer</translation>
     </message>
+    <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Choose where to extract this embedded artwork</translation>
+    </message>
 </context>
 <context>
     <name>columns</name>
@@ -423,6 +458,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Settings…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Search</translation>
     </message>
@@ -570,10 +609,6 @@
         <translation type="unfinished">Position</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>New playlist</translation>
-    </message>
-    <message>
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>
     </message>
@@ -584,10 +619,6 @@
     <message>
         <source>Text</source>
         <translation>Text</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Settings…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -666,6 +697,10 @@
         <translation>Quit</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>New playlist</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>Copy the selected tracks</translation>
     </message>
@@ -725,12 +760,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>Extract as…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>Reverse</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>remove</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>New group…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Remove the selected playlists</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>Restore playlist order</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -762,6 +813,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Background</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Save as default</translation>
     </message>
@@ -772,6 +827,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>Restore factory defaults</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Front Cover</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Back Cover</translation>
     </message>
 </context>
 <context>
@@ -797,6 +863,49 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Font</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Replace current playlist</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Add to playback queue</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Queue to play next</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Replace playback queue</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Tree</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Go up</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Go back</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Go forwards</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Set as root</translation>
     </message>
 </context>
 <context>

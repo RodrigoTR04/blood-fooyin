@@ -30,13 +30,13 @@
         <source>Delete</source>
         <translation type="unfinished">Pašalinti</translation>
     </message>
-</context>
-<context>
-    <name>auto</name>
     <message>
         <source>Create</source>
         <translation>Sukurti</translation>
     </message>
+</context>
+<context>
+    <name>auto</name>
     <message>
         <source>Name</source>
         <translation type="unfinished">Pavadinimas</translation>
@@ -213,6 +213,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Nustatymai…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Paieška</translation>
     </message>
@@ -249,16 +253,8 @@
 <context>
     <name>free_draw</name>
     <message>
-        <source>New playlist</source>
-        <translation>Naujas grojaraštis</translation>
-    </message>
-    <message>
         <source>Text</source>
         <translation type="unfinished">Tekstas</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Nustatymai…</translation>
     </message>
 </context>
 <context>
@@ -281,6 +277,10 @@
     <message>
         <source>Quit</source>
         <translation>Išeiti</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Naujas grojaraštis</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -314,10 +314,55 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Fonas</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Priekinis viršelis</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Galinis viršelis</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation type="unfinished">Perkelti</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Add to playback queue</source>
+        <translation type="unfinished">Pridėti į grojimo eilę</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Medis</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Eiti į viršų</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Grįžti</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Eiti į priekį</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Nustatyti kaip "root"</translation>
     </message>
 </context>
 <context>

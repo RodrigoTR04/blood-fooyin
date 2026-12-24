@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Läser in konstverk…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>Passa till fönstret</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Faktisk storlek</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zooma in</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zooma ut</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>Ny grupp</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Skapa en ny tom grupp</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Döp om</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>Öppna</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Skapa</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Återställ</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Redigera autospellista</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Skapa</translation>
     </message>
     <message>
         <source>Name</source>
@@ -298,6 +329,10 @@
         <translation>Equalizer</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Välj var detta inbäddade konstverk ska extraheras</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Välj…</translation>
     </message>
@@ -463,6 +498,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Inställningar…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Sök</translation>
     </message>
@@ -610,10 +649,6 @@
         <translation>Position</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Ny spellista</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>Meny</translation>
     </message>
@@ -628,10 +663,6 @@
     <message>
         <source>Text</source>
         <translation>Text</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Inställningar…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -710,6 +741,10 @@
         <translation>Avsluta</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>Ny spellista</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>Kopiera de valda spåren</translation>
     </message>
@@ -777,12 +812,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>Extrahera som…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>Omvänd</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>ta bort</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>Ny grupp…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Ta bort de valda spellistorna</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>Återställ spellistsordning</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -814,6 +865,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation>Bakgrund</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Spara som default</translation>
     </message>
@@ -824,6 +879,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>Återställ fabriksdefaulter</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Framsidsomslag</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Baksidsomslag</translation>
     </message>
 </context>
 <context>
@@ -849,6 +915,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Typsnitt</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Modifierad</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Ersätt aktuell spellista</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Lägg till i uppspelningskö</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Köa till nästa spelning</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Ersätt uppspelningskö</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Träd</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Gå upp</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Gå tillbaka</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Gå framåt</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Sätt som rot</translation>
     </message>
 </context>
 <context>

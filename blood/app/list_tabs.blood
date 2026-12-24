@@ -50,8 +50,27 @@ pub fn draw_tabs_of_lists(p: Player, mut v: ui.View<Msg>, room: f32, down: bool)
             v.on_click(.Show(.List { id }))
         } else { button(mut v, p.look, "list-$id", p.tab_label(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id })) }
         tab_input(p, mut v, id, false)
+        if id != LIBRARY { slides_tab(mut v, id) }
         if closes && id != LIBRARY { button(mut v, p.look, "close-$id", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Ask(.Open(.Delete(id)))) }
     }
+}
+
+/// Has a tab change places with others that it's dragged over.
+priv fn slides_tab(mut v: ui.View<Msg>, id: u64) {
+    v.on_drag { e =>
+        if e.kind is .Start || e.kind is .Move {
+            if e.x < e.rect.x - 12.0 { return .Some(Msg.SlideTab { id, left: true, from: e.x }) }
+            if e.x > e.rect.x + e.rect.w + 12.0 { return .Some(Msg.SlideTab { id, left: false, from: e.x }) }
+        }
+        .None
+    }
+}
+
+/// Moves a tab by one for each time the pointer has gone on by about a tab.
+fn Player.slide_tab(mut p: Player, id: u64, left: bool, from: f32) {
+    if p.slid.0 == id && std.f32.abs(from - p.slid.1) < 60.0 { return }
+    p.slid = (id, from)
+    p.update_switcher(.Move { id, up: left })
 }
 
 /// The buttons after them.

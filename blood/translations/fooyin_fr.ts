@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Chargement des illustrations…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -21,6 +28,14 @@
 </context>
 <context>
     <name>ask</name>
+    <message>
+        <source>New group</source>
+        <translation>Nouveau groupe</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Créer un nouveau groupe vide</translation>
+    </message>
     <message>
         <source>Rename</source>
         <translation>Renommer</translation>
@@ -42,6 +57,10 @@
         <translation>Ouvrir</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Créer</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Réinitialiser</translation>
     </message>
@@ -59,10 +78,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Modifier la liste de lecture automatique</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Créer</translation>
     </message>
     <message>
         <source>Name</source>
@@ -367,6 +382,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Réglages…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Recherche</translation>
     </message>
@@ -495,10 +514,6 @@
         <translation>Position</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Nouvelle liste de lecture</translation>
-    </message>
-    <message>
         <source>ReplayGain</source>
         <translation type="unfinished">ReplayGain</translation>
     </message>
@@ -509,10 +524,6 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Texte</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Réglages…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -557,6 +568,10 @@
     <message>
         <source>Quit</source>
         <translation>Quitter</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nouvelle liste de lecture</translation>
     </message>
     <message>
         <source>Copy the selected tracks</source>
@@ -614,6 +629,14 @@
         <translation>supprimer</translation>
     </message>
     <message>
+        <source>New group…</source>
+        <translation>Nouveau groupe…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Supprimer les listes de lecture sélectionnées</translation>
+    </message>
+    <message>
         <source>Edit autoplaylist…</source>
         <translation>Modifier la liste de lecture automatique…</translation>
     </message>
@@ -636,8 +659,23 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Arrière-Plan</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Sauvegarder comme défaut</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Pochette Avant</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Pochette Arrière</translation>
     </message>
 </context>
 <context>
@@ -656,6 +694,49 @@
     <message>
         <source>Button</source>
         <translation>Bouton</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Remplacer la liste de lecture sélectionnée</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Ajouter à la file d'attente</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Placer en suivant dans la file d'attente</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Remplacer la file d'attente</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Arborescence</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Dossier Parent</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Retour</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Définir comme racine</translation>
     </message>
 </context>
 <context>

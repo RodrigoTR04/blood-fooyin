@@ -155,6 +155,13 @@
     </message>
 </context>
 <context>
+    <name>covers</name>
+    <message>
+        <source>Settings…</source>
+        <translation>Nastavenia…</translation>
+    </message>
+</context>
+<context>
     <name>details</name>
     <message>
         <source>Details</source>
@@ -181,10 +188,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>Settings…</source>
-        <translation>Nastavenia…</translation>
-    </message>
     <message>
         <source>Off</source>
         <translation type="unfinished">Vypnutý</translation>
@@ -239,10 +242,47 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Pozadie</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Predný obal</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Zadný obal</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Presunúť</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Strom</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Ísť hore</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Ísť dozadu</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Ísť dopredu</translation>
     </message>
 </context>
 <context>

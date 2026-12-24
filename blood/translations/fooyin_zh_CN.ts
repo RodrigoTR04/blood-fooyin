@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>正在加载插图…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>适合窗口</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>实际大小</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>放大</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>缩小</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>新群组</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>新建空组</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>重命名</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>打开</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>新建</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>重置</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>编辑自动播放列表</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>新建</translation>
     </message>
     <message>
         <source>Name</source>
@@ -298,6 +329,10 @@
         <translation>均衡器</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>选择提取此嵌入式艺术作品的位置</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>选择…</translation>
     </message>
@@ -463,6 +498,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>设置…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>搜索</translation>
     </message>
@@ -610,10 +649,6 @@
         <translation type="unfinished">位置</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>新建播放列表</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>菜单</translation>
     </message>
@@ -628,10 +663,6 @@
     <message>
         <source>Text</source>
         <translation>文本</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>设置…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -710,6 +741,10 @@
         <translation>退出</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>新建播放列表</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>复制所选音轨</translation>
     </message>
@@ -777,12 +812,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>提取为…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>反向</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>移除</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>新群组…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>删除选中的播放列表</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>恢复播放列表顺序</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -814,6 +865,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">背景</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>保存为默认</translation>
     </message>
@@ -824,6 +879,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>恢复出厂设置</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>封面</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>背面</translation>
     </message>
 </context>
 <context>
@@ -849,6 +915,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">字体</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>已修改</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>替换当前播放列表</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>添加到播放队列</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>排队到下一首播放</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>替换播放队列</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>树</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>向上</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>后退</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>前进</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>设为根目录</translation>
     </message>
 </context>
 <context>

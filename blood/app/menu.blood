@@ -31,6 +31,8 @@ pub enum MenuAbout {
     /// One of the queue where that's a part of the window.
     Queued { item: u64 }
     Picture
+    /// A row of the folders that are looked around in.
+    Placed { at: u64 }
     /// A group of playlists, by its place among them.
     Group { at: u64 }
     /// A menu of the bar over the window.
@@ -177,7 +179,7 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
         worded_group(p, "Playlists", send_items(p)), worded_group(p, "Queue", queue_items(p)), line()
         worded_group(p, "Rating", stars), if first.stats.loved { worded(p, "Don't love them any more", .Send(.Love(false))) } else { worded(p, "Love", .Send(.Love(true))) }, line()
         worded_group(p, "Tags", [worded(p, "Edit tags…", .EditTags), act(p, "edit-cell"), act(p, "read-again")]), gain
-        worded_group(p, "Pictures", [worded(p, "Search for pictures…", .Covers(.Open)), worded(p, "Save pictures inside files next to them", .ExtractCover), worded(p, "Take all pictures out…", .Ask(.Open(.AllCovers)))])
+        worded_group(p, "Pictures", [worded(p, "Search for pictures…", .Covers(.Open)), worded(p, "Save pictures inside files next to them", .ExtractCover), worded(p, "Extract as…", .Choose(.Extract)), worded(p, "Take all pictures out…", .Ask(.Open(.AllCovers)))])
         worded_group(p, "Files", [
             act(p, "show-folder"), act(p, "copy-paths"), act(p, "copy-folders"), line(), worded(p, "Rename, move and copy…", .Organise(.Open)), worded(p, "Convert…", .Convert(.Open))
             worded(p, "Check files", .Check(.Start)), line(), worded(p, "Leave out of the library", .Folders(.LeaveOutSelected))
@@ -263,7 +265,9 @@ priv fn branch_items(p: Player) -> Vec<MenuItem> {
 }
 
 priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
-    let new: Vec<MenuItem> = [worded(p, "New playlist", .NewPlaylist), worded(p, "New autoplaylist…", .Auto(.New))]
+    let new: Vec<MenuItem> = [worded(p, "New playlist", .NewPlaylist), worded(p, "New autoplaylist…", .Auto(.New)), worded(p, "New group…", .Ask(.Open(.NewGroup)))]
+    if p.switcher.chosen.len() > 1 { new.push(worded(p, "Remove the selected playlists", .Ask(.Open(.DeleteChosen)))) }
+    if !p.switcher.order.is_empty() { new.push(worded(p, "Restore playlist order", .Switcher(.OldOrder))) }
     if !p.switcher.gone.is_empty() { new.push(worded_group(p, "Bring back", [entry(p.switcher.gone[i].name, .Switcher(.Restore(i))) for i in 0..p.switcher.gone.len()])) }
     let .Some(at) = p.list_at(id) else { return new }
     let list = p.lists[at]
@@ -337,7 +341,8 @@ priv fn queued_items(p: Player, item: u64) -> Vec<MenuItem> {
 priv fn picture_items(p: Player) -> Vec<MenuItem> {
     [
         worded(p, "Larger, or as before", .Enlarge), worded(p, "What can be done with it", .ToggleCoverTools), line(), worded(p, "Front cover", .ShowCover(.Front)), worded(p, "Back cover", .ShowCover(.Back))
-        worded(p, "Artist picture", .ShowCover(.Artist)), line(), worded(p, "Search for pictures…", .Covers(.Open)), worded(p, "Save pictures inside files next to them", .ExtractCover)
+        worded(p, "Artist picture", .ShowCover(.Artist)), line(), worded(p, "Search for pictures…", .Covers(.Open)), worded(p, "Save pictures inside files next to them", .ExtractCover), worded(p, "Extract as…", .Choose(.Extract)), line()
+        worded(p, "Settings…", .Option(.Open { group: "ArtworkPanel", at: if p.is_free() { if p.shown_part("ArtworkPanel") is .Some(x) { .Some(x.0) } else { .None } } else { .None } }))
     ]
 }
 
@@ -377,6 +382,11 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .FilterHeading { filter } => filter_heading_items(p, filter)
                 .Queued { item } => queued_items(p, item)
                 .Picture => picture_items(p)
+                .Placed { at } => {
+                    let rows = p.place_rows()
+                    if at < rows.len() { if !p.places_page.chosen.contains(rows[at].path) { p.update(.Places(.Pick { at, toggle: false }), mut out, mut jobs) } }
+                    placed_items(p)
+                }
                 .Bar { menu } => bar_items(p, menu)
                 .Group { at } => group_items(p, at)
             }

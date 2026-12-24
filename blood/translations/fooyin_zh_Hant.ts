@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>載入圖面…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>符合視窗</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>實際大小</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>放大</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>縮小</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>新建群組</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>新建空的群組</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>重新命名</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>開啟</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>新建</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>重設</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>編輯自動播放清單</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>新建</translation>
     </message>
     <message>
         <source>Name</source>
@@ -298,6 +329,10 @@
         <translation>等化器</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>選擇此嵌入圖面進行提取的位置</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>選擇…</translation>
     </message>
@@ -467,6 +502,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>設定…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>搜尋</translation>
     </message>
@@ -614,10 +653,6 @@
         <translation>位置</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>新建播放清單</translation>
-    </message>
-    <message>
         <source>Menu</source>
         <translation>選單</translation>
     </message>
@@ -632,10 +667,6 @@
     <message>
         <source>Text</source>
         <translation>文字</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>設定…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -714,6 +745,10 @@
         <translation>退出</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>新建播放清單</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>複製所選曲目</translation>
     </message>
@@ -781,12 +816,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>提取成為…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>反轉</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>移除</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>新建群組…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>移除所選的播放清單</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>還原播放清單順序</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -818,6 +869,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation>背景</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>儲存成為預設</translation>
     </message>
@@ -828,6 +883,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>還原出廠預設</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>封面</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>背面</translation>
     </message>
 </context>
 <context>
@@ -853,6 +919,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">字型</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>類型</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>已經修改</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>取代目前播放清單</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>新增至播放佇列</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>佇列排至播放下一首</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>取代播放佇列</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>樹階</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>向上</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>後退</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>前進</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>設定作為根目錄</translation>
     </message>
 </context>
 <context>

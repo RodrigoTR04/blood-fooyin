@@ -9,6 +9,13 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Albumhoes laden…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -242,6 +249,13 @@
     </message>
 </context>
 <context>
+    <name>covers</name>
+    <message>
+        <source>Settings…</source>
+        <translation>Instellingen…</translation>
+    </message>
+</context>
+<context>
     <name>desktop</name>
     <message>
         <source>Playlist</source>
@@ -296,10 +310,6 @@
     <message>
         <source>Position</source>
         <translation>Locatie</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Instellingen…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -377,10 +387,59 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Achtergrond</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Voorblad</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Achterblad</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Verplaatsen</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Toevoegen aan afspeel wachtrij</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Speel als volgende af</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Boomweergave</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Omhoog</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Terug</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vooruit</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation type="unfinished">Instellen als hoofdmap</translation>
     </message>
 </context>
 <context>

@@ -199,6 +199,13 @@
     </message>
 </context>
 <context>
+    <name>covers</name>
+    <message>
+        <source>Settings…</source>
+        <translation>Parametres…</translation>
+    </message>
+</context>
+<context>
     <name>desktop</name>
     <message>
         <source>Playlist</source>
@@ -250,10 +257,6 @@
     <message>
         <source>Position</source>
         <translation>Position</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Parametres…</translation>
     </message>
 </context>
 <context>
@@ -323,10 +326,36 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Funde</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Mover</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Árbor</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Al superiori</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Retro</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Avan</translation>
     </message>
 </context>
 <context>

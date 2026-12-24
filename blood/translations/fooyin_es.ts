@@ -9,6 +9,25 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Cargando ilustración…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>Ajustar a ventana</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Acercar</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Alejar</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -21,6 +40,10 @@
 </context>
 <context>
     <name>ask</name>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Crear un nuevo grupo vacío</translation>
+    </message>
     <message>
         <source>Rename</source>
         <translation>Renombrar</translation>
@@ -37,6 +60,10 @@
         <source>Delete</source>
         <translation type="unfinished">Borrar</translation>
     </message>
+    <message>
+        <source>Create</source>
+        <translation type="unfinished">Crear</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
@@ -47,10 +74,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Editar lista de reproducción automática</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="unfinished">Crear</translation>
     </message>
     <message>
         <source>Name</source>
@@ -283,6 +306,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Ajustes…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Buscar</translation>
     </message>
@@ -357,16 +384,8 @@
         <translation>Posición</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Nueva lista de reproducción</translation>
-    </message>
-    <message>
         <source>Text</source>
         <translation type="unfinished">Texto</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Ajustes…</translation>
     </message>
 </context>
 <context>
@@ -396,6 +415,10 @@
     <message>
         <source>Quit</source>
         <translation>Salir</translation>
+    </message>
+    <message>
+        <source>New playlist</source>
+        <translation>Nueva lista de reproducción</translation>
     </message>
     <message>
         <source>Move up</source>
@@ -435,6 +458,10 @@
         <translation>remover</translation>
     </message>
     <message>
+        <source>Remove the selected playlists</source>
+        <translation>Eliminar las listas de reproducción seleccionadas</translation>
+    </message>
+    <message>
         <source>Edit autoplaylist…</source>
         <translation>Editar lista de reproducción automática…</translation>
     </message>
@@ -445,6 +472,24 @@
     <message>
         <source>Front cover</source>
         <translation type="unfinished">Portada</translation>
+    </message>
+</context>
+<context>
+    <name>options</name>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Fondo</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Portada</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Contraportada</translation>
     </message>
 </context>
 <context>
@@ -463,6 +508,49 @@
     <message>
         <source>Button</source>
         <translation>Botón</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Reemplazar la lista de reproducción actual</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Agregar a cola de reproducción</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation type="unfinished">Siguiente a reproducir en la cola</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Reemplazar la cola de reproducción</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation type="unfinished">Árbol</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Subir</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Retroceder</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Avanzar</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Establecer como carpeta raíz</translation>
     </message>
 </context>
 <context>

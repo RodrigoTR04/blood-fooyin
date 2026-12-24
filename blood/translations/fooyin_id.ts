@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="id" sourcelanguage="en">
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Memuat Sampul…</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -26,16 +33,16 @@
         <source>Delete</source>
         <translation>Hapus</translation>
     </message>
+    <message>
+        <source>Create</source>
+        <translation type="unfinished">Buat</translation>
+    </message>
 </context>
 <context>
     <name>auto</name>
     <message>
         <source>Edit autoplaylist</source>
         <translation type="unfinished">Sunting Autoplaylist</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation type="unfinished">Buat</translation>
     </message>
     <message>
         <source>Name</source>
@@ -230,10 +237,60 @@
     </message>
 </context>
 <context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation type="unfinished">Sampul Depan</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation type="unfinished">Sampul Belakang</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
         <translation>Pindahkan</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipe</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Timpa dengan daftar putar saat ini</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Tambah ke antrian pemutaran</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Antrian untuk pemutaran berikutnya</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Timpa antrian pemutaran</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Ke atas</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Kembali</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Selanjutnya</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Atur sebagai root</translation>
     </message>
 </context>
 </TS>

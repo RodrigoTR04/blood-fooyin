@@ -13,6 +13,29 @@
     </message>
 </context>
 <context>
+    <name>art_part</name>
+    <message>
+        <source>Loading artwork…</source>
+        <translation>Lade Artwork…</translation>
+    </message>
+    <message>
+        <source>Fit to window</source>
+        <translation>An das Fenster anpassen</translation>
+    </message>
+    <message>
+        <source>Actual size</source>
+        <translation>Tatsächliche Größe</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Hineinzoomen</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Hinauszoomen</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Extract</source>
@@ -38,6 +61,14 @@
 <context>
     <name>ask</name>
     <message>
+        <source>New group</source>
+        <translation>Neue Gruppe</translation>
+    </message>
+    <message>
+        <source>Create a new empty group</source>
+        <translation>Erstelle eine neue leere Gruppe</translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Umbenennen</translation>
     </message>
@@ -58,6 +89,10 @@
         <translation>Öffnen</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation>Erstellen</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Zurücksetzen</translation>
     </message>
@@ -75,10 +110,6 @@
     <message>
         <source>Edit autoplaylist</source>
         <translation>Bearbeite automatische Wiedergabeliste</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Erstellen</translation>
     </message>
     <message>
         <source>Name</source>
@@ -286,6 +317,10 @@
         <translation>Equalizer</translation>
     </message>
     <message>
+        <source>Choose where to extract this embedded artwork</source>
+        <translation>Exportziel für dieses eingebettete Artwork auswählen</translation>
+    </message>
+    <message>
         <source>Choose…</source>
         <translation>Wähle…</translation>
     </message>
@@ -435,6 +470,10 @@
 <context>
     <name>covers</name>
     <message>
+        <source>Settings…</source>
+        <translation>Einstellungen…</translation>
+    </message>
+    <message>
         <source>Search</source>
         <translation>Suche</translation>
     </message>
@@ -582,10 +621,6 @@
         <translation type="unfinished">Position</translation>
     </message>
     <message>
-        <source>New playlist</source>
-        <translation>Neue Wiedergabeliste</translation>
-    </message>
-    <message>
         <source>ReplayGain</source>
         <translation>ReplayGain</translation>
     </message>
@@ -596,10 +631,6 @@
     <message>
         <source>Text</source>
         <translation>Text</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Einstellungen…</translation>
     </message>
     <message>
         <source>Off</source>
@@ -678,6 +709,10 @@
         <translation>Verlassen</translation>
     </message>
     <message>
+        <source>New playlist</source>
+        <translation>Neue Wiedergabeliste</translation>
+    </message>
+    <message>
         <source>Copy the selected tracks</source>
         <translation>Kopiere die ausgewählten Titel</translation>
     </message>
@@ -745,12 +780,28 @@
 <context>
     <name>menu</name>
     <message>
+        <source>Extract as…</source>
+        <translation>Extrahieren als…</translation>
+    </message>
+    <message>
         <source>Reverse</source>
         <translation>Umkehren</translation>
     </message>
     <message>
         <source>remove</source>
         <translation>entfernen</translation>
+    </message>
+    <message>
+        <source>New group…</source>
+        <translation>Neue Gruppe…</translation>
+    </message>
+    <message>
+        <source>Remove the selected playlists</source>
+        <translation>Entferne die ausgewählten Wiedergabelisten</translation>
+    </message>
+    <message>
+        <source>Restore playlist order</source>
+        <translation>Wiedergabelisten-Reihenfolge wiederherstellen</translation>
     </message>
     <message>
         <source>Edit autoplaylist…</source>
@@ -782,6 +833,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Hintergrund</translation>
+    </message>
+    <message>
         <source>Save as default</source>
         <translation>Als Voreinstellung speichern</translation>
     </message>
@@ -792,6 +847,17 @@
     <message>
         <source>Restore factory defaults</source>
         <translation>Werkseinstellungen wiederherstellen</translation>
+    </message>
+</context>
+<context>
+    <name>options_looks</name>
+    <message>
+        <source>Front Cover</source>
+        <translation>Albumcover (Vorderseite)</translation>
+    </message>
+    <message>
+        <source>Back Cover</source>
+        <translation>Albumcover (Rückseite)</translation>
     </message>
 </context>
 <context>
@@ -817,6 +883,53 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Schriftart</translation>
+    </message>
+</context>
+<context>
+    <name>places_part</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Geändert</translation>
+    </message>
+    <message>
+        <source>Replace current playlist</source>
+        <translation>Ersetze aktuelle Wiedergabeliste</translation>
+    </message>
+    <message>
+        <source>Add to playback queue</source>
+        <translation>Füge zur Wiedergabewarteschlange hinzu</translation>
+    </message>
+    <message>
+        <source>Queue to play next</source>
+        <translation>Gebe als nächstes wieder</translation>
+    </message>
+    <message>
+        <source>Replace playback queue</source>
+        <translation>Ersetze Wiedergabewarteschlange</translation>
+    </message>
+    <message>
+        <source>Tree</source>
+        <translation>Baumansicht</translation>
+    </message>
+    <message>
+        <source>Go up</source>
+        <translation>Nach oben</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Go forwards</source>
+        <translation>Vorwärts</translation>
+    </message>
+    <message>
+        <source>Set as root</source>
+        <translation>Als Hauptordner einstellen</translation>
     </message>
 </context>
 <context>

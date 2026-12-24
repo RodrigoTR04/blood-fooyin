@@ -47,6 +47,7 @@ priv fn draw_free_lists(p: Player, mut v: ui.View<Msg>, width: f32) {
                 v.row("group-$label", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: row }) { mut v =>
                     v.on_click(.Switcher(.Fold(label.clone())))
                     opens_menu(mut v, .Group { at: g })
+                    holds_lists(mut v, 0, label, true)
                     let inside = group_level(label).to_f32() * 12.0
                     v.spacer("inside", .Fixed { pt: inside }, .Fixed { pt: 1.0 })
                     if !script.is_empty() {
@@ -64,9 +65,10 @@ priv fn draw_free_lists(p: Player, mut v: ui.View<Msg>, width: f32) {
             for i in group.1 {
                 let list = p.lists[i]
                 let id = list.id
-                v.row("list-$id", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: if p.tab == (Tab.List { id }) { picked } else if p.active == id && !(p.playing is .None) { lit ?? row } else { row } }) { mut v =>
-                    v.on_click(.Switcher(.Go(id)))
+                v.row("list-$id", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: if p.tab == (Tab.List { id }) || p.switcher.chosen.contains(id) { picked } else if p.active == id && !(p.playing is .None) { lit ?? row } else { row } }) { mut v =>
                     tab_input(p, mut v, id, true)
+                    v.on_input { move e => match e.kind { .Down { button, .. } if button is .Left => ui.Reply.Send(if e.mods.cmd || e.mods.ctrl { Msg.Switcher(.Choose(id)) } else { Msg.Switcher(.Go(id)) }), _ => .Pass } }
+                    holds_lists(mut v, id, "", false)
                     if !script.is_empty() {
                         draw_head_lines(p, mut v, "said", p.scripted(script, fycore.Track { path: "" }, fycore.script.Context { own: list_variables(list, script), ..p.context() }), std.num.max(width - 26.0, 30.0))
                         return
@@ -79,43 +81,34 @@ priv fn draw_free_lists(p: Player, mut v: ui.View<Msg>, width: f32) {
         v.row("more", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
             button(mut v, p.look, "new", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
             button(mut v, p.look, "auto", p.look.say("+ Auto"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
+            button(mut v, p.look, "group", p.look.say("+ Group"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Ask(.Open(.NewGroup)))
         }
     }
 }
 
 /// Looking around in folders, with less around it than on the page for that.
 priv fn draw_free_places(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let f = p.part_font("DirectoryBrowser")
-    let z = f.times()
+    let below = p.num("DirectoryBrowser/ControlsPosition") == 1
+    if !below { draw_place_controls(p, mut v, width, field) }
+    draw_place_rows(p, mut v, width)
+    if below { draw_place_controls(p, mut v, width, field) }
+}
+
+priv fn draw_place_controls(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let q = p.places_page
-    let c = p.look.colours.clone()
-    let small = ui.kit.ButtonStyle { size: .Sm }
-    let strong = v.style(ui.Style { color: .Some(c.text), font: f.bold(), clip_children: true })
-    let plain = v.style(ui.Style { font: f.plain(), color: .Some(c.text), clip_children: true })
-    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let picked = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let name = fycore.archive.last_name(q.folder)
+    let controls = p.flag("DirectoryBrowser/Controls")
+    let location = p.flag("DirectoryBrowser/LocationBar")
+    if !controls && !location { return }
     v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
-        button(mut v, p.look, "back", p.look.say("Back"), ui.kit.ButtonStyle { size: .Sm, disabled: q.before.is_empty() }, .Places(.Back))
-        button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: q.folder == "/" || q.folder.is_empty() }, .Places(.Up))
-        v.field("path", p.look.say("Path of a folder"), q.typed, field) { move text => Msg.Places(.Type(text)) }
-        button(mut v, p.look, "go", p.look.say("Go"), small, .Places(.GoTyped))
-    }
-    v.scroll("places", ui.Box { w: .Fill, h: .Fill, gap: 1.0 }) { mut v =>
-        if q.places.is_empty() { v.text("nothing", if q.waiting { p.look.say("Looking…") } else { p.look.say("There's no music right in here.") }, v.style(ui.Style { font: f.plain(), color: .Some(c.muted) })) }
-        for i in 0..std.num.min(q.places.len(), MOST_PLACES) {
-            let one = q.places[i].clone()
-            v.row("place-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 24.0 * z }, align: .Center, style: if q.chosen.contains(one.name) { picked } else { row } }) { mut v =>
-                v.on_click(.Places(.Choose(i)))
-                v.text_box("name", if one.is_folder { "${one.name}/" } else { one.name.clone() }, .Fixed { pt: std.num.max(width - 26.0, 30.0) }, .Fixed { pt: 20.0 * z }, if one.is_folder { strong } else { plain })
-            }
+        if controls {
+            button(mut v, p.look, "back", if width > 380.0 { p.look.say("Back") } else { "‹" }, ui.kit.ButtonStyle { size: .Sm, disabled: q.before.is_empty() }, .Places(.Back))
+            button(mut v, p.look, "forward", if width > 380.0 { p.look.say("Forward") } else { "›" }, ui.kit.ButtonStyle { size: .Sm, disabled: q.after.is_empty() }, .Places(.Forward))
+            button(mut v, p.look, "up", p.look.say("Up"), ui.kit.ButtonStyle { size: .Sm, disabled: q.folder == p.places_root() || q.folder.is_empty() }, .Places(.Up))
         }
-    }
-    v.row("actions", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
-        let style = ui.kit.ButtonStyle { size: .Sm, disabled: q.folder.is_empty() }
-        button(mut v, p.look, "play", p.look.say("Play"), style, .Places(.Take(.New { name: name.clone(), plays: true })))
-        button(mut v, p.look, "queue", p.look.say("Queue"), style, .Places(.Take(.Queue)))
-        if width > 300.0 { button(mut v, p.look, "new", p.look.say("New playlist"), style, .Places(.Take(.New { name: name.clone(), plays: false }))) }
+        if location {
+            v.field("path", p.look.say("Path of a folder"), q.typed, field) { move text => Msg.Places(.Type(text)) }
+            button(mut v, p.look, "go", p.look.say("Go"), ui.kit.ButtonStyle { size: .Sm }, .Places(.GoTyped))
+        }
     }
 }
 
@@ -177,7 +170,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "SearchBar" => v.row("part", line) { mut v => v.field("search", p.look.say("Search"), p.search, field) { move text => Msg.Search(text) } }
         "SavedFilterSelector" => v.row("part", line) { mut v => draw_searches(p, mut v, width, field) }
         "TrackActions" => v.row("part", line) { mut v => draw_actions(p, mut v) }
-        "ArtworkPanel" => v.col("part", whole) { mut v => draw_picture(p, mut v, width, height) }
+        "ArtworkPanel" => v.col("part", whole) { mut v => draw_art_part(p, mut v, at, width, height) }
         "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
         "SelectionInfo" => v.col("part", whole) { mut v => if p.details.sections.is_empty() { draw_note(p, mut v, "Nothing is selected") } else { draw_sections(p, mut v, width) } }
         "ScriptDisplay" => draw_free_text(p, mut v, l, at, width, height)
@@ -297,7 +290,7 @@ priv fn draw_node(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         if down { v.row(node_key(at), size) { mut v => draw_held(p, mut v, l, at, w, h, first, field) } } else { v.col(node_key(at), size) { mut v => draw_held(p, mut v, l, at, w, h, first, field) } }
     } else {
         v.stack(node_key(at), size) { mut v =>
-            draw_part_behind(p, mut v, n, w, h)
+            draw_backdrop(p, mut v, p.part_backdrop(at), w, h)
             draw_part(p, mut v, l, at, w, h, field)
             if p.free.editing { draw_cover(p, mut v, l, at, picked) }
         }
@@ -433,7 +426,7 @@ priv fn draw_arranging(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, 
         if p.free.swapping { v.text("swap-hint", p.look.say("Press the part it changes places with"), muted) }
         v.space()
         button(mut v, p.look, "around", p.look.say("What it's in"), ui.kit.ButtonStyle { size: .Sm, disabled: parent is .None }, .Free(.Around))
-        if has_options(window_part(n.widget)) { button(mut v, p.look, "settings", p.look.say("Settings…"), small, .Option(.Open { group: window_part(n.widget), at: .Some(at) })) }
+        if !n.holds() || has_options(window_part(n.widget)) { button(mut v, p.look, "settings", p.look.say("Settings…"), small, .Option(.Open { group: window_part(n.widget), at: .Some(at) })) }
         button(mut v, p.look, "undo", p.look.say("Undo"), ui.kit.ButtonStyle { size: .Sm, disabled: p.free.before.is_empty() }, .Free(.Undo))
         button(mut v, p.look, "redo", p.look.say("Redo"), ui.kit.ButtonStyle { size: .Sm, disabled: p.free.after.is_empty() }, .Free(.Redo))
         button(mut v, p.look, "layouts", p.look.say("Layouts"), small, .Free(.Open))
