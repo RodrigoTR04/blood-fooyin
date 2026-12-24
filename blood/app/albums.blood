@@ -17,6 +17,8 @@ pub struct AlbumRun {
 pub struct Thumb {
     pub art: Option<Artwork> = .None
     pub used: u64 = 0
+    /// What's shown below it, if covers have reflections.
+    pub mirror: ui.ImageId = no_picture()
 }
 
 priv fn is_same_album(a: fycore.Track, b: fycore.Track) -> bool { a.album == b.album && a.album_artists == b.album_artists && (!a.album.is_empty() || a.artists == b.artists) }
@@ -107,7 +109,7 @@ pub fn Player.old_thumbs(mut p: Player) -> Vec<ui.ImageId> {
     for key in [k.clone() for k in p.thumbs.keys_view()] {
         let old = if p.thumbs.lookup(key) is .Some(t) { t.used <= limit && t.used < p.thumb_turn } else { false }
         if !old { continue }
-        if p.thumbs.remove(key) is .Some(t) { if t.art is .Some(art) { out.push(art.image) } }
+        if p.thumbs.remove(key) is .Some(t) { if t.art is .Some(art) { out.push(art.image) }; if !t.mirror.is_none() { out.push(t.mirror) } }
     }
     out
 }
@@ -120,19 +122,36 @@ pub fn Player.select_album(mut p: Player, at: u64, toggle: bool) {
     p.cursor = .Some(p.row_id(p.shown[at]))
 }
 
-/// The cover in a header, `side` wide and high.
+/// How far the text of a header is from its cover.
+fn Player.cover_gap(p: Player) -> f32 { p.size("PlaylistWidget/ImagePadding") + 5.0 }
+
+/// The cover in a header, which has `side` for it and what's around it.
 priv fn draw_head_cover(p: Player, mut v: ui.View<Msg>, t: fycore.Track, side: f32) {
-    let art: Option<Artwork> = if p.thumbs.lookup(thumb_key(p, t)) is .Some(thumb) { thumb.art } else { .None }
-    let empty = v.style(ui.Style { bg: .Some(p.look.colours.surface), radius: 4.0 })
-    v.col("cover", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: if art is .None { empty } else { v.style(ui.Style {}) } }) { mut v =>
-        if art is .Some(a) {
-            let part = side / std.num.max(a.width, a.height).to_f32()
-            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+    let found: Option<Thumb> = p.thumbs.lookup(thumb_key(p, t))
+    let art: Option<Artwork> = if found is .Some(thumb) { thumb.art } else { .None }
+    let mirror: ui.ImageId = if found is .Some(thumb) { thumb.mirror } else { ui.ImageId.none() }
+    let radius = p.size("PlaylistWidget/ArtworkCornerRadius")
+    let empty = v.style(ui.Style { bg: .Some(p.look.colours.surface), radius: std.num.max(radius, 4.0) })
+    let shaped = v.style(ui.Style { radius, clip_children: radius > 0.0 })
+    let below = if p.flag("PlaylistWidget/ArtworkReflection") { p.size("PlaylistWidget/ArtworkReflectionHeight") / 100.0 } else { 0.0 }
+    let gap = if below > 0.0 { p.size("PlaylistWidget/ArtworkReflectionGap") } else { 0.0 }
+    let top = p.size("PlaylistWidget/ImagePaddingTop")
+    // The cover gets smaller for its reflection to fit.
+    let whole = std.num.max((side - top - gap) / (1.0 + below), 8.0)
+    v.col("cover", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: if below > 0.0 || top > 0.0 { .Start } else { .Center }, style: if art is .None { empty } else { v.style(ui.Style {}) } }) { mut v =>
+        let .Some(a) = art else { return }
+        let part = whole / std.num.max(a.width, a.height).to_f32()
+        let size = ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }
+        if top > 0.0 { v.spacer("top", .Fixed { pt: 1.0 }, .Fixed { pt: top }) }
+        v.col("shape", ui.Box { w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h }, style: shaped }) { mut v => v.image_styled("picture", size, a.image, shaped) }
+        if below > 0.0 && !mirror.is_none() {
+            v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: gap })
+            v.image("mirror", ui.Size { w: size.w, h: size.h * below }, mirror)
         }
     }
 }
 
-priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64) {
+priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64, says: bool, covered: bool) {
     let t = p.row_track(p.shown[at])
     let run = p.albums[at]
     let c = p.look.colours.clone()
@@ -145,8 +164,9 @@ priv fn draw_album(p: Player, mut v: ui.View<Msg>, at: u64) {
     if !t.genres.is_empty() { details.push(t.genres[0].clone()) }
     details.push(if run.count == 1 { "1 track" } else { "${run.count} tracks" })
     details.push(fycore.format_duration(run.total_ms))
-    v.row("album", ui.Box { w: .Fill, h: .Fixed { pt: ALBUM_HEAD }, gap: 10.0, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
-        draw_head_cover(p, mut v, t, COVER_SIDE)
+    v.row("album", ui.Box { w: .Fill, h: .Fixed { pt: ALBUM_HEAD }, gap: p.cover_gap(), align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+        if covered { draw_head_cover(p, mut v, t, COVER_SIDE) }
+        if !says { return }
         v.col("about", ui.Box { w: .Fill, h: .Hug, gap: 1.0 }) { mut v =>
             v.text_box("title", if t.album.is_empty() { p.look.say("Unknown album") } else { t.album.clone() }, .Fill, .Fixed { pt: 19.0 }, strong)
             v.text_box("who", if who.is_empty() { p.look.say("Unknown artist") } else { who }, .Fill, .Fixed { pt: 18.0 }, plain)

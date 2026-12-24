@@ -33,6 +33,20 @@ pub fn read_qt_font(text: str) -> (str, u64) {
 fn Player.find_part_fonts(mut p: Player) {
     let out: Map<str, PartFont> = Map.new()
     let families: Vec<str> = []
+    for r in p.options.rows.values_view() {
+        if r.2 != "font" || p.opt(r.0).is_empty() { continue }
+        let font = read_qt_font(p.opt(r.0))
+        let one = PartFont {}
+        if font.1 > 0 { one.size = std.num.clamp(font.1.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 60.0) }
+        if !font.0.is_empty() && families.len() < MOST_FAMILIES {
+            let n = families.len()
+            for i in 0..families.len() { if families[i] == font.0 { n = i } }
+            if n == families.len() { families.push(font.0) }
+            one.face = (FIRST_FACE + n * 2).to_u8()
+            one.strong = (FIRST_FACE + n * 2 + 1).to_u8()
+        }
+        out.insert(r.0.clone(), one)
+    }
     if p.free.layout is .Some(l) {
         for at in l.all() {
             let text = l.nodes[at].text_of("Font")
@@ -56,6 +70,9 @@ fn Player.find_part_fonts(mut p: Player) {
     p.free.fonts = out
     p.free.families = families
 }
+
+/// The font that a setting says.
+pub fn Player.font_of(p: Player, key: str) -> PartFont { p.free.fonts.lookup(key) ?? PartFont {} }
 
 /// The font of a part, by its name or by where it is in the layout.
 pub fn Player.part_font(p: Player, part: str) -> PartFont { if p.is_free() { p.free.fonts.lookup(part) ?? PartFont {} } else { PartFont {} } }

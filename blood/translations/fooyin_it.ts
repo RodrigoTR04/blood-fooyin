@@ -398,6 +398,10 @@
         <translation>Testo</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Impostazioni…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Spento</translation>
     </message>
@@ -436,6 +440,13 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Svuota playlist</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
     <message>
         <source>Name of the playlist</source>
@@ -470,6 +481,21 @@
     <message>
         <source>Front cover</source>
         <translation>Copertina Frontale</translation>
+    </message>
+</context>
+<context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Salva come predefinito</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Ripristina le impostazioni predefinite salvate</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Ripristina le impostazioni di fabbrica</translation>
     </message>
 </context>
 <context>

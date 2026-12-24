@@ -182,6 +182,10 @@
 <context>
     <name>free_draw</name>
     <message>
+        <source>Settings…</source>
+        <translation>Nastavenia…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished">Vypnutý</translation>
     </message>

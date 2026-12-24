@@ -1,0 +1,64 @@
+/// The tabs of the playlists, and what they're called.
+namespace fooyin
+
+/// What a script for a playlist can use: its name, how many tracks it has, how long and how large they are.
+priv fn list_variables(l: fycore.playlist.Playlist, script: str) -> Map<str, str> {
+    let own: Map<str, str> = Map.new()
+    let count = "${l.entries.len()}"
+    own.insert("PLAYLIST_NAME", l.name.clone())
+    own.insert("NODE_NAME", l.name.clone())
+    own.insert("TRACKCOUNT", count.clone())
+    own.insert("COUNT", count)
+    own.insert("IS_GROUP", "")
+    // Adding all of them up is only worth it if that's shown.
+    if script.contains("playlist_duration") || script.contains("playlist_size") {
+        let long: u64 = 0
+        let large: u64 = 0
+        for e in l.entries {
+            long += e.track.duration_ms
+            large += e.track.file_size
+        }
+        own.insert("PLAYLIST_DURATION", fycore.format_duration(long))
+        own.insert("PLAYLIST_SIZE", fycore.script.size_text(large))
+    }
+    own
+}
+
+/// What the tab of a playlist says.
+pub fn Player.tab_label(p: Player, l: fycore.playlist.Playlist) -> str {
+    let script = p.opt("PlaylistTabs/TitleScript")
+    if script == "%playlist_name%" || script.is_empty() || l.id == LIBRARY { return p.list_title(l) }
+    let cx = p.context()
+    cx.own = list_variables(l, script)
+    let text = without_marks(p.scripted(script, fycore.Track { path: "" }, cx))
+    if fycore.text.trimmed(text).is_empty() { p.list_title(l) } else { text }
+}
+
+/// Draws a tab for each playlist that fits. `room` is what they have together, and `fills` whether they take all of it.
+pub fn draw_tabs_of_lists(p: Player, mut v: ui.View<Msg>, room: f32, down: bool) {
+    let some = if down { [i for i in 0..p.lists.len()] } else { p.fitting_tabs(room) }
+    let fills = p.flag("PlaylistTabs/ExpandToFill")
+    let closes = p.flag("PlaylistTabs/ShowCloseButton")
+    let style = v.style(ui.Style { clip_children: true })
+    let wide = room / some.len().to_f32() - 6.0
+    for i in some {
+        let list = p.lists[i]
+        let id = list.id
+        let kind: ui.kit.ButtonKind = if p.tab == (Tab.List { id }) { .Primary } else { .Ghost }
+        if fills {
+            v.row("wide-$id", ui.Box { w: .Fixed { pt: std.num.max(wide, 40.0) }, h: .Hug, justify: .Center, style }) { mut v => button(mut v, p.look, "list-$id", p.tab_label(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id })) }
+            v.on_click(.Show(.List { id }))
+        } else { button(mut v, p.look, "list-$id", p.tab_label(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id })) }
+        tab_input(p, mut v, id, false)
+        if closes && id != LIBRARY { button(mut v, p.look, "close-$id", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Ask(.Open(.Delete(id)))) }
+    }
+}
+
+/// The buttons after them.
+pub fn draw_tab_buttons(p: Player, mut v: ui.View<Msg>) {
+    if p.flag("PlaylistTabs/ShowAddButton") {
+        button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
+        takes_drops(p, mut v, .NewList)
+    }
+    if p.flag("PlaylistTabs/ShowClearButton") { button(mut v, p.look, "clear-list", p.look.say("Clear playlist"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: !p.can_edit() }, .ClearShown) }
+}

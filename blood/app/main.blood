@@ -166,7 +166,12 @@ priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std
             let .Some(old) = p.thumbs.remove(f.key) else { continue }
             let id = ui.ImageId.none()
             let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
-            p.thumbs.insert(f.key.clone(), Thumb { art: if id.is_none() { .None } else { .Some(Artwork { image: id, width: image.width, height: image.height }) }, used: old.used })
+            let mirror = ui.ImageId.none()
+            if !id.is_none() && p.flag("PlaylistWidget/ArtworkReflection") {
+                let below = mirrored_image(image, p.size("PlaylistWidget/ArtworkReflectionHeight") / 100.0, p.size("PlaylistWidget/ArtworkReflectionOpacity") / 100.0)
+                let _ = r.with_window(.Main) { mut sh => mirror = sh.upload_image(below.rgba.view_of(), below.width, below.height) }
+            }
+            p.thumbs.insert(f.key.clone(), Thumb { mirror, art: if id.is_none() { .None } else { .Some(Artwork { image: id, width: image.width, height: image.height }) }, used: old.used })
         }
         r.invalidate(.Main)
     }
@@ -808,7 +813,7 @@ priv fn show(
             if p.focus_cell {
                 p.focus_cell = false
                 if p.cell is .Some(c) && !p.is_free() { for i in 0..p.shown.len() { if p.row_id(p.shown[i]) == c.row {
-                    let list = ui.Id.root().child("window").child("page").child("body").child("content").child("list-side").child("tracks")
+                    let list = ui.Id.root().child("window").child("page").child("body").child("content").child("list-side").child("rows").child("across").child("tracks-side").child("tracks")
                     cmds.focus(list.index(i).child("track").child("editing").child("cell"))
                 } } }
             }

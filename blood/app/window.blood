@@ -10,7 +10,7 @@ priv const TOOLS_HEIGHT: f32 = 36.0
 
 pub fn list_space(p: Player, window_height: f32) -> f32 {
     let tools = if p.tools { TOOLS_HEIGHT } else { 0.0 }
-    std.num.max(window_height - CHROME_HEIGHT - p.bar_space() - tools - p.wave_space() - p.visual_space() - p.radio_space() - p.searches_space() - p.bars_space(), ROW_HEIGHT)
+    std.num.max(window_height - CHROME_HEIGHT - p.bar_space() - tools - p.wave_space() - p.visual_space() - p.radio_space() - p.searches_space() - p.bars_space() + (if p.shows_header() { 0.0 } else { ROW_HEIGHT + 8.0 }), ROW_HEIGHT)
 }
 
 priv fn cell(mut v: ui.View<Msg>, key: str, text: str, width: f32, height: f32, style: ui.StyleId) {
@@ -46,10 +46,13 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
             v.text_box("mark", if now && p.state == fyaudio.PAUSED { "⏸" } else if now { "▶" } else if !(place is .None) && place == p.stop_at { "■" } else { "" }, .Fill, .Fixed { pt: 20.0 }, lit)
             return
         }
+        // What isn't set only shows under the pointer, if that's wanted.
+        let shy = p.flag(if editor == .Heart { "Playlist/LoveEditorOnlyOnHover" } else { "Playlist/RatingEditorOnlyOnHover" })
+        let faint = if shy { v.style(ui.Style { font: p.part_font("Playlist").plain(), color: .Some(p.look.colours.muted), opacity: 0.0, hover_opacity: .Some(1.0), inherit_hover: true }) } else { dim }
         if editor == .Heart {
             v.row("heart", ui.Box { w: .Fixed { pt: STAR_WIDTH + 4.0 }, h: .Fill, align: .Center }) { mut v =>
                 v.on_click(.LoveRow(at))
-                v.text_box("mark", if t.stats.loved { "♥" } else { "♡" }, .Fill, .Fixed { pt: 20.0 }, if t.stats.loved { lit } else { dim })
+                v.text_box("mark", if t.stats.loved { "♥" } else { "♡" }, .Fill, .Fixed { pt: 20.0 }, if t.stats.loved { lit } else { faint })
             }
             return
         }
@@ -59,7 +62,7 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
             // They get narrower than usual before they'd be cut off.
             v.row("star-$star", ui.Box { w: .Fixed { pt: std.num.min(STAR_WIDTH, width / 5.0) }, h: .Fill, align: .Center }) { mut v =>
                 v.on_click(.StarRow { at, star })
-                v.text_box("mark", if half >= star * 2 { look.full.clone() } else if half == star * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if half >= star * 2 - 1 { lit } else { dim })
+                v.text_box("mark", if half >= star * 2 { look.full.clone() } else if half == star * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if half >= star * 2 - 1 { lit } else { faint })
             }
         }
     }
@@ -111,20 +114,25 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let high = p.track_height()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let striped = p.flag("PlaylistWidget/AlternatingColours")
+    let other = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.009)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let own_font = !p.opt("PlaylistWidget/PlayingRowFont").is_empty()
+    let playing_font = if own_font { p.font_of("PlaylistWidget/PlayingRowFont").plain() } else { f.bold() }
     let found = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.16)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
     let lit = if read_colour(p.wanted_look.playing) is .Some(c) { v.style(ui.Style { bg: .Some(ui.Color.from_rgb(c, 1.0)), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) }) } else { plain }
     let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
-    let heard = v.style(ui.Style { color: .Some(theme.accent), font: f.bold() })
+    let heard = v.style(ui.Style { color: .Some(theme.accent), font: playing_font })
     // The accent colour can't be read on a selected row, so weight alone marks the track there.
-    let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: f.bold() })
+    let heard_chosen = v.style(ui.Style { color: .Some(theme.text), font: playing_font })
     // One that can't be played.
     let gone = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), clip_children: true })
     // The same four for text that isn't on the left: gone, usual, heard and chosen, and heard.
     let sided: Vec<ui.StyleId> = []
     for look in [(theme.muted, false), (p.look.colours.text, false), (theme.text, true), (theme.accent, true)] { for align in [ui.TextAlign.Center, ui.TextAlign.Right] {
-        sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { f.bold() } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } }))
+        sided.push(v.style(ui.Style { color: .Some(look.0), font: if look.1 { playing_font } else { f.plain() }, clip_children: true, text_align: .Some(align), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } }))
     } }
     let cell_field = field_spec(mut v, p.look)
+    let numbered = p.flag("Playlist/ShowQueueIndexes")
     cell_field.h = .Fixed { pt: std.num.min(high - 2.0, 24.0) }
     let rows_end: f32 = 0.0
     for i in at.first..at.end { rows_end += p.row_height(i) }
@@ -143,13 +151,13 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             let is_playing = p.is_playing(id)
             let is_chosen = p.selected.contains(id)
             let main = if p.broken.contains(t.key()) { gone } else if !is_playing { text } else if is_chosen || !(read_colour(p.wanted_look.playing) is .None) { heard_chosen } else { heard }
-            let row_style = if is_chosen { chosen } else if p.finding.ids.contains(id) { found } else if is_playing { lit } else { plain }
+            let row_style = if is_chosen { chosen } else if p.finding.ids.contains(id) { found } else if is_playing { lit } else if striped && i % 2 == 1 { other } else { plain }
             // Texts that don't fit, by their columns.
             let cuts: Vec<str> = ["" for _ in 0..columns.len()]
             let mark: Option<bool> = if p.drag.over is .Some(.Row { id: over, after }) { if over == id && p.drag.on { .Some(after) } else { .None } } else { .None }
             let places = if cx.row is .Some(info) { info.queued.clone() } else { [] }
             v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: p.row_height(i) } }) { mut v =>
-            if !(p.list_style is .None) { draw_heads(p, mut v, i, width) } else if p.has_head(i) { draw_album(p, mut v, i) }
+            if !(p.list_style is .None) { draw_heads(p, mut v, i, width) } else if p.has_head(i) { draw_album(p, mut v, i, true, true) }
             if mark == .Some(false) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
             v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: if mark is .None { high } else { high - 2.0 } }, align: .Center, style: row_style }) { mut v =>
                 if p.tab is .Radio { draw_icon(p, mut v, t) }
@@ -170,7 +178,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     }
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
                     // The first column wide enough for a title says where the track is in the queue.
-                    if n == p.main_column() && !places.is_empty() { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
+                    if n == p.main_column() && !places.is_empty() && numbered { value.push("  [${std.text.join(["$q" for q in places], ", ")}]") }
                     if n == p.main_column() && !(p.stop_at is .None) { if place_at(p, i) == p.stop_at { value.push("  ■") } }
                     if marked[n] || value.contains("\n") {
                         let usual = if p.broken.contains(t.key()) { theme.muted } else if is_playing && !is_chosen { theme.accent } else { p.look.colours.text }
@@ -197,7 +205,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                             right += widths[n]
                             if column is .None && e.x < right { column = .Some(n) }
                         }
-                        ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y, column })
+                        ui.Reply.Send(Msg.Press { at: i, toggle, extend: e.mods.shift, x: e.rect.x + e.x, y: e.rect.y + e.y, column, within: e.y, left: e.rect.x })
                     }
                     .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.PressRow { at: i, twice: false })
                     .Move => {
@@ -228,6 +236,9 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             // Rows say so themselves.
             .Move if dragging && e.y > rows_end => ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.End), x: e.rect.x + e.x, y: e.rect.y + e.y }))
             .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Space, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Down { button, .. } if button is .Left && e.y > rows_end => ui.Reply.Send(Msg.Drag(.Sweep { row: .None, within: e.y - rows_end, x: e.rect.x + e.x, y: e.rect.y + e.y, left: e.rect.x }))
+            .Move if held && !dragging => ui.Reply.Send(Msg.Drag(.Move { x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Up { button } if button is .Left && held => ui.Reply.Send(Msg.Drag(.Release))
             _ => .Pass
         }
     }
@@ -299,15 +310,9 @@ priv const OTHER_TABS: f32 = 640.0
 priv fn draw_tabs(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("tabs", ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
         let some = p.fitting_tabs(width - OTHER_TABS)
-        for i in some {
-            let list = p.lists[i]
-            let kind: ui.kit.ButtonKind = if (p.tab == Tab.List { id: list.id }) { .Primary } else { .Ghost }
-            button(mut v, p.look, "list-${list.id}", p.list_title(list), ui.kit.ButtonStyle { kind, size: .Sm }, .Show(.List { id: list.id }))
-            tab_input(p, mut v, list.id)
-        }
+        draw_tabs_of_lists(p, mut v, width - OTHER_TABS, false)
         if p.lists.len() > 2 || some.len() < p.lists.len() || !p.switcher.gone.is_empty() { button(mut v, p.look, "all-lists", p.look.fill("All (%1)", ["${p.lists.len() - 1}"]), ui.kit.ButtonStyle { kind: if p.switcher.open { .Primary } else { .Secondary }, size: .Sm }, .Switcher(.Open)) }
-        button(mut v, p.look, "new-list", "+", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .NewPlaylist)
-        takes_drops(p, mut v, .NewList)
+        draw_tab_buttons(p, mut v)
         button(mut v, p.look, "new-auto", p.look.say("+ Auto"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.New))
         v.space()
         if p.free.layout is .None {
@@ -478,6 +483,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.tools || empty { draw_tools(p, mut v, field) }
     if p.equaliser_open {
         draw_equaliser(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.part_page.open {
+        draw_part_page(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }
@@ -692,9 +702,7 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
             v.col("list-side", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
                 let filters = p.filter_height(v.height())
                 if filters > 0.0 { draw_filters(p, mut v, room, filters - 8.0, field) }
-                draw_header(p, mut v, room)
-                if (p.tab is .Radio) && p.shown.is_empty() { v.text("radio-hint", p.radio_hint(), v.style(ui.Style { color: .Some(theme.muted) })) }
-                draw_rows(p, mut v, room)
+                draw_track_list(p, mut v, room)
             }
             if p.has_panel(width) && !sides.artwork_left { draw_panel(p, mut v, field) }
             if p.has_browser(width) && sides.browser_right { draw_browser(p, mut v, BROWSE_WIDTH, field) }

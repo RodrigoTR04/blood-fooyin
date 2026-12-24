@@ -24,17 +24,46 @@ pub enum BrowseMsg {
     Scroll(f32)
     /// Types the user's own grouping, and uses it.
     Type(str)
+    TypeSort(str)
+    TypeGroups(str)
     UseOwn
+    /// Looks for something in the tree.
+    Find(str)
+    /// Pressed twice, or with the middle button.
+    Press { row: u64, twice: bool }
     /// Makes a playlist of what's chosen.
     ToPlaylist
+}
+
+/// How the user groups the library: what rows say, and scripts for which tracks belong together and for their order if those
+/// are others.
+@derive(Eq)
+pub struct Grouping {
+    pub display: str = OWN_GROUPING
+    pub groups: str = ""
+    pub sort: str = ""
+}
+
+/// The scripts on one line, and back. A line with one of them is what rows say.
+pub fn Grouping.text(g: Grouping) -> str { if g.groups.is_empty() && g.sort.is_empty() { g.display.clone() } else { "${g.display}\u{1f}${g.groups}\u{1f}${g.sort}" } }
+pub fn read_grouping(text: str) -> Grouping {
+    let x = text.split("\u{1f}")
+    if x.len() < 3 { Grouping { display: text.clone() } } else { Grouping { display: x[0].clone(), groups: x[1].clone(), sort: x[2].clone() } }
 }
 
 pub struct BrowsePage {
     pub open: bool = false
     pub group: u64 = 0
     /// The user's own grouping, which comes after the others, and what's typed for it.
-    pub own: str = OWN_GROUPING
-    pub typed: str = OWN_GROUPING
+    pub own: Grouping = Grouping {}
+    pub typed: Grouping = Grouping {}
+    /// What rows say, if a script is needed for that.
+    priv says: Option<fycore.script.Script> = .None
+    /// What's looked for in the tree, and the nodes that were open before that.
+    pub find: str = ""
+    priv folded: Option<Set<str>> = .None
+    /// When something was opened or closed last, for moving the rows.
+    priv moved: i64 = 0
     pub tree: fycore.tree.Tree = fycore.tree.Tree {}
     /// The paths of the nodes that are open, and of the one that's chosen.
     priv unfolded: Set<str> = Set.new()
@@ -64,7 +93,8 @@ priv fn browse_rows(mut p: Player, height: f32) {
     let count = p.browse.rows.len() + 1
     let high = p.browse_row()
     let units = ui.engine.height_units(high)
-    p.browse.view = ui.VList.from(count, 0, [units for _ in 0..count], [false for _ in 0..count], height, high * 4.0)
+    let first = if p.flag("LibraryTree/ShowSummaryNode") { units } else { 0 }
+    p.browse.view = ui.VList.from(count, 0, [if i == 0 { first } else { units } for i in 0..count], [false for _ in 0..count], height, high * 4.0)
     let _ = p.browse.view.scroll_to(offset)
 }
 
@@ -86,9 +116,27 @@ pub fn Player.update_tree(mut p: Player) needs { std.sys.Clock } {
     if !p.browse.open || !p.browse.stale { return }
     p.browse.stale = false
     let all = fycore.tree.groupings()
-    let script = fycore.script.parse(if p.browse.group < all.len() { all[p.browse.group].script.clone() } else { p.browse.own.clone() }, .IgnoreLayout)
-    p.browse.tree = fycore.tree.build(script, p.lists[0].entries, p.context())
+    let own = if p.browse.group < all.len() { Grouping { display: all[p.browse.group].script.clone() } } else { p.browse.own.clone() }
+    let display = fycore.script.parse(own.display, .IgnoreLayout)
+    let groups = if own.groups.is_empty() { fycore.script.parse(own.display, .IgnoreLayout) } else { fycore.script.parse(own.groups, .IgnoreLayout) }
+    let sort: Option<fycore.script.Script> = if own.sort.is_empty() { .None } else { .Some(fycore.script.parse(own.sort, .IgnoreLayout)) }
+    let cx = p.context()
+    let keep: Vec<bool> = []
+    let found: u64 = 0
+    if !p.browse.find.is_empty() {
+        let query = fycore.script.Query.parse_with(p.browse.find, p.search_rules)
+        for e in p.lists[0].entries {
+            let fits = query.matches(e.track, cx)
+            if fits { found += 1 }
+            keep.push(fits)
+        }
+    }
+    p.browse.tree = fycore.tree.build_with(groups, sort, keep, p.lists[0].entries, cx)
+    // Rows with a script of their own, or that count what's in them, are worked out as they're drawn.
+    p.browse.says = if own.groups.is_empty() && !own.display.contains("count%") && !own.display.contains("<") { .None } else { .Some(display) }
     p.browse.playing_key = ""
+    // Few enough results are all shown at once.
+    if !p.browse.find.is_empty() && found.to_i64() <= p.num("LibraryTree/AutoExpandSearchResultLimit") { for n in p.browse.tree.nodes { if !n.children.is_empty() { let _ = p.browse.unfolded.insert(n.path.clone()) } } }
     unfold(mut p)
     if p.browse.chosen is .None { return }
     choose_tracks(mut p)
@@ -122,8 +170,24 @@ pub fn Player.fit_browser(mut p: Player, list_height: f32) {
 /// How many groupings the user has given a name.
 priv fn own_groupings(p: Player) -> u64 { [x.name.clone() for x in p.presets if x.kind == "tree"].len() }
 
-/// How high what's above the tree is.
-priv fn browse_head(p: Player) -> f32 { BROWSE_HEAD * (1.0 + (if p.browse.group >= fycore.tree.groupings().len() { 2.0 + own_groupings(p).to_f32() } else { 0.0 }) + if p.browse.chosen is .None { 0.0 } else { 1.0 }) }
+/// How high what's above and below the tree is.
+priv fn browse_head(p: Player) -> f32 {
+    let own = p.browse.group >= fycore.tree.groupings().len()
+    let heads = if p.flag("LibraryTree/Header") { 1.0 + (if own { 4.0 + own_groupings(p).to_f32() } else { 0.0 }) } else { 0.0 }
+    BROWSE_HEAD * (heads + (if p.flag("LibraryTree/ShowControls") { 1.0 } else { 0.0 }) + if p.browse.chosen is .None { 0.0 } else { 1.0 })
+}
+
+/// Keeps what's open in the tree for the next time, and brings it back.
+pub fn Player.tree_state(p: Player) -> str {
+    if !p.flag("LibraryTree/RestoreState") { return "" }
+    let all = [x.clone() for x in p.browse.unfolded.items_view()]
+    all.sort()
+    std.json.encode(all)
+}
+pub fn Player.use_tree_state(mut p: Player, text: str) {
+    if text.is_empty() || !p.flag("LibraryTree/RestoreState") { return }
+    if (try std.json.decode<Vec<str>>(text)).ok() is .Some(all) { for x in all { let _ = p.browse.unfolded.insert(x.clone()) } }
+}
 
 priv fn choose_node(mut p: Player, row: u64) {
     if row > p.browse.rows.len() { return }
@@ -156,17 +220,42 @@ pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio
             if row == 0 || row > p.browse.rows.len() { return }
             let path = p.browse.tree.nodes[p.browse.rows[row - 1]].path.clone()
             if !p.browse.unfolded.remove(path) { let _ = p.browse.unfolded.insert(path) }
+            p.browse.moved = fycore.date.now_ms()
             unfold(mut p)
         }
-        .Choose(row) => choose_node(mut p, row)
+        .Choose(row) => {
+            choose_node(mut p, row)
+            if row > 0 && p.flag("LibraryTree/ExpandOnSingleClick") { p.update_browser(.Unfold(row), mut out) }
+            p.follow_selection("LibraryTree", mut out)
+        }
+        .Find(text) => {
+            // What was open is again once nothing's looked for.
+            if p.browse.find.is_empty() && !text.is_empty() { p.browse.folded = .Some(p.browse.unfolded.clone()) }
+            p.browse.find = text.clone()
+            if text.is_empty() { if std.mem.take(mut p.browse.folded) is .Some(old) { p.browse.unfolded = old } }
+            p.browse.stale = true
+            p.update_tree()
+            let _ = p.browse.view.scroll_to(0)
+        }
+        // This needs what the player can do.
+        .Press { .. } => {}
         .Play(row) => {
             choose_node(mut p, row)
             if place_at(p, 0) is .Some(place) { start(mut p, place, mut out) }
         }
         .Scroll(dy) => { let _ = p.browse.view.scroll_by(dy) }
-        .Type(text) => { p.browse.typed = text.clone() }
+        .Type(text) => { p.browse.typed.display = text.clone() }
+        .TypeSort(text) => { p.browse.typed.sort = text.clone() }
+        .TypeGroups(text) => { p.browse.typed.groups = text.clone() }
         .UseOwn => {
-            let script = fycore.script.parse(p.browse.typed, .IgnoreLayout)
+            for other in [p.browse.typed.groups.clone(), p.browse.typed.sort.clone()] {
+                let script = fycore.script.parse(other, .IgnoreLayout)
+                if !script.errors.is_empty() {
+                    p.message = script.errors[0].message.clone()
+                    return
+                }
+            }
+            let script = fycore.script.parse(p.browse.typed.display, .IgnoreLayout)
             if !script.errors.is_empty() || script.exprs.is_empty() {
                 p.message = if script.errors.is_empty() { p.look.say("Type how to group the library, with || between the levels") } else { script.errors[0].message.clone() }
                 return
@@ -187,81 +276,174 @@ pub fn Player.update_browser(mut p: Player, msg: BrowseMsg, mut out: Vec<fyaudio
     }
 }
 
+/// Does what's wanted when a row of the tree is pressed twice, or with the middle button.
+fn Player.press_branch(mut p: Player, row: u64, twice: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let does = p.num(if twice { "LibraryTree/DoubleClickBehaviour" } else { "LibraryTree/MiddleClickBehaviour" })
+    let has_more = row > 0 && row <= p.browse.rows.len() && !p.browse.tree.nodes[p.browse.rows[row - 1]].children.is_empty()
+    if twice && (does == 0 || (does == 5 && has_more)) {
+        p.update_browser(.Unfold(row), mut out)
+        return
+    }
+    if does == 0 { return }
+    if !twice { choose_node(mut p, row) }
+    if does == 5 {
+        p.update_browser(.Play(row), mut out)
+        return
+    }
+    p.open_library()
+    take_all(mut p)
+    p.do_with(does, p.flag("LibraryTree/StartPlaybackOnSend"), p.opt("LibraryTree/SelectionPlaylistName"), mut out, mut jobs)
+}
+
+/// Shows the library, where what's chosen in the tree and the filters is.
+fn Player.open_library(mut p: Player) { if p.tab != (Tab.List { id: LIBRARY }) { open_tab(mut p, .List { id: LIBRARY }) } }
+
+/// Puts what's chosen in the playlist for results, if one is wanted for that part.
+fn Player.follow_selection(mut p: Player, group: str, mut out: Vec<fyaudio.Command>) {
+    if !p.flag("$group/SelectionPlaylistEnabled") || p.tab != (Tab.List { id: LIBRARY }) { return }
+    let kept = p.selected.clone()
+    take_all(mut p)
+    let tracks = p.sent_tracks()
+    p.selected = kept
+    let keeps = p.flag("$group/KeepAlive")
+    let id = p.fill_named(p.opt("$group/SelectionPlaylistName"), tracks, keeps)
+    if p.flag("$group/SelectionPlaylistAutoSwitch") { open_tab(mut p, .List { id }) }
+    edited(mut p, mut out)
+}
+
+/// The field for looking something up in the tree.
+priv fn draw_tree_find(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    v.row("find", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
+        v.field("tree-find", p.look.say("Search library"), p.browse.find, field) { move text => Msg.Browse(.Find(text)) }
+        if !p.browse.find.is_empty() { button(mut v, p.look, "none", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Browse(.Find(""))) }
+    }
+}
+
+priv fn draw_groupings(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let b = p.browse
+    v.row("groups", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
+        let all = [g.name.clone() for g in fycore.tree.groupings()]
+        all.push("Own")
+        for i in 0..all.len() {
+            let kind: ui.kit.ButtonKind = if i == b.group { .Secondary } else { .Ghost }
+            button(mut v, p.look, "group-$i", p.look.say(all[i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Browse(.Group(i)))
+        }
+    }
+    if b.group < fycore.tree.groupings().len() { return }
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }
+    v.row("own", line) { mut v =>
+        v.field("own-script", p.look.say("Enter a display script"), b.typed.display, field) { move text => Msg.Browse(.Type(text)) }
+        button(mut v, p.look, "own-use", p.look.say("Use"), ui.kit.ButtonStyle { kind: if b.typed == b.own { .Secondary } else { .Primary }, size: .Sm }, .Browse(.UseOwn))
+    }
+    v.row("own-groups", line) { mut v => v.field("groups-script", p.look.say("Use the display script"), b.typed.groups, field) { move text => Msg.Browse(.TypeGroups(text)) } }
+    v.row("own-sort", line) { mut v => v.field("sort-script", p.look.say("Use the grouping script"), b.typed.sort, field) { move text => Msg.Browse(.TypeSort(text)) } }
+    for i in 0..p.presets.len() {
+        if p.presets[i].kind != "tree" { continue }
+        v.row("named-$i", line) { mut v =>
+            button(mut v, p.look, "use", p.presets[i].name, ui.kit.ButtonStyle { kind: if p.presets[i].text == b.own.text() { .Secondary } else { .Ghost }, size: .Sm }, .Presets(.Use(i)))
+            button(mut v, p.look, "remove", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Presets(.Remove(i)))
+        }
+    }
+    v.row("name-row", line) { mut v =>
+        v.field("grouping-name", p.look.say("Name, to keep it"), p.preset_name, field) { move text => Msg.Presets(.Name(text)) }
+        button(mut v, p.look, "grouping-save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(.Tree)))
+    }
+}
+
+/// What the row for everything says.
+fn Player.summary_title(p: Player) -> str {
+    let script = p.opt("LibraryTree/SummaryNodeTitle")
+    if script.is_empty() { return p.look.say("All music") }
+    let own: Map<str, str> = Map.new()
+    own.insert("TRACKCOUNT", "${p.lists[0].entries.len()}")
+    own.insert("CHILDCOUNT", "${p.browse.tree.roots.len()}")
+    p.scripted(script, fycore.Track { path: "" }, fycore.script.Context { own, ..p.context() })
+}
+
 pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let f = p.part_font("LibraryTree")
     let z = f.times()
     let b = p.browse
     let theme = p.look.colours.clone()
+    let own_font = !p.opt("LibraryTree/PlayingRowFont").is_empty()
     let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0 })
+    let other = v.style(ui.Style { bg: .Some(theme.text.with_alpha(0.009)), hover_bg: .Some(theme.border), radius: 4.0 })
     let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0 })
+    let lit: Option<ui.StyleId> = if p.tint("LibraryTree/PlayingRowColour") is .Some(bg) { .Some(v.style(ui.Style { bg: .Some(bg), radius: 4.0 })) } else { .None }
     let text = v.style(ui.Style { font: f.plain(), color: .Some(p.look.colours.text), clip_children: true })
-    let heard = v.style(ui.Style { color: .Some(theme.accent), font: f.bold(), clip_children: true })
+    let heard = v.style(ui.Style { color: .Some(theme.accent), font: if own_font { p.font_of("LibraryTree/PlayingRowFont").plain() } else { f.bold() }, clip_children: true })
     let quiet = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
+    let striped = p.flag("LibraryTree/AlternatingColours")
     let at = b.view.shown()
+    let controls = p.flag("LibraryTree/ShowControls")
+    let below = p.num("LibraryTree/ControlsPosition") == 1
+    let bar = p.flag("LibraryTree/Scrollbar") && has_more(b.view)
+    let inner = if bar { width - SCROLLBAR } else { width }
+    let summary = p.flag("LibraryTree/ShowSummaryNode")
     v.col("browser", ui.Box { w: .Fixed { pt: width }, h: .Fill }) { mut v =>
-        v.row("groups", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-            let all = [g.name.clone() for g in fycore.tree.groupings()]
-            all.push("Own")
-            for i in 0..all.len() {
-                let kind: ui.kit.ButtonKind = if i == b.group { .Secondary } else { .Ghost }
-                button(mut v, p.look, "group-$i", p.look.say(all[i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Browse(.Group(i)))
-            }
-        }
-        if b.group >= fycore.tree.groupings().len() {
-            v.row("own", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-                v.field("own-script", "Such as %genre%||%title%", b.typed, field) { move text => Msg.Browse(.Type(text)) }
-                button(mut v, p.look, "own-use", p.look.say("Use"), ui.kit.ButtonStyle { kind: if b.typed == b.own { .Secondary } else { .Primary }, size: .Sm }, .Browse(.UseOwn))
-            }
-        }
-        if b.group >= fycore.tree.groupings().len() {
-            for i in 0..p.presets.len() {
-                if p.presets[i].kind != "tree" { continue }
-                v.row("named-$i", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-                    button(mut v, p.look, "use", p.presets[i].name, ui.kit.ButtonStyle { kind: if p.presets[i].text == b.own { .Secondary } else { .Ghost }, size: .Sm }, .Presets(.Use(i)))
-                    button(mut v, p.look, "remove", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Presets(.Remove(i)))
-                }
-            }
-            v.row("name-row", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-                v.field("grouping-name", p.look.say("Name, to keep it"), p.preset_name, field) { move text => Msg.Presets(.Name(text)) }
-                button(mut v, p.look, "grouping-save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.preset_name).is_empty() }, .Presets(.Save(.Tree)))
-            }
-        }
+        if controls && !below { draw_tree_find(p, mut v, field) }
+        if p.flag("LibraryTree/Header") { draw_groupings(p, mut v, field) }
         if !(b.chosen is .None) {
             v.row("chosen", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v => button(mut v, p.look, "to-playlist", p.look.say("Make a playlist of this"), ui.kit.ButtonStyle { size: .Sm }, .Browse(.ToPlaylist)) }
         }
-        v.list("tree", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+        if p.lists[0].entries.is_empty() && p.scanning { v.text("loading", p.look.say("Loading Library…"), quiet) }
+        v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.list("tree", ui.Box { w: .Fixed { pt: inner }, h: .Fill }, at) { mut v =>
             for row in at.first..at.end {
-                let node = if row == 0 { fycore.tree.Node { title: "All music", path: "", level: 0 } } else { b.tree.nodes[b.rows[row - 1]].clone() }
+                if row == 0 && !summary {
+                    v.row_ix(0, ui.Box { w: .Fill, h: .Fixed { pt: 0.0 } }) { _ => }
+                    continue
+                }
+                let node = if row == 0 { fycore.tree.Node { title: p.summary_title(), path: "", level: 0 } } else { b.tree.nodes[b.rows[row - 1]].clone() }
                 let is_chosen = if b.chosen is .Some(path) { row > 0 && node.path == path } else { row == 0 }
                 let has_more = !node.children.is_empty()
                 let mark = if !has_more { "" } else if b.unfolded.contains(node.path) { "−" } else { "+" }
                 let shift = INDENT * node.level.to_f32()
                 let count = if row == 0 { p.lists[0].entries.len() } else { node.tracks.len() }
                 let is_playing = row > 0 && b.playing.contains(b.rows[row - 1]) && !is_chosen
-                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.browse_row() }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                let marked = row == 0 && node.title.contains("<")
+                if row > 0 { if b.says is .Some(script) {
+                    node.title = b.tree.says(b.rows[row - 1], script, p.lists[0].entries, p.context())
+                    marked = true
+                } }
+                v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.browse_row() }, align: .Center, style: if is_chosen { chosen } else if is_playing { lit ?? plain } else if striped && row % 2 == 1 { other } else { plain } }) { mut v =>
                     v.spacer("shift", .Fixed { pt: shift }, .Fixed { pt: 1.0 })
                     v.text_box("mark", mark, .Fixed { pt: 20.0 }, .Fixed { pt: 20.0 * z }, quiet)
                     if has_more { v.on_click(.Browse(.Unfold(row))) }
-                    draw_row_picture(p, mut v, if row > 0 && !node.tracks.is_empty() { .Some(node.tracks[0]) } else { .None })
-                    let title = if node.title.is_empty() { "Unknown" } else { node.title.clone() }
-                    let wide = if has_more || row == 0 { 44.0 } else { 0.0 }
-                    v.text_box("title", title, .Fixed { pt: std.num.max(width - shift - 24.0 - wide - p.picture_space(), 30.0) }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
+                    if p.list_pictures && row > 0 {
+                        let first = if node.tracks.is_empty() { fycore.Track { path: "" } } else { p.lists[0].entries[std.num.min(node.tracks[0], p.lists[0].entries.len() - 1)].track.clone() }
+                        draw_small_picture(p, mut v, first, p.size("LibraryTree/IconWidth"), p.size("LibraryTree/IconHeight"), p.size("LibraryTree/ArtworkCornerRadius"))
+                        v.spacer("after-picture", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 })
+                    }
+                    let title = if node.title.is_empty() { p.look.say("Unknown") } else { node.title.clone() }
+                    let wide = if marked { 0.0 } else if has_more || row == 0 { 44.0 } else { 0.0 }
+                    let room = std.num.max(inner - shift - 24.0 - wide - if p.list_pictures && row > 0 { p.size("LibraryTree/IconWidth") + 8.0 } else { 0.0 }, 30.0)
+                    if marked {
+                        draw_head_lines(p, mut v, "said", title, room)
+                        return
+                    }
+                    v.text_box("title", title, .Fixed { pt: room }, .Fixed { pt: 20.0 * z }, if is_playing { heard } else { text })
                     if wide > 0.0 { v.text_box("count", "${count}", .Fixed { pt: wide }, .Fixed { pt: 20.0 * z }, quiet) }
                 }
                 v.on_input { move e =>
                     match e.kind {
                         .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Branch { row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
-                        .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Browse(.Play(row)) } else { Msg.Browse(.Choose(row)) })
+                        .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Browse(.Press { row, twice: false }))
+                        .Down { button, clicks } if button is .Left => ui.Reply.Send(if clicks == 2 { Msg.Browse(.Press { row, twice: true }) } else { Msg.Browse(.Choose(row)) })
                         _ => .Pass
                     }
                 }
             }
         }
+        if bar { draw_scrollbar(mut v, p.look, b.view, .Tree) }
+        }
         v.on_input { move e =>
             match e.kind {
+                .Wheel { dy, .. } if e.mods.cmd || e.mods.ctrl => ui.Reply.Send(Msg.Option(.Resize { group: "LibraryTree", up: dy < 0.0 }))
                 .Wheel { dy, .. } => ui.Reply.Send(Msg.Browse(.Scroll(dy)))
                 _ => .Pass
             }
         }
+        if controls && below { draw_tree_find(p, mut v, field) }
     }
 }

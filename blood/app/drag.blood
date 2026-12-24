@@ -15,6 +15,8 @@ pub enum DropAt {
 pub enum DragMsg {
     /// The left button was pressed there, moved with, and let go.
     Take { x: f32, y: f32 }
+    /// The button was pressed where dragging selects rows, at a place in the list that's `within` a row, or below all of them.
+    Sweep { row: Option<u64>, within: f32, x: f32, y: f32, left: f32 }
     Move { x: f32, y: f32 }
     Release
     /// The pointer is over something while tracks are dragged. Nothing is for what they can't go to.
@@ -38,6 +40,10 @@ pub struct Drag {
     pub lets_go: bool = false
     /// The column to change once the button is let go without dragging.
     pub edits: Option<u64> = .None
+    /// Rows that are being selected by dragging over them, and where the list is in the window.
+    pub band: Option<Band> = .None
+    pub band_top: Option<f32> = .None
+    pub band_left: f32 = 0.0
 }
 
 priv fn no_place() -> (f32, f32) { (0.0, 0.0) }
@@ -59,7 +65,19 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
             p.drag.from = (x, y)
             p.drag.held = true
         }
+        .Sweep { row, within, x, y, left } => {
+            let place = if row is .Some(at) { p.view.rows.top(at) + ui.engine.height_units(within) } else { p.view.rows.total() + ui.engine.height_units(within) }
+            p.drag.held = true
+            p.drag.band = .Some(Band { row: row ?? 0, from: (x, y), to: (x, y), place })
+            p.drag.band_top = .Some(y - ui.engine.points(place - p.view.offset()))
+            p.drag.band_left = left
+            if row is .None { p.selected = Set.new() }
+        }
         .Move { x, y } => {
+            if p.drag.held && !(p.drag.band is .None) {
+                p.sweep(x, y)
+                return
+            }
             if !p.drag.held || p.drag.on || p.selected.len() == 0 { return }
             if std.f32.abs(x - p.drag.from.0) < DRAG_FROM && std.f32.abs(y - p.drag.from.1) < DRAG_FROM { return }
             p.drag.on = true
@@ -71,6 +89,7 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
         }
         .Release => {
             p.drag.held = false
+            p.drag.band = .None
             if std.mem.take(mut p.drag.edits) is .Some(n) { p.update_cell(.Start(.Some(n))) }
             if std.mem.take(mut p.drag.alone) is .Some(at) { p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs) }
         }
@@ -143,7 +162,8 @@ pub fn draw_drag(p: Player, mut v: ui.View<Msg>) {
 }
 
 /// Has a playlist's name open its menu, take dragged tracks, and delete it with the middle button.
-fn tab_input(p: Player, mut v: ui.View<Msg>, id: u64) {
+fn tab_input(p: Player, mut v: ui.View<Msg>, id: u64, organiser: bool) {
+    let closes = organiser || p.flag("PlaylistTabs/CloseOnMiddleClick")
     let dragging = p.drag.on
     let takes = id != LIBRARY && !p.is_fixed(id)
     v.on_input { move e =>
@@ -151,7 +171,8 @@ fn tab_input(p: Player, mut v: ui.View<Msg>, id: u64) {
         let y = e.rect.y + e.y
         match e.kind {
             .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Tab { list: id }, x, y }))
-            .Down { button, .. } if button is .Middle && id != LIBRARY => ui.Reply.Send(Msg.Ask(.Open(.Delete(id))))
+            .Down { button, .. } if button is .Middle && id != LIBRARY && closes => ui.Reply.Send(Msg.Ask(.Open(.Delete(id))))
+            .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.PressList { id, organiser })
             .Move if dragging => ui.Reply.Send(Msg.Drag(.Over { at: if takes { .Some(DropAt.List(id)) } else { .None }, x, y }))
             _ => .Pass
         }

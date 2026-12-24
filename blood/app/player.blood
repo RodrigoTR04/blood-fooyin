@@ -56,7 +56,12 @@ pub enum Msg {
     /// A click on the row `at`. `toggle` and `extend` say whether Ctrl and Shift were held.
     Select { at: u64, toggle: bool, extend: bool }
     /// The same with where the pointer is, from where it can be dragged.
-    Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32, column: Option<u64> = .None }
+    Press { at: u64, toggle: bool, extend: bool, x: f32, y: f32, column: Option<u64> = .None, within: f32 = 0.0, left: f32 = 0.0 }
+    ScrollTo { what: Scrolls, part: f32 }
+    /// A playlist's tab was pressed twice.
+    PressList { id: u64, organiser: bool }
+    /// Takes everything out of the playlist that's shown.
+    ClearShown
     PlayAt(u64)
     /// A row was pressed twice, or else with the middle button.
     PressRow { at: u64, twice: bool }
@@ -157,6 +162,8 @@ pub enum Msg {
     /// Opens the desktop's window for choosing files.
     Choose(ChooseFor)
     Places(PlacesMsg)
+    /// One of the smaller settings.
+    Option(OptMsg)
     Switcher(SwitcherMsg)
     Scripts(ScriptsMsg)
     Columns(ColumnsMsg)
@@ -452,6 +459,10 @@ pub struct Player {
     /// The entries of menus that aren't wanted.
     pub menu_hides: Set<str> = Set.new()
     pub menu_page_open: bool = false
+    pub options: OptionTable = new_options()
+    pub part_page: PartPage = PartPage {}
+    /// The playlist of the user's own that was shown last.
+    pub last_own: u64 = LIBRARY
     pub cell: Option<CellEdit> = .None
     pub focus_cell: bool = false
     /// A file with bands to read, or to write if it's true.
@@ -721,6 +732,7 @@ priv fn refresh(mut p: Player) {
     }
     p.shown = shown
     p.selected = kept
+    p.fill_list_filters()
     p.find_rows()
     p.sub_heads = []
     p.albums = find_albums(p)
@@ -734,6 +746,7 @@ priv fn refresh(mut p: Player) {
 priv fn open_tab(mut p: Player, tab: Tab) {
     p.leave_spot()
     p.tab = tab
+    if tab is .List { id } { if id != LIBRARY { p.last_own = id } }
     p.selected = Set.new()
     p.cursor = .None
     p.list_page.deleting = 0
@@ -1694,6 +1707,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     match msg {
         .Tick => {
             p.show_example()
+            if !p.filters.state.is_empty() && p.has_lists && !p.lists[0].entries.is_empty() {
+                p.use_filters_state()
+                refresh(mut p)
+            }
             p.tell_texts()
             p.tell_free()
             read_own_columns(mut p)
@@ -1810,7 +1827,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Tell(m) => p.update_telling(m)
         .WaveStyle(m) => p.update_wave(m)
         .Organise(m) => p.update_organise(m, mut jobs)
-        .Filter(m) => p.update_filters(m, mut out)
+        .Filter(m) => if m is .Press { filter, row, twice } { p.press_value(filter, row, twice, mut out, mut jobs) } else if m is .Track { filter, entry, does, toggle } { p.press_opened(filter, entry, does, toggle, mut out, mut jobs) } else { p.update_filters(m, mut out) }
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
@@ -1824,8 +1841,9 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Searches(m) => p.update_searches(m)
         .Messages(m) => p.update_messages(m)
         .Sharing(m) => p.update_sharing(m, mut jobs)
-        .Switcher(m) => p.update_switcher(m)
+        .Switcher(m) => if m is .Play(id) { p.play_list(id, mut out) } else { p.update_switcher(m) }
         .Places(m) => p.update_places(m, mut jobs)
+        .Option(m) => p.update_options(m)
         .Arrange(m) => p.update_arrange(m, mut out, mut jobs)
         .Records(m) => p.update_records(m, mut jobs)
         .Details(m) => p.update_details(m, mut out, mut jobs)
@@ -1845,7 +1863,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             jobs.push(.ReadRatings { how: how.clone() })
         }
         .Songs(m) => p.update_songs(m, mut out, mut jobs)
-        .Browse(m) => p.update_browser(m, mut out)
+        .Browse(m) => if m is .Press { row, twice } { p.press_branch(row, twice, mut out, mut jobs) } else { p.update_browser(m, mut out) }
         .Folders(m) => {
             p.organise.open = false
             p.scrobble.open = false
@@ -2042,13 +2060,17 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.wanted_list = .None
             open_tab(mut p, tab)
         }
-        .Press { at, toggle, extend, x, y, column } => {
+        .ScrollTo { what, part } => p.scroll_part_of(what, part)
+        .PressList { id, organiser } => p.press_list(id, if organiser { "PlaylistOrganiser/DoubleClickAction" } else { "PlaylistTabs/DoubleClickAction" }, mut out, mut jobs)
+        .ClearShown => p.update(.Arrange(.Clear), mut out, mut jobs)
+        .Press { at, toggle, extend, x, y, column, within, left } => {
             p.cell = .None
+            let was = at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at]))
             // Pressing the only one that's selected again is for changing it, if that's wanted.
             p.drag.edits = if p.habits.edits_cells && !toggle && !extend && p.selected.len() == 1 && at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at])) { column } else { .None }
             let waits = p.take_row(at) && !toggle && !extend
             if !waits { p.update(.Select { at, toggle, extend }, mut out, mut jobs) }
-            p.update_drag(.Take { x, y }, mut out, mut jobs)
+            p.update_drag(if p.flag("Interface/DragOnlyAfterSelect") && !was && !toggle && !extend { .Sweep { row: .Some(at), within, x, y, left } } else { .Take { x, y } }, mut out, mut jobs)
         }
         .Select { at, toggle, extend } => {
             select(mut p, at, toggle, extend)
@@ -2082,7 +2104,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             open_tab(mut p, .List { id })
         }
         .AddTo(id) => {
-            let tracks = selected_tracks(p)
+            let tracks = p.sent_tracks()
             if p.list_at(id) is .Some(at) && !p.is_fixed(id) {
                 p.remember_list(at)
                 p.lists[at].append(tracks)

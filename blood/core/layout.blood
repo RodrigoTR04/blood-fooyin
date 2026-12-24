@@ -16,6 +16,12 @@ pub const NOTHING: str = "Dummy"
 pub const GAP: i64 = 8
 /// How high a row of tabs is.
 pub const TABS_HEIGHT: i64 = 32
+/// How wide they are next to it.
+pub const SIDE_TABS: i64 = 130
+
+/// Where the tabs of something are.
+@derive(Copy, Eq)
+pub enum TabsSide { Above, Below, Left, Right }
 /// What something gets that has no size yet.
 priv const FIRST_SIZE: i64 = 200
 
@@ -39,6 +45,27 @@ pub struct Node {
 pub fn Node.is_split(n: Node) -> bool { n.widget == ROWS || n.widget == COLUMNS }
 /// Whether others go in it.
 pub fn Node.holds(n: Node) -> bool { n.is_split() || n.widget == TABS || n.widget == LISTS || n.widget == SEARCHES }
+
+/// On which side its tabs are.
+pub fn Node.tabs_side(n: Node) -> TabsSide {
+    if n.widget != TABS { return if n.config_number("TabPosition") == 1 { .Below } else { .Above } }
+    match n.text_of("Position") { "South" => .Below, "West" => .Left, "East" => .Right, _ => .Above }
+}
+
+priv fn Node.config_number(n: Node, name: str) -> u64 {
+    for c in n.config { if c.0 == name { return fycore.leading_number(c.1) } }
+    0
+}
+
+/// What's left of a room without the tabs.
+priv fn Node.below_tabs(n: Node, room: Place) -> Place {
+    match n.tabs_side() {
+        .Above => Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), ..room }
+        .Below => Place { h: std.num.max(room.h - TABS_HEIGHT, 0), ..room }
+        .Left => Place { x: room.x + SIDE_TABS, w: std.num.max(room.w - SIDE_TABS, 0), ..room }
+        .Right => Place { w: std.num.max(room.w - SIDE_TABS, 0), ..room }
+    }
+}
 
 pub struct Layout {
     pub name: str = ""
@@ -194,6 +221,7 @@ priv fn read_node(mut l: Layout, v: std.json.Value, depth: u64) -> Option<u64> {
         for i in 0..node.children.len() { if i < titles.len() { l.nodes[node.children[i]].title = titles[i].clone() } }
         for c in node.config { if c.0 == "LastTab" { node.open = fycore.leading_number(c.1) } }
         node.config.retain({ c => c.0 != "LastTab" })
+        for c in node.config { if c.0 == "RememberLastTab" && c.1 == "false" { node.open = 0 } }
         if node.open >= node.children.len() { node.open = 0 }
     }
     l.nodes[at] = node
@@ -297,8 +325,14 @@ priv fn limit(l: Layout, at: u64, mut all: Vec<Limits>) {
         out.min_h += gaps
         out.max_h += gaps
     } else {
-        out.min_h += TABS_HEIGHT
-        out.max_h += TABS_HEIGHT
+        let side = n.tabs_side()
+        if side == .Left || side == .Right {
+            out.min_w += SIDE_TABS
+            out.max_w += SIDE_TABS
+        } else {
+            out.min_h += TABS_HEIGHT
+            out.max_h += TABS_HEIGHT
+        }
     }
     out.max_w = std.num.min(out.max_w, fycore.share.MOST)
     out.max_h = std.num.min(out.max_h, fycore.share.MOST)
@@ -329,7 +363,7 @@ priv fn put(l: Layout, at: u64, room: Place, limits: Vec<Limits>, mut out: Vec<P
         }
     } else if n.holds() {
         for i in 0..n.children.len() {
-            put(l, n.children[i], Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), shown: room.shown && (n.widget != TABS || i == n.open), ..room }, limits, mut out)
+            put(l, n.children[i], Place { shown: room.shown && (n.widget != TABS || i == n.open), ..n.below_tabs(room) }, limits, mut out)
         }
     }
 }

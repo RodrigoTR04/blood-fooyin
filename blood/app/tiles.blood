@@ -1,12 +1,12 @@
-/// Filters as a grid of covers, each with its names below.
+/// Filters as a grid of covers, each with its names below, beside or on it, and the tracks of one that's opened.
 namespace fooyin
 
-/// How large covers can be, and what's between them and below them for the names.
-priv const LEAST_TILE: f32 = 60.0
-priv const MOST_TILE: f32 = 400.0
+priv const LEAST_TILE: f32 = 20.0
 pub const USUAL_TILE: f32 = 130.0
 priv const TILE_GAP: f32 = 12.0
 priv const NAME_LINE: f32 = 18.0
+/// How much room names beside a cover have.
+priv const SIDE_NAMES: f32 = 150.0
 
 priv const SHOWS_FLOW: u64 = 3
 
@@ -25,59 +25,129 @@ priv fn tile_of(n: fycore.layout.Node) -> f32 {
         if c.0 == "IconWidth" { size = fycore.leading_number(c.1).to_f32() }
     }
     // The last one is a flow.
-    if shows == 0 || shows == SHOWS_FLOW { 0.0 } else { std.num.clamp(size, LEAST_TILE, MOST_TILE) }
+    if shows == 0 || shows == SHOWS_FLOW { 0.0 } else { std.num.clamp(size, LEAST_TILE, 1024.0) }
 }
 
-/// How many are next to each other in `width`, and how much room each has.
-pub fn tiles_across(tile: f32, width: f32) -> (u64, f32) {
-    let count = std.num.max(((width + TILE_GAP) / (tile + TILE_GAP)).to_u64(), 1)
-    (count, (width + TILE_GAP) / count.to_f32())
+/// Where everything in a grid is: how many covers are next to each other, how large they and their cells are, and what's
+/// between those.
+@derive(Copy, Eq)
+pub struct TileRoom {
+    pub across: u64 = 1
+    pub width: f32 = 0.0
+    pub height: f32 = 0.0
+    pub cell: f32 = 0.0
+    pub line: f32 = 0.0
+    pub gap: f32 = 0.0
+    pub line_gap: f32 = 0.0
+}
+
+/// Works that out for covers with `names` lines each.
+pub fn tile_room(k: FilterLook, names: u64, width: f32) -> TileRoom {
+    let gap = if k.gap < 0.0 { TILE_GAP } else { k.gap }
+    let beside = if k.captions == 2 { SIDE_NAMES } else { 0.0 }
+    let around = k.margins.left + k.margins.right + beside
+    let room = std.num.max(width - k.grid.left - k.grid.right, 20.0)
+    let across = std.num.max(((room + gap) / (k.width + around + gap)).to_u64(), 1)
+    // They take all of the width, if that's wanted.
+    let wide = if k.fits { (room + gap) / across.to_f32() - gap - around } else { k.width }
+    let high = k.height * wide / std.num.max(k.width, 1.0)
+    let below = if k.captions == 1 { NAME_LINE * names.to_f32() } else { 0.0 }
+    TileRoom { across, width: wide, height: high, cell: wide + around, line: high + k.margins.top + k.margins.bottom + below, gap, line_gap: k.line_gap }
 }
 
 fn FilterColumn.is_tiled(c: FilterColumn) -> bool { c.tile > 0.0 }
 
-/// How high a row of the filter is, which is one of covers or of names.
-fn FilterColumn.high(c: FilterColumn, usual: f32) -> f32 { if c.is_tiled() { c.tile + NAME_LINE * c.scripts.count.to_f32() + TILE_GAP } else { usual } }
+/// How many things there are to press, with the one for everything.
+fn FilterColumn.count(c: FilterColumn) -> u64 { c.rows.len() + if c.look.summary { 1 } else { 0 } }
+
+/// The row of the thing at a place in the grid, where 0 is everything.
+fn FilterColumn.row_of(c: FilterColumn, item: u64) -> u64 { if c.look.summary { item } else { item + 1 } }
+
+/// The line that what's opened is below or above, if something is.
+priv fn FilterColumn.open_line(c: FilterColumn) -> Option<u64> {
+    let key = c.opened?
+    for i in 0..c.rows.len() { if c.rows[i].key == key { return .Some((i + if c.look.summary { 1 } else { 0 }) / c.room.across) } }
+    .None
+}
+
+/// Which row of the list the tracks of what's opened are.
+fn FilterColumn.panel_row(c: FilterColumn) -> Option<u64> { if c.open_line() is .Some(n) { .Some(if c.look.place == 1 { n } else { n + 1 }) } else { .None } }
 
 /// Shows the filter's rows in `height`, keeping its place.
 fn FilterColumn.refit(mut c: FilterColumn, height: f32, usual: f32) {
-    let count = if c.is_tiled() { (c.rows.len() + c.across) / c.across } else { c.rows.len() + 1 }
-    c.view = filter_view(count, height, c.view.offset(), c.high(usual))
+    let offset = c.view.offset()
+    if !c.is_tiled() {
+        let first = if c.look.summary { usual } else { 0.0 }
+        let n = c.rows.len() + 1
+        c.view = ui.VList.from(n, 0, [ui.engine.height_units(if i == 0 { first } else { usual }) for i in 0..n], [false for _ in 0..n], height, usual * 4.0)
+    } else {
+        let lines = (c.count() + c.room.across - 1) / c.room.across
+        let line = c.room.line + c.room.line_gap
+        let heights: Vec<f32> = [line for _ in 0..lines]
+        if c.panel_row() is .Some(at) { let _ = (try heights.insert(std.num.min(at, heights.len()), c.open_high)).is_ok() }
+        if !heights.is_empty() {
+            heights[0] += c.look.grid.top
+            heights[heights.len() - 1] += c.look.grid.bottom
+        }
+        c.view = ui.VList.from(heights.len(), 0, [ui.engine.height_units(h) for h in heights], [false for _ in heights], height, line * 2.0)
+    }
+    let _ = c.view.scroll_to(offset)
 }
 
-/// Makes a filter a grid with covers of this size in `width`, or a list if `tile` is 0.
-fn Player.tile_filter(mut p: Player, n: u64, tile: f32, width: f32) {
-    let across = if tile > 0.0 { tiles_across(tile, width).0 } else { 1 }
-    if p.filters.columns[n].tile == tile && p.filters.columns[n].across == across { return }
+/// Makes a filter a grid of covers in `width`, or a list, as its settings say.
+fn Player.tile_filter(mut p: Player, n: u64, look: FilterLook, width: f32) {
+    let c = p.filters.columns[n]
+    let tile = if look.shows == 1 || look.shows == 2 { look.width } else { 0.0 }
+    let wide = width - if look.scrollbar { SCROLLBAR } else { 0.0 }
+    let room = if tile > 0.0 { tile_room(look, c.scripts.count, wide) } else { TileRoom {} }
+    let high = if c.opened is .None || tile == 0.0 { 0.0 } else { p.panel_of(n, wide).height }
+    if c.tile == tile && c.room == room && c.look == look && c.open_high == high { return }
     p.filters.columns[n].tile = tile
-    p.filters.columns[n].across = across
+    p.filters.columns[n].room = room
+    p.filters.columns[n].look = look
+    p.filters.columns[n].open_high = high
     let height = ui.engine.points(p.filters.columns[n].view.view)
-    let usual = p.filter_row()
+    let usual = p.filter_row_of(look)
     p.filters.columns[n].refit(height, usual)
 }
 
-/// Large covers are kept apart from the small ones.
-priv fn tile_key(p: Player, t: fycore.Track) -> str { "large ${thumb_key(p, t)}" }
+fn Player.filter_row_of(p: Player, k: FilterLook) -> f32 { if k.row_high > 0.0 { k.row_high } else { p.filter_row() } }
+
+/// The first track of a filter's row.
+fn Player.first_of(p: Player, c: FilterColumn, row: u64) -> Option<fycore.Track> {
+    if row == 0 || row > c.rows.len() || c.rows[row - 1].tracks.is_empty() { return .None }
+    let at = c.rows[row - 1].tracks[0]
+    let list = p.list_of(c)
+    if at < p.lists[list].entries.len() { .Some(p.lists[list].entries[at].track.clone()) } else { .None }
+}
+
+/// Large covers are kept apart from the small ones, and by which picture they are.
+priv fn tile_key(p: Player, t: fycore.Track, k: FilterLook) -> str { "large ${match k.cover { .Front => 0u64, .Back => 1, .Artist => 2 }} ${k.source} ${thumb_key(p, t)}" }
 
 /// Asks for the covers of those that can be seen.
 fn Player.want_tiles(mut p: Player, scale: f32, mut out: Vec<fylibrary.CoverRequest>) {
     if !p.filters.open || !p.is_free() { return }
-    let firsts: Vec<(u64, f32)> = []
+    let firsts: Vec<(fycore.Track, FilterLook, f32)> = []
     for c in p.filters.columns {
         if !c.is_tiled() { continue }
         let at = c.view.shown()
-        for i in at.first * c.across..std.num.min(at.end * c.across, c.rows.len() + 1) { if i > 0 { if !c.rows[i - 1].tracks.is_empty() { firsts.push((c.rows[i - 1].tracks[0], c.tile)) } } }
+        let panel = c.panel_row()
+        for line in at.first..at.end {
+            if panel == .Some(line) { continue }
+            let n = if panel is .Some(x) { if line > x { line - 1 } else { line } } else { line }
+            for i in n * c.room.across..std.num.min((n + 1) * c.room.across, c.count()) { if p.first_of(c, c.row_of(i)) is .Some(t) { firsts.push((t, c.look, std.num.max(c.room.width, c.room.height))) } }
+        }
     }
     for x in firsts {
-        if x.0 >= p.lists[0].entries.len() { continue }
-        let t = p.lists[0].entries[x.0].track.clone()
-        let key = tile_key(p, t)
+        let key = tile_key(p, x.0, x.1)
         if p.thumbs.remove(key) is .Some(old) {
             p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
             continue
         }
         p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
-        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room: (x.1 * std.num.max(scale, 1.0)).to_u64(), places: p.places.clone() })
+        let places = p.places.clone()
+        if x.1.source >= 0 { places.inside_first = x.1.source == 0 }
+        out.push(fylibrary.CoverRequest { key, track: x.0.clone(), cover: x.1.cover, room: std.num.min((x.2 * std.num.max(scale, 1.0)).to_u64(), 1200), places })
     }
 }
 
@@ -86,51 +156,105 @@ priv fn has_tiles(p: Player) -> bool {
     false
 }
 
+/// How large a picture is in a box: all of it, as much as fills the box, or pulled to its shape.
+pub fn scaled_size(width: u64, height: u64, w: f32, h: f32, scaling: i64) -> ui.Size {
+    if scaling == 2 { return ui.Size { w, h } }
+    let across = w / width.to_f32()
+    let down = h / height.to_f32()
+    let part = if scaling == 1 { std.num.max(across, down) } else { std.num.min(across, down) }
+    ui.Size { w: width.to_f32() * part, h: height.to_f32() * part }
+}
+
 /// Draws the covers of filter `n` in `width`.
 priv fn draw_tiles(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
     let c = p.filters.columns[n]
+    let k = c.look
     let theme = p.look.colours.clone()
-    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 6.0 })
-    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 6.0 })
-    let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: 4.0 })
+    let room = c.room
+    let hover = theme.border
+    let plain = v.style(ui.Style { hover_bg: if k.hover_label { .Some(hover) } else { .None }, radius: 6.0, pad: ui.Insets { left: k.margins.left, top: k.margins.top, right: k.margins.right, bottom: 0.0 } })
+    let chosen = v.style(ui.Style { bg: if k.chosen_label { .Some(p.look.chosen) } else { .None }, radius: 6.0, pad: ui.Insets { left: k.margins.left, top: k.margins.top, right: k.margins.right, bottom: 0.0 } })
+    let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: std.num.max(k.radius, 4.0), clip_children: true })
+    let shaped = v.style(ui.Style { radius: k.radius, clip_children: true })
+    let shaped_chosen = v.style(ui.Style { radius: k.radius, clip_children: true, bg: .Some(p.look.chosen) })
+    let side: ui.TextAlign = if k.captions == 2 { .Left } else { .Center }
+    let name = v.style(ui.Style { color: .Some(theme.text), text_align: .Some(side), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(side), clip_children: true })
+    let light = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xff_ffff, 1.0)), text_align: .Some(.Center), clip_children: true })
+    let shade = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 0.62)), pad: ui.Insets.xy(4.0, 2.0) })
+    let shy = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 0.62)), pad: ui.Insets.xy(4.0, 2.0), opacity: 0.0, hover_opacity: .Some(1.0), inherit_hover: true })
     let clear = v.style(ui.Style {})
-    let name = v.style(ui.Style { color: .Some(theme.text), text_align: .Some(.Center), clip_children: true })
-    let quiet = v.style(ui.Style { color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
+    let around = v.style(ui.Style { border_w: k.hover_frame, border: .Some(ui.Color.clear()), hover_border: .Some(p.filter_tint(n, "Filters/ArtworkHoverFrame/Colour") ?? theme.accent), inherit_hover: true, radius: k.radius })
+    let picked = v.style(ui.Style { border_w: k.chosen_frame, border: .Some(p.filter_tint(n, "Filters/ArtworkSelectionFrame/Colour") ?? theme.accent), radius: k.radius })
     let at = c.view.shown()
-    let room = tiles_across(c.tile, width).1
-    let high = c.high(0.0)
-    v.list("tiles", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>
+    let panel = c.panel_row()
+    let bar = k.scrollbar && has_more(c.view)
+    let inner = width - if k.scrollbar { SCROLLBAR } else { 0.0 }
+    v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+    v.list("tiles", ui.Box { w: .Fixed { pt: inner }, h: .Fill }, at) { mut v =>
         for line in at.first..at.end {
-            v.row_ix(line, ui.Box { w: .Fill, h: .Fixed { pt: high } }) { mut v =>
-                for i in line * c.across..std.num.min((line + 1) * c.across, c.rows.len() + 1) {
+            let high = c.view.rows.height(line)
+            if panel == .Some(line) {
+                v.col_ix(line, ui.Box { w: .Fill, h: .Fixed { pt: ui.engine.points(high) }, pad: ui.Insets { left: 0.0, top: if line == 0 { k.grid.top } else { 0.0 }, right: 0.0, bottom: 0.0 } }) { mut v => draw_panel_of(p, mut v, n, inner) }
+                continue
+            }
+            let row = if panel is .Some(x) { if line > x { line - 1 } else { line } } else { line }
+            v.row_ix(line, ui.Box { w: .Fill, h: .Fixed { pt: ui.engine.points(high) }, gap: room.gap, pad: ui.Insets { left: k.grid.left, top: if line == 0 { k.grid.top } else { 0.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
+                for item in row * room.across..std.num.min((row + 1) * room.across, c.count()) {
+                    let i = c.row_of(item)
                     let is_chosen = if i == 0 { c.chosen.len() == 0 } else { c.chosen.contains(c.rows[i - 1].key) }
-                    let names: Vec<str> = if i == 0 { ["All (${grouped(c.rows.len())})"] } else { c.rows[i - 1].columns.clone() }
-                    let art: Option<Artwork> = if i == 0 { .None } else if c.rows[i - 1].tracks.is_empty() { .None } else if p.thumbs.lookup(tile_key(p, p.lists[0].entries[c.rows[i - 1].tracks[0]].track)) is .Some(thumb) { thumb.art } else { .None }
-                    v.col_ix(i, ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: high - 4.0 }, align: .Center, style: if is_chosen { chosen } else { plain } }) { mut v =>
-                        v.col("cover", ui.Box { w: .Fixed { pt: c.tile }, h: .Fixed { pt: c.tile }, align: .Center, justify: .Center, style: if art is .None { empty } else { clear } }) { mut v =>
-                            if art is .Some(a) {
-                                let part = (c.tile - 8.0) / std.num.max(a.width, a.height).to_f32()
-                                v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+                    let names: Vec<str> = if i == 0 { [p.look.fill("All (%1)", [grouped(c.rows.len())])] } else { c.rows[i - 1].columns.clone() }
+                    let art: Option<Artwork> = if p.first_of(c, i) is .Some(t) { if p.thumbs.lookup(tile_key(p, t, k)) is .Some(thumb) { thumb.art } else { .None } } else { .None }
+                    v.row_ix(i, ui.Box { w: .Fixed { pt: room.cell }, h: .Fixed { pt: room.line }, style: if is_chosen { chosen } else { plain } }) { mut v =>
+                        v.col("whole", ui.Box { w: .Fixed { pt: room.width }, h: .Fill }) { mut v =>
+                            v.stack("cover", ui.Box { w: .Fixed { pt: room.width }, h: .Fixed { pt: room.height } }) { mut v =>
+                                v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: if art is .None { empty } else if is_chosen && !k.chosen_label { shaped_chosen } else { clear } }) { mut v =>
+                                    if art is .Some(a) {
+                                        let size = scaled_size(a.width, a.height, room.width, room.height, k.scaling)
+                                        v.col("shape", ui.Box { w: .Fixed { pt: std.num.min(size.w, room.width) }, h: .Fixed { pt: std.num.min(size.h, room.height) }, align: .Center, justify: .Center, style: shaped }) { mut v => v.image_styled("picture", size, a.image, if k.scaling == 1 { clear } else { shaped }) }
+                                    }
+                                }
+                                if k.captions == 3 { v.col("on", ui.Box { w: .Fill, h: .Fill, justify: .End }) { mut v =>
+                                    v.col("names", ui.Box { w: .Fill, h: .Hug, style: if k.on_hover && !is_chosen { shy } else { shade } }) { mut v => for x in 0..names.len() { v.text_box("name-$x", p.look.say(names[x]), .Fill, .Fixed { pt: NAME_LINE }, light) } }
+                                } }
+                                if k.hover_frame > 0.0 { v.rect("around", ui.Box { w: .Fill, h: .Fill, style: around }) }
+                                if k.chosen_frame > 0.0 && is_chosen { v.rect("picked", ui.Box { w: .Fill, h: .Fill, style: picked }) }
                             }
+                            if k.captions == 1 { for x in 0..names.len() { v.text_box("name-$x", p.look.say(names[x]), .Fixed { pt: room.width }, .Fixed { pt: NAME_LINE }, if x == 0 { name } else { quiet }) } }
                         }
-                        for k in 0..names.len() { v.text_box("name-$k", p.look.say(names[k]), .Fixed { pt: room - 8.0 }, .Fixed { pt: NAME_LINE }, if k == 0 { name } else { quiet }) }
+                        if k.captions == 2 { v.col("beside", ui.Box { w: .Fixed { pt: SIDE_NAMES }, h: .Fixed { pt: room.height }, justify: .Center, pad: ui.Insets.xy(8.0, 0.0) }) { mut v => for x in 0..names.len() { v.text_box("name-$x", p.look.say(names[x]), .Fill, .Fixed { pt: NAME_LINE }, if x == 0 { name } else { quiet }) } } }
                     }
-                    v.on_input { move e =>
-                        match e.kind {
-                            .Down { button, clicks } if button is .Left => {
-                                let toggle = e.mods.cmd || e.mods.ctrl
-                                if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row: i })) }
-                                ui.Reply.Send(Msg.Filter(.Choose { filter: n, row: i, toggle, extend: e.mods.shift }))
-                            }
-                            _ => .Pass
-                        }
-                    }
+                    filter_presses(mut v, n, i)
                 }
             }
         }
     }
+    if bar { draw_scrollbar(mut v, p.look, c.view, .Filter { at: n }) }
+    }
+    filter_wheel(mut v, n)
+}
+
+/// What pressing something in a filter does.
+priv fn filter_presses(mut v: ui.View<Msg>, n: u64, row: u64) {
     v.on_input { move e =>
         match e.kind {
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Value { filter: n, row }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Filter(.Press { filter: n, row, twice: false }))
+            .Down { button, clicks } if button is .Left => {
+                let toggle = e.mods.cmd || e.mods.ctrl
+                if clicks == 2 && !toggle && !e.mods.shift { return ui.Reply.Send(Msg.Filter(.Press { filter: n, row, twice: true })) }
+                ui.Reply.Send(Msg.Filter(.Choose { filter: n, row, toggle, extend: e.mods.shift }))
+            }
+            _ => .Pass
+        }
+    }
+}
+
+/// The wheel scrolls it, and makes its covers larger or smaller with Ctrl.
+priv fn filter_wheel(mut v: ui.View<Msg>, n: u64) {
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } if e.mods.cmd || e.mods.ctrl => ui.Reply.Send(Msg.Filter(.Size { filter: n, up: dy < 0.0 }))
             .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
             _ => .Pass
         }

@@ -305,7 +305,7 @@ priv fn row_value(name: str, cx: Context) -> Value {
 
 /// The value of the variable `name`, which is in upper case. A tag with several values has them separated by `SEPARATOR`.
 pub fn variable_value(name: str, t: fycore.Track, cx: Context) -> Value {
-    let v = plain_value(name, t, cx)
+    let v = if cx.own.is_empty() { plain_value(name, t, cx) } else if cx.own.lookup(name) is .Some(x) { Value.of(x.clone()) } else { plain_value(name, t, cx) }
     if !cx.for_path || name == "FILEPATH" || name == "DIRECTORY" || name == "PATH" || name == "LIBRARYPATH" || name == "RELATIVEPATH" { return v }
     Value { text: v.text.replace("/", "-").replace("\\", "-"), ok: v.ok }
 }

@@ -97,6 +97,13 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Unknown</source>
+        <translation>Tuntematon</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -194,6 +201,13 @@
     <message>
         <source>Rating</source>
         <translation type="unfinished">Arvio</translation>
+    </message>
+</context>
+<context>
+    <name>free_draw</name>
+    <message>
+        <source>Settings…</source>
+        <translation>Asetukset…</translation>
     </message>
 </context>
 <context>

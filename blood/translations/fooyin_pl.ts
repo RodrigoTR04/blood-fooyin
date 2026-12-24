@@ -227,6 +227,25 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Szukaj w bibliotece</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>Wszystko</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Ładowanie biblioteki…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Nieznane</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -563,6 +582,10 @@
         <translation>Tekst</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Ustawienia…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
@@ -667,6 +690,20 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Wyczyść listę odtwarzania</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Zakładki list odtwarzania</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -719,6 +756,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Zapisz jako domyślne</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Przywróć zapisane domyślne</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Przywróć fabryczne domyślne</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -741,6 +793,13 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Font</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Pusta kolejka</translation>
     </message>
 </context>
 <context>

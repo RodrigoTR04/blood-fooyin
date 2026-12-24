@@ -227,6 +227,25 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Search Library</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>All Music</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Loading Library…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unknown</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -567,6 +586,10 @@
         <translation>Text</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Settings…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Off</translation>
     </message>
@@ -671,6 +694,20 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Clear playlist</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Playlist Tabs</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Before</source>
@@ -723,6 +760,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Save as default</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Restore saved defaults</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Restore factory defaults</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -745,6 +797,13 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Font</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Empty Queue</translation>
     </message>
 </context>
 <context>

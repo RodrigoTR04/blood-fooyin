@@ -195,6 +195,21 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Пошук у бібліотеці</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Завантаження бібліотеки…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Невідомо</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -440,6 +455,10 @@
         <translation type="unfinished">Текст</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Налаштування…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished">Вимк</translation>
     </message>
@@ -498,6 +517,20 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Очистити список відтворення</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Вкладки списків відтворення</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -535,6 +568,13 @@
     <message>
         <source>Move</source>
         <translation type="unfinished">Перемістити</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Порожня черга</translation>
     </message>
 </context>
 <context>

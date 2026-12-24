@@ -129,6 +129,13 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Unknown</source>
+        <translation>Bilinmeyen</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -236,6 +243,10 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Yazı</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Ayarlar…</translation>
     </message>
 </context>
 <context>

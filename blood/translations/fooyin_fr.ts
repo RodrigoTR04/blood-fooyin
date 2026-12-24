@@ -211,6 +211,21 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Recherche dans la bibliothèque</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Chargement de la Bibliothèque…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Inconnu</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -496,6 +511,10 @@
         <translation type="unfinished">Texte</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Réglages…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished">Désactiver</translation>
     </message>
@@ -568,6 +587,20 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Vider la liste de lecture</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Onglets de Listes de Lecture</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -601,6 +634,13 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Sauvegarder comme défaut</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -616,6 +656,13 @@
     <message>
         <source>Button</source>
         <translation>Bouton</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>File d'attente vide</translation>
     </message>
 </context>
 <context>

@@ -98,6 +98,13 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Unknown</source>
+        <translation type="unfinished">Tidak dikenal</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>

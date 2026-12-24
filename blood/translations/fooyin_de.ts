@@ -231,6 +231,25 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Durchsuche Bibliothek</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>Alle Musik</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Lade Bibliothek…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Unbekannt</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Audio CD</source>
@@ -579,6 +598,10 @@
         <translation>Text</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Einstellungen…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Aus</translation>
     </message>
@@ -687,7 +710,18 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Leere Wiedergabeliste</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Wiedergabelisten-Reiter</translation>
+    </message>
     <message>
         <source>Name of the playlist</source>
         <translation>Name der Widergabeliste</translation>
@@ -746,6 +780,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Als Voreinstellung speichern</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Gespeicherte Voreinstellungen wiederherstellen</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Werkseinstellungen wiederherstellen</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -768,6 +817,13 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Schriftart</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Leere Wiedergabewarteschlange</translation>
     </message>
 </context>
 <context>

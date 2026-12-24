@@ -24,36 +24,6 @@ fn Player.find_spot(mut p: Player) {
     let _ = p.view.scroll_to(s.offset)
 }
 
-/// What pressing a row can do.
-@derive(Copy, Eq)
-pub enum RowPress { Nothing, Play, Enqueue, PlayNext, ToPlaying, Tags, Details }
-
-pub const ROW_PRESSES: [RowPress; 7] = [.Nothing, .Play, .Enqueue, .PlayNext, .ToPlaying, .Tags, .Details]
-pub fn press_names() -> Vec<str> { ["Nothing", "Play it", "Add it to the queue", "Play it next", "Add it to the playlist that plays", "Edit its tags", "Show its details"] }
-
-pub fn press_at(r: RowPress) -> u64 {
-    for i in 0..ROW_PRESSES.len() { if ROW_PRESSES[i] == r { return i } }
-    0
-}
-
-/// Does what's wanted when the row `at` is pressed twice, or with the middle button.
-fn Player.press_row(mut p: Player, at: u64, twice: bool, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
-    let does = if twice { p.habits.twice } else { p.habits.middle }
-    if does == .Nothing { return }
-    if does == .Play || p.tab is .Radio {
-        p.update(.PlayAt(at), mut out, mut jobs)
-        return
-    }
-    p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs)
-    p.update(match does {
-        .Enqueue => .Enqueue
-        .PlayNext => .Arrange(.PlayNext)
-        .ToPlaying => .Send(.ToPlaying)
-        .Tags => .EditTags
-        _ => .Details(.Open)
-    }, mut out, mut jobs)
-}
-
 /// Orders that lists can be put in, mostly the C++ version's.
 pub const READY_ORDERS: [(str, str); 6] = [
     ("Album", "%album% - $$num(%disc%,2) - $$num(%track%,2)"), ("Artist", "%artist% - %date% - $$num(%disc%,2) - $$num(%track%,2)"), ("Title", "%title%")

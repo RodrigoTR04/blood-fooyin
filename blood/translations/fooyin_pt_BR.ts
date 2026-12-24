@@ -179,6 +179,21 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Pesquisar na biblioteca</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Carregando biblioteca…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Desconhecido</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -388,6 +403,10 @@
         <translation type="unfinished">Texto</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Configurações…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished">Desligado</translation>
     </message>
@@ -449,6 +468,20 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Limpar lista de reprodução</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Abas da lista de reprodução</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -486,6 +519,13 @@
     <message>
         <source>Move</source>
         <translation>Mover</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Fila vazia</translation>
     </message>
 </context>
 <context>

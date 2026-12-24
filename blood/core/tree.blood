@@ -24,6 +24,9 @@ pub struct Node {
     pub children: Vec<u64> = []
     /// The tracks in it and below it, as indexes into those the tree was made from.
     pub tracks: Vec<u64> = []
+    /// What it's put in order by, if that isn't its title, and which of a track's values it's from.
+    pub order: str = ""
+    pub value: u64 = 0
 }
 
 pub struct Tree {
@@ -41,16 +44,26 @@ priv fn without_pictures(text: str) -> str {
 }
 
 /// Puts tracks into a tree. A track with several values, such as genres, is in several places.
-pub fn build(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Tree {
+pub fn build(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Tree { build_with(script, .None, [], tracks, cx) }
+
+/// The same with a script for the order, whose levels go with those of the first, and only of tracks that `keep` has, unless
+/// it's empty.
+pub fn build_with(script: fycore.script.Script, sort: Option<fycore.script.Script>, keep: Vec<bool>, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> Tree {
     let out = Tree {}
     let known: Map<str, u64> = Map.new()
     for i in 0..tracks.len() {
-        for value in without_pictures(script.evaluate(tracks[i].track, cx)).split(fycore.script.SEPARATOR) {
+        if i < keep.len() && !keep[i] { continue }
+        let values = without_pictures(script.evaluate(tracks[i].track, cx)).split(fycore.script.SEPARATOR)
+        let orders: Vec<str> = if sort is .Some(by) { by.evaluate(tracks[i].track, cx).split(fycore.script.SEPARATOR) } else { [] }
+        for nth in 0..values.len() {
+            let value = values[nth].clone()
             if value.is_empty() { continue }
+            let levels = value.split("||")
+            let ordered: Vec<str> = if orders.len() == values.len() { orders[nth].split("||") } else { [] }
             let path = ""
             let parent: Option<u64> = .None
             let level: u64 = 0
-            for part in value.split("||") {
+            for part in levels {
                 let title = fycore.text.trimmed(part)
                 path = if level == 0 { title.clone() } else { "$path$PATH_SEPARATOR$title" }
                 let at = out.nodes.len()
@@ -58,7 +71,7 @@ pub fn build(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, c
                     at = old
                 } else {
                     known.insert(path.clone(), at)
-                    out.nodes.push(Node { title, path: path.clone(), level })
+                    out.nodes.push(Node { title, path: path.clone(), level, value: nth, order: if ordered.len() == levels.len() { ordered[level].clone() } else { "" } })
                     if parent is .Some(p) { out.nodes[p].children.push(at) } else { out.roots.push(at) }
                 }
                 out.nodes[at].tracks.push(i)
@@ -67,7 +80,7 @@ pub fn build(script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, c
             }
         }
     }
-    let keys = [fycore.text.sort_key(n.title) for n in out.nodes]
+    let keys = [fycore.text.sort_key(if n.order.is_empty() { n.title } else { n.order }) for n in out.nodes]
     out.roots.sort_by { a, b => in_order(keys, a, b) }
     for n in mut out.nodes { n.children.sort_by { a, b => in_order(keys, a, b) } }
     out
@@ -97,4 +110,17 @@ pub fn Tree.rows(t: Tree, open: Set<str>) -> Vec<u64> {
         for i in 0..n { waiting.push(t.nodes[at].children[n - 1 - i]) }
     }
     out
+}
+
+/// What a node says by a script of its own, which can use how many tracks and nodes are in it.
+pub fn Tree.says(t: Tree, at: u64, script: fycore.script.Script, tracks: Vec<fycore.playlist.Entry>, cx: fycore.script.Context) -> str {
+    let n = t.nodes[at]
+    if n.tracks.is_empty() || n.tracks[0] >= tracks.len() { return n.title.clone() }
+    let here = cx.clone()
+    here.own.insert("TRACKCOUNT", "${n.tracks.len()}")
+    here.own.insert("CHILDCOUNT", "${n.children.len()}")
+    let values = without_pictures(script.evaluate(tracks[n.tracks[0]].track, here)).split(fycore.script.SEPARATOR)
+    let value = if n.value < values.len() { values[n.value].clone() } else { values[0].clone() }
+    let levels = value.split("||")
+    if n.level < levels.len() { fycore.text.trimmed(levels[n.level]) } else { n.title.clone() }
 }

@@ -247,6 +247,37 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Hledat v knihovně</translation>
+    </message>
+    <message>
+        <source>Enter a display script</source>
+        <translation>Zadej skript pro zobrazení</translation>
+    </message>
+    <message>
+        <source>Use the display script</source>
+        <translation>Použít skript pro zobrazení</translation>
+    </message>
+    <message>
+        <source>Use the grouping script</source>
+        <translation>Použít skript pro seskupení</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>Všechna hudba</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Načítání knihovny…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Neznámý</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Audio CD</source>
@@ -619,6 +650,10 @@
         <translation>Text</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Nastavení…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Vypnuto</translation>
     </message>
@@ -731,7 +766,18 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Vymazat seznam skladeb</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Karty seznamů skladeb</translation>
+    </message>
     <message>
         <source>Name of the playlist</source>
         <translation>Název seznamu skladeb</translation>
@@ -790,6 +836,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Uložit nastavení</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Obnovit uložené nastavení</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Obnovit výchozí nastavení</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -812,6 +873,21 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Písmo</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Upcoming Tracks</source>
+        <translation>Nadcházející skladby</translation>
+    </message>
+    <message>
+        <source>Playing Tracks</source>
+        <translation>Přehrávané skladby</translation>
+    </message>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Prázdná fronta</translation>
     </message>
 </context>
 <context>

@@ -247,6 +247,37 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>ライブラリを検索</translation>
+    </message>
+    <message>
+        <source>Enter a display script</source>
+        <translation>表示スクリプトを入力</translation>
+    </message>
+    <message>
+        <source>Use the display script</source>
+        <translation>表示スクリプトを使用する</translation>
+    </message>
+    <message>
+        <source>Use the grouping script</source>
+        <translation>グループ化スクリプトを使用する</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>すべての音楽</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>ライブラリをロード中…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>不明</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Audio CD</source>
@@ -619,6 +650,10 @@
         <translation>テキスト</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>設定…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>オフ</translation>
     </message>
@@ -731,7 +766,18 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>プレイリストをクリア</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>プレイリストタブ</translation>
+    </message>
     <message>
         <source>Name of the playlist</source>
         <translation>プレイリスト名</translation>
@@ -790,6 +836,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>既定として保存</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>保存済みの既定値に戻す</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>アプリのの既定値に戻す</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -812,6 +873,21 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">フォント</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Upcoming Tracks</source>
+        <translation>今後のトラック</translation>
+    </message>
+    <message>
+        <source>Playing Tracks</source>
+        <translation>再生中のトラック</translation>
+    </message>
+    <message>
+        <source>Empty Queue</source>
+        <translation>キューが空です</translation>
     </message>
 </context>
 <context>

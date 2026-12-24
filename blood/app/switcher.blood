@@ -8,6 +8,7 @@ pub enum SwitcherMsg {
     Close
     Find(str)
     Go(u64)
+    Play(u64)
     Move { id: u64, up: bool }
     SortNames
     /// Starts typing the group of a playlist, types it, and puts it there.
@@ -69,6 +70,8 @@ pub fn Player.update_switcher(mut p: Player, msg: SwitcherMsg) {
             close_pages(mut p)
             open_tab(mut p, .List { id })
         }
+        // The one who asks has the engine.
+        .Play(_) => {}
         .Move { id, up } => {
             let .Some(at) = p.list_at(id) else { return }
             // The library is always first, and a playlist only moves in its group.
@@ -208,15 +211,15 @@ priv fn tab_width(name: str) -> f32 { std.num.min(fycore.text.utf16_len(name).to
 /// The playlists whose tabs fit in `room`, and always the one that's shown. The library comes first.
 pub fn Player.fitting_tabs(p: Player, room: f32) -> Vec<u64> {
     let shown = tab_list(p) ?? 0
-    let left = room - tab_width(p.lists[0].name)
-    if shown != 0 { left -= tab_width(p.lists[shown].name) }
+    let left = room - tab_width(p.tab_label(p.lists[0]))
+    if shown != 0 { left -= tab_width(p.tab_label(p.lists[shown])) }
     let out: Vec<u64> = []
     for i in 0..p.lists.len() {
         if i == 0 || i == shown {
             out.push(i)
             continue
         }
-        left -= tab_width(p.lists[i].name)
+        left -= tab_width(p.tab_label(p.lists[i])) + if p.flag("PlaylistTabs/ShowCloseButton") { 30.0 } else { 0.0 }
         // Once one doesn't fit, neither do those after it, so that they stay in order.
         if left < 0.0 { left = -100_000.0 } else { out.push(i) }
     }

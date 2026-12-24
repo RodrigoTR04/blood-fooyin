@@ -117,6 +117,13 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Unknown</source>
+        <translation>Nežinomas</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -248,6 +255,10 @@
     <message>
         <source>Text</source>
         <translation type="unfinished">Tekstas</translation>
+    </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Nustatymai…</translation>
     </message>
 </context>
 <context>

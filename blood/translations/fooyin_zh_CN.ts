@@ -243,6 +243,25 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>搜索媒体库</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>所有音乐</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>加载媒体库…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>未知</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Audio CD</source>
@@ -611,6 +630,10 @@
         <translation>文本</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>设置…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>关闭</translation>
     </message>
@@ -719,7 +742,18 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>清空播放列表</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>播放列表选项卡</translation>
+    </message>
     <message>
         <source>Name of the playlist</source>
         <translation>播放列表名称</translation>
@@ -778,6 +812,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>保存为默认</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>恢复已保存的默认设置</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>恢复出厂设置</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -800,6 +849,21 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">字体</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Upcoming Tracks</source>
+        <translation>即将推出的曲目</translation>
+    </message>
+    <message>
+        <source>Playing Tracks</source>
+        <translation>正在播放曲目</translation>
+    </message>
+    <message>
+        <source>Empty Queue</source>
+        <translation>空队列</translation>
     </message>
 </context>
 <context>

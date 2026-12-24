@@ -1,0 +1,141 @@
+/// The queue as a part of the window: which of it is shown, and how its rows look.
+namespace fooyin
+
+priv const QUEUE_ROW: f32 = 24.0
+
+/// The places in the queue that the part shows. Only what comes next is one choice, and leaving out what plays another.
+pub fn Player.queue_rows(p: Player) -> Vec<u64> {
+    let now: Option<u64> = .None
+    if p.queue.keeps { for i in 0..p.queue.items.len() { if p.queue.current == .Some(p.queue.items[i].id) { now = .Some(i) } } }
+    let first = if p.num("PlaybackQueue/DisplayMode") == 1 { if now is .Some(at) { at + 1 } else { 0 } } else { 0 }
+    let shows = p.flag("PlaybackQueue/ShowCurrent")
+    [i for i in first..p.queue.items.len() if shows || now != .Some(i)]
+}
+
+/// How high a row is: for its picture, and for as many lines as the script has.
+pub fn Player.queue_row(p: Player) -> f32 {
+    let own = QUEUE_ROW * p.part_font("PlaybackQueue").times()
+    let lines = std.text.lower(p.opt("PlaybackQueue/DisplayScript")).split("$$crlf").len()
+    if lines > 1 { own = std.num.max(own, lines.to_f32() * LINE_HEIGHT * p.part_font("PlaybackQueue").times() + 6.0) }
+    if p.flag("PlaybackQueue/ShowIcon") { std.num.max(own, p.size("PlaybackQueue/IconHeight") + 4.0) } else { own }
+}
+
+pub fn Player.fit_queue_part(mut p: Player, room: f32) {
+    let count = p.queue_rows().len()
+    let row = p.queue_row()
+    let high = std.num.max(room - if p.flag("PlaybackQueue/Header") { ROW_HEIGHT } else { 0.0 }, row)
+    let same = p.free.queue.view == ui.engine.height_units(high) && p.free.queue.rows.len() == count && (count == 0 || p.free.queue.rows.height(0) == ui.engine.height_units(row))
+    if !same { p.free.queue = filter_view(count, high, p.free.queue.offset(), row) }
+    // It follows what plays, if that's wanted.
+    let now = if p.queue.current is .Some(id) { id } else { 0 }
+    if now == p.free.queue_at || !p.flag("PlaybackQueue/FollowCurrent") { return }
+    p.free.queue_at = now
+    let rows = p.queue_rows()
+    for i in 0..rows.len() { if p.queue.items[rows[i]].id == now {
+        let top = p.free.queue.rows.top(i)
+        let end = top + p.free.queue.rows.height(i)
+        if p.flag("PlaybackQueue/ScrollToTop") || top < p.free.queue.offset() { let _ = p.free.queue.scroll_to(top) } else if end > p.free.queue.offset() + p.free.queue.view { let _ = p.free.queue.scroll_to(end - p.free.queue.view) }
+    } }
+}
+
+/// Asks for the pictures of the rows that can be seen.
+fn Player.want_queue(mut p: Player, room: u64, mut out: Vec<fylibrary.CoverRequest>) {
+    if !p.is_free() || !p.flag("PlaybackQueue/ShowIcon") || p.shown_part("PlaybackQueue") is .None { return }
+    let at = p.free.queue.shown()
+    let rows = p.queue_rows()
+    for i in at.first..std.num.min(at.end, rows.len()) {
+        let t = p.queue.items[rows[i]].track.clone()
+        if !is_remote(t) { want_picture(mut p, t, .Front, room, mut out) }
+    }
+}
+
+/// The picture for a row, with a corner radius.
+priv fn draw_small_picture(p: Player, mut v: ui.View<Msg>, t: fycore.Track, w: f32, h: f32, radius: f32) {
+    let art: Option<Artwork> = if p.thumbs.lookup(thumb_key(p, t)) is .Some(thumb) { thumb.art } else { .None }
+    let clear = v.style(ui.Style {})
+    let empty = v.style(ui.Style { bg: .Some(p.look.colours.surface), radius: std.num.max(radius, 3.0) })
+    let shaped = v.style(ui.Style { radius, clip_children: radius > 0.0 })
+    v.col("row-picture", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, justify: .Center, style: if art is .None { empty } else { clear } }) { mut v =>
+        let .Some(a) = art else { return }
+        let part = std.num.min(w / a.width.to_f32(), h / a.height.to_f32())
+        let size = ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }
+        v.col("shape", ui.Box { w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h }, style: shaped }) { mut v => v.image_styled("picture", size, a.image, shaped) }
+    }
+}
+
+priv fn draw_free_queue(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let f = p.part_font("PlaybackQueue")
+    let z = f.times()
+    let c = p.look.colours.clone()
+    let muted = v.style(ui.Style { font: f.plain(), color: .Some(c.muted), clip_children: true })
+    if p.flag("PlaybackQueue/Header") {
+        let upcoming = p.num("PlaybackQueue/DisplayMode") == 1
+        v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.text_box("title", if upcoming { p.look.say("Upcoming Tracks") } else { p.look.say("Playing Tracks") }, .Fill, .Fixed { pt: 20.0 * z }, muted) }
+    }
+    let rows = p.queue_rows()
+    if rows.is_empty() {
+        draw_note(p, mut v, p.look.say("Empty Queue"))
+        return
+    }
+    let plain = v.style(ui.Style { font: f.plain(), color: .Some(c.text), clip_children: true })
+    let playing = v.style(ui.Style { color: .Some(c.accent), font: f.bold(), clip_children: true })
+    let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let striped = p.flag("PlaybackQueue/AlternatingColours")
+    let other = v.style(ui.Style { bg: .Some(c.text.with_alpha(0.009)), hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
+    let icons = p.flag("PlaybackQueue/ShowIcon")
+    let (iw, ih, radius) = (p.size("PlaybackQueue/IconWidth"), p.size("PlaybackQueue/IconHeight"), p.size("PlaybackQueue/ArtworkCornerRadius"))
+    let script = p.opt("PlaybackQueue/DisplayScript")
+    let bar = p.flag("PlaybackQueue/Scrollbar") && has_more(p.free.queue)
+    let inner = if bar { width - SCROLLBAR } else { width }
+    let high = p.queue_row()
+    let at = p.free.queue.shown()
+    let now: u64 = 0
+    for i in 0..p.queue.items.len() { if p.queue.current == .Some(p.queue.items[i].id) { now = i } }
+    let keeps = p.queue.keeps && !(p.queue.current is .None)
+    let words = std.num.max(inner - 48.0 - if icons { iw + 8.0 } else { 0.0 }, 30.0)
+    let dragging = p.drag.on
+    v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.list("rows", ui.Box { w: .Fixed { pt: inner }, h: .Fill }, at) { mut v =>
+            for i in at.first..std.num.min(at.end, rows.len()) {
+                let n = rows[i]
+                let x = p.queue.items[n]
+                let id = x.id
+                let t = x.track
+                let here = keeps && n == now && !(p.playing is .None)
+                v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 0.0, align: .Center, style: if striped && i % 2 == 1 { other } else { row } }) { mut v =>
+                    if icons {
+                        draw_small_picture(p, mut v, t, iw, ih, radius)
+                        v.spacer("after", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 })
+                    }
+                    if script.is_empty() { v.text_box("track", "${n + 1}.  ${t.display_title()}${if t.artists.is_empty() { "" } else { " – ${t.artist()}" }}", .Fixed { pt: words }, .Fixed { pt: 20.0 * z }, if here { playing } else { plain }) } else {
+                        let own: Map<str, str> = Map.new()
+                        own.insert("IS_QUEUE_CURRENT", if here { "1" } else { "" })
+                        own.insert("IS_QUEUE_UPCOMING", if !keeps || n > now { "1" } else { "" })
+                        own.insert("IS_QUEUE_PLAYED", if keeps && n < now { "1" } else { "" })
+                        let cx = fycore.script.Context { own, row: .Some(fycore.script.RowInfo { index: n, count: p.queue.items.len(), queued: [n + 1], queue_total: p.queue.items.len() }), ..p.context() }
+                        draw_head_lines(p, mut v, "said", p.scripted(script, t, cx), words)
+                    }
+                    button(mut v, p.look, "drop", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Free(.Unqueue(id)))
+                }
+                v.on_input { move e =>
+                    match e.kind {
+                        .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(Msg.Free(.PlayQueued(id)))
+                        .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Queued { item: id }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                        .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Free(.HoldQueued { item: id, y: e.rect.y + e.y }))
+                        .Move if dragging => ui.Reply.Send(Msg.Drag(.Over { at: .Some(DropAt.Queue), x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                        .Move => ui.Reply.Send(Msg.Free(.OverQueued { item: id, after: e.y > e.rect.h / 2.0, y: e.rect.y + e.y }))
+                        .Up { .. } => ui.Reply.Send(Msg.Free(.LetGoQueued))
+                        _ => .Pass
+                    }
+                }
+            }
+        }
+        if bar { draw_scrollbar(mut v, p.look, p.free.queue, .Queue) }
+    }
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => ui.Reply.Send(Msg.Free(.ScrollQueue(dy)))
+            _ => .Pass
+        }
+    }
+}

@@ -247,6 +247,37 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Поиск в фонотеке</translation>
+    </message>
+    <message>
+        <source>Enter a display script</source>
+        <translation>Введите скрипт отображения</translation>
+    </message>
+    <message>
+        <source>Use the display script</source>
+        <translation>Использовать скрипт отображения</translation>
+    </message>
+    <message>
+        <source>Use the grouping script</source>
+        <translation>Использовать скрипт группировки</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>Вся музыка</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Загружается фонотека…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Неизвестно</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Audio CD</source>
@@ -619,6 +650,10 @@
         <translation>Текст</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Настройки…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Откл</translation>
     </message>
@@ -731,7 +766,18 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Очистить плейлист</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Лента плейлистов</translation>
+    </message>
     <message>
         <source>Name of the playlist</source>
         <translation>Имя плейлиста</translation>
@@ -790,6 +836,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Сохранить как по умолчанию</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Восстановить сохранённые значения по умолчанию</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Восстановить заводские значения по умолчанию</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -812,6 +873,21 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Шрифт</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Upcoming Tracks</source>
+        <translation>Предстоящие треки</translation>
+    </message>
+    <message>
+        <source>Playing Tracks</source>
+        <translation>Воспроизводимые треки</translation>
+    </message>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Очередь пуста</translation>
     </message>
 </context>
 <context>

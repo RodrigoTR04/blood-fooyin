@@ -13,12 +13,16 @@ test "lists are as they were when they're shown again" {
 }
 
 test "pressing tracks does what's wanted" {
-    let p = with_habit(Habits { twice: .Enqueue, middle: .PlayNext })
+    let p = with_songs()
+    p.set_option("PlaylistWidget/DoubleClickBehaviour", "6")
+    p.set_option("PlaylistWidget/MiddleClickBehaviour", "8")
+    p.settle_options()
     let _ = doing(mut p, .PressRow { at: 0, twice: true })
     let _ = doing(mut p, .PressRow { at: 2, twice: false })
     assert [q.track.title.clone() for q in p.queue.items] == ["Ten", "One"] && p.playing is .None
-    assert read_habits(p.habits.text()) == p.habits
-    p.habits = Habits {}
+    p.set_option("PlaylistWidget/DoubleClickBehaviour", "5")
+    p.set_option("PlaylistWidget/MiddleClickBehaviour", "0")
+    p.settle_options()
     let _ = doing(mut p, .PressRow { at: 1, twice: false })
     assert p.playing is .None
     assert doing(mut p, .PressRow { at: 1, twice: true }).starts_with("load /Two")

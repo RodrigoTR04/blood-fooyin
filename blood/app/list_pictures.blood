@@ -7,7 +7,11 @@ priv const PICTURE_SIDE: f32 = 34.0
 /// How much of a row's width it takes.
 priv const PICTURE_ROOM: f32 = 42.0
 
-fn Player.browse_row(p: Player) -> f32 { let own = BROWSE_ROW * p.part_font("LibraryTree").times(); if p.list_pictures { std.num.max(PICTURE_ROW, own) } else { own } }
+fn Player.browse_row(p: Player) -> f32 {
+    if p.num("LibraryTree/RowHeight") > 0 { return p.size("LibraryTree/RowHeight") }
+    let own = BROWSE_ROW * p.part_font("LibraryTree").times()
+    if p.list_pictures { std.num.max(p.size("LibraryTree/IconHeight") + 4.0, own) } else { own }
+}
 fn Player.filter_row(p: Player) -> f32 { let own = FILTER_ROW * p.part_font("LibraryFilter").times(); if p.list_pictures { std.num.max(PICTURE_ROW, own) } else { own } }
 fn Player.picture_space(p: Player) -> f32 { if p.list_pictures { PICTURE_ROOM } else { 0.0 } }
 
@@ -102,11 +106,13 @@ pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.C
         p.thumb_turn += 1
         p.want_behind(mut out)
     }
-    if rows.is_empty() && kinds.is_empty() && !tiled { return out }
+    let queued = p.is_free() && !(p.shown_part("PlaybackQueue") is .None) && p.flag("PlaybackQueue/ShowIcon")
+    if rows.is_empty() && kinds.is_empty() && !tiled && !queued { return out }
     p.thumb_turn += 1
     // As large as those of albums, so that they can share them.
     let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
     want_columns(mut p, kinds, room, mut out)
+    if queued { p.want_queue(room, mut out) }
     p.want_tiles(scale, mut out)
     for at in rows {
         if at >= p.lists[0].entries.len() { continue }

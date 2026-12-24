@@ -251,6 +251,10 @@
         <source>Position</source>
         <translation>Position</translation>
     </message>
+    <message>
+        <source>Settings…</source>
+        <translation>Parametres…</translation>
+    </message>
 </context>
 <context>
     <name>keys</name>
@@ -284,6 +288,13 @@
     <message>
         <source>Language</source>
         <translation>Lingue</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation type="unfinished">Cartes de playlistes</translation>
     </message>
 </context>
 <context>

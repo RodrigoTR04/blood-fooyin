@@ -76,6 +76,13 @@
     </message>
 </context>
 <context>
+    <name>free_draw</name>
+    <message>
+        <source>Settings…</source>
+        <translation>Instellings…</translation>
+    </message>
+</context>
+<context>
     <name>keys</name>
     <message>
         <source>Settings</source>

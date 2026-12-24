@@ -195,6 +195,21 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Cerca a la biblioteca</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>S'està carregant la biblioteca…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Desconegut</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -440,6 +455,10 @@
         <translation type="unfinished">Text</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Configuració…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Desactivat</translation>
     </message>
@@ -498,6 +517,20 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Esborra la llista de reproducció</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Pestanyes de llista de reproducció</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -535,6 +568,13 @@
     <message>
         <source>Move</source>
         <translation type="unfinished">Mou</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Cua de reproducció buida</translation>
     </message>
 </context>
 <context>

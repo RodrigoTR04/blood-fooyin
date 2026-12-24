@@ -265,9 +265,11 @@ priv fn branch_items(p: Player) -> Vec<MenuItem> {
 priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
     let new: Vec<MenuItem> = [worded(p, "New playlist", .NewPlaylist), worded(p, "New autoplaylist…", .Auto(.New))]
     if !p.switcher.gone.is_empty() { new.push(worded_group(p, "Bring back", [entry(p.switcher.gone[i].name, .Switcher(.Restore(i))) for i in 0..p.switcher.gone.len()])) }
-    let out: Vec<MenuItem> = []
     let .Some(at) = p.list_at(id) else { return new }
     let list = p.lists[at]
+    let play = worded(p, "Play playlist", .Switcher(.Play(id)))
+    play.off = list.entries.is_empty()
+    let out: Vec<MenuItem> = [play, line()]
     if id != LIBRARY {
         if !(list.auto is .None) { out.push(worded(p, "Edit autoplaylist…", .Auto(.Edit))) } else {
             let lock = worded(p, "Locked", .LockPlaylist)
@@ -277,6 +279,9 @@ priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
         out.push(worded(p, "Rename…", .Ask(.Open(.Rename(id)))))
         out.push(worded(p, "Put in a group…", .Ask(.Open(.Group(id)))))
         out.push(worded(p, "Copy it", .Ask(.Open(.Double(id)))))
+        let clear = worded(p, "Clear playlist", .ClearShown)
+        clear.off = !p.can_edit() || list.entries.is_empty()
+        out.push(clear)
         let earlier = worded(p, "Further to the left", .Switcher(.Move { id, up: true }))
         let later = worded(p, "Further to the right", .Switcher(.Move { id, up: false }))
         earlier.off = at <= 1

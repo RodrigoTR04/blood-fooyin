@@ -24,10 +24,13 @@ test "a flow glides to the cover it goes to" {
     assert g.spot(1000, s) == 2.0 && g.spot(1100, s) == 3.75 && g.spot(5000, s) == 4.0 && g.spot(1000, FlowStyle { glides: false }) == 4.0
 }
 
-test "how a flow looks is read from layouts" {
-    assert read_flow("{}") == FlowStyle {} && read_flow("no") == FlowStyle {}
-    let s = read_flow("{\"Style\":2,\"SideArtworkTilt\":-300,\"ShowReflection\":false,\"AnimationDuration\":\"x\",\"SideSpacing\":0}")
-    assert s.style == 2 && s.tilt == -85 && !s.reflects && s.ms == 200 && FlowRoom { style: s, ..flow_room() }.sides() == 1
+test "names in a flow can be above the cover, on it or on its reflection" {
+    let r = flow_room()
+    let above = FlowRoom { style: FlowStyle { above: true }, ..r }
+    assert above.names_top() < above.top() && above.cover() == r.cover()
+    let over = FlowRoom { style: FlowStyle { over: true }, ..r }
+    assert over.cover() > r.cover() && over.names_top() < over.top() + over.cover()
+    assert FlowRoom { style: FlowStyle { fits: false, size: 100 }, ..r }.cover() == 100.0
 }
 
 test "a layout's filter can be a flow" {

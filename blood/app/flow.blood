@@ -26,39 +26,15 @@ pub struct FlowStyle {
     pub ms: i64 = 200
     /// How far the wheel goes, in percent.
     pub wheel: i64 = 100
+    /// Whether covers are as large as fits, or `size` large.
+    pub fits: bool = true
+    pub size: i64 = 130
+    /// Whether the names are above the cover, on it, or on its reflection. Otherwise they're below.
+    pub above: bool = false
+    pub over: bool = false
+    pub on_mirror: bool = false
+    pub frame: i64 = 0
 }
-
-/// Reads the `CoverFlow` of a layout's filter. What isn't there or makes no sense is as usual.
-pub fn read_flow(text: str) -> FlowStyle {
-    let s = FlowStyle {}
-    let .Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return s }
-    s.style = number_in(v, "Style", 0, 0, 2).to_u64()
-    s.tilt = number_in(v, "SideArtworkTilt", s.tilt, -85, 85)
-    s.centre = number_in(v, "CentreSpacing", s.centre, 20, 200)
-    s.side = number_in(v, "SideSpacing", s.side, 0, 100)
-    s.each = number_in(v, "ItemsPerSide", s.each, 0, 20)
-    s.shrinks = number_in(v, "SizeProgression", s.shrinks, 20, 100)
-    s.least = number_in(v, "MinimumArtworkSize", s.least, 0, 100)
-    s.depth = number_in(v, "Perspective", s.depth, 0, 200)
-    s.fades = number_in(v, "BackgroundBlending", s.fades, 0, 100)
-    s.reflects = switch_in(v, "ShowReflection", s.reflects)
-    s.reflection = number_in(v, "ReflectionHeight", s.reflection, 0, 100)
-    s.strength = number_in(v, "ReflectionOpacity", s.strength, 0, 100)
-    s.gap = number_in(v, "ReflectionGap", s.gap, 0, 100)
-    s.labels = switch_in(v, "ShowLabels", s.labels)
-    s.label_gap = number_in(v, "LabelSpacing", s.label_gap, 0, 100)
-    s.glides = switch_in(v, "AnimateScrolling", s.glides)
-    s.ms = number_in(v, "AnimationDuration", s.ms, 0, 500)
-    s.wheel = number_in(v, "ScrollSensitivity", s.wheel, 10, 500)
-    s
-}
-
-priv fn number_in(v: std.json.Value, name: str, usual: i64, least: i64, most: i64) -> i64 {
-    let .Some(x) = (try v.get(name)).ok() else { return usual }
-    let .Some(n) = fycore.number.to_int(std.json.encode(x)) else { return usual }
-    std.num.clamp(n, least, most)
-}
-priv fn switch_in(v: std.json.Value, name: str, usual: bool) -> bool { if (try v.get(name)).ok() is .Some(x) { if x is .Bool { value } { value } else { usual } } else { usual } }
 
 /// The room a flow has, and where everything goes in it.
 @derive(Copy)
@@ -70,20 +46,28 @@ pub struct FlowRoom {
     pub caption: f64
 }
 
-priv fn FlowRoom.names(r: FlowRoom) -> f64 { if r.style.labels && r.caption > 0.0 { r.caption + r.style.label_gap.to_f64() } else { 0.0 } }
+priv fn FlowRoom.names(r: FlowRoom) -> f64 { if r.style.labels && r.caption > 0.0 && !r.names_inside() { r.caption + r.style.label_gap.to_f64() } else { 0.0 } }
+/// Whether the names are where something else is anyway.
+priv fn FlowRoom.names_inside(r: FlowRoom) -> bool { r.style.over || (r.style.on_mirror && !r.style.above && r.style.reflects && r.style.reflection > 0) }
 priv fn FlowRoom.mirror(r: FlowRoom) -> f64 { if r.style.reflects { r.style.reflection.to_f64() / 100.0 } else { 0.0 } }
 
 /// How large the one in the middle is.
 pub fn FlowRoom.cover(r: FlowRoom) -> f64 {
     let gap = if r.mirror() > 0.0 { r.style.gap.to_f64() } else { 0.0 }
     let high = std.f64.floor((r.height - 16.0 - r.names() - gap) / (1.0 + r.mirror()))
+    if !r.style.fits { return std.num.max(std.num.min(high, r.style.size.to_f64()), 1.0) }
     std.num.max(std.num.min(high, std.f64.floor(r.width * 0.45)), 1.0)
 }
 
 priv fn FlowRoom.below(r: FlowRoom) -> f64 { if r.mirror() > 0.0 { std.f64.floor(r.cover() * r.mirror()) + r.style.gap.to_f64() } else { 0.0 } }
-pub fn FlowRoom.top(r: FlowRoom) -> f64 { std.num.max(std.f64.floor((r.height - r.cover() - r.below() - r.names()) / 2.0), 8.0) }
+pub fn FlowRoom.top(r: FlowRoom) -> f64 { std.num.max(std.f64.floor((r.height - r.cover() - r.below() - r.names()) / 2.0), 8.0) + if r.style.above { r.names() } else { 0.0 } }
 /// Where the names start.
-pub fn FlowRoom.names_top(r: FlowRoom) -> f64 { r.top() + r.cover() + r.below() + r.style.label_gap.to_f64() }
+pub fn FlowRoom.names_top(r: FlowRoom) -> f64 {
+    if r.style.over { return r.top() + r.cover() - r.caption - 6.0 }
+    if r.style.above { return r.top() - r.names() }
+    if r.names_inside() { return r.top() + r.cover() + r.style.gap.to_f64() + 2.0 }
+    r.top() + r.cover() + r.below() + r.style.label_gap.to_f64()
+}
 
 /// How many are on each side.
 pub fn FlowRoom.sides(r: FlowRoom) -> i64 {
@@ -184,7 +168,7 @@ pub fn Player.flow_part(p: Player) -> Option<(u64, FlowRoom)> {
         let c = p.filters.columns[n]
         if !c.flows || all[n] >= p.free.places.len() || !p.free.places[all[n]].shown { continue }
         let place = p.free.places[all[n]]
-        return .Some((n, FlowRoom { style: c.flow, width: place.w.to_f64(), height: std.num.max(place.h.to_f64() - FILTER_HEAD.to_f64(), 1.0), caption: c.scripts.count.to_f64() * NAME_LINE.to_f64() }))
+        return .Some((n, FlowRoom { style: c.flow, width: place.w.to_f64(), height: std.num.max(place.h.to_f64() - (if c.look.header { FILTER_HEAD.to_f64() } else { 0.0 }), 1.0), caption: c.scripts.count.to_f64() * NAME_LINE.to_f64() }))
     }
     .None
 }
@@ -320,6 +304,11 @@ priv fn draw_flow_part(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
             return
         }
         v.image("covers", ui.Size { w: width, h: height }, p.flow.picture)
+        if room.style.frame > 0 { v.col("frame", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center }) { mut v =>
+            let side = room.cover().to_f32() + room.style.frame.to_f32() * 2.0
+            v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: room.top().to_f32() - room.style.frame.to_f32() })
+            v.rect("around", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style: v.style(ui.Style { border: .Some(p.look.colours.accent), border_w: room.style.frame.to_f32(), radius: 2.0 }) })
+        } }
         if !room.style.labels { return }
         let at = std.num.min(c.glide.to, c.rows.len() - 1)
         let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
@@ -335,13 +324,16 @@ priv fn draw_flow_part(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
     let glide = c.glide
     v.on_input { move e =>
         match e.kind {
+            .Wheel { dy, .. } if e.mods.cmd || e.mods.ctrl => ui.Reply.Send(Msg.Filter(.Size { filter: n, up: dy < 0.0 }))
             .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
+            .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Value { filter: n, row: glide.to + 1 }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+            .Down { button, .. } if button is .Middle => ui.Reply.Send(Msg.Filter(.Press { filter: n, row: glide.to + 1, twice: false }))
             .Down { button, clicks } if button is .Left => {
                 // The nearest one is on top.
                 let hit: Option<u64> = .None
                 for i in room.seen(glide.to.to_f64(), rows) { if is_inside(room.quad(i.to_f64() - glide.to.to_f64()), e.x.to_f64(), e.y.to_f64()) { hit = .Some(i) } }
                 let .Some(i) = hit else { return .Pass }
-                if clicks == 2 { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row: i + 1 })) }
+                if clicks == 2 { return ui.Reply.Send(Msg.Filter(.Press { filter: n, row: i + 1, twice: true })) }
                 if i != glide.to { return ui.Reply.Send(Msg.Filter(.FlowTo { filter: n, item: i })) }
                 ui.Reply.Send(Msg.Filter(.Choose { filter: n, row: i + 1, toggle: true, extend: false }))
             }

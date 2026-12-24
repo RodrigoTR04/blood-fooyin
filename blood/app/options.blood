@@ -1,0 +1,334 @@
+/// The smaller settings. Each has a name, what it can be and what it's about in one of the tables, and all are drawn, kept and
+/// read from layouts in the same way. The names are the C++ version's, so its layouts mean the same here.
+namespace fooyin
+
+// Its name, what layouts call it, what it can be, what it usually is, and its two texts. What it can be is `flag`,
+// `number least most step unit`, `pick First|Second`, whose values are numbers from 0, `text`, `script`, `colour` or `font`.
+
+pub enum OptMsg {
+    /// Shows the settings of a kind of part, or of the one at a place in the layout.
+    Open { group: str, at: Option<u64> }
+    Close
+    Set { at: Option<u64>, key: str, value: str }
+    /// Has the part be like others of its kind, or has those be like it, or has them all be as they are at first.
+    Follow
+    ForAll
+    /// Has the pictures of a kind of part be a little larger or smaller.
+    Resize { group: str, up: bool }
+    AsNew
+}
+
+pub struct PartPage {
+    pub open: bool = false
+    pub group: str = ""
+    pub at: Option<u64> = .None
+}
+
+/// Those with their own place among the settings, or that belong to parts.
+priv fn option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
+    let own = list_option_rows(group)
+    if own.is_empty() { filter_option_rows(group) } else { own }
+}
+
+priv const OPTION_GROUPS: [str; 10] = ["LibraryFilter", "SavedFilterSelector", "TabStack", "Playlist", "PlaylistTabs", "PlaylistOrganiser", "LibraryTree", "PlaybackQueue", "DirectoryBrowser", "Sending"]
+
+/// What's known of each, by its name.
+pub struct OptionTable {
+    rows: Map<str, (str, str, str, str, str, str)> = Map.new()
+    groups: Map<str, str> = Map.new()
+    /// What's been changed for every part, and what each is where it's seen now.
+    pub changed: Map<str, str> = Map.new()
+    now: Map<str, str> = Map.new()
+    /// The scripts among them, ready to use, by what's written.
+    scripts: Map<str, fycore.script.Script> = Map.new()
+}
+
+pub fn new_options() -> OptionTable {
+    let out = OptionTable {}
+    for g in OPTION_GROUPS { for r in option_rows(g) {
+        out.rows.insert(r.0.clone(), r.clone())
+        out.groups.insert(r.0.clone(), g.clone())
+        out.now.insert(r.0.clone(), r.3.clone())
+    } }
+    out
+}
+
+/// What a layout's value is as it's written here: without quotes if it's a text, and the colour of something that has one.
+priv fn bare_value(json: str) -> str {
+    if json == "null" { return "" }
+    if json.starts_with("\"") { return (try std.json.decode<str>(json)).ok() ?? "" }
+    if !json.starts_with("{") { return json.clone() }
+    if member(json, "colour") is .Some(c) { return bare_value(c) }
+    if member(json, "linearGradient") is .Some(g) { if member(g, "stops") is .Some(stops) { if (try stops.find("\"colour\":")).ok() is .Some(at) { if (try stops.find("#")).ok() is .Some(from) { if from > at && from + 7 <= stops.len() { return stops[from..from + 7].clone() } } } } }
+    ""
+}
+
+/// One member of an object, as it's written.
+priv fn member(json: str, name: str) -> Option<str> {
+    let .Some(v) = (try std.json.decode<std.json.Value>(json)).ok() else { return .None }
+    let .Object { keys, values } = v else { return .None }
+    for i in 0..keys.len() { if keys[i] == name { return .Some(std.json.encode(values[i])) } }
+    .None
+}
+
+/// The same object with another member, or without it.
+priv fn with_member(json: str, name: str, value: Option<str>) -> str {
+    let parts: Vec<str> = []
+    if (try std.json.decode<std.json.Value>(json)).ok() is .Some(v) { if v is .Object { keys, values } { for i in 0..keys.len() { if keys[i] != name { parts.push("${std.json.encode(keys[i])}:${std.json.encode(values[i])}") } } } }
+    if value is .Some(x) { parts.push("${std.json.encode(name)}:$x") }
+    "{${std.text.join(parts, ",")}}"
+}
+
+/// And as a layout has it.
+priv fn layout_value(kind: str, value: str) -> str {
+    let first = kind.split(" ")[0].clone()
+    if first == "brush" { return if value.is_empty() { "null" } else { "{\"colour\":${std.json.encode(value)}}" } }
+    if first == "word" && fycore.number.to_int(value) is .Some(_) { return value.clone() }
+    if first == "flag" || first == "number" || first == "pick" { if value.is_empty() { "0" } else { value.clone() } } else { std.json.encode(value) }
+}
+
+fn node_value(n: fycore.layout.Node, name: str) -> Option<str> {
+    if name.is_empty() { return .None }
+    let dot = (try name.find(".")).ok()
+    if dot is .Some(at) {
+        for c in n.config { if c.0 == name[..at] { if member(c.1, name[at + 1..].clone()) is .Some(x) { return .Some(bare_value(x)) } } }
+        return .None
+    }
+    for c in n.config { if c.0 == name { return .Some(bare_value(c.1)) } }
+    .None
+}
+
+/// Works out what each is now: what the first part of its kind has in the layout, what was changed for all, or the usual.
+fn Player.settle_options(mut p: Player) {
+    let parts: Map<str, u64> = Map.new()
+    if p.free.layout is .Some(l) { for at in l.all() { let w = window_part(l.nodes[at].widget); if !parts.contains(w) { parts.insert(w, at) } } }
+    let now: Map<str, str> = Map.new()
+    for r in p.options.rows.values_view() {
+        let value = p.options.changed.lookup(r.0) ?? r.3.clone()
+        if parts.lookup(p.options.groups.lookup(r.0) ?? "") is .Some(at) { if p.free.layout is .Some(l) { if node_value(l.nodes[at], r.1) is .Some(own) { value = own } } }
+        now.insert(r.0.clone(), value)
+    }
+    p.options.now = now
+    let texts: Vec<str> = []
+    for r in p.options.rows.values_view() { if r.2 == "script" {
+        texts.push(p.opt(r.0))
+        if p.free.layout is .Some(l) { for n in l.nodes { if node_value(n, r.1) is .Some(own) { texts.push(own) } } }
+    } }
+    let scripts: Map<str, fycore.script.Script> = Map.new()
+    provide { std.sys.Clock.Fixed } { for text in texts { if !text.is_empty() && !scripts.contains(text) { scripts.insert(text.clone(), fycore.script.parse(text, .IgnoreLayout)) } } }
+    p.options.scripts = scripts
+}
+
+/// What one of those scripts gives for a track.
+pub fn Player.scripted(p: Player, text: str, t: fycore.Track, cx: fycore.script.Context) -> str {
+    let .Some(s) = p.options.scripts.lookup(text) else { return "" }
+    s.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
+}
+
+/// What one is now.
+pub fn Player.opt(p: Player, key: str) -> str { p.options.now.lookup(key) ?? "" }
+pub fn Player.flag(p: Player, key: str) -> bool { p.opt(key) == "true" }
+pub fn Player.num(p: Player, key: str) -> i64 { as_number(p, key, p.opt(key)) }
+pub fn Player.size(p: Player, key: str) -> f32 { p.num(key).to_f32() }
+/// A colour, unless none is set.
+pub fn Player.tint(p: Player, key: str) -> Option<ui.Color> { as_colour(p.opt(key)) }
+
+/// What one is for the part at a place in the layout.
+pub fn Player.opt_of(p: Player, at: u64, key: str) -> str {
+    if p.free.layout is .Some(l) { if at < l.nodes.len() { if node_value(l.nodes[at], if p.options.rows.lookup(key) is .Some(r) { r.1 } else { "" }) is .Some(own) { return own } } }
+    p.shared(key)
+}
+pub fn Player.flag_of(p: Player, at: u64, key: str) -> bool { p.opt_of(at, key) == "true" }
+pub fn Player.num_of(p: Player, at: u64, key: str) -> i64 { as_number(p, key, p.opt_of(at, key)) }
+
+/// What one is for parts that don't say so themselves.
+pub fn Player.shared(p: Player, key: str) -> str { p.options.changed.lookup(key) ?? if p.options.rows.lookup(key) is .Some(r) { r.3.clone() } else { "" } }
+
+pub fn as_colour(text: str) -> Option<ui.Color> {
+    let .Some(c) = fycore.formatting.read_colour(fycore.text.trimmed(text)) else { return .None }
+    if c.1 == 0 { .None } else { .Some(ui.Color.from_rgb(c.0, c.1.to_f32() / 255.0)) }
+}
+
+/// A number within what it can be.
+priv fn as_number(p: Player, key: str, text: str) -> i64 {
+    let n = fycore.number.to_int(fycore.text.trimmed(text)) ?? 0
+    let .Some(r) = p.options.rows.lookup(key) else { return n }
+    let words = r.2.split(" ")
+    if words[0] == "number" && words.len() > 2 { return std.num.clamp(n, fycore.number.to_int(words[1]) ?? 0, fycore.number.to_int(words[2]) ?? 0) }
+    if words[0] == "pick" { return std.num.clamp(n, 0, r.2.split("|").len().to_i64() - 1) }
+    n
+}
+
+/// Those that are changed, as lines of a session, and back.
+pub fn OptionTable.lines(t: OptionTable) -> str {
+    let all = ["option=${r.0}\t${std.json.encode(t.changed.lookup(r.0) ?? "")}\n" for r in t.rows.values_view() if t.changed.contains(r.0)]
+    all.sort()
+    std.text.join(all, "")
+}
+
+pub fn read_option(line: str) -> Option<(str, str)> {
+    let .Some(tab) = (try line.find("\t")).ok() else { return .None }
+    let .Some(value) = (try std.json.decode<str>(line[tab + 1..].clone())).ok() else { return .None }
+    .Some((line[..tab].clone(), value))
+}
+
+/// Changes one for every part.
+pub fn Player.set_option(mut p: Player, key: str, value: str) {
+    let .Some(r) = p.options.rows.lookup(key) else { return }
+    if value == r.3 { let _ = p.options.changed.remove(key) } else { p.options.changed.insert(key.clone(), value.clone()) }
+}
+
+pub fn Player.update_options(mut p: Player, msg: OptMsg) needs { std.sys.Clock } {
+    let page = p.part_page
+    match msg {
+        .Open { group, at } => {
+            close_pages(mut p)
+            p.part_page = PartPage { open: true, group: group.clone(), at }
+        }
+        .Close => { p.part_page.open = false }
+        .Set { at, key, value } => {
+            let .Some(r) = p.options.rows.lookup(key) else { return }
+            if at is .Some(n) { p.change_node(n, r.1, .Some(layout_value(r.2, value))) } else { p.set_option(key, value) }
+        }
+        .Follow => { if page.at is .Some(n) { for r in option_rows(page.group) { p.change_node(n, r.1, .None) } } }
+        .ForAll => { if page.at is .Some(n) { for r in option_rows(page.group) { p.set_option(r.0, p.opt_of(n, r.0)) } } }
+        .Resize { group, up } => {
+            let at: Option<u64> = if p.shown_part(group) is .Some(x) { .Some(x.0) } else { .None }
+            for side in ["IconWidth", "IconHeight"] {
+                let key = "$group/$side"
+                let size = as_number(p, key, "${p.num(key) + if up { 4 } else { -4 }}")
+                if at is .Some(n) { p.change_node(n, side, .Some("$size")) } else { p.set_option(key, "$size") }
+            }
+        }
+        .AsNew => { for r in option_rows(page.group) {
+            let _ = p.options.changed.remove(r.0)
+            if page.at is .Some(n) { p.change_node(n, r.1, .None) }
+        } }
+    }
+    p.options_changed()
+}
+
+/// Has a part of the layout say something else, or nothing about it.
+fn Player.change_node(mut p: Player, at: u64, name: str, json: Option<str>) {
+    let .Some(now) = p.free.layout else { return }
+    if at >= now.nodes.len() || name.is_empty() { return }
+    let l = now.clone()
+    let dot = (try name.find(".")).ok()
+    if dot is .Some(end) {
+        // It's a member of one of them.
+        let whole = name[..end].clone()
+        let before = "{}"
+        for c in l.nodes[at].config { if c.0 == whole { before = c.1.clone() } }
+        let after = with_member(before, name[end + 1..].clone(), json)
+        p.change_node(at, whole, if after == "{}" { .None } else { .Some(after) })
+        return
+    }
+    let config = [c.clone() for c in l.nodes[at].config if c.0 != name]
+    if json is .Some(x) { config.push((name.clone(), x.clone())) }
+    l.nodes[at].config = config
+    p.free.layout = .Some(move l)
+}
+
+/// Has everything that depends on them follow.
+pub fn Player.options_changed(mut p: Player) needs { std.sys.Clock } {
+    p.settle_options()
+    p.free.told = ""
+    p.find_part_fonts()
+    p.fit_rows_again()
+    refresh(mut p)
+}
+
+/// Whether a kind of part has any.
+pub fn has_options(group: str) -> bool { OPTION_GROUPS.to_vec().contains(group) }
+
+/// Draws those of a group. For the part at `at` if it's one of a layout.
+pub fn draw_options(p: Player, mut v: ui.View<Msg>, group: str, at: Option<u64>, width: f32, field: ui.FieldSpec) {
+    let c = p.look.colours.clone()
+    let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    for r in option_rows(group) {
+        let key = r.0.clone()
+        if r.2 == "title" {
+            v.text_box(key, p.look.say(r.4), .Fill, .Fixed { pt: 26.0 }, strong)
+            continue
+        }
+        let value = if at is .Some(n) { p.opt_of(n, key) } else { p.shared(key) }
+        let words = r.2.split(" ")
+        let kind = words[0].clone()
+        let label = p.look.say(r.4)
+        if kind == "flag" {
+            let on = value == "true"
+            v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: if r.5.is_empty() { 28.0 } else { 42.0 } }, gap: 12.0, align: .Center }) { mut v =>
+                button(mut v, p.look, "switch", if on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Option(.Set { at, key: key.clone(), value: if on { "false" } else { "true" } }))
+                v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
+                    v.text_box("title", label, .Fill, .Fixed { pt: 18.0 }, plain)
+                    if !r.5.is_empty() { v.text_box("more", p.look.say(r.5), .Fill, .Fixed { pt: 18.0 }, muted) }
+                }
+            }
+            continue
+        }
+        if !r.5.is_empty() { v.text_box("$key-about", p.look.say(r.5), .Fixed { pt: width - 14.0 }, .Fixed { pt: 20.0 }, muted) }
+        if kind == "pick" || kind == "word" {
+            let words = r.2[5..].clone().split("|")
+            let names = [p.look.say(if kind == "word" { x.split(":")[1].clone() } else { x.clone() }) for x in words]
+            let values = [if kind == "word" { words[i].split(":")[0].clone() } else { "$i" } for i in 0..words.len()]
+            let lines = rows_of_names(names, std.num.max(width - 270.0, 200.0))
+            for n in 0..lines.len() { v.row("$key-$n", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center }) { mut v =>
+                v.text_box("label", if n == 0 { label } else { "" }, .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, plain)
+                for i in lines[n] { button(mut v, p.look, "pick-$i", names[i], ui.kit.ButtonStyle { kind: if value == values[i] { .Secondary } else { .Ghost }, size: .Sm }, .Option(.Set { at, key: key.clone(), value: values[i].clone() })) }
+            } }
+            continue
+        }
+        v.row(key, ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+            v.text_box("label", label, .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, plain)
+            if kind == "number" {
+                let now = as_number(p, key, value)
+                let step = if words.len() > 3 { fycore.number.to_int(words[3]) ?? 1 } else { 1 }
+                let less = as_number(p, key, "${now - step}")
+                let more = as_number(p, key, "${now + step}")
+                button(mut v, p.look, "less", "−", ui.kit.ButtonStyle { size: .Sm, disabled: less == now }, .Option(.Set { at, key: key.clone(), value: "$less" }))
+                v.col("typed", ui.Box { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 } }) { mut v => v.field("value", "", value, field) { move text => Msg.Option(.Set { at, key: key.clone(), value: text }) } }
+                button(mut v, p.look, "more", "+", ui.kit.ButtonStyle { size: .Sm, disabled: more == now }, .Option(.Set { at, key: key.clone(), value: "$more" }))
+                if words.len() > 4 { v.text("unit", words[4], muted) }
+                return
+            }
+            if kind == "colour" || kind == "brush" { v.rect("shows", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, style: v.style(ui.Style { bg: .Some(as_colour(value) ?? ui.Color.clear()), border: .Some(c.subtle), border_w: 1.0, radius: 4.0 }) }) }
+            let hint = match kind.clone() { "colour" | "brush" => p.look.say("As in the theme"), "font" => p.look.say("Such as Noto Sans, 12"), _ => "" }
+            v.field("value", hint, value, field) { move text => Msg.Option(.Set { at, key: key.clone(), value: text }) }
+        }
+    }
+}
+
+/// The page with those of a part.
+pub fn draw_part_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let page = p.part_page
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    v.row("part-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.text("title", p.look.say(part_name(page.group)), strong)
+        v.space()
+        if !(page.at is .None) {
+            button(mut v, p.look, "for-all", p.look.say("Save as default"), small, .Option(.ForAll))
+            button(mut v, p.look, "follow", p.look.say("Restore saved defaults"), small, .Option(.Follow))
+        }
+        button(mut v, p.look, "as-new", p.look.say("Restore factory defaults"), small, .Option(.AsNew))
+        button(mut v, p.look, "close", p.look.say("Close"), small, .Option(.Close))
+    }
+    v.scroll("part-page", ui.Box { w: .Fill, h: .Fill, gap: 10.0 }) { mut v => draw_options(p, mut v, page.group, page.at, width, field) }
+}
+
+/// How parts were left, as lines of a session, and back.
+pub fn Player.states_text(p: Player) -> str {
+    let out = ""
+    for x in [("tree", p.tree_state()), ("filters", p.filters_state())] { if !x.1.is_empty() { out.push("state=${x.0}\t${std.json.encode(x.1)}\n") } }
+    out
+}
+
+fn Player.use_state(mut p: Player, name: str, text: str) {
+    match name {
+        "tree" => p.use_tree_state(text)
+        "filters" => { p.filters.state = text.clone() }
+        _ => {}
+    }
+}

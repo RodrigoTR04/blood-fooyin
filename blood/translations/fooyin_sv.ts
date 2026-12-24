@@ -243,6 +243,25 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Sök i bibliotek</translation>
+    </message>
+    <message>
+        <source>All music</source>
+        <translation>All musik</translation>
+    </message>
+    <message>
+        <source>Loading Library…</source>
+        <translation>Läser in bibliotek…</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Okänd</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Audio CD</source>
@@ -611,6 +630,10 @@
         <translation>Text</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Inställningar…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation>Av</translation>
     </message>
@@ -719,7 +742,18 @@
     </message>
 </context>
 <context>
+    <name>list_tabs</name>
+    <message>
+        <source>Clear playlist</source>
+        <translation>Rensa spellista</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Spellistsflikar</translation>
+    </message>
     <message>
         <source>Name of the playlist</source>
         <translation>Spellistans namn</translation>
@@ -778,6 +812,21 @@
     </message>
 </context>
 <context>
+    <name>options</name>
+    <message>
+        <source>Save as default</source>
+        <translation>Spara som default</translation>
+    </message>
+    <message>
+        <source>Restore saved defaults</source>
+        <translation>Återställ sparade defaulter</translation>
+    </message>
+    <message>
+        <source>Restore factory defaults</source>
+        <translation>Återställ fabriksdefaulter</translation>
+    </message>
+</context>
+<context>
     <name>organise</name>
     <message>
         <source>Move</source>
@@ -800,6 +849,17 @@
     <message>
         <source>Font</source>
         <translation type="unfinished">Typsnitt</translation>
+    </message>
+</context>
+<context>
+    <name>queue_part</name>
+    <message>
+        <source>Upcoming Tracks</source>
+        <translation>Kommande spår</translation>
+    </message>
+    <message>
+        <source>Empty Queue</source>
+        <translation>Tom kö</translation>
     </message>
 </context>
 <context>

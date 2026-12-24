@@ -1,0 +1,155 @@
+/// What's around the rows of lists: a bar to scroll with, headers that stay in view, and selecting by dragging.
+namespace fooyin
+
+pub const SCROLLBAR: f32 = 12.0
+
+/// Lists that have a bar to scroll with.
+@derive(Copy, Eq)
+pub enum Scrolls { Tracks, Tree, Queue, Filter { at: u64 } }
+
+/// Whether there's more in a list than fits.
+pub fn has_more(l: ui.VList) -> bool { l.rows.total() > l.view }
+
+/// Draws the bar, which goes to where it's pressed or dragged.
+pub fn draw_scrollbar(mut v: ui.View<Msg>, look: Look, l: ui.VList, what: Scrolls) {
+    let all = std.num.max(l.rows.total(), 1).to_f32()
+    let seen = l.view.to_f32()
+    let high = ui.engine.points(l.view)
+    let thumb = std.num.clamp(high * seen / all, 24.0, std.num.max(high, 24.0))
+    let room = std.num.max(high - thumb, 1.0)
+    let above = room * l.offset().to_f32() / std.num.max(all - seen, 1.0)
+    let c = look.colours.clone()
+    v.col("scrollbar", ui.Box { w: .Fixed { pt: SCROLLBAR }, h: .Fixed { pt: high }, pad: ui.Insets.xy(3.0, 0.0) }) { mut v =>
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(above, 0.0) })
+        v.rect("thumb", ui.Box { w: .Fill, h: .Fixed { pt: thumb }, style: v.style(ui.Style { bg: .Some(c.subtle.with_alpha(0.45)), hover_bg: .Some(c.subtle), radius: 3.0 }) })
+    }
+    v.on_drag { e =>
+        if e.kind is .Cancel { return .None }
+        // From where it was taken hold of if that's on it, and else to there.
+        let grabbed = e.start_y - e.rect.y - above
+        let within = if grabbed >= 0.0 && grabbed <= thumb { grabbed } else { thumb / 2.0 }
+        .Some(Msg.ScrollTo { what, part: std.num.clamp((e.y - e.rect.y - within) / room, 0.0, 1.0) })
+    }
+}
+
+priv fn scroll_part(mut l: ui.VList, part: f32) { let _ = l.scroll_to((std.num.max(l.rows.total() - l.view, 0).to_f64() * part.to_f64()).to_i64()) }
+
+pub fn Player.scroll_part_of(mut p: Player, what: Scrolls, part: f32) {
+    match what {
+        .Tracks => scroll_part(mut p.view, part)
+        .Tree => scroll_part(mut p.browse.view, part)
+        .Queue => scroll_part(mut p.free.queue, part)
+        .Filter { at } => { if at < p.filters.columns.len() { scroll_part(mut p.filters.columns[at].view, part) } }
+    }
+}
+
+/// Draws the list of tracks with everything around it.
+pub fn draw_track_list(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let bar = p.flag("PlaylistWidget/Scrollbar") && has_more(p.view)
+    let inner = if bar { width - SCROLLBAR } else { width }
+    if p.shows_header() { draw_header(p, mut v, inner) }
+    if (p.tab is .Radio) && p.shown.is_empty() { v.text("radio-hint", p.radio_hint(), v.style(ui.Style { color: .Some(p.look.colours.muted) })) }
+    v.stack("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.row("across", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.col("tracks-side", ui.Box { w: .Fixed { pt: inner }, h: .Fill }) { mut v => draw_rows(p, mut v, inner) }
+            if bar { draw_scrollbar(mut v, p.look, p.view, .Tracks) }
+        }
+        draw_staying(p, mut v, inner)
+        draw_sweep(p, mut v)
+    }
+}
+
+pub fn Player.shows_header(p: Player) -> bool { p.flag("PlaylistWidget/Header") || p.tab is .Radio }
+
+/// The headers of what's at the top, once they'd be out of view.
+priv fn draw_staying(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let heads = p.flag("PlaylistWidget/StickyHeaders")
+    let subs = p.flag("PlaylistWidget/StickySubheaders")
+    let art = p.flag("PlaylistWidget/StickyArtwork")
+    if (!heads && !subs && !art) || p.shown.is_empty() || p.albums.is_empty() { return }
+    let at = p.view.shown()
+    let top = at.anchor
+    if top >= p.shown.len() || (top == 0 && at.top >= 0.0) { return }
+    let first = top
+    while first > 0 && !p.has_head(first) { first -= 1 }
+    if first == top && at.top >= 0.0 { return }
+    let theme = p.look.colours.clone()
+    let behind = v.style(ui.Style { bg: .Some(theme.bg), blocks_input: true })
+    v.col("staying", ui.Box { w: .Fixed { pt: width }, h: .Hug, style: behind }) { mut v =>
+        if p.has_head(first) {
+            if p.list_style is .None { if heads || art { draw_album(p, mut v, first, heads, art) } } else if heads || art { draw_main_head(p, mut v, first, width, heads, art) }
+        }
+        if subs { for r in p.subs_over(first, top) { draw_sub_head(p, mut v, r.0, r.1, width) } }
+    }
+}
+
+/// The smaller headers that a row is below, with where they are.
+fn Player.subs_over(p: Player, first: u64, row: u64) -> Vec<(u64, SubRun)> {
+    let out: Vec<(u64, SubRun)> = []
+    for at in first..row + 1 {
+        if at >= p.sub_heads.len() { break }
+        for r in p.sub_heads[at] {
+            out = [x for x in out if x.1.level < r.level]
+            if at + r.count > row { out.push((at, r)) }
+        }
+    }
+    out
+}
+
+/// Selecting rows by dragging over them: from where in the list, and where that was in the window.
+@derive(Copy)
+pub struct Band {
+    pub row: u64
+    pub from: (f32, f32)
+    pub to: (f32, f32)
+    /// Where the press was from the top of everything in the list.
+    pub place: i64
+}
+
+/// Selects every row between where the button was pressed and where the pointer is.
+fn Player.sweep(mut p: Player, x: f32, y: f32) {
+    let .Some(b) = p.drag.band else { return }
+    p.drag.band = .Some(Band { to: (x, y), ..b })
+    if p.shown.is_empty() { return }
+    let total = p.view.rows.total()
+    let from = std.num.clamp(b.place, 0, total - 1)
+    let to = std.num.clamp(b.place + ui.engine.height_units(y - b.from.1), 0, total - 1)
+    let first = p.view.rows.seek(std.num.min(from, to)).row
+    let last = p.view.rows.seek(std.num.max(from, to)).row
+    p.selected = Set.new()
+    // Below all rows there's nothing to select until one is reached.
+    if b.place >= total && b.place + ui.engine.height_units(y - b.from.1) >= total { return }
+    for i in first..std.num.min(last + 1, p.shown.len()) { let _ = p.selected.insert(p.row_id(p.shown[i])) }
+    p.cursor = .Some(p.row_id(p.shown[if to < from { first } else { std.num.min(last, p.shown.len() - 1) }]))
+}
+
+priv fn draw_sweep(p: Player, mut v: ui.View<Msg>) {
+    let .Some(b) = p.drag.band else { return }
+    if !p.flag("Interface/SelectionRubberBand") || p.drag.band_top == .None { return }
+    let top = p.drag.band_top ?? 0.0
+    let left = std.num.max(std.num.min(b.from.0, b.to.0) - p.drag.band_left, 0.0)
+    let above = std.num.max(std.num.min(b.from.1, b.to.1) - top, 0.0)
+    let c = p.look.colours.clone()
+    v.col("band-place", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { blocks_input: false }) }) { mut v =>
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: above })
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
+            v.rect("band", ui.Box { w: .Fixed { pt: std.num.max(std.f32.abs(b.to.0 - b.from.0), 1.0) }, h: .Fixed { pt: std.num.max(std.f32.abs(b.to.1 - b.from.1), 1.0) }, style: v.style(ui.Style { bg: .Some(c.accent.with_alpha(0.18)), border: .Some(c.accent), border_w: 1.0 }) })
+        }
+    }
+}
+
+/// The lower part of a picture upside down, fading out from `strength`.
+pub fn mirrored_image(m: fyaudio.Image, part: f32, strength: f32) -> fyaudio.Image {
+    let high = std.num.clamp((m.height.to_f32() * part).to_u64(), 1, std.num.max(m.height, 1))
+    let out: Vec<u8> = []
+    for y in 0..high {
+        let left = strength * (1.0 - y.to_f32() / high.to_f32())
+        let row = (m.height - 1 - y) * m.width * 4
+        for x in 0..m.width {
+            for k in 0..3 { out.push(m.rgba[row + x * 4 + k]) }
+            out.push((m.rgba[row + x * 4 + 3].to_f32() * left).to_u8())
+        }
+    }
+    fyaudio.Image { width: m.width, height: high, rgba: out }
+}

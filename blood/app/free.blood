@@ -67,6 +67,10 @@ pub enum FreeMsg {
     ScrollQueue(f32)
     PlayQueued(u64)
     Unqueue(u64)
+    /// Dragging one of the queue to another place in it.
+    HoldQueued { item: u64, y: f32 }
+    OverQueued { item: u64, after: bool, y: f32 }
+    LetGoQueued
 }
 
 /// A layout file to read, or to write.
@@ -114,6 +118,9 @@ pub struct FreePage {
     /// How large it is.
     pub window: (f32, f32) = no_size()
     pub queue: ui.VList
+    /// The one that the queue was scrolled to, and the one that's held there.
+    priv queue_at: u64 = 0
+    priv held_queued: Option<(u64, f32)> = .None
     /// What the texts say, by where they are in the layout, and what they were worked out for.
     pub texts: Map<u64, str> = Map.new()
     priv told: str = ""
@@ -287,6 +294,7 @@ priv fn follow_layout(mut p: Player) needs { std.sys.Clock } {
     p.filters.open = wanted
     p.filters.editing = false
     p.free.told = ""
+    p.settle_options()
     p.find_part_fonts()
     p.fit_rows_again()
     refresh(mut p)
@@ -314,7 +322,8 @@ pub fn Player.use_layout(mut p: Player, move layout: Option<fycore.layout.Layout
     p.browse.open = u.browsing
     p.browse.chosen = .None
     p.browse.stale = true
-    p.free.fonts = Map.new()
+    p.settle_options()
+    p.find_part_fonts()
     p.update_tree()
     p.radio.guide.open = u.guide
     p.filters.open = u.filtering
@@ -584,6 +593,20 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
         .HoldEdges => { p.free.held = !p.free.held }
         .ScrollQueue(dy) => { let _ = p.free.queue.scroll_by(dy) }
         .PlayQueued(id) => start(mut p, .Queued { item: id }, mut out)
+        .HoldQueued { item, y } => { p.free.held_queued = .Some((item, y)) }
+        .OverQueued { item, after, y } => {
+            let .Some(held) = p.free.held_queued else { return }
+            // The pointer has to have left the row, so that it doesn't jump back and forth.
+            if held.0 == item || std.f32.abs(y - held.1) < 8.0 { return }
+            let one: Set<u64> = Set.new()
+            let _ = one.insert(held.0)
+            p.queue.put_by(one, .Some((item, after)))
+            p.unsaved = true
+            p.upcoming = .None
+            refresh(mut p)
+            prepare_next(mut p, mut out)
+        }
+        .LetGoQueued => { p.free.held_queued = .None }
         .Unqueue(id) => {
             p.queue.remove([id])
             edited(mut p, mut out)
@@ -654,28 +677,31 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
             break
         }
     }
-    if p.shown_part("Playlist") is .Some(x) { p.resize_list(std.num.max(x.1.h.to_f32() - ROW_HEIGHT * p.part_font("Playlist").times() - p.list_head(), ROW_HEIGHT)) }
+    if p.shown_part("Playlist") is .Some(x) { p.resize_list(std.num.max(x.1.h.to_f32() - (if p.shows_header() { ROW_HEIGHT * p.part_font("Playlist").times() } else { 0.0 }) - p.list_head(), ROW_HEIGHT)) }
     if p.shown_part("LibraryTree") is .Some(x) { p.fit_browser(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     if p.shown_part("RadioGuide") is .Some(x) { p.fit_guide(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     let filters = filter_nodes(l)
     for n in 0..std.num.min(filters.len(), p.filters.columns.len()) {
         let node = l.nodes[filters[n]]
-        p.filters.columns[n].flows = is_flow(node)
-        p.filters.columns[n].flow = FlowStyle {}
-        for c in node.config { if c.0 == "CoverFlow" { p.filters.columns[n].flow = read_flow(c.1) } }
-        p.tile_filter(n, tile_of(l.nodes[filters[n]]), p.free.places[filters[n]].w.to_f32())
-        p.fit_filter(n, std.num.max(p.free.places[filters[n]].h.to_f32() - FILTER_HEAD, 0.0))
+        let look = p.filter_look(.Some(filters[n]))
+        p.filters.columns[n].flows = look.shows == 3
+        p.filters.columns[n].flow = p.flow_style(.Some(filters[n]))
+        p.filters.columns[n].group = node.text_of("Group")
+        let index = n.to_i64()
+        for c in node.config { if c.0 == "Index" { index = fycore.number.to_int(c.1) ?? index } }
+        p.filters.columns[n].index = index
+        let turned = p.filters.columns[n].look.of_list != look.of_list
+        p.tile_filter(n, look, p.free.places[filters[n]].w.to_f32())
+        if turned {
+            p.filters.stale = true
+            refresh(mut p)
+        }
+        p.fit_filter(n, std.num.max(p.free.places[filters[n]].h.to_f32() - (if look.header { FILTER_HEAD } else { 0.0 }), 0.0))
     }
-    if p.shown_part("PlaybackQueue") is .Some(x) {
-        let count = p.queue.items.len()
-        let high = std.num.max(x.1.h.to_f32(), QUEUE_ROW)
-        if p.free.queue.view != ui.engine.height_units(high) || p.free.queue.rows.len() != count { p.free.queue = filter_view(count, high, p.free.queue.offset(), QUEUE_ROW * p.part_font("PlaybackQueue").times()) }
-    }
+    if p.shown_part("PlaybackQueue") is .Some(x) { p.fit_queue_part(x.1.h.to_f32()) }
     if p.shown_part("DirectoryBrowser") is .Some(_) { if p.places_page.folder.is_empty() && !p.places_page.waiting { p.look_at(p.places_page.home.clone()) } }
     true
 }
-
-priv const QUEUE_ROW: f32 = 24.0
 
 /// What's above the header of the list.
 pub fn Player.list_head(p: Player) -> f32 { (if (p.tab is .Radio) && !p.has_part("RadioSearch") { MENU_ROW + p.radio_space() } else { 0.0 }) + if p.shows_searches() { TOOLS_HEIGHT } else { 0.0 } }

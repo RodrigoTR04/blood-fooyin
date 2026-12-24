@@ -143,6 +143,13 @@
     </message>
 </context>
 <context>
+    <name>browse</name>
+    <message>
+        <source>Search library</source>
+        <translation>Verzameling doorzoeken</translation>
+    </message>
+</context>
+<context>
     <name>cds</name>
     <message>
         <source>Play</source>
@@ -291,6 +298,10 @@
         <translation>Locatie</translation>
     </message>
     <message>
+        <source>Settings…</source>
+        <translation>Instellingen…</translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished">Uit</translation>
     </message>
@@ -323,6 +334,13 @@
     <message>
         <source>Language</source>
         <translation>Taal</translation>
+    </message>
+</context>
+<context>
+    <name>lists</name>
+    <message>
+        <source>Playlist tabs</source>
+        <translation>Afspeellijsttabladen</translation>
     </message>
 </context>
 <context>
