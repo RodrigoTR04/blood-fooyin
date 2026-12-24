@@ -129,3 +129,47 @@ test "watching can be turned off" {
         assert !w.is_on()
     }
 }
+
+test "folders are found through links, once each" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        let other = std.path.join(dir.path(), "other")
+        std.sys.Fs.make_dir_all("$music/album")?
+        std.sys.Fs.make_dir_all("$other/deep")?
+        std.sys.Fs.write("$music/album/a.flac", song("flac"))?
+        std.sys.Fs.write("$other/deep/b.ogg", song("ogg"))?
+        // To elsewhere, to something that's here already, in a circle and to nothing.
+        std.sys.Fs.symlink(other, "$music/a link")?
+        std.sys.Fs.symlink("$music/album", "$music/again")?
+        std.sys.Fs.symlink(dir.path(), "$other/deep/circle")?
+        std.sys.Fs.symlink("/nowhere", "$music/gone")?
+        let names = [f[music.len()..].clone() for f in find_music(music, LeftOut {})?]
+        names.sort()
+        assert names == ["/a link/deep/b.ogg", "/album/a.flac"]
+        // The library's own folder can be a link too.
+        std.sys.Fs.symlink(music, std.path.join(dir.path(), "door"))?
+        assert found_tracks(events(db, [.Open { path: std.path.join(dir.path(), "door") }])).len() == 2
+
+        std.sys.Fs.make_dir_all("${dir.path()}/later")?
+        std.sys.Fs.write("${dir.path()}/later/c.mp3", song("mp3"))?
+        let jobs = std.sync.Channel.new<Job>(0)
+        let found = std.sync.Channel.new<Found>(0)
+        let steps: Vec<str> = []
+        scope {
+            let worker = fork { run(db, jobs, found) }
+            steps.push(wait_for(found, "finished"))
+            let _ = (try std.sys.Fs.symlink("${dir.path()}/later", "$music/new")).is_ok()
+            steps.push(wait_for(found, "read c.mp3"))
+            let _ = (try std.sys.Fs.remove("$music/new")).is_ok()
+            steps.push(wait_for(found, "removed 1"))
+            jobs.close()
+            worker.join_ok()
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move found)
+        for s in steps { assert !s.contains("never told") }
+    }
+}

@@ -206,27 +206,11 @@ pub fn is_music(name: str) -> bool {
 /// Every music file and CUE sheet under `root`. Fails if `root` itself can't be read, such as when its drive isn't mounted.
 pub fn find_music(root: str, left_out: LeftOut) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
     let files: Vec<str> = []
-    let dirs: Vec<str> = []
     if left_out.has(root) { return files }
-    collect(root, std.sys.Fs.list(root)?, left_out, mut files, mut dirs)
-    while (try dirs.pop()).ok() is .Some(dir) {
-        // A folder that can't be read is skipped.
-        let entries = (try std.sys.Fs.list(dir)).ok()
-        if entries is .Some(list) { collect(dir, list, left_out, mut files, mut dirs) }
-    }
+    let _ = std.sys.Fs.list(root)?
+    let w = walk_from(root, left_out)
+    while w.next_folder() is .Some(place) { w.look(place, mut files) }
     files
-}
-
-priv fn collect(dir: str, entries: Vec<std.sys.DirEntry>, left_out: LeftOut, mut files: Vec<str>, mut dirs: Vec<str>) {
-    for e in entries {
-        let path = std.path.join(dir, e.name)
-        if left_out.has(path) { continue }
-        if e.kind is .Dir {
-            dirs.push(path)
-        } else if is_music(e.name) || is_sheet(e.name) || fycore.archive.is_archive(e.name) {
-            files.push(path)
-        }
-    }
 }
 
 /// What the file system says about a file, or about the one it's a link to.
@@ -331,7 +315,7 @@ priv fn scan_folder(
 ) needs { std.sys.Clock, std.sys.Fs, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     // Fails here if it can't be read. What changes from now on is noticed.
     let _ = std.sys.Fs.list(root)?
-    if w.is_on() { watch_tree(mut w, root) }
+    if w.is_on() { watch_tree(mut w, root, x.left_out) }
     let files = find_music(root, x.left_out)?
     let known = files_under(x, root)
     if files.is_empty() && !known.is_empty() {
@@ -1176,7 +1160,7 @@ priv fn open(
         let _ = found.send(.Opened { name: "", tracks: [fycore.Track { path: path.clone(), title: path.clone() }], plays })
         return
     }
-    let is_dir = std.sys.Fs.stat(path)?.kind is .Dir
+    let is_dir = stat_file(path)?.kind is .Dir
     if !is_dir && is_playlist(path) { return read_playlist(x, path, plays, found)? }
     if !is_dir && is_sheet(path) {
         let tracks = read_sheet(x, path, 0)

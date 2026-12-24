@@ -9,12 +9,6 @@ lists that were used for that.
 
 ## 1. Anything that loses or hides music or data
 
-### 1. Symlinked folders in a library are skipped
-- C++: Follows linked folders, remembering visited ones so loops end (src/core/library/libraryfileenumerator.cpp:125).
-- Port: Collects only entries of kind Dir; a link is FileKind.Symlink and is silently skipped (blood/library/scan.blood:224).
-- Build: In the walker, resolve Symlink entries to their target, enter folders, keep a set of canonical paths already visited. Same in the watcher and in "open a folder".
-- Depends on: Nothing.
-
 ### 2. Files that are not recognised at all
 - C++: Also scans raw CD images (.bin, 16-bit 44.1 kHz stereo) and libsndfile types .snd .sph .voc .w64 .wavex .wve (src/plugins/rawaudio/rawaudioinput.cpp, src/plugins/sndfile/sndfileinput.cpp).
 - Port: Not in the extension list (blood/library/scan.blood:190-192). TAK is listed but may show without tags (NEW0013, unsure).

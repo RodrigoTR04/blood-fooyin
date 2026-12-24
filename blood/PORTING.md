@@ -250,6 +250,7 @@ interface" below for why.
 - The desktop is told that the window can't be raised, since Blood's `ui` package can't do that on Linux.
 - A second player, such as the C++ version, gets a name of its own from the desktop. In the C++ version it gets none.
 - What's left out applies to the whole library, not to one folder of it.
+- Music in a library folder twice, once through a link, is known by where it really is. The C++ version takes the first by name.
 - Watching folders is on unless it's turned off on the page for library folders. In the C++ version it's off at first, and noticing
   changes to the files themselves is a second setting.
 - A file that's moved or renamed keeps its place in playlists and the queue, whether or not the player was running.

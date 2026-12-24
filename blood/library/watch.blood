@@ -81,6 +81,11 @@ priv fn Watcher.watch(mut w: Watcher, dir: str) needs { Inotify } {
     if id >= 0 { w.folders.insert(id.to_u32(), dir.clone()) } else if w.folders.len() > 1000 { w.refused = true }
 }
 
+priv fn Watcher.watches(w: Watcher, dir: str) -> bool {
+    for id in w.folders.keys_view() { if (w.folders.lookup(id) ?? "") == dir { return true } }
+    false
+}
+
 /// Stops watching a folder that was moved away, and those in it, since they're known by their old paths.
 pub fn Watcher.unwatch(mut w: Watcher, dir: str) needs { Inotify } {
     let gone: Vec<u32> = []
@@ -134,10 +139,20 @@ priv fn Watcher.notice(mut w: Watcher, id: u32, mask: u32, name: str, now: i64) 
     }
     if name.is_empty() { return }
     let path = "$dir/$name"
+    // The system doesn't take a link for a folder.
     let is_folder = mask & IS_FOLDER != 0
+    if !is_folder && mask & (MOVED_TO | CREATED) != 0 && leads_to_folder(path) {
+        // What it leads to may be in the library already.
+        w.missed = true
+        return
+    }
+    if !is_folder && mask & (MOVED_FROM | DELETED) != 0 && w.watches(path) {
+        w.unwatch(path)
+        is_folder = true
+    }
     if is_folder {
         if mask & MOVED_FROM != 0 { w.unwatch(path) }
-        if mask & (MOVED_TO | CREATED) != 0 { watch_tree(mut w, path) }
+        if mask & (MOVED_TO | CREATED) != 0 { watch_tree(mut w, path, LeftOut {}) }
     } else if !is_music(name) && !is_sheet(name) && !fycore.archive.is_archive(name) {
         if is_picture(name) { w.pictures = true }
         return
@@ -178,13 +193,12 @@ pub fn Watcher.ready(mut w: Watcher, now: i64) -> Vec<str> needs { std.sys.Fs } 
 }
 
 /// Watches `dir` and every folder in it.
-priv fn watch_tree(mut w: Watcher, dir: str) needs { Inotify, std.sys.Fs } {
-    let dirs: Vec<str> = [dir.clone()]
-    while (try dirs.pop()).ok() is .Some(next) {
+priv fn watch_tree(mut w: Watcher, dir: str, left_out: LeftOut) needs { Inotify, std.sys.Fs } {
+    let walk = walk_from(dir, left_out)
+    let files: Vec<str> = []
+    while walk.next_folder() is .Some(place) {
         // Watched before it's listed, so nothing slips in between.
-        w.watch(next)
-        if (try std.sys.Fs.list(next)).ok() is .Some(entries) {
-            for e in entries { if e.kind is .Dir { dirs.push(std.path.join(next, e.name)) } }
-        }
+        w.watch(place.path)
+        walk.look(place, mut files)
     }
 }
