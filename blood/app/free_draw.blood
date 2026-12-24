@@ -245,6 +245,14 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "ScrobbleToggle" => v.row("part", line) { mut v => button(mut v, p.look, "scrobble", p.look.say("Scrobbling"), small, .Scrobble(.Open)) }
         "TagEditor" => v.row("part", line) { mut v => button(mut v, p.look, "edit", p.look.say("Edit tags"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags) }
         "RadioBrowser" => v.row("part", line) { mut v => button(mut v, p.look, "radio", p.look.say("Radio"), ui.kit.ButtonStyle { kind: if p.tab is .Radio { .Primary } else { .Secondary }, size: .Sm }, .Show(.Radio)) }
+        "CommandButton" => {
+            let id = l.nodes[at].text_of("CommandId")
+            let own = l.nodes[at].text_of("Text")
+            let what = p.button_for(id)
+            v.row("part", line) { mut v =>
+                if what is .Some(w) { button(mut v, p.look, "command", if own.is_empty() { p.look.say(w.1) } else { own }, ui.kit.ButtonStyle { size: .Sm, disabled: !w.2 }, .Keys(.Run(w.0))) } else { button(mut v, p.look, "command", if !own.is_empty() { own } else if id.is_empty() { p.look.say("Nothing yet") } else { id }, ui.kit.ButtonStyle { size: .Sm, disabled: true }, .Free(.Around)) }
+            }
+        }
         "Spacer" => v.spacer("part", .Fixed { pt: width }, .Fixed { pt: height })
         _ => draw_note(p, mut v, "${l.nodes[at].widget} isn't here yet")
     }
@@ -396,6 +404,13 @@ priv fn written_about(l: fycore.layout.Layout, at: u64) -> Vec<(str, str, str)> 
     let out: Vec<(str, str, str)> = []
     let n = l.nodes[at]
     if n.widget == "ScriptDisplay" { out.push(("Script", n.text_of("Script"), "Such as %title%$$crlf()%artist%")) }
+    if n.widget == "CommandButton" {
+        let id = n.text_of("CommandId")
+        // Something that's being typed stays as it is.
+        let known: Option<u64> = if id.contains(".") { action_called(id) } else { .None }
+        out.push(("Does", if known is .Some(k) { ACTIONS[k].1.clone() } else { id }, "As under Shortcuts, such as Mix the list"))
+        out.push(("Label", n.text_of("Text"), "Its own if empty"))
+    }
     if n.widget == "ArtworkPanel" { out.push(("Shown as", "", "")) }
     if n.widget == "LibraryFilter" { out.push(("Column", filter_text(n), "Such as Album, Year = %album% then %year%")) }
     if !n.holds() && n.widget != fycore.layout.NOTHING && window_part(n.widget) != "Spacer" { out.push(("Font", n.text_of("Font").replace(",", ", "), "Such as Noto Sans, 12")) }
@@ -466,7 +481,7 @@ priv fn draw_arranging(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, 
                 continue
             }
             v.text("label-$what", p.look.say(what), muted)
-            v.field("field-$what", x.2, x.1, field) { move text => if what == "Script" { Msg.Free(.Script(text)) } else if what == "Column" { Msg.Free(.Column(text)) } else if what == "Font" { Msg.Free(.Font(text)) } else { Msg.Free(.Title(text)) } }
+            v.field("field-$what", x.2, x.1, field) { move text => if what == "Script" { Msg.Free(.Script(text)) } else if what == "Column" { Msg.Free(.Column(text)) } else if what == "Does" { Msg.Free(.Command(text)) } else if what == "Label" { Msg.Free(.Label(text)) } else if what == "Font" { Msg.Free(.Font(text)) } else { Msg.Free(.Title(text)) } }
         }
         if !n.holds() && window_part(n.widget) != "Spacer" {
             let b: u64 = 0

@@ -194,3 +194,24 @@ test "tracks of a CD in playlists come back with what they were called" {
         assert seen
     }
 }
+
+test "tags are read again though nothing seems to have changed" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        let file = std.path.join(music, "a.mp3")
+        std.sys.Fs.write(file, std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?)?
+        let times: Vec<u64> = [0, 0]
+        let known = fyaudio.read_tags(file)
+        known.path = file.clone()
+        for n in 0..2 {
+            let jobs: Vec<Job> = if n == 0 { [.Open { path: music.clone() }, .ReadAgain { tracks: [known.clone()] }, .Tidy] } else { [.ReadAgain { tracks: [] }] }
+            for e in events(db, jobs) { if e is .Tracks { tracks } { for t in tracks { if t.title == "MP3 Test" { times[n] += 1 } } } }
+        }
+        // Once when it's found and once again; then once as it's remembered and once again.
+        assert times == [2, 2]
+    }
+}

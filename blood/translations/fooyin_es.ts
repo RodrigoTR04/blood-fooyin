@@ -248,6 +248,10 @@
         <translation>Nueva lista de reproducción</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Texto</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Rehacer</translation>
     </message>
@@ -393,10 +397,6 @@
     <message>
         <source>Base</source>
         <translation>Base</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Texto</translation>
     </message>
     <message>
         <source>Highlight</source>

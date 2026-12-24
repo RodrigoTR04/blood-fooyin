@@ -427,6 +427,10 @@
         <translation>歌曲记录</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>文本</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>重做</translation>
     </message>
@@ -711,10 +715,6 @@
     <message>
         <source>Base</source>
         <translation>基础</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>文本</translation>
     </message>
     <message>
         <source>Highlight</source>

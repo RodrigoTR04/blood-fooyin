@@ -331,6 +331,10 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Texte</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Rétablir</translation>
     </message>
@@ -520,10 +524,6 @@
     <message>
         <source>Base</source>
         <translation>Base</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Texte</translation>
     </message>
     <message>
         <source>Highlight</source>

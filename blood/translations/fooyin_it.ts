@@ -282,6 +282,10 @@
         <translation>Coda</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Testo</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Ripeti</translation>
     </message>
@@ -420,10 +424,6 @@
 </context>
 <context>
     <name>theme_files</name>
-    <message>
-        <source>Text</source>
-        <translation>Testo</translation>
-    </message>
     <message>
         <source>Button</source>
         <translation>Pulsante</translation>

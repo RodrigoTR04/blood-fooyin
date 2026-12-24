@@ -62,3 +62,29 @@ test "tracks and albums can be jumped to" {
     let _ = doing(mut p, .Arrange(.ShowPlaying))
     assert titles(p) == "a b c" && (if p.first_selected() is .Some(t) { t.title == playing_title(p) } else { false })
 }
+
+test "files are shown, copied and read again" {
+    let p = with_songs()
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let _ = doing(mut p, .Arrange(.CopyPaths))
+    assert p.arrange.to_clipboard == "/One" && p.message == "Copied its path"
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Arrange(.CopyPaths))
+    assert p.arrange.to_clipboard == "/One\n/Two\n/Ten"
+    let _ = doing(mut p, .Arrange(.CopyFolders))
+    assert p.arrange.to_clipboard == "/"
+    let _ = doing(mut p, .Arrange(.ShowFolder))
+    assert p.quick.to_run == ["/"]
+    let _ = doing(mut p, .Show(.Queue))
+    let _ = doing(mut p, .Arrange(.PlayedLately))
+    assert p.tab == (Tab.List { id: LIBRARY }) && p.search == PLAYED_LATELY && p.shown.is_empty()
+}
+
+test "a button in a layout does what it's called" {
+    // The C++ version's names, those under Shortcuts and its own ones.
+    let mix = action("mix")
+    assert action_called("Edit.Sort.Randomise") == .Some(mix) && action_called(" mix the LIST ") == .Some(mix) && action_called(action_id(mix)) == .Some(mix)
+    assert action_id(action("lyrics")) == "Blood.lyrics" && action_called("Blood.lyrics") == .Some(action("lyrics"))
+    assert action_called("") is .None && action_called("Nonsense") is .None
+    for c in CPP_ACTIONS { assert !(action_called(c.1) is .None) }
+}

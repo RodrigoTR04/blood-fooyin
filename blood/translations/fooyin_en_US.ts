@@ -387,6 +387,10 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Redo</translation>
     </message>
@@ -656,10 +660,6 @@
     <message>
         <source>Base</source>
         <translation>Base</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Text</translation>
     </message>
     <message>
         <source>Highlight</source>

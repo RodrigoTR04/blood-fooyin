@@ -126,6 +126,10 @@
         <translation type="unfinished">ReplayGain</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Tekst</translation>
+    </message>
+    <message>
         <source>Library</source>
         <translation>Bibliotek</translation>
     </message>
@@ -204,10 +208,6 @@
 </context>
 <context>
     <name>theme_files</name>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Tekst</translation>
-    </message>
     <message>
         <source>Link</source>
         <translation>Lenke</translation>

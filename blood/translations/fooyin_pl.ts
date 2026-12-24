@@ -383,6 +383,10 @@
         <translation>Scrobblowanie</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Ponów</translation>
     </message>
@@ -652,10 +656,6 @@
     <message>
         <source>Base</source>
         <translation>Podstawa</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Tekst</translation>
     </message>
     <message>
         <source>Highlight</source>

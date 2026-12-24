@@ -431,6 +431,10 @@
         <translation>Скробблинг</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Повторить</translation>
     </message>
@@ -719,10 +723,6 @@
     <message>
         <source>Base</source>
         <translation>Основной</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Текст</translation>
     </message>
     <message>
         <source>Highlight</source>

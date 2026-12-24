@@ -168,6 +168,10 @@
         <translation>Naujas grojaraštis</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Tekstas</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Sugražinti į priekį</translation>
     </message>
@@ -283,10 +287,6 @@
     <message>
         <source>Base</source>
         <translation>Bazė</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Tekstas</translation>
     </message>
     <message>
         <source>Highlight</source>

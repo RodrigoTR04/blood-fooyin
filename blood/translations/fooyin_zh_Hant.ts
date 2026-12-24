@@ -431,6 +431,10 @@
         <translation>聆聽記錄</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>文字</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>再次動作</translation>
     </message>
@@ -715,10 +719,6 @@
     <message>
         <source>Base</source>
         <translation>基本</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>文字</translation>
     </message>
     <message>
         <source>Highlight</source>

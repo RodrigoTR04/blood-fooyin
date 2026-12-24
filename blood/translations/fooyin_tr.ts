@@ -152,6 +152,10 @@
         <translation>Yeni oynatma listesi</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Yazı</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>İleri al</translation>
     </message>
@@ -257,10 +261,6 @@
     <message>
         <source>Base</source>
         <translation>Zemin</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Yazı</translation>
     </message>
     <message>
         <source>Highlight</source>

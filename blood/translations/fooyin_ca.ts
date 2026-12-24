@@ -283,6 +283,10 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Text</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Refés</translation>
     </message>
@@ -454,10 +458,6 @@
     <message>
         <source>Base</source>
         <translation>Base</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Text</translation>
     </message>
     <message>
         <source>Highlight</source>

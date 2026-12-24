@@ -38,6 +38,9 @@ pub enum FreeMsg {
     Behind(u64)
     BehindPath(str)
     Column(str)
+    /// What a button does, and what's on it.
+    Command(str)
+    Label(str)
     /// How large the covers of the selected filter are, or 0 for a list of names.
     Tiles(u64)
     /// Has the selected filter be a flow of covers, or a list again.
@@ -125,7 +128,7 @@ priv struct Part {
     min_h: i64 = 28
 }
 
-priv const PARTS: [Part; 38] = [
+priv const PARTS: [Part; 39] = [
     Part { widget: "Playlist", name: "List of tracks", min_w: 200, min_h: 60 }
     Part { widget: "PlaylistTabs", name: "Playlist tabs with the list", min_w: 200, min_h: 90 }
     Part { widget: "PlaylistOrganiser", name: "Playlists", min_w: 100, min_h: 60 }
@@ -163,6 +166,7 @@ priv const PARTS: [Part; 38] = [
     Part { widget: "ScrobbleToggle", name: "Scrobbling button", min_w: 90, max_w: 100 }
     Part { widget: "TagEditor", name: "Edit tags button", min_w: 80, max_w: 90 }
     Part { widget: "RadioBrowser", name: "Radio button", min_w: 60, max_w: 70 }
+    Part { widget: "CommandButton", name: "A button for anything", min_w: 60 }
     Part { widget: "Spacer", name: "Nothing", min_w: 8, min_h: 8 }
 ]
 
@@ -477,6 +481,14 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
         })
         .Column(text) => p.change_layout({ mut l, at =>
             l.nodes[at].set_text("Column", text)
+            at
+        })
+        .Command(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("CommandId", if action_called(text) is .Some(n) { action_id(n) } else { text.clone() })
+            at
+        })
+        .Label(text) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_text("Text", text)
             at
         })
         .Flow => p.change_layout({ mut l, at =>

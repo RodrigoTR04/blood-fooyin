@@ -427,6 +427,10 @@
         <translation>Skrobbling</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Gör om</translation>
     </message>
@@ -711,10 +715,6 @@
     <message>
         <source>Base</source>
         <translation>Bas</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Text</translation>
     </message>
     <message>
         <source>Highlight</source>

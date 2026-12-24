@@ -431,6 +431,10 @@
         <translation>スクロブリング</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>テキスト</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>やり直す</translation>
     </message>
@@ -719,10 +723,6 @@
     <message>
         <source>Base</source>
         <translation>ベース</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>テキスト</translation>
     </message>
     <message>
         <source>Highlight</source>

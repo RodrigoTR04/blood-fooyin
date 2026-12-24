@@ -23,6 +23,15 @@ pub enum ListEdit {
     PlayNext
     Jump(fycore.playlist.Jump)
     ShowPlaying
+    /// Opens the folder of a selected track in the file manager.
+    ShowFolder
+    /// Puts where the selected files are on the clipboard, or their folders.
+    CopyPaths
+    CopyFolders
+    ReadAgain
+    /// What's new in the library, and what was played, in the last two weeks.
+    AddedLately
+    PlayedLately
 }
 
 /// A playlist as it was before a change.
@@ -39,7 +48,12 @@ pub struct ArrangePage {
     priv redo: Vec<Before> = []
     /// What was copied last.
     pub copied: Vec<fycore.Track> = []
+    /// What to put on the desktop's clipboard.
+    pub to_clipboard: str = ""
 }
+
+priv const ADDED_LATELY: str = "addedtime DURING LAST 2 WEEKS SORT DESCENDING BY %addedtime%"
+priv const PLAYED_LATELY: str = "lastplayed DURING LAST 2 WEEKS SORT DESCENDING BY %lastplayed%"
 
 /// How many changes can be taken back, and how many tracks are kept for that at most.
 priv const MOST_CHANGES: u64 = 50
@@ -79,7 +93,7 @@ priv fn Player.step_back(mut p: Player, forward: bool, mut out: Vec<fyaudio.Comm
     }
 }
 
-pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
+pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
         .Open => {
             close_pages(mut p)
@@ -113,6 +127,33 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
         }
         .Jump(j) => { p.jump_list(j, mut out); return }
         .ShowPlaying => { p.show_playing(); return }
+        .ShowFolder => {
+            for path in chosen_files(p) { if (try std.path.parent(path)).ok() is .Some(folder) {
+                p.quick.to_run.push(folder)
+                return
+            } }
+            return
+        }
+        .CopyPaths => {
+            let paths = chosen_files(p)
+            p.arrange.to_clipboard = std.text.join(paths, "\n")
+            if paths.len() == 1 { p.message = p.look.say("Copied its path") } else if paths.len() > 1 { p.message = p.look.fill("Copied %1 paths", ["${paths.len()}"]) }
+            return
+        }
+        .CopyFolders => {
+            let folders: Vec<str> = []
+            for path in chosen_files(p) { let folder = (try std.path.parent(path)).ok() ?? ""; if !folder.is_empty() && !folders.contains(folder) { folders.push(folder) } }
+            p.arrange.to_clipboard = std.text.join(folders, "\n")
+            if folders.len() == 1 { p.message = p.look.say("Copied its path") } else if folders.len() > 1 { p.message = p.look.fill("Copied %1 paths", ["${folders.len()}"]) }
+            return
+        }
+        .ReadAgain => {
+            let tracks = selected_tracks(p)
+            if !tracks.is_empty() { jobs.push(.ReadAgain { tracks }) }
+            return
+        }
+        .AddedLately => { p.look_for(ADDED_LATELY); return }
+        .PlayedLately => { p.look_for(PLAYED_LATELY); return }
         _ => {}
     }
     let there = tab_list(p)
@@ -178,6 +219,15 @@ priv fn Player.show_playing(mut p: Player) {
     match play.place { .Entry { entry, .. } => show_row(mut p, entry), .Queued { item } => show_row(mut p, item), .Station { entry } => show_row(mut p, entry) }
 }
 
+/// Shows what a search finds in the library.
+priv fn Player.look_for(mut p: Player, search: str) needs { std.sys.Clock } {
+    close_pages(mut p)
+    open_tab(mut p, .List { id: LIBRARY })
+    p.search = search.clone()
+    p.query = fycore.script.Query.parse_with(search, p.search_rules)
+    refresh(mut p)
+}
+
 priv struct ArrangeButton {
     key: str
     label: str
@@ -211,6 +261,14 @@ pub fn draw_arrange(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             ArrangeButton { key: "showing", label: "What's playing", msg: .ShowPlaying }
             ArrangeButton { key: "album-before", label: "The album before", msg: .Jump(.PreviousAlbum) }, ArrangeButton { key: "album-after", label: "The next album", msg: .Jump(.NextAlbum) }
             ArrangeButton { key: "any-album", label: "Any album", msg: .Jump(.AnyAlbum) }, ArrangeButton { key: "any-track", label: "Any track", msg: .Jump(.AnyTrack) }
+        ])
+        ("Their files", [
+            ArrangeButton { key: "show-folder", label: "Show in its folder", msg: .ShowFolder, some: true }
+            ArrangeButton { key: "copy-paths", label: "Copy paths", msg: .CopyPaths, some: true }, ArrangeButton { key: "copy-folders", label: "Copy paths of folders", msg: .CopyFolders, some: true }
+            ArrangeButton { key: "read-again", label: "Read tags again", msg: .ReadAgain, some: true }
+        ])
+        ("The library", [
+            ArrangeButton { key: "added", label: "Added lately", msg: .AddedLately }, ArrangeButton { key: "played", label: "Played lately", msg: .PlayedLately }
         ])
     ]
     v.row("arrange-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>

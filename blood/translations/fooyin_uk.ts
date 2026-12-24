@@ -283,6 +283,10 @@
         <translation>Скроблінг</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Текст</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Повернути</translation>
     </message>
@@ -454,10 +458,6 @@
     <message>
         <source>Base</source>
         <translation>Основний</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Текст</translation>
     </message>
     <message>
         <source>Highlight</source>

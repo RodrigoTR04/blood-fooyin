@@ -48,7 +48,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-priv const ACTIONS: [(str, str, str, bool); 75] = [
+const ACTIONS: [(str, str, str, bool); 83] = [
     ("play", "Play or pause", "Ctrl+P", false)
     ("stop", "Stop", "", false)
     ("next", "Next track", "", false)
@@ -126,8 +126,52 @@ priv const ACTIONS: [(str, str, str, bool); 75] = [
     ("rate-3", "Three stars", "Ctrl+3", true)
     ("rate-4", "Four stars", "Ctrl+4", true)
     ("rate-5", "Five stars", "Ctrl+5", true)
+    ("show-folder", "Show the selected track in its folder", "", true)
+    ("copy-paths", "Copy the paths of the selected tracks", "", true)
+    ("copy-folders", "Copy the paths of their folders", "", true)
+    ("read-again", "Read their tags again", "", true)
+    ("look-again", "Look for changes in the library", "", false)
+    ("read-all", "Read all tags again", "", false)
+    ("added", "Show what was added lately", "", false)
+    ("played", "Show what was played lately", "", false)
 ]
 
+
+/// What the C++ version calls some of them, which its layouts have in them.
+priv const CPP_ACTIONS: [(str, str); 42] = [
+    ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
+    ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
+    ("section", "Playback.ABRepeat.SetStart"), ("search", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
+    ("statistics", "Library.Statistics"), ("settings", "Edit.Settings"), ("scripts", "View.ScriptEditor"), ("playlists", "View.PlaylistManager")
+    ("layouts", "View.QuickSetup"), ("messages", "View.Log"), ("quit", "File.Exit"), ("new-playlist", "File.NewPlaylist")
+    ("select-all", "Edit.SelectAll"), ("enqueue", "Tracks.AddToQueue"), ("undo", "Edit.Undo"), ("redo", "Edit.Redo")
+    ("mix", "Edit.Sort.Randomise"), ("reverse", "Edit.Sort.Reverse"), ("copy", "Edit.Copy"), ("cut", "Edit.Cut")
+    ("paste", "Edit.Paste"), ("to-new", "Tracks.SendToNew"), ("play-next", "Tracks.QueueNext"), ("showing", "View.ShowNowPlaying")
+    ("album-before", "Playback.PreviousAlbum"), ("album-after", "Playback.NextAlbum"), ("any-album", "Playback.RandomAlbum"), ("any-track", "Playback.RandomTrack")
+    ("remove", "Edit.Remove"), ("show-folder", "Tracks.OpenFolder"), ("copy-paths", "Tracks.CopyLocation"), ("copy-folders", "Tracks.CopyDirectoryPath")
+    ("look-again", "Library.Refresh"), ("read-all", "Library.Rescan")
+]
+
+/// Which action a layout means by a name, or by what it's called on the page with shortcuts.
+fn action_called(name: str) -> Option<u64> {
+    let wanted = fycore.text.lower(fycore.text.trimmed(name))
+    if wanted.is_empty() { return .None }
+    for c in CPP_ACTIONS { if fycore.text.lower(c.1) == wanted { wanted = c.0.clone() } }
+    for i in 0..ACTIONS.len() { if "blood.${ACTIONS[i].0}" == wanted || ACTIONS[i].0 == wanted || fycore.text.lower(ACTIONS[i].1) == wanted { return .Some(i) } }
+    .None
+}
+
+/// The name for a layout, which the C++ version understands too if it can do the same.
+fn action_id(n: u64) -> str {
+    for c in CPP_ACTIONS { if c.0 == ACTIONS[n].0 { return c.1.clone() } }
+    "Blood.${ACTIONS[n].0}"
+}
+
+/// What a button in a layout does, how it's called, and whether it can do it now.
+fn Player.button_for(p: Player, name: str) -> Option<(u64, str, bool)> {
+    let .Some(n) = action_called(name) else { return .None }
+    .Some((n, ACTIONS[n].1.clone(), !ACTIONS[n].3 || p.on_list()))
+}
 
 priv fn usual_keys() -> Vec<str> { [a.2.clone() for a in ACTIONS] }
 
@@ -285,6 +329,14 @@ priv fn message_of(name: str) -> Option<Msg> {
         "any-album" => .Arrange(.Jump(.AnyAlbum))
         "any-track" => .Arrange(.Jump(.AnyTrack))
         "details" => .Details(.Open)
+        "show-folder" => .Arrange(.ShowFolder)
+        "copy-paths" => .Arrange(.CopyPaths)
+        "copy-folders" => .Arrange(.CopyFolders)
+        "read-again" => .Arrange(.ReadAgain)
+        "added" => .Arrange(.AddedLately)
+        "played" => .Arrange(.PlayedLately)
+        "look-again" => .Folders(.LookAgain)
+        "read-all" => .Folders(.ReadAgain)
         "quick" => .Quick(.Open)
         "remove" => .RemoveSelected
         "up" => .ShiftSelected { down: false }

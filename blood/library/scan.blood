@@ -53,6 +53,11 @@ pub enum Job {
     ReadRatings { how: fycore.RatingRead }
     /// Looks through every folder for changes.
     LookAgain
+    /// Reads the tags of some tracks again, or of everything in the library if there are none, even where nothing seems
+    /// to have changed.
+    ReadAgain { tracks: Vec<fycore.Track> }
+    /// Makes the database as small and quick as it can be.
+    Tidy
     /// Whether to look out for changes in the library's folders.
     Watch { on: bool }
     /// Changes tags in files.
@@ -858,6 +863,19 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
                 check_listed(mut store, x, jobs, found)?
                 let _ = found.send(.Note { message: "Everything is up to date" })
             }
+            .ReadAgain { tracks } => {
+                if tracks.is_empty() {
+                    x.files.for_each_mut { _, mut k => k.modified = -1 }
+                    scan_all(mut store, mut x, mut w, jobs, found)?
+                    let _ = found.send(.Note { message: "All tags were read again" })
+                } else { read_again(mut store, mut x, tracks, jobs, found)? }
+            }
+            .Tidy => {
+                let before = size_of_file(db_path)
+                store.tidy()?
+                let after = size_of_file(db_path)
+                let _ = found.send(.Note { message: if after < before { "The database is tidy, and ${(before - after + 1023) / 1024} KB smaller" } else { "The database is tidy" } })
+            }
             .Watch { on } => {
                 store.set_setting("Watching", if on { "on" } else { "off" })?
                 if on {
@@ -978,10 +996,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         if batch.len() >= BATCH { save_batch(mut store, mut x, mut batch, mut changes, found)? }
     }
     save_batch(mut store, mut x, mut batch, mut changes, found)?
-    for unit in again { for key in if is_sheet(unit) { x.sheets.lookup(unit) ?? [] } else { keys_in(x, unit) } { if move x.files.remove(key) is .Some(k) {
-        k.modified = -1
-        x.files.insert(key.clone(), k)
-    } } }
+    doubt(mut x, again)
     if !again.is_empty() { take_in(mut store, mut x, again, [], jobs, found)? }
     for old in parts {
         let t = read_key(x, old.key())
@@ -997,6 +1012,39 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         "Saved ${count_of(done, "file", "files")}"
     } })
 }
+
+/// Has files looked at again even if they seem the same.
+priv fn doubt(mut x: Index, units: Vec<str>) {
+    for unit in units { for key in if is_sheet(unit) { x.sheets.lookup(unit) ?? [] } else { keys_in(x, unit) } { if move x.files.remove(key) is .Some(k) {
+        k.modified = -1
+        x.files.insert(key.clone(), k)
+    } } }
+}
+
+/// Reads the tags of some tracks again, which may not all be in the library.
+priv fn read_again(mut store: Store, mut x: Index, tracks: Vec<fycore.Track>, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+    let units: Vec<str> = []
+    let seen: Set<str> = Set.new()
+    let outside: Vec<fycore.Track> = []
+    let count: u64 = 0
+    for t in tracks {
+        if fycore.playlist.is_remote(t.path) { continue }
+        count += 1
+        if !x.files.contains(t.key()) {
+            if (try std.sys.Fs.exists(t.path)).ok() ?? false { outside.push(read_key(x, t.key())) }
+            continue
+        }
+        let unit = if t.cue.is_empty() || t.cue == fycore.cue.EMBEDDED { t.path.clone() } else { t.cue.clone() }
+        if seen.insert(unit.clone()) { units.push(unit) }
+    }
+    doubt(mut x, units)
+    if !units.is_empty() { take_in(mut store, mut x, units, [], jobs, found)? }
+    for t in mut outside { describe(x, mut t) }
+    if !outside.is_empty() { let _ = found.send(.Changed { tracks: outside }) }
+    let _ = found.send(.Note { message: "Read the tags of ${count_of(count, "track", "tracks")} again" })
+}
+
+priv fn size_of_file(path: str) -> i64 needs { std.sys.Fs } { if (try stat_file(path)).ok() is .Some(st) { st.len.to_i64() } else { 0 } }
 
 /// Writes a file for the user, all at once. Blood's own `write` makes files that no one else can read, not even a media
 /// server.

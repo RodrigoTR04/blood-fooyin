@@ -259,6 +259,10 @@
         <translation type="unfinished">Ganho de repetição</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Texto</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Refazer</translation>
     </message>
@@ -429,10 +433,6 @@
     <message>
         <source>Base</source>
         <translation>Base</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Texto</translation>
     </message>
     <message>
         <source>Highlight</source>

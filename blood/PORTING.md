@@ -54,9 +54,7 @@ The plan is a small working player first, then the remaining features and plugin
 
 ## Not there yet
 
-Found by going through the C++ version's settings, widgets, menus and plugins. Smaller differences are under "Differences".
-
-- Translations of most texts, see "Other languages".
+A lot, see [GAPS.md](GAPS.md).
 
 ## Other languages
 

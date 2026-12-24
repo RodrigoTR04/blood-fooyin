@@ -431,6 +431,10 @@
         <translation>Scrobblování</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
         <source>Redo</source>
         <translation>Znovu</translation>
     </message>
@@ -719,10 +723,6 @@
     <message>
         <source>Base</source>
         <translation>Základní</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Text</translation>
     </message>
     <message>
         <source>Highlight</source>

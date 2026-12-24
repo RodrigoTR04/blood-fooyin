@@ -17,7 +17,7 @@ pub struct FolderPage {
 }
 
 /// The files of the selected tracks, if they're in the library.
-priv fn chosen_files(p: Player) -> Vec<str> {
+fn chosen_files(p: Player) -> Vec<str> {
     let known: Set<str> = Set.new()
     for e in p.lists[0].entries { let _ = known.insert(e.track.path.clone()) }
     [t.path.clone() for t in selected_tracks(p) if known.contains(t.path)]
@@ -39,6 +39,8 @@ pub enum FolderMsg {
     TakeBack(str)
     SaveTypes
     LookAgain
+    ReadAgain
+    Tidy
     /// What goes first, and where changes go.
     SheetFirst(fycore.cue.Side)
     SheetSave(fycore.cue.Side)
@@ -143,6 +145,11 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             p.message = p.look.say("Looking for changes…")
             jobs.push(.LookAgain)
         }
+        .ReadAgain => {
+            p.message = p.look.say("Reading all tags again…")
+            jobs.push(.ReadAgain { tracks: [] })
+        }
+        .Tidy => jobs.push(.Tidy)
     }
 }
 
@@ -208,6 +215,11 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
         v.row("add-folder", line) { mut v =>
             v.field("new-folder", p.look.say("Path of a folder with music"), p.page.new_folder, field) { move text => Msg.Folders(.TypeFolder(text)) }
             button(mut v, p.look, "add", p.look.say("Add folder"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Folders(.Add))
+        }
+        v.row("care", line) { mut v =>
+            v.text_box("label", p.look.say("If something seems wrong or slow"), .Fixed { pt: 230.0 }, .Fixed { pt: 20.0 }, quiet)
+            button(mut v, p.look, "read-again", p.look.say("Read all tags again"), ui.kit.ButtonStyle { size: .Sm, disabled: p.folders.is_empty() }, .Folders(.ReadAgain))
+            button(mut v, p.look, "tidy", p.look.say("Tidy the database"), small, .Folders(.Tidy))
         }
         v.text("left-title", p.look.say("Left out"), strong)
         v.text("left-hint", p.look.say("Removing a folder or leaving something out never deletes files, and keeps ratings and listening history."), muted)
