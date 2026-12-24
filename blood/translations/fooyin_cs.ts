@@ -2331,12 +2331,20 @@
         <translation>Seznam skladeb</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Přidat vlastní stanici…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Kopírovat adresu streamu</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Otevřít domovskou stránku</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Otevřít stránku radio-browser.info</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2424,6 +2432,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Filtr knihovny</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Upravit stanici…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -3244,6 +3256,14 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Tmavá</translation>
     </message>
     <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>Hlavní nabídka jako panel nástrojů</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>Uzamknout panely nástrojů</translation>
+    </message>
+    <message>
         <source>Override root margin</source>
         <translation>Přenastavit výchozí okraje</translation>
     </message>
@@ -3730,10 +3750,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Show menu bar</source>
         <translation>Zobrazit panel nabídek</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>Hlavní nabídka jako panel nástrojů</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -5975,6 +5991,29 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>Adresa streamu</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>Domovská stránka</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>Favikona</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>Jednotlivé tagy oddělte čárkami</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>Zadej název stanice a adresu streamu.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -5990,6 +6029,33 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Yes</source>
         <translation>Ano</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Toolbar</source>
+        <translation>Panel nástrojů</translation>
+    </message>
+    <message>
+        <source>Insert widget before</source>
+        <translation>Vložit widget před</translation>
+    </message>
+    <message>
+        <source>Insert widget after</source>
+        <translation>Vložit widget za</translation>
+    </message>
+    <message>
+        <source>Add widget</source>
+        <translation>Přidat widget</translation>
+    </message>
+    <message>
+        <source>Add separator</source>
+        <translation>Přidat oddělovač</translation>
+    </message>
+    <message>
+        <source>Remove toolbar</source>
+        <translation>Odstranit panel nástrojů</translation>
     </message>
 </context>
 <context>

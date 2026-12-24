@@ -27,6 +27,8 @@ pub enum RadioMsg {
     Shift { up: bool }
     CopyAddress
     OpenPage
+    /// The one's page in the directory.
+    OpenEntry
     Again(str)
     Guide(GuideMsg)
     TogglePictures
@@ -190,7 +192,10 @@ pub fn Player.radio_found(mut p: Player, f: RadioFound) {
     refresh(mut p)
 }
 
-priv fn is_saved(p: Player, address: str) -> bool {
+/// Whether it's a number of the directory, which only has digits, letters and dashes.
+priv fn is_plain_id(id: str) -> bool { for c in id.chars() { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == '-') { return false } }; !id.is_empty() }
+
+fn is_saved(p: Player, address: str) -> bool {
     for t in p.radio.saved { if t.path == address { return true } }
     false
 }
@@ -277,6 +282,7 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             p.message = p.look.say("Copied its address")
         }
         .OpenPage => { if p.first_selected() is .Some(t) { let all = t.extra_tag(fyonline.STATION_PAGE); if !all.is_empty() && can_follow(all[0]) { p.quick.to_run.push(all[0].clone()) } } }
+        .OpenEntry => { if p.first_selected() is .Some(t) { let id = t.extra_tag(fyonline.STATION_ID); if !id.is_empty() && is_plain_id(id[0]) { p.quick.to_run.push("https://www.radio-browser.info/history/${id[0]}") } } }
         .KeepSearch => {
             let text = p.radio.searched.clone()
             if text.is_empty() || text.starts_with("http") { return }

@@ -137,6 +137,10 @@ pub enum Msg {
     Folders(FolderMsg)
     Songs(SongMsg)
     Visual(VisualMsg)
+    /// A place in the track that a seek bar is held at.
+    Aim(AimMsg)
+    Station(StationMsg)
+    Strips(StripMsg)
     Mirror(MirrorMsg)
     Lists(ListMsg)
     Texts(TextsMsg)
@@ -499,6 +503,8 @@ pub struct Player {
     pub menu_page_open: bool = false
     pub options: OptionTable = new_options()
     pub part_page: PartPage = PartPage {}
+    pub aim: Option<f32> = .None
+    pub station: StationPage = StationPage {}
     /// The playlist of the user's own that was shown last.
     pub last_own: u64 = LIBRARY
     /// The tab that was moved last by dragging, and where the pointer was.
@@ -2003,6 +2009,9 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .SelectRun { at, count, toggle } => p.select_run(at, count, toggle)
         .SettingsFile(m) => p.update_settings_file(m)
         .Visual(m) => p.update_visual(m)
+        .Aim(m) => { if p.update_aim(m) is .Some(then) { p.update(then, mut out, mut jobs) } }
+        .Station(m) => p.update_station(m)
+        .Strips(m) => p.update_strips(m)
         .RatingTag(text) => { p.rating_tag = text.clone() }
         .ReadRatings(how) => {
             if how.text() == p.rating_read.text() { return }

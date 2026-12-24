@@ -27,7 +27,7 @@ pub const BAR_HEIGHT: f32 = 30.0
 priv const BAR_PAD: f32 = 10.0
 
 /// How much room it takes above everything else.
-pub fn Player.bar_space(p: Player) -> f32 { if p.menu_bar { BAR_HEIGHT + 1.0 } else { 0.0 } }
+pub fn Player.bar_space(p: Player) -> f32 { if p.menu_bar && !p.menu_in_strip() { BAR_HEIGHT + 1.0 } else { 0.0 } }
 
 /// Where each of its names starts, and where the last one ends.
 fn bar_edges(p: Player, mut v: ui.View<Msg>) -> Vec<f32> {
@@ -73,9 +73,11 @@ fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
         ]
         3 => {
             let out: Vec<MenuItem> = [
-                worded(p, "Editing mode", .Free(if p.free.editing { .Done } else { .Edit })).boxed(p.free.editing), worded(p, "Lock splitters", .Free(.HoldEdges)).boxed(p.free.held), line()
+                worded(p, "Editing mode", .Free(if p.free.editing { .Done } else { .Edit })).boxed(p.free.editing), worded(p, "Lock splitters", .Free(.HoldEdges)).boxed(p.free.held)]
+            for m in strip_entries(p) { out.push(m.clone()) }
+            for m in [line()
                 worded(p, "New layout…", .Ask(.Open(.LayoutName))), worded(p, "Clear layout", .Free(.Clear)), worded(p, "Reset layout", .Free(.Reset)).off_if(!p.free.can_undo()), line(), worded(p, "Import layout…", .Free(.OpenFile)), worded(p, "Export layout…", .Free(.SaveFile)), line()
-            ]
+            ] { out.push(m.clone()) }
             let now = if p.free.layout is .Some(l) { l.name.clone() } else { "" }
             let all = p.all_layouts()
             for i in 0..all.len() { out.push(entry(all[i].name, .Free(.Use(i))).rounded(all[i].name == now)) }
@@ -114,7 +116,15 @@ fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
 }
 
 pub fn draw_bar(p: Player, mut v: ui.View<Msg>) {
-    if !p.menu_bar { return }
+    if !p.menu_bar || p.menu_in_strip() { return }
+    let l = p.look
+    let whole = v.style(ui.Style { bg: .Some(l.wash_of("menu", "bar.panel", l.colours.surface, 100.0)) })
+    v.row("menu-bar", ui.Box { w: .Fill, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: whole }) { mut v => draw_bar_names(p, mut v) }
+    v.rect("menu-bar-line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(l.ink_of("menu", "bar.panel", "borderColour", l.head_line)) }) })
+}
+
+/// The names in the menu bar, which can be in a toolbar too.
+fn draw_bar_names(p: Player, mut v: ui.View<Msg>) {
     let c = p.look.colours.clone()
     let l = p.look
     let round = l.size_of("menu", "bar", "radius", 0.0)
@@ -122,14 +132,10 @@ pub fn draw_bar(p: Player, mut v: ui.View<Msg>) {
     let ink = l.ink_of("menu", "bar.normal", "foregroundColour", c.text)
     let plain = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "bar.normal", ui.Color.clear(), 0.0)), hover_bg: .Some(l.wash_of("menu", "bar.selected", c.accent, 10.0)) })
     let open = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "bar.pressed", c.accent, 22.0)) })
-    let whole = v.style(ui.Style { bg: .Some(l.wash_of("menu", "bar.panel", c.surface, 100.0)) })
     let text = v.style(ui.Style { color: .Some(ink), text_align: .Some(.Center) })
     let now: Option<u64> = if p.menu is .Some(m) { m.bar } else { .None }
-    v.row("menu-bar", ui.Box { w: .Fill, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: whole }) { mut v =>
-        for i in 0..BAR_NAMES.len() {
-            v.row_ix(i, ui.Box { w: .Fixed { pt: edges[i + 1] - edges[i] }, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: if now == .Some(i) { open } else { plain } }) { mut v => v.text_box("name", p.look.say(BAR_NAMES[i]), .Fill, .Fixed { pt: 20.0 }, text) }
-            v.on_click(.Menu(.Open { about: .Bar { menu: i }, x: 0.0, y: 0.0 }))
-        }
+    for i in 0..BAR_NAMES.len() {
+        v.row_ix(i, ui.Box { w: .Fixed { pt: edges[i + 1] - edges[i] }, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: if now == .Some(i) { open } else { plain } }) { mut v => v.text_box("name", p.look.say(BAR_NAMES[i]), .Fill, .Fixed { pt: 20.0 }, text) }
+        v.on_click(.Menu(.Open { about: .Bar { menu: i }, x: 0.0, y: 0.0 }))
     }
-    v.rect("menu-bar-line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: .Some(l.ink_of("menu", "bar.panel", "borderColour", l.head_line)) }) })
 }

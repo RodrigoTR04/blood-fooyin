@@ -2052,12 +2052,20 @@
         <translation>Lista utworów</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Dodaj własną stację…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Kopiuj adres URL strumienia</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Otwórz stronę domową</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Otwórz stronę radio-browser.info</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2133,6 +2141,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Filtr biblioteki</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Edytuj stację…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -4581,6 +4593,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation type="unfinished">Adres URL strumienia</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>Strona domowa</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>Ikona ulubionych</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>Oddziel tagi przecinkami</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>Wprowadź nazwę stacji i adres URL jej strumienia.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -4592,6 +4627,13 @@
     <message>
         <source>No</source>
         <translation type="unfinished">Nie</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Add separator</source>
+        <translation>Dodaj separator</translation>
     </message>
 </context>
 <context>

@@ -855,12 +855,20 @@
         <translation>Copertina</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Aggiungi stazione personalizzata…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Copia URL della stream</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Apri pagina iniziale</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Apre pagina radio-browser.info</translation>
     </message>
     <message>
         <source>remove</source>
@@ -908,6 +916,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Filtro Libreria</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Modifica stazione…</translation>
     </message>
     <message>
         <source>Remove separator</source>
@@ -1683,6 +1695,13 @@
     <message>
         <source>Yes</source>
         <translation>Si</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Add separator</source>
+        <translation>Aggiungi separatore</translation>
     </message>
 </context>
 <context>

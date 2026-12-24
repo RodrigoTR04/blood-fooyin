@@ -1,0 +1,55 @@
+/// Choosing a place in the track by holding a seek bar: it goes there once it's let go, and says where that is meanwhile.
+namespace fooyin
+
+/// What a drag along a bar says: where it is, from 0 to 1, or nothing if it was given up.
+pub enum AimMsg { To(f32), Go(f32), Off }
+
+fn Player.update_aim(mut p: Player, msg: AimMsg) -> Option<Msg> {
+    match msg {
+        .To(x) => { p.aim = .Some(std.num.clamp(x, 0.0, 1.0)); .None }
+        .Off => { p.aim = .None; .None }
+        .Go(x) => { p.aim = .None; .Some(Msg.Seek(std.num.clamp(x, 0.0, 1.0))) }
+    }
+}
+
+/// Has what was drawn last be such a bar, `inset` of which at each end isn't a place in the track.
+fn aims_seek(mut v: ui.View<Msg>, inset: f32 = 0.0) {
+    v.on_drag { e =>
+        let span = e.rect.w - inset * 2.0
+        if e.kind is .Cancel || span <= 0.0 { return .Some(Msg.Aim(.Off)) }
+        let part = (e.x - e.rect.x - inset) / span
+        .Some(Msg.Aim(if e.kind is .End { .Go(part) } else { .To(part) }))
+    }
+}
+
+/// The line and the time where it would go, over a bar that's this large. The line has `colour`, or there's none.
+fn draw_aim(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, colour: Option<ui.Color>, thick: f32) {
+    let .Some(part) = p.aim else { return }
+    if p.duration_ms() == 0 { return }
+    let at = std.f32.round(width * part)
+    if colour is .Some(c) {
+        v.row("aim-row", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+            v.decorative()
+            v.spacer("before", .Fixed { pt: std.num.max(at - std.f32.floor(thick / 2.0), 0.0) }, .Fixed { pt: 1.0 })
+            v.rect("aim", ui.Box { w: .Fixed { pt: thick }, h: .Fill, style: v.style(ui.Style { bg: .Some(c) }) })
+        }
+    }
+}
+
+/// The time where it would go, near the pointer. It's drawn over everything.
+fn draw_aim_tip(p: Player, mut v: ui.View<Msg>) {
+    let .Some(part) = p.aim else { return }
+    if p.duration_ms() == 0 { return }
+    let ms = (part.to_f64() * p.duration_ms().to_f64()).to_u64()
+    let ahead = ms > p.position_ms
+    let more = "${if ahead { "+" } else { "-" }}${fycore.format_duration(if ahead { ms - p.position_ms } else { p.position_ms - ms })}"
+    let ink = v.style(ui.Style { color: .Some(p.look.ink_of("toolTip", "", "foregroundColour", p.look.colours.text)), font: ui.Font.sized(DRAWN, 0u8), text_align: .Some(.Center) })
+    v.stack("aim-tip", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { mut v =>
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .End, pad: ui.Insets.all(28.0) }) { mut v =>
+            v.col("tip", ui.Box { w: .Fixed { pt: 92.0 }, h: .Hug, style: v.style(p.look.tip_style()) }) { mut v =>
+                v.text_box("time", fycore.format_duration(ms), .Fill, .Hug, ink)
+                v.text_box("more", more, .Fill, .Hug, ink)
+            }
+        }
+    }
+}

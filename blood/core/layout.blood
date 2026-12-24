@@ -70,12 +70,25 @@ priv fn Node.below_tabs(n: Node, room: Place) -> Place {
     }
 }
 
+/// The edges of the window, with toolbars.
+@derive(Copy, Eq)
+pub enum Edge { Top, Bottom, Left, Right }
+
+/// A toolbar: what's in it, where `.None` is a line between two.
+pub struct Strip {
+    pub id: str = ""
+    pub area: Edge = .Top
+    pub visible: bool = true
+    pub items: Vec<Option<u64>> = []
+}
+
 pub struct Layout {
     /// How much there is between things next to each other.
     pub gap: i64 = GAP
     pub name: str = ""
     pub nodes: Vec<Node> = [Node {}]
     pub root: u64 = 0
+    pub strips: Vec<Strip> = []
     /// What else a file says, such as the size of the window.
     pub rest: Vec<(str, str)> = []
 }
@@ -259,6 +272,25 @@ priv fn read_node(mut l: Layout, v: std.json.Value, depth: u64) -> Option<u64> {
     .Some(at)
 }
 
+priv fn read_strip(mut l: Layout, v: std.json.Value) -> Option<Strip> {
+    let .Object { keys, values } = v else { return .None }
+    let s = Strip {}
+    for i in 0..keys.len() { match keys[i] {
+        "ID" => { if values[i] is .Str { value } { s.id = value.clone() } }
+        "Area" => { s.area = match fycore.leading_number(std.json.encode(values[i])) { 1 => .Left, 2 => .Right, 8 => .Bottom, _ => .Top } }
+        "Visible" => { if values[i] is .Bool { value } { s.visible = value } }
+        // It was one part before.
+        "Widget" => { let x = values[i]; if read_node(mut l, x, 0) is .Some(at) { s.items.push(.Some(at)) } }
+        "Items" => { if values[i] is .List { items } { for k in 0..items.len() {
+            let .Object { keys: names, values: parts } = items[k] else { continue }
+            if names.len() == 0 { continue }
+            if names[0] == "Separator" { s.items.push(.None) } else if names[0] == "Widget" { let x = parts[0]; if read_node(mut l, x, 0) is .Some(at) { s.items.push(.Some(at)) } }
+        } } }
+        _ => {}
+    } }
+    if s.items.is_empty() { .None } else { .Some(s) }
+}
+
 /// Reads a layout file, or says why it isn't one.
 pub fn read_layout(text: str) -> Result<Layout, str> {
     let Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return .Err("it isn't JSON") }
@@ -270,6 +302,8 @@ pub fn read_layout(text: str) -> Result<Layout, str> {
             if values[i] is .Str { value } { l.name = value.clone() }
         } else if keys[i] == "Widgets" {
             if values[i] is .List { items } { for k in 0..items.len() { let x = items[k];  if read_node(mut l, x, 0) is .Some(at) { tops.push(at) } } }
+        } else if keys[i] == "Toolbars" {
+            if values[i] is .List { items } { for k in 0..items.len() { let x = items[k];  if read_strip(mut l, x) is .Some(s) { l.strips.push(s) } } }
         } else {
             l.rest.push((keys[i].clone(), std.json.encode(values[i])))
         }
@@ -305,6 +339,14 @@ priv fn node_text(l: Layout, at: u64) -> str {
 pub fn Layout.text(l: Layout) -> str {
     let parts: Vec<str> = ["\"Name\":${std.json.encode(l.name)}"]
     for r in l.rest { parts.push("${std.json.encode(r.0)}:${r.1}") }
+    if !l.strips.is_empty() {
+        let all: Vec<str> = []
+        for s in l.strips {
+            let items = [if i is .Some(at) { "{\"Widget\":${node_text(l, at)}}" } else { "{\"Separator\":true}" } for i in s.items]
+            all.push("{\"ID\":${std.json.encode(s.id)},\"Area\":${match s.area { .Left => "1", .Right => "2", .Top => "4", .Bottom => "8" }},\"Visible\":${s.visible},\"Items\":[${std.text.join(items, ",")}]}")
+        }
+        parts.push("\"Toolbars\":[${std.text.join(all, ",")}]")
+    }
     parts.push("\"Widgets\":[${node_text(l, l.root)}]")
     "{${std.text.join(parts, ",")}}"
 }
@@ -441,6 +483,8 @@ pub fn Layout.parent(l: Layout, at: u64) -> Option<(u64, u64)> {
 /// Everything that's in the layout, from the start to the end.
 pub fn Layout.all(l: Layout) -> Vec<u64> {
     let out: Vec<u64> = [l.root]
+    // What's in toolbars comes last.
+    for s in l.strips { for i in s.items { if i is .Some(at) { out.push(at) } } }
     let i: u64 = 0
     // Those in something come right after it.
     while i < out.len() {
@@ -463,9 +507,13 @@ priv fn tidy(mut l: Layout, at: u64) -> u64 {
         nodes.push(n)
     }
     l.nodes = nodes
-    l.root = 0
+    l.root = new.lookup(l.root) ?? 0
+    for s in mut l.strips { for i in mut s.items { if i is .Some(old) { i = new.lookup(old) } } }
     new.lookup(at) ?? 0
 }
+
+/// Leaves out what isn't in it any more.
+pub fn Layout.without_gone(mut l: Layout) { let _ = tidy(mut l, l.root) }
 
 /// Puts `new` where `at` is, with its size and tab.
 priv fn put_in_place(mut l: Layout, at: u64, new: u64) {
@@ -517,6 +565,7 @@ pub fn Layout.insert(mut l: Layout, at: u64, widget: str, columns: bool, before:
 pub fn Layout.taken_out(l: Layout, at: u64) -> Layout {
     let out = l.clone()
     out.root = at
+    out.strips = []
     let _ = tidy(mut out, at)
     out
 }
@@ -592,9 +641,17 @@ pub fn Layout.replace(mut l: Layout, at: u64, widget: str) {
 /// Removes something with all that's in it. What's left alone takes the place of what it was in. Gives what's near it.
 pub fn Layout.remove(mut l: Layout, at: u64) -> u64 {
     let Some(p) = l.parent(at) else {
-        l.nodes = [Node {}]
-        l.root = 0
-        return 0
+        // One of a toolbar's goes from that, and else it's everything.
+        if at != l.root {
+            for s in mut l.strips { s.items = [i for i in s.items if i != .Some(at)] }
+            l.strips = [s.clone() for s in l.strips if ![i for i in s.items if !(i is .None)].is_empty()]
+            let _ = tidy(mut l, l.root)
+            return l.root
+        }
+        let kept = l.nodes.len()
+        l.nodes.push(Node {})
+        l.root = kept
+        return tidy(mut l, kept)
     }
     let holder = p.0
     let _ = (try l.nodes[holder].children.remove(p.1)).ok()

@@ -2331,12 +2331,20 @@
         <translation>トラックリスト</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>カスタム局を追加…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>ストリーム URL をコピー</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>ホームページを開く</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Radio-browser.info のページを開く</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2424,6 +2432,10 @@
     <message>
         <source>Library Filter</source>
         <translation>ライブラリフィルター</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>局を編集…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -3244,6 +3256,14 @@
         <translation>ダーク</translation>
     </message>
     <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>メニューバーをツールバー内に配置する</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>ツールバーを固定</translation>
+    </message>
+    <message>
         <source>Override root margin</source>
         <translation>ルートの余白を上書き</translation>
     </message>
@@ -3730,10 +3750,6 @@
     <message>
         <source>Show menu bar</source>
         <translation>メニューバーを表示</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>メニューバーをツールバー内に配置する</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -5975,6 +5991,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>ストリーム URL</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>ホームページ</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>ファビコン</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>タグはカンマで区切ってください</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>局の名前とストリーム URL を入力してください。.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -5990,6 +6029,33 @@
     <message>
         <source>Yes</source>
         <translation>はい</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Toolbar</source>
+        <translation>ツールバー</translation>
+    </message>
+    <message>
+        <source>Insert widget before</source>
+        <translation>前にウィジェットを挿入</translation>
+    </message>
+    <message>
+        <source>Insert widget after</source>
+        <translation>後にウィジェットを挿入</translation>
+    </message>
+    <message>
+        <source>Add widget</source>
+        <translation>ウィジェットを追加</translation>
+    </message>
+    <message>
+        <source>Add separator</source>
+        <translation>セパレーターを追加</translation>
+    </message>
+    <message>
+        <source>Remove toolbar</source>
+        <translation>ツールバーを削除</translation>
     </message>
 </context>
 <context>

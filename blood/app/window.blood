@@ -126,7 +126,7 @@ priv fn draw_controls(p: Player, mut v: ui.View<Msg>, width: f32) {
         let labels = p.flag("SeekBar/ShowLabels")
         let spec = ui.kit.SliderSpec { width: if labels { seek_width(width) } else { width }, step: 0.05, disabled: p.playing is .None }
         v.stack("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v =>
-            if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
+            if p.wave.on { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), p.aim ?? ratio, spec, true) { x => Msg.Seek(x) } }
             draw_seek_marks(p, mut v, spec.width, if p.wave.on { WAVE_HEIGHT } else { SLIDER_HEIGHT })
         }
         section_input(mut v)
@@ -169,6 +169,9 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     } }
     let cell_field = field_spec(mut v, p.look)
     let numbered = p.flag("Playlist/ShowQueueIndexes")
+    // Which of the found stations are the user's own already.
+    let stations_saved = (p.tab is .Radio) && !p.radio.showing_saved && p.flag("RadioBrowser/ShowSavedIcons")
+    let tells = (p.tab is .Radio) && p.flag("RadioBrowser/ShowToolTips")
     cell_field.h = .Fixed { pt: std.num.min(high - 2.0, 24.0) }
     let rows_end: f32 = 0.0
     for i in at.first..at.end { rows_end += p.row_height(i) }
@@ -196,7 +199,10 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
             if !(p.list_style is .None) { draw_heads(p, mut v, i, width) } else if p.has_head(i) { draw_album(p, mut v, i, true, true) }
             if mark == .Some(false) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
             v.row("track", ui.Box { w: .Fill, h: .Fixed { pt: if mark is .None { high } else { high - 2.0 } }, align: .Center, style: row_style }) { mut v =>
-                if p.tab is .Radio { draw_icon(p, mut v, t) }
+                if p.tab is .Radio {
+                    if stations_saved && is_saved(p, t.path) { sign(p, mut v, "kept", "favorite-favorited", SMALL_SIGN, false); v.spacer("kept-gap", .Fixed { pt: 4.0 }, .Fixed { pt: 1.0 }) }
+                    draw_icon(p, mut v, t)
+                }
                 for n in 0..columns.len() {
                     if p.cell is .Some(c) { if c.row == id && c.column == n {
                         draw_cell_edit(p, mut v, c, widths[n], cell_field)
@@ -228,6 +234,7 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                     if value.len().to_f32() * POINTS.to_f32() * z > widths[n] { if v.measure_text(value, f.plain()) > widths[n] - CELL_RIGHT { cuts[n] = value } }
                 }
             }
+            if tells { for n in 0..cuts.len() { cuts[n] = station_about(t) } }
             if mark == .Some(true) { v.rect("drop-mark", ui.Box { w: .Fill, h: .Fixed { pt: 2.0 }, style: drop_mark }) }
             v.on_input { move e =>
                 match e.kind {
@@ -556,7 +563,13 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         if !(p.free.layout is .None) {
             v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 draw_bar(p, mut v)
-                v.col("below", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets { left: p.free_margin(), right: p.free_margin(), top: p.free_above(), bottom: p.free_margin() } }) { mut v => draw_free(p, mut v, width + (MARGIN - p.free_margin()) * 2.0) }
+                draw_strips(p, mut v, .Top)
+                v.row("between", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    draw_strips(p, mut v, .Left)
+                    v.col("below", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets { left: p.free_margin(), right: p.free_margin(), top: p.free_above(), bottom: p.free_margin() } }) { mut v => let room = v.width() - p.free_sides(); draw_free(p, mut v, room) }
+                    draw_strips(p, mut v, .Right)
+                }
+                draw_strips(p, mut v, .Bottom)
             }
             draw_palette(p, mut v)
             draw_carried(p, mut v)
@@ -568,6 +581,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
             draw_open_menu(p, mut v)
             draw_ask(p, mut v)
             draw_picker(p, mut v)
+            draw_aim_tip(p, mut v)
             draw_filter_panel(p, mut v)
             return
         }
@@ -590,6 +604,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         draw_open_menu(p, mut v)
         draw_ask(p, mut v)
         draw_picker(p, mut v)
+        draw_aim_tip(p, mut v)
         draw_filter_panel(p, mut v)
     }
 }
@@ -609,6 +624,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     if p.skin_page.open {
         draw_skin(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.station.open {
+        draw_station_page(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }

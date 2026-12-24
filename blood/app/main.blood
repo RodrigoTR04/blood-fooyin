@@ -964,6 +964,11 @@ priv fn show(
         do_layout_wish(mut p, home)
         if move std.mem.take(mut p.free.wants_size) is .Some(s) { resize_window(mut r, s.0, s.1) }
         set_fonts(mut r, mut p)
+        if p.menu_in_strip() {
+            let wide: f32 = 0.0
+            let _ = r.with_window(.Main) { mut sh => for name in BAR_NAMES { wide += std.f32.ceil(sh.measure_text(p.look.say(name), 13.0, 0u8, "")) + BAR_PAD * 2.0 } }
+            p.free.menu_width = wide
+        }
         let is_free = p.fit_free(if r.window(.Main) is .Some(info) { info.w } else { WIDTH }, height)
         if !is_free {
             p.resize_list(list_space(p, height) - p.filter_height(height))

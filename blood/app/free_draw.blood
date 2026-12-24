@@ -24,7 +24,7 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32, waves: bool) 
     if labels { v.text_box("position", now, .Fixed { pt: first }, .Hug, time) }
     let spec = ui.kit.SliderSpec { width: if labels { std.num.max(width - first - last - SEEK_GAP * 2.0 - 2.0, 40.0) } else if waves { width - 2.0 } else { width - 8.0 }, step: 0.05, disabled: p.playing is .None }
     v.stack("seek-place", ui.Box { w: .Hug, h: .Hug }) { mut v =>
-        if waves { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), ratio, spec) { x => Msg.Seek(x) } }
+        if waves { wave_bar(p, mut v, ratio, spec.width) } else { slider(mut v, p.look, "seekbar", p.look.say("Position"), p.aim ?? ratio, spec, true) { x => Msg.Seek(x) } }
         draw_seek_marks(p, mut v, spec.width, if waves { p.wave_height() } else { SLIDER_HEIGHT })
     }
     section_input(mut v)
@@ -185,6 +185,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             if p.show_of(.Some(at)) is .None && !(p.scene_show() is .None) { draw_note(p, mut v, p.look.say("There can only be one projectM")) } else { draw_strip(p, mut v, .Some(at)) }
         }
         "RadioGuide" => v.col("part", whole) { mut v => draw_guide(p, mut v, width) }
+        "RadioSearch" if !p.flag("RadioBrowser/ShowFilterBar") => v.spacer("part", .Fixed { pt: width }, .Fixed { pt: height })
         "RadioSearch" => v.row("part", line) { mut v => draw_radio_head(p, mut v, field) }
         "PlaylistSwitcher" => v.row("part", line) { mut v => button(mut v, p.look, "lists", if tab_list(p) is .Some(i) { p.lists[i].name.clone() } else { p.look.say("Playlists") }, small, .Switcher(.Open)) }
         "OutputSelector" => v.row("part", line) { mut v =>
@@ -274,7 +275,7 @@ fn Player.path_to(p: Player, part: u64) -> Vec<str> {
 }
 
 /// Draws something in the layout with all that's in it.
-priv fn draw_node(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, field: ui.FieldSpec) {
+fn draw_node(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, field: ui.FieldSpec) {
     let n = l.nodes[at]
     let place = p.free.places[at]
     let c = p.look.colours.clone()
@@ -373,7 +374,7 @@ priv fn draw_grips(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout) {
         let whole = p.free.places[at]
         if !n.is_split() || !whole.shown { continue }
         let columns = n.widget == fycore.layout.COLUMNS
-        let start = if columns { p.free_margin() + whole.x.to_f32() } else { p.free_above() + whole.y.to_f32() + top }
+        let start = if columns { p.free_left() + whole.x.to_f32() } else { p.free_above() + whole.y.to_f32() + top }
         for i in 1..n.children.len() {
             let place = p.free.places[n.children[i]]
             // One whose size is fixed on both sides can't go anywhere.

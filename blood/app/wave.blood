@@ -152,10 +152,7 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
         if !idle {
             v.button_box("action", p.look.say("Position"), .Fill, .Fill, nothing, Msg.Seek(ratio))
             v.describe_u64(0u8, (ratio * 100.0).to_u64())
-            v.on_drag { e =>
-                if e.kind is .Cancel || e.rect.w <= 0.0 { return .None }
-                .Some(Msg.Seek(std.num.clamp((e.x - e.rect.x) / e.rect.w, 0.0, 1.0)))
-            }
+            aims_seek(mut v)
             v.on_key(.Left, ui.Mods {}, Msg.Seek(ui.kit.slider_step_by(ratio, -2, spec)))
             v.on_key(.Right, ui.Mods {}, Msg.Seek(ui.kit.slider_step_by(ratio, 2, spec)))
             v.on_key(.PageDown, ui.Mods {}, Msg.Seek(ui.kit.slider_step_by(ratio, -10, spec)))
@@ -190,6 +187,7 @@ pub fn wave_bar(p: Player, mut v: ui.View<Msg>, ratio: f32, width: f32) {
                     v.col("cursor", ui.Box { w: .Fixed { pt: thick }, h: .Fill, style: cursor }) { mut _v => {} }
                 }
             }
+            draw_aim(p, mut v, width, p.wave_height(), .Some(as_colour(p.opt_at(part, "WaveBar/SeekingCursorColour")) ?? rgb(blend(p.look.role("Highlight") ?? 0, 0, 33))), thick)
         }
     }
 }

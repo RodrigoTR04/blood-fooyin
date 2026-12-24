@@ -2287,12 +2287,20 @@
         <translation>Spårlista</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Lägg till egen station…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Kopiera ström-URL</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Öppna hemsida</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Öppna radio-browser.info-sida</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2376,6 +2384,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Biblioteksfilter</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Redigera station…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -3005,6 +3017,14 @@
         <translation>Mörkt</translation>
     </message>
     <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>Placera menyfält i verktygsfält</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>Lås verktygsfält</translation>
+    </message>
+    <message>
         <source>Override root margin</source>
         <translation>Överskugga rotmarginal</translation>
     </message>
@@ -3459,10 +3479,6 @@
     <message>
         <source>Show menu bar</source>
         <translation>Visa menyfält</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>Placera menyfält i verktygsfält</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -5560,6 +5576,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>Ström-URL</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>Hemsida</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>Favicon</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>Separera taggar med kommatecken</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>Skriv in ett stationsnamn och en ström-URL.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -5575,6 +5614,33 @@
     <message>
         <source>Yes</source>
         <translation>Ja</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Toolbar</source>
+        <translation>Verktygsfält</translation>
+    </message>
+    <message>
+        <source>Insert widget before</source>
+        <translation>Infoga widget innan</translation>
+    </message>
+    <message>
+        <source>Insert widget after</source>
+        <translation>Infoga widget efter</translation>
+    </message>
+    <message>
+        <source>Add widget</source>
+        <translation>Lägg till widget</translation>
+    </message>
+    <message>
+        <source>Add separator</source>
+        <translation>Lägg till separator</translation>
+    </message>
+    <message>
+        <source>Remove toolbar</source>
+        <translation>Ta bort verktygsfält</translation>
     </message>
 </context>
 <context>

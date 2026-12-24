@@ -1,0 +1,263 @@
+/// Toolbars along the edges of the window, with small parts of a layout in them.
+namespace fooyin
+
+pub enum StripMsg {
+    /// Adds one with a part, or puts a part or a line in one before its `at`th.
+    New(str)
+    Put { strip: u64, at: u64, widget: str }
+    Line { strip: u64, at: u64 }
+    /// Takes one of its parts out, or all of it.
+    Take { strip: u64, at: u64 }
+    Remove(u64)
+    /// Moves it to an edge, or by one among those there.
+    To { strip: u64, area: fycore.layout.Edge }
+    Later { strip: u64, later: bool }
+    Hide(u64)
+    /// It's dragged, and let go at a place in the window.
+    Drop { strip: u64, x: f32, y: f32 }
+    Lock
+    MenuIn
+}
+
+/// How thick they are, and what separates two parts.
+const STRIP: f32 = 32.0
+priv const STRIP_LINE: f32 = 9.0
+/// What a toolbar can be taken hold of at.
+priv const STRIP_GRIP: f32 = 10.0
+
+/// Those that can be in one, how long each wants to be, and whether it takes the room that's left. The last ones only fit at the
+/// top and the bottom.
+priv const STRIP_PARTS: [(str, f32, bool, bool); 18] = [
+    ("PlayerControls", 0.0, false, true), ("PlaylistControls", 68.0, false, true), ("RatingControl", 112.0, false, true), ("LoveControl", 34.0, false, true), ("VolumeControls", 142.0, false, true), ("SeekBar", 150.0, true, true)
+    ("CommandButton", 0.0, false, true), ("MainMenuButton", 64.0, false, true), ("ScrobbleToggle", 100.0, false, true), ("Oscilloscope", 200.0, false, true), ("VUMeter", 200.0, false, true), ("PeakMeter", 200.0, false, true)
+    ("OutputSelector", 180.0, false, false), ("DspSelector", 150.0, false, false), ("ReplayGainMode", 180.0, false, false), ("SearchBar", 160.0, true, false), ("SavedFilterSelector", 160.0, false, false), ("Spectrum", 200.0, false, false)
+]
+
+priv fn strip_part(widget: str) -> Option<(str, f32, bool, bool)> {
+    for x in STRIP_PARTS { if x.0 == widget { return .Some((x.0.clone(), x.1, x.2, x.3)) } }
+    .None
+}
+
+/// Whether the menu bar is among them, and whether they can't be moved.
+fn Player.menu_in_strip(p: Player) -> bool { p.menu_bar && !(p.free.layout is .None) && p.flag("Interface/MenuBarMovable") }
+fn Player.strips_locked(p: Player) -> bool { p.flag("Interface/ToolbarsLocked") }
+
+/// The ones that can be seen on an edge.
+priv fn strips_at(l: fycore.layout.Layout, area: fycore.layout.Edge) -> Vec<u64> { [i for i in 0..l.strips.len() if l.strips[i].area == area && l.strips[i].visible] }
+
+/// How much room they take on each side: left, top, right and bottom.
+fn Player.strip_room(p: Player) -> (f32, f32, f32, f32) {
+    let .Some(l) = p.free.layout else { return (0.0, 0.0, 0.0, 0.0) }
+    (if strips_at(l, .Left).is_empty() { 0.0 } else { STRIP }, if strips_at(l, .Top).is_empty() && !p.menu_in_strip() { 0.0 } else { STRIP }, if strips_at(l, .Right).is_empty() { 0.0 } else { STRIP }, if strips_at(l, .Bottom).is_empty() { 0.0 } else { STRIP })
+}
+
+/// How long something in one wants to be.
+priv fn Player.strip_length(p: Player, l: fycore.layout.Layout, at: u64) -> f32 {
+    let n = l.nodes[at]
+    if n.widget == "PlayerControls" {
+        let count: f32 = 0.0
+        for key in ["ShowStop", "ShowPrevious", "ShowPause", "ShowPlay", "ShowPlayPause", "ShowNext", "ShowRandomTrack"] { if p.flag_of(at, "PlayerControls/$key") { count += 1.0 } }
+        return std.num.max(count, 1.0) * 34.0
+    }
+    if n.widget == "CommandButton" {
+        let own = n.text_of("Text")
+        let name = if !own.is_empty() { own } else if p.button_for(n.text_of("CommandId")) is .Some(w) { p.look.say(w.1) } else { "" }
+        return std.num.clamp(name.len().to_f32() * 8.0 + 24.0, 34.0, 200.0)
+    }
+    if strip_part(n.widget) is .Some(x) { x.1 } else { 120.0 }
+}
+
+/// Where everything in the toolbars is, once the rest has its place. The places are as those of the layout's other parts, whose
+/// room starts at `(left, top)` in the window and is `(wide, high)`.
+fn Player.place_strips(mut p: Player, menu: f32) {
+    let .Some(l) = p.free.layout else { return }
+    if l.strips.is_empty() || p.free.places.len() != l.nodes.len() { return }
+    let room = p.strip_room()
+    let (window_w, window_h) = p.free.window
+    let inner = window_w - p.free_margin() * 2.0 - room.0 - room.2
+    let (left, top) = (p.free_margin() + room.0, p.free_above() + p.free_top(inner))
+    let bar = if p.menu_in_strip() { 0.0 } else { p.bar_space() }
+    for area in [fycore.layout.Edge.Top, .Bottom, .Left, .Right] {
+        let some = strips_at(l, area)
+        if some.is_empty() { continue }
+        let lies = area == .Top || area == .Bottom
+        let start = if area == .Top && p.menu_in_strip() { menu } else if lies { 0.0 } else { bar + room.1 }
+        let long = (if lies { window_w } else { window_h - bar - room.1 - room.3 }) - start
+        // What each wants, and what's left for those that take it.
+        let grip = if p.strips_locked() { 4.0 } else { STRIP_GRIP }
+        let sum: f32 = 0.0
+        let greedy: u64 = 0
+        for s in some { sum += grip; for i in l.strips[s].items { if i is .Some(at) { sum += p.strip_length(l, at) + 2.0; if strip_part(l.nodes[at].widget) is .Some(x) { if x.2 { greedy += 1 } } } else { sum += STRIP_LINE } } }
+        let more = if greedy > 0 { std.num.max(long - sum - 4.0, 0.0) / greedy.to_f32() } else { 0.0 }
+        let shrink = if sum > long { long / sum } else { 1.0 }
+        let at_now = start
+        for s in some {
+            at_now += grip * shrink
+            for i in l.strips[s].items {
+                let .Some(at) = i else { at_now += STRIP_LINE * shrink; continue }
+                let takes = if strip_part(l.nodes[at].widget) is .Some(x) { x.2 } else { false }
+                let size = p.strip_length(l, at) * shrink + if takes { more } else { 0.0 }
+                let place = if lies { (at_now, if area == .Top { if p.menu_in_strip() { 0.0 } else { bar } } else { window_h - STRIP }) } else { (if area == .Left { 0.0 } else { window_w - STRIP }, at_now) }
+                p.free.places[at] = fycore.layout.Place { x: (place.0 - left).to_i64(), y: (place.1 - top).to_i64() + if lies { 2 } else { 0 }, w: if lies { size.to_i64() } else { STRIP.to_i64() }, h: if lies { STRIP.to_i64() - 4 } else { size.to_i64() }, shown: true }
+                at_now += size + 2.0 * shrink
+            }
+        }
+    }
+}
+
+/// Changes the layout's toolbars.
+pub fn Player.update_strips(mut p: Player, msg: StripMsg) needs { std.sys.Clock } {
+    match msg {
+        .Lock => { p.set_option("Interface/ToolbarsLocked", if p.strips_locked() { "false" } else { "true" }); p.options_changed(); return }
+        .MenuIn => { p.set_option("Interface/MenuBarMovable", if p.flag("Interface/MenuBarMovable") { "false" } else { "true" }); p.options_changed(); return }
+        _ => {}
+    }
+    let .Some(now) = p.free.layout else { p.message = p.look.say("Toolbars go with a layout. Choose one first"); return }
+    let l = now.clone()
+    match msg {
+        .New(widget) => {
+            let at = l.nodes.len()
+            l.nodes.push(fycore.layout.Node { widget: widget.clone() })
+            l.strips.push(fycore.layout.Strip { id: "Fooyin.Toolbar.${fycore.date.now_ms()}", items: [.Some(at)] })
+        }
+        .Put { strip, at, widget } => {
+            if strip >= l.strips.len() { return }
+            let new = l.nodes.len()
+            l.nodes.push(fycore.layout.Node { widget: widget.clone() })
+            let _ = (try l.strips[strip].items.insert(std.num.min(at, l.strips[strip].items.len()), Option.Some(new))).is_ok()
+            // Some only fit at the top and the bottom.
+            if strip_part(widget) is .Some(x) { if !x.3 && (l.strips[strip].area == .Left || l.strips[strip].area == .Right) { l.strips[strip].area = .Top } }
+        }
+        .Line { strip, at } => { if strip < l.strips.len() { let none: Option<u64> = .None; let _ = (try l.strips[strip].items.insert(std.num.min(at, l.strips[strip].items.len()), none)).is_ok() } }
+        .Take { strip, at } => {
+            if strip >= l.strips.len() || at >= l.strips[strip].items.len() { return }
+            let _ = (try l.strips[strip].items.remove(at)).is_ok()
+            let any = false
+            for i in l.strips[strip].items { if i is .Some(_) { any = true } }
+            if !any { let _ = (try l.strips.remove(strip)).is_ok() }
+            l.without_gone()
+        }
+        .Remove(strip) => { if strip < l.strips.len() { let _ = (try l.strips.remove(strip)).is_ok() }; l.without_gone() }
+        .Hide(strip) => { if strip < l.strips.len() { l.strips[strip].visible = !l.strips[strip].visible } }
+        .To { strip, area } => { if strip < l.strips.len() && fits_edge(l, strip, area) { l.strips[strip].area = area; l.strips[strip].visible = true } }
+        .Later { strip, later } => {
+            let same = strips_at(l, l.strips[strip].area)
+            for i in 0..same.len() { if same[i] == strip {
+                if later && i + 1 < same.len() { l.strips.swap(strip, same[i + 1]) } else if !later && i > 0 { l.strips.swap(strip, same[i - 1]) }
+                break
+            } }
+        }
+        .Drop { strip, x, y } => {
+            if strip >= l.strips.len() { return }
+            let (w, h) = p.free.window
+            // The edge that's nearest.
+            let ways = [(y, fycore.layout.Edge.Top), (h - y, .Bottom), (x, .Left), (w - x, .Right)]
+            let best: Option<(f32, fycore.layout.Edge)> = .None
+            for one in ways { if fits_edge(l, strip, one.1) && (if best is .Some(b) { one.0 < b.0 } else { true }) { best = .Some(one) } }
+            if best is .Some(b) {
+                if b.1 == l.strips[strip].area {
+                    // Along the same edge it goes before or after the others.
+                    let place = if b.1 == .Top || b.1 == .Bottom { x } else { y }
+                    let one = (try l.strips.remove(strip)).ok()
+                    let to: u64 = 0
+                    for i in 0..l.strips.len() { if l.strips[i].area == b.1 { for k in l.strips[i].items { if k is .Some(n) { if n < p.free.places.len() {
+                        let q = p.free.places[n]
+                        let middle = if b.1 == .Top || b.1 == .Bottom { q.x.to_f32() + q.w.to_f32() / 2.0 } else { q.y.to_f32() + q.h.to_f32() / 2.0 }
+                        if middle < place { to = i + 1 }
+                        break
+                    } } } } }
+                    if move one is .Some(s) { let _ = (try l.strips.insert(std.num.min(to, l.strips.len()), move s)).is_ok() }
+                } else { l.strips[strip].area = b.1 }
+            }
+        }
+        .Lock | .MenuIn => {}
+    }
+    before_change(mut p)
+    p.free.layout = .Some(move l)
+    follow_layout(mut p)
+}
+
+/// Whether everything in one can be on an edge.
+priv fn fits_edge(l: fycore.layout.Layout, strip: u64, area: fycore.layout.Edge) -> bool {
+    if area == .Top || area == .Bottom { return true }
+    for i in l.strips[strip].items { if i is .Some(at) { if strip_part(l.nodes[at].widget) is .Some(x) { if !x.3 { return false } } } }
+    true
+}
+
+/// The parts for toolbars, each with what choosing it does.
+priv fn strip_choices(p: Player, does: |str| -> StripMsg) -> Vec<MenuItem> {
+    let out = [worded(p, part_name(x.0), .Strips(does(x.0))) for x in STRIP_PARTS]
+    out.sort_by { a, b => a.label.cmp(b.label) }
+    out
+}
+
+/// The entries of the menu bar for them.
+fn strip_entries(p: Player) -> Vec<MenuItem> {
+    [
+        worded(p, "Lock toolbars", .Strips(.Lock)).boxed(p.strips_locked()), worded(p, "Place menu bar in a toolbar", .Strips(.MenuIn)).boxed(p.flag("Interface/MenuBarMovable"))
+        worded_group(p, "Toolbars", strip_choices(p) { w => StripMsg.New(w.clone()) }).off_if(p.free.layout is .None)
+    ]
+}
+
+/// The menu of one, for what's pressed in it.
+fn strip_items(p: Player, strip: u64, item: Option<u64>) -> Vec<MenuItem> {
+    let .Some(l) = p.free.layout else { return [] }
+    if strip >= l.strips.len() { return strip_entries(p) }
+    let s = l.strips[strip].clone()
+    let end = s.items.len()
+    let out: Vec<MenuItem> = [MenuItem { label: p.look.say("Toolbar"), head: true }, worded_group(p, "Toolbars", strip_choices(p) { w => StripMsg.New(w.clone()) })]
+    if item is .Some(i) {
+        out.push(worded_group(p, "Insert widget before", strip_choices(p) { w => StripMsg.Put { strip, at: i, widget: w.clone() } }))
+        out.push(worded_group(p, "Insert widget after", strip_choices(p) { w => StripMsg.Put { strip, at: i + 1, widget: w.clone() } }))
+        out.push(worded(p, "Insert separator before", .Strips(.Line { strip, at: i })))
+        out.push(worded(p, "Insert separator after", .Strips(.Line { strip, at: i + 1 })))
+        out.push(worded(p, if s.items[i] is .None { "Remove separator" } else { "Remove widget" }, .Strips(.Take { strip, at: i })))
+    } else {
+        out.push(worded_group(p, "Add widget", strip_choices(p) { w => StripMsg.Put { strip, at: end, widget: w.clone() } }))
+        out.push(worded(p, "Add separator", .Strips(.Line { strip, at: end })))
+    }
+    let edges = [("Top", fycore.layout.Edge.Top), ("Bottom", .Bottom), ("Left", .Left), ("Right", .Right)]
+    out.push(line())
+    out.push(worded_group(p, "Move", [worded(p, e.0, .Strips(.To { strip, area: e.1 })).rounded(s.area == e.1).off_if(!fits_edge(l, strip, e.1)) for e in edges]).off_if(p.strips_locked()))
+    out.push(worded(p, "Lock toolbars", .Strips(.Lock)).boxed(p.strips_locked()))
+    out.push(worded(p, "Remove toolbar", .Strips(.Remove(strip))))
+    if item is .Some(i) { if s.items[i] is .Some(at) {
+        let part = window_part(l.nodes[at].widget)
+        if has_options(part) || has_options(l.nodes[at].widget) {
+            out.push(MenuItem { label: p.look.say(part_name(l.nodes[at].widget)), head: true })
+            if visual_of(l.nodes[at].widget) != .Off { for m in visual_items(p, .Some(at)) { out.push(m.clone()) } } else { out.push(configure_at(p, if has_options(l.nodes[at].widget) { l.nodes[at].widget.clone() } else { part }, .Some(at))) }
+        }
+    } }
+    out
+}
+
+/// The toolbars of one edge, next to each other.
+fn draw_strips(p: Player, mut v: ui.View<Msg>, area: fycore.layout.Edge) {
+    let .Some(l) = p.free.layout else { return }
+    let some = strips_at(l, area)
+    let menu = area == .Top && p.menu_in_strip()
+    if (some.is_empty() && !menu) || p.free.places.len() != l.nodes.len() { return }
+    let lies = area == .Top || area == .Bottom
+    let back = v.style(ui.Style { bg: .Some(p.look.wash_of("toolBar", "", p.look.window, 100.0)), clip_children: true })
+    if lies { v.row("strips-top-${area == .Top}", ui.Box { w: .Fill, h: .Fixed { pt: STRIP }, align: .Center, style: back }) { mut v =>
+        if menu { draw_bar_names(p, mut v) }
+        for s in some { draw_strip_items(p, mut v, l, s, true) }
+    } } else { v.col("strips-left-${area == .Left}", ui.Box { w: .Fixed { pt: STRIP }, h: .Fill, align: .Center, style: back }) { mut v => for s in some { draw_strip_items(p, mut v, l, s, false) } } }
+    v.on_input { move e => match e.kind { .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Strip { strip: if some.is_empty() { 999 } else { some[some.len() - 1] }, item: .None }, x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
+}
+
+priv fn draw_strip_items(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, s: u64, lies: bool) {
+    let field = field_spec(mut v, p.look)
+    let dots = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.35)), radius: 1.0 })
+    let locked = p.strips_locked()
+    // What it's moved by.
+    let grip = if locked { 4.0 } else { STRIP_GRIP }
+    if lies { v.col("grip-$s", ui.Box { w: .Fixed { pt: grip }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => if !locked { v.rect("line", ui.Box { w: .Fixed { pt: 3.0 }, h: .Fixed { pt: STRIP - 14.0 }, style: dots }) } } } else { v.row("grip-$s", ui.Box { w: .Fixed { pt: STRIP }, h: .Fixed { pt: grip }, align: .Center, justify: .Center }) { mut v => if !locked { v.rect("line", ui.Box { w: .Fixed { pt: STRIP - 14.0 }, h: .Fixed { pt: 3.0 }, style: dots }) } } }
+    if !locked { v.on_drag { e => if e.kind is .End { .Some(Msg.Strips(.Drop { strip: s, x: e.x, y: e.y })) } else { .None } } }
+    let line = v.style(ui.Style { bg: .Some(p.look.head_line) })
+    let items = l.strips[s].items.clone()
+    for i in 0..items.len() {
+        if items[i] is .Some(at) { v.stack("item-$s-$i", ui.Box { w: .Hug, h: .Hug, pad: if lies { ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } } else { ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 2.0 } } }) { mut v => draw_node(p, mut v, l, at, field) } } else if lies { v.col("line-$s-$i", ui.Box { w: .Fixed { pt: STRIP_LINE }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: STRIP - 10.0 }, style: line }) } } else { v.row("line-$s-$i", ui.Box { w: .Fixed { pt: STRIP }, h: .Fixed { pt: STRIP_LINE }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: STRIP - 10.0 }, h: .Fixed { pt: 1.0 }, style: line }) } }
+        v.on_input { move e => match e.kind { .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Strip { strip: s, item: .Some(i) }, x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
+    }
+}

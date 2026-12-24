@@ -529,7 +529,7 @@ priv const SLIDER_HEIGHT: f32 = 24.0
 priv const USUAL_THUMB: f32 = 18.0
 
 /// A slider in the colours of `look`, worked like the kit's: dragging, arrows, Page Up and Down, Home and End.
-pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, change: |f32| -> Msg) {
+pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, aims: bool = false, change: |f32| -> Msg) {
     let t = look.colours
     let state = if spec.disabled { "disabled" } else { "normal" }
     let groove = "groove.$state"
@@ -555,12 +555,12 @@ pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32,
         } else {
             v.button_box("action", label, .Fill, .Fill, nothing, change(ui.kit.slider_step_by(value, 1, spec)))
             v.describe_u64(0u8, percent)
-            v.on_drag { e =>
+            if aims { aims_seek(mut v, thumb_side * 0.5) } else { v.on_drag { e =>
                 if e.kind is .Cancel { return .None }
                 let span = e.rect.w - thumb_side
                 let next = ui.kit.slider_from_ratio(if span > 0.0 { (e.x - e.rect.x - thumb_side * 0.5) / span } else { 0.0 }, spec)
                 if next == value { .None } else { .Some(change(next)) }
-            }
+            } }
             v.on_key(.Left, ui.Mods {}, change(ui.kit.slider_step_by(value, -1, spec)))
             v.on_key(.Down, ui.Mods {}, change(ui.kit.slider_step_by(value, -1, spec)))
             v.on_key(.Right, ui.Mods {}, change(ui.kit.slider_step_by(value, 1, spec)))

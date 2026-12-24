@@ -2163,12 +2163,20 @@
         <translation>Titelliste</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Benutzerdefinierte Station hinzufügen…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Kopiere Stream-URL</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Homepage öffnen</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Öffne Seite auf radio-browser.info</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2248,6 +2256,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Bibliotheksfilter</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Station bearbeiten…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -4896,6 +4908,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>Stream-URL</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>Homepage</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>Webseiten-Icon</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>Trenne Tags durch Kommata</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>Gib einen Stationsnamen und eine Stream-URL ein.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -4907,6 +4942,13 @@
     <message>
         <source>No</source>
         <translation type="unfinished">Nein</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Add separator</source>
+        <translation>Füge Trenner hinzu</translation>
     </message>
 </context>
 <context>

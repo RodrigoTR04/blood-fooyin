@@ -77,6 +77,8 @@ pub enum MenuAbout {
     Visual { at: Option<u64> }
     /// The lyrics.
     Words
+    /// A toolbar, and which of what's in it.
+    Strip { strip: u64, item: Option<u64> }
     Stations
     /// A menu of the bar over the window.
     Bar { menu: u64 }
@@ -268,10 +270,16 @@ priv fn row_items(p: Player) -> Vec<MenuItem> {
     if p.tab is .Radio {
         out.push(worded(p, "Save station", .Radio(.Save)))
         if p.radio.showing_saved {
-            for m in [worded(p, "Rename station…", .Radio(.Rename)), worded(p, "Edit stream URL…", .Radio(.Readdress)), worded(p, "Move up", .Radio(.Shift { up: true })), worded(p, "Move down", .Radio(.Shift { up: false }))] { out.push(m.clone()) }
+            for m in [worded(p, "Move up", .Radio(.Shift { up: true })), worded(p, "Move down", .Radio(.Shift { up: false }))] { out.push(m.clone()) }
         }
+        let own = if p.first_selected() is .Some(t) { is_saved(p, t.path) } else { false }
+        out.push(worded(p, if own { "Edit station…" } else { "View station details…" }, .Station(.Open)))
+        out.push(worded(p, "Add custom station…", .Station(.New)))
+        out.push(line())
         out.push(worded(p, "Copy stream URL", .Radio(.CopyAddress)))
         out.push(worded(p, "Open homepage", .Radio(.OpenPage)).off_if(if p.first_selected() is .Some(t) { t.extra_tag(fyonline.STATION_PAGE).is_empty() } else { true }))
+        let id = if p.first_selected() is .Some(t) { first_of(t.extra_tag(fyonline.STATION_ID)) } else { "" }
+        out.push(worded(p, "Open radio-browser.info page", .Radio(.OpenEntry)).off_if(id.is_empty()))
         out = p.arranged(RADIO_MENU, out)
         out.push(line())
         for m in send_items(p) { out.push(m.clone()) }
@@ -486,6 +494,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Info { at } => info_items(p, at)
                 .Visual { at } => visual_items(p, at)
                 .Words => lyrics_items(p)
+                .Strip { strip, item } => strip_items(p, strip, item)
                 .FillSource => fill_source_items(p)
                 .FillPast { scripts } => fill_past_items(p, scripts)
                 .Skips => skip_items(p)

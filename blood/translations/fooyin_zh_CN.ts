@@ -2295,12 +2295,20 @@
         <translation>曲目列表</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>添加自定义电台…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>复制流媒体 URL</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>打开主页</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>打开 radio-browser.info 页面</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2388,6 +2396,10 @@
     <message>
         <source>Library Filter</source>
         <translation>媒体库筛选器</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>编辑电台…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -2969,6 +2981,14 @@
         <translation>深色</translation>
     </message>
     <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>将菜单栏置于工具栏中</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>锁定工具栏</translation>
+    </message>
+    <message>
         <source>Override root margin</source>
         <translation>覆盖顶级容器边距</translation>
     </message>
@@ -3435,10 +3455,6 @@
     <message>
         <source>Show menu bar</source>
         <translation>显示菜单栏</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>将菜单栏置于工具栏中</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -5584,6 +5600,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>流媒体 URL：</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>主页</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>网站图标</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>用逗号分隔标签</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>请输入电台名称和流媒体网址。.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -5599,6 +5638,33 @@
     <message>
         <source>Yes</source>
         <translation>是</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Toolbar</source>
+        <translation>工具栏</translation>
+    </message>
+    <message>
+        <source>Insert widget before</source>
+        <translation>在插入小部件之前</translation>
+    </message>
+    <message>
+        <source>Insert widget after</source>
+        <translation>在插入小部件后</translation>
+    </message>
+    <message>
+        <source>Add widget</source>
+        <translation>添加小组件</translation>
+    </message>
+    <message>
+        <source>Add separator</source>
+        <translation>添加分隔符</translation>
+    </message>
+    <message>
+        <source>Remove toolbar</source>
+        <translation>移除工具栏</translation>
     </message>
 </context>
 <context>

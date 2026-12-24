@@ -128,6 +128,8 @@ pub struct FreePage {
     pub quick: bool = false
     /// The part that's over the window, or nothing.
     pub floating: str = ""
+    /// How wide the menu bar's names are.
+    pub menu_width: f32 = 480.0
     /// How it was before each change, and what was undone.
     priv before: Vec<fycore.layout.Layout> = []
     priv after: Vec<fycore.layout.Layout> = []
@@ -358,7 +360,7 @@ pub fn layout_columns(l: fycore.layout.Layout) -> str {
 }
 
 /// Has the library show what the layout's parts choose in it.
-priv fn follow_layout(mut p: Player) needs { std.sys.Clock } {
+fn follow_layout(mut p: Player) needs { std.sys.Clock } {
     let .Some(l) = p.free.layout else { return }
     p.free.columns = layout_columns(l)
     p.read_columns(p.free.columns.clone())
@@ -434,7 +436,7 @@ pub fn Player.all_layouts(p: Player) -> Vec<fycore.layout.Layout> {
 }
 
 /// Remembers how it is before a change.
-priv fn before_change(mut p: Player) {
+fn before_change(mut p: Player) {
     let .Some(l) = p.free.layout else { return }
     p.free.before.push(l.clone())
     if p.free.before.len() > MOST_UNDONE { let _ = (try p.free.before.remove(0)).ok() }
@@ -769,7 +771,11 @@ pub fn Player.take_layout(mut p: Player, text: str) -> str needs { std.sys.Clock
 }
 
 /// How high what's above the parts is: the rows for arranging, or the menu.
-pub fn Player.free_top(p: Player, width: f32) -> f32 { p.bar_space() + p.free_rows(width) }
+pub fn Player.free_top(p: Player, width: f32) -> f32 { p.bar_space() + p.strip_room().1 + p.free_rows(width) }
+/// How far from the left of the window they are.
+fn Player.free_left(p: Player) -> f32 { p.free_margin() + p.strip_room().0 }
+/// How much less wide than the window all of them are.
+fn Player.free_sides(p: Player) -> f32 { let r = p.strip_room(); p.free_margin() * 2.0 + r.0 + r.2 }
 
 priv fn Player.free_rows(p: Player, width: f32) -> f32 {
     if p.free.editing { return p.edit_rows(width).to_f32() * MENU_ROW }
@@ -805,8 +811,9 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
     // Whatever moves only does if it can be seen.
     p.visual.kind = .Off
     p.visual.room = 0.0
-    let inner = width - p.free_margin() * 2.0
-    p.free.places = l.places(p.layout_limits(l), inner.to_i64(), (height - p.free_margin() - p.free_above() - p.free_top(inner)).to_i64())
+    let inner = width - p.free_sides()
+    p.free.places = l.places(p.layout_limits(l), inner.to_i64(), (height - p.free_margin() - p.free_above() - p.free_top(inner) - p.strip_room().3).to_i64())
+    p.place_strips(p.free.menu_width)
     for at in l.all() {
         let kind = visual_of(l.nodes[at].widget)
         if kind != .Off && p.free.places[at].shown {

@@ -2108,12 +2108,20 @@
         <translation>Track list</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Add custom station…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Copy stream URL</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Open homepage</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Open radio-browser.info page</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2197,6 +2205,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Library Filter</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Edit station…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -4895,6 +4907,29 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation type="unfinished">Stream URL</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>Homepage</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>Favicon</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>Separate tags with commas</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>Enter a station name and stream URL.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -4906,6 +4941,13 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>No</source>
         <translation type="unfinished">No</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Add separator</source>
+        <translation>Add separator</translation>
     </message>
 </context>
 <context>

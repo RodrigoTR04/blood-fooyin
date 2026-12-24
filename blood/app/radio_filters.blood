@@ -99,7 +99,8 @@ fn station_view_rows() -> Vec<(str, str, str, str, str, str)> {
         ("$g/AlternatingRows", "AlternatingRows", "flag", "true", "Alternating row colours", ""), ("$g/ShowIcons", "ShowIcons", "flag", "true", "Show station icons", ""), ("$g/ShowSavedIcons", "ShowSavedIcons", "flag", "true", "Show saved station icons", "Show an indicator for stations already in My Stations")
         ("$g/ShowToolTips", "ShowToolTips", "flag", "true", "Show station tooltips", "Show station details when hovering over station rows and icons"), ("$g/SeparateSavedView", "SeparateSavedView", "flag", "false", "Remember My Stations display separately", "")
         ("$g/SavedDisplay", "SavedDisplay", "word 0:Columns|1:Icons", "0", "Display mode of My Stations", ""), ("$g/Title3", "", "title", "", "Icon Mode", ""), ("$g/IconSize", "IconSize", "number 16 512 4 px", "36", "Icon size", ""), ("$g/IconCornerRadius", "IconCornerRadius", "number 0 50 1 %", "20", "Icon corner radius", "")
-        ("$g/IconHorizontalGap", "IconHorizontalGap", "number -1 100 1 px", "-1", "Horizontal gap", ""), ("$g/IconVerticalGap", "IconVerticalGap", "number 0 100 1 px", "8", "Vertical gap", ""), ("$g/UniformIcons", "UniformIcons", "flag", "true", "Use uniform station icon sizes", "")
+        ("$g/IconHorizontalGap", "IconHorizontalGap", "number -1 100 1 px", "-1", "Horizontal gap", ""), ("$g/IconVerticalGap", "IconVerticalGap", "number 0 100 1 px", "8", "Vertical gap", ""), ("$g/UniformIcons", "UniformIcons", "flag", "true", "Use uniform station icon sizes", "Fit station icons into equally sized areas while preserving their proportions"), ("$g/UseIconGapsForSideCaptions", "UseIconGapsForSideCaptions", "flag", "false", "Use grid spacing with right captions", ""), ("$g/SavedCaptions", "SavedCaptions", "word 0:Right|1:Bottom", "0", "Caption placement of My Stations", "")
+        ("$g/RowHeight", "RowHeight", "number 0 200 1 px", "0", "Override row height", "")
         ("$g/Title4", "", "title", "", "Playing Row", ""), ("$g/PlayingRowColour", "PlayingRowColour", "brush", "", "Background", "")
     ]
 }
@@ -313,13 +314,17 @@ priv fn draw_category(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, text:
     }
 }
 
+/// Whether names are below the pictures, and not next to them.
+priv fn Player.names_below(p: Player) -> bool { p.opt(if p.radio.showing_saved && p.flag("RadioBrowser/SeparateSavedView") { "RadioBrowser/SavedCaptions" } else { "RadioBrowser/Captions" }) == "1" }
+
 /// How large the place of one station is, and how many are next to each other in `width`.
 priv fn Player.station_cell(p: Player, width: f32) -> (f32, f32, u64) {
     let side = p.size("RadioBrowser/IconSize")
-    let below = p.opt("RadioBrowser/Captions") == "1"
+    let below = p.names_below()
     let gap = p.num("RadioBrowser/IconHorizontalGap")
-    let across = if gap < 0 { 8.0 } else { gap.to_f32() }
-    let down = p.size("RadioBrowser/IconVerticalGap")
+    let spaced = below || p.flag("RadioBrowser/UseIconGapsForSideCaptions")
+    let across = if gap < 0 || !spaced { 8.0 } else { gap.to_f32() }
+    let down = if spaced { p.size("RadioBrowser/IconVerticalGap") } else { 0.0 }
     let wide = if below { std.num.max(side, 72.0) + across + 16.0 } else { std.num.max(side + 180.0, 220.0) + across }
     let high = if below { side + 40.0 + down + 16.0 } else { std.num.max(side, 38.0) + down + 8.0 }
     let count = std.num.max((width / wide).to_u64(), 1)
@@ -344,7 +349,7 @@ pub fn Player.fit_stations(mut p: Player, width: f32, height: f32) {
 pub fn draw_stations_large(p: Player, mut v: ui.View<Msg>) {
     let cell = p.station_cell(p.radio.grid_width)
     let theme = p.look.colours.clone()
-    let below = p.opt("RadioBrowser/Captions") == "1"
+    let below = p.names_below()
     let side = p.size("RadioBrowser/IconSize")
     let at = p.radio.grid.shown()
     let bare = ui.Style { radius: 5.0, clip_children: true, pad: ui.Insets.all(4.0) }
@@ -397,7 +402,9 @@ fn draw_station_picture(p: Player, mut v: ui.View<Msg>, t: fycore.Track, side: f
     let address = p.station_picture(t)
     let art: Option<Artwork> = if address.is_empty() { .None } else if p.thumbs.lookup("station ${side.to_u64()} $address") is .Some(thumb) { thumb.art } else { .None }
     let radius = side * p.size("RadioBrowser/IconCornerRadius") / 100.0
-    v.col("icon", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: if art is .None { .Some(ui.Color.from_rgb(station_colour(t.path), 1.0)) } else { .None }, radius, clip_children: true }) }) { mut v =>
+    // Pictures have places of the same size, or are as wide as they are.
+    let room = if art is .Some(a) { if p.flag("RadioBrowser/UniformIcons") { side } else { side * a.width.to_f32() / std.num.max(a.width, a.height).to_f32() } } else { side }
+    v.col("icon", ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: if art is .None { .Some(ui.Color.from_rgb(station_colour(t.path), 1.0)) } else { .None }, radius, clip_children: true }) }) { mut v =>
         if art is .Some(a) {
             let part = side / std.num.max(a.width, a.height).to_f32()
             v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)

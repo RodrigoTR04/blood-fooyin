@@ -2331,12 +2331,20 @@
         <translation>Список треков</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Добавить свою станцию…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>Копировать адрес потока</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>Открыть домашнюю страницу</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>Открыть страницу radio-browser.info</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2424,6 +2432,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Фильтр фонотеки</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Править станцию…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -3244,6 +3256,14 @@
         <translation>Тёмная</translation>
     </message>
     <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>Разместить строку меню на панели инструментов</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>Заблокировать панели инструментов</translation>
+    </message>
+    <message>
         <source>Override root margin</source>
         <translation>Переопределить базовый отступ</translation>
     </message>
@@ -3730,10 +3750,6 @@
     <message>
         <source>Show menu bar</source>
         <translation>Показывать панель меню</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>Разместить строку меню на панели инструментов</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -5975,6 +5991,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>Адрес потока</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>Домашняя страница</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>Значок сайта</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>Разделяйте теги запятыми</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>Введите название станции и URL-адрес потока.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -5990,6 +6029,33 @@
     <message>
         <source>Yes</source>
         <translation>Да</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Toolbar</source>
+        <translation>Панель инструментов</translation>
+    </message>
+    <message>
+        <source>Insert widget before</source>
+        <translation>Вставить виджет перед</translation>
+    </message>
+    <message>
+        <source>Insert widget after</source>
+        <translation>Вставить виджет после</translation>
+    </message>
+    <message>
+        <source>Add widget</source>
+        <translation>Добавить виджет</translation>
+    </message>
+    <message>
+        <source>Add separator</source>
+        <translation>Добавить разделитель</translation>
+    </message>
+    <message>
+        <source>Remove toolbar</source>
+        <translation>Удалить панель инструментов</translation>
     </message>
 </context>
 <context>

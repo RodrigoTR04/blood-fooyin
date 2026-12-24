@@ -2307,12 +2307,20 @@
         <translation>曲目清單</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>新增自訂站台…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation>複製串流 URL</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation>開啟首頁</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation>開啟 radio-browser.info 頁面</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2400,6 +2408,10 @@
     <message>
         <source>Library Filter</source>
         <translation>音樂庫篩選器</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>編輯站台…</translation>
     </message>
     <message>
         <source>Separator</source>
@@ -3220,6 +3232,14 @@
         <translation>暗色</translation>
     </message>
     <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>將功能選單列置於工具列中</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>鎖定工具列</translation>
+    </message>
+    <message>
         <source>Override root margin</source>
         <translation>覆蓋原生邊距</translation>
     </message>
@@ -3686,10 +3706,6 @@
     <message>
         <source>Show menu bar</source>
         <translation>顯示選單列</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>將功能選單列置於工具列中</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -5847,6 +5863,29 @@
     </message>
 </context>
 <context>
+    <name>station_page</name>
+    <message>
+        <source>Stream URL</source>
+        <translation>串流 URL：</translation>
+    </message>
+    <message>
+        <source>Homepage</source>
+        <translation>網站首頁</translation>
+    </message>
+    <message>
+        <source>Favicon</source>
+        <translation>網站圖示</translation>
+    </message>
+    <message>
+        <source>Separate tags with commas</source>
+        <translation>用逗號分隔標記</translation>
+    </message>
+    <message>
+        <source>Enter a station name and stream URL.</source>
+        <translation>輸入站台名稱及串流 URL。.</translation>
+    </message>
+</context>
+<context>
     <name>switcher</name>
     <message>
         <source>Playlist name</source>
@@ -5862,6 +5901,33 @@
     <message>
         <source>Yes</source>
         <translation>是</translation>
+    </message>
+</context>
+<context>
+    <name>toolbars</name>
+    <message>
+        <source>Toolbar</source>
+        <translation>工具列</translation>
+    </message>
+    <message>
+        <source>Insert widget before</source>
+        <translation>插入小工具在此之前</translation>
+    </message>
+    <message>
+        <source>Insert widget after</source>
+        <translation>插入小工具在此之後</translation>
+    </message>
+    <message>
+        <source>Add widget</source>
+        <translation>新增小工具</translation>
+    </message>
+    <message>
+        <source>Add separator</source>
+        <translation>新增分隔符號</translation>
+    </message>
+    <message>
+        <source>Remove toolbar</source>
+        <translation>移除工具列</translation>
     </message>
 </context>
 <context>

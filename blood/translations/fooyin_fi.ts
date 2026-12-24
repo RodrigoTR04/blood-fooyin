@@ -438,12 +438,20 @@
         <translation>Nimeä uudelleen…</translation>
     </message>
     <message>
+        <source>Add custom station…</source>
+        <translation>Lisää mukautettu asema…</translation>
+    </message>
+    <message>
         <source>Copy stream URL</source>
         <translation type="unfinished">Kopioi streamin URL</translation>
     </message>
     <message>
         <source>Open homepage</source>
         <translation type="unfinished">Avaa kotisivu</translation>
+    </message>
+    <message>
+        <source>Open radio-browser.info page</source>
+        <translation type="unfinished">Avaa radio-browser.info sivu</translation>
     </message>
     <message>
         <source>remove</source>
@@ -483,6 +491,10 @@
     <message>
         <source>Library Filter</source>
         <translation>Kirjasto suodatin</translation>
+    </message>
+    <message>
+        <source>Edit station…</source>
+        <translation>Muokkaa asemaa…</translation>
     </message>
     <message>
         <source>Separator</source>

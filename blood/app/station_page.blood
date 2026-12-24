@@ -1,0 +1,92 @@
+/// Everything about a radio station, which can be changed for one's own.
+namespace fooyin
+
+pub enum StationMsg {
+    /// Shows the selected one, or an empty page for a new one.
+    Open
+    New
+    Type { field: u64, text: str }
+    Save
+    Close
+}
+
+pub struct StationPage {
+    pub open: bool = false
+    /// The address of the one that's changed, or none for a new one.
+    pub from: str = ""
+    /// Whether it's one of the user's, and can be changed.
+    pub own: bool = false
+    pub fields: Vec<str> = []
+}
+
+priv const STATION_FIELDS: [(str, str); 9] = [("Name", ""), ("Stream URL", "https://"), ("Homepage", "https://"), ("Favicon", "https://"), ("Tags", "Separate tags with commas"), ("Country", ""), ("Language", ""), ("Codec", ""), ("Bitrate", "Unknown")]
+/// The tag for a station's language.
+priv const STATION_LANGUAGE: str = "LANGUAGE"
+
+pub fn Player.station_title(p: Player) -> str { p.look.say(if p.station.from.is_empty() { "Add Custom Station" } else if p.station.own { "Edit Custom Station" } else { "Station Details" }) }
+
+pub fn Player.update_station(mut p: Player, msg: StationMsg) {
+    match msg {
+        .Open => {
+            let .Some(t) = p.first_selected() else { return }
+            close_pages(mut p)
+            p.station = StationPage { open: true, from: t.path.clone(), own: is_saved(p, t.path), fields: [t.title.clone(), t.path.clone(), first_of(t.extra_tag(fyonline.STATION_PAGE)), first_of(t.extra_tag(fyonline.STATION_PICTURE)), t.album.clone(), first_of(t.artists), first_of(t.extra_tag(STATION_LANGUAGE)), t.comment.clone(), if t.bitrate > 0 { "${t.bitrate}" } else { "" }] }
+        }
+        .New => {
+            close_pages(mut p)
+            p.station = StationPage { open: true, own: true, fields: ["" for _ in STATION_FIELDS] }
+        }
+        .Type { field, text } => { if p.station.own && field < p.station.fields.len() { p.station.fields[field] = text.clone() } }
+        .Close => { p.station.open = false }
+        .Save => {
+            let f = [fycore.text.trimmed(x) for x in p.station.fields]
+            if f.len() < STATION_FIELDS.len() || !p.station.own { p.station.open = false; return }
+            if f[0].is_empty() || f[1].is_empty() { p.message = p.look.say("Enter a station name and stream URL."); return }
+            if !fycore.playlist.is_remote(f[1]) || fycore.disc.is_disc(f[1]) { p.message = p.look.fill("%1 isn't an address, such as https://example.org/music.mp3", ["${f[1]}"]); return }
+            if f[1] != p.station.from && is_saved(p, f[1]) { p.message = p.look.say("You have a station with that address already"); return }
+            let t = fycore.Track { path: f[1].clone() }
+            let at: Option<u64> = .None
+            for i in 0..p.radio.saved.len() { if p.radio.saved[i].path == p.station.from { at = .Some(i); t = fycore.Track { path: f[1].clone(), ..p.radio.saved[i].clone() } } }
+            t.title = f[0].clone()
+            t.set_tag(fyonline.STATION_PAGE, if f[2].is_empty() || !can_follow(f[2]) { [] } else { [f[2].clone()] })
+            t.set_tag(fyonline.STATION_PICTURE, if f[3].starts_with("http://") || f[3].starts_with("https://") { [f[3].clone()] } else { [] })
+            t.album = f[4].clone()
+            t.artists = if f[5].is_empty() { [] } else { [f[5].clone()] }
+            t.set_tag(STATION_LANGUAGE, if f[6].is_empty() { [] } else { [f[6].clone()] })
+            t.comment = f[7].clone()
+            t.bitrate = fycore.leading_number(f[8])
+            if at is .Some(i) { p.radio.saved[i] = t } else { p.radio.saved.push(t) }
+            p.station.open = false
+            let now: Set<str> = Set.new()
+            let _ = now.insert(f[1].clone())
+            p.show_saved_again(now)
+        }
+    }
+}
+
+fn first_of(all: Vec<str>) -> str { if all.is_empty() { "" } else { all[0].clone() } }
+
+pub fn draw_station_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let s = p.station
+    let l = p.look
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    v.key(.Escape, ui.Mods {}, .Station(.Close))
+    v.scroll("fields", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+        for i in 0..std.num.min(s.fields.len(), STATION_FIELDS.len()) {
+            v.row("field-$i", ui.Box { w: .Fixed { pt: std.num.max(width - 16.0, 200.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("name", "${l.say(STATION_FIELDS[i].0)}:", .Fixed { pt: 100.0 }, .Fixed { pt: 20.0 }, text)
+                v.field("text", l.say(STATION_FIELDS[i].1), s.fields[i], field) { move x => Msg.Station(.Type { field: i, text: x }) }
+            }
+        }
+    }
+    v.row("done", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, justify: .End }) { mut v =>
+        if s.own { button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Station(.Save)) }
+        button(mut v, l, "cancel", if s.own { l.say("Cancel") } else { l.say("Close") }, ui.kit.ButtonStyle { size: .Sm }, .Station(.Close))
+    }
+}
+
+/// What's said about a station under the pointer.
+fn station_about(t: fycore.Track) -> str {
+    let parts = [t.title.clone(), first_of(t.artists), t.album.clone(), t.comment.clone(), if t.bitrate > 0 { "${t.bitrate} kbps" } else { "" }]
+    std.text.join([x.clone() for x in parts if !x.is_empty()], " · ")
+}

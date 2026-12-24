@@ -220,8 +220,8 @@ priv fn start_part(mut l: fycore.layout.Layout, at: u64) {
 /// Where something would go that's let go at a place in the window: on the part there, or on one of its sides.
 fn Player.drop_place(p: Player, x: f32, y: f32) -> Option<DropPlace> {
     let .Some(l) = p.free.layout else { return .None }
-    let inner = p.free.window.0 - p.free_margin() * 2.0
-    let (px, py) = (x - p.free_margin(), y - p.free_above() - p.free_top(inner))
+    let inner = p.free.window.0 - p.free_sides()
+    let (px, py) = (x - p.free_left(), y - p.free_above() - p.free_top(inner))
     let out: Option<DropPlace> = .None
     for at in l.all() {
         if at >= p.free.places.len() { continue }
@@ -304,10 +304,10 @@ fn draw_carried(p: Player, mut v: ui.View<Msg>) {
     let .Some(c) = p.free.carried else { return }
     let .Some(l) = p.free.layout else { return }
     let accent = p.look.colours.accent
-    let inner = p.free.window.0 - p.free_margin() * 2.0
+    let inner = p.free.window.0 - p.free_sides()
     if p.drop_place(c.x, c.y) is .Some(to) {
         let r = p.free.places[to.at]
-        let (x, y, w, h) = (r.x.to_f32() + p.free_margin(), r.y.to_f32() + p.free_above() + p.free_top(inner), r.w.to_f32(), r.h.to_f32())
+        let (x, y, w, h) = (r.x.to_f32() + p.free_left(), r.y.to_f32() + p.free_above() + p.free_top(inner), r.w.to_f32(), r.h.to_f32())
         let (x2, y2, w2, h2) = match to.how { .Left => (x, y, w / 2.0, h), .Right => (x + w / 2.0, y, w / 2.0, h), .Above => (x, y, w, h / 2.0), .Below => (x, y + h / 2.0, w, h / 2.0), _ => (x, y, w, h) }
         v.col("goes-to", over_all(mut v)) { mut v =>
         gap_of(mut v, "above", 1.0, y2)
