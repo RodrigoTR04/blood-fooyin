@@ -118,6 +118,45 @@ priv struct Playing {
     blend: bool = true
     /// How loud it is while it overlaps another.
     fader: Fader = Fader {}
+    /// What gives it the sample rate of the one it overlaps, and what came out of that already.
+    converter: Option<Speeder> = .None
+    converted: Vec<f32> = []
+}
+
+/// Closes one that's leaving.
+priv fn Playing.close(move p: Playing) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let one = move p
+    if move std.mem.take(mut one.converter) is .Some(c) { c.close() }
+    one.decoder.close()
+}
+
+/// The next frames of one that's leaving, at the other's sample rate. Gives how many there were.
+priv fn Playing.read_on(mut p: Playing, mut out: Vec<f32>, frames: u64) -> u64 needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let channels = p.decoder.channels
+    if move std.mem.take(mut p.converter) is .Some(c) {
+        while p.converted.len() < frames * channels {
+            let some: Vec<f32> = [0.0 for _ in 0..CHUNK_FRAMES * channels]
+            let n = p.decoder.read(mut some.items.slice_mut(0, some.len()))
+            if n == 0 {
+                c.finish(mut p.converted)
+                break
+            }
+            some.truncate(n * channels)
+            c.process(mut some, mut p.converted)
+        }
+        p.converter = .Some(move c)
+        let got = std.num.min(frames, p.converted.len() / channels)
+        for i in 0..got * channels { out[i] = p.converted[i] }
+        p.converted = [p.converted[i] for i in got * channels..p.converted.len()]
+        return got
+    }
+    let got: u64 = 0
+    while got < frames {
+        let some = p.decoder.read(mut out.items.slice_mut(got * channels, frames * channels))
+        if some == 0 { break }
+        got += some
+    }
+    got
 }
 
 /// A track in an archive that's being unpacked while something else plays.
@@ -345,7 +384,7 @@ priv fn drop_next(mut e: Engine) needs { Ffmpeg, Libarchive, Songs, std.Unsafe }
 }
 
 priv fn drop_leaving(mut e: Engine) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    if move std.mem.take(mut e.leaving) is .Some(p) { p.decoder.close() }
+    if move std.mem.take(mut e.leaving) is .Some(p) { p.close() }
 }
 
 priv fn drop_current(mut e: Engine) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
@@ -496,8 +535,8 @@ priv fn frames_left(p: Playing, at: u64) -> Option<u64> {
     if end > at { .Some(end - at) } else { .None }
 }
 
-/// Whether the current track can overlap one of this format.
-priv fn fits(e: Engine, p: Playing) -> bool { if e.current is .Some(old) { p.live.is_empty() && old.decoder.rate == p.decoder.rate && old.decoder.channels == p.decoder.channels && old.decoder.speakers == p.decoder.speakers } else { false } }
+/// Whether the current track can overlap one of this format. Another sample rate is fine as long as the device keeps its own.
+priv fn fits(e: Engine, p: Playing) -> bool { if e.current is .Some(old) { p.live.is_empty() && device_rate(e, old.decoder.rate) == device_rate(e, p.decoder.rate) && old.decoder.channels == p.decoder.channels && old.decoder.speakers == p.decoder.speakers } else { false } }
 
 /// Lets the current track fade out below `p`, which counts as the current one from now on. That takes as long as `fade`
 /// says, unless there's less of either. Gives `p` back if it isn't possible.
@@ -513,9 +552,16 @@ priv fn blend_into(mut e: Engine, move p: Playing, fade: Fade, st: Status) -> Op
     }
     let rate = p.decoder.rate
     let half = (length ?? 0) / 2
-    let out = std.num.min(std.num.min(frames_in(fade.out_ms, rate), left ?? 0), half)
+    let out = std.num.min(frames_in(fade.out_ms, rate), half)
     if move std.mem.take(mut e.current) is .Some(old) {
-        if out == 0 { old.decoder.close() } else {
+        let own = old.decoder.rate
+        out = std.num.min(out, (left ?? 0) * rate / own)
+        if out == 0 { old.close() } else {
+            if own != rate {
+                let s = e.effects
+                old.converter = .Some(Speeder.new(own, rate, old.decoder.channels, 1.0, true, 0.0, s.precision, s.soxr))
+                drop_tail(mut e)
+            }
             // It can be softer already, on its way to a pause or the end.
             old.fader = Fader.at(old.fader.now * e.fader.now)
             old.fader.start(0.0, out, fade.curve)
@@ -527,6 +573,7 @@ priv fn blend_into(mut e: Engine, move p: Playing, fade: Fade, st: Status) -> Op
     p.fader = Fader.at(0.0)
     p.fader.start(1.0, std.num.min(frames_in(fade.in_ms, rate), half), fade.curve)
     e.info = StreamInfo {}
+    e.own_rate = rate
     e.frame = p.first
     st.position_ms.store(0, .Release)
     st.duration_ms.store(p.length_ms(), .Release)
@@ -540,16 +587,11 @@ priv fn mix_leaving(mut e: Engine, frames: u64, channels: u64) needs { Ffmpeg, L
     if move std.mem.take(mut e.leaving) is .Some(old) {
         let n = std.num.min(frames, old.fader.left())
         while e.other.len() < n * channels { e.other.push(0.0) }
-        let got: u64 = 0
-        while got < n {
-            let some = old.decoder.read(mut e.other.items.slice_mut(got * channels, n * channels))
-            if some == 0 { break }
-            got += some
-        }
+        let got = old.read_on(mut e.other, n)
         for i in 0..got * channels { e.other[i] *= old.gain }
         old.fader.apply(mut e.other, got, channels)
         for i in 0..got * channels { e.samples[i] += e.other[i] }
-        if got < n || !old.fader.is_moving() { old.decoder.close() } else { e.leaving = .Some(move old) }
+        if got < n || !old.fader.is_moving() { old.close() } else { e.leaving = .Some(move old) }
     }
 }
 

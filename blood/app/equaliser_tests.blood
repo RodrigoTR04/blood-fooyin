@@ -97,6 +97,29 @@ test "the order of effects and SoXR's finer settings are remembered" {
     assert p.sound.effects.soxr.band == 0
 }
 
+test "devices can be left out where one is chosen" {
+    let p = with_songs()
+    p.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"},{\"name\":\"three\"}]")
+    assert p.offered_devices() == [0, 1, 2]
+    let _ = doing(mut p, .Equaliser(.ChooseDevices))
+    let _ = doing(mut p, .Equaliser(.HideDevice(1)))
+    let _ = doing(mut p, .Equaliser(.HideDevice(2)))
+    let _ = doing(mut p, .Equaliser(.HideDevice(9)))
+    assert p.offered_devices() == [0, 1, 2]
+    let _ = doing(mut p, .Equaliser(.ChooseDevices))
+    assert p.offered_devices() == [0]
+    // The one that's used is always there.
+    let _ = doing(mut p, .Equaliser(.Device(2)))
+    assert p.offered_devices() == [0, 2]
+    let q = with_songs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    q.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"},{\"name\":\"three\"}]")
+    assert q.offered_devices() == [0, 2]
+    let _ = doing(mut q, .Equaliser(.HideDevice(1)))
+    let _ = doing(mut q, .Equaliser(.HideDevice(2)))
+    assert q.sound.own.is_empty() && q.offered_devices() == [0, 1, 2]
+}
+
 test "a device can have settings of its own" {
     let p = with_songs()
     p.devices = read_devices("[{\"name\":\"one\"},{\"name\":\"two\"}]")

@@ -1,13 +1,13 @@
 namespace fyaudio
 
 /// A second or so at 8000 Hz that's just as loud all the time, so that what's heard says how loud it was made.
-priv fn still_wav(level: i64, frames: u64, channels: u64 = 2) -> Vec<u8> {
+priv fn still_wav(level: i64, frames: u64, channels: u64 = 2, rate: u32 = 8000) -> Vec<u8> {
     let bytes = (frames * channels * 2).to_u32()
     let wide = channels.to_u32() * 2
     let out = std.bytes.of_str("RIFF")
     put_number(mut out, 36 + bytes, 4)
     for b in std.bytes.of_str("WAVEfmt ") { out.push(b) }
-    for x in [(16u32, 4u32), (1, 2), (channels.to_u32(), 2), (8000, 4), (8000 * wide, 4), (wide, 2), (16, 2)] { put_number(mut out, x.0, x.1) }
+    for x in [(16u32, 4u32), (1, 2), (channels.to_u32(), 2), (rate, 4), (rate * wide, 4), (wide, 2), (16, 2)] { put_number(mut out, x.0, x.1) }
     for b in std.bytes.of_str("data") { out.push(b) }
     put_number(mut out, bytes, 4)
     for _ in 0..frames * channels { put_number(mut out, (level + 65536).to_u32() & 0xffff, 2) }
@@ -110,6 +110,29 @@ test "fading out and in take their own time when tracks overlap" {
             let down = if i < 800 { 1.0 - i.to_f64() / 800.0 } else { 0.0 }
             assert is_near(long_in[5200 + i], 0.5 * down - 0.25 * i.to_f64() / 1600.0)
         }
+    }
+}
+
+test "tracks with other sample rates overlap when the device keeps its own" {
+    provide { Ffmpeg, Libarchive, Songs, Pulse, std.Unsafe, std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let a = std.path.join(dir.path(), "a.wav")
+        let b = std.path.join(dir.path(), "b.wav")
+        std.sys.Fs.write(a, still_wav(16384, 16_000, 2, 16_000))?
+        std.sys.Fs.write(b, still_wav(-8192, 8000))?
+        let effects = Effects { fixed_rate: 8000, blend: Fade { in_ms: 200, out_ms: 200 } }
+        let all = played(effects, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 })], 2)
+        if all.is_empty() { return }
+        // A second each, less the 200 ms that they overlap.
+        assert all.len() > 14_300 && all.len() < 14_500
+        let from = all.len() - 8000
+        for i in 100..from - 100 { assert std.f32.abs(all[i] - 0.5) < 0.01 }
+        for i in 100..1500 { assert std.f64.abs(all[from + i].to_f64() - (0.5 * (1.0 - i.to_f64() / 1600.0) - 0.25 * i.to_f64() / 1600.0)) < 0.01 }
+        for i in from + 1700..all.len() - 100 { assert std.f32.abs(all[i] + 0.25) < 0.01 }
+        // As they are, the device would have to change in between.
+        let apart = played(Effects { blend: effects.blend }, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 })], 2)
+        assert apart.len() == 24_000
     }
 }
 

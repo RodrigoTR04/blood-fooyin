@@ -40,6 +40,9 @@ pub enum EqualiserMsg {
     ToggleSilence
     /// Which of `devices`, or the usual one if it's past them.
     Device(u64)
+    /// Whether all devices are listed, for choosing which are. Then pressing one hides it or has it back.
+    ChooseDevices
+    HideDevice(u64)
     /// Which of `all_bits` it's sent, on every device or on this one. There 0 is for what every device gets.
     SendAs(u64)
     SendHere(u64)
@@ -61,6 +64,8 @@ pub struct OwnDevice {
     pub bits: Option<fyaudio.Bits> = .None
     /// The preset for the whole sound that comes along with it.
     pub preset: str = ""
+    /// Whether it's left out where a device is chosen.
+    pub hidden: bool = false
 }
 
 /// How the sound is changed besides the equaliser.
@@ -76,14 +81,16 @@ pub struct SoundSettings {
 }
 
 /// What the device that's used has for itself.
-priv fn SoundSettings.here(s: SoundSettings) -> OwnDevice {
-    for o in s.own { if o.name == s.device { return o.clone() } }
-    OwnDevice { name: s.device.clone() }
+priv fn SoundSettings.here(s: SoundSettings) -> OwnDevice { s.own_of(s.device) }
+
+pub fn SoundSettings.own_of(s: SoundSettings, name: str) -> OwnDevice {
+    for o in s.own { if o.name == name { return o.clone() } }
+    OwnDevice { name: name.clone() }
 }
 
 priv fn SoundSettings.set_here(mut s: SoundSettings, move new: OwnDevice) {
     s.own.retain({ o => o.name != new.name })
-    if !(new.bits is .None) || !new.preset.is_empty() { s.own.push(new) }
+    if !(new.bits is .None) || !new.preset.is_empty() || new.hidden { s.own.push(new) }
 }
 
 /// What the device that's used is sent.
@@ -99,13 +106,13 @@ priv fn read_bits(name: str) -> Option<fyaudio.Bits> {
     .None
 }
 
-/// `bits<tab>preset<tab>device` for each of them, and back.
-pub fn SoundSettings.own_lines(s: SoundSettings) -> str { std.text.join(["own-device=${if o.bits is .Some(b) { bits_name(b) } else { "" }}\t${o.preset}\t${o.name}\n" for o in s.own], "") }
+/// `bits<tab>preset<tab>device` for each of them, and back. A hidden one has `<tab>hidden` after that.
+pub fn SoundSettings.own_lines(s: SoundSettings) -> str { std.text.join(["own-device=${if o.bits is .Some(b) { bits_name(b) } else { "" }}\t${o.preset}\t${o.name}${if o.hidden { "\thidden" } else { "" }}\n" for o in s.own], "") }
 
 pub fn read_own_device(line: str) -> Option<OwnDevice> {
     let parts = line.split("\t")
-    if parts.len() != 3 { return .None }
-    .Some(OwnDevice { name: parts[2].clone(), bits: read_bits(parts[0]), preset: parts[1].clone() })
+    if parts.len() != 3 && parts.len() != 4 { return .None }
+    .Some(OwnDevice { name: parts[2].clone(), bits: read_bits(parts[0]), preset: parts[1].clone(), hidden: parts.len() == 4 && parts[3] == "hidden" })
 }
 
 priv fn fade_of(e: fyaudio.Effects, kind: FadeKind) -> fyaudio.Fade {
@@ -398,6 +405,14 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
             p.sound.device = if n < p.devices.len() { p.devices[n].name.clone() } else { "" }
             if p.sound.device != device { p.use_own_preset() }
         }
+        .ChooseDevices => { p.choosing_devices = !p.choosing_devices }
+        .HideDevice(n) => {
+            if n < p.devices.len() {
+                let one = p.sound.own_of(p.devices[n].name)
+                one.hidden = !one.hidden
+                p.sound.set_here(one)
+            }
+        }
         .SendAs(n) => {
             let all = fyaudio.all_bits()
             p.sound.bits = all[std.num.min(n, all.len() - 1)].1
@@ -543,11 +558,7 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
         for i in 0..READIES.len() { button(mut v, p.look, "ready-$i", if READIES[i] < 1000 { "${READIES[i]} ms" } else { "${READIES[i] / 1000} s" }, ui.kit.ButtonStyle { kind: if e.ready_ms == READIES[i] { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Ready(i))) }
         v.text("ready-hint", "More helps if it stutters, but the volume changes later.", muted)
     }
-    v.row("device", line) { mut v =>
-        v.text_box("label", "Play through", .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
-        button(mut v, p.look, "usual", "The usual device", ui.kit.ButtonStyle { kind: if s.device.is_empty() { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Device(p.devices.len())))
-        for i in 0..std.num.min(p.devices.len(), 6) { button(mut v, p.look, "device-$i", p.devices[i].title, ui.kit.ButtonStyle { kind: if s.device == p.devices[i].name { .Secondary } else { .Ghost }, size: .Sm }, .Equaliser(.Device(i))) }
-    }
+    draw_device_choice(p, mut v, line, width, muted)
     draw_sending(p, mut v, line, muted)
 }
 
@@ -557,6 +568,42 @@ priv const FADE_WIDTH: f32 = 170.0
 priv const BITS_TITLES: [str; 5] = ["32-bit float", "16-bit", "16-bit with dither", "24-bit", "32-bit"]
 
 priv fn choice(on: bool) -> ui.kit.ButtonStyle { ui.kit.ButtonStyle { kind: if on { .Secondary } else { .Ghost }, size: .Sm } }
+
+/// The devices that can be chosen: those that aren't hidden, and the one that's used. While that's being chosen it's all.
+pub fn Player.offered_devices(p: Player) -> Vec<u64> { [i for i in 0..p.devices.len() if p.choosing_devices || p.devices[i].name == p.sound.device || !p.sound.own_of(p.devices[i].name).hidden] }
+
+/// The start of a long name.
+priv fn shortened(s: str, most: u64) -> str {
+    if s.len() <= most { return s.clone() }
+    let at = most
+    while !s.is_char_boundary(at) { at -= 1 }
+    "${s[..at]}…"
+}
+
+/// The devices, as many next to each other as fit.
+priv fn draw_device_choice(p: Player, mut v: ui.View<Msg>, line: ui.Box, width: f32, muted: ui.StyleId) {
+    let offered = p.offered_devices()
+    let each: f32 = 230.0
+    let across = std.num.max(((width - 98.0) / (each + 8.0)).to_u64(), 1)
+    // The usual one is the first, and the button for choosing is the last.
+    let count = offered.len() + 2
+    for r in 0..(count + across - 1) / across {
+        v.row_at("device", r, line) { mut v =>
+            v.text_box("label", if r > 0 { "" } else if p.choosing_devices { "Listed" } else { "Play through" }, .Fixed { pt: 90.0 }, .Fixed { pt: 20.0 }, muted)
+            for n in r * across..std.num.min((r + 1) * across, count) {
+                v.row_at("one", n, ui.Box { w: .Fixed { pt: each }, h: .Fixed { pt: 28.0 }, align: .Center }) { mut v =>
+                    if n == 0 { button(mut v, p.look, "usual", "The usual device", choice(p.sound.device.is_empty()), .Equaliser(.Device(p.devices.len()))) } else if n == count - 1 {
+                        if !p.devices.is_empty() { button(mut v, p.look, "choose", if p.choosing_devices { "Done" } else { "Hide some…" }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ChooseDevices)) }
+                    } else {
+                        let d = p.devices[offered[n - 1]]
+                        let title = shortened(d.title, 28)
+                        if p.choosing_devices { button(mut v, p.look, "list", title, ui.kit.ButtonStyle { kind: if p.sound.own_of(d.name).hidden { .Ghost } else { .Primary }, size: .Sm }, .Equaliser(.HideDevice(offered[n - 1]))) } else { button(mut v, p.look, "use", title, choice(p.sound.device == d.name), .Equaliser(.Device(offered[n - 1]))) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /// What the devices are sent, and what the one that's used has for itself.
 priv fn draw_sending(p: Player, mut v: ui.View<Msg>, line: ui.Box, muted: ui.StyleId) {
