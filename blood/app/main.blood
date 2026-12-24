@@ -717,10 +717,6 @@ priv fn show(
                 p.words.wants_focus = false
                 cmds.focus(ui.Id.root().child("window").child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
             }
-            if p.keys.wants_full_screen {
-                p.keys.wants_full_screen = false
-                cmds.fullscreen()
-            }
             if move std.mem.take(mut p.texts.to_write) is .Some(w) { write_now(w, home) }
             if p.quitting { cmds.quit() }
             if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
@@ -785,6 +781,12 @@ priv fn show(
             st.volume.store((p.volume * 1000.0).to_u32(), .Relaxed)
             send_commands(move out, commands, st)
             if p.quitting { r.request_quit() }
+            r.invalidate(.Main)
+        }
+        if p.keys.wants_full_screen {
+            p.keys.wants_full_screen = false
+            p.full_screen = !p.full_screen
+            let _ = r.with_window(.Main) { mut sh => sh.fullscreen() }
             r.invalidate(.Main)
         }
         shared.position_ms.store(p.position_ms, .Release)

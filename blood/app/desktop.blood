@@ -16,6 +16,7 @@ pub fn Player.news(mut p: Player) -> Option<fydesktop.State> {
     let s = fydesktop.State {
         status: status_name(p)
         loop_status: loop_name(p.mode)
+        full_screen: p.full_screen
         shuffle: p.mode.shuffle_tracks || p.mode.shuffle_albums
         volume: p.volume.to_f64()
         speed: p.sound.effects.speed
@@ -105,6 +106,10 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
         .Quit => { p.quitting = true }
         .ToggleWindow => { p.hidden = !p.hidden && p.tray_there }
         .ShowWindow => { p.hidden = false }
+        .FullScreen { on } => {
+            p.keys.wants_full_screen = on != p.full_screen
+            if on { p.hidden = false }
+        }
         .Mute => p.toggle_mute()
         .Do { id } => p.do_named(id, mut out, mut jobs)
         .AnywhereIs { keys } => {

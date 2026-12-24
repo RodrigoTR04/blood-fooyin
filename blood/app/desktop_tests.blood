@@ -72,3 +72,15 @@ test "closing hides the window only while there's a tray" {
     let _ = doing(mut p, .CloseWindow)
     assert p.quitting && read_session(p.session(900.0, 600.0).text()).tray
 }
+
+test "the desktop can have the window fill the screen" {
+    let p = with_songs()
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    provide { std.sys.Host } {
+        p.obey(.FullScreen { on: false }, mut out, mut jobs)
+        assert !p.keys.wants_full_screen
+        p.obey(.FullScreen { on: true }, mut out, mut jobs)
+        assert p.keys.wants_full_screen
+    }
+}

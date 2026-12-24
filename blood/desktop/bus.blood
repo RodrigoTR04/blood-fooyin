@@ -160,8 +160,16 @@ pub fn run(states: std.sync.Channel<State>, shared: Shared, asks: std.sync.Chann
             awake.screen = next.screen_on
             if global.want(next.anywhere, next.choose_keys != now.choose_keys) is .Some(e) { let _ = l.send(Header { flags: 1, ..e.header }, e.body) }
             let changed = changes(now, art, next, next_art)
+            let turned = now.full_screen != next.full_screen
             now = next
             art = next_art
+            if turned {
+                let body = Writer {}
+                body.text(ROOT)
+                body.value(.Dict([("Fullscreen", .Bool(now.full_screen))]))
+                body.value(.Texts([]))
+                let _ = l.send(Header { kind: SIGNAL, serial: 0, path: OBJECT, interface: PROPERTIES, member: "PropertiesChanged", signature: "sa{sv}as" }, body)
+            }
             if !changed.is_empty() {
                 let body = Writer {}
                 body.text(PLAYER)
