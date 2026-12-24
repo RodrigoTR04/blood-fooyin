@@ -48,6 +48,9 @@ The plan is a small working player first, then the remaining features and plugin
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Parts of a layout can have fonts and sizes of their own (`app/part_looks.blood`). The artwork can be behind everything, sharp or blurred (`app/behind.blood`) |
 | Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 39 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`). Rows of controls stay while a page is open, like the C++ version's toolbars (`app/bars.blood`) |
+| Menus and the mouse (`app/menu.blood`, `app/bar.blood`, `app/drag.blood`, `app/menu_page.blood`, `desktop/pointer.c`) | Menus for the right mouse button on tracks, tabs, the tree, filters, columns, the queue and the artwork, whose entries can be hidden, and a menu bar that F10 shows. Tracks are dragged in a list and to tabs, new playlists and the queue. The wheel works over the volume and seek bar, and the side buttons go to the track before and after. |
+| Choosing files (`desktop/chooser.blood`, `app/choose.blood`) | The desktop's own window for files and folders wherever a path can be typed, through its portal. |
+| Changing tags in the list, making themes (`app/cells.blood`, `app/paint.blood`) | F2 or pressing a selected track changes what a column shows. Every colour of the window can be mixed and kept as a theme. |
 | Audio CDs (`core/disc.blood`, `audio/cd.blood`, `app/cds.blood`) | Playing them without gaps, and copying them through the converter, with exactly the samples that are on them. Names come from the CD itself or from MusicBrainz, which knows CDs by where their tracks are. A drive that reads too early or late is corrected, by hand or by what AccurateRip knows of it, its speed can be limited, and damaged CDs are read with libcdio's paranoia library. CDs and files can be compared with what others got. Sheets for a CD in one file have the gaps between tracks. Only tried with images of CDs, see "Audio CDs" |
 | Other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
@@ -106,7 +109,7 @@ interface" below for why.
 ## Differences from the C++ version
 
 - In a layout, the list, the queue, the library tree and others that scroll are only shown once, and one visual moves at a time.
-  Each filter is a column of the same search, and choosing something in it always shows the library. Without an icon or menu bar,
+  Each filter is a column of the same search, and choosing something in it always shows the library. Without an icon,
   what a layout has no part for is behind the Menu button or F10.
 - Overlaps can have any shape. The C++ version always uses its sine for them.
 - Sound is sent as 32-bit floats unless something else is chosen, where the C++ version goes by the file. 24 bits are really
@@ -140,6 +143,16 @@ interface" below for why.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
 - The library is in `~/.local/share/fooyin-blood/`, apart from the C++ version's, so neither can damage the other's.
+- `desktop/pointer.c` is the only part in C. Blood's window code only tells about the left mouse button, so this stands
+  between it and the system's libraries, passes everything on as it was, and notes the other buttons and when the left one
+  is let go. It can go once Blood tells about them.
+- A folder that another program opens goes in a playlist, as in the C++ version, but the first one of all makes the library.
+- Tracks whose files are gone leave the library, but what's known about them stays, also for playlists. The C++ version
+  forgets those that no playlist has at the next start, and with them when they were added.
+- Tags are saved, tracks rated and files opened while folders are looked through. Listening histories wait for that, since
+  they're matched to the library.
+- The encoding of old texts is guessed from fewer languages than ICU knows, with a guess of its own.
+- Links made by `$applink` can't be pressed, since they'd start a program and a file's tags could have one too.
 - Seeking in MP3 and raw AAC files is exact. FFmpeg only estimates it for variable bitrates, so the port reads through
   the packets instead. WMA is exact to a millisecond, which is all its timestamps allow.
 - FFmpeg's structs are read at fixed offsets, which hold for FFmpeg 6 to 8. Other versions are refused, so check the
