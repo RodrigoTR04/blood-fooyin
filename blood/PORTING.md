@@ -47,7 +47,7 @@ The plan is a small working player first, then the remaining features and plugin
 | Checking files (`audio/check.blood`, `library/check.blood`, `app/check.blood`) | Decodes the selected tracks strictly and shows which are damaged, with checksums of their sound and a report. FLAC files are also compared with their own checksum. Damage that FFmpeg's decoders for MP3, Ogg and others don't notice isn't found. A whole ripped CD can be compared with what others got, through AccurateRip (`core/rip.blood`, `app/rip.blood`), also for other pressings. Its sums are the C++ version's, but the site itself hasn't been asked yet |
 | Tracker modules and game music (`core/songs.blood`, `audio/songs.blood`) | Through libopenmpt and Game_Music_Emu, with the C++ version's settings (`app/songs.blood`) and exactly the same sound. Files with several songs show each one, in archives too, with names from a list next to them. Repeating a track plays its song on and on |
 | Themes (`app/look.blood`) | The C++ version's colour themes, two of the port's own, and one's own background, text and accent colours. The accent, or all of it, can take its colour from the artwork (`audio/tint.blood`). There can be another font for everything and for lyrics. Theme files of the C++ version (`app/theme_files.blood`) can be opened, and any theme saved as one that it can open. Fonts and sizes for each part, and the finer points of how things look, aren't ported. The artwork can be behind everything, sharp or blurred (`app/behind.blood`) |
-| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 35 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`) |
+| Layouts (`core/share.blood`, `core/layout.blood`, `app/free.blood`, `app/free_draw.blood`) | The window can be arranged freely: 35 parts next to each other, below each other or behind tabs, with edges to drag, sizes to keep, undo and names. The C++ version's six layouts are there, and its layout files can be opened and saved. Without a layout it's the usual window, whose controls can be at the bottom and whose panels can be on either side. Each part can have its own font, size and picture behind it (`app/part_looks.blood`), and a layout can bring the window's size and colours along (`core/qt_theme.blood`). Rows of controls stay while a page is open, like the C++ version's toolbars (`app/bars.blood`) |
 | Audio CDs, other operating systems | Not started |
 | Plugins | Features are built in instead. Loading plugins isn't ported |
 
@@ -55,7 +55,6 @@ The plan is a small working player first, then the remaining features and plugin
 
 Found by going through the C++ version's settings, widgets, menus and plugins. Smaller differences are under "Differences".
 
-- Docks and toolbars in layouts.
 - projectM.
 - Hiding devices, and effects before tracks are mixed or more than once.
 - Translations, and other icons.

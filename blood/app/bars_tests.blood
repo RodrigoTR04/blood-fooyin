@@ -1,0 +1,26 @@
+namespace fooyin
+
+test "rows of controls stay while a page is open" {
+    let p = with_songs()
+    // In Obsidian the controls are at the bottom, and in Ember between other things.
+    let _ = doing(mut p, .Free(.Use(1)))
+    assert p.bars().is_empty()
+    let _ = doing(mut p, .Setting(.Open))
+    let _ = p.fit_free(1000.0, 700.0)
+    let bars = p.bars()
+    assert bars.len() == 1 && bars[0].1 && p.bars_play() && !(p.shown_part("SeekBar") is .None) && p.shown_part("Playlist") is .None && p.bars_space() < 0.0
+    let _ = doing(mut p, .Setting(.Close))
+    let _ = doing(mut p, .Free(.Edit))
+    let _ = p.fit_free(1000.0, 700.0)
+    assert p.bars().is_empty() && !(p.shown_part("Playlist") is .None)
+    let _ = doing(mut p, .Free(.Choose(bars[0].0)))
+    assert (if p.free.layout is .Some(l) { bar_state(l, bars[0].0) } else { (false, false) }) == (true, true)
+    let _ = doing(mut p, .Free(.Stay))
+    assert (if p.free.layout is .Some(l) { bar_state(l, bars[0].0) } else { (false, true) }) == (true, false)
+    let _ = doing(mut p, .Setting(.Open))
+    assert p.bars().is_empty() && !p.bars_play()
+    let _ = doing(mut p, .Free(.Use(3)))
+    assert p.bars().len() == 1 && !p.bars()[0].1
+    let _ = doing(mut p, .Free(.Use(4)))
+    assert p.bars().is_empty()
+}

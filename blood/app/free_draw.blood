@@ -339,7 +339,8 @@ priv fn draw_children(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, a
     let n = l.nodes[at]
     let whole = p.free.places[at]
     let columns = n.widget == fycore.layout.COLUMNS
-    let edge = v.style(if p.edges_move() { ui.Style { hover_bg: .Some(p.look.colours.subtle.with_alpha(0.35)), radius: 3.0 } } else { ui.Style {} })
+    let moves = p.edges_move() && p.is_free()
+    let edge = v.style(if moves { ui.Style { hover_bg: .Some(p.look.colours.subtle.with_alpha(0.35)), radius: 3.0 } } else { ui.Style {} })
     let gap = fycore.layout.GAP
     let start = (MARGIN + if columns { whole.x.to_f32() } else { whole.y.to_f32() + p.free_top(p.free.places[l.root].w.to_f32()) })
     for i in 0..n.children.len() {
@@ -354,7 +355,7 @@ priv fn draw_children(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, a
         if before > 0 { v.spacer("room-$i", .Fixed { pt: before.to_f32() }, .Fixed { pt: before.to_f32() }) }
         if i > 0 {
             v.col("edge-$i", ui.Box { w: if columns { .Fixed { pt: gap.to_f32() } } else { .Fixed { pt: whole.w.to_f32() } }, h: if columns { .Fixed { pt: whole.h.to_f32() } } else { .Fixed { pt: gap.to_f32() } }, style: edge }) { _ => }
-            if p.edges_move() {
+            if moves {
                 v.on_drag { e =>
                     if e.kind is .Cancel { return .None }
                     // From where it was taken hold of, so that it doesn't jump.
@@ -443,6 +444,8 @@ priv fn draw_arranging(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, 
         button(mut v, p.look, "swap", "Swap…", ui.kit.ButtonStyle { kind: if p.free.swapping { .Primary } else { .Secondary }, size: .Sm, disabled: alone }, .Free(.Swap))
         let splits = if parent is .Some(up) { l.nodes[up.0].is_split() } else { false }
         button(mut v, p.look, "lock", if n.locked { "Size: kept" } else { "Size: changes" }, ui.kit.ButtonStyle { kind: if n.locked { .Primary } else { .Secondary }, size: .Sm, disabled: !splits }, .Free(.Lock))
+        let bar = bar_state(l, at)
+        if bar.0 { button(mut v, p.look, "stays", if bar.1 { "Pages: stays" } else { "Pages: goes" }, ui.kit.ButtonStyle { kind: if bar.1 { .Primary } else { .Secondary }, size: .Sm }, .Free(.Stay)) }
         button(mut v, p.look, "remove", "Remove", ui.kit.ButtonStyle { kind: .Danger, size: .Sm }, .Free(.Remove))
     }
     if !(p.free.picking is .None) {
@@ -506,7 +509,7 @@ priv fn draw_menu(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 pub fn draw_free(p: Player, mut v: ui.View<Msg>, width: f32) {
     let .Some(l) = p.free.layout else { return }
     // It's worked out before each frame, but the first one can come earlier.
-    if p.free.places.len() != l.nodes.len() { return }
+    if p.free.places.len() != l.nodes.len() || !p.is_free() { return }
     let field = field_spec(mut v, p.look)
     if p.free.editing { draw_arranging(p, mut v, l, width, field) } else if p.free.menu || p.needs_folder() { draw_menu(p, mut v, field) }
     v.stack("parts", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_node(p, mut v, l, l.root, field) }

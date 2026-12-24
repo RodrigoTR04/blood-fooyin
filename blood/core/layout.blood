@@ -90,6 +90,7 @@ pub fn Node.text_of(n: Node, name: str) -> str {
     ""
 }
 pub fn Node.set_text(mut n: Node, name: str, value: str) { set_config(mut n, name, std.json.encode(value)) }
+pub fn Node.set_flag(mut n: Node, name: str, on: bool) { set_config(mut n, name, "$on") }
 pub fn Node.set_number(mut n: Node, name: str, value: u64) { set_config(mut n, name, "$value") }
 
 priv fn set_config(mut n: Node, name: str, text: str) {
@@ -331,6 +332,13 @@ priv fn put(l: Layout, at: u64, room: Place, limits: Vec<Limits>, mut out: Vec<P
             put(l, n.children[i], Place { y: room.y + TABS_HEIGHT, h: std.num.max(room.h - TABS_HEIGHT, 0), shown: room.shown && (n.widget != TABS || i == n.open), ..room }, limits, mut out)
         }
     }
+}
+
+/// How high the whole layout is at least.
+pub fn Layout.least_height(l: Layout, limits: Vec<Limits>) -> i64 {
+    let all = limits.clone()
+    limit(l, l.root, mut all)
+    all[l.root].min_h
 }
 
 /// Where each of the layout's nodes is in a window of this size. `limits` are those of each node, but only what holds

@@ -47,6 +47,8 @@ pub enum FreeMsg {
     Name(str)
     Keep
     /// Has the layout remember how large the window is or its colours, or forget them.
+    /// Whether the selected row of controls stays while a page is open.
+    Stay
     KeepSize
     KeepColours
     Forget(u64)
@@ -188,7 +190,7 @@ priv fn visual_of(widget: str) -> VisualKind {
 }
 
 /// How small and large each thing in the layout can be.
-priv fn Player.layout_limits(p: Player, l: fycore.layout.Layout) -> Vec<fycore.layout.Limits> {
+fn Player.layout_limits(p: Player, l: fycore.layout.Layout) -> Vec<fycore.layout.Limits> {
     let out: Vec<fycore.layout.Limits> = []
     for n in l.nodes {
         let one = fycore.layout.Limits {}
@@ -504,6 +506,11 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             p.free.layout = .Some(move l)
             p.message = "Kept it as $name"
         }
+        .Stay => p.change_layout({ mut l, at =>
+            let on = bar_state(l, at).1
+            l.nodes[at].set_flag("Toolbar", !on)
+            at
+        })
         .KeepSize => {
             let size = p.free.window
             if p.free.layout is .Some(l) {
@@ -592,7 +599,10 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
     // Whatever moves only does if it can be seen.
     p.visual.kind = .Off
     p.visual.room = 0.0
-    if !p.is_free() { return false }
+    if !p.is_free() {
+        p.fit_bars(width)
+        return false
+    }
     let inner = width - MARGIN * 2.0
     p.free.places = l.places(p.layout_limits(l), inner.to_i64(), (height - MARGIN * 2.0 - p.free_top(inner)).to_i64())
     for at in l.all() {
