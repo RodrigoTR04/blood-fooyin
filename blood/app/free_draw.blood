@@ -319,7 +319,7 @@ priv fn draw_holder_tabs(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout
 priv fn draw_tab_row(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, w: f32, down: bool, field: ui.FieldSpec) {
     let n = l.nodes[at]
     if n.widget == fycore.layout.LISTS { draw_list_tabs(p, mut v, w, down) } else if n.widget == fycore.layout.SEARCHES { draw_searches(p, mut v, w, field) } else {
-        for i in 0..n.children.len() { button(mut v, p.look, "tab-$i", tab_title(l, n.children[i]), ui.kit.ButtonStyle { kind: if i == n.open { .Secondary } else { .Ghost }, size: .Sm }, .Free(.Tab { at, open: i })) }
+        for i in 0..n.children.len() { tab_button(mut v, p.look, "tab-$i", tab_title(l, n.children[i]), i == n.open, if i == n.open { .Secondary } else { .Ghost }, .Free(.Tab { at, open: i })) }
     }
 }
 
@@ -329,7 +329,12 @@ priv fn draw_children(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, a
     let whole = p.free.places[at]
     let columns = n.widget == fycore.layout.COLUMNS
     let moves = p.edges_move() && p.is_free()
-    let edge = v.style(if moves { ui.Style { hover_bg: .Some(p.look.colours.subtle.with_alpha(0.35)), radius: 3.0 } } else { ui.Style {} })
+    let looks = p.look
+    let grips = p.flag("Interface/SplitterHandles") || looks.dresses("splitter")
+    let grip_long = looks.size_of("splitter", "grip", "length", 24.0)
+    let grip_thick = std.num.min(looks.size_of("splitter", "grip", "thickness", 2.0), 8.0)
+    let grip = v.style(ui.Style { bg: .Some(looks.ink_of("splitter", "normal", "gripColour", looks.colours.text).with_alpha(looks.size_of("splitter", "normal", "gripOpacity", 40.0) / 100.0)), radius: grip_thick / 2.0 * looks.size_of("splitter", "grip", "cornerRadius", 100.0) / 100.0 })
+    let edge = v.style(if moves { ui.Style { bg: .Some(looks.wash_of("splitter", "normal", ui.Color.clear(), 0.0)), hover_bg: .Some(looks.wash_of("splitter", "hovered", looks.colours.subtle.with_alpha(0.35), 16.0)), radius: looks.size_of("splitter", "", "backgroundRadius", 3.0) } } else { ui.Style {} })
     let gap = fycore.layout.GAP
     let start = (MARGIN + if columns { whole.x.to_f32() } else { whole.y.to_f32() + p.free_top(p.free.places[l.root].w.to_f32()) })
     for i in 0..n.children.len() {
@@ -343,7 +348,7 @@ priv fn draw_children(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, a
         }
         if before > 0 { v.spacer("room-$i", .Fixed { pt: before.to_f32() }, .Fixed { pt: before.to_f32() }) }
         if i > 0 {
-            v.col("edge-$i", ui.Box { w: if columns { .Fixed { pt: gap.to_f32() } } else { .Fixed { pt: whole.w.to_f32() } }, h: if columns { .Fixed { pt: whole.h.to_f32() } } else { .Fixed { pt: gap.to_f32() } }, style: edge }) { _ => }
+            v.col("edge-$i", ui.Box { w: if columns { .Fixed { pt: gap.to_f32() } } else { .Fixed { pt: whole.w.to_f32() } }, h: if columns { .Fixed { pt: whole.h.to_f32() } } else { .Fixed { pt: gap.to_f32() } }, align: .Center, justify: .Center, style: edge }) { mut v => if grips { v.rect("grip", ui.Box { w: .Fixed { pt: if columns { grip_thick } else { grip_long } }, h: .Fixed { pt: if columns { grip_long } else { grip_thick } }, style: grip }) } }
             if moves {
                 v.on_drag { e =>
                     if e.kind is .Cancel { return .None }

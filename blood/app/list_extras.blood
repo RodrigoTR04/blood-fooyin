@@ -15,13 +15,21 @@ pub fn draw_scrollbar(mut v: ui.View<Msg>, look: Look, l: ui.VList, what: Scroll
     let all = std.num.max(l.rows.total(), 1).to_f32()
     let seen = l.view.to_f32()
     let high = ui.engine.points(l.view)
-    let thumb = std.num.clamp(high * seen / all, 24.0, std.num.max(high, 24.0))
+    let least = look.size_of("scrollBar", "", "minimumThumbLength", 24.0)
+    let thumb = std.num.clamp(high * seen / all, least, std.num.max(high, least))
     let room = std.num.max(high - thumb, 1.0)
     let above = room * l.offset().to_f32() / std.num.max(all - seen, 1.0)
     let c = look.colours.clone()
-    v.col("scrollbar", ui.Box { w: .Fixed { pt: SCROLLBAR }, h: .Fixed { pt: high }, pad: ui.Insets.xy(3.0, 0.0) }) { mut v =>
+    let side = std.num.clamp(look.size_of("scrollBar", "normal", "sideInset", 3.0), 0.0, SCROLLBAR / 2.0 - 1.0)
+    let bg = look.ink_of("scrollBar", "normal", "backgroundColour", c.subtle).with_alpha(look.size_of("scrollBar", "normal", "opacity", 45.0) / 100.0)
+    let over = look.ink_of("scrollBar", "hovered", "backgroundColour", c.subtle).with_alpha(look.size_of("scrollBar", "hovered", "opacity", 100.0) / 100.0)
+    let round = (SCROLLBAR - side * 2.0) / 2.0 * std.num.clamp(look.size_of("scrollBar", "normal", "cornerRadius", 100.0), 0.0, 100.0) / 100.0
+    let hides = look.on_of("scrollBar", "autoHide", "enabled", false)
+    let track = if !look.dresses("scrollBar") || !look.on_of("scrollBar", "track.normal", "visible", true) { ui.Color.clear() } else { look.ink_of("scrollBar", "track.normal", "backgroundColour", ui.Color.clear()) }
+    let thumb_style = v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(over), border_w: look.size_of("scrollBar", "normal", "borderWidth", 0.0), border: .Some(look.ink_of("scrollBar", "normal", "borderColour", c.accent)), hover_border: .Some(look.ink_of("scrollBar", "hovered", "borderColour", c.accent)), radius: round, opacity: if hides { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: hides })
+    v.col("scrollbar", ui.Box { w: .Fixed { pt: SCROLLBAR }, h: .Fixed { pt: high }, pad: ui.Insets.xy(side, 0.0), style: v.style(ui.Style { bg: .Some(track), hover_bg: .Some(track), pressed_bg: .Some(track) }) }) { mut v =>
         v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(above, 0.0) })
-        v.rect("thumb", ui.Box { w: .Fill, h: .Fixed { pt: thumb }, style: v.style(ui.Style { bg: .Some(c.subtle.with_alpha(0.45)), hover_bg: .Some(c.subtle), radius: 3.0 }) })
+        v.rect("thumb", ui.Box { w: .Fill, h: .Fixed { pt: thumb }, style: thumb_style })
     }
     v.on_drag { e =>
         if e.kind is .Cancel { return .None }
@@ -134,7 +142,7 @@ priv fn draw_sweep(p: Player, mut v: ui.View<Msg>) {
         v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: above })
         v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
             v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
-            v.rect("band", ui.Box { w: .Fixed { pt: std.num.max(std.f32.abs(b.to.0 - b.from.0), 1.0) }, h: .Fixed { pt: std.num.max(std.f32.abs(b.to.1 - b.from.1), 1.0) }, style: v.style(ui.Style { bg: .Some(c.accent.with_alpha(0.18)), border: .Some(c.accent), border_w: 1.0 }) })
+            v.rect("band", ui.Box { w: .Fixed { pt: std.num.max(std.f32.abs(b.to.0 - b.from.0), 1.0) }, h: .Fixed { pt: std.num.max(std.f32.abs(b.to.1 - b.from.1), 1.0) }, style: v.style(p.look.band_style()) })
         }
     }
 }

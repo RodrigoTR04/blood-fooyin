@@ -213,9 +213,8 @@ priv fn draw_choice(p: Player, mut v: ui.View<Msg>, c: Choice, width: f32) {
     let muted = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
     let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
     v.row(c.key, ui.Box { w: .Fill, h: .Fixed { pt: 42.0 }, gap: 12.0, align: .Center }) { mut v =>
-        let kind: ui.kit.ButtonKind = if c.on { .Primary } else { .Secondary }
-        button(mut v, p.look, "switch", if c.on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind, size: .Sm }, c.msg.clone())
-        v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
+        checkbox(mut v, p.look, "switch", "", c.on, false, c.msg.clone())
+        v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 60.0, 100.0) }, gap: 2.0 }) { mut v =>
             v.text_box("title", p.look.say(c.title), .Fill, .Fixed { pt: 18.0 }, plain)
             v.text_box("more", p.look.say(c.about), .Fill, .Fixed { pt: 18.0 }, muted)
         }
@@ -238,7 +237,7 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
             ("playback", "Playback", .Setting(.OpenPlayback)), ("lists", "Playlists", .Lists(.Open)), ("texts", "Titles", .Texts(.Open))
             ("folders", "Library folders", .Folders(.Open)), ("scrobble", "Scrobbling", .Scrobble(.Open)), ("keys", "Keyboard shortcuts", .Keys(.Open))
             ("gain", "ReplayGain", .Gain(.Open)), ("songs", "Tracker and game music", .Songs(.Open)), ("spectrum", "Spectrum", .Spectrum(.Open))
-            ("gram", "Spectrogram", .Gram(.Open)), ("meters", "Meters", .Meters(.Open)), ("projectm", "projectM", .Scenes(.Open)), ("cd", "Audio CD", .Cds(.Open)), ("quick", "Quick tags and pages", .Quick(.Open)), ("scripts", "Try a script", .Scripts(.Open)), ("layouts", "Layouts", .Free(.Open)), ("sharing", "Shared statistics", .Sharing(.Open)), ("menus", "Menus", .MenuPage(.Open)), ("colours", "Colours", .Paint(.Open)), ("messages", "Messages", .Messages(.Open))
+            ("gram", "Spectrogram", .Gram(.Open)), ("meters", "Meters", .Meters(.Open)), ("projectm", "projectM", .Scenes(.Open)), ("cd", "Audio CD", .Cds(.Open)), ("quick", "Quick tags and pages", .Quick(.Open)), ("scripts", "Try a script", .Scripts(.Open)), ("layouts", "Layouts", .Free(.Open)), ("sharing", "Shared statistics", .Sharing(.Open)), ("menus", "Menus", .MenuPage(.Open)), ("colours", "Colours", .Paint(.Open)), ("skin", "Appearance of controls", .Skin(.Open)), ("artwork", "Artwork panel", .Option(.Open { group: "ArtworkPanel", at: .None })), ("background", "Background", .Option(.Open { group: "Window", at: .None })), ("thumbs", "Thumbnails", .Option(.Open { group: "ArtworkCache", at: .None })), ("messages", "Messages", .Messages(.Open))
         ]
         for n in 0..(pages.len() + PAGES_IN_ROW - 1) / PAGES_IN_ROW {
             v.row_at("more-pages", n, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 8.0, align: .Center }) { mut v =>
@@ -281,10 +280,6 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         draw_choices(mut v, p.look, "tint", ["None", "For what stands out", "For everything"], .Some(p.wanted_look.tinted)) { i => Msg.Look(.Tint(i)) }
         v.text("behind-title", p.look.say("The artwork behind everything"), plain)
         draw_choices(mut v, p.look, "behind", behind_names(), .Some(p.wanted_look.behind)) { i => Msg.Look(.Behind(i)) }
-        draw_options(p, mut v, "Window", .None, width, field)
-        v.text("panel-title", p.look.say("The artwork panel"), plain)
-        draw_options(p, mut v, "ArtworkPanel", .None, width, field)
-        draw_options(p, mut v, "ArtworkCache", .None, width, field)
         v.text("disc-title", p.look.say("The artwork is shown as"), plain)
         v.row("disc", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
             let d = p.disc.settings

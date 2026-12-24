@@ -120,12 +120,15 @@ fn bar_items(p: Player, n: u64) -> Vec<MenuItem> {
 pub fn draw_bar(p: Player, mut v: ui.View<Msg>) {
     if !p.menu_bar { return }
     let c = p.look.colours.clone()
-    let plain = v.style(ui.Style { radius: 4.0, color: .Some(c.text), text_align: .Some(.Center), hover_bg: .Some(c.border) })
-    let open = v.style(ui.Style { radius: 4.0, color: .Some(c.text), text_align: .Some(.Center), bg: .Some(p.look.chosen) })
+    let l = p.look
+    let round = l.size_of("menu", "bar", "radius", 4.0)
+    let plain = v.style(ui.Style { radius: round, color: .Some(c.text), text_align: .Some(.Center), bg: .Some(l.wash_of("menu", "bar.normal", ui.Color.clear(), 0.0)), hover_bg: .Some(l.wash_of("menu", "bar.selected", c.border, 10.0)) })
+    let open = v.style(ui.Style { radius: round, color: .Some(c.text), text_align: .Some(.Center), bg: .Some(l.wash_of("menu", "bar.pressed", l.chosen, 22.0)) })
+    let whole = v.style(ui.Style { bg: .Some(l.wash_of("menu", "bar.panel", ui.Color.clear(), 100.0)), border_w: l.size_of("menu", "bar.panel", "borderWidth", 0.0), border: .Some(l.ink_of("menu", "bar.panel", "borderColour", c.border)), radius: l.size_of("menu", "bar.panel", "radius", 0.0) })
     let now: Option<u64> = if p.menu is .Some(m) { m.bar } else { .None }
-    v.row("menu-bar", ui.Box { w: .Fill, h: .Fixed { pt: BAR_HEIGHT }, align: .Center }) { mut v =>
+    v.row("menu-bar", ui.Box { w: .Fill, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: whole }) { mut v =>
         for i in 0..BAR_NAMES.len() {
-            v.row_ix(i, ui.Box { w: .Fixed { pt: BAR_WIDE }, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: if now == .Some(i) { open } else { plain } }) { mut v => v.text_box("name", p.look.say(BAR_NAMES[i]), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) })) }
+            v.row_ix(i, ui.Box { w: .Fixed { pt: BAR_WIDE }, h: .Fixed { pt: BAR_HEIGHT }, align: .Center, style: if now == .Some(i) { open } else { plain } }) { mut v => v.text_box("name", p.look.say(BAR_NAMES[i]), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.ink_of("menu", "bar.normal", "foregroundColour", c.text)), text_align: .Some(.Center) })) }
             v.on_click(.Menu(.Open { about: .Bar { menu: i }, x: 0.0, y: 0.0 }))
         }
     }

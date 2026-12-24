@@ -1,0 +1,361 @@
+/// How controls look by a theme: their shapes, borders and colours in each state. The names are those of the C++ version's
+/// theme files, so that both can use the same ones. What a theme doesn't say stays as it is without one.
+namespace fooyin
+
+/// One thing a theme can say about a control.
+pub struct SkinProperty {
+    pub control: str
+    pub page: str
+    /// Where it is in the control's part of the theme, and what it's called there.
+    pub group: str
+    pub name: str
+    pub kind: str
+    pub usual: str
+    /// The state whose value it has unless it has its own.
+    pub follows: str
+    pub label: str
+    pub about: str
+    /// Whether this player draws it. The others are only kept for the C++ version.
+    pub used: bool
+}
+
+/// A part of a control, with the pages of its states if it has some.
+pub struct SkinPart {
+    pub id: str
+    pub title: str
+    pub states: Vec<(str, str)>
+}
+
+pub struct SkinControl {
+    pub id: str
+    pub title: str
+    pub parts: Vec<SkinPart> = []
+    pub properties: Vec<SkinProperty> = []
+}
+
+/// Every control with all that there is to say about it.
+pub fn skin_controls() -> Vec<SkinControl> {
+    let out: Vec<SkinControl> = []
+    for l in SKIN_LINES {
+        let x = l.split("\t")
+        if x[0] == "#" {
+            out.push(SkinControl { id: x[1].clone(), title: x[2].clone() })
+            continue
+        }
+        let at = out.len() - 1
+        if x[0] == "-" {
+            let states: Vec<(str, str)> = []
+            if !x[3].is_empty() { for s in x[3].split(";") { let p = s.split(":"); states.push((p[1].clone(), p[2].clone())) } }
+            out[at].parts.push(SkinPart { id: x[1].clone(), title: x[2].clone(), states })
+            continue
+        }
+        let control = out[at].id.clone()
+        out[at].properties.push(SkinProperty { control, used: x[0].starts_with("!"), page: x[0][1..].clone(), group: x[1].clone(), name: x[2].clone(), kind: x[3].clone(), usual: x[4].clone(), follows: x[5].clone(), label: x[6].clone(), about: x[7].clone() })
+    }
+    out
+}
+
+/// What a theme says, by `control|group|name`: `true`, a number, a word, or a colour. That's one of Qt's names for what
+/// colours are for, `#aarrggbb`, or two of them with `>` or `v` between them for one that changes to the right or downwards.
+pub struct Skin {
+    pub said: Map<str, str> = Map.new()
+    /// What the theme says about single parts of the window, as it's written.
+    pub widgets: str = ""
+}
+
+pub fn skin_key(control: str, group: str, name: str) -> str { "$control|$group|$name" }
+
+/// Colours that can be named, as Qt does.
+pub const SKIN_ROLES: [str; 20] = ["Window", "WindowText", "Base", "AlternateBase", "Text", "PlaceholderText", "BrightText", "Button", "ButtonText", "Light", "Midlight", "Mid", "Dark", "Shadow", "Highlight", "HighlightedText", "Link", "LinkVisited", "ToolTipBase", "ToolTipText"]
+
+/// The colour in this theme for one of those names.
+pub fn Look.role(l: Look, name: str) -> Option<u32> {
+    let c = l.raw
+    // The theme can have one of its own for each.
+    if !l.skin.said.is_empty() { if l.skin.said.lookup(skin_key("palette", "", name)) is .Some(own) { if fycore.formatting.read_colour(own) is .Some(x) { return .Some(x.0) } } }
+    .Some(match name.clone() {
+        "Window" | "Base" => c.bg
+        "WindowText" | "Text" | "ButtonText" | "ToolTipText" => c.text
+        "AlternateBase" => blend(c.bg, c.text, 5)
+        "PlaceholderText" => c.muted
+        "BrightText" => 0xff0000
+        "Button" | "ToolTipBase" => c.surface
+        "Light" => blend(c.border, c.text, 10)
+        "Midlight" => c.border
+        "Mid" => blend(c.bg, c.subtle, 60)
+        "Dark" => blend(c.bg, 0, 20)
+        "Shadow" => blend(c.bg, 0, 60)
+        "Highlight" | "Accent" => c.accent
+        "HighlightedText" => c.on_accent
+        "Link" | "LinkVisited" => standing_out(c.accent, c.bg, 4.5)
+        _ => return .None
+    })
+}
+
+/// What a value says as a colour.
+pub fn Look.ink(l: Look, value: str) -> Option<ui.Color> {
+    let text = fycore.text.trimmed(value)
+    if text.is_empty() { return .None }
+    for role in [text.clone()] { if l.role(role) is .Some(c) { return .Some(ui.Color.from_rgb(c, 1.0)) } }
+    let .Some(c) = fycore.formatting.read_colour(text) else { return .None }
+    .Some(ui.Color.from_rgb(c.0, c.1.to_f32() / 255.0))
+}
+
+/// The two colours of one that changes from one side to another, and whether that's downwards.
+pub fn Look.inks(l: Look, value: str) -> Option<ui.Gradient> {
+    for mark in [">", "v"] {
+        let sides = value.split(" $mark ")
+        if sides.len() != 2 { continue }
+        return .Some(ui.Gradient { from: l.ink(sides[0])?, to: l.ink(sides[1])?, vertical: mark == "v" })
+    }
+    .None
+}
+
+/// What a theme says, or what it says about the state that one follows.
+fn Look.says(l: Look, control: str, group: str, name: str, follows: str) -> Option<str> {
+    if l.skin.said.is_empty() { return .None }
+    if l.skin.said.lookup(skin_key(control, group, name)) is .Some(x) { return .Some(x.clone()) }
+    if follows.is_empty() { return .None }
+    if l.skin.said.lookup(skin_key(control, follows, name)) is .Some(x) { .Some(x.clone()) } else { .None }
+}
+fn Look.size_of(l: Look, control: str, group: str, name: str, usual: f32) -> f32 {
+    let .Some(x) = l.says(control, group, name, if group == "normal" || group.is_empty() { "" } else { "normal" }) else { return usual }
+    std.num.clamp((fycore.number.to_double(x) ?? usual.to_f64()).to_f32(), -200.0, 2000.0)
+}
+fn Look.ink_of(l: Look, control: str, group: str, name: str, usual: ui.Color) -> ui.Color {
+    let .Some(x) = l.says(control, group, name, if group == "normal" || group.is_empty() || group.contains("panel") { "" } else { "normal" }) else { return usual }
+    if l.inks(x) is .Some(g) { return g.from }
+    l.ink(x) ?? usual
+}
+/// The same with how much of it there is, from another property in percent.
+fn Look.wash_of(l: Look, control: str, group: str, usual: ui.Color, much: f32) -> ui.Color {
+    let has = !(l.says(control, group, "backgroundColour", "") is .None) || !(l.says(control, group, "backgroundOpacity", "") is .None)
+    if !has { return usual }
+    l.ink_of(control, group, "backgroundColour", l.colours.accent).with_alpha(l.size_of(control, group, "backgroundOpacity", much) / 100.0)
+}
+fn Look.on_of(l: Look, control: str, group: str, name: str, usual: bool) -> bool {
+    let .Some(x) = l.says(control, group, name, if group == "normal" || group.is_empty() { "" } else { "normal" }) else { return usual }
+    x == "true"
+}
+/// Whether a theme says anything about a control.
+fn Look.dresses(l: Look, control: str) -> bool {
+    if l.skin.said.is_empty() { return false }
+    for k in l.skin.said.keys_view() { if k.starts_with("$control|") { return true } }
+    false
+}
+
+/// What a button's surface is in a state.
+pub struct Surface {
+    pub bg: ui.Color
+    pub fg: ui.Color
+    pub border: ui.Color
+    pub width: f32
+    pub gradient: Option<ui.Gradient> = .None
+}
+
+pub fn Look.surface_of(l: Look, control: str, state: str, usual: Surface) -> Surface {
+    let clear = ui.Color.clear()
+    let bg = if !l.on_of(control, state, "backgroundVisible", true) { clear } else { l.ink_of(control, state, "backgroundColour", usual.bg) }
+    let tint = l.size_of(control, state, "tintOpacity", 0.0)
+    if tint > 0.0 && l.on_of(control, state, "backgroundVisible", true) { bg = ui.Color.over_srgb(bg, l.ink_of(control, state, "tintColour", l.colours.accent), std.num.min(tint, 100.0) / 100.0) }
+    let gradient: Option<ui.Gradient> = if l.says(control, state, "backgroundColour", if state == "normal" { "" } else { "normal" }) is .Some(x) { l.inks(x) } else { .None }
+    Surface { bg, fg: l.ink_of(control, state, "foregroundColour", usual.fg), border: if l.on_of(control, state, "borderVisible", true) { l.ink_of(control, state, "borderColour", usual.border) } else { clear }, width: l.size_of(control, state, "borderWidth", usual.width), gradient }
+}
+
+/// Rows of lists: as they are, every other one, and those that are selected.
+pub struct RowLooks {
+    pub plain: ui.Style
+    pub other: ui.Style
+    pub chosen: ui.Style
+}
+
+pub fn Look.rows(l: Look, side: f32) -> RowLooks {
+    let t = l.colours
+    let radius = l.size_of("itemView", "", "radius", 4.0)
+    let pad = ui.Insets.xy(side, 0.0)
+    let clear = ui.Color.clear()
+    let over = l.wash_of("itemView", "hovered", t.border, 30.0)
+    let edge = if l.dresses("itemView") { l.ink_of("itemView", "hovered", "borderColour", t.accent).with_alpha(l.size_of("itemView", "hovered", "borderOpacity", 80.0) / 100.0) } else { clear }
+    let usual = l.ink_of("itemView", "normal", "borderColour", t.border).with_alpha(l.size_of("itemView", "normal", "borderOpacity", 0.0) / 100.0)
+    let wide = l.size_of("itemView", "normal", "borderWidth", 0.0)
+    RowLooks {
+        plain: ui.Style { bg: .Some(l.wash_of("itemView", "normal", clear, 0.0)), hover_bg: .Some(over), border: .Some(usual), hover_border: .Some(edge), border_w: wide, radius, pad }
+        other: ui.Style { bg: .Some(l.wash_of("itemView", "alternate", t.text.with_alpha(0.009), 100.0)), hover_bg: .Some(over), border: .Some(usual), hover_border: .Some(edge), border_w: wide, radius, pad }
+        chosen: ui.Style { bg: .Some(l.wash_of("itemView", "selected", l.chosen, 100.0)), border: .Some(l.ink_of("itemView", "selected", "borderColour", t.accent).with_alpha(l.size_of("itemView", "selected", "borderOpacity", 100.0) / 100.0)), border_w: if l.says("itemView", "selected", "borderColour", "") is .None && l.says("itemView", "selected", "borderWidth", "") is .None { 0.0 } else { l.size_of("itemView", "selected", "borderWidth", 1.0) }, radius, pad }
+    }
+}
+
+/// The rectangle that rows are selected with.
+pub fn Look.band_style(l: Look) -> ui.Style {
+    let a = l.colours.accent
+    ui.Style { bg: .Some(l.ink_of("rubberBand", "", "backgroundColour", a).with_alpha(l.size_of("rubberBand", "", "backgroundOpacity", 18.0) / 100.0)), border: .Some(l.ink_of("rubberBand", "", "borderColour", a).with_alpha(l.size_of("rubberBand", "", "borderOpacity", 100.0) / 100.0)), border_w: l.size_of("rubberBand", "", "borderWidth", 1.0), radius: l.size_of("rubberBand", "", "radius", 0.0) }
+}
+
+pub fn Look.tip_style(l: Look) -> ui.Style {
+    let c = l.colours
+    let pad = l.size_of("toolTip", "", "padding", 5.0)
+    let edge = if l.dresses("toolTip") { l.ink_of("toolTip", "", "borderColour", c.text).with_alpha(l.size_of("toolTip", "", "borderOpacity", 25.0) / 100.0) } else { c.subtle.with_alpha(0.5) }
+    ui.Style { overlay: true, blocks_input: false, bg: .Some(l.ink_of("toolTip", "", "backgroundColour", c.surface).with_alpha(l.size_of("toolTip", "", "backgroundOpacity", 100.0) / 100.0)), border_w: l.size_of("toolTip", "", "borderWidth", 1.0), border: .Some(edge), radius: l.size_of("toolTip", "", "radius", 5.0), pad: ui.Insets.xy(pad + 5.0, pad), shadow_blur: 10.0, shadow_dy: 3.0, shadow_alpha: 0.3 }
+}
+
+pub fn Look.header_style(l: Look) -> ui.Style {
+    let bg = l.wash_of("header", "normal", ui.Color.clear(), 100.0)
+    let tint = l.size_of("header", "normal", "tintOpacity", 0.0)
+    if tint > 0.0 { bg = ui.Color.over_srgb(bg, l.ink_of("header", "normal", "tintColour", l.colours.accent), std.num.min(tint, 100.0) / 100.0) }
+    let line = if l.says("header", "border", "width", "") is .None { 0.0 } else { l.size_of("header", "border", "width", 1.0) }
+    ui.Style { bg: .Some(bg), border_w: line, border: .Some(l.ink_of("header", "border", "colour", l.colours.border).with_alpha(l.size_of("header", "border", "opacity", 65.0) / 100.0)) }
+}
+
+/// Reads the `appearance` of a theme file.
+pub fn read_skin(json: str) -> Skin {
+    let out = Skin {}
+    let .Some(v) = (try std.json.decode<std.json.Value>(json)).ok() else { return out }
+    let .Object { keys, values } = v else { return out }
+    for i in 0..keys.len() {
+        if keys[i] == "widgets" { out.widgets = std.json.encode(values[i]); continue }
+        read_group(mut out, keys[i], "", values[i])
+    }
+    out
+}
+
+priv fn read_group(mut s: Skin, control: str, group: str, v: std.json.Value) {
+    let .Object { keys, values } = v else {
+        // Single values that aren't about a control.
+        s.said.insert(skin_key("general", group, control), std.json.encode(v))
+        return
+    }
+    for i in 0..keys.len() {
+        let x = values[i]
+        if x is .Object { keys: inner, .. } {
+            let is_colour = false
+            for k in 0..inner.len() { if inner[k] == "role" || inner[k] == "colour" || inner[k] == "linearGradient" { is_colour = true } }
+            if !is_colour {
+                read_group(mut s, control, if group.is_empty() { keys[i].clone() } else { "$group.${keys[i]}" }, x)
+                continue
+            }
+            s.said.insert(skin_key(control, group, keys[i]), colour_text(x))
+            continue
+        }
+        s.said.insert(skin_key(control, group, keys[i]), if x is .Str { value } { value.clone() } else { std.json.encode(x) })
+    }
+}
+
+/// A colour of a theme file as it's written here.
+priv fn colour_text(v: std.json.Value) -> str {
+    let role = text_at(v, "role")
+    if !role.is_empty() { return role }
+    let own = text_at(v, "colour")
+    if !own.is_empty() { return own }
+    let .Some(g) = (try v.get("linearGradient")).ok() else { return "" }
+    let across = text_at(g, "orientation") == "horizontal" || text_at(g, "orientation") == "alongControl"
+    let ends: Vec<str> = []
+    if (try g.get("stops")).ok() is .Some(s) { if s is .List { items } { for k in 0..items.len() { if (try items[k].get("colour")).ok() is .Some(c) { ends.push(colour_text(c)) } } } }
+    if (try g.get("colours")).ok() is .Some(s) { if s is .List { items } { for k in 0..items.len() { ends.push(colour_text(items[k])) } } }
+    if ends.len() < 2 { return if ends.is_empty() { "" } else { ends[0].clone() } }
+    "${ends[0]} ${if across { ">" } else { "v" }} ${ends[ends.len() - 1]}"
+}
+
+priv fn colour_json(text: str) -> str {
+    for mark in [">", "v"] {
+        let sides = text.split(" $mark ")
+        if sides.len() == 2 { return "{\"linearGradient\":{\"orientation\":\"${if mark == ">" { "horizontal" } else { "vertical" }}\",\"stops\":[{\"position\":0,\"colour\":${colour_json(sides[0])}},{\"position\":1,\"colour\":${colour_json(sides[1])}}]}}" }
+    }
+    let t = fycore.text.trimmed(text)
+    for r in SKIN_ROLES { if r == t { return "{\"role\":\"$t\"}" } }
+    "{\"colour\":${std.json.encode(t)}}"
+}
+
+/// The same as JSON again.
+pub fn Skin.json(s: Skin) -> str {
+    let kinds: Map<str, str> = Map.new()
+    for c in skin_controls() { for x in c.properties { kinds.insert(skin_key(x.control, x.group, x.name), x.kind.split(" ")[0].clone()) } }
+    let whole = "{}"
+    let keys = [k.clone() for k in s.said.keys_view()]
+    keys.sort()
+    for k in keys {
+        let x = k.split("|")
+        // Colours have their own place in a theme.
+        if x[0] == "palette" { continue }
+        let value = s.said.lookup(k) ?? ""
+        let kind = kinds.lookup(k) ?? ""
+        let json = if kind == "colour" || kind == "brush" { colour_json(value) } else if kind == "choice" { std.json.encode(value) } else if value == "true" || value == "false" || !(fycore.number.to_double(value) is .None) { value.clone() } else { std.json.encode(value) }
+        let path: Vec<str> = if x[0] == "general" { [] } else { [x[0].clone()] }
+        if !x[1].is_empty() { for g in x[1].split(".") { path.push(g.clone()) } }
+        path.push(x[2].clone())
+        whole = put_in(whole, path, 0, json)
+    }
+    if !s.widgets.is_empty() { whole = with_member(whole, "widgets", .Some(s.widgets.clone())) }
+    whole
+}
+
+/// Puts a value deep inside an object.
+priv fn put_in(json: str, path: Vec<str>, at: u64, value: str) -> str {
+    if at + 1 == path.len() { return with_member(json, path[at], .Some(value.clone())) }
+    let inner = member(json, path[at]) ?? "{}"
+    with_member(json, path[at], .Some(put_in(inner, path, at + 1, value)))
+}
+
+/// A tick box with its label.
+pub fn checkbox(mut v: ui.View<Msg>, look: Look, key: str, label: str, on: bool, round: bool, move msg: Msg) {
+    let t = look.colours
+    let kind = if round { "radioButton" } else { "checkBox" }
+    let extent = std.num.clamp(look.size_of(kind, "", "indicatorExtent", 20.0), 8.0, 48.0)
+    let inset = std.num.clamp(look.size_of(kind, "", "inset", 2.5), 0.0, extent / 2.0 - 2.0)
+    let side = extent - inset * 2.0
+    let bg = if on { look.ink_of(kind, "normal", "checkedBackgroundColour", t.accent) } else { look.ink_of(kind, "normal", "backgroundColour", t.surface) }
+    let tint = look.size_of(kind, "normal", "tintOpacity", 0.0)
+    if tint > 0.0 { bg = ui.Color.over_srgb(bg, look.ink_of(kind, "normal", if on { "checkedTintColour" } else { "tintColour" }, t.accent), std.num.min(tint, 100.0) / 100.0) }
+    let border = if on { look.ink_of(kind, "normal", "checkedBorderColour", t.accent) } else { look.ink_of(kind, "normal", "borderColour", t.text).with_alpha(look.size_of(kind, "normal", "uncheckedBorderOpacity", 45.0) / 100.0) }
+    let hovered = if on { look.ink_of(kind, "hovered", "checkedBackgroundColour", bg) } else { look.ink_of(kind, "hovered", "backgroundColour", bg) }
+    let box_style = v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(hovered), border: .Some(border), hover_border: .Some(look.ink_of(kind, "hovered", "borderColour", t.accent)), border_w: look.size_of(kind, "normal", "borderWidth", 1.0), radius: if round { side / 2.0 } else { std.num.min(look.size_of(kind, "", "radius", 4.0), side / 2.0) }, inherit_hover: true })
+    let ink = look.ink_of(kind, "normal", "markColour", look.on_accent)
+    let mark = std.num.min(look.size_of(kind, "", "markSize", if round { 6.0 } else { 8.0 }), side)
+    let wide = look.size_of(kind, "", "markWidth", 1.8)
+    let nothing = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    let text = v.style(ui.Style { color: .Some(t.text), clip_children: true })
+    v.stack(key, ui.Box { w: .Hug, h: .Hug }) { mut v =>
+        v.row("shown", ui.Box { w: .Hug, h: .Fixed { pt: std.num.max(extent, 22.0) }, gap: look.size_of(kind, "", "labelSpacing", 8.0), align: .Center }) { mut v =>
+            v.col("indicator", ui.Box { w: .Fixed { pt: extent }, h: .Fixed { pt: extent }, align: .Center, justify: .Center }) { mut v =>
+                v.col("box", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: box_style }) { mut v =>
+                    if !on { return }
+                    if round { v.rect("dot", ui.Box { w: .Fixed { pt: mark }, h: .Fixed { pt: mark }, style: v.style(ui.Style { bg: .Some(ink), radius: mark / 2.0 }) }) } else {
+                        v.canvas("tick", ui.Size { w: mark, h: mark }) { mut c, _ =>
+                            let line = ui.canvas.StrokeStyle { width: wide, ink }
+                            c.line(ui.canvas.Pt.new(0.0, mark * 0.55), ui.canvas.Pt.new(mark * 0.38, mark * 0.9), line)
+                            c.line(ui.canvas.Pt.new(mark * 0.38, mark * 0.9), ui.canvas.Pt.new(mark, mark * 0.12), line)
+                        }
+                    }
+                }
+            }
+            if !label.is_empty() { v.text_box("label", label, .Hug, .Fixed { pt: 20.0 }, text) }
+        }
+        v.button_box("action", if label.is_empty() { look.say("On") } else { label.clone() }, .Fill, .Fill, nothing, move msg)
+        v.describe(if on { ui.CHECKED } else { 0u8 }, "")
+    }
+}
+
+/// How far something is, as a bar with a text on it.
+pub fn progress(mut v: ui.View<Msg>, look: Look, key: str, part: f32, width: f32, text: str) {
+    let t = look.colours
+    let high = if text.is_empty() { look.size_of("progressBar", "track", "compactThickness", 6.0) } else { 18.0 }
+    let radius = look.size_of("progressBar", "track", if text.is_empty() { "compactRadius" } else { "radius" }, 4.0)
+    let track = v.style(ui.Style { bg: .Some(look.ink_of("progressBar", "normal", if text.is_empty() { "compactTrackColour" } else { "trackColour" }, t.border)), border: .Some(look.ink_of("progressBar", "normal", "borderColour", t.subtle.with_alpha(0.4))), border_w: look.size_of("progressBar", "track", "borderWidth", 0.0), radius, clip_children: true })
+    let fill = v.style(ui.Style { bg: .Some(look.ink_of("progressBar", "normal", "fillColour", t.accent)), radius: look.size_of("progressBar", "fill", "radius", radius) })
+    v.stack(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high }, style: track }) { mut v =>
+        v.rect("done", ui.Box { w: .Fixed { pt: std.num.clamp(part, 0.0, 1.0) * width }, h: .Fill, style: fill })
+        if !text.is_empty() && look.on_of("progressBar", "text", "visible", true) { v.text_box("text", text, .Fill, .Fixed { pt: high }, v.style(ui.Style { color: .Some(look.ink_of("progressBar", "normal", "textColour", t.text)), text_align: .Some(.Center), font: ui.Font.sized(11.0, 0u8) })) }
+    }
+}
+
+/// The colours for single uses on one line, and back.
+pub fn Skin.palette(s: Skin) -> str {
+    let out: Vec<str> = []
+    for group in ["", "disabled"] { for r in SKIN_ROLES { if s.said.lookup(skin_key("palette", group, r)) is .Some(x) { out.push("$group:$r:$x") } } }
+    std.text.join(out, " ")
+}
+pub fn Skin.read_palette(mut s: Skin, text: str) {
+    for x in text.split(" ") {
+        let parts = x.split(":")
+        if parts.len() == 3 { s.said.insert(skin_key("palette", parts[0], parts[1]), parts[2].clone()) }
+    }
+}

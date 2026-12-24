@@ -490,13 +490,19 @@ priv fn draw_items(p: Player, mut v: ui.View<Msg>, key: str, items: Vec<MenuItem
     let c = p.look.colours.clone()
     let whole = height_of(items)
     let high = std.num.min(whole, most)
-    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 6.0, pad: ui.Insets.all(MENU_PAD), shadow_blur: 18.0, shadow_dy: 6.0, shadow_alpha: 0.35, clip_children: true })
-    let plain = v.style(ui.Style { radius: 4.0, pad: ui.Insets.xy(8.0, 0.0), hover_bg: .Some(p.look.chosen) })
-    let picked = v.style(ui.Style { radius: 4.0, pad: ui.Insets.xy(8.0, 0.0), bg: .Some(p.look.chosen) })
-    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
-    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let l = p.look
+    let solid = l.size_of("menu", "panel", "backgroundOpacity", 100.0) / 100.0
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.ink_of("menu", "panel", "backgroundColour", c.surface).with_alpha(solid)), border_w: l.size_of("menu", "panel", "borderWidth", 1.0), border: .Some(l.ink_of("menu", "panel", "borderColour", c.subtle.with_alpha(0.4))), radius: l.size_of("menu", "panel", "radius", 6.0), pad: ui.Insets.all(MENU_PAD), shadow_blur: 18.0, shadow_dy: 6.0, shadow_alpha: 0.35, clip_children: true })
+    let side = l.size_of("menu", "", "horizontalPadding", 8.0)
+    let round = l.size_of("menu", "", "radius", 4.0)
+    let lit = l.wash_of("menu", "selected", l.chosen, 16.0)
+    let edge = l.size_of("menu", "selected", "borderWidth", 0.0)
+    let plain = v.style(ui.Style { radius: round, pad: ui.Insets.xy(side, 0.0), bg: .Some(l.wash_of("menu", "normal", ui.Color.clear(), 0.0)), hover_bg: .Some(lit), border_w: edge, border: .Some(ui.Color.clear()), hover_border: .Some(l.ink_of("menu", "selected", "borderColour", c.accent)) })
+    let picked = v.style(ui.Style { radius: round, pad: ui.Insets.xy(side, 0.0), bg: .Some(lit), border_w: edge, border: .Some(l.ink_of("menu", "selected", "borderColour", c.accent)) })
+    let text = v.style(ui.Style { color: .Some(l.ink_of("menu", "normal", "foregroundColour", c.text)), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(l.ink_of("menu", "disabled", "foregroundColour", c.muted)), clip_children: true })
     let right = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Right), clip_children: true })
-    let rule = v.style(ui.Style { bg: .Some(c.subtle.with_alpha(0.35)) })
+    let rule = v.style(ui.Style { bg: .Some(l.ink_of("menu", "separator", "lineColour", c.subtle.with_alpha(0.35))) })
     v.col("$key-place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
         v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: high } }) { mut v =>

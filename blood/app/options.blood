@@ -32,7 +32,7 @@ priv fn option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
     own
 }
 
-priv const OPTION_GROUPS: [str; 17] = ["Background", "BackgroundIn", "Window", "ArtworkPanel", "ArtworkSaving", "ArtworkSearch", "ArtworkCache", "LibraryFilter", "SavedFilterSelector", "TabStack", "Playlist", "PlaylistTabs", "PlaylistOrganiser", "LibraryTree", "PlaybackQueue", "DirectoryBrowser", "Sending"]
+priv const OPTION_GROUPS: [str; 18] = ["Splitter", "Background", "BackgroundIn", "Window", "ArtworkPanel", "ArtworkSaving", "ArtworkSearch", "ArtworkCache", "LibraryFilter", "SavedFilterSelector", "TabStack", "Playlist", "PlaylistTabs", "PlaylistOrganiser", "LibraryTree", "PlaybackQueue", "DirectoryBrowser", "Sending"]
 
 /// What's known of each, by its name.
 pub struct OptionTable {
@@ -261,7 +261,8 @@ pub fn draw_options(p: Player, mut v: ui.View<Msg>, group: str, at: Option<u64>,
     let c = p.look.colours.clone()
     let plain = v.style(ui.Style { color: .Some(c.text), clip_children: true })
     let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
-    let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let strong = v.style(ui.Style { color: .Some(p.look.ink_of("groupBox", "normal", "titleColour", c.text)), font: ui.Font { face: ui.FACE_SEMIBOLD } })
+    let numbers = field_like(mut v, p.look, "spinBox")
     for r in option_rows(group) {
         let key = r.0.clone()
         if r.2 == "title" {
@@ -275,8 +276,9 @@ pub fn draw_options(p: Player, mut v: ui.View<Msg>, group: str, at: Option<u64>,
         if kind == "flag" {
             let on = value == "true"
             v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: if r.5.is_empty() { 28.0 } else { 42.0 } }, gap: 12.0, align: .Center }) { mut v =>
-                button(mut v, p.look, "switch", if on { p.look.say("On") } else { p.look.say("Off") }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Option(.Set { at, key: key.clone(), value: if on { "false" } else { "true" } }))
-                v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 90.0, 100.0) }, gap: 2.0 }) { mut v =>
+                checkbox(mut v, p.look, "switch", if r.5.is_empty() { label } else { "" }, on, false, .Option(.Set { at, key: key.clone(), value: if on { "false" } else { "true" } }))
+                if r.5.is_empty() { return }
+                v.col("about", ui.Box { w: .Fixed { pt: std.num.max(width - 60.0, 100.0) }, gap: 2.0 }) { mut v =>
                     v.text_box("title", label, .Fill, .Fixed { pt: 18.0 }, plain)
                     if !r.5.is_empty() { v.text_box("more", p.look.say(r.5), .Fill, .Fixed { pt: 18.0 }, muted) }
                 }
@@ -303,12 +305,15 @@ pub fn draw_options(p: Player, mut v: ui.View<Msg>, group: str, at: Option<u64>,
                 let less = as_number(p, key, "${now - step}")
                 let more = as_number(p, key, "${now + step}")
                 button(mut v, p.look, "less", "−", ui.kit.ButtonStyle { size: .Sm, disabled: less == now }, .Option(.Set { at, key: key.clone(), value: "$less" }))
-                v.col("typed", ui.Box { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 } }) { mut v => v.field("value", "", value, field) { move text => Msg.Option(.Set { at, key: key.clone(), value: text }) } }
+                v.col("typed", ui.Box { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 } }) { mut v => v.field("value", "", value, numbers) { move text => Msg.Option(.Set { at, key: key.clone(), value: text }) } }
                 button(mut v, p.look, "more", "+", ui.kit.ButtonStyle { size: .Sm, disabled: more == now }, .Option(.Set { at, key: key.clone(), value: "$more" }))
                 if words.len() > 4 { v.text("unit", words[4], muted) }
                 return
             }
-            if kind == "colour" || kind == "brush" { v.rect("shows", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, style: v.style(ui.Style { bg: .Some(as_colour(value) ?? ui.Color.clear()), border: .Some(c.subtle), border_w: 1.0, radius: 4.0 }) }) }
+            if kind == "colour" || kind == "brush" {
+                v.rect("shows", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, style: v.style(ui.Style { bg: .Some(as_colour(value) ?? ui.Color.clear()), border: .Some(c.subtle), border_w: 1.0, radius: 4.0 }) })
+                v.on_click(.Pick(.Open { what: .Setting { at, key: key.clone() }, now: value.clone() })) 
+            }
             let hint = match kind.clone() { "colour" | "brush" => p.look.say("As in the theme"), "font" => p.look.say("Such as Noto Sans, 12"), _ => "" }
             v.field("value", hint, value, field) { move text => Msg.Option(.Set { at, key: key.clone(), value: text }) }
         }

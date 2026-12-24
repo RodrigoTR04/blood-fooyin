@@ -29,6 +29,8 @@ pub struct PaintPage {
     priv strength: f32 = 0.0
     priv light: f32 = 0.0
     pub recent: Vec<u32> = []
+    /// Those that were kept in the window for choosing one.
+    pub custom: Vec<u32> = []
     pub name: str = ""
 }
 
@@ -37,6 +39,10 @@ priv const PAINT_ROLES: [str; 12] = [
     "Background", "Text", "What stands out", "Panels and buttons", "Lines", "Quiet text", "Headings", "Text on what stands out", "Behind what's playing", "Visuals", "Their peaks", "Waveform"
 ]
 priv const APART: u64 = 8
+/// What `SKIN_ROLES` are called for people.
+priv const ROLE_NAMES: [str; 20] = [
+    "Window", "Foreground", "Base", "Base (Alternate)", "Text", "Placeholder text", "Foreground (Bright)", "Button (Background)", "Button (Foreground)", "Light", "Midlight", "Mid", "Dark", "Shadow", "Highlight", "Highlighted text", "Link", "Link (Visited)", "ToolTip (Background)", "ToolTip (Foreground)"
+]
 priv const MOST_RECENT: u64 = 14
 
 /// A colour by its hue, strength and brightness, each from 0 to 1, and back.
@@ -191,6 +197,7 @@ pub fn draw_paint(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
         v.space()
         v.col("name-box", ui.Box { w: .Fixed { pt: 170.0 }, h: .Hug }) { mut v => v.field("name", p.look.say("Name, to keep it"), p.paint.name, field) { move text => Msg.Paint(.Name(text)) } }
         button(mut v, p.look, "keep", p.look.say("Keep"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(p.paint.name).is_empty() }, .Paint(.Keep))
+        button(mut v, p.look, "controls", p.look.say("Edit appearance…"), small, .Skin(.Open))
         button(mut v, p.look, "close", p.look.say("Close"), small, .Paint(.Close))
     }
     v.scroll("paint", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
@@ -210,6 +217,7 @@ pub fn draw_paint(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
             v.col("mix", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
                 v.row("now", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, gap: 12.0, align: .Center }) { mut v =>
                     draw_swatch(mut v, "large", .Some(here.0), c, 90.0, 52.0)
+                    v.on_click(.Pick(.Open { what: .Role(p.paint.role), now: hex_of(here.0) }))
                     v.col("hex-box", ui.Box { w: .Fixed { pt: 110.0 }, h: .Hug }) { mut v => v.field("hex", "#rrggbb", if here.1 { hex_of(here.0) } else { "" }, field) { move text => Msg.Paint(.Hex(text)) } }
                     if p.paint.role >= 3 { button(mut v, p.look, "usual", if p.paint.role < APART { p.look.say("Work it out from the others") } else { p.look.say("As in the theme") }, ui.kit.ButtonStyle { size: .Sm, disabled: !here.1 }, .Paint(.Usual)) }
                 }
@@ -246,6 +254,20 @@ pub fn draw_paint(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
                 }
             }
         }
+        v.text_box("palette-title", p.look.say("Colours for single uses"), .Fill, .Fixed { pt: 22.0 }, strong)
+        v.text_box("palette-about", p.look.say("Controls can go by these, and theme files have them for the C++ version. Without one it's mixed from those above."), .Fixed { pt: width - 14.0 }, .Fixed { pt: 20.0 }, muted)
+        for group in ["", "disabled"] { for r in 0..(SKIN_ROLES.len() + 3) / 4 { v.row("palette-$group-$r", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+            for i in r * 4..std.num.min(r * 4 + 4, SKIN_ROLES.len()) {
+                let key = skin_key("palette", group, SKIN_ROLES[i])
+                let own = p.look.skin.said.lookup(key)
+                v.row("one-$i", ui.Box { w: .Fixed { pt: (width - 60.0) / 4.0 }, h: .Fill, gap: 6.0, align: .Center }) { mut v =>
+                    draw_swatch(mut v, "swatch", if own is .Some(o) { as_solid(p, o) } else { p.look.role(SKIN_ROLES[i]) }, c, 26.0, 16.0)
+                    v.on_click(.Pick(.Open { what: .Control(key.clone()), now: if own is .Some(o) { o.clone() } else { hex_of(p.look.role(SKIN_ROLES[i]) ?? 0) } }))
+                    v.text_box("name", if group.is_empty() { p.look.say(ROLE_NAMES[i]) } else { p.look.fill("%1 (Disabled)", [p.look.say(ROLE_NAMES[i])]) }, .Fixed { pt: (width - 60.0) / 4.0 - 70.0 }, .Fixed { pt: 20.0 }, if own is .None { muted } else { plain })
+                    if !(own is .None) { button(mut v, p.look, "unset", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Skin(.Unset(key.clone()))) }
+                }
+            }
+        } } }
         v.text_box("from-title", p.look.say("Start from"), .Fill, .Fixed { pt: 22.0 }, strong)
         draw_choices(mut v, p.look, "from", p.wanted_look.names(), .None) { i => Msg.Paint(.From(i)) }
     }

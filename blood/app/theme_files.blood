@@ -7,6 +7,9 @@ pub struct ThemeFile {
     pub colours: Option<Colours>
     pub font: str
     pub lyrics_font: str
+    /// What it says about controls, as it's written, and its colours for single uses.
+    pub appearance: str = ""
+    pub palette: str = ""
 }
 
 /// What's asked of a theme file, until the main loop gets to it.
@@ -118,6 +121,17 @@ pub fn read_theme_file(text: str) -> Result<ThemeFile, str> {
     let empty = if shapes is .Some(x) { if x is .Object { keys: names, .. } { names.len() == 0 } else { true } } else { true }
     if count == 0 && font_keys.len() == 0 && empty { return .Err("it's empty") }
     out.colours = made_of(out.name, all, least)
+    if shapes is .Some(x) { if !empty { out.appearance = std.json.encode(x) } }
+    let some: Vec<str> = []
+    for r in SKIN_ROLES {
+        for key in [("!$r", ""), (r.clone(), ""), ("-$r", "disabled")] {
+            let .Some(c) = all.lookup(key.0) else { continue }
+            // The one for windows that are in use comes first.
+            if key.0 == r && all.contains("!$r") { continue }
+            some.push("${key.1}:$r:#${std.text.fmt_hex_u64((least.lookup(key.0) ?? 255).to_u64(), 2)}${std.text.fmt_hex_u64(c.to_u64(), 6)}")
+        }
+    }
+    out.palette = std.text.join(some, " ")
     .Ok(out)
 }
 
@@ -157,14 +171,20 @@ priv fn palette_of(c: Colours) -> Vec<(str, u32)> {
 }
 
 /// A theme as a file that the C++ version can open too.
-pub fn theme_file_text(c: Colours, font: str, lyrics_font: str) -> str {
+pub fn theme_file_text(c: Colours, font: str, lyrics_font: str, skin: Skin) -> str {
     let colours = palette_of(c)
+    for group in ["", "disabled"] { for r in SKIN_ROLES { if skin.said.lookup(skin_key("palette", group, r)) is .Some(x) { if fycore.formatting.read_colour(x) is .Some(own) {
+        let name = "${if group.is_empty() { "all" } else { group.clone() }}.$r"
+        colours = [y.clone() for y in colours if y.0 != name]
+        colours.push((name, own.0))
+    } } } }
+    let shapes = skin.json()
     let fonts: Vec<str> = []
     if !fycore.text.trimmed(font).is_empty() { fonts.push("        \"default\": ${font_json(fycore.text.trimmed(font))}") }
     if !fycore.text.trimmed(lyrics_font).is_empty() { fonts.push("        \"$LYRICS_CLASS\": ${font_json(fycore.text.trimmed(lyrics_font))}") }
     let written = std.text.join(["        \"${x.0}\": \"#ff${std.text.fmt_hex_u64(x.1.to_u64(), 6)}\"" for x in colours], ",\n")
     let listed = if fonts.is_empty() { "{}" } else { "{\n${std.text.join(fonts, ",\n")}\n    }" }
-    "{\n    \"format\": \"fooyin-theme\",\n    \"version\": 2,\n    \"name\": ${std.json.encode(c.name)},\n    \"colours\": {\n$written\n    },\n    \"fonts\": $listed\n}\n"
+    "{\n    \"format\": \"fooyin-theme\",\n    \"version\": 2,\n    \"name\": ${std.json.encode(c.name)},\n    \"colours\": {\n$written\n    },\n    \"fonts\": $listed${if shapes == "{}" { "" } else { ",\n    \"appearance\": $shapes" }}\n}\n"
 }
 
 /// The colours of a theme on one line, and back.
@@ -187,9 +207,11 @@ pub fn Player.take_theme(mut p: Player, text: str) -> str {
     }
     if !t.font.is_empty() { p.wanted_look.font = t.font.clone() }
     if !t.lyrics_font.is_empty() { p.wanted_look.lyrics_font = t.lyrics_font.clone() }
+    p.look.skin = read_skin(t.appearance)
+    p.look.skin.read_palette(t.palette)
     if move t.colours is .Some(c) {
         p.add_theme(c)
-    } else if t.font.is_empty() && t.lyrics_font.is_empty() { return "${t.name} has nothing that can be used here" }
+    } else if t.font.is_empty() && t.lyrics_font.is_empty() && t.appearance.is_empty() { return "${t.name} has nothing that can be used here" }
     p.dress()
     "Using ${t.name}"
 }

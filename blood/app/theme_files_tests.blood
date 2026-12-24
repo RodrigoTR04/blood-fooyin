@@ -6,7 +6,7 @@ priv fn themed(version: str, colours: str, fonts: str, more: str) -> str { "{\"f
 
 test "every theme comes back from its file" {
     for c in colours() {
-        let text = theme_file_text(c, "", " Noto \"Serif\" ")
+        let text = theme_file_text(c, "", " Noto \"Serif\" ", Skin {})
         let t = match read_theme_file(text) { .Ok(t) => t, .Err(w) => { assert w == ""; return } }
         let Some(back) = t.colours else { assert false; return }
         assert t.name == c.name && t.font.is_empty() && t.lyrics_font == "Noto \"Serif\""
@@ -43,10 +43,10 @@ test "themes from files stay in the list" {
     let _ = doing(mut p, .Look(.OpenFile))
     assert (if move std.mem.take(mut p.theme_wish) is .Some(w) { if w is .Open(path) { path == "~/a" } else { false } } else { false })
     let own = Colours { name: "Nord", accent: 0x00ff00, ..colours()[0] }
-    assert p.take_theme(theme_file_text(own, "Some Font", "")) == "Using Nord"
+    assert p.take_theme(theme_file_text(own, "Some Font", "", Skin {})) == "Using Nord"
     // It doesn't take the place of the one that's built in.
     assert p.look.name == "Nord (file)" && p.look.raw.accent == 0x00ff00 && p.wanted_look.font == "Some Font" && p.wanted_look.names().len() == count + 1
-    let _ = p.take_theme(theme_file_text(own, "", ""))
+    let _ = p.take_theme(theme_file_text(own, "", "", Skin {}))
     assert p.wanted_look.names().len() == count + 1
     let back = read_session(p.session(900.0, 600.0).text()).look.clone()
     assert back.name == "Nord (file)" && back.look().raw.accent == 0x00ff00 && back.kept.len() == 1

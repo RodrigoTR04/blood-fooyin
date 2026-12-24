@@ -112,10 +112,11 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
     let columns = p.shown_columns()
     let marked = [c.has_marks() for c in columns]
     let high = p.track_height()
-    let plain = v.style(ui.Style { hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
-    let chosen = v.style(ui.Style { bg: .Some(p.look.chosen), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let row_looks = p.look.rows(MARGIN)
+    let plain = v.style(row_looks.plain)
+    let chosen = v.style(row_looks.chosen)
     let striped = p.flag("PlaylistWidget/AlternatingColours")
-    let other = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.009)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
+    let other = v.style(row_looks.other)
     let own_font = !p.opt("PlaylistWidget/PlayingRowFont").is_empty()
     let playing_font = if own_font { p.font_of("PlaylistWidget/PlayingRowFont").plain() } else { f.bold() }
     let found = v.style(ui.Style { bg: .Some(theme.accent.with_alpha(0.16)), hover_bg: .Some(theme.border), radius: 4.0, pad: ui.Insets.xy(MARGIN, 0.0) })
@@ -257,10 +258,10 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
     let z = f.times()
     let widths = column_widths(p, width)
     let theme = p.look.colours.clone()
-    let head = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), pad: ui.Insets.zero() })
-    let head_middle = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), text_align: .Some(.Center), pad: ui.Insets.zero() })
-    let head_right = v.style(ui.Style { font: f.plain(), color: .Some(theme.subtle), hover_color: .Some(theme.text), text_align: .Some(.Right), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } })
-    v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT * z }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0) }) { mut v =>
+    let head = v.style(ui.Style { font: f.plain(), color: .Some(p.look.ink_of("header", "normal", "foregroundColour", theme.subtle)), hover_color: .Some(p.look.ink_of("header", "hovered", "foregroundColour", theme.text)), pad: ui.Insets.zero() })
+    let head_middle = v.style(ui.Style { font: f.plain(), color: .Some(p.look.ink_of("header", "normal", "foregroundColour", theme.subtle)), hover_color: .Some(p.look.ink_of("header", "hovered", "foregroundColour", theme.text)), text_align: .Some(.Center), pad: ui.Insets.zero() })
+    let head_right = v.style(ui.Style { font: f.plain(), color: .Some(p.look.ink_of("header", "normal", "foregroundColour", theme.subtle)), hover_color: .Some(p.look.ink_of("header", "hovered", "foregroundColour", theme.text)), text_align: .Some(.Right), pad: ui.Insets { left: 0.0, top: 0.0, right: 8.0, bottom: 0.0 } })
+    v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT * z }, align: .Center, pad: ui.Insets.xy(MARGIN, 0.0), style: v.style(p.look.header_style()) }) { mut v =>
         let columns = p.shown_columns()
         if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
         for n in 0..columns.len() {
@@ -412,23 +413,34 @@ priv fn draw_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     }
 }
 
-priv fn field_spec(mut v: ui.View<Msg>, look: Look) -> ui.FieldSpec {
+priv fn field_spec(mut v: ui.View<Msg>, look: Look) -> ui.FieldSpec { field_like(mut v, look, "lineEdit") }
+
+/// A field, as the theme has those for text or for numbers.
+priv fn field_like(mut v: ui.View<Msg>, look: Look, control: str) -> ui.FieldSpec {
     let theme = look.colours.clone()
+    let bg = if look.on_of(control, "normal", "backgroundVisible", true) { look.ink_of(control, "normal", "backgroundColour", theme.surface) } else { ui.Color.clear() }
+    let edge = look.ink_of(control, "normal", "borderColour", theme.subtle.with_alpha(0.5))
     let style = v.style(ui.Style {
-        bg: .Some(theme.surface)
+        bg: .Some(bg)
+        hover_bg: .Some(look.ink_of(control, "hovered", "backgroundColour", bg))
+        pressed_bg: .Some(look.ink_of(control, "focused", "backgroundColour", bg))
         color: .Some(theme.text)
-        border: .Some(theme.subtle.with_alpha(0.5))
-        border_w: 1.0
-        radius: 5.0
-        pad: ui.Insets.xy(8.0, 0.0)
+        border: .Some(edge)
+        hover_border: .Some(look.ink_of(control, "hovered", "borderColour", edge))
+        pressed_border: .Some(look.ink_of(control, "focused", "borderColour", edge))
+        border_w: look.size_of(control, "normal", "borderWidth", 1.0)
+        radius: look.size_of(control, "", "radius", 5.0)
+        pad: ui.Insets.xy(look.size_of(control, "", "horizontalPadding", 8.0), 0.0)
     })
-    ui.FieldSpec { h: .Fixed { pt: 28.0 }, style }
+    ui.FieldSpec { h: .Fixed { pt: std.num.clamp(look.size_of(control, "", "minimumHeight", 28.0), 20.0, 40.0) }, style }
 }
 
 priv fn draw_bottom(p: Player, mut v: ui.View<Msg>, width: f32) {
     v.row("bottom", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
         let style = v.style(ui.Style { color: .Some(p.look.colours.muted), clip_children: true })
-        v.text_box("status", p.status(), .Fixed { pt: std.num.max(width - 270.0, 80.0) }, .Hug, style)
+        let shows = p.to_look > 0 && width > 640.0
+        v.text_box("status", p.status(), .Fixed { pt: std.num.max(width - 270.0 - if shows { 150.0 } else { 0.0 }, 80.0) }, .Hug, style)
+        if shows { progress(mut v, p.look, "how-far", p.looked.to_f32() / std.num.max(p.to_look, 1).to_f32(), 142.0, "${p.looked * 100 / std.num.max(p.to_look, 1)}%") }
         v.space()
         draw_rating(p, mut v)
     }
@@ -470,6 +482,7 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         draw_drag(p, mut v)
         draw_open_menu(p, mut v)
         draw_ask(p, mut v)
+        draw_picker(p, mut v)
     }
 }
 
@@ -483,6 +496,11 @@ priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {
     if p.tools || empty { draw_tools(p, mut v, field) }
     if p.equaliser_open {
         draw_equaliser(p, mut v, width, field)
+        draw_bottom(p, mut v, width)
+        return
+    }
+    if p.skin_page.open {
+        draw_skin(p, mut v, width, field)
         draw_bottom(p, mut v, width)
         return
     }

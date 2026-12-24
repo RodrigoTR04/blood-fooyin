@@ -3,7 +3,7 @@ namespace fooyin
 
 /// The pages that have them.
 @derive(Copy, Eq)
-pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads, Sort }
+pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads, Sort, Skin }
 
 pub struct Preset {
     /// `equaliser`, `sound`, `convert`, `organise`, `auto`, `tree`, `columns`, `heads`, `sort` or `search`.
@@ -31,6 +31,7 @@ priv fn kind_name(k: PresetKind) -> str {
         .Columns => "columns"
         .Heads => "heads"
         .Sort => "sort"
+        .Skin => "skin"
     }
 }
 
@@ -42,7 +43,7 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != SEARCH_KIND) || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != "skin" && kind != SEARCH_KIND) || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
@@ -67,6 +68,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                 .Columns => columns_text(p.columns_page.drafts)
                 .Heads => if p.list_style is .Some(s) { s.text() } else { "" }
                 .Sort => p.arrange.script.clone()
+                .Skin => p.look.skin.json()
             }
             let new = Preset { kind: kind_name(kind), name, text }
             p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
@@ -101,6 +103,7 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                     p.show_albums = true
                     refresh(mut p)
                 }
+                "skin" => { p.look.skin = read_skin(one.text) }
                 "sort" => {
                     p.arrange.script = one.text.clone()
                     p.update_arrange(.Sort, mut out, mut jobs)
