@@ -390,6 +390,7 @@ priv fn written_about(l: fycore.layout.Layout, at: u64) -> Vec<(str, str, str)> 
     let out: Vec<(str, str, str)> = []
     let n = l.nodes[at]
     if n.widget == "ScriptDisplay" { out.push(("Script", n.text_of("Script"), "Such as %title%$$crlf()%artist%")) }
+    if n.widget == "ArtworkPanel" { out.push(("Shown as", "", "")) }
     if n.widget == "LibraryFilter" { out.push(("Column", filter_text(n), "Such as Album, Year = %album% then %year%")) }
     if l.parent(at) is .Some(up) { if l.nodes[up.0].widget == fycore.layout.TABS { out.push(("Tab", n.title.clone(), part_name(n.widget))) } }
     out
@@ -449,12 +450,19 @@ priv fn draw_arranging(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, 
     v.row("writing", line) { mut v =>
         for x in about {
             let what = x.0.clone()
+            if what == "Shown as" {
+                v.text("label-disc", what, muted)
+                let now = p.disc_now().style
+                for i in 0..DISC_NAMES.len() { button(mut v, p.look, "disc-$i", DISC_NAMES[i], ui.kit.ButtonStyle { kind: if now == i { .Secondary } else { .Ghost }, size: .Sm }, .Free(.Disc(i))) }
+                continue
+            }
             v.text("label-$what", what, muted)
             v.field("field-$what", x.2, x.1, field) { move text => if what == "Script" { Msg.Free(.Script(text)) } else if what == "Column" { Msg.Free(.Column(text)) } else { Msg.Free(.Title(text)) } }
         }
         if n.widget == "LibraryFilter" {
             let size = tile_of(n).to_u64()
             button(mut v, p.look, "tiles", if size > 0 { "Covers: yes" } else { "Covers: no" }, ui.kit.ButtonStyle { kind: if size > 0 { .Primary } else { .Secondary }, size: .Sm }, .Free(.Tiles(if size > 0 { 0 } else { USUAL_TILE.to_u64() })))
+            button(mut v, p.look, "flow", if is_flow(n) { "Flow: yes" } else { "Flow: no" }, ui.kit.ButtonStyle { kind: if is_flow(n) { .Primary } else { .Secondary }, size: .Sm }, .Free(.Flow))
             if size > 0 {
                 button(mut v, p.look, "smaller", "−", small, .Free(.Tiles(std.num.max(size, 80) - 20)))
                 button(mut v, p.look, "larger", "+", small, .Free(.Tiles(std.num.min(size + 20, 400))))

@@ -64,6 +64,8 @@ priv fn expand_home(move job: fylibrary.Job, home: str) -> fylibrary.Job {
 priv struct Uploaded {
     key: str
     art: Artwork
+    /// The same as a disc, if that's how it's shown.
+    disc: Option<fyaudio.Image> = .None
 }
 
 /// How many pictures are kept for going back to.
@@ -81,11 +83,18 @@ priv fn show_artwork(
     let Some(info) = r.window(.Main) else { return }
     if p.next_cover(info.w, info.h, info.scale) is .Some(request) {
         let ready: Option<Artwork> = .None
-        for u in kept { if u.key == request.key { ready = .Some(u.art) } }
+        let disc: Option<fyaudio.Image> = .None
+        for u in kept { if u.key == request.key {
+            ready = .Some(u.art)
+            disc = u.disc.clone()
+        } }
         if ready is .None {
             let address = p.station_picture(request.track)
             if address.is_empty() { let _ = requests.send(request) } else { let _ = icons.send(IconRequest { key: request.key.clone(), address, room: request.room, large: true }) }
-        } else { p.show_cover(request.key, ready) }
+        } else {
+            p.show_cover(request.key, ready)
+            p.show_disc(disc)
+        }
         r.invalidate(.Main)
     }
     let loaded: Vec<fylibrary.CoverFound> = []
@@ -100,10 +109,11 @@ priv fn show_artwork(
                 let small = softened(image.rgba, image.width, image.height)
                 if !small.is_empty() { let _ = r.with_window(.Main) { mut sh => soft = sh.upload_image(small.view_of(), SOFT_SIDE, SOFT_SIDE) } }
                 let ready = Artwork { image: id, width: image.width, height: image.height, tint: c.tint, soft }
-                kept.push(Uploaded { key: c.key.clone(), art: ready })
+                kept.push(Uploaded { key: c.key.clone(), art: ready, disc: c.square.clone() })
                 art = .Some(ready)
             }
         }
+        if c.key == p.art_key { p.show_disc(c.square) }
         p.show_cover(c.key, art)
         r.invalidate(.Main)
     }
@@ -121,8 +131,28 @@ priv fn show_artwork(
     }
 }
 
+/// Draws the covers of a filter that's a flow.
+priv fn draw_covers_flow(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost, std.sys.Clock } {
+    let .Some(info) = r.window(.Main) else { return }
+    let Some(m) = p.draw_flow(fycore.date.now_ms(), info.scale) else { return }
+    let id = p.flow.picture
+    let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, m.rgba.view_of(), m.width, m.height) }
+    p.flow.picture = id
+    r.invalidate(.Main)
+}
+
+/// Turns the artwork if it's a disc.
+priv fn turn_disc(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost, std.sys.Clock } {
+    let .Some(info) = r.window(.Main) else { return }
+    let Some(m) = p.draw_disc(fycore.date.now_ms(), info.w - MARGIN * 2.0) else { return }
+    let id = p.disc.picture
+    let _ = r.with_window(.Main) { mut sh => id = sh.replace_image(id, m.rgba.view_of(), m.width, m.height) }
+    p.disc.picture = id
+    r.invalidate(.Main)
+}
+
 /// Keeps the small covers in the list up to date.
-priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.CoverRequest>, found: std.sync.Channel<fylibrary.CoverFound>, icons: std.sync.Channel<IconRequest>) needs { ui.WindowHost } {
+priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std.sync.Channel<fylibrary.CoverRequest>, found: std.sync.Channel<fylibrary.CoverFound>, icons: std.sync.Channel<IconRequest>) needs { ui.WindowHost, std.sys.Clock } {
     let .Some(info) = r.window(.Main) else { return }
     for request in p.wanted_thumbs(info.scale) { let _ = requests.send(request.clone()) }
     for request in p.wanted_list_pictures(info.scale) { let _ = requests.send(request.clone()) }
@@ -130,6 +160,7 @@ priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std
     let all: Vec<fylibrary.CoverFound> = []
     if found.drain(mut all) > 0 {
         for f in all {
+            if p.flow_found(f) { continue }
             let .Some(image) = f.image else { continue }
             let .Some(old) = p.thumbs.remove(f.key) else { continue }
             let id = ui.ImageId.none()
@@ -541,7 +572,7 @@ priv fn show(
             if p.look.light { spec.theme = .Light }
             sh.window_with(.Main, p.texts.title_now, spec)
             sh.on_close(.CloseWindow)
-            sh.every("tick", std.time.millis(p.pace()), .Tick)
+            sh.every("tick", std.time.millis(if p.flow_moves(fycore.date.now_ms()) { std.num.min(p.pace(), 16) } else { p.pace() }), .Tick)
         },
         { _, p, mut v => draw(p, mut v) },
         { mut p, move msg, mut cmds =>
@@ -659,7 +690,9 @@ priv fn show(
         if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
         if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
         show_artwork(mut r, mut p, mut kept, requests, covers, icons)
+        turn_disc(mut r, mut p)
         show_thumbs(mut r, mut p, thumbs, thumbs_found, icons)
+        draw_covers_flow(mut r, mut p)
         for job in move std.mem.take(mut p.scrobble.to_do) { let _ = scrobbles.send(move job) }
         let said: Vec<fyonline.ScrobbleFound> = []
         for command in move std.mem.take(mut p.quick.to_run) { let _ = launches.send(command) }

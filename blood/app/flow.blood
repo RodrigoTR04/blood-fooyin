@@ -1,0 +1,351 @@
+/// Filters as covers in a flow: one in the middle, and the others at an angle to its sides.
+namespace fooyin
+
+/// How the flow looks, by the C++ version's names and usual values. Most are in percent of a cover's size.
+@derive(Copy, Eq)
+pub struct FlowStyle {
+    /// Pictures, CDs or records, as in `DISC_NAMES`.
+    pub style: u64 = 0
+    pub tilt: i64 = 55
+    pub centre: i64 = 70
+    pub side: i64 = 30
+    /// How many are on each side, or 0 for as many as fit.
+    pub each: i64 = 0
+    /// How large each is next to the one before it, and the least of that.
+    pub shrinks: i64 = 85
+    pub least: i64 = 0
+    pub depth: i64 = 100
+    pub fades: i64 = 30
+    pub reflects: bool = true
+    pub reflection: i64 = 30
+    pub strength: i64 = 40
+    pub gap: i64 = 2
+    pub labels: bool = true
+    pub label_gap: i64 = 10
+    pub glides: bool = true
+    pub ms: i64 = 200
+    /// How far the wheel goes, in percent.
+    pub wheel: i64 = 100
+}
+
+/// Reads the `CoverFlow` of a layout's filter. What isn't there or makes no sense is as usual.
+pub fn read_flow(text: str) -> FlowStyle {
+    let s = FlowStyle {}
+    let .Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return s }
+    s.style = number_in(v, "Style", 0, 0, 2).to_u64()
+    s.tilt = number_in(v, "SideArtworkTilt", s.tilt, -85, 85)
+    s.centre = number_in(v, "CentreSpacing", s.centre, 20, 200)
+    s.side = number_in(v, "SideSpacing", s.side, 0, 100)
+    s.each = number_in(v, "ItemsPerSide", s.each, 0, 20)
+    s.shrinks = number_in(v, "SizeProgression", s.shrinks, 20, 100)
+    s.least = number_in(v, "MinimumArtworkSize", s.least, 0, 100)
+    s.depth = number_in(v, "Perspective", s.depth, 0, 200)
+    s.fades = number_in(v, "BackgroundBlending", s.fades, 0, 100)
+    s.reflects = switch_in(v, "ShowReflection", s.reflects)
+    s.reflection = number_in(v, "ReflectionHeight", s.reflection, 0, 100)
+    s.strength = number_in(v, "ReflectionOpacity", s.strength, 0, 100)
+    s.gap = number_in(v, "ReflectionGap", s.gap, 0, 100)
+    s.labels = switch_in(v, "ShowLabels", s.labels)
+    s.label_gap = number_in(v, "LabelSpacing", s.label_gap, 0, 100)
+    s.glides = switch_in(v, "AnimateScrolling", s.glides)
+    s.ms = number_in(v, "AnimationDuration", s.ms, 0, 500)
+    s.wheel = number_in(v, "ScrollSensitivity", s.wheel, 10, 500)
+    s
+}
+
+priv fn number_in(v: std.json.Value, name: str, usual: i64, least: i64, most: i64) -> i64 {
+    let .Some(x) = (try v.get(name)).ok() else { return usual }
+    let .Some(n) = fycore.number.to_int(std.json.encode(x)) else { return usual }
+    std.num.clamp(n, least, most)
+}
+priv fn switch_in(v: std.json.Value, name: str, usual: bool) -> bool { if (try v.get(name)).ok() is .Some(x) { if x is .Bool { value } { value } else { usual } } else { usual } }
+
+/// The room a flow has, and where everything goes in it.
+@derive(Copy)
+pub struct FlowRoom {
+    pub style: FlowStyle
+    pub width: f64
+    pub height: f64
+    /// How high the names below are.
+    pub caption: f64
+}
+
+priv fn FlowRoom.names(r: FlowRoom) -> f64 { if r.style.labels && r.caption > 0.0 { r.caption + r.style.label_gap.to_f64() } else { 0.0 } }
+priv fn FlowRoom.mirror(r: FlowRoom) -> f64 { if r.style.reflects { r.style.reflection.to_f64() / 100.0 } else { 0.0 } }
+
+/// How large the one in the middle is.
+pub fn FlowRoom.cover(r: FlowRoom) -> f64 {
+    let gap = if r.mirror() > 0.0 { r.style.gap.to_f64() } else { 0.0 }
+    let high = std.f64.floor((r.height - 16.0 - r.names() - gap) / (1.0 + r.mirror()))
+    std.num.max(std.num.min(high, std.f64.floor(r.width * 0.45)), 1.0)
+}
+
+priv fn FlowRoom.below(r: FlowRoom) -> f64 { if r.mirror() > 0.0 { std.f64.floor(r.cover() * r.mirror()) + r.style.gap.to_f64() } else { 0.0 } }
+pub fn FlowRoom.top(r: FlowRoom) -> f64 { std.num.max(std.f64.floor((r.height - r.cover() - r.below() - r.names()) / 2.0), 8.0) }
+/// Where the names start.
+pub fn FlowRoom.names_top(r: FlowRoom) -> f64 { r.top() + r.cover() + r.below() + r.style.label_gap.to_f64() }
+
+/// How many are on each side.
+pub fn FlowRoom.sides(r: FlowRoom) -> i64 {
+    if r.style.each > 0 { return r.style.each }
+    if r.style.side == 0 { return 1 }
+    let room = r.width / 2.0 - r.cover() * r.style.centre.to_f64() / 100.0
+    let step = std.num.max(r.cover() * r.style.side.to_f64() / 100.0, 1.0)
+    std.num.clamp(std.f64.ceil(room / step).to_i64() + 1, 1, 100)
+}
+
+/// The corners of a cover that's `distance` places to the right of the middle.
+pub fn FlowRoom.quad(r: FlowRoom, distance: f64) -> fyaudio.Quad {
+    let s = r.style
+    let size = r.cover()
+    let depth = std.f64.abs(distance)
+    let way = if distance < 0.0 { -1.0 } else { 1.0 }
+    let scale = std.num.max(s.least.to_f64() / 100.0, std.f64.pow(s.shrinks.to_f64() / 100.0, depth))
+    let angle = std.num.min(depth, 1.0) * s.tilt.to_f64() * 3.141592653589793 / 180.0 * way
+    let shift = (std.num.min(depth, 1.0) * s.centre.to_f64() / 100.0 + std.num.max(depth - 1.0, 0.0) * s.side.to_f64() / 100.0) * way
+    let (cx, cy) = (r.width / 2.0 + shift * size, r.top() + size / 2.0)
+    let focal = size * 2.8
+    let out = fyaudio.Quad { x: [0.0; 4], y: [0.0; 4] }
+    let corners: [(f64, f64); 4] = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+    for i in 0..4 {
+        let (x, y) = (corners[i].0 * size * scale, corners[i].1 * size * scale)
+        let near = focal / (focal - x * std.f64.sin(angle) * s.depth.to_f64() / 100.0)
+        out.x[i] = cx + x * std.f64.cos(angle) * near
+        out.y[i] = cy + y * near
+    }
+    out
+}
+
+/// The reflection of what's in a quad, below it.
+priv fn mirrored(q: fyaudio.Quad, gap: f64) -> fyaudio.Quad {
+    fyaudio.Quad { x: [q.x[3], q.x[2], 2.0 * q.x[2] - q.x[1], 2.0 * q.x[3] - q.x[0]], y: [q.y[3] + gap, q.y[2] + gap, 2.0 * q.y[2] - q.y[1] + gap, 2.0 * q.y[3] - q.y[0] + gap] }
+}
+
+priv fn is_inside(q: fyaudio.Quad, x: f64, y: f64) -> bool {
+    for i in 0..4 {
+        let k = (i + 1) % 4
+        if (q.x[k] - q.x[i]) * (y - q.y[i]) - (q.y[k] - q.y[i]) * (x - q.x[i]) < 0.0 { return false }
+    }
+    true
+}
+
+/// The items that can be seen while `spot` is in the middle, those furthest away first.
+pub fn FlowRoom.seen(r: FlowRoom, spot: f64, count: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let first = std.num.max(std.f64.ceil(spot).to_i64() - r.sides(), 0)
+    let last = std.num.min(std.f64.floor(spot).to_i64() + r.sides(), count.to_i64() - 1)
+    let i = first
+    while i <= last {
+        out.push(i.to_u64())
+        i += 1
+    }
+    out.sort_by { a, b => if std.f64.abs(a.to_f64() - spot) > std.f64.abs(b.to_f64() - spot) { .Less } else { .Greater } }
+    out
+}
+
+/// What's in the window of a flow, and the covers for it.
+pub struct Flow {
+    pub picture: ui.ImageId = no_picture()
+    priv drawn: str = ""
+    /// Squares by what they were asked for as, and when each was last needed.
+    pub covers: Map<str, (fyaudio.Image, u64)> = Map.new()
+    priv asked: Set<str> = Set.new()
+    priv turn: u64 = 0
+}
+
+/// Where the flow of a filter is, while it glides from one cover to another.
+@derive(Copy)
+pub struct Glide {
+    pub from: f64 = 0.0
+    pub to: u64 = 0
+    pub since: i64 = 0
+    /// What's left of turning the wheel that wasn't enough for a step.
+    pub rest: f64 = 0.0
+}
+
+/// It starts fast and ends slowly.
+pub fn Glide.spot(g: Glide, now: i64, s: FlowStyle) -> f64 {
+    let to = g.to.to_f64()
+    if !s.glides || s.ms == 0 { return to }
+    let left = 1.0 - std.num.clamp((now - g.since).to_f64() / s.ms.to_f64(), 0.0, 1.0)
+    g.from + (to - g.from) * (1.0 - left * left * left)
+}
+
+priv const MOST_FLOW_COVERS: u64 = 120
+/// More pixels than this take too long to draw while it glides.
+priv const MOST_FLOW: f32 = 1400.0
+
+/// The filter that's shown as a flow, with its room. There's one at a time, like the visuals.
+pub fn Player.flow_part(p: Player) -> Option<(u64, FlowRoom)> {
+    if !p.is_free() { return .None }
+    let .Some(l) = p.free.layout else { return .None }
+    let all = filter_nodes(l)
+    for n in 0..std.num.min(all.len(), p.filters.columns.len()) {
+        let c = p.filters.columns[n]
+        if !c.flows || all[n] >= p.free.places.len() || !p.free.places[all[n]].shown { continue }
+        let place = p.free.places[all[n]]
+        return .Some((n, FlowRoom { style: c.flow, width: place.w.to_f64(), height: std.num.max(place.h.to_f64() - FILTER_HEAD.to_f64(), 1.0), caption: c.scripts.count.to_f64() * NAME_LINE.to_f64() }))
+    }
+    .None
+}
+
+pub fn Player.flow_moves(p: Player, now: i64) -> bool {
+    let .Some(f) = p.flow_part() else { return false }
+    let c = p.filters.columns[f.0]
+    !p.hidden && now - c.glide.since < c.flow.ms + 50 && c.glide.from != c.glide.to.to_f64()
+}
+
+priv fn flow_key(p: Player, t: fycore.Track, side: u64, style: u64) -> str { "flow $side $style ${thumb_key(p, t)}" }
+
+/// How many pixels the covers have, in steps so that they aren't loaded again for every little change.
+priv fn flow_side(r: FlowRoom, scale: f32) -> u64 { std.num.clamp(((r.cover() * std.num.max(scale, 1.0).to_f64()).to_u64() + 39) / 40 * 40, 40, 600) }
+
+/// Asks for the covers of those that can be seen.
+fn Player.want_flow(mut p: Player, scale: f32, mut out: Vec<fylibrary.CoverRequest>) {
+    let .Some(f) = p.flow_part() else { return }
+    let room = f.1
+    let side = flow_side(room, scale)
+    let seen = room.seen(p.filters.columns[f.0].glide.to.to_f64(), p.filters.columns[f.0].rows.len())
+    p.flow.turn += 1
+    let turn = p.flow.turn
+    for i in seen {
+        let tracks = p.filters.columns[f.0].rows[i].tracks
+        if tracks.is_empty() || tracks[0] >= p.lists[0].entries.len() { continue }
+        let t = p.lists[0].entries[tracks[0]].track.clone()
+        let key = flow_key(p, t, side, room.style.style)
+        if p.flow.covers.remove(key) is .Some(old) {
+            p.flow.covers.insert(key, (old.0, turn))
+            continue
+        }
+        if !p.flow.asked.insert(key.clone()) { continue }
+        out.push(fylibrary.CoverRequest { key, track: t, cover: .Front, room: side, places: p.places.clone(), square: side, disc: room.style.style })
+    }
+    if p.flow.covers.len() <= MOST_FLOW_COVERS { return }
+    let old: Vec<str> = []
+    p.flow.covers.for_each { key, x => if x.1 + 1 < turn { old.push(key.clone()) } }
+    for key in old {
+        let _ = p.flow.covers.remove(key)
+        let _ = p.flow.asked.remove(key)
+    }
+}
+
+/// Takes in a square that was asked for. Gives whether it was one of those.
+pub fn Player.flow_found(mut p: Player, f: fylibrary.CoverFound) -> bool {
+    if !f.key.starts_with("flow ") { return false }
+    if f.square is .Some(m) { p.flow.covers.insert(f.key.clone(), (m.clone(), p.flow.turn)) }
+    p.flow.drawn = ""
+    true
+}
+
+/// The flow as it's now, if it has to be drawn again.
+pub fn Player.draw_flow(mut p: Player, now: i64, scale: f32) -> Option<fyaudio.Image> {
+    let Some(f) = p.flow_part() else { return .None }
+    let room = f.1
+    let c = p.filters.columns[f.0]
+    let spot = c.glide.spot(now, room.style)
+    // Very large ones have fewer pixels while they glide, which can't be told then.
+    let sharp = std.num.min(std.num.max(scale, 1.0), std.num.max(MOST_FLOW / room.width.to_f32(), 0.5)).to_f64()
+    let (width, height) = ((room.width * sharp).to_u64(), (room.height * sharp).to_u64())
+    let bg = p.look.raw.bg
+    let key = "${f.0} ${(spot * 1000.0).to_i64()} $width $height $bg ${c.rows.len()} ${c.by} ${c.descending} ${p.filters.columns[f.0].rows_turn}"
+    if key == p.flow.drawn || width == 0 || height == 0 { return .None }
+    let side = flow_side(room, scale)
+    let to = fyaudio.Image { width, height, rgba: [0u8 for _ in 0..width * height * 4] }
+    let empty = blend(bg, p.look.raw.text, 12)
+    let nothing = fyaudio.Image { width: 1, height: 1, rgba: [(empty >> 16 & 255).to_u8(), (empty >> 8 & 255).to_u8(), (empty & 255).to_u8(), 255u8] }
+    let seen = room.seen(spot, c.rows.len())
+    for mirror in [true, false] {
+        if mirror && room.mirror() == 0.0 { continue }
+        for i in seen {
+            let distance = i.to_f64() - spot
+            // Each step away from the middle takes some of it.
+            let left = std.f64.pow(2.0, -(room.style.fades.to_f64() / 100.0) * std.f64.abs(distance))
+            let q = room.quad(distance)
+            if mirror { q = mirrored(q, room.style.gap.to_f64()) }
+            for k in 0..4 {
+                q.x[k] = q.x[k] * sharp
+                q.y[k] = q.y[k] * sharp
+            }
+            let how = if mirror { fyaudio.Drawn { reflects: room.mirror(), strength: room.style.strength.to_f64() / 100.0 * left } } else { fyaudio.Drawn { shade: 1.0 - left, behind: bg } }
+            let tracks = c.rows[i].tracks
+            let there = false
+            if !tracks.is_empty() && tracks[0] < p.lists[0].entries.len() {
+                if p.flow.covers.lookup(flow_key(p, p.lists[0].entries[tracks[0]].track, side, room.style.style)) is .Some(x) {
+                    x.0.draw_in(q, how, mut to)
+                    there = true
+                }
+            }
+            if !there && !mirror { nothing.draw_in(q, how, mut to) }
+        }
+    }
+    p.flow.drawn = key
+    .Some(to)
+}
+
+/// Has the flow go to a cover.
+fn Player.flow_to(mut p: Player, n: u64, item: u64, now: i64) {
+    if n >= p.filters.columns.len() { return }
+    let count = p.filters.columns[n].rows.len()
+    if count == 0 { return }
+    let to = std.num.min(item, count - 1)
+    if to == p.filters.columns[n].glide.to { return }
+    p.filters.columns[n].glide = Glide { from: p.filters.columns[n].glide.spot(now, p.filters.columns[n].flow), to, since: now }
+}
+
+/// Turns the wheel over a flow, which goes a cover at a time.
+fn Player.wheel_flow(mut p: Player, n: u64, dy: f32, now: i64) {
+    let g = p.filters.columns[n].glide
+    let rest = g.rest + dy.to_f64() * p.filters.columns[n].flow.wheel.to_f64() / 100.0 / WHEEL_STEP
+    let steps = std.f64.trunc(rest)
+    if steps != 0.0 { p.flow_to(n, std.num.max(g.to.to_i64() + steps.to_i64(), 0).to_u64(), now) }
+    p.filters.columns[n].glide.rest = rest - steps
+}
+
+/// How far the wheel goes for a cover, in points.
+priv const WHEEL_STEP: f64 = 48.0
+
+/// Draws the flow of filter `n`, with the names of the cover in the middle.
+priv fn draw_flow_part(p: Player, mut v: ui.View<Msg>, n: u64, width: f32) {
+    let .Some(f) = p.flow_part() else { return }
+    if f.0 != n {
+        draw_note(p, mut v, "Only one of the filters can be a flow at a time")
+        return
+    }
+    let room = f.1
+    let c = p.filters.columns[n]
+    let height = room.height.to_f32()
+    v.stack("flow", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+        if c.rows.is_empty() || p.flow.picture.is_none() {
+            draw_note(p, mut v, "There's nothing here")
+            return
+        }
+        v.image("covers", ui.Size { w: width, h: height }, p.flow.picture)
+        if !room.style.labels { return }
+        let at = std.num.min(c.glide.to, c.rows.len() - 1)
+        let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
+        let chosen = v.style(ui.Style { color: .Some(p.look.colours.accent), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
+        let quiet = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Center), clip_children: true })
+        v.col("names", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v =>
+            v.spacer("above", .Fill, .Fixed { pt: std.num.min(room.names_top(), room.height - room.caption).to_f32() })
+            let names = c.rows[at].columns
+            for i in 0..names.len() { v.text_box("name-$i", names[i], .Fixed { pt: width }, .Fixed { pt: NAME_LINE }, if i > 0 { quiet } else if c.chosen.contains(c.rows[at].key) { chosen } else { strong }) }
+        }
+    }
+    let rows = c.rows.len()
+    let glide = c.glide
+    v.on_input { move e =>
+        match e.kind {
+            .Wheel { dy, .. } => ui.Reply.Send(Msg.Filter(.Scroll { filter: n, dy }))
+            .Down { button, clicks } if button is .Left => {
+                // The nearest one is on top.
+                let hit: Option<u64> = .None
+                for i in room.seen(glide.to.to_f64(), rows) { if is_inside(room.quad(i.to_f64() - glide.to.to_f64()), e.x.to_f64(), e.y.to_f64()) { hit = .Some(i) } }
+                let .Some(i) = hit else { return .Pass }
+                if clicks == 2 { return ui.Reply.Send(Msg.Filter(.Play { filter: n, row: i + 1 })) }
+                if i != glide.to { return ui.Reply.Send(Msg.Filter(.FlowTo { filter: n, item: i })) }
+                ui.Reply.Send(Msg.Filter(.Choose { filter: n, row: i + 1, toggle: true, extend: false }))
+            }
+            _ => .Pass
+        }
+    }
+}

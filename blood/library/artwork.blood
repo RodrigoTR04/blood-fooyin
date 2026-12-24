@@ -154,6 +154,10 @@ pub struct CoverRequest {
     /// The most pixels it can be wide or high.
     pub room: u64
     pub places: ArtPlaces = ArtPlaces {}
+    /// How many pixels a square of its middle should have, or 0 for none, and whether that's a CD, which is 1, or a record,
+    /// which is 2.
+    pub square: u64 = 0
+    pub disc: u64 = 0
 }
 
 pub struct CoverFound {
@@ -162,6 +166,15 @@ pub struct CoverFound {
     pub image: Option<fyaudio.Image>
     /// The colour that stands out in it, as `0xrrggbb`.
     pub tint: Option<u32> = .None
+    /// The square, if one was asked for.
+    pub square: Option<fyaudio.Image> = .None
+}
+
+priv fn square_for(r: CoverRequest, image: Option<fyaudio.Image>) -> Option<fyaudio.Image> {
+    if r.square == 0 { return .None }
+    let Some(i) = image else { return .None }
+    let out = i.square(r.square)
+    .Some(if r.disc == 0 { out } else { out.disc(r.disc == 2) })
 }
 
 /// Loads the picture for each of `requests` until that closes. When there are several, only the last one matters.
@@ -174,7 +187,8 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let (image, own) = shown_cover(r)
         // One that stands for others says nothing about the track.
         let tint: Option<u32> = if own { if image is .Some(i) { fyaudio.tint_of(i) } else { .None } } else { .None }
-        let _ = found.send(CoverFound { key: r.key.clone(), image, tint })
+        let square = square_for(r, image)
+        let _ = found.send(CoverFound { key: r.key.clone(), image, tint, square })
     }
 }
 
@@ -260,6 +274,8 @@ pub fn run_thumbs(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         if requests.is_closed() { return }
         let r = waiting[waiting.len() - 1].clone()
         waiting.truncate(waiting.len() - 1)
-        let _ = found.send(CoverFound { key: r.key.clone(), image: shown_cover(r).0 })
+        let image = shown_cover(r).0
+        let square = square_for(r, image)
+        let _ = found.send(CoverFound { key: r.key.clone(), image, square })
     }
 }

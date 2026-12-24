@@ -347,6 +347,8 @@ pub struct Player {
     pub presets: Vec<Preset> = []
     pub kept: KeptSearches = KeptSearches {}
     pub messages: Messages = Messages {}
+    pub disc: Disc = Disc {}
+    pub flow: Flow = Flow {}
     pub preset_name: str = ""
     /// Whether albums have headers, where they are among the rows, and their covers.
     pub show_albums: bool = false
@@ -507,6 +509,11 @@ pub fn Player.row_context(p: Player, at: u64) -> fycore.script.Context {
 /// How often to follow the other threads, in milliseconds. It's less while nothing moves, to save power.
 pub fn Player.pace(p: Player) -> i64 {
     if p.visual_moves() && !p.hidden { return VISUAL_PACE }
+    let usual = p.usual_pace()
+    if p.disc_moves() { std.num.min(usual, DISC_PACE) } else { usual }
+}
+
+priv fn Player.usual_pace(p: Player) -> i64 {
     if p.sees_lyrics() && p.state == fyaudio.PLAYING { return p.lyrics.pace() }
     if p.state == fyaudio.PLAYING || p.lyrics.loading || p.lyrics.searching || p.auto_page.is_waiting() || p.scanning || p.loading_art || p.gain_page.total > 0 || p.convert_page.total > 0 || p.check_page.total > 0 || p.check_page.rip.total > 0 || p.covers.busy || !(p.seeking is .None) { 100 } else { 400 }
 }

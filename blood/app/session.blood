@@ -57,6 +57,7 @@ pub struct Session {
     pub shape: fyaudio.ShapeStyle = fyaudio.ShapeStyle {}
     /// How high the strip that moves is.
     pub tall: u64 = 0
+    pub disc: DiscSettings = DiscSettings {}
     /// The layout that's used, or nothing for the usual window, and the user's own ones.
     pub layout: str = ""
     pub layouts: Vec<str> = []
@@ -121,7 +122,7 @@ pub fn Session.text(s: Session) -> str {
     if !s.albums { options.push("no-albums") }
     if s.list_pictures { options.push("list-pictures") }
     if s.edges_held { options.push("edges-held") }
-    let layouts = "${if s.layout.is_empty() { "" } else { "layout=${s.layout}\n" }}${std.text.join(["own-layout=$l\n" for l in s.layouts], "")}"
+    let layouts = "disc=${s.disc.text()}\n${if s.layout.is_empty() { "" } else { "layout=${s.layout}\n" }}${std.text.join(["own-layout=$l\n" for l in s.layouts], "")}"
     let playing = if s.playing is .Some(r) { "playing=${r.text()}\n" } else { "" }
     "window=${s.width.to_u64()}x${s.height.to_u64()}\nvolume=${(s.volume * 1000.0 + 0.5).to_u64()}\nmodes=${std.text.join(modes, " ")}\ntab=${s.tab}\nbrowse=${s.group} ${if s.browsing { "open" } else { "closed" }}\noptions=${std.text.join(options, " ")}\nequaliser=${s.equaliser.text()}\nsound=${s.sound.text()}\n${s.sound.own_lines()}convert=${s.convert.text()}\nscrobble=${s.scrobble.text()}\nwaveform=${s.waveform}\nlyrics=${s.lyrics}\nwords=${lyrics_places_text(s.lyrics_places)}\nwords-look=${s.lyrics_looks.text()}\ntell=${s.telling.text()}\nlook=${s.look.text()}\n${std.text.join(["theme=${c.line()}\n" for c in s.look.kept], "")}visual=${s.visual.name()}\nspectrum=${s.spectrum.text()}\nspectrogram=${s.gram.text()}\nhabits=${s.habits.text()}\nmirror=${s.mirror.text()}\nplace=${s.place}\nalbum-group=${s.album_group}\nalbum-order=${s.album_sort}\n${s.texts.lines()}${s.quick.lines()}strip=${s.tall}\nmeters=${s.meters.text()}\nshape=${s.shape.text()}\nkeys=${KeysPage { chords: s.keys.clone() }.text()}\nart=${places_text(s.places)}\ncovers=${std.text.join(s.cover_sites, " ")}\npictures=${s.picture}\ntagging=${tag_style_text(s.tag_style)}\nanywhere=${s.anywhere}\nalbums=${s.album_script}\ntree=${s.tree}\n${std.text.join(["preset=${x.line()}\n" for x in s.presets], "")}${std.text.join(["stations=$x\n" for x in s.searches], "")}filters=${if s.filtering { "open" } else { "closed" }} ${s.filters}\n$playing$layouts"
 }
@@ -218,6 +219,7 @@ pub fn read_session(text: str) -> Session {
             "meters" => { s.meters = fyaudio.read_meter_style(value) }
             "shape" => { s.shape = fyaudio.read_shape_style(value) }
             "strip" => { s.tall = std.num.min(fycore.leading_number(value), 2) }
+            "disc" => { s.disc = read_disc(value) }
             "layout" => { s.layout = value }
             "own-layout" => { if !value.is_empty() { s.layouts.push(value) } }
             "place" => { s.place = value }
@@ -256,7 +258,7 @@ pub fn Player.session(p: Player, width: f32, height: f32) -> Session {
     }
     // A layout has panels of its own, and the usual window keeps those it had.
     let usual = if p.free.layout is .None { UsualWindow { browsing: p.browse.open, filtering: p.filters.open, filters: p.filters.text.clone(), visual: p.visual.kind, guide: p.radio.guide.open } } else { p.free.usual.clone() }
-    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: usual.browsing, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, resume_paused: p.resume_paused, habits: p.habits, ask_first: p.list_page.ask_first, place: p.places_page.folder.clone(), album_group: p.albums_used.0.clone(), album_sort: p.albums_used.1.clone(), texts: p.texts.texts.clone(), quick: Quick { tags: p.quick.tags.clone(), services: p.quick.services.clone(), ask: p.quick.ask }, various: p.various, no_duplicates: p.list_page.no_duplicates, mirror: p.mirroring.mirror.clone(), stay_awake: p.stay_awake, always_awake: p.always_awake, screen_on: p.screen_on, guide: usual.guide, station_pictures: p.radio.pictures, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style, cover_sites: p.covers.sites.clone(), picture: picture_text(p.covers.kind_out, p.covers.quality), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, list_pictures: p.list_pictures, visual: usual.visual, spectrum: p.visual.style, gram: p.visual.roll.style, tall: p.visual.tall, meters: p.visual.meter_style, shape: p.visual.shape_style, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), lyrics_places: p.lyrics.places.clone(), lyrics_looks: p.lyrics.looks.clone(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: usual.filtering, filters: usual.filters.clone(), playing: p.resumption(), scanner: p.scanner, layout: if p.free.layout is .Some(l) { l.text() } else { "" }, layouts: [l.text() for l in p.free.kept], edges_held: p.free.held }
+    Session { width, height, volume: p.volume, mode: p.mode, tab, browsing: usual.browsing, group: p.browse.group, stop_after: p.stop_after, use_queue: p.queue.keeps, rewind: p.rewind, resume: p.resume, resume_paused: p.resume_paused, habits: p.habits, ask_first: p.list_page.ask_first, place: p.places_page.folder.clone(), album_group: p.albums_used.0.clone(), album_sort: p.albums_used.1.clone(), texts: p.texts.texts.clone(), quick: Quick { tags: p.quick.tags.clone(), services: p.quick.services.clone(), ask: p.quick.ask }, various: p.various, no_duplicates: p.list_page.no_duplicates, mirror: p.mirroring.mirror.clone(), stay_awake: p.stay_awake, always_awake: p.always_awake, screen_on: p.screen_on, guide: usual.guide, station_pictures: p.radio.pictures, notify: p.notify, discord: p.discord, tray: p.tray, wave: p.wave.on, plays_in_files: p.plays_in_files, tag_style: p.tag_style, cover_sites: p.covers.sites.clone(), picture: picture_text(p.covers.kind_out, p.covers.quality), places: p.places.clone(), true_peak: p.true_peak, album_script: p.album_script.clone(), albums: p.show_albums, list_pictures: p.list_pictures, visual: usual.visual, spectrum: p.visual.style, gram: p.visual.roll.style, tall: p.visual.tall, meters: p.visual.meter_style, shape: p.visual.shape_style, keys: p.keys.chords.clone(), anywhere: p.keys.anywhere_text(), presets: p.presets.clone(), searches: p.radio.searches.clone(), tree: p.browse.own.clone(), equaliser: p.equaliser.clone(), convert: p.convert.clone(), scrobble: p.scrobble.settings.clone(), telling: p.telling.clone(), lyrics: p.lyrics.text(), lyrics_places: p.lyrics.places.clone(), lyrics_looks: p.lyrics.looks.clone(), waveform: p.wave.text(), sound: p.sound.clone(), look: p.wanted_look.clone(), filtering: usual.filtering, filters: usual.filters.clone(), playing: p.resumption(), scanner: p.scanner, disc: p.disc.settings, layout: if p.free.layout is .Some(l) { l.text() } else { "" }, layouts: [l.text() for l in p.free.kept], edges_held: p.free.held }
 }
 
 pub fn Player.restore(mut p: Player, s: Session) {
@@ -308,6 +310,7 @@ pub fn Player.restore(mut p: Player, s: Session) {
     p.keys.chords = s.keys.clone()
     p.keys.anywhere = read_anywhere(s.anywhere)
     p.presets = s.presets.clone()
+    p.disc.settings = s.disc
     p.radio.searches = s.searches.clone()
     p.browse.own = s.tree.clone()
     p.browse.typed = s.tree.clone()

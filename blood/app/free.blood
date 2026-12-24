@@ -36,6 +36,10 @@ pub enum FreeMsg {
     Column(str)
     /// How large the covers of the selected filter are, or 0 for a list of names.
     Tiles(u64)
+    /// Has the selected filter be a flow of covers, or a list again.
+    Flow
+    /// Has the artwork that's selected be a picture, a CD or a record.
+    Disc(u64)
     Name(str)
     Keep
     Forget(u64)
@@ -439,6 +443,14 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             l.nodes[at].set_text("Column", text)
             at
         })
+        .Flow => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("Display", if is_flow(l.nodes[at]) { 0 } else { SHOWS_FLOW })
+            at
+        })
+        .Disc(style) => p.change_layout({ mut l, at =>
+            l.nodes[at].set_number("Style", style)
+            at
+        })
         .Tiles(size) => p.change_layout({ mut l, at =>
             l.nodes[at].set_number("Display", if size == 0 { 0 } else { 1 })
             if size > 0 { l.nodes[at].set_number("IconWidth", size) }
@@ -541,6 +553,10 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
     if p.shown_part("RadioGuide") is .Some(x) { p.fit_guide(x.1.h.to_f32() - ROW_HEIGHT - 8.0) }
     let filters = filter_nodes(l)
     for n in 0..std.num.min(filters.len(), p.filters.columns.len()) {
+        let node = l.nodes[filters[n]]
+        p.filters.columns[n].flows = is_flow(node)
+        p.filters.columns[n].flow = FlowStyle {}
+        for c in node.config { if c.0 == "CoverFlow" { p.filters.columns[n].flow = read_flow(c.1) } }
         p.tile_filter(n, tile_of(l.nodes[filters[n]]), p.free.places[filters[n]].w.to_f32())
         p.fit_filter(n, std.num.max(p.free.places[filters[n]].h.to_f32() - FILTER_HEAD, 0.0))
     }

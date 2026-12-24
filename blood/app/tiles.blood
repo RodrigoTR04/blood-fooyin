@@ -8,6 +8,14 @@ pub const USUAL_TILE: f32 = 130.0
 priv const TILE_GAP: f32 = 12.0
 priv const NAME_LINE: f32 = 18.0
 
+priv const SHOWS_FLOW: u64 = 3
+
+/// Whether a layout's filter is a flow of covers.
+priv fn is_flow(n: fycore.layout.Node) -> bool {
+    for c in n.config { if c.0 == "Display" { return fycore.leading_number(c.1) == SHOWS_FLOW } }
+    false
+}
+
 /// How large the covers of a layout's filter are, or 0 if it's a list of names. The C++ version has numbers for this.
 priv fn tile_of(n: fycore.layout.Node) -> f32 {
     let shows: u64 = 0
@@ -16,7 +24,8 @@ priv fn tile_of(n: fycore.layout.Node) -> f32 {
         if c.0 == "Display" { shows = fycore.leading_number(c.1) }
         if c.0 == "IconWidth" { size = fycore.leading_number(c.1).to_f32() }
     }
-    if shows == 0 { 0.0 } else { std.num.clamp(size, LEAST_TILE, MOST_TILE) }
+    // The last one is a flow.
+    if shows == 0 || shows == SHOWS_FLOW { 0.0 } else { std.num.clamp(size, LEAST_TILE, MOST_TILE) }
 }
 
 /// How many are next to each other in `width`, and how much room each has.

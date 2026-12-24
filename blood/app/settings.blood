@@ -249,6 +249,17 @@ pub fn draw_settings(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         draw_choices(mut v, p.look, "tint", ["None", "For what stands out", "For everything"], .Some(p.wanted_look.tinted)) { i => Msg.Look(.Tint(i)) }
         v.text("behind-title", "The artwork behind everything", plain)
         draw_choices(mut v, p.look, "behind", behind_names(), .Some(p.wanted_look.behind)) { i => Msg.Look(.Behind(i)) }
+        v.text("disc-title", "The artwork is shown as", plain)
+        v.row("disc", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 4.0, align: .Center }) { mut v =>
+            let d = p.disc.settings
+            for i in 0..DISC_NAMES.len() { button(mut v, p.look, "disc-$i", DISC_NAMES[i], ui.kit.ButtonStyle { kind: if d.style == i { .Secondary } else { .Ghost }, size: .Sm }, .Look(.Disc(DiscSettings { style: i, ..d }))) }
+            if d.style > 0 {
+                button(mut v, p.look, "disc-turns", if d.spins { "Turns" } else { "Doesn't turn" }, ui.kit.ButtonStyle { kind: if d.spins { .Primary } else { .Secondary }, size: .Sm }, .Look(.Disc(DiscSettings { spins: !d.spins, ..d })))
+                button(mut v, p.look, "disc-slower", "−", ui.kit.ButtonStyle { size: .Sm }, .Look(.Disc(DiscSettings { rpm: next_to(SPEEDS, d.rpm, false), ..d })))
+                v.text("disc-speed", "${d.rpm} times a minute", muted)
+                button(mut v, p.look, "disc-faster", "+", ui.kit.ButtonStyle { size: .Sm }, .Look(.Disc(DiscSettings { rpm: next_to(SPEEDS, d.rpm, true), ..d })))
+            }
+        }
         v.text("font-title", "Fonts", plain)
         v.row("fonts", ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 720.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
             v.text("font-label", if p.no_font { "Not there" } else { "Everything" }, muted)

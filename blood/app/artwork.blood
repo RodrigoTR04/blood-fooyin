@@ -45,6 +45,7 @@ pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> 
     let .Some(t) = p.pictured() else {
         let had = !(p.art is .None)
         p.art = .None
+        p.disc.still = .None
         if had && p.wanted_look.tinted > 0 { p.dress() }
         p.art_key = ""
         p.loading_art = false
@@ -61,11 +62,14 @@ pub fn Player.next_cover(mut p: Player, width: f32, height: f32, scale: f32) -> 
         .Back => "back"
         .Artist => "artist"
     }
-    let key = "$kind $room ${t.modified.ms}${if p.art_version == 0 { "" } else { ".${p.art_version}" }} ${t.path}"
+    // The sharp picture behind the window has nothing to do with how large a disc is.
+    let disc = p.disc_now().style
+    let square: u64 = if disc == 0 { 0 } else { disc_side(if part is .Some(x) { std.num.min(x.1.w, x.1.h).to_f32() } else { picture_room(list_space(p, height) + ROW_HEIGHT) }, scale) }
+    let key = "$kind $room ${if square > 0 { "$disc/$square " } else { "" }}${t.modified.ms}${if p.art_version == 0 { "" } else { ".${p.art_version}" }} ${t.path}"
     if key == p.art_key { return .None }
     p.art_key = key.clone()
     p.loading_art = true
-    .Some(fylibrary.CoverRequest { key, track: t, cover: p.cover, room, places: p.places.clone() })
+    .Some(fylibrary.CoverRequest { key, track: t, cover: p.cover, room, places: p.places.clone(), square, disc })
 }
 
 /// Shows a picture that was asked for, unless another one has been since.
@@ -110,6 +114,12 @@ priv fn draw_cover_tools(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 /// it small again.
 priv fn draw_picture(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let theme = p.look.colours.clone()
+    if !p.enlarged && p.disc_now().style > 0 && !(p.disc.still is .None) && !p.disc.picture.is_none() {
+        let side = std.num.min(width, height)
+        v.col("picture", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify: .Center }) { mut v => v.image("disc", ui.Size { w: side, h: side }, p.disc.picture) }
+        v.on_click(.Enlarge)
+        return
+    }
     let empty = v.style(ui.Style { bg: .Some(theme.surface), radius: 6.0 })
     let clear = v.style(ui.Style {})
     let muted = v.style(ui.Style { color: .Some(theme.muted) })

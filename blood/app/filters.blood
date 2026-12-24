@@ -13,6 +13,8 @@ pub enum FilterMsg {
     /// Shows only what's in a row and plays it from the start.
     Play { filter: u64, row: u64 }
     Scroll { filter: u64, dy: f32 }
+    /// Has a flow go to one of its covers.
+    FlowTo { filter: u64, item: u64 }
     /// Puts a filter in the order of one of its columns, or turns that round.
     Flip { filter: u64, column: u64 }
     /// Opens or closes the row for choosing the columns.
@@ -40,6 +42,12 @@ pub struct FilterColumn {
     /// How large its covers are if it's a grid of those, and how many are next to each other.
     tile: f32 = 0.0
     across: u64 = 1
+    /// Whether it's a flow of covers, how that looks and where it is.
+    flows: bool = false
+    flow: FlowStyle = FlowStyle {}
+    glide: Glide = Glide {}
+    /// Goes up when its rows are others.
+    rows_turn: u64 = 0
     view: ui.VList
 }
 
@@ -176,6 +184,8 @@ pub fn Player.narrow(mut p: Player, among: Vec<u64>) -> Vec<u64> {
         left = fycore.filter.narrowed(c.rows, left, mut chosen)
         c.chosen = move chosen
         if c.last > c.rows.len() { c.last = 0 }
+        c.rows_turn += 1
+        if c.glide.to >= c.rows.len() { c.glide = Glide {} }
         c.refit(ui.engine.points(c.view.view), high)
     }
     left
@@ -242,7 +252,8 @@ pub fn Player.update_filters(mut p: Player, msg: FilterMsg, mut out: Vec<fyaudio
             let _ = p.view.scroll_to(0)
             if place_at(p, 0) is .Some(place) { start(mut p, place, mut out) }
         }
-        .Scroll { filter, dy } => { if filter < p.filters.columns.len() { let _ = p.filters.columns[filter].view.scroll_by(dy) } }
+        .FlowTo { filter, item } => p.flow_to(filter, item, fycore.date.now_ms())
+        .Scroll { filter, dy } => { if filter < p.filters.columns.len() && p.filters.columns[filter].flows { p.wheel_flow(filter, dy, fycore.date.now_ms()) } else if filter < p.filters.columns.len() { let _ = p.filters.columns[filter].view.scroll_by(dy) } }
         .Flip { filter, column } => {
             if filter >= p.filters.columns.len() || column >= p.filters.columns[filter].scripts.count { return }
             p.filters.columns[filter].descending = p.filters.columns[filter].by == column && !p.filters.columns[filter].descending
@@ -299,6 +310,10 @@ pub fn draw_filter(p: Player, mut v: ui.View<Msg>, n: u64, wide: f32) {
         }
         if c.is_tiled() {
             draw_tiles(p, mut v, n, wide)
+            return
+        }
+        if c.flows {
+            draw_flow_part(p, mut v, n, wide)
             return
         }
         v.list("values", ui.Box { w: .Fill, h: .Fill }, at) { mut v =>

@@ -1,0 +1,49 @@
+namespace fyaudio
+
+priv fn two_halves(width: u64, height: u64) -> Image {
+    // Red on the left and blue on the right.
+    let rgba: Vec<u8> = []
+    for _ in 0..height { for x in 0..width { for c in if x * 2 < width { [255u8, 0u8, 0u8, 255u8] } else { [0u8, 0u8, 255u8, 255u8] } { rgba.push(c) } } }
+    Image { width, height, rgba }
+}
+priv fn dot(m: Image, x: u64, y: u64) -> str { let i = (y * m.width + x) * 4; "${m.rgba[i]},${m.rgba[i + 1]},${m.rgba[i + 2]},${m.rgba[i + 3]}" }
+
+test "pictures become squares and discs" {
+    let s = two_halves(300, 100).square(50)
+    assert s.width == 50 && s.rgba.len() == 50 * 50 * 4 && dot(s, 5, 25) == "255,0,0,255" && dot(s, 45, 25) == "0,0,255,255"
+    for vinyl in [false, true] {
+        let d = two_halves(100, 100).square(100).disc(vinyl)
+        assert dot(d, 0, 0) == "0,0,0,0" && d.rgba[(50 * 100 + 50) * 4 + 3] < 20u8 && d.rgba[(20 * 100 + 50) * 4 + 3] == 255u8
+        // The picture is all over a CD, and only on the label of a record.
+        let i: u64 = (50 * 100 + 12) * 4
+        assert (d.rgba[i] > 150u8) == !vinyl && d.rgba[(50 * 100 + 38) * 4] > 100u8
+    }
+}
+
+test "discs turn with the clock" {
+    let d = two_halves(100, 100).disc(false)
+    let q = d.turned(90.0)
+    // What was on the left is at the top.
+    let top: u64 = (15 * 100 + 50) * 4
+    let low: u64 = (85 * 100 + 50) * 4
+    assert q.rgba[top] > 150u8 && q.rgba[low] < 130u8 && q.rgba[low + 2] > 150u8 && dot(q, 0, 0) == "0,0,0,0"
+    let same = d.turned(0.0)
+    for i in 0..d.rgba.len() { assert d.rgba[i].to_i64() - same.rgba[i].to_i64() < 2 && same.rgba[i].to_i64() - d.rgba[i].to_i64() < 2 }
+}
+
+test "a picture is drawn at an angle" {
+    let to = Image { width: 100, height: 100, rgba: [0u8 for _ in 0..40_000] }
+    let flat = Quad { x: [10.0, 90.0, 90.0, 10.0], y: [20.0, 20.0, 80.0, 80.0] }
+    two_halves(40, 40).draw_in(flat, Drawn {}, mut to)
+    assert dot(to, 12, 50) == "255,0,0,255" && dot(to, 88, 50) == "0,0,255,255" && dot(to, 50, 10) == "0,0,0,0" && dot(to, 5, 50) == "0,0,0,0"
+    // With its right side further away, its middle is right of where it was, as more of the near side is seen.
+    let turned = Image { width: 100, height: 100, rgba: [0u8 for _ in 0..40_000] }
+    two_halves(40, 40).draw_in(Quad { x: [10.0, 90.0, 90.0, 10.0], y: [10.0, 35.0, 65.0, 90.0] }, Drawn { shade: 0.5, behind: 0x00ff00 }, mut turned)
+    assert dot(turned, 55, 50).starts_with("128,128,0") && dot(turned, 85, 20) == "0,0,0,0" && dot(turned, 80, 50) == "0,128,128,255"
+    // A reflection fades away.
+    let below = Image { width: 100, height: 100, rgba: [0u8 for _ in 0..40_000] }
+    two_halves(40, 40).draw_in(flat, Drawn { reflects: 0.5, strength: 0.4 }, mut below)
+    assert below.rgba[(22 * 100 + 20) * 4 + 3] > 85u8 && below.rgba[(35 * 100 + 20) * 4 + 3] < 60u8 && below.rgba[(55 * 100 + 20) * 4 + 3] == 0u8
+    // One that's no quad isn't drawn.
+    two_halves(4, 4).draw_in(Quad { x: [1.0, 1.0, 1.0, 1.0], y: [1.0, 1.0, 1.0, 1.0] }, Drawn {}, mut to)
+}
