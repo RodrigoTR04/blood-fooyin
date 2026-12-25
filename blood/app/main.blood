@@ -1128,7 +1128,7 @@ priv fn show(
     relay_wishes: std.sync.Channel<bool>,
     relay_at: Atomic<u64>,
     relay_key: str,
-) -> u64 needs { Waker, fyaudio.Speaker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
+) -> u64 needs { Waker, fyaudio.Speaker, fyaudio.Ffmpeg, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
     let saved = (try std.sys.Fs.read_text(session_path)).ok() ?? ""
@@ -1342,6 +1342,7 @@ priv fn show(
         p.radio.broken = !p.flag("RadioBrowser/HideBroken")
         if p.wants_proxy {
             p.wants_proxy = false
+            fyaudio.limit_pictures(p.num("Interface/ImageAllocationLimit").to_u64())
             let proxy = p.proxy_now()
             detours.with_mutex { mut d => d.proxy = proxy.clone() }
             // FFmpeg can't use one over SOCKS5, so it goes through this program, which can.

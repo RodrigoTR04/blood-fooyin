@@ -1,4 +1,5 @@
-// Counts what libcdio's paranoia says while it reads a CD carefully. Each thread that reads one has counts of its own.
+// The few things that need C: counts of what libcdio's paranoia says while it reads a CD
+// carefully, for which each thread that reads one has its own, and a limit that all threads share.
 #include <stdint.h>
 
 enum { FIXUP_EDGE = 2, FIXUP_ATOM = 3, SKIP = 6, FIXUP_DROPPED = 10, FIXUP_DUPED = 11, READERR = 12, CACHEERR = 13 };
@@ -35,4 +36,15 @@ uint64_t fy_careful_count(int32_t which)
     const uint64_t was = *n;
     *n                 = 0;
     return was;
+}
+
+// How many pixels a picture may have. Every thread that opens some goes by it, as with Qt's limit.
+static _Atomic uint64_t most_pixels = 67108864;
+
+uint64_t fy_careful_pixels(uint64_t most)
+{
+    if(most > 0) {
+        most_pixels = most;
+    }
+    return most_pixels;
 }

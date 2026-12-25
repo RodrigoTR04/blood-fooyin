@@ -19,12 +19,6 @@ lists that were used for that.
 - Build: The appearance editor is about Qt's controls, so most of its pages have nothing here to change; corners, borders and spacing of buttons and panels would be.
 - Depends on: Nothing.
 
-### 54. Settings that nothing is behind yet
-- C++: Each control of its settings pages works (src/gui/settings).
-- Port: All pages are there with their controls. Greyed out are the sizes of caches, how many tracks a list loads at once, Qt's styles, plugins, and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
-- Build: Nothing for most of these, since there's no such thing here.
-- Depends on: Nothing.
-
 ## 4. Noticed by some users
 
 ### 62. Script editor and reference

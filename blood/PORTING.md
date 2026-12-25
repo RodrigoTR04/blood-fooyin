@@ -132,7 +132,8 @@ interface" below for why.
 - Mixing surround sound down to stereo always comes before the other effects, and isn't done for files that are converted.
 - One filter at a time can be a flow of covers. Frames, and names on or above the covers, aren't drawn there.
 - Of a theme in a layout file only the colours are used. A picture behind a part always fills it, and is either sharp or blurred.
-- Going online through a proxy isn't possible, since Blood's web client has no way to.
+- Tags aren't compressed in memory, lists aren't loaded in parts, and there are no styles of Qt and no plugins to switch off, so the
+  settings for those are greyed out.
 - When the queue is what plays, selecting a track doesn't make it come next.
 - Playlists that are kept as files are written a few seconds after a change. A file with the same name that isn't from the
   player is left alone, which the C++ version writes over.

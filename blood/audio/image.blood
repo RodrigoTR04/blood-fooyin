@@ -96,7 +96,12 @@ pub fn decode_icon(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, st
 }
 
 /// Decodes a picture, made smaller if it doesn't fit in a square of `room` pixels.
-pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } { decode_up_to(data, room, c"100000000") }
+pub fn decode_image(data: Vec<u8>, room: u64) -> Option<Image> needs { Ffmpeg, std.Unsafe } {
+    provide { std.mem.Arena } { decode_up_to(data, room, std.ffi.CStr.from_str("${Ffmpeg.most_pixels(0)}") catch { _ => c"67108864" }) }
+}
+
+/// Doesn't open pictures from now on that take more memory than so many megabytes, or opens all of them if it's 0.
+pub fn limit_pictures(mb: u64) needs { Ffmpeg } { let _ = Ffmpeg.most_pixels(if mb == 0 { 2_147_483_647 } else { mb * 262_144 }) }
 
 /// The same, for pictures of up to `most` pixels.
 priv fn decode_up_to(data: Vec<u8>, room: u64, most: std.ffi.CStr) -> Option<Image> needs { Ffmpeg, std.Unsafe } { decode_picture_as(picture_decoder(data)?, data, room, most, 0) }

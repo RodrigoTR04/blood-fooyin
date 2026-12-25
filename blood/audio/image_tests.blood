@@ -26,6 +26,12 @@ test "damaged pictures and other files aren't shown" {
         let cut = png()
         cut.truncate(30)
         assert decode_image(cut, 100) is .None
+        // One that takes more memory than is allowed isn't opened.
+        let _ = Ffmpeg.most_pixels(1)
+        assert decode_image(png(), 100) is .None
+        limit_pictures(0)
+        assert !(decode_image(png(), 100) is .None)
+        limit_pictures(256)
         assert decode_image([], 100) is .None
         assert !is_image(std.bytes.of_str("just some words in a file"))
         assert is_image(png())
