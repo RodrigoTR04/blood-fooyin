@@ -145,3 +145,11 @@ test "variables about the device are for what's playing" {
         assert all.evaluate(sample(), Context {}) == "////////" && gains.evaluate(sample(), Context { playback: .Some(Playback { state: .Stopped, output: .Some(output) }) }) == "////"
     }
 }
+
+test "values in addresses are written as Qt does it" {
+    let all: [(str, str); 13] = [
+        ("ßß%20ß", "%C3%9F%C3%9F%20%C3%9F"), ("a=b c", "a%3Db%20c"), ("a%20b", "a%20b"), ("a%3db", "a%3Db"), ("%", "%25"), ("%2", "%252"), ("%zz a", "%25zz%20a"), ("%41b%7e", "Ab~"), ("%2fx", "%2Fx"), ("%26&", "%26%26")
+        ("%c3%a9é", "%C3%A9%C3%A9"), ("a+b%2B", "a+b%2B"), ("é%4", "%C3%A9%254")
+    ]
+    for x in all { assert as_query(x.0) == x.1 }
+}
