@@ -21,12 +21,6 @@ lists that were used for that.
 
 ## 4. Noticed by some users
 
-### 62. Script editor and reference
-- C++: Highlighting with own colours, completion, function hints, parse tree, line numbers, open from any script field; the reference also lists formatting tags, operators, quoted text (src/gui/scripting/scripteditor.cpp).
-- Port: The script in its colours, how it's built, everything it can use, hints and settings, and a button for it in every field with a script (blood/app/script_page.blood). It's typed in one line above that.
-- Build: Typing right in the coloured text, which Blood's text fields can't show, and with that the marks for brackets and the current line.
-- Depends on: Toolkit text editor.
-
 ## 5. Rarely noticed, or out of scope
 
 ### 77. Translations

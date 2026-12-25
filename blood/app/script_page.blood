@@ -13,7 +13,7 @@ pub struct ScriptPiece {
     pub depth: u64
 }
 
-priv fn is_word(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' }
+fn is_word(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' }
 
 /// Takes a script apart. Together the pieces are the script again.
 pub fn script_pieces(script: str) -> Vec<ScriptPiece> {
@@ -103,48 +103,17 @@ pub fn script_tree(script: str) -> Vec<(u64, str)> {
     out
 }
 
-/// The function that the end of a script is in, as in `$if(cond,then`.
-priv fn open_function(script: str) -> str {
-    let open: Vec<str> = []
-    for x in script_pieces(script) { if x.kind == .Function { if x.text.ends_with("(") { open.push(x.text.clone()) } else if x.text == ")" { let _ = (try open.pop()).ok() } } }
-    if open.is_empty() { "" } else { open[open.len() - 1].clone() }
-}
-
-/// What could be meant by the end of a script: names that start that way.
-pub fn script_offers(script: str) -> Vec<u64> {
-    let start = script.len()
-    while start > 0 && is_word(script.byte(start - 1)) { start -= 1 }
-    if start == 0 || script.len() - start < 1 { return [] }
-    let sign = script.byte(start - 1)
-    if sign != '%' && sign != '$' { return [] }
-    // The end of a variable isn't the start of another.
-    if sign == '%' { let count: u64 = 0; for i in 0..start { if script.byte(i) == '%' { count += 1 } }; if count % 2 == 0 { return [] } }
-    let wanted = std.text.lower(script[start - 1..].clone())
-    let out: Vec<u64> = []
-    for i in 0..fycore.script.REFERENCE.len() { if out.len() < 6 && std.text.lower(fycore.script.REFERENCE[i].0).starts_with(wanted) { out.push(i) } }
-    out
-}
-
-/// The script with one of those in place of what was started.
-pub fn with_offer(script: str, at: u64) -> str {
-    let start = script.len()
-    while start > 0 && is_word(script.byte(start - 1)) { start -= 1 }
-    let whole = fycore.script.REFERENCE[at].0
-    let name = if (try whole.find("(")).ok() is .Some(open) { whole[..open + 1].clone() } else { whole.clone() }
-    "${script[..std.num.max(start, 1) - 1]}$name"
-}
-
 fn script_editor_options() -> Vec<(str, str, str, str, str, str)> {
     [
         ("Interface/ScriptEditor/WordWrap", "", "flag", "true", "Word wrap", ""), ("Interface/ScriptEditor/Autocomplete", "", "flag", "true", "Autocomplete", ""), ("Interface/ScriptEditor/FunctionHints", "", "flag", "true", "Function parameter hints", "")
-        ("Interface/ScriptEditor/ShowWhitespace", "", "flag", "false", "Show whitespace", ""), ("Interface/ScriptEditor/ShowLineNumbers", "", "flag", "true", "Show line numbers", "")
+        ("Interface/ScriptEditor/ShowWhitespace", "", "flag", "false", "Show whitespace", ""), ("Interface/ScriptEditor/HighlightBrackets", "", "flag", "true", "Highlight matching brackets", ""), ("Interface/ScriptEditor/HighlightCurrentLine", "", "flag", "true", "Highlight current line", ""), ("Interface/ScriptEditor/ShowLineNumbers", "", "flag", "false", "Show line numbers", "")
         ("Interface/ScriptEditor/VariableColour", "", "colour", "", "Variables", ""), ("Interface/ScriptEditor/FunctionColour", "", "colour", "", "Functions", ""), ("Interface/ScriptEditor/ConditionalColour", "", "colour", "", "Conditionals", "")
         ("Interface/ScriptEditor/OperatorColour", "", "colour", "", "Operators", ""), ("Interface/ScriptEditor/QuotedTextColour", "", "colour", "", "Quoted text", ""), ("Interface/ScriptEditor/FormattingTagColour", "", "colour", "", "Formatting tags", "")
     ]
 }
 
 /// The colour of a kind, for a dark or a light background.
-priv fn Player.script_ink(p: Player, kind: ScriptKind) -> ui.Color {
+fn Player.script_ink(p: Player, kind: ScriptKind) -> ui.Color {
     let dark = p.look.colours.bg.r + p.look.colours.bg.g + p.look.colours.bg.b < 1.0
     let (key, usual): (str, u32) = match kind {
         .Variable => ("VariableColour", if dark { 0x61afef } else { 0x0969da })
@@ -170,18 +139,9 @@ pub fn draw_scripts(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
     let height = height - if p.edits_script() { BUTTON_HEIGHT + 8.0 } else { 0.0 }
     v.row("scripts", ui.Box { w: .Fill, h: .Fixed { pt: height }, gap: 8.0 }) { mut v =>
         v.col("document", ui.Box { w: .Fixed { pt: left }, h: .Fill, gap: 6.0 }) { mut v =>
-            v.row("script-row", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center }) { mut v => v.field("script", l.say("Script"), s.script.replace("\n", " ⏎ "), field) { move text => Msg.Scripts(.Type(text.replace(" ⏎ ", "\n"))) } }
-            let offers = if p.flag("Interface/ScriptEditor/Autocomplete") { script_offers(s.script) } else { [] }
-            let inside = if p.flag("Interface/ScriptEditor/FunctionHints") { open_function(s.script) } else { "" }
-            v.row("help", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, gap: 6.0, align: .Center }) { mut v =>
-                if !offers.is_empty() { for i in offers { button(mut v, l, "offer-$i", fycore.script.REFERENCE[i].0, ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Scripts(.Offer(i))) } } else if !inside.is_empty() {
-                    let hint = ""
-                    for r in fycore.script.REFERENCE { if hint.is_empty() && r.0.starts_with(inside) { hint = "${r.0}   ${r.2}" } }
-                    v.text_box("hint", hint, .Fill, .Fixed { pt: 20.0 }, muted)
-                } else { v.text_box("about", if s.problem.is_empty() { s.about.clone() } else { s.problem.clone() }, .Fill, .Fixed { pt: 20.0 }, if s.problem.is_empty() { muted } else { bad }) }
-            }
-            let high = height - BUTTON_HEIGHT - 24.0 - 12.0
-            v.col("coloured", ui.Box { w: .Fill, h: .Fixed { pt: std.f32.round(high * 0.6) }, style: frame }) { mut v => v.scroll("lines", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_script_text(p, mut v, s.script, left - 14.0 - SCROLLBAR) } }
+            let high = std.f32.round((height - 26.0) * 0.6)
+            v.col("coloured", ui.Box { w: .Fill, h: .Fixed { pt: high }, style: v.style(ui.Style { pad: ui.Insets.all(2.0), clip_children: true, ..l.frame(s.writer.focused) }) }) { mut v => draw_writer(p, mut v, left - 6.0, high - 6.0) }
+            v.text_box("about", if s.problem.is_empty() { s.about.clone() } else { s.problem.clone() }, .Fill, .Fixed { pt: 20.0 }, if s.problem.is_empty() { muted } else { bad })
             v.col("result", ui.Box { w: .Fill, h: .Fill, style: frame }) { mut v => v.scroll("lines", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 if s.problem.is_empty() {
                     let lines = marked_lines(s.result)
@@ -215,51 +175,6 @@ pub fn draw_scripts(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
         button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !s.problem.is_empty() }, .Scripts(.Done))
         button(mut v, l, "cancel", l.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Scripts(.Close))
     } }
-}
-
-/// A script in its colours, a line for each of its lines and more for those that are too long.
-priv fn draw_script_text(p: Player, mut v: ui.View<Msg>, script: str, width: f32) {
-    let spaces = p.flag("Interface/ScriptEditor/ShowWhitespace")
-    let numbers = p.flag("Interface/ScriptEditor/ShowLineNumbers")
-    let wraps = p.flag("Interface/ScriptEditor/WordWrap")
-    let font = ui.Font.sized(13.0, 0u8)
-    let room = width - if numbers { 34.0 } else { 0.0 }
-    let quiet = v.style(ui.Style { color: .Some(p.look.colours.muted), text_align: .Some(.Right) })
-    // Which line each piece is in, and whether that's the start of one.
-    let lines: Vec<(u64, Vec<(str, ScriptKind)>)> = [(1, [])]
-    let number: u64 = 1
-    let used: f32 = 0.0
-    for x in script_pieces(script) {
-        let parts = x.text.split("\n")
-        for i in 0..parts.len() {
-            if i > 0 {
-                number += 1
-                lines.push((number, []))
-                used = 0.0
-            }
-            if parts[i].is_empty() { continue }
-            let text = if spaces { parts[i].replace(" ", "·") } else { parts[i].clone() }
-            let wide = v.measure_text(text, font)
-            if wraps && used > 0.0 && used + wide > room {
-                lines.push((0, []))
-                used = 0.0
-            }
-            used += wide
-            lines[lines.len() - 1].1.push((text, x.kind))
-        }
-    }
-    for i in 0..lines.len() {
-        v.row_ix(i, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
-            if numbers {
-                v.text_box("number", if lines[i].0 > 0 { "${lines[i].0}" } else { "" }, .Fixed { pt: 24.0 }, .Fixed { pt: 20.0 }, quiet)
-                v.spacer("gap", .Fixed { pt: 10.0 }, .Fixed { pt: 1.0 })
-            }
-            for n in 0..lines[i].1.len() {
-                let x = lines[i].1[n]
-                v.text("piece-$n", x.0, v.style(ui.Style { color: .Some(p.script_ink(x.1)), font }))
-            }
-        }
-    }
 }
 
 /// Everything scripts can use, in three lists.

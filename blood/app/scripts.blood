@@ -6,10 +6,10 @@ pub enum ScriptsMsg {
     Close
     Type(str)
     Find(str)
-    /// Puts one of `REFERENCE` at the end.
+    /// What's done in the text, and which line was the first that was seen.
+    Write { top: u64, does: WriterMsg }
+    /// Puts one of `REFERENCE` where the caret is.
     Use(u64)
-    /// Puts it in place of what was started at the end.
-    Offer(u64)
     Tab(u64)
     Kind(u64)
     /// Opens it for the script of a setting, or of a part of the layout.
@@ -30,6 +30,7 @@ pub enum ScriptOf {
 pub struct ScriptsPage {
     pub open: bool = false
     pub script: str = "%artist% - %title%"
+    pub writer: Writer = Writer {}
     pub find: str = ""
     pub result: str = ""
     pub problem: str = ""
@@ -50,6 +51,7 @@ pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) needs { std.sys.Clo
             close_pages(mut p)
             p.scripts.open = true
             p.scripts.what = .Nothing
+            p.scripts.writer.wants_focus = 5
         }
         .Close => {
             p.scripts.open = false
@@ -59,6 +61,7 @@ pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) needs { std.sys.Clo
             p.scripts.open = true
             p.scripts.what = what.clone()
             p.scripts.script = script.clone()
+            p.scripts.writer = Writer { anchor: script.len(), caret: script.len(), wants_focus: 5 }
         }
         .Done => {
             let script = p.scripts.script.clone()
@@ -74,12 +77,32 @@ pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) needs { std.sys.Clo
             p.scripts.what = .Nothing
         }
         .Usual { colours } => { for r in script_editor_options() { if (r.2 == "colour") == colours { p.update_options(.Set { at: .None, key: r.0.clone(), value: r.3.clone() }) } } }
-        .Type(text) => { p.scripts.script = text.clone() }
+        .Type(text) => {
+            p.scripts.script = text.clone()
+            p.scripts.writer = Writer { anchor: text.len(), caret: text.len(), focused: p.scripts.writer.focused }
+        }
+        .Write { top, does } => {
+            p.scripts.writer.top = top
+            let some = names_for(p.scripts.script, std.num.min(p.scripts.writer.caret, p.scripts.script.len()))
+            match does {
+                .Take => { if p.scripts.writer.chosen < some.len() { p.scripts.writer.take(mut p.scripts.script, some[p.scripts.writer.chosen]) } }
+                .Offer(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.writer.take(mut p.scripts.script, at) } }
+                .Next(by) => { p.scripts.writer.chosen = std.num.clamp(p.scripts.writer.chosen.to_i64() + by, 0, std.num.max(some.len(), 1).to_i64() - 1).to_u64() }
+                .Dismiss => {
+                    // The list goes first, and then the hint.
+                    if p.scripts.writer.offers && !some.is_empty() { p.scripts.writer.offers = false } else if function_at(p.scripts.script, std.num.min(p.scripts.writer.caret, p.scripts.script.len())) is .Some(f) { p.scripts.writer.dismissed = .Some(f.0) }
+                }
+                _ => {
+                    let copied = ""
+                    let _ = p.scripts.writer.does(mut p.scripts.script, does, mut copied)
+                    if !copied.is_empty() { p.arrange.to_clipboard = copied }
+                }
+            }
+        }
         .Find(text) => { p.scripts.find = text.clone() }
-        .Offer(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.script = with_offer(p.scripts.script, at) } }
         .Tab(n) => { p.scripts.tab = n }
         .Kind(n) => { p.scripts.kind = n }
-        .Use(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.script = "${p.scripts.script}${fycore.script.REFERENCE[at].0}" } }
+        .Use(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.writer.insert(mut p.scripts.script, at) } }
     }
 }
 

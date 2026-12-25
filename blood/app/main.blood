@@ -1254,6 +1254,11 @@ priv fn show(
                     cmds.focus(list.index(i).child("track").child("editing").child("cell"))
                 } } }
             }
+            // It can only have it once it's been drawn.
+            if p.scripts.open && p.scripts.writer.wants_focus > 0 {
+                p.scripts.writer.wants_focus -= 1
+                cmds.focus(ui.Id.root().child("window").child("dialog").child("across").child("panel").child("all").child("body").child("scripts").child("document").child("coloured").child("writer"))
+            }
             if p.words.wants_focus {
                 p.words.wants_focus = false
                 cmds.focus(ui.Id.root().child("window").child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
@@ -1327,6 +1332,11 @@ priv fn show(
             r.invalidate(.Main)
         }
         save_pages(mut r, mut p)
+        if p.scripts.writer.wants_paste {
+            p.scripts.writer.wants_paste = false
+            if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.update_scripts(.Write { top: p.scripts.writer.top, does: .Put(text) }) }
+            r.invalidate(.Main)
+        }
         if p.words.wants_paste {
             p.words.wants_paste = false
             if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.paste_words(text) }
