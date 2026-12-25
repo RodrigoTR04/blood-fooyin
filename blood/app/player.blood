@@ -440,6 +440,8 @@ pub struct Player {
     pub covers: CoversPage = CoversPage {}
     /// What to ask about albums, and how often that's been done.
     pub to_look_up: Vec<fyonline.LookupRequest> = []
+    /// The window for looking up tags, with its own tracks and what they'd get.
+    pub seeker: Option<Editor> = .None
     pub lookup_turn: u64 = 0
     pub wave: WavePage = WavePage {}
     pub visual: Visual = Visual {}
@@ -1851,6 +1853,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     match msg {
         .Tick => {
             p.show_example()
+            p.plan_ahead(fycore.date.now_ms(), mut jobs)
             p.tick_bars(mut out)
             if !p.filters.state.is_empty() && p.has_lists && !p.lists[0].entries.is_empty() {
                 p.use_filters_state()
@@ -2018,6 +2021,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
         .CloseDialog => {
+            if p.looks_up() {
+                p.update_lookup(.Close)
+                return
+            }
             p.close_scope()
             p.prefs.changed = Map.new()
             close_pages(mut p)

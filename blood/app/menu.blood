@@ -75,6 +75,12 @@ pub enum MenuAbout {
     Info { at: u64 }
     /// A part that moves with the music.
     Visual { at: Option<u64> }
+    /// A box in the window for converting.
+    ConvertChoice { what: u64 }
+    /// The names of the presets for a page.
+    PresetNames { kind: PresetKind }
+    /// A box in the window for looking up tags.
+    LookupChoice { what: u64 }
     /// A button for a command.
     Commander { at: u64 }
     /// The lyrics.
@@ -232,15 +238,33 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
         worded(p, "Remove all artwork", .Ask(.Open(.AllCovers)))
     ])
     let tags = worded_group(p, "Tagging", [
-        worded(p, "Look up metadata by artist and album…", .EditTags), line(), act_as(p, "read-again", "Reload tags from files"), line(), worded(p, "Edit tags", .EditTags), worded_group(p, "Quick Tagger", quick), line()
+        act_as(p, "lookup", "Look up metadata by artist and album…"), act_as(p, "lookup-id", "Look up metadata by MusicBrainz ID…").off_if(lookup_for(p.rated_tracks()).number.is_empty() && lookup_for(p.rated_tracks()).group.is_empty()), line(), act_as(p, "read-again", "Reload tags from files"), line(), worded(p, "Edit tags", .EditTags), worded_group(p, "Quick Tagger", quick), line()
         worded_group(p, "Rating", stars), if first.stats.loved { worded(p, "Unlove", .Send(.Love(false))).with("unlove") } else { worded(p, "Love", .Send(.Love(true))).with("love") }
     ])
-    let convert = worded_group(p, "Convert", [worded(p, "Custom conversion…", .Convert(.Open))])
+    let toc = p.rated_tracks()
+    if !toc.is_empty() && !p.places_of(toc[0]).is_empty() { let _ = (try tags.more.insert(1, act_as(p, "lookup-disc", "Look up metadata by disc TOC…"))).is_ok() }
+    let conversions: Vec<MenuItem> = [act_as(p, "convert-default", "Using default settings"), act_as(p, "convert-last", "Repeat last conversion").off_if(p.opt("Converter/LastUsedPreset").is_empty())]
+    let own = [i for i in 0..p.presets.len() if p.presets[i].kind == "convert"]
+    if !own.is_empty() { conversions.push(line()) }
+    for i in own { conversions.push(entry(p.presets[i].name, .Convert(.WithPreset(i)))) }
+    conversions.push(line())
+    conversions.push(worded(p, "Custom conversion…", .Convert(.Open)))
+    let convert = worded_group(p, "Convert", conversions)
     let words = worded_group(p, "Lyrics", [act_as(p, "edit-lyrics", "Edit lyrics"), act_as(p, "find-lyrics", "Search for lyrics…")])
-    let moving = worded_group(p, "File operations", [worded(p, "Copy to…", .Organise(.Open)), worded(p, "Move to…", .Organise(.Open)), worded(p, "Rename…", .Organise(.Open)), line(), act_as(p, "copy-paths", "Copy file paths"), act_as(p, "copy-folders", "Copy folder paths")])
+    let moving = worded_group(p, "File operations", [operation_item(p, "Copy to…", .Copy), operation_item(p, "Move to…", .Move), operation_item(p, "Rename to…", .Rename), act_as(p, "delete-files", "Delete"), line(), act_as(p, "copy-paths", "Copy file paths"), act_as(p, "copy-folders", "Copy folder paths")])
     let checks = worded_group(p, "Utilities", [worded(p, "Verify file integrity", .Check(.Start)), worded(p, "Exclude from library", .Folders(.LeaveOutSelected)), worded(p, "Regenerate waveform data", .WaveStyle(.Make { again: true })), worded(p, "Generate missing waveform data", .WaveStyle(.Make { again: false })), worded(p, "Remove waveform data", .WaveStyle(.Remove))])
     let out: Vec<MenuItem> = [act_as(p, "show-folder", "Open containing folder").off_if(!files || !one_folder), art.off_if(!files), tags.off_if(!files), convert.off_if(!files), words, moving.off_if(!files), checks.off_if(!files), gain.off_if(!can_tag), line(), act_as(p, "details", "Properties")]
     out
+}
+
+/// One of the things to do with files, with its presets if there are any.
+priv fn operation_item(p: Player, name: str, what: fylibrary.Operation) -> MenuItem {
+    let own = p.operation_presets(what)
+    if own.is_empty() { return worded(p, name, .Organise(.OpenFor(what))) }
+    let out = [entry(p.presets[i].name, .Organise(.OpenWith(i))) for i in own]
+    out.push(line())
+    out.push(entry("…", .Organise(.OpenFor(what))))
+    worded_group(p, name, out)
 }
 
 /// The ways to order a list.
@@ -487,6 +511,9 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Shuffles => turning_items(p, "PlaylistControls")
                 .TabSpace => tab_space_items(p)
                 .Status => status_items(p)
+                .ConvertChoice { what } => convert_items(p, what)
+                .PresetNames { kind } => preset_name_items(p, kind)
+                .LookupChoice { what } => lookup_items(p, what)
                 .Commander { at } => commander_items(p, at)
                 .Search { at } => bar_menu_items(p, at)
                 .Divided => division_items(p)

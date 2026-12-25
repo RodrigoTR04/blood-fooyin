@@ -450,10 +450,18 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Garsas</translation>
+        <source>Destination</source>
+        <translation type="unfinished">Galinis tikslas</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation type="unfinished">Įkelti</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Naršyti…</translation>
     </message>
 </context>
 <context>
@@ -559,6 +567,10 @@
 <context>
     <name>free_draw</name>
     <message>
+        <source>Volume</source>
+        <translation type="unfinished">Garsas</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation type="unfinished">Išjungti garsą</translation>
     </message>
@@ -619,18 +631,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Iliustracija</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Kopijuoti į…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Perkelti į…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Pervadinti…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -840,6 +840,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Operacija</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Pašalinti tuščius šaltinio aplankus</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nėra ką daryti</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Nustatomos operacijos…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Paleisti</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>More</source>
@@ -891,10 +914,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Eksportuoti išdėstymą</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Naršyti…</translation>
     </message>
     <message>
         <source>Override root margin:</source>
@@ -1035,10 +1054,6 @@
     <message>
         <source>Tag readers:</source>
         <translation>Žymų skaitytojai:</translation>
-    </message>
-    <message>
-        <source>Load</source>
-        <translation type="unfinished">Įkelti</translation>
     </message>
     <message>
         <source>Enabled</source>

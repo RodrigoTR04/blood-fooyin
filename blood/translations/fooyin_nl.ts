@@ -200,6 +200,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Preset name</source>
+        <translation>Naam van voorinstelling</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Opslaan</translation>
     </message>
@@ -412,6 +416,21 @@
     </message>
 </context>
 <context>
+    <name>convert_page</name>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Uitvoer</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Laden</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Bladeren…</translation>
+    </message>
+</context>
+<context>
     <name>covers</name>
     <message>
         <source>Settings…</source>
@@ -551,10 +570,6 @@
         <translation type="unfinished">Dempen</translation>
     </message>
     <message>
-        <source>Output</source>
-        <translation type="unfinished">Uitvoer</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Uit</translation>
     </message>
@@ -600,6 +615,17 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">Id</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Status</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>
@@ -615,10 +641,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Albumhoes</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation type="unfinished">Naam wijzigen…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -941,10 +963,6 @@
         <translation>Indeling exporteren</translation>
     </message>
     <message>
-        <source>Browse…</source>
-        <translation>Bladeren…</translation>
-    </message>
-    <message>
         <source>Override root margin:</source>
         <translation>Hoofdmarge omzeilen:</translation>
     </message>
@@ -1079,10 +1097,6 @@
     <message>
         <source>Tag readers:</source>
         <translation>Taglezers:</translation>
-    </message>
-    <message>
-        <source>Load</source>
-        <translation>Laden</translation>
     </message>
     <message>
         <source>Fading</source>

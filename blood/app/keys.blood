@@ -51,7 +51,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 177] = [
+const ACTIONS: [(str, str, str, bool); 182] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -176,6 +176,9 @@ const ACTIONS: [(str, str, str, bool); 177] = [
     ("love-on", "Love selected tracks", "", true)
     ("love-off", "Unlove selected tracks", "", true)
     ("edit-tags", "Edit tags", "", true)
+    ("lookup", "Look up metadata by artist and album", "", true)
+    ("lookup-disc", "Look up metadata by disc TOC", "", true)
+    ("lookup-id", "Look up metadata by MusicBrainz ID", "", true)
     ("edit-cell", "Edit tag in playlist", "F2", true)
     ("find-covers", "Search for artwork…", "", true)
     ("extract-covers", "Auto-extract artwork to files", "", true)
@@ -225,7 +228,9 @@ const ACTIONS: [(str, str, str, bool); 177] = [
     ("missing-waves", "Generate missing waveform data", "", true)
     ("remove-waves", "Remove waveform data", "", true)
     ("section-on", "Enable A–B repeat", "", false)
-    ("convert-last", "Convert with last used settings", "", true)
+    ("convert-last", "Repeat last conversion", "", true)
+    ("convert-default", "Convert using default settings", "", true)
+    ("delete-files", "Delete", "", true)
     ("properties-list", "Toggle track list", "", false)
     ("properties-before", "Previous track", "", false)
     ("properties-after", "Next track", "", false)
@@ -233,7 +238,8 @@ const ACTIONS: [(str, str, str, bool); 177] = [
 
 
 /// What the C++ version calls some of them, which its layouts have in them.
-const CPP_ACTIONS: [(str, str); 126] = [
+const CPP_ACTIONS: [(str, str); 131] = [
+    ("lookup", "Tracks.LookupMetadata"), ("lookup-disc", "Tracks.LookupMetadataByDiscToc"), ("lookup-id", "Tracks.LookupMetadataById")
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
     ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
     ("search-list", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
@@ -279,7 +285,7 @@ const CPP_ACTIONS: [(str, str); 126] = [
     ("missing-waves", "WaveBar.RegenerateMissing")
     ("remove-waves", "WaveBar.Remove")
     ("section-on", "Playback.ABRepeat.Enable")
-    ("convert-last", "Tracks.Convert.LastUsed")
+    ("convert-last", "Tracks.Convert.LastUsed"), ("convert-default", "Tracks.Convert.Default"), ("delete-files", "FileOps.Delete")
     ("properties-list", "Tracks.Properties.ToggleTrackList")
     ("properties-before", "Tracks.Properties.PreviousTrack")
     ("properties-after", "Tracks.Properties.NextTrack")
@@ -422,11 +428,11 @@ pub fn Player.do_named(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, 
 
 /// Whether the keys for a list make sense now.
 pub fn Player.on_list(p: Player) -> bool {
-    (p.editor is .None || p.editor_here) && !p.fills() && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.station.open && !p.skin_page.open && !p.paint.open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
+    (p.editor is .None || p.editor_here) && !p.fills() && !p.looks_up() && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.station.open && !p.skin_page.open && !p.paint.open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-const ACTION_GROUPS: [(str, str); 177] = [
+const ACTION_GROUPS: [(str, str); 182] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -550,7 +556,7 @@ const ACTION_GROUPS: [(str, str); 177] = [
     ("clear-queue", "Playback")
     ("love-on", "Tracks/Playback Statistics")
     ("love-off", "Tracks/Playback Statistics")
-    ("edit-tags", "Tracks/Tagging")
+    ("edit-tags", "Tracks/Tagging"), ("lookup", "Tracks/Tagging"), ("lookup-disc", "Tracks/Tagging"), ("lookup-id", "Tracks/Tagging")
     ("edit-cell", "Tracks/Tagging")
     ("find-covers", "Tracks")
     ("extract-covers", "Tracks")
@@ -600,7 +606,7 @@ const ACTION_GROUPS: [(str, str); 177] = [
     ("missing-waves", "Tracks/Utilities")
     ("remove-waves", "Tracks/Utilities")
     ("section-on", "Playback")
-    ("convert-last", "Tracks/Convert")
+    ("convert-last", "Tracks/Convert"), ("convert-default", "Tracks/Convert"), ("delete-files", "Tracks/File operations")
     ("properties-list", "Tracks/Properties")
     ("properties-before", "Tracks/Properties")
     ("properties-after", "Tracks/Properties")
@@ -713,6 +719,9 @@ priv fn message_of(name: str) -> Option<Msg> {
         "love-on" => .Send(.Love(true))
         "love-off" => .Send(.Love(false))
         "edit-tags" => .EditTags
+        "lookup" => .Lookup(.From(0))
+        "lookup-disc" => .Lookup(.From(1))
+        "lookup-id" => .Lookup(.From(2))
         "edit-cell" => .Cell(.Start(.None))
         "find-covers" => .Covers(.Open)
         "extract-covers" => .ExtractCover
@@ -762,7 +771,9 @@ priv fn message_of(name: str) -> Option<Msg> {
         "missing-waves" => .WaveStyle(.Make { again: false })
         "remove-waves" => .WaveStyle(.Remove)
         "section-on" => .RepeatSection
-        "convert-last" => .Convert(.Start)
+        "convert-last" => .Convert(.Again)
+        "convert-default" => .Convert(.Usual)
+        "delete-files" => .Organise(.Trash { forever: false })
         "properties-list" => .Property(.Sidebar)
         "properties-before" => .EditMore(.Beside(false))
         "properties-after" => .EditMore(.Beside(true))

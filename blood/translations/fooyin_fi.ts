@@ -306,14 +306,10 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Format</source>
-        <translation>Formaatti</translation>
-    </message>
-    <message>
-        <source>Quality</source>
-        <translation>Laatu</translation>
+        <source>Automatic</source>
+        <translation>Automaattinen</translation>
     </message>
 </context>
 <context>
@@ -389,6 +385,10 @@
         <source>Sample rate</source>
         <translation>Näytteenottotaajuus</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Laatu</translation>
+    </message>
 </context>
 <context>
     <name>filters</name>
@@ -427,10 +427,14 @@
     </message>
 </context>
 <context>
-    <name>lyrics_looks</name>
+    <name>lookup</name>
     <message>
-        <source>Automatic</source>
-        <translation>Automaattinen</translation>
+        <source>Type</source>
+        <translation>Tyyppi</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Formaatti</translation>
     </message>
 </context>
 <context>
@@ -442,10 +446,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Kuvamateriaali</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Nimeä uudelleen…</translation>
     </message>
     <message>
         <source>Add custom station…</source>
@@ -513,6 +513,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Hae</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>Haetaan</translation>
@@ -810,10 +814,6 @@
     <message>
         <source>Bit depth:</source>
         <translation>Bittisyvyys:</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Tyyppi</translation>
     </message>
     <message>
         <source>Options</source>

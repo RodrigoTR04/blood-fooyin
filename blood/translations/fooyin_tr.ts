@@ -390,10 +390,18 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Ses</translation>
+        <source>Destination</source>
+        <translation type="unfinished">Hedef</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Yükle</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Bul…</translation>
     </message>
 </context>
 <context>
@@ -476,6 +484,10 @@
 <context>
     <name>free_draw</name>
     <message>
+        <source>Volume</source>
+        <translation type="unfinished">Ses</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation type="unfinished">Sesi kıs</translation>
     </message>
@@ -538,6 +550,13 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Tür</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>
@@ -549,18 +568,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Albüm kapağı</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Hedefe kopyala…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Hedefe taşı…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>İsmini değiştir…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -789,6 +796,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Eylem</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Boş kaynak klasörlerini kaldır</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Yapılabilecek bir şey yok</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Eylemler belirleniyor…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Çalıştır</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>More</source>
@@ -828,10 +858,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Düzeni dışarı aktar</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Bul…</translation>
     </message>
     <message>
         <source>Fade length:</source>
@@ -1002,10 +1028,6 @@
         <translation>Etiket okuyucular:</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Yükle</translation>
-    </message>
-    <message>
         <source>Seek</source>
         <translation type="unfinished">Şarkıda gezin</translation>
     </message>
@@ -1020,10 +1042,6 @@
     <message>
         <source>Length:</source>
         <translation type="unfinished">Uzunluk:</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Tür</translation>
     </message>
     <message>
         <source>Background:</source>

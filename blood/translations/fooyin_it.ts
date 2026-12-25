@@ -268,12 +268,24 @@
         <translation>Aggiungi e organizza i widget per personalizzare il tuo layout.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>Nome preimpostazione</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>Esiste già una preimpostazione denominata ‘%1’. Sovrascriverla?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Salva</translation>
     </message>
     <message>
         <source>Delete</source>
         <translation>Cancella</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Sovrascrivi</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -553,42 +565,190 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>yes</source>
-        <translation>si</translation>
+        <source>Output</source>
+        <translation>Output</translation>
     </message>
     <message>
-        <source>no</source>
-        <translation>no</translation>
+        <source>Destination</source>
+        <translation>Destinazione</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Converti</translation>
+        <source>Processing</source>
+        <translation>Elaborazione in corso</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Formato</translation>
-    </message>
-    <message>
-        <source>Quality</source>
-        <translation>Qualità</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Dithering</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>Automatico (quando si riduce la profondità di bit)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Mai</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Solo sorgenti lossy</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Sempre</translation>
     </message>
     <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Converti ogni traccia in un file separato</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Genera un file multi-traccia per ogni gruppo di nomi</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Unisci tutte le tracce in un unico file di output</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Chiedi all'avvio della conversione</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Cartella traccia sorgente</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Cartella specificata</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Guadagno traccia</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Guadagno album</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Compressione lossless</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Qualità costante (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Bitrate variabile (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Bitrate variabile vincolato</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Bitrate medio (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Bitrate costante (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatico</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Salta</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Preset salvati</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Impostazioni predefinite</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Carica</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Converti</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>Nessuna cartella specificata</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>Raggruppa le tracce per nome di output</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>Unisci tracce</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>Nessun formato per il nome</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% anteprime</translation>
+    </message>
+    <message>
         <source>Folder</source>
         <translation>Cartella</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Sfoglia…</translation>
+    </message>
+    <message>
+        <source>Name format</source>
+        <translation>Formato nome</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Previeni clipping</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain viene applicato in modo permanente all'audio convertito.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Trasferisci metadati (tag)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Trasferisci valutazione</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Trasferisci conteggio riproduzioni</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Trasferisci immagini allegate</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Genera brevi anteprime invece di convertire le tracce intere</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Mostra report di stato completo</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>Mostra i file convertiti al termine</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Verifica l'output convertito</translation>
     </message>
 </context>
 <context>
@@ -718,6 +878,18 @@
         <source>Sample rate</source>
         <translation>Frequenza di campionamento</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Qualità</translation>
+    </message>
+    <message>
+        <source>yes</source>
+        <translation>si</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>no</translation>
+    </message>
 </context>
 <context>
     <name>field_lists</name>
@@ -760,10 +932,6 @@
         <source>Other…</source>
         <translation>Altro…</translation>
     </message>
-    <message>
-        <source>Preview</source>
-        <translation>Anteprima</translation>
-    </message>
 </context>
 <context>
     <name>filters</name>
@@ -792,10 +960,6 @@
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Output</translation>
     </message>
     <message>
         <source>Off</source>
@@ -869,6 +1033,25 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Formato</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Stato</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -877,10 +1060,6 @@
     <message>
         <source>Bottom</source>
         <translation>In basso</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatico</translation>
     </message>
 </context>
 <context>
@@ -979,6 +1158,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Cerca</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Avanzate</translation>
@@ -1253,6 +1436,13 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Result</source>
+        <translation>Risultato</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>&lt;not set&gt;</source>
@@ -1272,10 +1462,6 @@
     <message>
         <source>Duration:</source>
         <translation>Durata:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Sfoglia…</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -1522,10 +1708,6 @@
         <translation>Preset catena DSP</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Carica</translation>
-    </message>
-    <message>
         <source>Enabled</source>
         <translation>Abilitato</translation>
     </message>
@@ -1564,10 +1746,6 @@
     <message>
         <source>Mode</source>
         <translation>Modalità</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Tipo</translation>
     </message>
     <message>
         <source>Format:</source>

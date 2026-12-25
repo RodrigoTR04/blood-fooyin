@@ -1271,6 +1271,18 @@ Changes apply to newly opened streams.</translation>
         <translation>Add and arrange widgets to customize your layout.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation type="unfinished">Preset name</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>A preset named “%1” already exists. Overwrite it?</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>Could not move “%1” to the trash. Delete it permanently?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Save</translation>
     </message>
@@ -1281,6 +1293,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Open</source>
         <translation>Open</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Overwrite</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1615,46 +1631,198 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>no</source>
-        <translation type="unfinished">no</translation>
+        <source>Output</source>
+        <translation>Output</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Convert</translation>
+        <source>Destination</source>
+        <translation>Destination</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Format</translation>
+        <source>Processing</source>
+        <translation>Processing</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>Quality</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Dither</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>Automatic (when reducing bit depth)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Never</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Lossy sources only</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Always</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Convert each track to an individual file</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Generate one multi-track file per name group</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Merge all tracks into one output file</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Ask when conversion starts</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Source track folder</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Specified folder</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Track gain</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Album gain</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Lossless compression</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Constant quality (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Variable bitrate (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Constrained variable bitrate</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Average bitrate (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Constant bitrate (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatic</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-bit</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>level %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR quality %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Skip</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Saved presets</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Default settings</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Load</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Convert</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>No folder specified</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>group tracks by output name</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>merge tracks</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>No name format</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% previews</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Folder</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>Tags</translation>
+        <source>Browse…</source>
+        <translation>Browse…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Volume</translation>
+        <source>Name format</source>
+        <translation>Name format</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Prevent clipping</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain is applied permanently to the converted audio.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Transfer metadata (tags)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Transfer rating</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Transfer play count</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Transfer attached pictures</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Generate short previews instead of converting entire tracks</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Show full status report</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Verify converted output</translation>
     </message>
 </context>
 <context>
@@ -1849,6 +2017,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Sample rate</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>Quality</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>Linear</translation>
     </message>
@@ -1873,8 +2045,8 @@ Changes apply to newly opened streams.</translation>
         <translation>24-bit</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32-bit</translation>
+        <source>no</source>
+        <translation type="unfinished">no</translation>
     </message>
 </context>
 <context>
@@ -1927,10 +2099,6 @@ Changes apply to newly opened streams.</translation>
         <translation type="unfinished">Scripts</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Preview</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>File Name</translation>
     </message>
@@ -1972,16 +2140,16 @@ Changes apply to newly opened streams.</translation>
         <translation>Playlist empty</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation type="unfinished">Volume</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation type="unfinished">Mute</translation>
     </message>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Output</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2192,6 +2360,14 @@ Changes apply to newly opened streams.</translation>
         <translation>Random Preset</translation>
     </message>
     <message>
+        <source>Repeat last conversion</source>
+        <translation type="unfinished">Repeat last conversion</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation type="unfinished">Convert using default settings</translation>
+    </message>
+    <message>
         <source>Previous track</source>
         <translation>Previous Track</translation>
     </message>
@@ -2227,6 +2403,53 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Playlist tabs</source>
         <translation>Playlist Tabs</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Choose how retrieved metadata is combined with the track’s existing tags.</source>
+        <translation>Choose how retrieved metadata is combined with the track’s existing tags.</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>Use the original release date for the Date tag instead of this specific release’s date.</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Title / file</source>
+        <translation>Title/File</translation>
+    </message>
+    <message>
+        <source>Match / Δ</source>
+        <translation>Match/Δ</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation type="unfinished">Country</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Status</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished">Tag</translation>
     </message>
 </context>
 <context>
@@ -2291,16 +2514,8 @@ Changes apply to newly opened streams.</translation>
         <translation>Synced lyrics will be scrolled</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>Manual</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>Synced</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatic</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2338,24 +2553,16 @@ Changes apply to newly opened streams.</translation>
         <translation>Attach image</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation type="unfinished">Using default settings</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation type="unfinished">Custom conversion…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>File Operations</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copy to…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Move to…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Rename…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2491,6 +2698,10 @@ Changes apply to newly opened streams.</translation>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Lookup</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Advanced</translation>
@@ -2998,6 +3209,10 @@ Higher values make side artwork fainter.</translation>
         <translation>Mark unavailable tracks on startup</translation>
     </message>
     <message>
+        <source>Automatic follows the interface’s reading direction.</source>
+        <translation>Automatic follows the interface’s reading direction.</translation>
+    </message>
+    <message>
         <source>Show action tips</source>
         <translation>Show action tips</translation>
     </message>
@@ -3174,6 +3389,53 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Remove empty source folders</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>Delete archive after extraction</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation type="unfinished">Result</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Pending</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Failed: %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>Skipped: %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nothing to do</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>Finishing operations…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Determining operations…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Run</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -3264,10 +3526,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Export Layout</source>
         <translation>Export Layout</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Browse…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4050,10 +4308,6 @@ Higher values make side artwork fainter.</translation>
         <translation>DSP chain presets</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Load</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>Fading</translation>
     </message>
@@ -4268,10 +4522,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Only prevent clipping according to peak</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Type</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -4866,6 +5116,13 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -4895,10 +5152,6 @@ Higher values make side artwork fainter.</translation>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation type="unfinished">Country</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>Any country</translation>
     </message>
@@ -4909,10 +5162,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Any genre</source>
         <translation>Any genre</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation type="unfinished">Tag</translation>
     </message>
     <message>
         <source>Any tag</source>

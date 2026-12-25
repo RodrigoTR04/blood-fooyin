@@ -215,6 +215,25 @@
     </message>
 </context>
 <context>
+    <name>convert_page</name>
+    <message>
+        <source>Track gain</source>
+        <translation>Trek Gain</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Album Gain</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Muat</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain diterapkan permanen pada audio yang terkonversi.</translation>
+    </message>
+</context>
+<context>
     <name>desktop</name>
     <message>
         <source>Playlist</source>
@@ -347,6 +366,13 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipe</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -371,10 +397,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Karya seni</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation type="unfinished">Ubah nama…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -519,10 +541,6 @@
         <translation>Dekode</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Muat</translation>
-    </message>
-    <message>
         <source>Bit depth:</source>
         <translation>Bit depth:</translation>
     </message>
@@ -541,10 +559,6 @@
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Hanya cegah kliping berdasarkan tingkatan</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="unfinished">Tipe</translation>
     </message>
     <message>
         <source>Use track-based gain</source>

@@ -328,6 +328,13 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Stav</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>

@@ -16,6 +16,7 @@ pub struct ConvertRequest {
     pub choice: fycore.convert.Choice
     pub tags: bool
     pub ratings: bool
+    pub plays: bool = false
     pub pictures: bool
     pub style: fyaudio.TagStyle = fyaudio.TagStyle {}
     /// How to change the volume, if at all.
@@ -37,6 +38,8 @@ pub struct ConvertRequest {
     pub verify: bool = false
     /// Which other files in the old folders come along, such as `*.jpg; *.pdf`.
     pub others: str = ""
+    /// How many are made at the same time at most, or 0 for as many as seems good.
+    pub at_once: u64 = 0
 }
 
 pub enum ConvertFound {
@@ -84,6 +87,7 @@ priv fn carry_over(r: ConvertRequest, t: fycore.Track, path: str) -> str needs {
     }
     out.path = path.clone()
     if r.ratings && t.stats.rating > 0.0 { names.push("RATING") }
+    if r.plays && t.stats.play_count > 0 { names.push(fyaudio.PLAYS.clone()) }
     let wrong = if names.is_empty() { "" } else { fyaudio.write_tags(out, names, r.style) }
     if r.pictures && fycore.convert.format_of(r.choice.format).pictures {
         let covers: Vec<fyaudio.Cover> = [.Front, .Back, .Artist]
@@ -207,9 +211,10 @@ priv fn copy_others(r: ConvertRequest, f: Conversion, mut done: Set<str>) -> Vec
     failed
 }
 
-priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>, helps: bool) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
+priv fn convert_some(r: ConvertRequest, next: Atomic<u64>, heard: Atomic<u64>, stop: Atomic<bool>, out: std.sync.Channel<Converted>, place: u64) needs { std.sys.Clock, std.sys.Fs, fyaudio.Ffmpeg, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Songs, std.Unsafe } {
     // Going back and forth between tracks would only slow a drive down.
-    if helps { for f in r.files { if fycore.disc.is_disc(f.track.path) { return } } }
+    if place > 0 && place >= (if r.at_once > 0 { r.at_once } else { 4 }) { return }
+    if place > 0 { for f in r.files { if fycore.disc.is_disc(f.track.path) { return } } }
     while true {
         let at = next.fetch_add(1, .Relaxed)
         if at >= r.files.len() || stop.load(.Relaxed) { return }
@@ -234,10 +239,14 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
         let failed: Vec<(str, str)> = []
         let name = ""
         scope {
-            let one = fork { convert_some(r, next, heard, stop, results, false) }
-            let two = fork { convert_some(r, next, heard, stop, results, true) }
-            let three = fork { convert_some(r, next, heard, stop, results, true) }
-            let four = fork { convert_some(r, next, heard, stop, results, true) }
+            let one = fork { convert_some(r, next, heard, stop, results, 0) }
+            let two = fork { convert_some(r, next, heard, stop, results, 1) }
+            let three = fork { convert_some(r, next, heard, stop, results, 2) }
+            let four = fork { convert_some(r, next, heard, stop, results, 3) }
+            let five = fork { convert_some(r, next, heard, stop, results, 4) }
+            let six = fork { convert_some(r, next, heard, stop, results, 5) }
+            let seven = fork { convert_some(r, next, heard, stop, results, 6) }
+            let eight = fork { convert_some(r, next, heard, stop, results, 7) }
             let done: u64 = 0
             while done < r.files.len() {
                 if move results.recv_timeout(200_000_000) is .Ok(c) {
@@ -259,6 +268,10 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
             two.join_ok()
             three.join_ok()
             four.join_ok()
+            five.join_ok()
+            six.join_ok()
+            seven.join_ok()
+            eight.join_ok()
         }
         std.sync.Channel.release(move results)
         let _ = found.send(.Done { made, skipped, failed, stopped: stop.load(.Relaxed) })

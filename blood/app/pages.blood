@@ -461,10 +461,13 @@ priv fn draw_controls_of(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, wi
     v.scroll("page-scroll", ui.Box { w: .Fill, h: .Fixed { pt: height } }) { mut v =>
         v.stack("page", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high } }) { mut v =>
             for c in s.controls {
+                // Some are only there for one of the choices of another.
+                if c.hint.starts_with("if:") { let when = c.hint[3..].clone().split("="); if (p.prefs.changed.lookup(when[0]) ?? p.pref(when[0]) ?? "") != when[1] { continue } }
                 let x = c.place.0 + more_w * c.grows.0
                 let y = c.place.1 + more_h * c.grows.1
                 let w = std.num.max(c.place.2 + more_w * c.grows.2, 8.0)
                 let h = std.num.max(c.place.3 + more_h * c.grows.3, 8.0)
+                if c.key == "Interface/LayoutTransitionEnabled" { h += match (p.prefs.changed.lookup("Interface/LayoutTransitionMethod") ?? p.opt("Interface/LayoutTransitionMethod")) { "2" => 76.0, "3" => 38.0, _ => 0.0 } }
                 v.col("c-${c.id}", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                     v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(y, 0.0) })
                     v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: h } }) { mut v =>
@@ -561,7 +564,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             if p.prefs.typing is .Some(x) { if x.0 == c.id { text = x.1.clone() } }
             let id = c.id
             let spec = field_sized(mut v, l, "lineEdit", if c.kind == "text" { 32.0 } else { h })
-            if works && !key.is_empty() { v.field("value", if c.hint.is_empty() { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } } else { draw_dead_field(p, mut v, text, w, h) }
+            if works && !key.is_empty() { v.field("value", if c.hint.is_empty() || c.hint.starts_with("if:") { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } } else { draw_dead_field(p, mut v, text, w, h) }
         }
         "swatch" => {
             // The box before it says which setting it's for.
@@ -591,7 +594,7 @@ priv fn slid_to(n: NumberSpec, part: f64) -> f64 {
 }
 
 /// A field that can't be used now.
-priv fn draw_dead_field(p: Player, mut v: ui.View<Msg>, text: str, w: f32, h: f32) {
+fn draw_dead_field(p: Player, mut v: ui.View<Msg>, text: str, w: f32, h: f32) {
     let l = p.look
     v.row("dead", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0, bg: .Some(ui.Color.over_srgb(l.window, l.colours.bg, 0.5)), pad: ui.Insets.xy(6.0, 0.0), clip_children: true }) }) { mut v => v.text_box("text", text.replace("\n", "; "), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.off), clip_children: true })) }
 }
@@ -605,7 +608,19 @@ pub fn wide_button(mut v: ui.View<Msg>, l: Look, key: str, label: str, w: f32, h
         v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, justify: .Center, style: v.style(base) }) { mut v => v.text("label", label, v.style(ui.Style { color: .Some(l.off) })) }
         return
     }
-    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, v.style(ui.Style { hover_border: .Some(t.accent), pressed_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.33)), pressed_border: .Some(t.accent), ..base }), move msg)
+    let shown = v.style(ui.Style { hover_border: .Some(t.accent), pressed_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.33)), pressed_border: .Some(t.accent), ..base })
+    if h > 44.0 {
+        // The text of a high one would be at its top.
+        v.stack(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
+            v.button_box("press", label, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), hover_border: .Some(t.accent), pressed_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.33)), pressed_border: .Some(t.accent), bg: .Some(t.surface), border: .Some(l.head_line), border_w: 1.0, radius: 5.0 }), move msg)
+            v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.decorative()
+                v.text("label", label, v.style(ui.Style { color: .Some(t.text) }))
+            }
+        }
+        return
+    }
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, shown, move msg)
 }
 
 priv fn draw_down_arrow(mut v: ui.View<Msg>, key: str, ink: ui.Color) {

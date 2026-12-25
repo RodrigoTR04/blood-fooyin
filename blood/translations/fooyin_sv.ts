@@ -1357,6 +1357,22 @@ Changes apply to newly opened streams.</source>
         <translation>Lägg till och arrangera widgetar för att anpassa din layout.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>Förinställningsnamn</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>En förinställning med namnet ”%1” existerar redan. Överskriv den?</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>Kunde inte flytta ”%1” till papperskorgen. Radera den permanent?</translation>
+    </message>
+    <message>
+        <source>Permanent deletion cannot be undone.</source>
+        <translation>Permanent radering kan inte ogöras.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Spara</translation>
     </message>
@@ -1367,6 +1383,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>Öppna</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Överskriv</translation>
+    </message>
+    <message>
+        <source>Delete Permanently</source>
+        <translation>Radera permanent</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1762,52 +1786,213 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>convert</name>
     <message>
-        <source>yes</source>
-        <translation>ja</translation>
+        <source>Maximum simultaneous conversions</source>
+        <translation>Maximala samtidiga konverteringar</translation>
     </message>
     <message>
-        <source>no</source>
-        <translation>nej</translation>
+        <source>Maximum number of files to convert at the same time.
+Automatic uses the available processor threads.</source>
+        <translation>Max antal filer att konvertera samtidigt.
+Automatisk använder de tillgängliga processortrådarna.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_page</name>
+    <message>
+        <source>Output</source>
+        <translation>Utmatning</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Konvertera</translation>
+        <source>Destination</source>
+        <translation>Destination</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Format</translation>
+        <source>Processing</source>
+        <translation>Bearbetning</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>Kvalitet</translation>
-    </message>
-    <message>
-        <source>Samples</source>
-        <translation>Samplar</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Gittring</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>Automatisk (när bitdjup reduceras)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Aldrig</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Endast icke-förlustsfria källor</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Alltid</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Konvertera varje spår till en individuell fil</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Generera en multispårfil per namngrupp</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Slå ihop alla spår till en utgångsfil</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Fråga när konvertering startar</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Samma mapp som källan</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Specificerad mapp</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Spårförstärkning</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Albumförstärkning</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Förlustfri komprimering</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Konstant kvalitet (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Variabel bittakt (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Begränsad variabel bittakt</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Genomsnittlig bittakt (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Konstant bittakt (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatisk</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-bitars</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>Nivå %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR kvalitet %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Hoppa över</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Sparade förinställningar</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Default-inställningar</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Läs in</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Konvertera</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>Ingen mapp specificerad</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>Gruppera spår efter utmatningsnamn</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>Slå ihop spår</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>Inget namnformat</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% förhandsvisningar</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Mapp</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>Taggar</translation>
+        <source>Browse…</source>
+        <translation>Bläddra…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation>Volym</translation>
+        <source>Name format</source>
+        <translation>Namnformat</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Förhandsvisning</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Förhindra klippning</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain verkställs permanent på det konverterade ljudet.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Överför metadata (taggar)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Överför betyg</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Överför antal spelningar</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Överför bifogade bilder</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Generera korta förhandsvisningar istället för att konvertera hela spår</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Visa fullständig statusrapport</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>Visa konverterade filer när klart</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Verifiera konverterad utmatning</translation>
     </message>
 </context>
 <context>
@@ -2006,6 +2191,10 @@ Changes apply to newly opened streams.</source>
         <translation>Samplingsfrekvens</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>Kvalitet</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>Linjär</translation>
     </message>
@@ -2030,8 +2219,12 @@ Changes apply to newly opened streams.</source>
         <translation>24-bitars</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32-bitars</translation>
+        <source>yes</source>
+        <translation>ja</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>nej</translation>
     </message>
 </context>
 <context>
@@ -2104,10 +2297,6 @@ Changes apply to newly opened streams.</source>
         <translation>Skript</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Förhandsvisning</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Filnamn</translation>
     </message>
@@ -2153,6 +2342,10 @@ Changes apply to newly opened streams.</source>
         <translation>Spellista tom</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation>Volym</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation>Tystna</translation>
     </message>
@@ -2163,10 +2356,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Utmatning</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2369,6 +2558,14 @@ Changes apply to newly opened streams.</source>
         <translation>Oälska valda spår</translation>
     </message>
     <message>
+        <source>Look up metadata by artist and album</source>
+        <translation>Sök upp metadata efter artist och album</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC</source>
+        <translation>Sök upp metadata efter skiv-innehållsförteckning</translation>
+    </message>
+    <message>
         <source>Auto-extract artwork to files</source>
         <translation>Autoextrahera konstverk till filer</translation>
     </message>
@@ -2399,6 +2596,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Lock toolbars</source>
         <translation>Lås verktygsfält</translation>
+    </message>
+    <message>
+        <source>Repeat last conversion</source>
+        <translation>Upprepa senaste konvertering</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation>Konvertera med default-inställningar</translation>
     </message>
     <message>
         <source>Previous track</source>
@@ -2440,6 +2645,237 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>Spellistans namn</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Artist and album</source>
+        <translation>Artist och album</translation>
+    </message>
+    <message>
+        <source>Disc TOC</source>
+        <translation>Skivans innehållsförteckning</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Utsläpp</translation>
+    </message>
+    <message>
+        <source>Release group</source>
+        <translation>Utsläppsgrupp</translation>
+    </message>
+    <message>
+        <source>Fill missing metadata</source>
+        <translation>Fyll i saknad metadata</translation>
+    </message>
+    <message>
+        <source>Clear writable tags, then apply</source>
+        <translation>Rensa skrivbara taggar, applicera sedan</translation>
+    </message>
+    <message>
+        <source>Existing metadata</source>
+        <translation>Existerande metadata</translation>
+    </message>
+    <message>
+        <source>Write genres</source>
+        <translation>Skriv genrer</translation>
+    </message>
+    <message>
+        <source>Write genres supplied by the selected metadata provider when available.</source>
+        <translation>Skriv genrer tillförda från de valda metadataleverantörerna när tillgängligt.</translation>
+    </message>
+    <message>
+        <source>Write provider IDs</source>
+        <translation>Skriv leverantörs-ID:n</translation>
+    </message>
+    <message>
+        <source>Write identifiers supplied by the selected metadata provider.</source>
+        <translation>Skriv identifierare tillförd från den valda metadataleverantören.</translation>
+    </message>
+    <message>
+        <source>Use original date for Date</source>
+        <translation>Använd ursprungligt datum för datum</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>Använd det ursprungliga utsläppsdatumet för datumtaggen istället för detta specifika utsläppets datum.</translation>
+    </message>
+    <message>
+        <source>Lookup by</source>
+        <translation>Sök efter</translation>
+    </message>
+    <message>
+        <source>No matching releases found.</source>
+        <translation>Inga matchande utsläpp hittades.</translation>
+    </message>
+    <message>
+        <source>%1 ID</source>
+        <translation>%1 ID</translation>
+    </message>
+    <message>
+        <source>TOC</source>
+        <translation>Innehållsförteckning</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>Utsläpp</translation>
+    </message>
+    <message>
+        <source>Date/Country</source>
+        <translation>Datum/Land</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Discs</source>
+        <translation>Skivor</translation>
+    </message>
+    <message>
+        <source>Search for a release to see matching results</source>
+        <translation>Sök på ett utsläpp för att se matchande resultat</translation>
+    </message>
+    <message>
+        <source>Retrieved tracks</source>
+        <translation>Hämtade spår</translation>
+    </message>
+    <message>
+        <source>Select a release above to load its tracks</source>
+        <translation>Välj ett utsläpp ovan för att läsa in dess spår</translation>
+    </message>
+    <message>
+        <source>Local tracks</source>
+        <translation>Lokala spår</translation>
+    </message>
+    <message>
+        <source>Drag rows to align tracks</source>
+        <translation>Dra rader för att positionera spår</translation>
+    </message>
+    <message>
+        <source>Current #</source>
+        <translation>Aktuellt #</translation>
+    </message>
+    <message>
+        <source>Title / file</source>
+        <translation>Titel/Fil</translation>
+    </message>
+    <message>
+        <source>Match / Δ</source>
+        <translation>Matchning/Δ</translation>
+    </message>
+    <message>
+        <source>No local tracks were selected</source>
+        <translation>Inga lokala spår var valda</translation>
+    </message>
+    <message>
+        <source>Contacting %1…</source>
+        <translation>Kontaktar %1…</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>Redo.</translation>
+    </message>
+    <message>
+        <source>Review unmatched or ambiguous tracks before updating files.</source>
+        <translation>Kontrollera omatchade eller ambiguösa spår innan uppdatering av filer.</translation>
+    </message>
+    <message>
+        <source>The selected release produces no metadata changes.</source>
+        <translation>Det valda utsläppet tillbringar inga metadataändringar.</translation>
+    </message>
+    <message>
+        <source>Changes (%1)…</source>
+        <translation>Ändringar (%1)…</translation>
+    </message>
+    <message>
+        <source>Changes…</source>
+        <translation>Ändringar…</translation>
+    </message>
+    <message>
+        <source>Update files</source>
+        <translation>Uppdatera filer</translation>
+    </message>
+    <message>
+        <source>Unmatched</source>
+        <translation>Omatchat</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuell</translation>
+    </message>
+    <message>
+        <source>Release information</source>
+        <translation>Utsläppsinformation</translation>
+    </message>
+    <message>
+        <source>Original release date</source>
+        <translation>Ursprungligt utsläppsdatum</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Skivbolag</translation>
+    </message>
+    <message>
+        <source>Catalogue number</source>
+        <translation>Katalognummer</translation>
+    </message>
+    <message>
+        <source>Barcode</source>
+        <translation>Streckkod</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Open release page</source>
+        <translation>Öppna utsläppssida</translation>
+    </message>
+    <message>
+        <source>%1 across %2.</source>
+        <translation>%1 över %2.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Ändringar</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(tomt)</translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation>Borttagen</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Modifierad</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tagg</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation>Nuvarande värde</translation>
+    </message>
+    <message>
+        <source>New value</source>
+        <translation>Nytt värde</translation>
     </message>
 </context>
 <context>
@@ -2504,16 +2940,8 @@ Changes apply to newly opened streams.</source>
         <translation>Synkad låttext kommer skrollas</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>Manuell</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>Synkad</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatisk</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2551,6 +2979,10 @@ Changes apply to newly opened streams.</source>
         <translation>Bifoga bild</translation>
     </message>
     <message>
+        <source>Look up metadata by MusicBrainz ID…</source>
+        <translation>Sök upp metadata efter MusicBrainz-ID…</translation>
+    </message>
+    <message>
         <source>Unlove</source>
         <translation>Oälska</translation>
     </message>
@@ -2559,24 +2991,16 @@ Changes apply to newly opened streams.</source>
         <translation>Älska</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation>Med default-inställningar</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation>Anpassad konvertering…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>Filåtgärder</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Kopiera till…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Flytta till…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Döp om…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2712,6 +3136,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Uppsökning</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Avancerat</translation>
@@ -3405,6 +3833,34 @@ Changes apply to newly opened streams.</source>
         <translation>Tona genom bakgrund</translation>
     </message>
     <message>
+        <source>Scale &amp; fade</source>
+        <translation>Skala och tona</translation>
+    </message>
+    <message>
+        <source>Slide &amp; fade</source>
+        <translation>Glid och tona</translation>
+    </message>
+    <message>
+        <source>Automatic follows the interface’s reading direction.</source>
+        <translation>Följer automatiskt gränssnittets läsriktning.</translation>
+    </message>
+    <message>
+        <source>Scale direction</source>
+        <translation>Skalningsriktning</translation>
+    </message>
+    <message>
+        <source>Grow</source>
+        <translation>Väx</translation>
+    </message>
+    <message>
+        <source>Shrink</source>
+        <translation>Krymp</translation>
+    </message>
+    <message>
+        <source>Scale amount</source>
+        <translation>Skalningsmängd</translation>
+    </message>
+    <message>
         <source>Show action tips</source>
         <translation>Visa åtgärdstips</translation>
     </message>
@@ -3633,6 +4089,53 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Åtgärd</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Ta bort tomma källmappar</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>Radera arkiv efter extrahering</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Resultat</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Väntar</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Misslyckade: %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>Skippade: %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Inget att göra</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>Slutför åtgärder…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Bestämmer åtgärder…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Kör</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -3755,10 +4258,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Application icon:</source>
         <translation>Applikationsikon:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Bläddra…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4593,10 +5092,6 @@ Changes apply to newly opened streams.</source>
         <translation>DSP-kedjeförinställningar</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Läs in</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>Toning</translation>
     </message>
@@ -4891,10 +5386,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Förhindra endast klippning enligt peak</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -5518,10 +6009,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>places_part</name>
     <message>
-        <source>Modified</source>
-        <translation>Modifierad</translation>
-    </message>
-    <message>
         <source>Set as root</source>
         <translation>Sätt som rot</translation>
     </message>
@@ -5565,6 +6052,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>Taggar</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -5594,10 +6088,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation>Land</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>Vilket land som helst</translation>
     </message>
@@ -5608,10 +6098,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Any genre</source>
         <translation>Vilken genre som helst</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation>Tagg</translation>
     </message>
     <message>
         <source>Any tag</source>

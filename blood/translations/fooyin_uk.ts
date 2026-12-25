@@ -716,6 +716,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Preset name</source>
+        <translation>Назва пресета</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Зберегти</translation>
     </message>
@@ -984,14 +988,34 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Format</source>
-        <translation type="unfinished">Формат</translation>
+        <source>Output</source>
+        <translation type="unfinished">Вихід</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Гучність</translation>
+        <source>Destination</source>
+        <translation type="unfinished">Призначення</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Підсилення доріжки</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Підсилення альбому</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Автоматичний</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Завантажити</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Переглянути…</translation>
     </message>
 </context>
 <context>
@@ -1225,12 +1249,12 @@
         <translation type="unfinished">Список відтворення порожній</translation>
     </message>
     <message>
-        <source>Mute</source>
-        <translation type="unfinished">Вимкнути звук</translation>
+        <source>Volume</source>
+        <translation type="unfinished">Гучність</translation>
     </message>
     <message>
-        <source>Output</source>
-        <translation type="unfinished">Вихід</translation>
+        <source>Mute</source>
+        <translation type="unfinished">Вимкнути звук</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -1352,6 +1376,29 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation type="unfinished">Формат</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Ручний</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Статус</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1394,16 +1441,8 @@
         <translation type="unfinished">Синхронізовані тексти пісень будуть прокручені</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation type="unfinished">Ручний</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation type="unfinished">Синхронізовано</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Автоматичний</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -1431,18 +1470,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Обкладинка</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Копіювати в…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Перемістити в…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Перейменувати…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -1855,6 +1882,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Операція</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Видалити порожні вихідні каталоги</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Нічого робити</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Визначення операцій…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Виконати</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>Reset All</source>
@@ -1918,10 +1968,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Експорт макета</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Переглянути…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -2256,10 +2302,6 @@
         <translation>Зчитувачі тегів:</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Завантажити</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation type="unfinished">Згасання</translation>
     </message>
@@ -2326,10 +2368,6 @@
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Запобігання обрізанню лише відповідно до піку</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Тип</translation>
     </message>
     <message>
         <source>Use track-based gain</source>

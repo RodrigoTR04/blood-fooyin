@@ -423,6 +423,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Preset name</source>
+        <translation>Nombre predeterminado</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Guardar</translation>
     </message>
@@ -655,18 +659,26 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Format</source>
-        <translation>Formato</translation>
+        <source>Destination</source>
+        <translation type="unfinished">Destino</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>Calidad</translation>
+        <source>Automatic</source>
+        <translation>Automático</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Volumen</translation>
+        <source>Load</source>
+        <translation type="unfinished">Cargar</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Navegar…</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vista previa</translation>
     </message>
 </context>
 <context>
@@ -797,6 +809,10 @@
         <source>Sample rate</source>
         <translation>Frecuencia de muestreo</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Calidad</translation>
+    </message>
 </context>
 <context>
     <name>field_lists</name>
@@ -832,10 +848,6 @@
         <translation type="unfinished">Guiones</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Vista previa</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Nombre de Archivo</translation>
     </message>
@@ -863,6 +875,10 @@
     <message>
         <source>Position</source>
         <translation>Posición</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation type="unfinished">Volumen</translation>
     </message>
     <message>
         <source>Mute</source>
@@ -941,6 +957,17 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Formato</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>
@@ -949,10 +976,6 @@
     <message>
         <source>Colours</source>
         <translation type="unfinished">Colores</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automático</translation>
     </message>
 </context>
 <context>
@@ -968,18 +991,6 @@
     <message>
         <source>Attach image</source>
         <translation>Adjuntar imagen</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copiar a…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Mover a…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Renombrar…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -1260,6 +1271,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Operación</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Eliminar carpetas de origen vacías</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>No hay nada que hacer</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Determinando operaciones…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Ejecutar</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>Apply</source>
@@ -1315,10 +1349,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Exportar diseño</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Navegar…</translation>
     </message>
     <message>
         <source>Tool Buttons</source>
@@ -1561,10 +1591,6 @@
         <translation>Lectores de etiquetas:</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation type="unfinished">Cargar</translation>
-    </message>
-    <message>
         <source>Enabled</source>
         <translation type="unfinished">Activado</translation>
     </message>
@@ -1579,10 +1605,6 @@
     <message>
         <source>Length:</source>
         <translation type="unfinished">Duración:</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Tipo</translation>
     </message>
     <message>
         <source>Options</source>

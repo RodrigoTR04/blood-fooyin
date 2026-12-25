@@ -1399,6 +1399,22 @@ Changes apply to newly opened streams.</source>
         <translation>新增並安排小工具至自訂您的版面配置。.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>預設集名稱：</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>預設集名稱 "%1" 已經存在。覆蓋它嗎？</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>無法移動 "%1" 至垃圾桶。要永久刪除嗎？</translation>
+    </message>
+    <message>
+        <source>Permanent deletion cannot be undone.</source>
+        <translation>永久刪除無法撤銷動作。.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>儲存</translation>
     </message>
@@ -1409,6 +1425,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>開啟</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>覆寫</translation>
+    </message>
+    <message>
+        <source>Delete Permanently</source>
+        <translation>永久删除</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1808,52 +1832,213 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>convert</name>
     <message>
-        <source>yes</source>
-        <translation>是</translation>
+        <source>Maximum simultaneous conversions</source>
+        <translation>最大同時轉換數量</translation>
     </message>
     <message>
-        <source>no</source>
-        <translation>否</translation>
+        <source>Maximum number of files to convert at the same time.
+Automatic uses the available processor threads.</source>
+        <translation>同時轉換檔案的最大數量。
+自動使用可供使用的處理器執行緒。.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_page</name>
+    <message>
+        <source>Output</source>
+        <translation>輸出</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>轉換</translation>
+        <source>Destination</source>
+        <translation>目的地</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>格式</translation>
+        <source>Processing</source>
+        <translation>處理中</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>品質</translation>
-    </message>
-    <message>
-        <source>Samples</source>
-        <translation>採樣</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>抖動</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>自動(當減少位元深度時)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>永不</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>僅有失真來源</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>永遠</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>轉換每個曲目成個別檔案</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>每個名稱群組產生一個多重曲目檔案</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>合併全部曲目成為一個輸出檔案</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>當轉換何時開始時提出詢問</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>來源曲目資料夾</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>所指定的資料夾</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>曲目增益</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>專輯增益</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>非破壞性資料壓縮</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>恆定品質 (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>變動位元率 (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>限制變動位元率</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>平均位元率 (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>恆定位元率 (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-bit</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>等級 %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR 品質 %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>跳過</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>已經儲存的預設集</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>預設設定</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>載入</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>轉換</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>無指定的資料夾</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>依照輸出名稱進行群組曲目</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>合併曲目</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>無名稱格式</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% 預覽</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>資料夾</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>標記</translation>
+        <source>Browse…</source>
+        <translation>瀏覽…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation>音量</translation>
+        <source>Name format</source>
+        <translation>名稱格式</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>預覽</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>防止剪切</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>播放增益(ReplayGain)會永久地套用至已經轉換的音訊。.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>轉移詮釋資料(標籤)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>轉移評分</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>轉移播放計次</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>轉移附加圖片</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>生成簡短預覽，而非轉換整個曲目</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>顯示完整狀態報告</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>顯示已經轉換的檔案當結束之時</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>驗證已經轉換的輸出</translation>
     </message>
 </context>
 <context>
@@ -2052,6 +2237,10 @@ Changes apply to newly opened streams.</source>
         <translation>取樣率</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>品質</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>線性</translation>
     </message>
@@ -2076,8 +2265,12 @@ Changes apply to newly opened streams.</source>
         <translation>24-bit</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32-bit</translation>
+        <source>yes</source>
+        <translation>是</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>否</translation>
     </message>
 </context>
 <context>
@@ -2150,10 +2343,6 @@ Changes apply to newly opened streams.</source>
         <translation>指令腳本</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>預覽</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>檔案名稱</translation>
     </message>
@@ -2199,6 +2388,10 @@ Changes apply to newly opened streams.</source>
         <translation>播放清單空白</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation>靜音</translation>
     </message>
@@ -2209,10 +2402,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>輸出</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2415,6 +2604,14 @@ Changes apply to newly opened streams.</source>
         <translation>取消喜愛所選曲目</translation>
     </message>
     <message>
+        <source>Look up metadata by artist and album</source>
+        <translation>找尋詮釋資料，依照藝人與專輯</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC</source>
+        <translation>找尋詮釋資料 依照碟片 TOC</translation>
+    </message>
+    <message>
         <source>Auto-extract artwork to files</source>
         <translation>自動提取圖面至檔案</translation>
     </message>
@@ -2445,6 +2642,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Lock toolbars</source>
         <translation>鎖定工具列</translation>
+    </message>
+    <message>
+        <source>Repeat last conversion</source>
+        <translation>重複上次的轉換</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation>轉換使用預設設定</translation>
     </message>
     <message>
         <source>Previous track</source>
@@ -2486,6 +2691,253 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>播放清單的名稱</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Artist and album</source>
+        <translation>藝人與專輯</translation>
+    </message>
+    <message>
+        <source>Disc TOC</source>
+        <translation>碟片 TOC</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>發行</translation>
+    </message>
+    <message>
+        <source>Release group</source>
+        <translation>發行群組</translation>
+    </message>
+    <message>
+        <source>Fill missing metadata</source>
+        <translation>填補遺失的詮釋資料</translation>
+    </message>
+    <message>
+        <source>Replace lookup fields</source>
+        <translation>取代尋找欄位</translation>
+    </message>
+    <message>
+        <source>Clear writable tags, then apply</source>
+        <translation>清除可以寫入的標籤，然後套用</translation>
+    </message>
+    <message>
+        <source>Existing metadata</source>
+        <translation>現存詮釋資料</translation>
+    </message>
+    <message>
+        <source>Choose how retrieved metadata is combined with the track’s existing tags.</source>
+        <translation>選擇如何將已經找回的詮釋資料與曲目現有的標籤加以合併。.</translation>
+    </message>
+    <message>
+        <source>Write genres</source>
+        <translation>寫入曲風</translation>
+    </message>
+    <message>
+        <source>Write genres supplied by the selected metadata provider when available.</source>
+        <translation>寫入曲風，由所選的詮釋資料提供者所供應的，當有可用之時。.</translation>
+    </message>
+    <message>
+        <source>Write provider IDs</source>
+        <translation>寫入提供者 IDs</translation>
+    </message>
+    <message>
+        <source>Write identifiers supplied by the selected metadata provider.</source>
+        <translation>寫入識別碼，由所選詮釋資料提供者所供應的。.</translation>
+    </message>
+    <message>
+        <source>Use original date for Date</source>
+        <translation>使用原始日期用於日期</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>使用原始發行日期用於日期標籤，而非此次特定的發行日期。.</translation>
+    </message>
+    <message>
+        <source>Lookup by</source>
+        <translation>尋找依照</translation>
+    </message>
+    <message>
+        <source>No matching releases found.</source>
+        <translation>找無符合的發行。.</translation>
+    </message>
+    <message>
+        <source>%1 ID</source>
+        <translation>%1 ID</translation>
+    </message>
+    <message>
+        <source>TOC</source>
+        <translation>TOC</translation>
+    </message>
+    <message>
+        <source>First track, last track, lead-out sector, then track offsets</source>
+        <translation>首個曲目、最後曲目、引出區段、然後是曲目偏移</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>類型</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>發行</translation>
+    </message>
+    <message>
+        <source>Date/Country</source>
+        <translation>日期/國家</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>格式</translation>
+    </message>
+    <message>
+        <source>Discs</source>
+        <translation>碟片</translation>
+    </message>
+    <message>
+        <source>Search for a release to see matching results</source>
+        <translation>搜尋發行以查看符合結果</translation>
+    </message>
+    <message>
+        <source>Retrieved tracks</source>
+        <translation>已經找回的曲目</translation>
+    </message>
+    <message>
+        <source>Select a release above to load its tracks</source>
+        <translation>選擇上方一個發行以載入其曲目</translation>
+    </message>
+    <message>
+        <source>Local tracks</source>
+        <translation>本機曲目</translation>
+    </message>
+    <message>
+        <source>Drag rows to align tracks</source>
+        <translation>拖放行列以對齊曲目</translation>
+    </message>
+    <message>
+        <source>Current #</source>
+        <translation>目前 #</translation>
+    </message>
+    <message>
+        <source>Title / file</source>
+        <translation>標題 / 檔案</translation>
+    </message>
+    <message>
+        <source>Match / Δ</source>
+        <translation>符合 / Δ</translation>
+    </message>
+    <message>
+        <source>No local tracks were selected</source>
+        <translation>無本機曲目被選用</translation>
+    </message>
+    <message>
+        <source>Contacting %1…</source>
+        <translation>進行聯絡 %1…</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>準備妥當。.</translation>
+    </message>
+    <message>
+        <source>Review unmatched or ambiguous tracks before updating files.</source>
+        <translation>審查不符合或求明確的曲目，在更新檔案之前。.</translation>
+    </message>
+    <message>
+        <source>The selected release produces no metadata changes.</source>
+        <translation>所選用的發行產生無任何詮釋資料變更。.</translation>
+    </message>
+    <message>
+        <source>Allow updating unresolved tracks</source>
+        <translation>允許更新尚未解析的曲目</translation>
+    </message>
+    <message>
+        <source>Changes (%1)…</source>
+        <translation>變更 (%1)…</translation>
+    </message>
+    <message>
+        <source>Changes…</source>
+        <translation>變更…</translation>
+    </message>
+    <message>
+        <source>Update files</source>
+        <translation>更新檔案</translation>
+    </message>
+    <message>
+        <source>Unmatched</source>
+        <translation>無符合的</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手動</translation>
+    </message>
+    <message>
+        <source>Release information</source>
+        <translation>發行資訊</translation>
+    </message>
+    <message>
+        <source>Original release date</source>
+        <translation>原始發行日期</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>國家</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>標籤</translation>
+    </message>
+    <message>
+        <source>Catalogue number</source>
+        <translation>型錄號碼</translation>
+    </message>
+    <message>
+        <source>Barcode</source>
+        <translation>條碼</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>狀態</translation>
+    </message>
+    <message>
+        <source>Open release page</source>
+        <translation>開啟發行頁面</translation>
+    </message>
+    <message>
+        <source>%1 across %2.</source>
+        <translation>%1 跨越 %2。.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>變更</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(空白)</translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation>已經移除</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>已經修改</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>標記</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation>目前數值</translation>
+    </message>
+    <message>
+        <source>New value</source>
+        <translation>新建數值</translation>
     </message>
 </context>
 <context>
@@ -2550,16 +3002,8 @@ Changes apply to newly opened streams.</source>
         <translation>已經同步歌詞會進行滾動</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>手動</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>已經同步</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>自動</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2597,6 +3041,10 @@ Changes apply to newly opened streams.</source>
         <translation>附加圖片</translation>
     </message>
     <message>
+        <source>Look up metadata by MusicBrainz ID…</source>
+        <translation>找尋詮釋資料，依照 MusicBrainz ID…</translation>
+    </message>
+    <message>
         <source>Unlove</source>
         <translation>取消喜愛</translation>
     </message>
@@ -2605,24 +3053,16 @@ Changes apply to newly opened streams.</source>
         <translation>喜愛</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation>使用預設設定</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation>自訂轉換…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>檔案操作</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>複製至…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>移動至…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>重新命名…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2762,6 +3202,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>查看</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>進階</translation>
@@ -3646,6 +4090,34 @@ Changes apply to newly opened streams.</source>
         <translation>淡入淡出經由背景</translation>
     </message>
     <message>
+        <source>Scale &amp; fade</source>
+        <translation>度量 &amp; 淡入淡出</translation>
+    </message>
+    <message>
+        <source>Slide &amp; fade</source>
+        <translation>滑動 &amp; 淡入淡出</translation>
+    </message>
+    <message>
+        <source>Automatic follows the interface’s reading direction.</source>
+        <translation>自動遵循介面的讀取方向。.</translation>
+    </message>
+    <message>
+        <source>Scale direction</source>
+        <translation>度量方向</translation>
+    </message>
+    <message>
+        <source>Grow</source>
+        <translation>生長</translation>
+    </message>
+    <message>
+        <source>Shrink</source>
+        <translation>緊縮</translation>
+    </message>
+    <message>
+        <source>Scale amount</source>
+        <translation>度量計數</translation>
+    </message>
+    <message>
         <source>Show action tips</source>
         <translation>顯示動作提示</translation>
     </message>
@@ -3886,6 +4358,53 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>移除空白來源資料夾</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>解壓縮提取後刪除存檔</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>結果</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>待處理</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>失敗： %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>跳過： %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>不作處理</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>結束操作…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>進行確定操作…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>執行</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -4008,10 +4527,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Application icon:</source>
         <translation>應用程式圖示:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>瀏覽…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4874,10 +5389,6 @@ Changes apply to newly opened streams.</source>
         <translation>DSP 鏈預設集</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>載入</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>淡入淡出</translation>
     </message>
@@ -5192,10 +5703,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>只作防止削波失真</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>類型</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -5827,10 +6334,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>places_part</name>
     <message>
-        <source>Modified</source>
-        <translation>已經修改</translation>
-    </message>
-    <message>
         <source>Set as root</source>
         <translation>設定作為根目錄</translation>
     </message>
@@ -5874,6 +6377,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>標記</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -5903,10 +6413,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation>國家</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>任何國家</translation>
     </message>
@@ -5917,10 +6423,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Any genre</source>
         <translation>任何曲風</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation>標記</translation>
     </message>
     <message>
         <source>Any tag</source>

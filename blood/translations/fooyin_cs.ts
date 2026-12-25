@@ -1399,6 +1399,22 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Přidat a uspořádat widgety pro přizpůsobení vzhledu.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>Název předvolby</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>Předvolba s názvem ‚%1‘ již existuje. Přepsat?</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>„%1“ se nepodařilo přesunout do koše. Trvale smazat?</translation>
+    </message>
+    <message>
+        <source>Permanent deletion cannot be undone.</source>
+        <translation>Trvalé smazání nelze vrátit zpět.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Uložit</translation>
     </message>
@@ -1409,6 +1425,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Open</source>
         <translation>Otevřít</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Přepsat</translation>
+    </message>
+    <message>
+        <source>Delete Permanently</source>
+        <translation>Trvale smazat</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1824,52 +1848,213 @@ Změny se projeví pro nově otevřené streamy.</translation>
 <context>
     <name>convert</name>
     <message>
-        <source>yes</source>
-        <translation>ano</translation>
+        <source>Maximum simultaneous conversions</source>
+        <translation>Maximum současných převodů</translation>
     </message>
     <message>
-        <source>no</source>
-        <translation>ne</translation>
+        <source>Maximum number of files to convert at the same time.
+Automatic uses the available processor threads.</source>
+        <translation>Maximální počet současně převáděných souborů.
+Volba „Automaticky“ použije počet vláken procesoru.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_page</name>
+    <message>
+        <source>Output</source>
+        <translation>Výstup</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Převést</translation>
+        <source>Destination</source>
+        <translation>Cíl</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Formát</translation>
+        <source>Processing</source>
+        <translation>Zpracování</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>Kvalita</translation>
-    </message>
-    <message>
-        <source>Samples</source>
-        <translation>Vzorky</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Dither</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>Automaticky (snížení bitové hloubky)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Nikdy</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Pouze ztrátové zdroje</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Vždy</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Převést každou skladbu do samostatného souboru</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Vytvořit jeden vícestopý soubor pro každou skupinu</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Spojit všechny skladby do jednoho souboru</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Zeptat se na začátku převodu</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Složka zdrojových skladeb</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Zadaná složka</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Zisk skladby</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Zisk alba</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Bezeztrátová komprese</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Konstantní kvalita (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Variabilní bitrate (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Omezený variabilní bitrate</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Průměrný bitrate (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Konstantní bitrate (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automaticky</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32 bitů</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>úroveň %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR kvalita %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Přeskočit</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Uložené předvolby</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Výchozí nastavení</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Načíst</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Převést</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>Nebyla zadána žádná složka</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>seskupit skladby podle výstupního názvu</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>spojit skladby</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>Žádná šablona názvu</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% náhledy</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Složka</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>Tagy</translation>
+        <source>Browse…</source>
+        <translation>Procházet…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation>Hlasitost</translation>
+        <source>Name format</source>
+        <translation>Šablona názvu</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Náhled</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Zabránit přebuzení</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>Pokud použijete při převodu ReplayGain, budou převedené soubory trvale změněny.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Převzít metadata (tagy)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Převzít hodnocení</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Převzít počet přehrání</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Převzít vložené obrázky</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Vytvořit krátké náhledy místo převodu celých skladeb</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Zobrazit celkovou zprávu o stavu</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>Po dokončení zobrazit převedené soubory</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Ověřit výstup převodu</translation>
     </message>
 </context>
 <context>
@@ -2068,6 +2253,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Vzorkovací frekvence</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>Kvalita</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>Lineární</translation>
     </message>
@@ -2092,8 +2281,12 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>24 bitů</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32 bitů</translation>
+        <source>yes</source>
+        <translation>ano</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>ne</translation>
     </message>
 </context>
 <context>
@@ -2166,10 +2359,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Skripty</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Náhled</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Název souboru</translation>
     </message>
@@ -2215,6 +2404,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Prázdný seznam skladeb</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation>Hlasitost</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation>Ztlumit</translation>
     </message>
@@ -2225,10 +2418,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Výstup</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2431,6 +2620,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Zrušit u vybraných skladeb příznak oblíbenosti</translation>
     </message>
     <message>
+        <source>Look up metadata by artist and album</source>
+        <translation>Vyhledat metadata podle umělce a alba</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC</source>
+        <translation>Vyhledat metadata podle TOC disku</translation>
+    </message>
+    <message>
         <source>Auto-extract artwork to files</source>
         <translation>Automaticky extrahovat přebaly alb do souborů</translation>
     </message>
@@ -2465,6 +2662,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Lock toolbars</source>
         <translation>Uzamknout panely nástrojů</translation>
+    </message>
+    <message>
+        <source>Repeat last conversion</source>
+        <translation>Opakovat poslední převod</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation>Převést pomocí výchozího nastavení</translation>
     </message>
     <message>
         <source>Previous track</source>
@@ -2510,6 +2715,253 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Name of the playlist</source>
         <translation>Název seznamu skladeb</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Artist and album</source>
+        <translation>Umělec a album</translation>
+    </message>
+    <message>
+        <source>Disc TOC</source>
+        <translation>TOC disku</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Vydání</translation>
+    </message>
+    <message>
+        <source>Release group</source>
+        <translation>Skupina vydání</translation>
+    </message>
+    <message>
+        <source>Fill missing metadata</source>
+        <translation>Doplnit chybějící metadata</translation>
+    </message>
+    <message>
+        <source>Replace lookup fields</source>
+        <translation>Nahradit vyhledaná pole</translation>
+    </message>
+    <message>
+        <source>Clear writable tags, then apply</source>
+        <translation>Smazat zapisovatelné tagy, poté aplikovat</translation>
+    </message>
+    <message>
+        <source>Existing metadata</source>
+        <translation>Existující metadata</translation>
+    </message>
+    <message>
+        <source>Choose how retrieved metadata is combined with the track’s existing tags.</source>
+        <translation>Vyber jak mají být načtená metadata zkombinována s existujícími tagy skladeb.</translation>
+    </message>
+    <message>
+        <source>Write genres</source>
+        <translation>Zapsat žánry</translation>
+    </message>
+    <message>
+        <source>Write genres supplied by the selected metadata provider when available.</source>
+        <translation>Zapsat žánry dodané vybraným poskytovatelem metadat.</translation>
+    </message>
+    <message>
+        <source>Write provider IDs</source>
+        <translation>Zapsat ID poskytovatele</translation>
+    </message>
+    <message>
+        <source>Write identifiers supplied by the selected metadata provider.</source>
+        <translation>Zapsat identifikátory dodané vybraným poskytovatelem metadat.</translation>
+    </message>
+    <message>
+        <source>Use original date for Date</source>
+        <translation>Použít datum prvního vydání</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>Pro tag Datum použít datum prvního vydání místo data vydání daného vydání.</translation>
+    </message>
+    <message>
+        <source>Lookup by</source>
+        <translation>Vyhledat podle</translation>
+    </message>
+    <message>
+        <source>No matching releases found.</source>
+        <translation>Nebyla nalezena žádná odpovídající vydání.</translation>
+    </message>
+    <message>
+        <source>%1 ID</source>
+        <translation>%1 ID</translation>
+    </message>
+    <message>
+        <source>TOC</source>
+        <translation>TOC</translation>
+    </message>
+    <message>
+        <source>First track, last track, lead-out sector, then track offsets</source>
+        <translation>První stopa, poslední stopa, ukončovací sektor, poté odstupy stop</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>Vydání</translation>
+    </message>
+    <message>
+        <source>Date/Country</source>
+        <translation>Datum/Země</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Formát</translation>
+    </message>
+    <message>
+        <source>Discs</source>
+        <translation>Disky</translation>
+    </message>
+    <message>
+        <source>Search for a release to see matching results</source>
+        <translation>Vyhledej vydání pro zobrazení odpovídajících výsledků</translation>
+    </message>
+    <message>
+        <source>Retrieved tracks</source>
+        <translation>Načtené skladby</translation>
+    </message>
+    <message>
+        <source>Select a release above to load its tracks</source>
+        <translation>Vyber vydání pro načtení jeho skladeb</translation>
+    </message>
+    <message>
+        <source>Local tracks</source>
+        <translation>Lokální skladby</translation>
+    </message>
+    <message>
+        <source>Drag rows to align tracks</source>
+        <translation>Přetáhněte řádky pro zarovnání skladeb</translation>
+    </message>
+    <message>
+        <source>Current #</source>
+        <translation>Aktuální #</translation>
+    </message>
+    <message>
+        <source>Title / file</source>
+        <translation>Název / soubor</translation>
+    </message>
+    <message>
+        <source>Match / Δ</source>
+        <translation>Shoda / Δ</translation>
+    </message>
+    <message>
+        <source>No local tracks were selected</source>
+        <translation>Nebyly vybrány žádné lokální skladby</translation>
+    </message>
+    <message>
+        <source>Contacting %1…</source>
+        <translation>Navazování kontaktu s %1…</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>Připraveno.</translation>
+    </message>
+    <message>
+        <source>Review unmatched or ambiguous tracks before updating files.</source>
+        <translation>Před aktualizací souborů zkontrolujte neodpovídající nebo nejednoznačné skladby.</translation>
+    </message>
+    <message>
+        <source>The selected release produces no metadata changes.</source>
+        <translation>Vybrané vydání nemá za následek žádné změny metadat.</translation>
+    </message>
+    <message>
+        <source>Allow updating unresolved tracks</source>
+        <translation>Povolit aktualizování neshodných skladeb</translation>
+    </message>
+    <message>
+        <source>Changes (%1)…</source>
+        <translation>Změny (%1)…</translation>
+    </message>
+    <message>
+        <source>Changes…</source>
+        <translation>Změny…</translation>
+    </message>
+    <message>
+        <source>Update files</source>
+        <translation>Aktualizovat soubory</translation>
+    </message>
+    <message>
+        <source>Unmatched</source>
+        <translation>Neodpovídající</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuální</translation>
+    </message>
+    <message>
+        <source>Release information</source>
+        <translation>Informace o vydání</translation>
+    </message>
+    <message>
+        <source>Original release date</source>
+        <translation>První datum vydání</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Země</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Vydavatelství</translation>
+    </message>
+    <message>
+        <source>Catalogue number</source>
+        <translation>Katalogové číslo</translation>
+    </message>
+    <message>
+        <source>Barcode</source>
+        <translation>Čárový kód</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Stav</translation>
+    </message>
+    <message>
+        <source>Open release page</source>
+        <translation>Otevřít stránku s vydáními</translation>
+    </message>
+    <message>
+        <source>%1 across %2.</source>
+        <translation>%1 %2.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Změny</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(prázdné)</translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation>Odstraněno</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Změněno</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation>Aktuální hodnota</translation>
+    </message>
+    <message>
+        <source>New value</source>
+        <translation>Nová hodnota</translation>
     </message>
 </context>
 <context>
@@ -2574,16 +3026,8 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Rolovány budou synchronizované texty písní</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>Manuální</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>Synchronizovaný</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automaticky</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2621,6 +3065,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Vložit obrázek</translation>
     </message>
     <message>
+        <source>Look up metadata by MusicBrainz ID…</source>
+        <translation>Vyhledat metadata podle MusicBrainz ID…</translation>
+    </message>
+    <message>
         <source>Unlove</source>
         <translation>Neoblíbit</translation>
     </message>
@@ -2629,24 +3077,16 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Oblíbit</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation>Pomocí výchozího nastavení</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation>Vlastní převod…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>Operace se soubory</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Kopírovat do…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Přesunout do…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Přejmenovat…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2786,6 +3226,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Dotazy</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Pokročilé</translation>
@@ -3678,6 +4122,34 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Prolínání pozadím</translation>
     </message>
     <message>
+        <source>Scale &amp; fade</source>
+        <translation>Změna velikosti a prolínání</translation>
+    </message>
+    <message>
+        <source>Slide &amp; fade</source>
+        <translation>Přisunutí a prolínání</translation>
+    </message>
+    <message>
+        <source>Automatic follows the interface’s reading direction.</source>
+        <translation>Automaticky podle směru čtení textu uživatelského rozhraní.</translation>
+    </message>
+    <message>
+        <source>Scale direction</source>
+        <translation>Směr změnu velikosti</translation>
+    </message>
+    <message>
+        <source>Grow</source>
+        <translation>Zvětšení</translation>
+    </message>
+    <message>
+        <source>Shrink</source>
+        <translation>Zmenšení</translation>
+    </message>
+    <message>
+        <source>Scale amount</source>
+        <translation>Míra změny velikosti</translation>
+    </message>
+    <message>
         <source>Show action tips</source>
         <translation>Zobrazit tipy</translation>
     </message>
@@ -3926,6 +4398,53 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Operace</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Odstranit prázdné zdrojové složky</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>Smazat archív po rozbalení</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Výsledek</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Čekající</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Selhalo: %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>Přeskočeno: %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Žádné operace</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>Dokončování operací…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Určování operací…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Spustit</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -4052,10 +4571,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Custom icon:</source>
         <translation>Vlastní ikona:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Procházet…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4978,10 +5493,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Předvolby DSP řetězců</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Načíst</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>Pozvolná změna hlasitosti</translation>
     </message>
@@ -5296,10 +5807,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Pouze zabránit zkreslení podle hodnoty špičky</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -5931,10 +6438,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 <context>
     <name>places_part</name>
     <message>
-        <source>Modified</source>
-        <translation>Změněno</translation>
-    </message>
-    <message>
         <source>Set as root</source>
         <translation>Nastavit jako kořen</translation>
     </message>
@@ -6002,6 +6505,13 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tagy</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -6031,10 +6541,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation>Země</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>Jakákoliv země</translation>
     </message>
@@ -6045,10 +6551,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Any genre</source>
         <translation>Jakýkoliv žánr</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation>Tag</translation>
     </message>
     <message>
         <source>Any tag</source>

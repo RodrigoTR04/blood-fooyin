@@ -1399,6 +1399,22 @@ Changes apply to newly opened streams.</source>
         <translation>Добавляйте и упорядочивайте виджеты, чтобы настроить свой макет.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>Имя предустановки</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>Предустановка с именем «%1» уже существует. Перезаписать?</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>Не удалось переместить «%1» в корзину. Удалить безвозвратно?</translation>
+    </message>
+    <message>
+        <source>Permanent deletion cannot be undone.</source>
+        <translation>Безвозвратное удаление нельзя отменить.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
@@ -1409,6 +1425,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Перезаписать</translation>
+    </message>
+    <message>
+        <source>Delete Permanently</source>
+        <translation>Удалить безвозвратно</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1824,52 +1848,213 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>convert</name>
     <message>
-        <source>yes</source>
-        <translation>да</translation>
+        <source>Maximum simultaneous conversions</source>
+        <translation>Максимум одновременных преобразований</translation>
     </message>
     <message>
-        <source>no</source>
-        <translation>нет</translation>
+        <source>Maximum number of files to convert at the same time.
+Automatic uses the available processor threads.</source>
+        <translation>Максимальное число одновременно преобразуемых файлов.
+«Автоматически» использует доступные потоки процессора.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_page</name>
+    <message>
+        <source>Output</source>
+        <translation>Вывод</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Преобразовать</translation>
+        <source>Destination</source>
+        <translation>Назначение</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Формат</translation>
+        <source>Processing</source>
+        <translation>Обработка</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>Качество</translation>
-    </message>
-    <message>
-        <source>Samples</source>
-        <translation>Сэмплы</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Дизеринг</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>Автоматически (при уменьшении разрядности)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Никогда</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Только сжатые источники</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Всегда</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Преобразовывать каждую дорожку в отдельный файл</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Создавать один многодорожечный файл на группу имён</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Объединять все дорожки в один выходной файл</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Спрашивать при запуске преобразования</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Папка исходной дорожки</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Указанная папка</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Усиление дорожки</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Усиление альбома</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Сжатие без потерь</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Постоянное качество (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Переменный битрейт (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Ограниченный переменный битрейт</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Средний битрейт (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Постоянный битрейт (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Автоматически</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-бита</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>уровень %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>Качество VBR %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Пропустить</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Сохранённые предустановки</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Настройки по умолчанию</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Загрузить</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Преобразовать</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>Папка не указана</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>группировать дорожки по имени вывода</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>объединять дорожки</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>Нет формата имени</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>предпросмотры на %1%</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Папка</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>Теги</translation>
+        <source>Browse…</source>
+        <translation>Обзор…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation>Громкость</translation>
+        <source>Name format</source>
+        <translation>Формат имени</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Предпросмотр</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Предотвращать клиппинг</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain применяется к преобразованному аудио на постоянной основе.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Переносить метаданные (теги)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Переносить оценку</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Переносить счётчик воспроизведений</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Переносить вложенные изображения</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Создавать короткие предпросмотры вместо преобразования целых дорожек</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Показывать полный отчёт о состоянии</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>Показывать сконвертированные файлы по завершении</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Проверять преобразованный вывод</translation>
     </message>
 </context>
 <context>
@@ -2068,6 +2253,10 @@ Changes apply to newly opened streams.</source>
         <translation>Частота дискретизации</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>Качество</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>Линейно</translation>
     </message>
@@ -2092,8 +2281,12 @@ Changes apply to newly opened streams.</source>
         <translation>24-бита</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32-бита</translation>
+        <source>yes</source>
+        <translation>да</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>нет</translation>
     </message>
 </context>
 <context>
@@ -2166,10 +2359,6 @@ Changes apply to newly opened streams.</source>
         <translation>Скрипты</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Предпросмотр</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Имя файла</translation>
     </message>
@@ -2215,6 +2404,10 @@ Changes apply to newly opened streams.</source>
         <translation>Плейлист пуст</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation>Громкость</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation>Приглушить звук</translation>
     </message>
@@ -2225,10 +2418,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Вывод</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2431,6 +2620,14 @@ Changes apply to newly opened streams.</source>
         <translation>Снять отметку «избранное» с выбранных дорожек</translation>
     </message>
     <message>
+        <source>Look up metadata by artist and album</source>
+        <translation>Поиск метаданных по исполнителю и альбому</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC</source>
+        <translation>Поиск метаданных по TOC диска</translation>
+    </message>
+    <message>
         <source>Auto-extract artwork to files</source>
         <translation>Автоизвлечение изображений в файлы</translation>
     </message>
@@ -2465,6 +2662,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Lock toolbars</source>
         <translation>Заблокировать панели инструментов</translation>
+    </message>
+    <message>
+        <source>Repeat last conversion</source>
+        <translation>Повторить последнее преобразование</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation>Преобразовать с настройками по умолчанию</translation>
     </message>
     <message>
         <source>Previous track</source>
@@ -2510,6 +2715,253 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>Имя плейлиста</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Artist and album</source>
+        <translation>Исполнитель и альбом</translation>
+    </message>
+    <message>
+        <source>Disc TOC</source>
+        <translation>TOC диска</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Релиз</translation>
+    </message>
+    <message>
+        <source>Release group</source>
+        <translation>Группа релизов</translation>
+    </message>
+    <message>
+        <source>Fill missing metadata</source>
+        <translation>Заполнить недостающие метаданные</translation>
+    </message>
+    <message>
+        <source>Replace lookup fields</source>
+        <translation>Заменить поля поиска</translation>
+    </message>
+    <message>
+        <source>Clear writable tags, then apply</source>
+        <translation>Очистить записываемые теги, затем применить</translation>
+    </message>
+    <message>
+        <source>Existing metadata</source>
+        <translation>Существующие метаданные</translation>
+    </message>
+    <message>
+        <source>Choose how retrieved metadata is combined with the track’s existing tags.</source>
+        <translation>Выберите, как полученные метаданные объединяются с существующими тегами дорожки.</translation>
+    </message>
+    <message>
+        <source>Write genres</source>
+        <translation>Записывать жанры</translation>
+    </message>
+    <message>
+        <source>Write genres supplied by the selected metadata provider when available.</source>
+        <translation>Записывать жанры, предоставленные выбранным поставщиком метаданных, если они доступны.</translation>
+    </message>
+    <message>
+        <source>Write provider IDs</source>
+        <translation>Записывать идентификаторы провайдера</translation>
+    </message>
+    <message>
+        <source>Write identifiers supplied by the selected metadata provider.</source>
+        <translation>Записывать идентификаторы, предоставленные выбранным поставщиком метаданных.</translation>
+    </message>
+    <message>
+        <source>Use original date for Date</source>
+        <translation>Использовать оригинальную дату для поля Date</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>Использовать дату оригинального релиза для тега Date вместо даты этого конкретного релиза.</translation>
+    </message>
+    <message>
+        <source>Lookup by</source>
+        <translation>Искать по</translation>
+    </message>
+    <message>
+        <source>No matching releases found.</source>
+        <translation>Подходящих релизов не найдено.</translation>
+    </message>
+    <message>
+        <source>%1 ID</source>
+        <translation>ID %1</translation>
+    </message>
+    <message>
+        <source>TOC</source>
+        <translation>TOC</translation>
+    </message>
+    <message>
+        <source>First track, last track, lead-out sector, then track offsets</source>
+        <translation>Первая дорожка, последняя дорожка, сектор вывода, затем смещения дорожек</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>Идентификатор</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>Релизы</translation>
+    </message>
+    <message>
+        <source>Date/Country</source>
+        <translation>Дата/Страна</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Формат</translation>
+    </message>
+    <message>
+        <source>Discs</source>
+        <translation>Диски</translation>
+    </message>
+    <message>
+        <source>Search for a release to see matching results</source>
+        <translation>Найдите релиз, чтобы увидеть результаты</translation>
+    </message>
+    <message>
+        <source>Retrieved tracks</source>
+        <translation>Полученные дорожки</translation>
+    </message>
+    <message>
+        <source>Select a release above to load its tracks</source>
+        <translation>Выберите релиз выше, чтобы загрузить его дорожки</translation>
+    </message>
+    <message>
+        <source>Local tracks</source>
+        <translation>Локальные дорожки</translation>
+    </message>
+    <message>
+        <source>Drag rows to align tracks</source>
+        <translation>Перетащите строки, чтобы сопоставить дорожки</translation>
+    </message>
+    <message>
+        <source>Current #</source>
+        <translation>Текущий #</translation>
+    </message>
+    <message>
+        <source>Title / file</source>
+        <translation>Название / файл</translation>
+    </message>
+    <message>
+        <source>Match / Δ</source>
+        <translation>Сопоставление / Δ</translation>
+    </message>
+    <message>
+        <source>No local tracks were selected</source>
+        <translation>Не выбрано ни одной локальной дорожки</translation>
+    </message>
+    <message>
+        <source>Contacting %1…</source>
+        <translation>Связь с %1…</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>Готово.</translation>
+    </message>
+    <message>
+        <source>Review unmatched or ambiguous tracks before updating files.</source>
+        <translation>Проверьте не сопоставленные или неоднозначные дорожки перед обновлением файлов.</translation>
+    </message>
+    <message>
+        <source>The selected release produces no metadata changes.</source>
+        <translation>Выбранный релиз не вносит изменений в метаданные.</translation>
+    </message>
+    <message>
+        <source>Allow updating unresolved tracks</source>
+        <translation>Разрешить обновление неразрешённых дорожек</translation>
+    </message>
+    <message>
+        <source>Changes (%1)…</source>
+        <translation>Изменения (%1)…</translation>
+    </message>
+    <message>
+        <source>Changes…</source>
+        <translation>Изменения…</translation>
+    </message>
+    <message>
+        <source>Update files</source>
+        <translation>Обновить файлы</translation>
+    </message>
+    <message>
+        <source>Unmatched</source>
+        <translation>Не сопоставлено</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>Release information</source>
+        <translation>Информация о релизе</translation>
+    </message>
+    <message>
+        <source>Original release date</source>
+        <translation>Дата оригинального релиза</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Страна</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Лейбл</translation>
+    </message>
+    <message>
+        <source>Catalogue number</source>
+        <translation>Каталожный номер</translation>
+    </message>
+    <message>
+        <source>Barcode</source>
+        <translation>Штрихкод</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>Open release page</source>
+        <translation>Открыть страницу релиза</translation>
+    </message>
+    <message>
+        <source>%1 across %2.</source>
+        <translation>%1 в %2.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Изменения</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(пусто)</translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation>Удалено</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Изменено</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Тег</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation>Текущее значение</translation>
+    </message>
+    <message>
+        <source>New value</source>
+        <translation>Новое значение</translation>
     </message>
 </context>
 <context>
@@ -2574,16 +3026,8 @@ Changes apply to newly opened streams.</source>
         <translation>Синхронные тексты песен будут прокручиваться</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>Вручную</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>Синхронно</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Автоматически</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2621,6 +3065,10 @@ Changes apply to newly opened streams.</source>
         <translation>Прикрепить изображение</translation>
     </message>
     <message>
+        <source>Look up metadata by MusicBrainz ID…</source>
+        <translation>Поиск метаданных по MusicBrainz ID…</translation>
+    </message>
+    <message>
         <source>Unlove</source>
         <translation>Неизбранное</translation>
     </message>
@@ -2629,24 +3077,16 @@ Changes apply to newly opened streams.</source>
         <translation>Избранное</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation>Использовать настройки по умолчанию</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation>Пользовательское преобразование…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>Операции с файлами</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Копировать в…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Переместить в…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Переименовать…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2786,6 +3226,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Поиск</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Дополнительно</translation>
@@ -3678,6 +4122,34 @@ Changes apply to newly opened streams.</source>
         <translation>Затухание через фон</translation>
     </message>
     <message>
+        <source>Scale &amp; fade</source>
+        <translation>Масштабирование и затухание</translation>
+    </message>
+    <message>
+        <source>Slide &amp; fade</source>
+        <translation>Сдвиг и затухание</translation>
+    </message>
+    <message>
+        <source>Automatic follows the interface’s reading direction.</source>
+        <translation>Автоматически следует направлению чтения интерфейса.</translation>
+    </message>
+    <message>
+        <source>Scale direction</source>
+        <translation>Направление масштабирования</translation>
+    </message>
+    <message>
+        <source>Grow</source>
+        <translation>Увеличение</translation>
+    </message>
+    <message>
+        <source>Shrink</source>
+        <translation>Уменьшение</translation>
+    </message>
+    <message>
+        <source>Scale amount</source>
+        <translation>Величина масштабирования</translation>
+    </message>
+    <message>
         <source>Show action tips</source>
         <translation>Показывать подсказки для действий</translation>
     </message>
@@ -3926,6 +4398,53 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Действие</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Удалить пустые папки источника</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>Удалить архив после извлечения</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Результат</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>В ожидании</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Ошибка: %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>Пропущено: %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Нет действий</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>Завершение операций…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Определение действий…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Выполнить</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -4052,10 +4571,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Custom icon:</source>
         <translation>Пользовательский значок:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Обзор…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4978,10 +5493,6 @@ Changes apply to newly opened streams.</source>
         <translation>Предустановки цепочек DSP</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Загрузить</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>Затухание</translation>
     </message>
@@ -5296,10 +5807,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Предотвращать клиппинг в соответствии с пиком</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Тип</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -5931,10 +6438,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>places_part</name>
     <message>
-        <source>Modified</source>
-        <translation>Изменено</translation>
-    </message>
-    <message>
         <source>Set as root</source>
         <translation>Выбрать корневой папкой</translation>
     </message>
@@ -6002,6 +6505,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -6031,10 +6541,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation>Страна</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>Любая страна</translation>
     </message>
@@ -6045,10 +6551,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Any genre</source>
         <translation>Любой жанр</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation>Тег</translation>
     </message>
     <message>
         <source>Any tag</source>

@@ -448,6 +448,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Preset name</source>
+        <translation>Nome da predefinição</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
@@ -688,10 +692,26 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Volume</translation>
+        <source>Output</source>
+        <translation type="unfinished">Saída</translation>
+    </message>
+    <message>
+        <source>Destination</source>
+        <translation type="unfinished">Destino</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Ganho de trilha</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Carregar</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Navegar…</translation>
     </message>
 </context>
 <context>
@@ -897,12 +917,12 @@
         <translation>Posição</translation>
     </message>
     <message>
-        <source>Mute</source>
-        <translation type="unfinished">Mutar</translation>
+        <source>Volume</source>
+        <translation type="unfinished">Volume</translation>
     </message>
     <message>
-        <source>Output</source>
-        <translation type="unfinished">Saída</translation>
+        <source>Mute</source>
+        <translation type="unfinished">Mutar</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -991,6 +1011,25 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Manual</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1013,10 +1052,6 @@
         <translation type="unfinished">Modo de rolagem</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation type="unfinished">Manual</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>Selecionar letras</translation>
     </message>
@@ -1030,18 +1065,6 @@
     <message>
         <source>Artwork</source>
         <translation>Capa</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copiar para…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Mover para…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Renomear…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -1394,6 +1417,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Operação</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Remover pastas de origem vazias</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nada a fazer</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Determinando operações…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Executar</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>Reset All</source>
@@ -1457,10 +1503,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Exportar Layout</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Navegar…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -1715,10 +1757,6 @@
         <translation>Leitores de tag:</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Carregar</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation type="unfinished">Efeito Fading</translation>
     </message>
@@ -1765,10 +1803,6 @@
     <message>
         <source>Length:</source>
         <translation type="unfinished">Duração:</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Tipo</translation>
     </message>
     <message>
         <source>Options</source>

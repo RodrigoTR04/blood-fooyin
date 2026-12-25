@@ -64,6 +64,8 @@ pub enum LookupRequest {
     Open { id: str, turn: u64 }
     /// Albums with a CD whose tracks are at `places`.
     Disc { places: str, turn: u64 }
+    /// All albums of a group.
+    Group { id: str, turn: u64 }
 }
 
 pub enum LookupFound {
@@ -226,6 +228,10 @@ pub fn run_lookups(requests: std.sync.Channel<LookupRequest>, found: std.sync.Ch
             }
             .Disc { places, turn } => {
                 let a = ask_musicbrainz("https://musicbrainz.org/ws/2/discid/-?toc=${encoded(places)}&inc=artists&fmt=json&limit=$MOST_RELEASES".replace("%2B", "+"), mut last_ms, "Nothing was found")
+                if a.1.is_empty() { LookupFound.Releases { all: read_releases(a.0), turn } } else { LookupFound.Failed { why: a.1, turn } }
+            }
+            .Group { id, turn } => {
+                let a = ask_musicbrainz("$MUSICBRAINZ?query=${encoded("rgid:$id")}&fmt=json&limit=$MOST_RELEASES", mut last_ms, "Nothing was found")
                 if a.1.is_empty() { LookupFound.Releases { all: read_releases(a.0), turn } } else { LookupFound.Failed { why: a.1, turn } }
             }
             .Open { id, turn } => {

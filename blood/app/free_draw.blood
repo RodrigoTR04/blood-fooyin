@@ -559,11 +559,16 @@ fn draw_switching(p: Player, mut v: ui.View<Msg>) {
     let how = p.opt("Interface/LayoutTransitionMethod")
     let shade = v.style(ui.Style { bg: .Some(p.look.window.with_alpha(if how == "1" { std.num.min(left * 1.6, 1.0) } else { left })) })
     let (width, height) = (v.width(), v.height())
+    // What's there now gives way in the direction that's wanted, or gets smaller.
+    let gone_part = 1.0 - left
+    let (dx, dy): (f32, f32) = if how != "3" { (0.0, 0.0) } else { match p.opt("Interface/LayoutTransitionSlideDirection") { "1" => (width * gone_part, 0.0), "3" => (0.0, height * gone_part), "4" => (0.0, -height * gone_part), _ => (-width * gone_part, 0.0) } }
+    let size = if how == "2" && p.opt("Interface/LayoutTransitionScaleDirection") == "1" { 1.0 - p.size("Interface/LayoutTransitionScaleAmount") / 100.0 * gone_part } else { 1.0 }
+    let (from_x, from_y) = (std.num.max(dx, 0.0) + width * (1.0 - size) / 2.0, std.num.max(dy, 0.0) + height * (1.0 - size) / 2.0)
     v.col("switching", over_all(mut v)) { mut v =>
-        gap_of(mut v, "above", 1.0, p.bar_space() + if how == "2" { height * 0.5 * (1.0 - left) } else { 0.0 })
+        gap_of(mut v, "above", 1.0, p.bar_space() + from_y)
         v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
-            gap_of(mut v, "before", if how == "3" { width * (1.0 - left) } else if how == "2" { width * 0.5 * (1.0 - left) } else { 0.0 }, 1.0)
-            v.rect("shade", ui.Box { w: .Fixed { pt: width * (if how == "2" || how == "3" { left } else { 1.0 }) }, h: .Fixed { pt: height * (if how == "2" { left } else { 1.0 }) }, style: shade })
+            gap_of(mut v, "before", from_x, 1.0)
+            v.rect("shade", ui.Box { w: .Fixed { pt: std.num.max(width * size - std.f32.abs(dx), 1.0) }, h: .Fixed { pt: std.num.max(height * size - std.f32.abs(dy), 1.0) }, style: shade })
         }
     }
 }

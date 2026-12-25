@@ -1399,6 +1399,22 @@ Changes apply to newly opened streams.</source>
         <translation>ウィジェットを追加・配置してレイアウトをカスタマイズします。.</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>プリセット名</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation>「%1」という名前のプリセットは既に存在します。上書きしますか?</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>「%1」をゴミ箱に移動できませんでした。完全に削除しますか？</translation>
+    </message>
+    <message>
+        <source>Permanent deletion cannot be undone.</source>
+        <translation>完全削除は元に戻すことができません。.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -1409,6 +1425,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>開く</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>上書き</translation>
+    </message>
+    <message>
+        <source>Delete Permanently</source>
+        <translation>完全に削除する</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1824,52 +1848,213 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>convert</name>
     <message>
-        <source>yes</source>
-        <translation>はい</translation>
+        <source>Maximum simultaneous conversions</source>
+        <translation>同時変換の最大数</translation>
     </message>
     <message>
-        <source>no</source>
-        <translation>いいえ</translation>
+        <source>Maximum number of files to convert at the same time.
+Automatic uses the available processor threads.</source>
+        <translation>同時に変換するファイルの最大数。
+「自動」の場合は、利用可能なプロセッサースレッド数を使用します。.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_page</name>
+    <message>
+        <source>Output</source>
+        <translation>出力</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>変換</translation>
+        <source>Destination</source>
+        <translation>出力先</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>形式</translation>
+        <source>Processing</source>
+        <translation>処理</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>品質</translation>
-    </message>
-    <message>
-        <source>Samples</source>
-        <translation>サンプル</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>ディザリング</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>自動(ビット深度を下げる場合)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>しない</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>非可逆ソースのみ</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>常に</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>各トラックを個別のファイルに変換する</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>名前グループごとに 1つのマルチトラックファイルを生成する</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>すべてのトラックを 1つの出力ファイルに統合する</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>変換開始時に確認</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>ソーストラックのフォルダー</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>指定したフォルダー</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>トラックゲイン</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>アルバムゲイン</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>可逆圧縮</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>固定品質(VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>可変ビットレート(VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>制約付き可変ビットレート</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>平均ビットレート(ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>固定ビットレート(CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32ビット</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>レベル %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR 品質 %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>スキップ</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>保存済みプリセット</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>既定の設定</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>ロード</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>変換</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>フォルダーが指定されていません</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>出力名でトラックをグループ化</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>トラックを統合</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>名前の形式が未指定</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% のプレビュー</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>フォルダー</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>タグ</translation>
+        <source>Browse…</source>
+        <translation>参照…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation>音量</translation>
+        <source>Name format</source>
+        <translation>名前の形式</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>クリッピングを防止</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain は変換後のオーディオに恒久的に適用されます。.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>メタデータ(タグ)を転送</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>評価を転送</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>再生回数を転送</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>添付画像を転送</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>トラック全体を変換する代わりに、短いプレビューを生成する</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>完全なステータスレポートを表示</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>変換が完了したら、変換されたファイルを表示する</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>変換後の出力を検証</translation>
     </message>
 </context>
 <context>
@@ -2068,6 +2253,10 @@ Changes apply to newly opened streams.</source>
         <translation>サンプルレート</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>品質</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>線形</translation>
     </message>
@@ -2092,8 +2281,12 @@ Changes apply to newly opened streams.</source>
         <translation>24ビット</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32ビット</translation>
+        <source>yes</source>
+        <translation>はい</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>いいえ</translation>
     </message>
 </context>
 <context>
@@ -2166,10 +2359,6 @@ Changes apply to newly opened streams.</source>
         <translation>スクリプト</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>プレビュー</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>ファイル名</translation>
     </message>
@@ -2215,6 +2404,10 @@ Changes apply to newly opened streams.</source>
         <translation>プレイリストが空です</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation>ミュート</translation>
     </message>
@@ -2225,10 +2418,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>出力</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2431,6 +2620,14 @@ Changes apply to newly opened streams.</source>
         <translation>選択したトラックを「よくない」</translation>
     </message>
     <message>
+        <source>Look up metadata by artist and album</source>
+        <translation>アーティストやアルバム名でメタデータを検索</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC</source>
+        <translation>ディスクの TOC からメタデータを検索</translation>
+    </message>
+    <message>
         <source>Auto-extract artwork to files</source>
         <translation>アートワークをファイルへ自動抽出</translation>
     </message>
@@ -2465,6 +2662,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Lock toolbars</source>
         <translation>ツールバーを固定</translation>
+    </message>
+    <message>
+        <source>Repeat last conversion</source>
+        <translation>前回の変換を繰り返す</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation>既定の設定を使用して変換</translation>
     </message>
     <message>
         <source>Previous track</source>
@@ -2510,6 +2715,253 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>プレイリスト名</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Artist and album</source>
+        <translation>アーティストとアルバム</translation>
+    </message>
+    <message>
+        <source>Disc TOC</source>
+        <translation>ディスク TOC</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>リリース</translation>
+    </message>
+    <message>
+        <source>Release group</source>
+        <translation>リリースグループ</translation>
+    </message>
+    <message>
+        <source>Fill missing metadata</source>
+        <translation>欠落したメタデータを埋める</translation>
+    </message>
+    <message>
+        <source>Replace lookup fields</source>
+        <translation>ルックアップフィールドの置換</translation>
+    </message>
+    <message>
+        <source>Clear writable tags, then apply</source>
+        <translation>書き込み可能なタグをクリアしてから適用</translation>
+    </message>
+    <message>
+        <source>Existing metadata</source>
+        <translation>既存のメタデータ</translation>
+    </message>
+    <message>
+        <source>Choose how retrieved metadata is combined with the track’s existing tags.</source>
+        <translation>取得したメタデータを、トラックの既存のタグとどのように組み合わせるかを選択します。.</translation>
+    </message>
+    <message>
+        <source>Write genres</source>
+        <translation>ジャンルの入力</translation>
+    </message>
+    <message>
+        <source>Write genres supplied by the selected metadata provider when available.</source>
+        <translation>利用可能な場合は、選択したメタデータプロバイダーから提供されたジャンルを記載してください。.</translation>
+    </message>
+    <message>
+        <source>Write provider IDs</source>
+        <translation>プロバイダー ID の入力</translation>
+    </message>
+    <message>
+        <source>Write identifiers supplied by the selected metadata provider.</source>
+        <translation>選択したメタデータプロバイダから提供された識別子を書き込みます。.</translation>
+    </message>
+    <message>
+        <source>Use original date for Date</source>
+        <translation>「日付」には元の日付を使用する</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>「日付」タグには、この特定のリリースの日付ではなく、元のリリース日を使用する。.</translation>
+    </message>
+    <message>
+        <source>Lookup by</source>
+        <translation>検索条件</translation>
+    </message>
+    <message>
+        <source>No matching releases found.</source>
+        <translation>該当するリリースは見つかりませんでした。.</translation>
+    </message>
+    <message>
+        <source>%1 ID</source>
+        <translation>%1 ID</translation>
+    </message>
+    <message>
+        <source>TOC</source>
+        <translation>TOC</translation>
+    </message>
+    <message>
+        <source>First track, last track, lead-out sector, then track offsets</source>
+        <translation>最初のトラック、最後のトラック、リードアウトセクター、そしてトラックのオフセット</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>タイプ</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>リリース</translation>
+    </message>
+    <message>
+        <source>Date/Country</source>
+        <translation>日付 / 国</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>形式</translation>
+    </message>
+    <message>
+        <source>Discs</source>
+        <translation>ディスク</translation>
+    </message>
+    <message>
+        <source>Search for a release to see matching results</source>
+        <translation>リリースを検索して、一致する結果を表示する</translation>
+    </message>
+    <message>
+        <source>Retrieved tracks</source>
+        <translation>取得したトラック</translation>
+    </message>
+    <message>
+        <source>Select a release above to load its tracks</source>
+        <translation>上のリリースを選択して、そのトラックを読み込んでください</translation>
+    </message>
+    <message>
+        <source>Local tracks</source>
+        <translation>ローカルトラック</translation>
+    </message>
+    <message>
+        <source>Drag rows to align tracks</source>
+        <translation>行をドラッグしてトラックを揃える</translation>
+    </message>
+    <message>
+        <source>Current #</source>
+        <translation>現在の #</translation>
+    </message>
+    <message>
+        <source>Title / file</source>
+        <translation>タイトル/ファイル</translation>
+    </message>
+    <message>
+        <source>Match / Δ</source>
+        <translation>一致 / Δ</translation>
+    </message>
+    <message>
+        <source>No local tracks were selected</source>
+        <translation>ローカルトラックは選択されませんでした</translation>
+    </message>
+    <message>
+        <source>Contacting %1…</source>
+        <translation>%1 に接続中…</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>準備完了。.</translation>
+    </message>
+    <message>
+        <source>Review unmatched or ambiguous tracks before updating files.</source>
+        <translation>ファイルを更新する前に、一致していない、または曖昧なトラックを確認してください。.</translation>
+    </message>
+    <message>
+        <source>The selected release produces no metadata changes.</source>
+        <translation>選択したリリースでは、メタデータに変更はありません。.</translation>
+    </message>
+    <message>
+        <source>Allow updating unresolved tracks</source>
+        <translation>未解決のトラックの更新を許可する</translation>
+    </message>
+    <message>
+        <source>Changes (%1)…</source>
+        <translation>変更点 (%1)…</translation>
+    </message>
+    <message>
+        <source>Changes…</source>
+        <translation>変更…</translation>
+    </message>
+    <message>
+        <source>Update files</source>
+        <translation>ファイルの更新</translation>
+    </message>
+    <message>
+        <source>Unmatched</source>
+        <translation>未一致</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>手動</translation>
+    </message>
+    <message>
+        <source>Release information</source>
+        <translation>リリース情報</translation>
+    </message>
+    <message>
+        <source>Original release date</source>
+        <translation>オリジナルのリリース日</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>国</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>ラベル</translation>
+    </message>
+    <message>
+        <source>Catalogue number</source>
+        <translation>カタログ番号</translation>
+    </message>
+    <message>
+        <source>Barcode</source>
+        <translation>バーコード</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>状態</translation>
+    </message>
+    <message>
+        <source>Open release page</source>
+        <translation>リリースページを開く</translation>
+    </message>
+    <message>
+        <source>%1 across %2.</source>
+        <translation>%1 全体で %2。.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>変更</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(空)</translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation>削除済み</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>変更済み</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>タグ</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation>現在の値</translation>
+    </message>
+    <message>
+        <source>New value</source>
+        <translation>新しい値</translation>
     </message>
 </context>
 <context>
@@ -2574,16 +3026,8 @@ Changes apply to newly opened streams.</source>
         <translation>同期歌詞がスクロールされます</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>手動</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>同期</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>自動</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2621,6 +3065,10 @@ Changes apply to newly opened streams.</source>
         <translation>画像を添付</translation>
     </message>
     <message>
+        <source>Look up metadata by MusicBrainz ID…</source>
+        <translation>MusicBrainz ID でメタデータを検索…</translation>
+    </message>
+    <message>
         <source>Unlove</source>
         <translation>「よくない」</translation>
     </message>
@@ -2629,24 +3077,16 @@ Changes apply to newly opened streams.</source>
         <translation>「いいね」</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation>既定の設定を使用</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation>カスタム変換…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>ファイル操作</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>コピー先…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>移動先…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>名前の変更…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2786,6 +3226,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>検索</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>詳細</translation>
@@ -3678,6 +4122,34 @@ Changes apply to newly opened streams.</source>
         <translation>背景を経由してフェード</translation>
     </message>
     <message>
+        <source>Scale &amp; fade</source>
+        <translation>拡大縮小 &amp; フェード</translation>
+    </message>
+    <message>
+        <source>Slide &amp; fade</source>
+        <translation>スライド &amp; フェード</translation>
+    </message>
+    <message>
+        <source>Automatic follows the interface’s reading direction.</source>
+        <translation>自動ではインターフェースの読み方向に従います。.</translation>
+    </message>
+    <message>
+        <source>Scale direction</source>
+        <translation>拡大縮小の方向</translation>
+    </message>
+    <message>
+        <source>Grow</source>
+        <translation>拡大</translation>
+    </message>
+    <message>
+        <source>Shrink</source>
+        <translation>縮小</translation>
+    </message>
+    <message>
+        <source>Scale amount</source>
+        <translation>拡大縮小の量</translation>
+    </message>
+    <message>
         <source>Show action tips</source>
         <translation>操作のヒントを表示</translation>
     </message>
@@ -3926,6 +4398,53 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>空のソースフォルダーを削除</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>抽出後にアーカイブを削除</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>結果</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>保留中</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>失敗 : %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>スキップ : %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>実行する操作はありません</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>操作を完了しています…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>操作内容を確認しています…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>実行</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -4052,10 +4571,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Custom icon:</source>
         <translation>カスタムアイコン:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>参照…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4978,10 +5493,6 @@ Changes apply to newly opened streams.</source>
         <translation>DSP チェーンプリセット</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>ロード</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>フェード</translation>
     </message>
@@ -5296,10 +5807,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>ピークに基づくクリッピング防止のみを行う</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>タイプ</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -5931,10 +6438,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>places_part</name>
     <message>
-        <source>Modified</source>
-        <translation>変更済み</translation>
-    </message>
-    <message>
         <source>Set as root</source>
         <translation>ルートとして設定</translation>
     </message>
@@ -6002,6 +6505,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>タグ</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -6031,10 +6541,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation>国</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>すべての国</translation>
     </message>
@@ -6045,10 +6551,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Any genre</source>
         <translation>すべてのジャンル</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation>タグ</translation>
     </message>
     <message>
         <source>Any tag</source>

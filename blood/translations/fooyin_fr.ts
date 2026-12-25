@@ -732,6 +732,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Preset name</source>
+        <translation>Nom du Préréglage</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Enregistrer</translation>
     </message>
@@ -742,6 +746,10 @@
     <message>
         <source>Open</source>
         <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Ecrire par dessus</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1016,34 +1024,158 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Convert</source>
-        <translation>Convertir</translation>
+        <source>Output</source>
+        <translation type="unfinished">Sortie</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation type="unfinished">Format</translation>
+        <source>Destination</source>
+        <translation type="unfinished">Destination</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation type="unfinished">Qualité</translation>
+        <source>Processing</source>
+        <translation>Traitement</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Jamais</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Sources avec perte uniquement</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Toujours</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Convertis chaque pistes vers un fichier individuel</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Génère un fichier multi-pistes par groupe de noms</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Fusionner toutes les pistes dans un seul fichier sortie</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Demander quand commencer la conversion</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Dossier des pistes sources</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Dossier choisi</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Gain de la piste</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Gain de l'album</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Compression sans perte</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Qualité constante (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Bitrate variable (VBR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Bitrate constant (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automatique</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-bit</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Passer</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Pré-sets enregistrés</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Paramètres par défaut</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Charger</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Convertir</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>regrouper les pistes par nom de sortie</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>fusionner les pistes</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% aperçus</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Dossier</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Volume</translation>
+        <source>Browse…</source>
+        <translation>Naviguer…</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Aperçu</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain est appliqué définitivement sur l'audio converti.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Transfère les métadonnées (étiquettes)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Transfère l'évaluation</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Transfère le nombre d'écoutes</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Transfert les images liées</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Génère un court aperçu au lieu de convertir toute la/les piste(s)</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Vérifier la sortie du convertisseur</translation>
     </message>
 </context>
 <context>
@@ -1210,6 +1342,10 @@
         <translation>Taux d'échantillonnage</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation type="unfinished">Qualité</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation type="unfinished">Linéaire</translation>
     </message>
@@ -1224,10 +1360,6 @@
     <message>
         <source>24-bit</source>
         <translation>24-bit</translation>
-    </message>
-    <message>
-        <source>32-bit</source>
-        <translation>32-bit</translation>
     </message>
 </context>
 <context>
@@ -1272,10 +1404,6 @@
         <translation type="unfinished">Scripts</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Aperçu</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Nom du Fichier</translation>
     </message>
@@ -1309,12 +1437,12 @@
         <translation type="unfinished">Liste de lecture vide</translation>
     </message>
     <message>
-        <source>Mute</source>
-        <translation type="unfinished">Désactiver le son</translation>
+        <source>Volume</source>
+        <translation type="unfinished">Volume</translation>
     </message>
     <message>
-        <source>Output</source>
-        <translation type="unfinished">Sortie</translation>
+        <source>Mute</source>
+        <translation type="unfinished">Désactiver le son</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -1417,6 +1545,14 @@
         <translation>Activer/désactiver le scrobbling</translation>
     </message>
     <message>
+        <source>Repeat last conversion</source>
+        <translation type="unfinished">Réutiliser la dernière conversion</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation type="unfinished">Convertir avec les paramètres par défaut</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Onglet</translation>
     </message>
@@ -1444,6 +1580,29 @@
     <message>
         <source>Playlist tabs</source>
         <translation>Onglets de Listes de Lecture</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation type="unfinished">Format</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Manuel</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Statut</translation>
     </message>
 </context>
 <context>
@@ -1489,16 +1648,8 @@
         <translation type="unfinished">Les paroles synchronisées défileront</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation type="unfinished">Manuel</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation type="unfinished">Synchronisé</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Automatique</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -1532,20 +1683,12 @@
         <translation type="unfinished">Illustration</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation type="unfinished">Utilise les paramètres par défaut</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation type="unfinished">Conversion personnalisée…</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copier vers…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Déplacer vers…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Renommer…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -1978,6 +2121,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Action</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Supprimer les dossiers source vides</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Aucune action</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Détermination des actions à mener…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Exécuter</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>Reset All</source>
@@ -2041,10 +2207,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Exporter la Disposition</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Naviguer…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -2403,10 +2565,6 @@
         <translation>DSP disponibles</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Charger</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation type="unfinished">Fondu</translation>
     </message>
@@ -2477,10 +2635,6 @@
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Seulement empêcher la saturation en fonction de la valeur de crête</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Type</translation>
     </message>
     <message>
         <source>Use track-based gain</source>

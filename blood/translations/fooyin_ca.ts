@@ -680,6 +680,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Preset name</source>
+        <translation>Nom predefinit</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Desa</translation>
     </message>
@@ -944,14 +948,34 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Format</source>
-        <translation type="unfinished">Format</translation>
+        <source>Output</source>
+        <translation type="unfinished">Sortida</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Volum</translation>
+        <source>Destination</source>
+        <translation type="unfinished">Destinació</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Guany de pista</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Guany de l'àlbum</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">Automàtic</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Carrega</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Navega…</translation>
     </message>
 </context>
 <context>
@@ -1181,12 +1205,12 @@
         <translation type="unfinished">Llista de reproducció buida</translation>
     </message>
     <message>
-        <source>Mute</source>
-        <translation type="unfinished">Silencia</translation>
+        <source>Volume</source>
+        <translation type="unfinished">Volum</translation>
     </message>
     <message>
-        <source>Output</source>
-        <translation type="unfinished">Sortida</translation>
+        <source>Mute</source>
+        <translation type="unfinished">Silencia</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -1292,6 +1316,29 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipus</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation type="unfinished">Format</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation type="unfinished">Manual</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Estat</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1334,16 +1381,8 @@
         <translation type="unfinished">Les lletres sincronitzades es desplaçaran</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation type="unfinished">Manual</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation type="unfinished">Sincronitzat</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation type="unfinished">Automàtic</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -1371,18 +1410,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Art gràfic</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Copia a…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Moure a…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Canvia el nom…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -1779,6 +1806,29 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Operació</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Elimina les carpetes font buides</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>No hi ha res a fer</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Determinant operacions…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Executa</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>Reset All</source>
@@ -1838,10 +1888,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Exportar disseny</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Navega…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -2152,10 +2198,6 @@
         <translation>Lectors d'etiquetes:</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Carrega</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation type="unfinished">Esvaïment</translation>
     </message>
@@ -2222,10 +2264,6 @@
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Només s'evita el retall segons el pic</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation type="unfinished">Tipus</translation>
     </message>
     <message>
         <source>Use track-based gain</source>

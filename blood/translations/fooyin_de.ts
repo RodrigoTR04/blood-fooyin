@@ -1291,6 +1291,22 @@ Changes apply to newly opened streams.</source>
         <translation>Neues Layout</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation type="unfinished">Voreinstellungsname</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation type="unfinished">Eine Voreinstellung mit dem Namen „%1“ gibt es bereits. Überschreiben?</translation>
+    </message>
+    <message>
+        <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
+        <translation>Konnte „%1“ nicht in den Papierkorb verschieben. Stattdessen dauerhaft löschen?</translation>
+    </message>
+    <message>
+        <source>Permanent deletion cannot be undone.</source>
+        <translation>Dauerhaftes Löschen kann nicht rückgängig gemacht werden.</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
@@ -1301,6 +1317,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Überschreiben</translation>
+    </message>
+    <message>
+        <source>Delete Permanently</source>
+        <translation>Dauerhaft löschen</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1650,46 +1674,202 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>no</source>
-        <translation type="unfinished">nein</translation>
+        <source>Output</source>
+        <translation>Ausgabe</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Konvertieren</translation>
+        <source>Destination</source>
+        <translation>Ziel</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Dateiformat</translation>
+        <source>Processing</source>
+        <translation>Verarbeiten</translation>
     </message>
     <message>
-        <source>Quality</source>
-        <translation>Qualität</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Dithering</translation>
+        <source>Automatic (when reducing bit depth)</source>
+        <translation>Automatisch (wenn Bittiefe reduziert wird)</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Nie</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Nur verlustbehaftete Quellen</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Immer</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Konvertiere jeden Titel in eine individuelle Datei</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Generiere eine mehrspurige Datei für jede Namensgruppe</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Alle Titel in eine Ausgabedatei zusammenführen</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Beim Start der Konvertierung nachfragen</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Ordner der Quelltitel</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Angegebener Ordner</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Titel-Verstärkung</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Album-Verstärkung</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Verlustfreie Komprimierung</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Konstante Qualität (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Variable Bitrate (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Begrenzte variable Bitrate</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Durchschnittliche Bitrate (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Konstante Bitrate (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatisch</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-Bit</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>Stufe %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR-Qualität %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Überspringen</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Gespeicherte Voreinstellungen</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Standardeinstellungen</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Laden</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Konvertieren</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>Kein Ordner angegeben</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>Titel nach Ausgabenamen gruppieren</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>Titel zusammenführen</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>Kein Namensformat</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>%1% Vorschauen</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Ordner</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>Tags</translation>
+        <source>Browse…</source>
+        <translation>Durchsuchen…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation>Lautstärke</translation>
+        <source>Name format</source>
+        <translation>Namensformat</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Clipping verhindern</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>ReplayGain wird unwiderruflich auf die konvertierte Audiodatei angewandt.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Metadaten (Tags) übertragen</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Bewertung übertragen</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Abspielzähler übertragen</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Angehängte Bilder übertragen</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Kurze Vorschauen erzeugen, anstatt ganze Titel zu konvertieren</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Zeige vollständigen Statusbericht</translation>
+    </message>
+    <message>
+        <source>Show converted files when finished</source>
+        <translation>Zeige konvertierte Dateien, wenn fertig</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Verifiziere konvertierte Ausgabe</translation>
     </message>
 </context>
 <context>
@@ -1884,6 +2064,10 @@ Changes apply to newly opened streams.</source>
         <translation>Abtastrate</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>Qualität</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>Linear</translation>
     </message>
@@ -1908,8 +2092,8 @@ Changes apply to newly opened streams.</source>
         <translation>24-Bit</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32-Bit</translation>
+        <source>no</source>
+        <translation type="unfinished">nein</translation>
     </message>
 </context>
 <context>
@@ -1962,10 +2146,6 @@ Changes apply to newly opened streams.</source>
         <translation type="unfinished">Skripte</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Vorschau</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Dateiname</translation>
     </message>
@@ -2011,16 +2191,16 @@ Changes apply to newly opened streams.</source>
         <translation>Wiedergabeliste leer</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation>Lautstärke</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation>Stummschalten</translation>
     </message>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Ausgabe</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2215,6 +2395,14 @@ Changes apply to newly opened streams.</source>
         <translation>„Geliebt“-Markierung von ausgewählten Titeln entfernen</translation>
     </message>
     <message>
+        <source>Look up metadata by artist and album</source>
+        <translation>Schlage Metadaten anhand von Künstler und Album nach</translation>
+    </message>
+    <message>
+        <source>Look up metadata by disc TOC</source>
+        <translation>Schlage Metadaten anhand des CD-Inhaltsverzeichnisses nach</translation>
+    </message>
+    <message>
         <source>Auto-extract artwork to files</source>
         <translation>Artwork automatisch in Datei extrahieren</translation>
     </message>
@@ -2237,6 +2425,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Random preset</source>
         <translation>Zufällige Voreinstellung</translation>
+    </message>
+    <message>
+        <source>Repeat last conversion</source>
+        <translation>Letzte Konvertierung wiederholen</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation>Mit Standardeinstellungen konvertieren</translation>
     </message>
     <message>
         <source>Previous track</source>
@@ -2278,6 +2474,225 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>Name der Widergabeliste</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Artist and album</source>
+        <translation>Künstler und Album</translation>
+    </message>
+    <message>
+        <source>Disc TOC</source>
+        <translation>Inhaltsverzeichnis der CD</translation>
+    </message>
+    <message>
+        <source>Release</source>
+        <translation>Veröffentlichung</translation>
+    </message>
+    <message>
+        <source>Release group</source>
+        <translation>Veröffentlichungsgruppe</translation>
+    </message>
+    <message>
+        <source>Fill missing metadata</source>
+        <translation>Fehlende Metadaten ausfüllen</translation>
+    </message>
+    <message>
+        <source>Replace lookup fields</source>
+        <translation>Ersetze Nachschlagefelder</translation>
+    </message>
+    <message>
+        <source>Existing metadata</source>
+        <translation>Bestehende Metadaten</translation>
+    </message>
+    <message>
+        <source>Choose how retrieved metadata is combined with the track’s existing tags.</source>
+        <translation>Wähle aus, wie abgerufene Metadaten mit den existierenden Schlagwörtern im Titel vereint werden sollen.</translation>
+    </message>
+    <message>
+        <source>Write genres</source>
+        <translation>Schreibe Genres</translation>
+    </message>
+    <message>
+        <source>Write genres supplied by the selected metadata provider when available.</source>
+        <translation>Wenn verfügbar, schreibe die vom ausgewählten Metadaten-Provider bereitgestellten Genres.</translation>
+    </message>
+    <message>
+        <source>Write provider IDs</source>
+        <translation>Schreibe Provider-IDs</translation>
+    </message>
+    <message>
+        <source>Write identifiers supplied by the selected metadata provider.</source>
+        <translation>Schreibe die vom ausgewählten Metadaten-Provider bereitgestellten IDs.</translation>
+    </message>
+    <message>
+        <source>Use original date for Date</source>
+        <translation>Verwende das Originaldatum als Datum</translation>
+    </message>
+    <message>
+        <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
+        <translation>Verwende das ursprüngliche Veröffentlichungsdatum für das „Datum“-Tag, anstatt das Veröffentlichungsdatum dieser Veröffentlichung.</translation>
+    </message>
+    <message>
+        <source>Lookup by</source>
+        <translation>Nachschlagen anhand von</translation>
+    </message>
+    <message>
+        <source>No matching releases found.</source>
+        <translation>Keine übereinstimmenden Veröffentlichungen gefunden.</translation>
+    </message>
+    <message>
+        <source>%1 ID</source>
+        <translation>%1 ID</translation>
+    </message>
+    <message>
+        <source>TOC</source>
+        <translation>Inhaltsverzeichnis</translation>
+    </message>
+    <message>
+        <source>First track, last track, lead-out sector, then track offsets</source>
+        <translation>Erster Titel, letzter Titel, Auslaufsektor, dann Titel-Offsets</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>Veröffentlichungen</translation>
+    </message>
+    <message>
+        <source>Date/Country</source>
+        <translation>Datum/Land</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Dateiformat</translation>
+    </message>
+    <message>
+        <source>Discs</source>
+        <translation>CDs</translation>
+    </message>
+    <message>
+        <source>Search for a release to see matching results</source>
+        <translation>Suche nach einer Veröffentlichung, um übereinstimmende Ergebnisse anzeigen zu lassen</translation>
+    </message>
+    <message>
+        <source>Retrieved tracks</source>
+        <translation>Abgerufene Titel</translation>
+    </message>
+    <message>
+        <source>Select a release above to load its tracks</source>
+        <translation>Wähle eine der Veröffentlichungen aus, um ihre Titel zu laden</translation>
+    </message>
+    <message>
+        <source>Local tracks</source>
+        <translation>Lokale Titel</translation>
+    </message>
+    <message>
+        <source>Drag rows to align tracks</source>
+        <translation>Zeilen zum Ausrichten der Titel ziehen</translation>
+    </message>
+    <message>
+        <source>No local tracks were selected</source>
+        <translation>Keine lokalen Titel wurden ausgewählt</translation>
+    </message>
+    <message>
+        <source>Contacting %1…</source>
+        <translation>Kontaktiere %1…</translation>
+    </message>
+    <message>
+        <source>Ready.</source>
+        <translation>Bereit.</translation>
+    </message>
+    <message>
+        <source>Review unmatched or ambiguous tracks before updating files.</source>
+        <translation>Überprüfe nicht übereinstimmende oder uneindeutige Titel vor dem Aktualisieren von Dateien.</translation>
+    </message>
+    <message>
+        <source>Allow updating unresolved tracks</source>
+        <translation>Erlaube das Aktualisieren von unaufgelösten Titeln</translation>
+    </message>
+    <message>
+        <source>Changes (%1)…</source>
+        <translation>Änderungen (%1)…</translation>
+    </message>
+    <message>
+        <source>Changes…</source>
+        <translation>Änderungen…</translation>
+    </message>
+    <message>
+        <source>Update files</source>
+        <translation>Dateien aktualisieren</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Manuell</translation>
+    </message>
+    <message>
+        <source>Release information</source>
+        <translation>Veröffentlichungsinformationen</translation>
+    </message>
+    <message>
+        <source>Original release date</source>
+        <translation>Originales Veröffentlichungsdatum</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Land</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Label</translation>
+    </message>
+    <message>
+        <source>Catalogue number</source>
+        <translation>Katalog-Nr</translation>
+    </message>
+    <message>
+        <source>Barcode</source>
+        <translation>Strichcode</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>%1 across %2.</source>
+        <translation>%1 in %2.</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Änderungen</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(leer)</translation>
+    </message>
+    <message>
+        <source>Removed</source>
+        <translation>Entfernt</translation>
+    </message>
+    <message>
+        <source>Modified</source>
+        <translation>Geändert</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <source>Current value</source>
+        <translation>Aktueller Wert</translation>
+    </message>
+    <message>
+        <source>New value</source>
+        <translation>Neuer Wert</translation>
     </message>
 </context>
 <context>
@@ -2342,16 +2757,8 @@ Changes apply to newly opened streams.</source>
         <translation>Synchronisierte Songtexte werden gescrollt</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>Manuell</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>Synchronisiert</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatisch</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2389,6 +2796,10 @@ Changes apply to newly opened streams.</source>
         <translation>Bild hinzufügen</translation>
     </message>
     <message>
+        <source>Look up metadata by MusicBrainz ID…</source>
+        <translation>Schlage Metadaten anhand der MusicBrainz-ID nach…</translation>
+    </message>
+    <message>
         <source>Unlove</source>
         <translation>„Geliebt“-Markierung entfernen</translation>
     </message>
@@ -2397,24 +2808,16 @@ Changes apply to newly opened streams.</source>
         <translation>Als „Geliebt“ markieren</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation>Verwende Standardeinstellungen</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation>Benutzerdefinierte Konvertierung…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>Dateiaktionen</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Kopieren nach…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Verschieben nach…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Umbenennen…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2546,6 +2949,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Abfrage</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Zusatzeinstellungen</translation>
@@ -3203,6 +3610,53 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Aktion</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Entferne leere Quellenordner</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>Lösche das Archiv nach dem Entpacken</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Pending</source>
+        <translation>Ausstehend</translation>
+    </message>
+    <message>
+        <source>Failed: %1</source>
+        <translation>Fehlgeschlagen: %1</translation>
+    </message>
+    <message>
+        <source>Skipped: %1</source>
+        <translation>Übersprungen: %1</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nichts zu tun</translation>
+    </message>
+    <message>
+        <source>Finishing operations…</source>
+        <translation>Aktionen abschließen…</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Aktionen ermitteln…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Los</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -3309,10 +3763,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Application icon:</source>
         <translation>Anwendungs-Symbol:</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Durchsuchen…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -4071,10 +4521,6 @@ Changes apply to newly opened streams.</source>
         <translation>Voreinstellungen für DSP-Ketten</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Laden</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>Überblenden</translation>
     </message>
@@ -4269,10 +4715,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Verhindere nur Clipping gemäß Spitzenwert</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -4824,10 +5266,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>places_part</name>
     <message>
-        <source>Modified</source>
-        <translation>Geändert</translation>
-    </message>
-    <message>
         <source>Set as root</source>
         <translation>Als Hauptordner einstellen</translation>
     </message>
@@ -4871,6 +5309,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -4900,10 +5345,6 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation>Land</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>Alle Länder</translation>
     </message>
@@ -4914,10 +5355,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Any genre</source>
         <translation>Alle Genres</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation>Tag</translation>
     </message>
     <message>
         <source>Any tag</source>

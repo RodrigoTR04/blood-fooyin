@@ -1207,6 +1207,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Nowy układ</translation>
     </message>
     <message>
+        <source>Preset name</source>
+        <translation>Nazwa szablonu</translation>
+    </message>
+    <message>
+        <source>A preset named ‘%1’ already exists. Overwrite it?</source>
+        <translation type="unfinished">Czy nadpisać istniejący profil o nazwie „%1”?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Zapisz</translation>
     </message>
@@ -1217,6 +1225,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Open</source>
         <translation>Otwórz</translation>
+    </message>
+    <message>
+        <source>Overwrite</source>
+        <translation>Nadpisz</translation>
     </message>
     <message>
         <source>Create</source>
@@ -1543,46 +1555,194 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>no</source>
-        <translation type="unfinished">nie</translation>
+        <source>Output</source>
+        <translation type="unfinished">Wyjście</translation>
     </message>
     <message>
-        <source>Convert</source>
-        <translation>Konwertuj</translation>
+        <source>Destination</source>
+        <translation>Folder docelowy</translation>
     </message>
     <message>
-        <source>Format</source>
-        <translation>Format</translation>
-    </message>
-    <message>
-        <source>Quality</source>
-        <translation>Jakość</translation>
-    </message>
-    <message>
-        <source>Dither</source>
-        <translation>Wygładzanie szumem</translation>
+        <source>Processing</source>
+        <translation>Przetwarzanie</translation>
     </message>
     <message>
         <source>Never</source>
         <translation>Nigdy</translation>
     </message>
     <message>
+        <source>Lossy sources only</source>
+        <translation>Wyłącznie źródła ze stratną kompresją</translation>
+    </message>
+    <message>
         <source>Always</source>
         <translation>Zawsze</translation>
+    </message>
+    <message>
+        <source>Convert each track to an individual file</source>
+        <translation>Konwertuj każdy utwór do osobnego pliku</translation>
+    </message>
+    <message>
+        <source>Generate one multi-track file per name group</source>
+        <translation>Generuj jeden plik wielościeżkowy dla każdej grupy nazw</translation>
+    </message>
+    <message>
+        <source>Merge all tracks into one output file</source>
+        <translation>Scal wszystkie utwory w jeden plik wyjściowy</translation>
+    </message>
+    <message>
+        <source>Ask when conversion starts</source>
+        <translation>Pytaj przed rozpoczęciem konwersji</translation>
+    </message>
+    <message>
+        <source>Source track folder</source>
+        <translation>Folder plików źródłowych</translation>
+    </message>
+    <message>
+        <source>Specified folder</source>
+        <translation>Wybrany folder</translation>
+    </message>
+    <message>
+        <source>Track gain</source>
+        <translation>Wzmocnienie utworu</translation>
+    </message>
+    <message>
+        <source>Album gain</source>
+        <translation>Wzmocnienie albumu</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translation>Kompresja bezstratna</translation>
+    </message>
+    <message>
+        <source>Constant quality (VBR)</source>
+        <translation>Zmienna przepływność o stałej jakości (VBR)</translation>
+    </message>
+    <message>
+        <source>Variable bitrate (VBR)</source>
+        <translation>Zmienna przepływność (VBR)</translation>
+    </message>
+    <message>
+        <source>Constrained variable bitrate</source>
+        <translation>Zmienna przepływność z ograniczeniem (CVBR)</translation>
+    </message>
+    <message>
+        <source>Average bitrate (ABR)</source>
+        <translation>Średnia przepływność (ABR)</translation>
+    </message>
+    <message>
+        <source>Constant bitrate (CBR)</source>
+        <translation>Stała przepływność (CBR)</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatycznie</translation>
+    </message>
+    <message>
+        <source>32-bit</source>
+        <translation>32-bitowe</translation>
+    </message>
+    <message>
+        <source>level %1</source>
+        <translation>poziom %1</translation>
+    </message>
+    <message>
+        <source>VBR quality %1</source>
+        <translation>VBR z jakością %1</translation>
+    </message>
+    <message>
+        <source>Skip</source>
+        <translation>Pomiń</translation>
+    </message>
+    <message>
+        <source>Saved presets</source>
+        <translation>Zapisane profile</translation>
+    </message>
+    <message>
+        <source>Default settings</source>
+        <translation>Ustawienia domyślne</translation>
+    </message>
+    <message>
+        <source>Load</source>
+        <translation>Wczytaj</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Konwertuj</translation>
+    </message>
+    <message>
+        <source>No folder specified</source>
+        <translation>Nie podano folderu</translation>
+    </message>
+    <message>
+        <source>group tracks by output name</source>
+        <translation>grupuj utwory po nazwie pliku wynikowego</translation>
+    </message>
+    <message>
+        <source>merge tracks</source>
+        <translation>połącz utwory</translation>
+    </message>
+    <message>
+        <source>No name format</source>
+        <translation>Brak formatu nazwy</translation>
+    </message>
+    <message>
+        <source>%1% previews</source>
+        <translation>próbek: %1%</translation>
     </message>
     <message>
         <source>Folder</source>
         <translation>Folder</translation>
     </message>
     <message>
-        <source>Tags</source>
-        <translation>Tagi</translation>
+        <source>Browse…</source>
+        <translation>Przeglądaj…</translation>
     </message>
     <message>
-        <source>Volume</source>
-        <translation type="unfinished">Głośność</translation>
+        <source>Name format</source>
+        <translation>Nazwa formatu</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Podgląd</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Zapobiegaj przesterowaniom</translation>
+    </message>
+    <message>
+        <source>ReplayGain is applied permanently to the converted audio.</source>
+        <translation>Wyrównanie głośności ReplayGain zostanie trwale zapisane w pliku wyjściowym.</translation>
+    </message>
+    <message>
+        <source>Transfer metadata (tags)</source>
+        <translation>Przenieś metadane (tagi)</translation>
+    </message>
+    <message>
+        <source>Transfer rating</source>
+        <translation>Przenieś oceny</translation>
+    </message>
+    <message>
+        <source>Transfer play count</source>
+        <translation>Przenieś liczbę odtworzeń</translation>
+    </message>
+    <message>
+        <source>Transfer attached pictures</source>
+        <translation>Przenieś dołączone okładki</translation>
+    </message>
+    <message>
+        <source>Generate short previews instead of converting entire tracks</source>
+        <translation>Generuj krótkie próbki zamiast konwertować całe utwory</translation>
+    </message>
+    <message>
+        <source>Show full status report</source>
+        <translation>Pokaż kompletny raport stanu</translation>
+    </message>
+    <message>
+        <source>Verify converted output</source>
+        <translation>Sprawdź poprawność pliku wynikowego</translation>
     </message>
 </context>
 <context>
@@ -1777,6 +1937,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Częstotliwość próbkowania</translation>
     </message>
     <message>
+        <source>Quality</source>
+        <translation>Jakość</translation>
+    </message>
+    <message>
         <source>Linear</source>
         <translation>Liniowe</translation>
     </message>
@@ -1801,8 +1965,8 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>24-bitowe</translation>
     </message>
     <message>
-        <source>32-bit</source>
-        <translation>32-bitowe</translation>
+        <source>no</source>
+        <translation type="unfinished">nie</translation>
     </message>
 </context>
 <context>
@@ -1855,10 +2019,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Skrypty</translation>
     </message>
     <message>
-        <source>Preview</source>
-        <translation>Podgląd</translation>
-    </message>
-    <message>
         <source>File Name</source>
         <translation>Nazwa Pliku</translation>
     </message>
@@ -1900,16 +2060,16 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Pusta listy odtwarzania</translation>
     </message>
     <message>
+        <source>Volume</source>
+        <translation type="unfinished">Głośność</translation>
+    </message>
+    <message>
         <source>Mute</source>
         <translation type="unfinished">Wycisz</translation>
     </message>
     <message>
         <source>DSP</source>
         <translation>Procesor sygnałowy</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Wyjście</translation>
     </message>
     <message>
         <source>ReplayGain</source>
@@ -2112,6 +2272,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Losowy motyw</translation>
     </message>
     <message>
+        <source>Repeat last conversion</source>
+        <translation type="unfinished">Powtórz ostatnią konwersję</translation>
+    </message>
+    <message>
+        <source>Convert using default settings</source>
+        <translation type="unfinished">Konwertuj, używając domyślnych ustawień</translation>
+    </message>
+    <message>
         <source>Previous track</source>
         <translation>Poprzedni utwór</translation>
     </message>
@@ -2147,6 +2315,37 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Playlist tabs</source>
         <translation>Zakładki list odtwarzania</translation>
+    </message>
+</context>
+<context>
+    <name>lookup</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Ręcznie</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation type="unfinished">Kraj</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Stan</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished">Tag</translation>
     </message>
 </context>
 <context>
@@ -2203,16 +2402,8 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Zsynchronizowane teksty będą przewijane</translation>
     </message>
     <message>
-        <source>Manual</source>
-        <translation>Ręcznie</translation>
-    </message>
-    <message>
         <source>Synced</source>
         <translation>Zsynchronizowane</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatycznie</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -2250,24 +2441,16 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Dołącz obraz</translation>
     </message>
     <message>
+        <source>Using default settings</source>
+        <translation type="unfinished">Użycie domyślnych ustawień</translation>
+    </message>
+    <message>
         <source>Custom conversion…</source>
         <translation type="unfinished">Niestandardowa konwersja…</translation>
     </message>
     <message>
         <source>File operations</source>
         <translation>Operacje na plikach</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Skopiuj do…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Przenieś do…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Zmień nazwę…</translation>
     </message>
     <message>
         <source>Utilities</source>
@@ -2395,6 +2578,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Lookup</source>
+        <translation>Wyszukiwanie</translation>
+    </message>
     <message>
         <source>Advanced</source>
         <translation>Zaawansowane</translation>
@@ -2952,6 +3139,33 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Operation</source>
+        <translation>Zadanie</translation>
+    </message>
+    <message>
+        <source>Remove empty source folders</source>
+        <translation>Usuń puste foldery źródłowe</translation>
+    </message>
+    <message>
+        <source>Delete archive after extraction</source>
+        <translation>Usuń archiwum po rozpakowaniu</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Brak zadań do wykonania</translation>
+    </message>
+    <message>
+        <source>Determining operations…</source>
+        <translation>Ustalanie operacji…</translation>
+    </message>
+    <message>
+        <source>Run</source>
+        <translation>Rozpocznij</translation>
+    </message>
+</context>
+<context>
     <name>page_views</name>
     <message>
         <source>Scanning</source>
@@ -3042,10 +3256,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Export Layout</source>
         <translation>Eksportuj układ</translation>
-    </message>
-    <message>
-        <source>Browse…</source>
-        <translation>Przeglądaj…</translation>
     </message>
     <message>
         <source>Show menu bar</source>
@@ -3736,10 +3946,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Profile łańcuchów procesorów sygnałowych</translation>
     </message>
     <message>
-        <source>Load</source>
-        <translation>Wczytaj</translation>
-    </message>
-    <message>
         <source>Fading</source>
         <translation>Płynna zmiana głośności</translation>
     </message>
@@ -3934,10 +4140,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Only prevent clipping according to peak</source>
         <translation>Tylko zapobiegaj przesterowaniu według wzmocnienia szczytowego</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
     </message>
     <message>
         <source>Use track-based gain</source>
@@ -4520,6 +4722,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>quick</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tagi</translation>
+    </message>
+</context>
+<context>
     <name>radio</name>
     <message>
         <source>Top voted</source>
@@ -4549,10 +4758,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>radio_filters</name>
     <message>
-        <source>Country</source>
-        <translation type="unfinished">Kraj</translation>
-    </message>
-    <message>
         <source>Any country</source>
         <translation>Dowolny kraj</translation>
     </message>
@@ -4563,10 +4768,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Any genre</source>
         <translation>Dowolny gatunek</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation type="unfinished">Tag</translation>
     </message>
     <message>
         <source>Any tag</source>

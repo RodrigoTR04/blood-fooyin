@@ -44,7 +44,9 @@ test "how things were converted is remembered" {
 test "settings from before there were more of them can still be read" {
     let s = ConvertSettings { others: "*.jpg", verify: true, folder: "/x" }
     assert read_convert(s.text()).others == "*.jpg" && read_convert(s.text()).verify
-    let old = s.text()
+    let whole = s.text()
+    let last = (try whole.rfind("\t")).ok() ?? 0
+    let old = whole[0..last].clone()
     let end = (try old.rfind("\t")).ok() ?? 0
     assert read_convert(old[0..end].clone()).folder == "/x" && read_convert(old[0..end].clone()).others == ""
 }
@@ -72,4 +74,37 @@ test "dither, effects and trying out are chosen" {
     p.convert_page = ConvertPage { open: true }
     provide { std.sys.Clock.Fixed } { p.update_convert(.Start) }
     if p.convert_page.to_convert is .Some(r) { assert r.sound is .None && r.part == 100 } else { assert false }
+}
+
+test "what the window for converting offers does what it says" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    converting(mut p, .Open)
+    converting(mut p, .Tab(1))
+    assert p.convert_page.examples.len() == 3
+    converting(mut p, .Place(2))
+    assert p.convert.place() == 2
+    converting(mut p, .Place(0))
+    converting(mut p, .Start)
+    // It asks where to first.
+    assert p.convert_page.to_convert is .None && p.convert.ask
+    converting(mut p, .TogglePlays)
+    converting(mut p, .WithGain(-3.5))
+    converting(mut p, .Unclipped)
+    converting(mut p, .Gain(2))
+    converting(mut p, .ToggleShows)
+    let back = read_convert(p.convert.text())
+    assert back.ask && back.plays && back.with_gain == -3.5 && !back.unclipped && back.shows && back.report
+    converting(mut p, .Into("/new"))
+    let .Some(r) = p.convert_page.to_convert.clone() else { assert false; return }
+    assert r.plays && r.files[0].path.starts_with("/new/") && p.convert.ask && p.convert.folder.is_empty()
+    if r.gain is .Some(g) { assert g.with_gain == -3.5 && !g.prevent_clipping && g.kind == .Album } else { assert false }
+    p.converted([.Done { made: 3, skipped: 0, failed: [], stopped: false }])
+    assert p.quick.to_run == ["/new"]
+    // The last conversion can be done again from a menu, whatever the window says.
+    p.convert_page.to_convert = .None
+    p.convert = ConvertSettings {}
+    p.settle_options()
+    converting(mut p, .Again)
+    assert (if p.convert_page.to_convert is .Some(x) { x.plays } else { false }) && !p.convert.plays
 }

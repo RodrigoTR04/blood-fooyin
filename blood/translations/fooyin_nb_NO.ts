@@ -259,14 +259,10 @@
     </message>
 </context>
 <context>
-    <name>convert</name>
+    <name>convert_page</name>
     <message>
-        <source>Format</source>
-        <translation>Format</translation>
-    </message>
-    <message>
-        <source>Volume</source>
-        <translation type="unfinished">Lydstyrke</translation>
+        <source>Load</source>
+        <translation type="unfinished">Last inn</translation>
     </message>
 </context>
 <context>
@@ -327,6 +323,10 @@
 <context>
     <name>free_draw</name>
     <message>
+        <source>Volume</source>
+        <translation type="unfinished">Lydstyrke</translation>
+    </message>
+    <message>
         <source>ReplayGain</source>
         <translation type="unfinished">ReplayGain</translation>
     </message>
@@ -346,6 +346,13 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>Format</source>
+        <translation>Format</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -354,18 +361,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Kunstverk</translation>
-    </message>
-    <message>
-        <source>Copy to…</source>
-        <translation>Kopier til…</translation>
-    </message>
-    <message>
-        <source>Move to…</source>
-        <translation>Flytt til…</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Gi nytt navn…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -487,6 +482,13 @@
     </message>
 </context>
 <context>
+    <name>organise</name>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Ingenting å gjøre</translation>
+    </message>
+</context>
+<context>
     <name>pages</name>
     <message>
         <source>More</source>
@@ -570,10 +572,6 @@
     <message>
         <source>Tag readers:</source>
         <translation>Etikettlesere:</translation>
-    </message>
-    <message>
-        <source>Load</source>
-        <translation type="unfinished">Last inn</translation>
     </message>
     <message>
         <source>Length:</source>

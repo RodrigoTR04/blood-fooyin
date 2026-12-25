@@ -301,6 +301,17 @@
     </message>
 </context>
 <context>
+    <name>convert_page</name>
+    <message>
+        <source>Load</source>
+        <translation type="unfinished">Cargar</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Trovar…</translation>
+    </message>
+</context>
+<context>
     <name>covers</name>
     <message>
         <source>Settings…</source>
@@ -447,6 +458,17 @@
     </message>
 </context>
 <context>
+    <name>lookup</name>
+    <message>
+        <source>ID</source>
+        <translation type="unfinished">ID</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished">Statu</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Colours</source>
@@ -455,10 +477,6 @@
 </context>
 <context>
     <name>menu</name>
-    <message>
-        <source>Rename…</source>
-        <translation type="unfinished">Renominar…</translation>
-    </message>
     <message>
         <source>Utilities</source>
         <translation type="unfinished">Utilités</translation>
@@ -620,10 +638,6 @@
         <translation>Exportar li arangeament</translation>
     </message>
     <message>
-        <source>Browse…</source>
-        <translation>Trovar…</translation>
-    </message>
-    <message>
         <source>Window title:</source>
         <translation type="unfinished">Titul del fenestre:</translation>
     </message>
@@ -690,10 +704,6 @@
     <message>
         <source>Sorting</source>
         <translation>Órdine</translation>
-    </message>
-    <message>
-        <source>Load</source>
-        <translation type="unfinished">Cargar</translation>
     </message>
     <message>
         <source>Enabled</source>

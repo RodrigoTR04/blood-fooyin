@@ -25,6 +25,17 @@ pub struct ConvertSettings {
     pub others: str = ""
     /// Whether the equaliser and effects are used on the files.
     pub sound: bool = false
+    /// Whether to ask for the folder each time, and whether there's one of its own even if it isn't typed yet.
+    pub ask: bool = false
+    pub fixed: bool = false
+    /// Whether it's turned down where a peak would be cut off, and how many decibels are added with and without a known gain.
+    pub unclipped: bool = true
+    pub with_gain: f64 = 0.0
+    pub without_gain: f64 = 0.0
+    pub plays: bool = false
+    /// Whether what happened is shown afterwards, and the folder of the new files.
+    pub report: bool = true
+    pub shows: bool = false
 }
 
 pub struct ConvertPage {
@@ -37,7 +48,14 @@ pub struct ConvertPage {
     pub stopping: bool = false
     /// What didn't work the last time.
     pub failed: Vec<(str, str)> = []
-    pub example: str = ""
+    pub examples: Vec<str> = []
+    pub tab: u64 = 0
+    /// Which preset is marked, counting from 1, or 0 for the usual settings.
+    pub preset: u64 = 0
+    /// The folder of the first new file.
+    pub first: str = ""
+    pub shows: bool = false
+    pub report: bool = false
     /// How much of each track is converted, in hundredths. It isn't remembered, so that no one gets cut files by accident.
     pub part: u64 = 100
     pub to_convert: Option<fylibrary.ConvertRequest> = .None
@@ -45,6 +63,10 @@ pub struct ConvertPage {
 
 pub enum ConvertMsg {
     Open
+    /// Converts the selected tracks at once: as it is at first, as the last time, or with a preset.
+    Usual
+    Again
+    WithPreset(u64)
     Close
     UseFormat(u64)
     UseRate(u64)
@@ -70,6 +92,24 @@ pub enum ConvertMsg {
     Part(u64)
     Start
     Stop
+    Tab(u64)
+    /// Where files go, as in `PLACES`.
+    Place(u64)
+    Replace(bool)
+    Unclipped
+    WithGain(f64)
+    WithoutGain(f64)
+    TogglePlays
+    ToggleReport
+    ToggleShows
+    /// Marks a preset in the list, uses it or removes it.
+    Mark(u64)
+    LoadPreset
+    RemovePreset
+    /// What went wrong has been read.
+    Seen
+    /// The folder that was asked for.
+    Into(str)
 }
 
 priv const RATES: [(str, fycore.convert.Rate); 7] = [
@@ -82,7 +122,7 @@ pub fn ConvertSettings.text(s: ConvertSettings) -> str {
     let rate = ""
     for r in RATES { if r.1 == c.rate { rate = r.0.clone() } }
     let yes = "${if s.tags { "t" } else { "" }}${if s.ratings { "r" } else { "" }}${if s.pictures { "p" } else { "" }}${if s.replace { "x" } else { "" }}${if s.join == fycore.convert.Join.ByName { "j" } else if s.join == fycore.convert.Join.All { "a" } else { "" }}${if s.sheet { "" } else { "n" }}${if s.embed { "e" } else { "" }}${if s.verify { "v" } else { "" }}${if s.sound { "s" } else { "" }}${if c.dither == fycore.convert.Dither.Never { "0" } else if c.dither == fycore.convert.Dither.Lossy { "1" } else if c.dither == fycore.convert.Dither.Always { "2" } else { "" }}"
-    std.text.join([c.format.clone(), rate, "${c.kbps}", "${c.quality}", "${c.level}", "${c.bits}", "-$yes", "${s.gain}", s.folder.replace("\t", " "), s.pattern.replace("\t", " "), s.others.replace("\t", " ")], "\t")
+    std.text.join([c.format.clone(), rate, "${c.kbps}", "${c.quality}", "${c.level}", "${c.bits}", "-$yes", "${s.gain}", s.folder.replace("\t", " "), s.pattern.replace("\t", " "), s.others.replace("\t", " "), "${if s.ask { "a" } else { "" }}${if s.fixed { "f" } else { "" }}${if s.unclipped { "" } else { "c" }}${if s.plays { "p" } else { "" }}${if s.report { "" } else { "r" }}${if s.shows { "s" } else { "" }} ${std.text.fmt_f64_fixed(s.with_gain, 1)} ${std.text.fmt_f64_fixed(s.without_gain, 1)}"], "\t")
 }
 
 pub fn read_convert(text: str) -> ConvertSettings {
@@ -99,7 +139,21 @@ pub fn read_convert(text: str) -> ConvertSettings {
     let bits = fycore.leading_number(a[5])
     if f.bits.contains(bits) { c.bits = bits }
     c.dither = if a[6].contains("0") { .Never } else if a[6].contains("1") { .Lossy } else if a[6].contains("2") { .Always } else { .Fitting }
-    ConvertSettings { choice: c, folder: a[8].clone(), pattern: a[9].clone(), tags: a[6].contains("t"), ratings: a[6].contains("r"), pictures: a[6].contains("p"), replace: a[6].contains("x"), gain: std.num.min(fycore.leading_number(a[7]), 2), join: if a[6].contains("j") { .ByName } else if a[6].contains("a") { .All } else { .Separate }, sheet: !a[6].contains("n"), embed: a[6].contains("e"), verify: a[6].contains("v"), others: if a.len() > 10 { a[10].clone() } else { "" }, sound: a[6].contains("s") }
+    let out = ConvertSettings { choice: c, folder: a[8].clone(), pattern: a[9].clone(), tags: a[6].contains("t"), ratings: a[6].contains("r"), pictures: a[6].contains("p"), replace: a[6].contains("x"), gain: std.num.min(fycore.leading_number(a[7]), 2), join: if a[6].contains("j") { .ByName } else if a[6].contains("a") { .All } else { .Separate }, sheet: !a[6].contains("n"), embed: a[6].contains("e"), verify: a[6].contains("v"), others: if a.len() > 10 { a[10].clone() } else { "" }, sound: a[6].contains("s") }
+    if a.len() > 11 {
+        let x = a[11].split(" ")
+        out.ask = x[0].contains("a")
+        out.fixed = x[0].contains("f")
+        out.unclipped = !x[0].contains("c")
+        out.plays = x[0].contains("p")
+        out.report = !x[0].contains("r")
+        out.shows = x[0].contains("s")
+        if x.len() > 2 {
+            out.with_gain = std.num.clamp(fycore.number.to_double(x[1]) ?? 0.0, -20.0, 20.0)
+            out.without_gain = std.num.clamp(fycore.number.to_double(x[2]) ?? 0.0, -20.0, 20.0)
+        }
+    }
+    out
 }
 
 /// Where a track's new file goes with the settings as they are.
@@ -108,7 +162,9 @@ priv fn new_path(s: ConvertSettings, t: fycore.Track) -> str needs { std.sys.Clo
 /// Shows what the first new file would be called.
 pub fn Player.show_example(mut p: Player) needs { std.sys.Clock } {
     if !p.convert_page.open || p.convert_page.total > 0 { return }
-    p.convert_page.example = if p.first_rated() is .Some(t) { new_path(p.convert, t) } else { "" }
+    if p.convert_page.tab != 1 { return }
+    let all = p.rated_tracks()
+    p.convert_page.examples = [new_path(p.convert, all[i]) for i in 0..std.num.min(all.len(), 100)]
 }
 
 pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clock } {
@@ -118,6 +174,7 @@ pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clo
             close_pages(mut p)
             p.convert_page.open = true
         }
+        .Seen => { p.convert_page.failed = [] }
         .Close => { p.convert_page.open = false }
         .UseFormat(n) => { p.convert.choice = fycore.convert.formats()[n].usual.clone() }
         .UseRate(n) => { p.convert.choice.rate = f.rates[n] }
@@ -139,10 +196,61 @@ pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clo
         .Dither(d) => { p.convert.choice.dither = d }
         .ToggleSound => { p.convert.sound = !p.convert.sound }
         .Part(n) => { p.convert_page.part = n }
-        .Start => p.start_converting()
+        .Start => if p.convert.ask { p.choose(.ConvertInto) } else { p.start_converting() }
+        .Into(folder) => {
+            let own = p.convert.clone()
+            p.convert.folder = folder.clone()
+            p.convert.ask = false
+            p.start_converting()
+            p.convert = own
+        }
+        .Tab(n) => { p.convert_page.tab = n }
+        .Place(n) => {
+            p.convert.ask = n == 0
+            p.convert.fixed = n == 2
+            if n != 2 { p.convert.folder = "" }
+        }
+        .Replace(on) => { p.convert.replace = on }
+        .Unclipped => { p.convert.unclipped = !p.convert.unclipped }
+        .WithGain(n) => { p.convert.with_gain = std.num.clamp(n, -20.0, 20.0) }
+        .WithoutGain(n) => { p.convert.without_gain = std.num.clamp(n, -20.0, 20.0) }
+        .TogglePlays => { p.convert.plays = !p.convert.plays }
+        .ToggleReport => { p.convert.report = !p.convert.report }
+        .ToggleShows => { p.convert.shows = !p.convert.shows }
+        .Mark(n) => { p.convert_page.preset = n }
+        .LoadPreset | .RemovePreset => {
+            let own = [i for i in 0..p.presets.len() if p.presets[i].kind == "convert"]
+            let n = p.convert_page.preset
+            if n == 0 { if msg is .LoadPreset { p.convert = ConvertSettings {} } } else if n <= own.len() {
+                if msg is .LoadPreset { p.convert = read_convert(p.presets[own[n - 1]].text) } else {
+                    let gone = own[n - 1]
+                    p.presets = [p.presets[i].clone() for i in 0..p.presets.len() if i != gone]
+                    p.convert_page.preset = 0
+                }
+            }
+        }
+        // What's on the page stays as it is.
+        .Usual => p.convert_as(ConvertSettings {})
+        .Again => { let last = p.opt("Converter/LastUsedPreset"); if !last.is_empty() { p.convert_as(read_convert(last)) } }
+        .WithPreset(n) => { if n < p.presets.len() { p.convert_as(read_convert(p.presets[n].text)) } }
         .Stop => { p.convert_page.stopping = p.convert_page.total > 0 }
     }
     p.show_example()
+}
+
+priv fn Player.convert_as(mut p: Player, move with: ConvertSettings) needs { std.sys.Clock } {
+    let own = p.convert.clone()
+    p.convert = with
+    p.start_converting()
+    p.convert = own
+}
+
+/// Those that are kept beside its page.
+fn convert_options() -> Vec<(str, str, str, str, str, str)> {
+    [
+        ("Converter/LastUsedPreset", "", "text", "", "", "")
+        ("Converter/MaxParallelConversions", "", "number 0 8 1  Automatic", "0", "Maximum simultaneous conversions", "Maximum number of files to convert at the same time.\nAutomatic uses the available processor threads.")
+    ]
 }
 
 priv fn Player.start_converting(mut p: Player) needs { std.sys.Clock } {
@@ -169,17 +277,18 @@ priv fn Player.start_converting(mut p: Player) needs { std.sys.Clock } {
     }
     if files.is_empty() { return }
     let s = p.convert
-    let gain: Option<fycore.GainSettings> = if s.gain == 0 { .None } else { .Some(fycore.GainSettings { apply: true, prevent_clipping: true, kind: if s.gain == 1 { .Track } else { .Album } }) }
+    let gain: Option<fycore.GainSettings> = if s.gain == 0 { .None } else { .Some(fycore.GainSettings { apply: true, prevent_clipping: s.unclipped, kind: if s.gain == 1 { .Track } else { .Album }, with_gain: s.with_gain, without_gain: s.without_gain }) }
     p.message = ""
+    p.set_option("Converter/LastUsedPreset", p.convert.text())
     let part = p.convert_page.part
-    p.convert_page = ConvertPage { open: true, total: files.len(), failed, part }
+    p.convert_page = ConvertPage { open: true, total: files.len(), failed, part, tab: p.convert_page.tab, preset: p.convert_page.preset, first: files[0].path.clone(), shows: s.shows, report: s.report }
     let sound = p.file_sound()
     let drive = p.style_for([f.track.clone() for f in files])
-    p.convert_page.to_convert = .Some(fylibrary.ConvertRequest { files, choice: s.choice.clone(), tags: s.tags, ratings: s.ratings, pictures: s.pictures, style: p.tag_style.clone(), songs: p.songs, drive, gain, replace: s.replace, sheet: s.sheet, embed: s.embed, verify: s.verify, others: s.others.clone(), part, sound: if s.sound && sound.is_used() { .Some(sound) } else { .None } })
+    p.convert_page.to_convert = .Some(fylibrary.ConvertRequest { files, choice: s.choice.clone(), tags: s.tags, ratings: s.ratings, plays: s.plays, pictures: s.pictures, style: p.tag_style.clone(), songs: p.songs, drive, gain, replace: s.replace, sheet: s.sheet, embed: s.embed, verify: s.verify, others: s.others.clone(), at_once: p.num("Converter/MaxParallelConversions").to_u64(), part, sound: if s.sound && sound.is_used() { .Some(sound) } else { .None } })
 }
 
 /// The equaliser and effects as they're set for playing.
-priv fn Player.file_sound(p: Player) -> fyaudio.Sound { fyaudio.Sound { effects: p.sound.effects, curve: p.equaliser.curve() } }
+fn Player.file_sound(p: Player) -> fyaudio.Sound { fyaudio.Sound { effects: p.sound.effects, curve: p.equaliser.curve() } }
 
 /// Takes in what the converting threads say.
 pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
@@ -197,161 +306,13 @@ pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
                 if skipped > 0 { words.push("$skipped there already") }
                 if !all.is_empty() { words.push("${all.len()} with problems") }
                 p.message = std.text.join(words, ", ")
-                p.convert_page = ConvertPage { open: p.convert_page.open, failed: all, part: p.convert_page.part }
-            }
-        }
-    }
-}
-
-priv fn switch_button(mut v: ui.View<Msg>, look: Look, key: str, label: str, on: bool, msg: ConvertMsg) {
-    let kind: ui.kit.ButtonKind = if on { .Primary } else { .Secondary }
-    button(mut v, look, key, "${label}: ${if on { look.say("yes") } else { look.say("no") }}", ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(msg.clone()))
-}
-
-pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let theme = p.look.colours.clone()
-    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
-    let muted = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
-    let plain = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
-    let small = ui.kit.ButtonStyle { size: .Sm }
-    let room = width - 14.0
-    let line = ui.Box { w: .Fixed { pt: room }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
-    let label: f32 = 110.0
-    let s = p.convert
-    let page = p.convert_page
-    let count = if p.selected.len() > 0 { p.selected.len() } else if p.playing is .None { 0 } else { 1 }
-    v.row("convert-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("convert-title", p.look.say("Convert"), strong)
-        v.space()
-        if count == 0 && page.total == 0 { v.text("start-hint", p.look.say("Select tracks in the list first."), muted) }
-        if page.total == 0 { button(mut v, p.look, "convert-start", if page.part < 100 { p.look.fill("Try with %1", ["${if count == 1 { p.look.say("1 track") } else { p.look.fill("%1 tracks", ["${grouped(count)}"]) }}"]) } else if count == 1 { p.look.say("Convert 1 track") } else { p.look.fill("Convert %1 tracks", ["${grouped(count)}"]) }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: count == 0 }, .Convert(.Start)) }
-        button(mut v, p.look, "convert-close", p.look.say("Close"), small, .Convert(.Close))
-    }
-    v.scroll("convert", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-        if page.total > 0 {
-            v.row("convert-progress", line) { mut v =>
-                let word = if page.stopping { "Stopping…" } else { "${page.done} of ${page.total} done, ${page.percent}%" }
-                v.text_box("convert-progress-text", "${word}   ${page.name}", .Fixed { pt: room - 80.0 }, .Fixed { pt: 20.0 }, plain)
-                v.space()
-                button(mut v, p.look, "convert-stop", p.look.say("Stop"), small, .Convert(.Stop))
-            }
-            return
-        }
-        for i in 0..std.num.min(page.failed.len(), 200) {
-            let one = page.failed[i].clone()
-            v.text_box("failed-$i", "${one.0}: ${one.1}", .Fixed { pt: room }, .Fixed { pt: 20.0 }, plain)
-        }
-        let all = fycore.convert.formats()
-        let f = fycore.convert.format_of(s.choice.format)
-        draw_presets(p, mut v, .Convert, room, field)
-        v.row("format", line) { mut v =>
-            v.text_box("format-label", p.look.say("Format"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            for i in 0..all.len() {
-                let kind: ui.kit.ButtonKind = if all[i].id == f.id { .Primary } else { .Ghost }
-                button(mut v, p.look, "format-$i", p.look.say(all[i].name), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.UseFormat(i)))
-            }
-        }
-        if f.rates.len() > 1 {
-            v.row("rate", line) { mut v =>
-                v.text_box("rate-label", p.look.say("Size"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                for i in 0..f.rates.len() {
-                    let kind: ui.kit.ButtonKind = if f.rates[i] == s.choice.rate { .Secondary } else { .Ghost }
-                    button(mut v, p.look, "rate-$i", fycore.convert.rate_name(f.rates[i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.UseRate(i)))
+                let page = p.convert_page
+                if page.shows && made > 0 {
+                    let at = (try page.first.rfind("/")).ok() ?? 0
+                    p.quick.to_run.push(page.first[..at].clone())
                 }
+                p.convert_page = ConvertPage { open: page.open, failed: if page.report { all } else { [] }, part: page.part, tab: page.tab, preset: page.preset }
             }
         }
-        let spec = ui.kit.SliderSpec { width: 300.0, step: 0.002 }
-        let by_quality = s.choice.rate == fycore.convert.Rate.Quality
-        if if by_quality { f.quality.is_used() } else { f.kbps.is_used() } {
-            v.row("amount", line) { mut v =>
-                v.text_box("amount-label", if by_quality { p.look.say("Quality") } else { p.look.say("Bitrate") }, .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                slider(mut v, p.look, "amount-slider", p.look.say("Amount"), if by_quality { f.quality.ratio(s.choice.quality) } else { f.kbps.ratio(s.choice.kbps.to_f64()) }, spec) { x => Msg.Convert(.Amount(x)) }
-                // MP3 counts the other way round.
-                v.text("amount-value", if !by_quality { "${s.choice.kbps} kbps" } else if f.id == "mp3" { p.look.fill("%1, where 0 is the best", ["${std.text.fmt_f64_fixed(s.choice.quality, 0)}"]) } else { std.text.fmt_f64_fixed(s.choice.quality, if f.quality.step < 1.0 { 1 } else { 0 }) }, muted)
-            }
-        }
-        if f.level.is_used() {
-            v.row("level", line) { mut v =>
-                v.text_box("level-label", p.look.say("Compression"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                slider(mut v, p.look, "level-slider", p.look.say("Compression"), f.level.ratio(s.choice.level.to_f64()), spec) { x => Msg.Convert(.Level(x)) }
-                v.text("level-value", "${s.choice.level}", muted)
-            }
-        }
-        if !f.bits.is_empty() {
-            v.row("bits", line) { mut v =>
-                v.text_box("bits-label", p.look.say("Samples"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                let choices: Vec<u64> = [0]
-                for b in f.bits { choices.push(b) }
-                for b in choices {
-                    let kind: ui.kit.ButtonKind = if s.choice.bits == b { .Secondary } else { .Ghost }
-                    button(mut v, p.look, "bits-$b", if b == 0 { p.look.say("As they are") } else { p.look.fill("%1 bits", ["${b}"]) }, ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.Bits(b)))
-                }
-            }
-        }
-        if !f.bits.is_empty() {
-            v.row("dither", line) { mut v =>
-                v.text_box("dither-label", p.look.say("Dither"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-                let choices: Vec<(str, fycore.convert.Dither)> = [("When there are fewer bits", .Fitting), ("Never", .Never), ("For lossy files", .Lossy), ("Always", .Always)]
-                for i in 0..choices.len() {
-                    let one = choices[i].1
-                    button(mut v, p.look, "dither-$i", p.look.say(choices[i].0), ui.kit.ButtonStyle { kind: if s.choice.dither == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Dither(one)))
-                }
-            }
-        }
-        v.row("folder", line) { mut v =>
-            v.text_box("folder-label", p.look.say("Folder"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            v.field("convert-folder", p.look.say("Next to the old files, or a folder such as ~/Converted"), s.folder, field) { move text => Msg.Convert(.Folder(text)) }
-            choose_button(p, mut v, .Convert)
-        }
-        v.row("pattern", line) { mut v =>
-            v.text_box("pattern-label", p.look.say("Name"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            v.field("convert-pattern", "Such as %album%/%track% - %title%", s.pattern, field) { move text => Msg.Convert(.Pattern(text)) }
-        }
-        v.row("others", line) { mut v =>
-            v.text_box("others-label", p.look.say("Bring along"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            v.field("convert-others", p.look.say("Other files in the old folders, such as *.jpg; *.pdf"), s.others, field) { move text => Msg.Convert(.Others(text)) }
-        }
-        v.row("keep", line) { mut v =>
-            v.text_box("keep-label", p.look.say("Keep"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            switch_button(mut v, p.look, "keep-tags", p.look.say("Tags"), s.tags, .ToggleTags)
-            switch_button(mut v, p.look, "keep-ratings", p.look.say("Ratings"), s.ratings, .ToggleRatings)
-            switch_button(mut v, p.look, "keep-pictures", p.look.say("Pictures"), s.pictures, .TogglePictures)
-            switch_button(mut v, p.look, "replace", p.look.say("Replace files that are there"), s.replace, .ToggleReplace)
-        }
-        v.row("join", line) { mut v =>
-            v.text_box("join-label", p.look.say("Files"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            let joins: Vec<(str, fycore.convert.Join)> = [("One for each track", .Separate), ("One for each name", .ByName), ("All in one", .All)]
-            for i in 0..joins.len() {
-                let one = joins[i].1
-                button(mut v, p.look, "join-$i", p.look.say(joins[i].0), ui.kit.ButtonStyle { kind: if s.join == one { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Join(one)))
-            }
-            if s.join != fycore.convert.Join.Separate {
-                switch_button(mut v, p.look, "sheet", p.look.say("CUE sheet"), s.sheet, .ToggleSheet)
-                if f.id == "flac" { switch_button(mut v, p.look, "embed", p.look.say("Sheet inside"), s.embed, .ToggleEmbed) }
-            }
-            switch_button(mut v, p.look, "verify", p.look.say("Check afterwards"), s.verify, .ToggleVerify)
-        }
-        v.row("volume", line) { mut v =>
-            v.text_box("volume-label", p.look.say("Volume"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            for i in 0..3 {
-                let kind: ui.kit.ButtonKind = if s.gain == i { .Secondary } else { .Ghost }
-                button(mut v, p.look, "volume-$i", p.look.say(["As it is", "Even by track, from ReplayGain", "Even by album"][i]), ui.kit.ButtonStyle { kind, size: .Sm }, .Convert(.Gain(i)))
-            }
-        }
-        v.row("effects", line) { mut v =>
-            v.text_box("effects-label", p.look.say("Sound"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            switch_button(mut v, p.look, "effects-on", p.look.say("With the equaliser and effects"), s.sound, .ToggleSound)
-            if s.sound { v.text("effects-hint", if p.file_sound().is_used() { p.look.say("As they're set for playing now, without fading.") } else { p.look.say("None of them is on now, so nothing changes.") }, muted) }
-        }
-        v.row("part", line) { mut v =>
-            v.text_box("part-label", p.look.say("How much"), .Fixed { pt: label }, .Fixed { pt: 20.0 }, muted)
-            let parts: Vec<(str, u64)> = [("Whole tracks", 100), ("The first 10%", 10), ("20%", 20), ("50%", 50)]
-            for i in 0..parts.len() {
-                let n = parts[i].1
-                button(mut v, p.look, "part-$i", p.look.say(parts[i].0), ui.kit.ButtonStyle { kind: if page.part == n { .Secondary } else { .Ghost }, size: .Sm }, .Convert(.Part(n)))
-            }
-            if page.part < 100 { v.text("part-hint", p.look.say("For trying the settings out."), muted) }
-        }
-        if count > 0 && !page.example.is_empty() { v.text_box("example", p.look.fill("For example %1", ["${page.example}"]), .Fixed { pt: room }, .Fixed { pt: 20.0 }, muted) }
     }
 }
