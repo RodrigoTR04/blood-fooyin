@@ -160,6 +160,9 @@ pub fn metadata(s: State, art: str) -> Vec<(str, Value)> {
     let date = created(t.date)
     if !date.is_empty() { out.push(("xesam:contentCreated", .Text(date))) }
     out.push(("xesam:useCount", .Int(std.num.min(t.stats.play_count, 1_000_000_000).to_i32())))
+    for m in [("xesam:firstUsed", t.stats.first_played.text.clone()), ("xesam:lastUsed", t.stats.last_played.text.clone())] { if !m.1.is_empty() { out.push((m.0.clone(), .Text(m.1.replace(" ", "T")))) } }
+    if fycore.leading_number(t.date) > 0 { out.push(("xesam:year", .Int(std.num.min(fycore.leading_number(t.date), 9999).to_i32()))) }
+    if t.bitrate > 0 { out.push(("xesam:audioBitrate", .Int(std.num.min(t.bitrate, 1_000_000_000).to_i32()))) }
     out.push(("xesam:userRating", .Double(t.stats.rating)))
     for name in ["LYRICS", "SYNCEDLYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS"] {
         let words = t.extra_tag(name)

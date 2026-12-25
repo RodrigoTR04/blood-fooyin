@@ -26,7 +26,13 @@ priv struct Fed {
     id: u64
     decoder: Decoder
     most: u64
+    /// The address of a station, which is asked again if it ends by itself, and how it's opened. It's empty for anything else.
+    again: str = ""
+    flag: u64 = 0
 }
+
+/// How often a station that ends is asked again without anything coming from it, as in the C++ version.
+priv const MOST_AGAIN: u64 = 5
 
 /// The next of what was read. The last has no samples.
 priv struct FedPiece {
@@ -40,11 +46,24 @@ priv const PIECE_FRAMES: u64 = 1024
 /// How long to wait if there's nothing to do, in milliseconds.
 priv const FEED_REST: i64 = 10
 
-priv fn run_feed(asks: std.sync.Channel<Fed>, pieces: std.sync.Channel<FedPiece>, wanted: Atomic<u64>, busy: Atomic<bool>) needs { Ffmpeg, Songs, std.sys.Clock, std.Unsafe } {
+/// Asks a station again. Gives whether it answered with the same kind of sound, which is what goes on then.
+priv fn open_again(mut f: Fed) -> bool needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(new) = move Decoder.open_from(f.again, Part {}, f.flag, f.decoder.rules) else { return false }
+    if new.rate != f.decoder.rate || new.channels != f.decoder.channels {
+        new.close()
+        return false
+    }
+    let old = move std.mem.replace(mut f.decoder, move new)
+    old.close()
+    true
+}
+
+priv fn run_feed(asks: std.sync.Channel<Fed>, pieces: std.sync.Channel<FedPiece>, wanted: Atomic<u64>, busy: Atomic<bool>) needs { Ffmpeg, Libarchive, Songs, std.sys.Clock, std.Unsafe } {
     while move (try asks.recv()).ok() is .Some(one) {
         busy.store(true, .Release)
         let fed = move one
         let turn: u64 = 0
+        let tried: u64 = 0
         while wanted.load(.Acquire) == fed.id {
             if pieces.len() >= fed.most {
                 std.sys.Clock.sleep(std.time.millis(FEED_REST))
@@ -53,6 +72,12 @@ priv fn run_feed(asks: std.sync.Channel<Fed>, pieces: std.sync.Channel<FedPiece>
             let samples: Vec<f32> = [0.0 for _ in 0..PIECE_FRAMES * fed.decoder.channels]
             let n = fed.decoder.read(mut samples.items.slice_mut(0, samples.len()))
             samples.truncate(n * fed.decoder.channels)
+            if n > 0 { tried = 0 } else if !fed.again.is_empty() && tried < MOST_AGAIN {
+                tried += 1
+                if open_again(mut fed) { continue }
+                std.sys.Clock.sleep(std.time.millis(FEED_REST * 20))
+                continue
+            }
             // About once a second.
             let asked = turn % 40 == 0
             turn += 1

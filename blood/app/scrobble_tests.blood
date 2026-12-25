@@ -166,3 +166,24 @@ test "servers of one's own are tried, added and changed" {
     p.update_service(.Edit("own:Mine"))
     assert p.scrobble.form.url == "https://listens.example" && p.form_problem().is_empty()
 }
+
+test "services are reminded of what plays" {
+    let p = with_songs()
+    for e in mut p.lists[0].entries { e.track.duration_ms = 600_000 }
+    p.scrobbler_said([.Accounts { accounts: [fyonline.Account { service: "listenbrainz", user: "me", key: "k" }], waiting: 0 }])
+    let _ = doing(mut p, .PlayAt(0))
+    let title = playing_title(p)
+    p.state = fyaudio.PLAYING
+    provide { std.sys.Clock.Fixed } {
+        p.tell_playing(1_000)
+        p.tell_playing(100_000)
+        assert done(mut p) == "playing $title"
+        p.tell_playing(181_000)
+        assert done(mut p) == "playing $title"
+        // Once more for its last three minutes, and then only as often as before.
+        p.position_ms = 430_000
+        p.tell_playing(230_000)
+        p.tell_playing(232_000)
+        assert done(mut p) == "playing $title"
+    }
+}

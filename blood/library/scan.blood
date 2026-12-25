@@ -24,8 +24,16 @@ pub struct TagEdit {
     pub save: fycore.cue.Side = .Fitting
 }
 
+/// A change to the file that plays, for afterwards.
+priv struct HeldEdit {
+    edit: TagEdit
+    style: fyaudio.TagStyle
+}
+
 /// What the library can be asked to do.
 pub enum Job {
+    /// Which file plays now, or none. The one before can be changed again.
+    NowPlaying { path: str }
     /// Adds a folder to the library, or opens a playlist or music file.
     /// `more` is whether others came before it at the same time.
     Open { path: str, outside: bool = false, more: bool = false }
@@ -281,6 +289,8 @@ priv fn tags_in(x: Index, place: str, path: str) -> Vec<fycore.Track> needs { st
         if plain && by.plain_first { fyaudio.fill_in(mut t, place) }
         if taglib && t.duration_ms == 0 { t = fyaudio.read_tags(place, x.reading) }
         if plain && !by.plain_first && fyaudio.lacks_something(t, path) { fyaudio.fill_in(mut t, place) }
+        let mp4 = std.text.lower(path)
+        if plain && t.codec.is_empty() && (mp4.ends_with(".m4a") || mp4.ends_with(".mp4") || mp4.ends_with(".m4b")) { fyaudio.name_codec(mut t, place) }
         return [t]
     }
     if !x.reading.by.takes(path, true) { return [fycore.Track { path: path.clone() }] }
@@ -838,6 +848,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
 
     let looked = fycore.date.now_ms()
     while true {
+        if !x.held.is_empty() { try { write_held(mut store, mut x, jobs, found)? } catch { e => { store.give_up(e, found) } } }
         if w.is_on() && !jobs.is_closed() {
             try {
                 catch_up(mut store, mut x, mut w, jobs, found)?
@@ -883,6 +894,9 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
             e => { store.give_up(e, found) }
         }
     }
+    x.playing = ""
+    // Nothing plays any more, so it's the last chance for these.
+    try { write_held(mut store, mut x, jobs, found)? } catch { e => { store.give_up(e, found) } }
 }
 
 priv fn do_job(
@@ -1043,7 +1057,11 @@ priv fn do_job(
                 w.turn_off()
             }
         }
-        .WriteTags { edits, style } => write_files(mut store, mut x, edits, style, jobs, found)?
+        .WriteTags { edits, style } => write_files(mut store, mut x, edits, style, false, jobs, found)?
+        .NowPlaying { path } => {
+            // What waited for that comes right after this.
+            x.playing = path.clone()
+        }
         .ExtractCovers { tracks, cover } => { let _ = found.send(.Extracted { message: extract_covers(tracks, cover) }) }
         .SavePictures { files, data } => { let _ = found.send(.Extracted { message: save_pictures(files, data) }) }
         .JpegOf { track, places, key } => {
@@ -1142,8 +1160,16 @@ priv fn do_job(
     }
 }
 
-/// Changes the tags of some files and reads them again, so that what's shown is what's in them.
-priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+/// Makes the changes that waited for another file to play.
+priv fn write_held(mut store: Store, mut x: Index, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
+    for h in move std.mem.take(mut x.held) { if h.edit.track.path == x.playing { x.held.push(h.clone()) } else { write_files(mut store, mut x, [h.edit.clone()], h.style, true, jobs, found)? } }
+}
+
+/// Changes the tags of some files and reads them again, so that what's shown is what's in them. If it's `quiet`, it only says
+/// what went wrong.
+///
+/// The file that plays isn't touched, since its sound could move while it's read. What's shown changes all the same.
+priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: fyaudio.TagStyle, quiet: bool, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error } {
     let batch: Vec<fycore.Track> = []
     let changes: Vec<Change> = []
     let outside: Vec<fycore.Track> = []
@@ -1163,6 +1189,23 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
         }
         if edits.len() > 1 && i % 4 == 0 { let _ = found.send(.Writing { done: i, total: edits.len() }) }
         let path = e.track.path.clone()
+        if path == x.playing && !path.is_empty() && !(!e.track.cue.is_empty() && e.track.cue != fycore.cue.EMBEDDED && (e.save == .Sheet || e.save == .Fitting && x.cue_rules.save == .Sheet)) {
+            x.held.push(HeldEdit { edit: e.clone(), style: style.clone() })
+            done += 1
+            if !e.track.cue.is_empty() || e.names.is_empty() { continue }
+            let was = read_file(x, path, 0)
+            let known = x.files.lookup(path)
+            let t = e.track.clone()
+            // The file is as old as before, so it isn't read again until it's really changed.
+            t.modified = was.modified.clone()
+            t.file_size = was.file_size
+            if known is .Some(k) { t.added = moment(k.added) }
+            describe(x, mut t)
+            if !(known is .None) { remember(mut x, t) }
+            changes.push(change_to(x, was.hash(), stats_key(x, was), t))
+            if known is .None { outside.push(t) } else { batch.push(t) }
+            continue
+        }
         let sheet = if e.track.cue.is_empty() || e.track.cue == fycore.cue.EMBEDDED { "" } else { e.track.cue.clone() }
         let times: (i64, i64) = if style.keep_times { (changed_ns(path), if sheet.is_empty() { 0 } else { changed_ns(sheet) }) } else { (0, 0) }
         if !e.track.cue.is_empty() {
@@ -1210,6 +1253,7 @@ priv fn write_files(mut store: Store, mut x: Index, edits: Vec<TagEdit>, style: 
     }
     for c in changes { follow(mut store, mut x, c)? }
     send_changed(mut store, mut x, outside, found)?
+    if quiet && failed == 0 { return }
     let _ = found.send(.Note { message: if failed > 0 {
         "${count_of(failed, "file", "files")} couldn't be changed. $problem"
     } else if not_done > 0 {

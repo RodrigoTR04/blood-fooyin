@@ -957,7 +957,7 @@ priv fn repeat_section(mut e: Engine) needs { Ffmpeg, Songs, std.Unsafe } {
 }
 
 /// Has the station that's playing be read ahead from here on.
-priv fn hand_over(mut e: Engine, asks: std.sync.Channel<Fed>, wanted: Atomic<u64>) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+priv fn hand_over(mut e: Engine, asks: std.sync.Channel<Fed>, wanted: Atomic<u64>, flag: u64) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
     if move std.mem.take(mut e.current) is .Some(p) {
         let twin = p.decoder.empty_twin()
         let decoder = move std.mem.replace(mut p.decoder, move twin)
@@ -967,7 +967,7 @@ priv fn hand_over(mut e: Engine, asks: std.sync.Channel<Fed>, wanted: Atomic<u64
         e.filling = true
         wanted.store(e.fed, .Release)
         let most = std.num.max(e.effects.stream.buffer_ms * decoder.rate / 1000 / PIECE_FRAMES, 2)
-        let _ = asks.send(Fed { id: e.fed, decoder: move decoder, most })
+        let _ = asks.send(Fed { id: e.fed, decoder: move decoder, most, again: p.live.clone(), flag })
         e.current = .Some(move p)
     }
 }
@@ -1003,7 +1003,7 @@ priv fn read_fed(mut e: Engine, size: u64, channels: u64, rate: u64, pieces: std
 
 /// Decodes a little and hands it to the sound server, which waits while its queue is full.
 priv fn play_chunk(mut e: Engine, st: Status, asks: std.sync.Channel<Fed>, pieces: std.sync.Channel<FedPiece>, wanted: Atomic<u64>) needs { Ffmpeg, Libarchive, Songs, Speaker, std.sys.Clock, std.Unsafe } {
-    if is_live(e) && e.fed == 0 { hand_over(mut e, asks, wanted) }
+    if is_live(e) && e.fed == 0 { hand_over(mut e, asks, wanted, st.hurry.load(.Relaxed)) }
     if is_falling(e) && !e.fader.is_moving() {
         faded_out(mut e, st)
         return

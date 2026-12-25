@@ -7,7 +7,7 @@ priv const FIRST_WITH_TAGS: u32 = 62
 priv const STREAM_TAGS: u64 = 80
 
 /// What FFmpeg calls a codec, what it's called here and whether it loses nothing.
-priv const CODECS: [(str, str, bool); 12] = [("aac", "AAC", false), ("alac", "ALAC", true), ("mp2", "MP2", false), ("mp3", "MP3", false), ("wavpack", "WavPack", true), ("flac", "FLAC", true), ("tak", "TAK", true), ("tta", "TTA", true), ("opus", "Opus", false), ("vorbis", "Vorbis", false), ("wmav2", "WMA", false), ("dca", "DTS", false)]
+priv const CODECS: [(str, str, bool); 14] = [("ac3", "AC3", false), ("eac3", "EAC3", false), ("aac", "AAC", false), ("alac", "ALAC", true), ("mp2", "MP2", false), ("mp3", "MP3", false), ("wavpack", "WavPack", true), ("flac", "FLAC", true), ("tak", "TAK", true), ("tta", "TTA", true), ("opus", "Opus", false), ("vorbis", "Vorbis", false), ("wmav2", "WMA", false), ("dca", "DTS", false)]
 
 /// What FFmpeg's names for tags are elsewhere.
 priv const FFMPEG_NAMES: [(str, str); 12] = [("ALBUM_ARTIST", "ALBUMARTIST"), ("TCOM", "COMPOSER"), ("PART_NUMBER", "TRACKNUMBER"), ("TRACK", "TRACKNUMBER"), ("TOTALTRACKS", "TRACKTOTAL"), ("DISC", "DISCNUMBER"), ("TOTALDISCS", "DISCTOTAL"), ("TDRC", "DATE"), ("TDRL", "DATE"), ("YEAR", "DATE"), ("DATE_RELEASED", "DATE"), ("ENCODED_BY", "ENCODEDBY")]
@@ -45,17 +45,29 @@ fn tags_at(entries: u64) -> Vec<fycore.Tag> needs { Ffmpeg, std.Unsafe } {
 /// else.
 pub fn lacks_something(t: fycore.Track, path: str) -> bool { (t.duration_ms == 0 && t.sample_rate == 0) || (t.title.is_empty() && ends_with_any(path, [".mka", ".webm"])) }
 
+/// Fills in what kind of sound an MP4 file has if TagLib doesn't say, such as AC3.
+pub fn name_codec(mut t: fycore.Track, place: str) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    let .Some(d) = move Decoder.open(place) else { return }
+    codec_of(mut t, d)
+    d.close()
+}
+
+priv fn codec_of(mut t: fycore.Track, d: Decoder) needs { std.Unsafe } {
+    let codec = string_at(field<u64>(d.kind, 0))
+    for c in CODECS { if codec == c.0 || codec.starts_with("${c.0}_") || codec == "lib${c.0}" {
+        t.codec = c.1.clone()
+        t.encoding = if c.2 { "Lossless" } else { "Lossy" }
+    } }
+}
+
 /// Fills in the tags and format of a track by asking FFmpeg. `place` is where the file is.
 pub fn fill_in(mut t: fycore.Track, place: str) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
     let .Some(d) = move Decoder.open(place) else { return }
     t.sample_rate = d.rate
     t.channels = d.channels
     t.duration_ms = d.duration_ms
+    codec_of(mut t, d)
     let codec = string_at(field<u64>(d.kind, 0))
-    for c in CODECS { if codec == c.0 || codec.starts_with("${c.0}_") || codec == "lib${c.0}" {
-        t.codec = c.1.clone()
-        t.encoding = if c.2 { "Lossless" } else { "Lossy" }
-    } }
     if codec.starts_with("pcm_") {
         t.codec = "PCM"
         t.encoding = "Lossless"

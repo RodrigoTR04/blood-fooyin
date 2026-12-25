@@ -624,6 +624,8 @@ pub struct Player {
     pub rewind: bool = false
     /// Where the player keeps its own things.
     pub folder: str = ""
+    /// The file that the library was told is playing.
+    told_playing: str = ""
     pub resume: bool = false
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
@@ -1305,8 +1307,10 @@ priv fn failed(mut p: Player, serial: u64, mut out: Vec<fyaudio.Command>) {
         if p.playing is .Some(play) { p.message = p.look.fill("Can't play %1", ["${play.track.path}"]) }
         p.upcoming = .None
         if give_up || p.habits.stops_at_bad || !go_next(mut p, mut out) {
+            let path = if p.playing is .Some(play) { play.track.path.clone() } else { "" }
             stopped(mut p)
             out.push(.Stop)
+            if p.habits.stops_at_bad && !give_up && p.ask is .None { p.ask = .Some(Ask { what: .Unavailable, text: path }) }
         }
         return
     }
@@ -1808,6 +1812,21 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
 }
 
 /// `Playlist 1`, or the first number that isn't taken.
+/// `name`, or with a number behind it if another playlist has that already.
+fn Player.free_name(p: Player, name: str, own: u64) -> str {
+    let taken = [l.name.clone() for l in p.lists if l.id != own]
+    if !taken.contains(name) { return name.clone() }
+    let n: u64 = 1
+    while taken.contains("$name ($n)") { n += 1 }
+    "$name ($n)"
+}
+
+/// Puts tracks in a playlist that's called after what they have in common, in place of what's in it if it's there already.
+fn Player.list_for(mut p: Player, tracks: Vec<fycore.Track>) -> u64 {
+    let name = common_name(tracks)
+    if name.is_empty() { add_list(mut p, new_name(p), tracks) } else { p.fill_named(name, tracks, false) }
+}
+
 priv fn new_name(p: Player) -> str {
     let n: u64 = 1
     while true {
@@ -2020,6 +2039,11 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.drag.edits_at = .None
                 p.update_cell(.Start(.Some(e.0)))
             } }
+            let file = if p.playing is .Some(x) { if x.track.path.starts_with("/") { x.track.path.clone() } else { "" } } else { "" }
+            if file != p.told_playing {
+                p.told_playing = file.clone()
+                jobs.push(.NowPlaying { path: file })
+            }
             let reading = fyaudio.ReadStyle { splits: p.flag("Tagging/SplitId3v23SemicolonSeparatedTags"), cyrillic: p.opt("Encoding/PreferredFallbackEncoding") == "windows-1251", by: p.loaders_now(true), chapters: p.opt("Engine/ReaderProbeAllExtensions") }
             if reading != p.reading {
                 p.reading = reading.clone()
@@ -2642,7 +2666,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let name = fycore.text.trimmed(p.entry)
             if tab_list(p) is .Some(at) {
                 if p.has_playlist() && !name.is_empty() {
-                    p.lists[at].name = name
+                    p.lists[at].name = p.free_name(name, p.lists[at].id)
                     p.entry = ""
                     p.unsaved = true
                 }

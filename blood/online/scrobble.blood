@@ -329,8 +329,18 @@ priv fn recording_of(a: Account, l: Love) -> Option<str> needs { http.Client } {
     let r = talk("${brainz_url(a)}/1/metadata/lookup/?$query", .Empty, a.key)?
     if r.status == 404 { return .Some("") }
     if r.status != 200 { return .None }
-    .Some(if inside(as_json(r.body), ["recording_mbid"]) is .Str { value } { tidy_id(value) } else { "" })
+    .Some(recording_in(r.body, l))
 }
+
+/// The number in an answer, if it's about the same track.
+fn recording_in(body: str, l: Love) -> str {
+    let v = as_json(body)
+    if alike(field_in(v, ["artist_credit_name"])) != alike(l.artist) || alike(field_in(v, ["recording_name"])) != alike(l.title) { return "" }
+    if !alike(l.album).is_empty() && alike(field_in(v, ["release_name"])) != alike(l.album) { return "" }
+    tidy_id(field_in(v, ["recording_mbid"]))
+}
+
+priv fn alike(text: str) -> str { std.text.join([w.clone() for w in fycore.text.lower(text).split(" ") if !w.is_empty()], " ") }
 
 /// What a service knows of a track.
 @derive(Copy, Eq)

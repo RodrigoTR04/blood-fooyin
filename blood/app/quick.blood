@@ -205,6 +205,18 @@ priv fn Player.quick_tag(mut p: Player, at: u64, value: str, sure: str, mut jobs
         return
     }
     let name = fycore.text.upper(fycore.text.trimmed(t.field))
+    // These are about the track, and no tags.
+    if name == "LOVED" {
+        let said = fycore.text.lower(fycore.text.trimmed(value))
+        p.message = ""
+        mark(mut p, .None, .Some(said == "1" || said == "true"), mut jobs)
+        return
+    }
+    if name == "PLAYCOUNT" {
+        p.message = ""
+        for old in tracks { jobs.push(.CountPlays { hash: old.stats_hash(), plays: fycore.leading_number(fycore.text.trimmed(value)) }) }
+        return
+    }
     let problem = tag_name_problem(name)
     if !problem.is_empty() {
         p.message = problem

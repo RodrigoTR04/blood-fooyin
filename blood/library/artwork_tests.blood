@@ -100,3 +100,27 @@ test "a picture of one's own stands in for one that isn't there" {
         assert (if two.0 is .Some(i) { i.width == 2 } else { false }) && two.1
     }
 }
+
+test "the file that plays isn't changed until another one does" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        let song = "$music/a.flac"
+        std.sys.Fs.write(song, std.sys.Fs.read("../tests/data/audio/audiotest.flac")?)?
+        let db = std.path.join(dir.path(), "library.db")
+        let t = found_tracks(events(db, [.Open { path: music.clone() }]))[0].clone()
+        let old = t.title.clone()
+        t.title = "While it plays"
+        let edit = TagEdit { track: t.clone(), names: ["TITLE"] }
+        // It shows at once, but reading the file again still gives what it had.
+        let seen = [x.title.clone() for x in found_tracks(events(db, [.NowPlaying { path: song.clone() }, .WriteTags { edits: [edit.clone()] }, .ReadAgain { tracks: [t.clone()] }, .NowPlaying { path: "/other" }]))]
+        assert seen.contains("While it plays") && seen.contains(old) && seen[seen.len() - 1] == "While it plays"
+        assert fyaudio.read_tags(song).title == "While it plays"
+        // Closing the player is the last chance.
+        t.title = "Closed"
+        let _ = events(db, [.NowPlaying { path: song.clone() }, .WriteTags { edits: [TagEdit { track: t, names: ["TITLE"] }] }])
+        assert fyaudio.read_tags(song).title == "Closed"
+    }
+}

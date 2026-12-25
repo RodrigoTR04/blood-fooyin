@@ -62,6 +62,9 @@ pub struct ScrobblePage {
     priv song: str = ""
     priv song_from: u64 = 0
     priv song_told: bool = false
+    /// When the services were told last what plays, and whether that was for its last minutes.
+    priv told_at: i64 = 0
+    priv told_last: bool = false
     pub settings: ScrobbleSettings = ScrobbleSettings {}
     /// The server that's being added on the settings page.
     pub form: ServiceForm = ServiceForm {}
@@ -175,11 +178,27 @@ pub fn Player.tell_loved(mut p: Player, tracks: Vec<fycore.Track>, loved: bool) 
     }
 }
 
+/// How often the services are told again what plays, and how long before its end the last time is, in milliseconds.
+priv const TELL_AGAIN: i64 = 180_000
+priv const LAST_TOLD: i64 = 180_000
+
 /// Notices when another track starts, `at` milliseconds since 1970.
 pub fn Player.tell_playing(mut p: Player, at: i64) needs { std.sys.Clock } {
     let .Some(play) = p.playing else { return }
-    if play.serial == p.scrobble.serial { return }
+    if play.serial == p.scrobble.serial {
+        // Services forget what plays after a while, so they're told again, and once more shortly before the end.
+        if !p.scrobble.settings.now || p.state != fyaudio.PLAYING || is_remote(play.track) { return }
+        let left = p.duration_ms().to_i64() - p.position_ms.to_i64()
+        let last = left <= LAST_TOLD && !p.scrobble.told_last && at - p.scrobble.told_at > 1000
+        if !last && at - p.scrobble.told_at < TELL_AGAIN { return }
+        p.scrobble.told_at = at
+        if left <= LAST_TOLD { p.scrobble.told_last = true }
+        if scrobble_of(p, play.track, p.scrobble.started) is .Some(s) { p.scrobble.to_do.push(.Playing { scrobble: s }) }
+        return
+    }
     p.scrobble.serial = play.serial
+    p.scrobble.told_at = at
+    p.scrobble.told_last = p.duration_ms() <= LAST_TOLD.to_u64()
     p.scrobble.started = at / 1000
     if is_remote(play.track) { return }
     if p.scrobble.settings.ask && is_scrobbling(p) && !play.track.artists.is_empty() && !play.track.title.is_empty() { p.scrobble.to_do.push(.Ask { key: play.track.key(), love: love_of(p, play.track, true) }) }
