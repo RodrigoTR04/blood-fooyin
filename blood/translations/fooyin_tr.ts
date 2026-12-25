@@ -227,6 +227,42 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">Genel</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Arayüz</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Göster</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Önayarlar</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Tepe</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Dip</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Kütüphane</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Oynatma</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Çözümleme</translation>
+    </message>
+    <message>
         <source>Preserve timestamps</source>
         <translation type="unfinished">Zaman etiketlerini koru</translation>
     </message>
@@ -307,14 +343,6 @@
         <translation>Düzen</translation>
     </message>
     <message>
-        <source>Playback</source>
-        <translation type="unfinished">Oynatma</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Kütüphane</translation>
-    </message>
-    <message>
         <source>Help</source>
         <translation>Yardım</translation>
     </message>
@@ -392,13 +420,6 @@
     </message>
 </context>
 <context>
-    <name>command_button</name>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Göster</translation>
-    </message>
-</context>
-<context>
     <name>convert_page</name>
     <message>
         <source>Destination</source>
@@ -418,13 +439,6 @@
     <message>
         <source>Settings…</source>
         <translation>Ayarlar…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">Genel</translation>
     </message>
 </context>
 <context>
@@ -489,6 +503,17 @@
     <message>
         <source>Source</source>
         <translation type="unfinished">Kaynak</translation>
+    </message>
+</context>
+<context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Etkin</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Varsayılana dön</translation>
     </message>
 </context>
 <context>
@@ -624,13 +649,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics_looks</name>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Dip</translation>
-    </message>
-</context>
-<context>
     <name>main</name>
     <message>
         <source>Failed to export layout</source>
@@ -652,10 +670,6 @@
         <translation type="unfinished">kaldır</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Önayarlar</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Hizalama</translation>
     </message>
@@ -664,16 +678,16 @@
         <translation>Orta</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Sütunlar…</translation>
-    </message>
-    <message>
         <source>Front cover</source>
         <translation type="unfinished">Albüm kapağı (ön)</translation>
     </message>
     <message>
         <source>Back cover</source>
         <translation type="unfinished">Albüm kapağı (arka)</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Dosyaya gömülü</translation>
     </message>
 </context>
 <context>
@@ -735,10 +749,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Yükseklik</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Tepe</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -880,12 +890,12 @@
         <translation>Boş kaynak klasörlerini kaldır</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>Yapılabilecek bir şey yok</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Eylemler belirleniyor…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Yapılabilecek bir şey yok</translation>
     </message>
     <message>
         <source>Run</source>
@@ -956,10 +966,6 @@
     <message>
         <source>Language:</source>
         <translation>Dil:</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation type="unfinished">Arayüz</translation>
     </message>
     <message>
         <source>Export Layout</source>
@@ -1038,10 +1044,6 @@
         <translation>İndir</translation>
     </message>
     <message>
-        <source>Embed in file</source>
-        <translation>Dosyaya gömülü</translation>
-    </message>
-    <message>
         <source>Save Location</source>
         <translation>Kayıt yeri</translation>
     </message>
@@ -1118,10 +1120,6 @@
         <translation type="unfinished">Puanlama</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Çözümleme</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Çözümleyiciler:</translation>
     </message>
@@ -1132,10 +1130,6 @@
     <message>
         <source>Seek</source>
         <translation type="unfinished">Şarkıda gezin</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Etkin</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -1190,6 +1184,17 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Birden çok görsel</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Albüm kapağı yok</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -1197,24 +1202,10 @@
     </message>
 </context>
 <context>
-    <name>properties</name>
-    <message>
-        <source>No artwork present</source>
-        <translation>Albüm kapağı yok</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Script Editor</source>
         <translation type="unfinished">Betik editörü</translation>
-    </message>
-</context>
-<context>
-    <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Varsayılana dön</translation>
     </message>
 </context>
 <context>

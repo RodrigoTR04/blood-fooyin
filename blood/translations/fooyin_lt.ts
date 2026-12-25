@@ -259,6 +259,42 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation>Bendra</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Sąsaja</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Demonstracija</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Išankstiniai nustatymai</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Viršus</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Žemiau</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Dainų kolekcija</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Grojimas</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Dekodavimas</translation>
+    </message>
+    <message>
         <source>Tagging</source>
         <translation type="unfinished">Žymėjimas</translation>
     </message>
@@ -329,14 +365,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Išdėstymas</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Grojimas</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Dainų kolekcija</translation>
     </message>
     <message>
         <source>Help</source>
@@ -448,13 +476,6 @@
     </message>
 </context>
 <context>
-    <name>command_button</name>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Demonstracija</translation>
-    </message>
-</context>
-<context>
     <name>convert_page</name>
     <message>
         <source>Destination</source>
@@ -474,13 +495,6 @@
     <message>
         <source>Settings…</source>
         <translation>Nustatymai…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Bendra</translation>
     </message>
 </context>
 <context>
@@ -568,6 +582,13 @@
     <message>
         <source>File Name</source>
         <translation>Failo pavadinimas</translation>
+    </message>
+</context>
+<context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Įjungta</translation>
     </message>
 </context>
 <context>
@@ -683,13 +704,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics_looks</name>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Žemiau</translation>
-    </message>
-</context>
-<context>
     <name>main</name>
     <message>
         <source>Failed to export layout</source>
@@ -707,20 +721,12 @@
         <translation type="unfinished">pašalinti</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Išankstiniai nustatymai</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Sulyginimas</translation>
     </message>
     <message>
         <source>Centre</source>
         <translation>Centras</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Stulpeliai…</translation>
     </message>
     <message>
         <source>Front cover</source>
@@ -775,10 +781,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Aukštis</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Viršus</translation>
     </message>
     <message>
         <source>Style</source>
@@ -890,7 +892,7 @@
         <translation>Perrašyti skirstytuvo rankenos dydį</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Įrankių mygtukai</translation>
     </message>
     <message>
@@ -920,12 +922,12 @@
         <translation>Pašalinti tuščius šaltinio aplankus</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>Nėra ką daryti</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Nustatomos operacijos…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nėra ką daryti</translation>
     </message>
     <message>
         <source>Run</source>
@@ -1018,10 +1020,6 @@
         <translation>Kalba:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Sąsaja</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Trukmė:</translation>
     </message>
@@ -1048,10 +1046,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Perrašyti skirstytuvo rankenos dydį:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Įrankių mygtukai</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -1166,20 +1160,12 @@
         <translation type="unfinished">Įvertinimas</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Dekodavimas</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Dekoderiai:</translation>
     </message>
     <message>
         <source>Tag readers:</source>
         <translation>Žymų skaitytojai:</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Įjungta</translation>
     </message>
     <message>
         <source>Path:</source>

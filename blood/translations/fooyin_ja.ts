@@ -1103,6 +1103,18 @@
         <translation>自動検出で最適な一致がラテン系互換のシングルバイトテキストである場合に優先するエンコーディング</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>全般</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>テキストエンコーディング</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>画像ファイル制限値</translation>
     </message>
@@ -1111,12 +1123,24 @@
         <translation>画像の最大割り当てサイズ(MB)です。制限を無効にするには 0を設定してください。.</translation>
     </message>
     <message>
+        <source>Interface</source>
+        <translation>インターフェース</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>表示</translation>
+    </message>
+    <message>
         <source>Menu levels</source>
         <translation>メニューの階層数</translation>
     </message>
     <message>
         <source>Number of widget levels shown in the layout editing context menu</source>
         <translation>レイアウト編集のコンテキストメニューに表示するウィジェットの階層数</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>レイアウトの編集</translation>
     </message>
     <message>
         <source>Preset combo box mode</source>
@@ -1131,12 +1155,28 @@ Applies when preset controls are next opened.</source>
 プリセットコントロールを次に開いたときに適用されます。.</translation>
     </message>
     <message>
+        <source>Editable</source>
+        <translation>編集可能</translation>
+    </message>
+    <message>
+        <source>Selection only</source>
+        <translation>選択のみ</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>プリセット</translation>
+    </message>
+    <message>
         <source>Focus seekbars when clicked</source>
         <translation>クリック時にシークバーにフォーカスする</translation>
     </message>
     <message>
         <source>Give seekbars keyboard focus after clicking them</source>
         <translation>クリック後にシークバーへキーボードフォーカスを与える</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>シーク</translation>
     </message>
     <message>
         <source>Drag only after selecting</source>
@@ -1147,12 +1187,32 @@ Applies when preset controls are next opened.</source>
         <translation>アイテムビューから行をドラッグする前に、その行を選択済みであることを必須にする</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation>選択</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>検索バー</translation>
     </message>
     <message>
         <source>Visibility and position of the search bar in the settings dialog</source>
         <translation>設定ダイアログにおける検索バーの表示/非表示と位置</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>非表示</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>上</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>下</translation>
+    </message>
+    <message>
+        <source>Settings Dialog</source>
+        <translation>設定ダイアログ</translation>
     </message>
     <message>
         <source>Compression level</source>
@@ -1163,6 +1223,14 @@ Applies when preset controls are next opened.</source>
 Changes take effect after restarting fooyin.</source>
         <translation>レベルを上げるとメモリ使用量を削減できますが、メタデータの読み込みと更新が遅くなります。
 変更は fooyin の再起動後に反映されます。.</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>ライブラリ</translation>
+    </message>
+    <message>
+        <source>Metadata Compression</source>
+        <translation>メタデータの圧縮</translation>
     </message>
     <message>
         <source>Extra tags to compress below the threshold</source>
@@ -1189,6 +1257,14 @@ Set to 0 to disable compression. Changes take effect after restarting fooyin.</s
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>リモートストリームでバッファリングするデコード済みオーディオの最大量</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>バッファリング</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1235,6 +1311,14 @@ Changes apply to newly opened streams.</source>
         <translation>VBR 再生情報を更新する間隔です。無効にするには 0を設定してください。.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>デコード</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>出力</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>自動リサンプルの優先設定</translation>
     </message>
@@ -1267,8 +1351,28 @@ Changes apply to newly opened streams.</source>
         <translation>メタデータ更新時に Opus ヘッダーへ書き込む ReplayGain値</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>トラックゲインを使用</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>アルバムゲインを使用</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>空のままにする</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
         <source>Confirm before removing playlists</source>
         <translation>プレイリストを削除する前に確認する</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>プレイリスト</translation>
     </message>
     <message>
         <source>Inline editing delay</source>
@@ -1287,12 +1391,24 @@ Changes apply to newly opened streams.</source>
         <translation>複数値タグフィールドの自動入力時に使用する区切り文字のリスト(空白区切り)です。.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>タグ編集</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>自動入力</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>手動編集した複数値タグの分割文字</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>複数値タグフィールドの編集時に使用する区切り文字のリスト(空白区切り)です。.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>編集</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1323,6 +1439,14 @@ Changes apply to newly opened streams.</source>
         <translation>MP3 タグ書き込み時に使用する ID3v2 リビジョン</translation>
     </message>
     <message>
+        <source>Write ID3v2.3 tags</source>
+        <translation>ID3v2.3 タグを書き込む</translation>
+    </message>
+    <message>
+        <source>Write ID3v2.4 tags</source>
+        <translation>ID3v2.4 タグを書き込む</translation>
+    </message>
+    <message>
         <source>Tag writing scheme for untagged files</source>
         <translation>タグのないファイルへのタグ書き込み方式</translation>
     </message>
@@ -1331,8 +1455,28 @@ Changes apply to newly opened streams.</source>
         <translation>既存のタグがない MP3 ファイルへの書き込み時に作成するタグ種別</translation>
     </message>
     <message>
+        <source>ID3v2 + ID3v1</source>
+        <translation>ID3v2 + ID3v1</translation>
+    </message>
+    <message>
+        <source>ID3v2</source>
+        <translation>ID3v2</translation>
+    </message>
+    <message>
+        <source>APE + ID3v1</source>
+        <translation>APE + ID3v1</translation>
+    </message>
+    <message>
+        <source>APE</source>
+        <translation>APE</translation>
+    </message>
+    <message>
         <source>Confirm before wiping writable tags</source>
         <translation>書き込み可能なタグを消去する前に確認する</translation>
+    </message>
+    <message>
+        <source>Metadata Lookup</source>
+        <translation>メタデータの検索</translation>
     </message>
 </context>
 <context>
@@ -1430,6 +1574,12 @@ Changes apply to newly opened streams.</source>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>ウィジェットを追加・配置してレイアウトをカスタマイズします。.</translation>
     </message>
+    <message numerus="yes">
+        <source>Remove %Ln playlist(s)?</source>
+        <translation>
+            <numerusform>%Ln 件のプレイリストを削除しますか?</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Preset name</source>
         <translation>プリセット名</translation>
@@ -1441,6 +1591,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
         <translation>「%1」をゴミ箱に移動できませんでした。完全に削除しますか？</translation>
+    </message>
+    <message numerus="yes">
+        <source>Could not move %Ln file(s) to the trash. Delete them permanently?</source>
+        <translation>
+            <numerusform>%Ln 個のファイルをゴミ箱に移動できませんでした。完全に削除しますか？</numerusform>
+        </translation>
     </message>
     <message>
         <source>Permanent deletion cannot be undone.</source>
@@ -1681,6 +1837,12 @@ Changes apply to newly opened streams.</source>
         <source>No matching tracks</source>
         <translation>一致するトラックはありません</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln matching track(s)</source>
+        <translation>
+            <numerusform>%Ln 件の一致するトラック</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Query:</source>
         <translation>クエリ:</translation>
@@ -1711,14 +1873,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Layout</source>
         <translation>レイアウト</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>再生</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>ライブラリ</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1907,6 +2061,12 @@ Changes apply to newly opened streams.</source>
         <source>Importing radio stations…</source>
         <translation>ラジオ局をインポートしています…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>%n 件のラジオ局をエクスポートしました。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Choose…</source>
         <translation>選択…</translation>
@@ -2030,10 +2190,6 @@ Changes apply to newly opened streams.</source>
         <translation>ボタン</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>表示</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>アイコンのみ</translation>
     </message>
@@ -2096,10 +2252,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>出力</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>出力先</translation>
@@ -2337,20 +2489,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>プレイリスト</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>全般</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -2363,6 +2501,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove…</source>
         <translation>削除…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>局</translation>
     </message>
 </context>
 <context>
@@ -2688,6 +2833,37 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>列プリセットはすべてのウィジェットで共有されます。.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>有効化</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>グループ化スクリプト</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation>表示スクリプト</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>並べ替えスクリプト</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>既定値に戻す</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>適用</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2756,10 +2932,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
     </message>
     <message>
         <source>ReplayGain disabled</source>
@@ -2833,6 +3005,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Latest Search</source>
         <translation>最新の検索</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>閉じる</translation>
     </message>
 </context>
 <context>
@@ -2912,11 +3088,11 @@ Automatic uses the available processor threads.</source>
         <translation>再生/一時停止</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>次のプリセット</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>前のプリセット</translation>
     </message>
     <message>
@@ -3056,7 +3232,7 @@ Automatic uses the available processor threads.</source>
         <translation>スクロブリングの切り替え</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>ランダムプリセット</translation>
     </message>
     <message>
@@ -3155,12 +3331,19 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>プレイリストタブ</translation>
     </message>
     <message>
         <source>Name of the playlist</source>
         <translation>プレイリスト名</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Enable all supported formats</source>
+        <translation>サポートされているすべての形式を有効にする</translation>
     </message>
 </context>
 <context>
@@ -3239,6 +3422,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>No matching releases found.</source>
         <translation>該当するリリースは見つかりませんでした。.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %Ln release(s).</source>
+        <translation>
+            <numerusform>%Ln 件のリリースが見つかりました。</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1 ID</source>
@@ -3324,6 +3513,12 @@ Automatic uses the available processor threads.</source>
         <source>The selected release produces no metadata changes.</source>
         <translation>選択したリリースでは、メタデータに変更はありません。.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln track(s) will be updated.</source>
+        <translation>
+            <numerusform>%Ln 件のトラックが更新されます。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Allow updating unresolved tracks</source>
         <translation>未解決のトラックの更新を許可する</translation>
@@ -3400,6 +3595,18 @@ Automatic uses the available processor threads.</source>
         <source>%1 across %2.</source>
         <translation>%1 全体で %2。.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln metadata change(s)</source>
+        <translation>
+            <numerusform>%Ln 件のメタデータ変更</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s)</source>
+        <translation>
+            <numerusform>%Ln 個のファイル</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Changes</source>
         <translation>変更</translation>
@@ -3443,20 +3650,12 @@ Automatic uses the available processor threads.</source>
         <source>No lyrics found</source>
         <translation>歌詞が見つかりません</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation>適用</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation>余白</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>下</translation>
     </message>
     <message>
         <source>Centre last line</source>
@@ -3523,6 +3722,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>marks</name>
+    <message>
+        <source>Love</source>
+        <translation>「いいね」</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -3573,10 +3779,6 @@ Automatic uses the available processor threads.</source>
         <translation>「よくない」</translation>
     </message>
     <message>
-        <source>Love</source>
-        <translation>「いいね」</translation>
-    </message>
-    <message>
         <source>Using default settings</source>
         <translation>既定の設定を使用</translation>
     </message>
@@ -3621,10 +3823,6 @@ Automatic uses the available processor threads.</source>
         <translation>削除</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>プリセット</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation>グループ</translation>
     </message>
@@ -3665,10 +3863,6 @@ Automatic uses the available processor threads.</source>
         <translation>列を既定にリセット</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>列…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>シャッフル</translation>
     </message>
@@ -3679,6 +3873,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Back cover</source>
         <translation>裏カバー</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>ファイルに埋め込む</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -3695,10 +3893,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>レイアウトの編集</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>ライブラリフィルター</translation>
@@ -3749,6 +3943,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Word wrap</source>
         <translation>折り返し</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>ピッチシフト</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>トラックごとの DSP に追加</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>マスター DSP に追加</translation>
     </message>
 </context>
 <context>
@@ -3893,10 +4102,6 @@ Automatic uses the available processor threads.</source>
         <translation>角の半径</translation>
     </message>
     <message>
-        <source>Top</source>
-        <translation>上</translation>
-    </message>
-    <message>
         <source>Expansion</source>
         <translation>展開</translation>
     </message>
@@ -3935,10 +4140,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Show close button</source>
         <translation>閉じるボタンを表示</translation>
-    </message>
-    <message>
-        <source>Use filter action</source>
-        <translation>フィルターアクションを使用</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -4565,7 +4766,7 @@ Automatic uses the available processor threads.</source>
         <translation>スプリッターハンドルのサイズを上書き</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>ツールボタン</translation>
     </message>
     <message>
@@ -4797,6 +4998,14 @@ Automatic uses the available processor threads.</source>
         <translation>ファイル名</translation>
     </message>
     <message>
+        <source>Synced lyric tag</source>
+        <translation>同期歌詞のタグ</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>非同期歌詞のタグ</translation>
+    </message>
+    <message>
         <source>Save Format</source>
         <translation>保存形式</translation>
     </message>
@@ -4966,9 +5175,11 @@ Automatic uses the available processor threads.</source>
         <source>Skipped: %1</source>
         <translation>スキップ : %1</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>実行する操作はありません</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>保留中の操作 : %Ln 件</numerusform>
+        </translation>
     </message>
     <message>
         <source>Finishing operations…</source>
@@ -4977,6 +5188,16 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Determining operations…</source>
         <translation>操作内容を確認しています…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %Ln operation(s) not run</source>
+        <translation>
+            <numerusform>停止 : %Ln 件の操作が実行されませんでした</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>実行する操作はありません</translation>
     </message>
     <message>
         <source>Run</source>
@@ -5088,6 +5309,18 @@ Automatic uses the available processor threads.</source>
         <source>Open in the Script Editor for details</source>
         <translation>スクリプトエディターで詳細を確認</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>%Ln ms 未満でデコードを再開</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>%Ln ms でデコードを一時停止</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -5138,10 +5371,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Language:</source>
         <translation>言語:</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation>インターフェース</translation>
     </message>
     <message>
         <source>Effect:</source>
@@ -5196,10 +5425,6 @@ Automatic uses the available processor threads.</source>
         <translation>他のスプリッターハンドルや親スプリッターがロックされたウィジェットのサイズを変更するのを防ぎます。.</translation>
     </message>
     <message>
-        <source>Tool Buttons</source>
-        <translation>ツールボタン</translation>
-    </message>
-    <message>
         <source>Track Display</source>
         <translation>トラックの表示</translation>
     </message>
@@ -5224,12 +5449,30 @@ Automatic uses the available processor threads.</source>
         <translation>満星の記号:</translation>
     </message>
     <message>
+        <source>Symbol used for full stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>%rating_stars% と %rating_stars_padded% の満星に使用する記号。
+「カスタム評価記号を使用する」が有効な場合は、評価エディタでも使用されます。.</translation>
+    </message>
+    <message>
         <source>Half star symbol:</source>
         <translation>半星の記号:</translation>
     </message>
     <message>
+        <source>Symbol used for half stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>%rating_stars% と %rating_stars_padded% の半星に使用する記号。
+「カスタム評価記号を使用する」が有効な場合は、評価エディタでも使用されます。.</translation>
+    </message>
+    <message>
         <source>Empty star symbol:</source>
         <translation>空星の記号:</translation>
+    </message>
+    <message>
+        <source>Symbol used for empty stars in %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>%rating_stars_padded% の空星に使用する記号。
+「カスタム評価記号を使用する」が有効な場合は、評価エディタでも使用されます。.</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -5244,12 +5487,24 @@ Automatic uses the available processor threads.</source>
         <translation>評価エディタ</translation>
     </message>
     <message>
+        <source>Use the configured full, half and empty symbols in rating editors.
+When disabled, rating editors use the default star shapes.</source>
+        <translation>評価エディタで、設定した満星、半星、空星の記号を使用します。
+無効にすると、評価エディタは既定の星形を使用します。.</translation>
+    </message>
+    <message>
         <source>Symbol font:</source>
         <translation>記号のフォント:</translation>
     </message>
     <message>
         <source>Font used for custom symbols in rating editors. Star size controls the symbol size.</source>
         <translation>評価エディタ内のカスタム記号に使用するフォント。記号のサイズは「星のサイズ」で制御します。.</translation>
+    </message>
+    <message>
+        <source>Only show unrated stars on hovered
+or selected rows</source>
+        <translation>カーソルを合わせた行または選択した行でのみ
+未評価の星を表示する</translation>
     </message>
     <message>
         <source>Star size:</source>
@@ -5308,8 +5563,20 @@ Automatic uses the available processor threads.</source>
         <translation>「いいね」エディタ</translation>
     </message>
     <message>
+        <source>Use the configured loved and unloved symbols in love editors.
+When disabled, love editors use the default heart shape.</source>
+        <translation>「いいね」エディタで、設定した「いいね」済みと未「いいね」の記号を使用します。
+無効にすると、「いいね」エディタは既定のハート形を使用します。.</translation>
+    </message>
+    <message>
         <source>Font used for custom symbols in love editors. Heart size controls the symbol size.</source>
         <translation>「いいね」エディタ内のカスタム記号に使用するフォント。記号のサイズは「ハートのサイズ」で制御します。.</translation>
+    </message>
+    <message>
+        <source>Only show unloved hearts on hovered
+or selected rows</source>
+        <translation>カーソルを合わせた行または選択した行でのみ
+「いいね」されていないハートを表示する</translation>
     </message>
     <message>
         <source>Heart size:</source>
@@ -5402,6 +5669,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Effects</source>
         <translation>エフェクト</translation>
+    </message>
+    <message>
+        <source>Uses an opaque theme base colour beneath the artwork to keep colouring consistent across widgets.
+When disabled, the artwork blends with each widget’s own background.</source>
+        <translation>アートワークの下に不透明なテーマのベースカラーを敷き、ウィジェット間で色合いを統一します。
+無効にすると、アートワークは各ウィジェット自身の背景とブレンドされます。.</translation>
     </message>
     <message>
         <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
@@ -5506,10 +5779,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Download</source>
         <translation>ダウンロード</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>ファイルに埋め込む</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -5748,8 +6017,24 @@ Automatic uses the available processor threads.</source>
         <translation>ファイルの再読み込み時にデータベース内の再生回数を上書きする</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>有効にすると、ファイルタグ内の再生回数と再生日時がデータベースの値を置き換えます。
+値が存在しない場合はデータベースの値が使用されます。
+無効にすると、再生回数は大きい方の値、初回再生日時は空でない方の早い日時、
+最終再生日時は遅い方の日時が使用されます。.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>曲の再読み込み時にデータベース内の評価を上書きする</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>有効にすると、ファイルタグ内の評価がデータベースの評価を置き換えます。
+無効にすると、データベースの評価が保持され、データベースの評価が空の場合にのみファイルタグが使用されます。.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -5886,6 +6171,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>WM/SharedUserRating に書き込む</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>ASF/WMAファイルの書き込み時に、評価を WM/SharedUserRating 属性にも保存。
+これにより他のプレーヤーとの互換性が向上しますが、整数の星単位の値のみが保存されます。.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -6056,10 +6347,6 @@ Automatic uses the available processor threads.</source>
         <translation>アルバムの並べ替えパターン:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>デコード</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>デコーダー:</translation>
     </message>
@@ -6186,10 +6473,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Now Playing</source>
         <translation>再生中</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>有効化</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -6564,10 +6847,6 @@ Automatic uses the available processor threads.</source>
         <translation>パスの種類:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation>自動</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>絶対パス</translation>
     </message>
@@ -6648,10 +6927,6 @@ Automatic uses the available processor threads.</source>
         <translation>確認を求めるしきい値:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>タグ編集</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>フィールド</translation>
     </message>
@@ -6666,6 +6941,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Skip automatic searches if:</source>
         <translation>次の場合に自動検索をスキップ:</translation>
+    </message>
+    <message>
+        <source>Return any text to skip automatic searches, or nothing to allow them.
+Local lyrics will still be loaded.</source>
+        <translation>何らかのテキストを返すと自動検索をスキップし、何も返さないと許可します。
+ローカル歌詞は引き続き読み込まれます。.</translation>
     </message>
     <message>
         <source>Skip remaining sources when lyrics are found</source>
@@ -6690,6 +6971,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Conflict policy:</source>
         <translation>競合時のポリシー:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>歌詞が別の場所(ファイル⇔タグ)に保存された場合の動作を決定します。
+「元の状態を維持」: 以前のバージョンの歌詞を元の場所にそのまま残します。
+「元のものを削除」: 保存後に以前のファイルまたはタグを削除する。.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -7011,6 +7300,33 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>ファイルへ自動エクスポート</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>複数の画像</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>%Ln 個のファイルにアートワークが見つかりました</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln 個のファイルを選択中</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>アートワークがありません</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -7026,6 +7342,24 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>ライブラリスキャンが完了しました : %1、%2、%3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>%Ln 個のトラックを追加しました</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>%Ln 個のトラックを更新しました</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>%Ln 個のトラックを削除しました</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -7055,8 +7389,8 @@ Automatic uses the available processor threads.</source>
         <translation>先頭を大文字にする</translation>
     </message>
     <message>
-        <source>No artwork present</source>
-        <translation>アートワークがありません</translation>
+        <source>Lookup metadata…</source>
+        <translation>メタデータの検索…</translation>
     </message>
     <message>
         <source>When shuffling</source>
@@ -7111,10 +7445,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>局</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>投票数</translation>
@@ -7236,11 +7566,7 @@ Automatic uses the available processor threads.</source>
         <translation>.milk プリセットを含むフォルダー</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>全画面表示</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>プリセットをシャッフル</translation>
     </message>
     <message>
@@ -7404,7 +7730,7 @@ Automatic uses the available processor threads.</source>
         <translation>ライブラリ フィルターの管理…</translation>
     </message>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>検索結果</translation>
     </message>
 </context>
@@ -7471,10 +7797,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>既定値に戻す</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>ツールチップ</translation>
@@ -7667,6 +7989,12 @@ Automatic uses the available processor threads.</source>
         <source>Save as new preset…</source>
         <translation>新しいプリセットとして保存…</translation>
     </message>
+    <message numerus="yes">
+        <source>Update ‘%1’ (%Ln playlist(s))</source>
+        <translation>
+            <numerusform>「%1」を更新 (%Ln 個のプレイリスト)</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Revert to saved preset</source>
         <translation>保存済みプリセットに戻す</translation>
@@ -7719,6 +8047,12 @@ Automatic uses the available processor threads.</source>
         <source>Use current playlist layout</source>
         <translation>現在のプレイリストレイアウトを使用</translation>
     </message>
+    <message numerus="yes">
+        <source>Used by %Ln playlist(s)</source>
+        <translation>
+            <numerusform>%Ln 個のプレイリストで使用中</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Override height</source>
         <translation>高さを上書き</translation>
@@ -7743,8 +8077,12 @@ Automatic uses the available processor threads.</source>
         <translation>ズーム</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>現在のプリセットをロック</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>全画面表示</translation>
     </message>
 </context>
 <context>
@@ -7756,6 +8094,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Browse</source>
         <translation>参照</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>すべて選択</translation>
     </message>
 </context>
 </TS>

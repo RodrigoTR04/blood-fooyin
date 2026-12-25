@@ -171,8 +171,56 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">Algemeen</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Vormgeving</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Weergave</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Voorinstellingen</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Spoelen</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Zoekbalk</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Bovenkant</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Onderkant</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Verzameling</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Afspelen</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Decoderen</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Uitvoer</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Afspeellijst</translation>
     </message>
     <message>
         <source>Tagging</source>
@@ -272,14 +320,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Indeling</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Afspelen</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Verzameling</translation>
     </message>
     <message>
         <source>Help</source>
@@ -428,20 +468,12 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Weergave</translation>
-    </message>
-    <message>
         <source>Configure…</source>
         <translation>Instellen…</translation>
     </message>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Uitvoer</translation>
-    </message>
     <message>
         <source>Load</source>
         <translation>Laden</translation>
@@ -468,20 +500,6 @@
     <message>
         <source>Settings…</source>
         <translation>Instellingen…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Afspeellijst</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">Algemeen</translation>
     </message>
 </context>
 <context>
@@ -592,6 +610,21 @@
     <message>
         <source>File Name</source>
         <translation>Bestandsnaam</translation>
+    </message>
+</context>
+<context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Ingeschakeld</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation type="unfinished">Scripts sorteren</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation type="unfinished">Herstel standaardwaarden</translation>
     </message>
 </context>
 <context>
@@ -706,7 +739,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Afspeellijsttabladen</translation>
     </message>
 </context>
@@ -726,10 +759,6 @@
 </context>
 <context>
     <name>lyrics_looks</name>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Onderkant</translation>
-    </message>
     <message>
         <source>Colours</source>
         <translation type="unfinished">Kleuren</translation>
@@ -757,10 +786,6 @@
         <translation type="unfinished">verwijderen</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Voorinstellingen</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Groepering</translation>
     </message>
@@ -779,10 +804,6 @@
     <message>
         <source>Reset columns to default</source>
         <translation type="unfinished">Standaardkolommen herstellen</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Kolommen…</translation>
     </message>
     <message>
         <source>Shuffle</source>
@@ -863,10 +884,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Hoogte</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Bovenkant</translation>
     </message>
     <message>
         <source>Header</source>
@@ -994,7 +1011,7 @@
         <translation>Grootte van splitshandvaten</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Gereedschapsknoppen</translation>
     </message>
     <message>
@@ -1056,10 +1073,6 @@
         <translation>Taal:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Vormgeving</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Duur:</translation>
     </message>
@@ -1086,10 +1099,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Grootte van splitshandvaten:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Gereedschapsknoppen</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -1204,10 +1213,6 @@
         <translation type="unfinished">Nummer terugspoelen na drukken op vorige</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Decoderen</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Decoderingen:</translation>
     </message>
@@ -1226,10 +1231,6 @@
     <message>
         <source>Fade Out</source>
         <translation type="unfinished">Vervaging aan einde</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Ingeschakeld</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -1324,17 +1325,21 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Meerdere afbeeldingen</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Geen albumhoes aanwezig</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation type="unfinished">Instellen als hoofdmap</translation>
-    </message>
-</context>
-<context>
-    <name>properties</name>
-    <message>
-        <source>No artwork present</source>
-        <translation>Geen albumhoes aanwezig</translation>
     </message>
 </context>
 <context>
@@ -1385,13 +1390,6 @@
     <message>
         <source>Artist/Album</source>
         <translation>Artiest/Album</translation>
-    </message>
-</context>
-<context>
-    <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation type="unfinished">Herstel standaardwaarden</translation>
     </message>
 </context>
 <context>

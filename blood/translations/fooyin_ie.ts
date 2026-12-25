@@ -111,8 +111,32 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">General</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Interfacie</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Sercha</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation type="unfinished">Barra de sercha</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Biblioteca</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reproduction</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Playlist</translation>
     </message>
 </context>
 <context>
@@ -188,14 +212,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Arangeament</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reproduction</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Biblioteca</translation>
     </message>
     <message>
         <source>Help</source>
@@ -340,20 +356,6 @@
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Playlist</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">General</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -418,6 +420,13 @@
     <message>
         <source>File Name</source>
         <translation>Nómine de file</translation>
+    </message>
+</context>
+<context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activ</translation>
     </message>
 </context>
 <context>
@@ -507,7 +516,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation type="unfinished">Cartes de playlistes</translation>
     </message>
 </context>
@@ -545,10 +554,6 @@
     <message>
         <source>Alignment</source>
         <translation type="unfinished">Alineament</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Columnes…</translation>
     </message>
     <message>
         <source>Shuffle</source>
@@ -686,10 +691,6 @@
         <translation>Lingue:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Interfacie</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Duration:</translation>
     </message>
@@ -768,10 +769,6 @@
     <message>
         <source>Sorting</source>
         <translation>Órdine</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Activ</translation>
     </message>
     <message>
         <source>Path:</source>

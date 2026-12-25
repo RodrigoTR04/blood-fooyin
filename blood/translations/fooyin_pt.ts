@@ -435,8 +435,72 @@
         <translation>Operações de Ficheiro</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation type="unfinished">Automático</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Geral</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Exibição</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Predefinições</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">À</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation type="unfinished">Seleção</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Barra de pesquisa</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Topo</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Inferior</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteca</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Reprodução</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Decodificando</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Saída</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation type="unfinished">Ganho de repetição</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Lista de reprodução</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>Edição</translation>
     </message>
     <message>
         <source>Tagging</source>
@@ -560,14 +624,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Layout</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>Reprodução</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Biblioteca</translation>
     </message>
     <message>
         <source>Help</source>
@@ -748,10 +804,6 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Exibição</translation>
-    </message>
-    <message>
         <source>Icon</source>
         <translation type="unfinished">Ícone</translation>
     </message>
@@ -762,10 +814,6 @@
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Saída</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation type="unfinished">Destino</translation>
@@ -816,20 +864,6 @@
     <message>
         <source>Settings…</source>
         <translation>Configurações…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Lista de reprodução</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Geral</translation>
     </message>
 </context>
 <context>
@@ -1054,6 +1088,21 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Ativado</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Restaurar padrões</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Aplicar</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1102,10 +1151,6 @@
     <message>
         <source>DSP</source>
         <translation type="unfinished">DSP</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation type="unfinished">Ganho de repetição</translation>
     </message>
     <message>
         <source>Off</source>
@@ -1234,7 +1279,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Guias da lista de reprodução</translation>
     </message>
 </context>
@@ -1262,17 +1307,9 @@
         <source>Searching…</source>
         <translation>A pesquisar…</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Aplicar</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Inferior</translation>
-    </message>
     <message>
         <source>Colours</source>
         <translation type="unfinished">Cores</translation>
@@ -1308,10 +1345,6 @@
         <translation>remover</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Predefinições</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation>A agrupar</translation>
     </message>
@@ -1332,10 +1365,6 @@
         <translation type="unfinished">Redefinir colunas para o padrão</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Colunas…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Aleatório</translation>
     </message>
@@ -1346,6 +1375,10 @@
     <message>
         <source>Back cover</source>
         <translation>Contracapa</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Incorporar no ficheiro</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -1470,10 +1503,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Altura</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Topo</translation>
     </message>
     <message>
         <source>Above</source>
@@ -1661,7 +1690,7 @@
         <translation>Tamanho da alça do separador de substituição</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Botões de ferramentas</translation>
     </message>
     <message>
@@ -1735,12 +1764,12 @@
         <translation>Remover pastas de origem vazias</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>Nada a fazer</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>A determinar operações…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nada a fazer</translation>
     </message>
     <message>
         <source>Run</source>
@@ -1845,10 +1874,6 @@
         <translation>Idioma:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Interface</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Duração:</translation>
     </message>
@@ -1879,10 +1904,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Tamanho da alça do separador de substituição:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Botões de ferramentas</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -1975,10 +1996,6 @@
     <message>
         <source>Download</source>
         <translation>Descarregar</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Incorporar no ficheiro</translation>
     </message>
     <message>
         <source>Quality:</source>
@@ -2149,10 +2166,6 @@
         <translation>Se a faixa atual numa lista de reprodução não estiver disponível, continue silenciosamente para a próxima faixa</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Decodificando</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Decoders:</translation>
     </message>
@@ -2171,10 +2184,6 @@
     <message>
         <source>Now Playing</source>
         <translation>A reproduzir agora</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>Ativado</translation>
     </message>
     <message>
         <source>Play and pause</source>
@@ -2251,10 +2260,6 @@
     <message>
         <source>Path type:</source>
         <translation>Tipo de caminho:</translation>
-    </message>
-    <message>
-        <source>Auto</source>
-        <translation type="unfinished">Automático</translation>
     </message>
     <message>
         <source>Absolute</source>
@@ -2412,6 +2417,17 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Múltiplas imagens</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Nenhuma capa presente</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -2427,10 +2443,6 @@
     <message>
         <source>Tools</source>
         <translation>Ferramentas</translation>
-    </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>Nenhuma capa presente</translation>
     </message>
 </context>
 <context>
@@ -2544,10 +2556,6 @@
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Restaurar padrões</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation type="unfinished">Dica de ferramenta</translation>

@@ -379,8 +379,68 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">General</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Interfaz</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visualización</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Edición de diseño</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Ajustes preestablecidos</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation type="unfinished">Selección</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation type="unfinished">Barra de Búsqueda</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Arriba</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Abajo</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteca</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reproducción</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Descodificar</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Lista de reproducción</translation>
+    </message>
+    <message>
+        <source>Tag Editor</source>
+        <translation>Editor de etiquetas</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>Rellenar automáticamente</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>Editando</translation>
     </message>
     <message>
         <source>Tagging</source>
@@ -507,14 +567,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Diseño</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reproducción</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Biblioteca</translation>
     </message>
     <message>
         <source>Help</source>
@@ -659,10 +711,6 @@
         <translation>Botón</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Visualización</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>Solo ícono</translation>
     </message>
@@ -723,20 +771,6 @@
     <message>
         <source>Settings…</source>
         <translation>Ajustes…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Lista de reproducción</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">General</translation>
     </message>
 </context>
 <context>
@@ -898,6 +932,21 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activado</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Restaurar predeterminados</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Aplicar</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1053,17 +1102,9 @@
         <source>Searching…</source>
         <translation>Buscando…</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Aplicar</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Abajo</translation>
-    </message>
     <message>
         <source>Colours</source>
         <translation type="unfinished">Colores</translation>
@@ -1099,20 +1140,12 @@
         <translation>remover</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Ajustes preestablecidos</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Alineación</translation>
     </message>
     <message>
         <source>Centre</source>
         <translation>Centrar</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Columnas…</translation>
     </message>
     <message>
         <source>Front cover</source>
@@ -1122,13 +1155,13 @@
         <source>Back cover</source>
         <translation type="unfinished">Contraportada</translation>
     </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Incrustar en archivo</translation>
+    </message>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Edición de diseño</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation type="unfinished">Filtro de la biblioteca</translation>
@@ -1205,10 +1238,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Alto</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Arriba</translation>
     </message>
     <message>
         <source>Below</source>
@@ -1332,7 +1361,7 @@
         <translation>Oscuro</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Botones de herramientas</translation>
     </message>
     <message>
@@ -1386,12 +1415,12 @@
         <translation>Eliminar carpetas de origen vacías</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>No hay nada que hacer</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Determinando operaciones…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>No hay nada que hacer</translation>
     </message>
     <message>
         <source>Run</source>
@@ -1480,10 +1509,6 @@
         <translation>Idioma:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Interfaz</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Duración:</translation>
     </message>
@@ -1502,10 +1527,6 @@
     <message>
         <source>Export Layout</source>
         <translation>Exportar diseño</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Botones de herramientas</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -1594,10 +1615,6 @@
     <message>
         <source>Download</source>
         <translation>Descargar</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Incrustar en archivo</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -1728,20 +1745,12 @@
         <translation>Nombre de la lista:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Descodificar</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Decodificadores:</translation>
     </message>
     <message>
         <source>Tag readers:</source>
         <translation>Lectores de etiquetas:</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Activado</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -1780,10 +1789,6 @@
         <translation>Clonar</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Editor de etiquetas</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation type="unfinished">Campos</translation>
     </message>
@@ -1808,6 +1813,17 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Varias imágenes</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Sin ilustración</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -1827,10 +1843,6 @@
     <message>
         <source>Paste fields</source>
         <translation>Pegar campos</translation>
-    </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>Sin ilustración</translation>
     </message>
 </context>
 <context>
@@ -1863,13 +1875,6 @@
     <message>
         <source>Automatically Fill Values</source>
         <translation>Rellenar valores automáticamente</translation>
-    </message>
-</context>
-<context>
-    <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Restaurar predeterminados</translation>
     </message>
 </context>
 <context>

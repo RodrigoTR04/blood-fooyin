@@ -351,7 +351,7 @@ pub fn Player.looked_up(mut p: Player, all: Vec<fyonline.LookupFound>) {
                 if turn != p.lookup_turn { continue }
                 e.lookup.releases = releases.clone()
                 e.lookup.searched = true
-                e.lookup.said = if releases.is_empty() { p.look.say("No matching releases found.") } else if releases.len() == 1 { p.look.say("Found 1 release.") } else { p.look.fill("Found %1 releases.", ["${releases.len()}"]) }
+                e.lookup.said = if releases.is_empty() { p.look.say("No matching releases found.") } else { p.look.counted("Found %Ln release(s).", releases.len()) }
                 if !releases.is_empty() {
                     // The first one is opened at once.
                     e.lookup.chosen = .Some(0)
@@ -528,7 +528,7 @@ fn draw_lookup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
         tick_box(p, mut v, "original", look.say("Use original date for Date"), l.original, .Lookup(.Original))
     }
     v.row("below", line) { mut v =>
-        let said = if l.busy { look.fill("Contacting %1…", ["MusicBrainz"]) } else if !l.said.is_empty() { l.said.clone() } else if l.release is .None { look.say("Ready.") } else if unsure && !l.unresolved { look.say("Review unmatched or ambiguous tracks before updating files.") } else if edits == 0 { look.say("The selected release produces no metadata changes.") } else if edits == 1 { look.say("1 track will be updated.") } else { look.fill("%1 tracks will be updated.", ["$edits"]) }
+        let said = if l.busy { look.fill("Contacting %1…", ["MusicBrainz"]) } else if !l.said.is_empty() { l.said.clone() } else if l.release is .None { look.say("Ready.") } else if unsure && !l.unresolved { look.say("Review unmatched or ambiguous tracks before updating files.") } else if edits == 0 { look.say("The selected release produces no metadata changes.") } else { look.counted("%Ln track(s) will be updated.", edits) }
         v.text_box("status", said, .Fill, .Fixed { pt: 20.0 }, plain)
         if unsure { tick_box(p, mut v, "unresolved", look.say("Allow updating unresolved tracks"), l.unresolved, .Lookup(.Unresolved)) }
         button(mut v, look, "changes", if count > 0 { look.fill("Changes (%1)…", ["$count"]) } else { look.say("Changes…") }, ui.kit.ButtonStyle { size: .Sm, disabled: count == 0 }, .Lookup(.Changes(true)))
@@ -595,7 +595,7 @@ priv fn draw_changes(p: Player, mut v: ui.View<Msg>, e: Editor, width: f32, heig
     let files: Vec<u64> = []
     for c in all { if !files.contains(c.0) { files.push(c.0) } }
     let plain = v.style(ui.Style { color: .Some(look.colours.text), clip_children: true })
-    v.text_box("summary", look.fill("%1 across %2.", [if all.len() == 1 { look.say("1 metadata change") } else { look.fill("%1 metadata changes", ["${all.len()}"]) }, if files.len() == 1 { look.say("1 file") } else { look.fill("%1 files", ["${files.len()}"]) }]), .Fill, .Fixed { pt: 20.0 }, plain)
+    v.text_box("summary", look.fill("%1 across %2.", [look.counted("%Ln metadata change(s)", all.len()), look.counted("%Ln file(s)", files.len())]), .Fill, .Fixed { pt: 20.0 }, plain)
     let high = height - 20.0 - BUTTON_HEIGHT - 16.0
     let left = p.edge("lookup-changes", 0.32, width)
     let right = width - left - EDGE

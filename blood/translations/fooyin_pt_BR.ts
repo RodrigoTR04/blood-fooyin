@@ -415,12 +415,68 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation>Geral</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Exibição</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Edição de Layout</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Predefinições</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Buscando</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Barra de pesquisa</translation>
     </message>
     <message>
+        <source>Top</source>
+        <translation type="unfinished">Topo</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Inferior</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Biblioteca</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reprodução</translation>
+    </message>
+    <message>
         <source>VBR update interval</source>
         <translation type="unfinished">Intervalo de atualização do VBR</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Decodificando</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Saída</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation type="unfinished">Ganho de repetição</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Lista de reprodução</translation>
     </message>
     <message>
         <source>Tagging</source>
@@ -532,14 +588,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Layout</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reprodução</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Biblioteca</translation>
     </message>
     <message>
         <source>Help</source>
@@ -708,10 +756,6 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Exibição</translation>
-    </message>
-    <message>
         <source>Icon</source>
         <translation type="unfinished">Ícone</translation>
     </message>
@@ -722,10 +766,6 @@
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Saída</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation type="unfinished">Destino</translation>
@@ -760,20 +800,6 @@
     <message>
         <source>Settings…</source>
         <translation>Configurações…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Lista de reprodução</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Geral</translation>
     </message>
 </context>
 <context>
@@ -950,6 +976,17 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Habilitado</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Restaurar padrões</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -994,10 +1031,6 @@
     <message>
         <source>Mute</source>
         <translation type="unfinished">Mutar</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation type="unfinished">Ganho de repetição</translation>
     </message>
     <message>
         <source>Off</source>
@@ -1106,7 +1139,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Abas da lista de reprodução</translation>
     </message>
 </context>
@@ -1140,10 +1173,6 @@
     <message>
         <source>Margins</source>
         <translation type="unfinished">Margens</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Inferior</translation>
     </message>
     <message>
         <source>Colours</source>
@@ -1188,10 +1217,6 @@
         <translation type="unfinished">remover</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Predefinições</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Agrupando</translation>
     </message>
@@ -1212,10 +1237,6 @@
         <translation type="unfinished">Redefinir colunas para o padrão</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Colunas…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Aleatório</translation>
     </message>
@@ -1226,6 +1247,10 @@
     <message>
         <source>Back cover</source>
         <translation>Contracapa</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Incorporar no arquivo</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -1242,10 +1267,6 @@
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Edição de Layout</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Filtro da biblioteca</translation>
@@ -1334,10 +1355,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Altura</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Topo</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -1497,7 +1514,7 @@
         <translation>Tamanho da alça do separador de substituição</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Botões de ferramentas</translation>
     </message>
     <message>
@@ -1563,12 +1580,12 @@
         <translation>Remover pastas de origem vazias</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>Nada a fazer</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Determinando operações…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nada a fazer</translation>
     </message>
     <message>
         <source>Run</source>
@@ -1673,10 +1690,6 @@
         <translation>Idioma:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Interface</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Duração:</translation>
     </message>
@@ -1707,10 +1720,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Tamanho da alça do separador de substituição:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Botões de ferramentas</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -1787,10 +1796,6 @@
     <message>
         <source>Download</source>
         <translation>Baixar</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Incorporar no arquivo</translation>
     </message>
     <message>
         <source>Save Location</source>
@@ -1933,10 +1938,6 @@
         <translation>Se a faixa atual em uma lista de reprodução não estiver disponível, continue silenciosamente para a próxima faixa</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Decodificando</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Decodificadores:</translation>
     </message>
@@ -1955,10 +1956,6 @@
     <message>
         <source>Fade Out</source>
         <translation type="unfinished">Efeito Fade Out</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Habilitado</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -2113,17 +2110,21 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Múltiplas imagens</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Nenhuma capa presente</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation>Definir como raiz</translation>
-    </message>
-</context>
-<context>
-    <name>properties</name>
-    <message>
-        <source>No artwork present</source>
-        <translation>Nenhuma capa presente</translation>
     </message>
 </context>
 <context>
@@ -2199,10 +2200,6 @@
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Restaurar padrões</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation type="unfinished">Dica de ferramenta</translation>

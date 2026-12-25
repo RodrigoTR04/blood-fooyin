@@ -17,6 +17,33 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>General</source>
+        <translation type="unfinished">Generaal</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Koppelvlak</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Top</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Onder</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteek</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Terugspeel</translation>
+    </message>
+</context>
+<context>
     <name>auto_page</name>
     <message>
         <source>None</source>
@@ -42,14 +69,6 @@
         <translation>Kyk</translation>
     </message>
     <message>
-        <source>Playback</source>
-        <translation>Terugspeel</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Biblioteek</translation>
-    </message>
-    <message>
         <source>Help</source>
         <translation>Help</translation>
     </message>
@@ -70,13 +89,6 @@
     <message>
         <source>Settings…</source>
         <translation>Instellings…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">Generaal</translation>
     </message>
 </context>
 <context>
@@ -109,13 +121,6 @@
     </message>
 </context>
 <context>
-    <name>lyrics_looks</name>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Onder</translation>
-    </message>
-</context>
-<context>
     <name>menu</name>
     <message>
         <source>Artwork</source>
@@ -124,13 +129,6 @@
     <message>
         <source>remove</source>
         <translation type="unfinished">verwyder</translation>
-    </message>
-</context>
-<context>
-    <name>options_filters</name>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Top</translation>
     </message>
 </context>
 <context>
@@ -157,10 +155,6 @@
 </context>
 <context>
     <name>pages_table</name>
-    <message>
-        <source>Interface</source>
-        <translation type="unfinished">Koppelvlak</translation>
-    </message>
     <message>
         <source>Left:</source>
         <translation type="unfinished">Links:</translation>

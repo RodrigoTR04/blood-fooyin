@@ -647,12 +647,64 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">General</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Interfície</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Visualització</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Preajustos</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Buscant</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Barra de cerca</translation>
     </message>
     <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Avall de tot</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Biblioteca</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Reproducció</translation>
+    </message>
+    <message>
         <source>VBR update interval</source>
         <translation type="unfinished">Interval d'actualització de VBR</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Descodificació</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Sortida</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation type="unfinished">Guany de volum</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Llista de reproducció</translation>
+    </message>
+    <message>
+        <source>Tag Editor</source>
+        <translation>Editor d'etiquetes</translation>
     </message>
     <message>
         <source>Tagging</source>
@@ -768,14 +820,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Disseny</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Reproducció</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Biblioteca</translation>
     </message>
     <message>
         <source>Help</source>
@@ -964,10 +1008,6 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Visualització</translation>
-    </message>
-    <message>
         <source>Icon</source>
         <translation type="unfinished">Icona</translation>
     </message>
@@ -978,10 +1018,6 @@
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Sortida</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation type="unfinished">Destinació</translation>
@@ -1024,20 +1060,6 @@
     <message>
         <source>Settings…</source>
         <translation>Configuració…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Llista de reproducció</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">General</translation>
     </message>
 </context>
 <context>
@@ -1238,6 +1260,21 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activat</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation type="unfinished">Script d'ordenació</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Restaura els valors predeterminats</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1286,10 +1323,6 @@
     <message>
         <source>Mute</source>
         <translation type="unfinished">Silencia</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation type="unfinished">Guany de volum</translation>
     </message>
     <message>
         <source>Scrobbling</source>
@@ -1438,7 +1471,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Pestanyes de llista de reproducció</translation>
     </message>
 </context>
@@ -1480,10 +1513,6 @@
     <message>
         <source>Margins</source>
         <translation type="unfinished">Marges</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Avall de tot</translation>
     </message>
     <message>
         <source>Current line font</source>
@@ -1560,10 +1589,6 @@
         <translation type="unfinished">elimina</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Preajustos</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Agrupant</translation>
     </message>
@@ -1592,10 +1617,6 @@
         <translation type="unfinished">Restableix les columnes a l'estat predeterminat</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Columna…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Aleatori</translation>
     </message>
@@ -1606,6 +1627,10 @@
     <message>
         <source>Back cover</source>
         <translation type="unfinished">Contraportada</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Incrusta al fitxer</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -1873,7 +1898,7 @@
         <translation>Sobreescriu la mida dels divisors</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Botons d'eines</translation>
     </message>
     <message>
@@ -1933,6 +1958,14 @@
         <translation type="unfinished">Nom del fitxer</translation>
     </message>
     <message>
+        <source>Synced lyric tag</source>
+        <translation>Etiqueta de lletra sincronitzada</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Etiqueta de lletra no sincronitzada</translation>
+    </message>
+    <message>
         <source>Save Format</source>
         <translation>Format al desar</translation>
     </message>
@@ -1983,12 +2016,12 @@
         <translation>Elimina les carpetes font buides</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>No hi ha res a fer</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Determinant operacions…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>No hi ha res a fer</translation>
     </message>
     <message>
         <source>Run</source>
@@ -2089,10 +2122,6 @@
         <translation>Idioma:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Interfície</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Durada:</translation>
     </message>
@@ -2123,10 +2152,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Sobreescriu la mida dels divisors:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Botons d'eines</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -2203,10 +2228,6 @@
     <message>
         <source>Download</source>
         <translation>Descàrrega</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Incrusta al fitxer</translation>
     </message>
     <message>
         <source>Save Location</source>
@@ -2405,10 +2426,6 @@
         <translation>Patró de classificació d'àlbums:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Descodificació</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Descodificadors:</translation>
     </message>
@@ -2431,10 +2448,6 @@
     <message>
         <source>Seek</source>
         <translation type="unfinished">Cerca</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Activat</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -2597,10 +2610,6 @@
         <translation>Dreceres</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Editor d'etiquetes</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation type="unfinished">Camps</translation>
     </message>
@@ -2748,6 +2757,17 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Múltiples imatges</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Sense art gràfic present</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -2767,10 +2787,6 @@
     <message>
         <source>Paste fields</source>
         <translation>Enganxa els camps</translation>
-    </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>Sense art gràfic present</translation>
     </message>
 </context>
 <context>
@@ -2873,7 +2889,7 @@
 <context>
     <name>searches</name>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Resultats de la cerca</translation>
     </message>
 </context>
@@ -2901,10 +2917,6 @@
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Restaura els valors predeterminats</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation type="unfinished">Descripció emergent</translation>
@@ -3006,6 +3018,13 @@
     <message>
         <source>Browse</source>
         <translation>Navega</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished">Selecciona-ho tot</translation>
     </message>
 </context>
 </TS>

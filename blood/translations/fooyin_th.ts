@@ -33,6 +33,29 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>General</source>
+        <translation type="unfinished">การตั้งค่าทั่วไป</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">อินเตอร์เฟซ</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">แสดง</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>ไลบรารี</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>การเล่น</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -61,14 +84,6 @@
         <translation>ดู</translation>
     </message>
     <message>
-        <source>Playback</source>
-        <translation>การเล่น</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>ไลบรารี</translation>
-    </message>
-    <message>
         <source>Help</source>
         <translation>ช่วย</translation>
     </message>
@@ -90,20 +105,6 @@
     <message>
         <source>Right</source>
         <translation>%ขวา</translation>
-    </message>
-</context>
-<context>
-    <name>command_button</name>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">แสดง</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">การตั้งค่าทั่วไป</translation>
     </message>
 </context>
 <context>
@@ -175,10 +176,6 @@
 </context>
 <context>
     <name>pages_table</name>
-    <message>
-        <source>Interface</source>
-        <translation type="unfinished">อินเตอร์เฟซ</translation>
-    </message>
     <message>
         <source>Alignment:</source>
         <translation type="unfinished">จัดตำแหน่ง:</translation>

@@ -1023,12 +1023,32 @@
         <translation>Encoding preferred when the best automatic match is Latin-compatible single-byte text</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation type="unfinished">Auto</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>Text Encoding</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>Image allocation limit</translation>
     </message>
     <message>
         <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
         <translation>Maximum image allocation size in MB. Set to 0 to disable the limit.</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Display</translation>
     </message>
     <message>
         <source>Menu levels</source>
@@ -1039,12 +1059,20 @@
         <translation>Number of widget levels shown in the layout editing context menu</translation>
     </message>
     <message>
+        <source>Layout Editing</source>
+        <translation>Layout Editing</translation>
+    </message>
+    <message>
         <source>‘Editable’ allows preset names to be entered directly.
 ‘Selection only’ opens a naming dialog when saving.
 Applies when preset controls are next opened.</source>
         <translation>“Editable” allows preset names to be entered directly.
 “Selection only” opens a naming dialog when saving.
 Applies when preset controls are next opened.</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Presets</translation>
     </message>
     <message>
         <source>Focus seekbars when clicked</source>
@@ -1055,6 +1083,10 @@ Applies when preset controls are next opened.</translation>
         <translation>Give seekbars keyboard focus after clicking them</translation>
     </message>
     <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Seeking</translation>
+    </message>
+    <message>
         <source>Drag only after selecting</source>
         <translation>Drag only after selecting</translation>
     </message>
@@ -1063,12 +1095,28 @@ Applies when preset controls are next opened.</translation>
         <translation>Require a row to be selected before it can be dragged from item views</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation type="unfinished">Selection</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Search Bar</translation>
     </message>
     <message>
+        <source>Top</source>
+        <translation type="unfinished">Top</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Bottom</translation>
+    </message>
+    <message>
         <source>Compression level</source>
         <translation>Compression level</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Library</translation>
     </message>
     <message>
         <source>Buffer length for remote streams</source>
@@ -1077,6 +1125,14 @@ Applies when preset controls are next opened.</translation>
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>Maximum decoded audio buffered for remote streams</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Playback</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>Buffering</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1123,6 +1179,14 @@ Changes apply to newly opened streams.</translation>
         <translation>Interval used to refresh VBR playback information. Set to 0 to disable.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>Decoding</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Output</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>Automatic resampling preference</translation>
     </message>
@@ -1155,6 +1219,26 @@ Changes apply to newly opened streams.</translation>
         <translation>ReplayGain value written to the Opus header when updating metadata</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>Use Track Gain</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>Use Album Gain</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>Leave null</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Playlist</translation>
+    </message>
+    <message>
         <source>Delay before starting inline editing after clicking a selected editable cell</source>
         <translation>Delay before starting inline editing after clicking a selected editable cell</translation>
     </message>
@@ -1167,12 +1251,24 @@ Changes apply to newly opened streams.</translation>
         <translation>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>Tag Editor</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>Auto Fill</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>Split manually edited multivalue tags on</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>Whitespace-separated list of separators used when editing multivalue tag fields.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>Editing</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1203,12 +1299,36 @@ Changes apply to newly opened streams.</translation>
         <translation>ID3v2 revision used when writing MP3 tags</translation>
     </message>
     <message>
+        <source>Write ID3v2.3 tags</source>
+        <translation>Write ID3v2.3 tags</translation>
+    </message>
+    <message>
+        <source>Write ID3v2.4 tags</source>
+        <translation>Write ID3v2.4 tags</translation>
+    </message>
+    <message>
         <source>Tag writing scheme for untagged files</source>
         <translation>Tag writing scheme for untagged files</translation>
     </message>
     <message>
         <source>Tag types created when writing an MP3 file that has no existing tags</source>
         <translation>Tag types created when writing an MP3 file that has no existing tags</translation>
+    </message>
+    <message>
+        <source>ID3v2 + ID3v1</source>
+        <translation>ID3v2 + ID3v1</translation>
+    </message>
+    <message>
+        <source>ID3v2</source>
+        <translation>ID3v2</translation>
+    </message>
+    <message>
+        <source>APE + ID3v1</source>
+        <translation>APE + ID3v1</translation>
+    </message>
+    <message>
+        <source>APE</source>
+        <translation>APE</translation>
     </message>
 </context>
 <context>
@@ -1298,6 +1418,13 @@ Changes apply to newly opened streams.</translation>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Add and arrange widgets to customize your layout.</translation>
     </message>
+    <message numerus="yes">
+        <source>Remove %Ln playlist(s)?</source>
+        <translation>
+            <numerusform>Remove %Ln playlist?</numerusform>
+            <numerusform>Remove %Ln playlists?</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Preset name</source>
         <translation type="unfinished">Preset name</translation>
@@ -1309,6 +1436,13 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
         <translation>Could not move “%1” to the trash. Delete it permanently?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Could not move %Ln file(s) to the trash. Delete them permanently?</source>
+        <translation>
+            <numerusform>Could not move %Ln file to the trash. Delete it permanently?</numerusform>
+            <numerusform>Could not move %Ln files to the trash. Delete them permanently?</numerusform>
+        </translation>
     </message>
     <message>
         <source>Rename Layout</source>
@@ -1453,14 +1587,6 @@ Changes apply to newly opened streams.</translation>
         <translation>Layout</translation>
     </message>
     <message>
-        <source>Playback</source>
-        <translation>Playback</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Library</translation>
-    </message>
-    <message>
         <source>Help</source>
         <translation>Help</translation>
     </message>
@@ -1600,6 +1726,13 @@ Changes apply to newly opened streams.</translation>
         <source>Importing radio stations…</source>
         <translation>Importing radio stations…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>Exported %n radio station.</numerusform>
+            <numerusform>Exported %n radio stations.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>columns</name>
@@ -1715,10 +1848,6 @@ Changes apply to newly opened streams.</translation>
         <translation>Button</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Display</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>Icon only</translation>
     </message>
@@ -1760,10 +1889,6 @@ Changes apply to newly opened streams.</translation>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>Output</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>Destination</translation>
@@ -1989,20 +2114,6 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Playlist</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>General</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -2015,6 +2126,13 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Remove…</source>
         <translation>Remove…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>Station</translation>
     </message>
 </context>
 <context>
@@ -2300,6 +2418,37 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>Column presets are shared across all widgets.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>Grouping script</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation type="unfinished">Display script</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>Sort Script</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Restore Defaults</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Apply</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2360,10 +2509,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
     </message>
     <message>
         <source>ReplayGain disabled</source>
@@ -2437,6 +2582,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Latest Search</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Dismiss</translation>
     </message>
 </context>
 <context>
@@ -2516,11 +2665,11 @@ Changes apply to newly opened streams.</translation>
         <translation>Play/Pause</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>Next Preset</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>Previous Preset</translation>
     </message>
     <message>
@@ -2632,7 +2781,7 @@ Changes apply to newly opened streams.</translation>
         <translation>Toggle scrobbling</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>Random Preset</translation>
     </message>
     <message>
@@ -2719,7 +2868,7 @@ Changes apply to newly opened streams.</translation>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Playlist Tabs</translation>
     </message>
 </context>
@@ -2740,6 +2889,13 @@ Changes apply to newly opened streams.</translation>
         <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
         <translation>Use the original release date for the Date tag instead of this specific release’s date.</translation>
     </message>
+    <message numerus="yes">
+        <source>Found %Ln release(s).</source>
+        <translation>
+            <numerusform>Found %Ln release.</numerusform>
+            <numerusform>Found %Ln releases.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -2756,6 +2912,13 @@ Changes apply to newly opened streams.</translation>
         <source>Match / Δ</source>
         <translation>Match/Δ</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln track(s) will be updated.</source>
+        <translation>
+            <numerusform>%Ln track will be updated.</numerusform>
+            <numerusform>%Ln tracks will be updated.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>The local and retrieved durations differ by more than 10 seconds.</source>
         <translation>The local and retrieved durations differ by more than 10 seconds.</translation>
@@ -2767,6 +2930,20 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Country</source>
         <translation type="unfinished">Country</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln metadata change(s)</source>
+        <translation>
+            <numerusform>%Ln metadata change</numerusform>
+            <numerusform>%Ln metadata changes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s)</source>
+        <translation>
+            <numerusform>%Ln file</numerusform>
+            <numerusform>%Ln files</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -2787,20 +2964,12 @@ Changes apply to newly opened streams.</translation>
         <source>No lyrics found</source>
         <translation>No lyrics found</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Apply</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation type="unfinished">Margins</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Bottom</translation>
     </message>
     <message>
         <source>Centre last line</source>
@@ -2953,10 +3122,6 @@ Changes apply to newly opened streams.</translation>
         <translation>remove</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Presets</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Grouping</translation>
     </message>
@@ -2997,10 +3162,6 @@ Changes apply to newly opened streams.</translation>
         <translation type="unfinished">Reset columns to default</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>Columns…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Shuffle</translation>
     </message>
@@ -3011,6 +3172,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Back cover</source>
         <translation>Back Cover</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Embed in file</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -3027,10 +3192,6 @@ Changes apply to newly opened streams.</translation>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Layout Editing</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Library Filter</translation>
@@ -3077,6 +3238,21 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Copy log</source>
         <translation>Copy Log</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Pitch shift</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>Add to Per-Track</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>Add to Master</translation>
     </message>
 </context>
 <context>
@@ -3195,10 +3371,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Corner radius</source>
         <translation>Corner radius</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Top</translation>
     </message>
     <message>
         <source>Below</source>
@@ -3564,7 +3736,7 @@ Higher values make side artwork fainter.</translation>
         <translation>Override splitter handle size</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Tool Buttons</translation>
     </message>
     <message>
@@ -3670,6 +3842,14 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Filename</source>
         <translation>Filename</translation>
+    </message>
+    <message>
+        <source>Synced lyric tag</source>
+        <translation>Synced lyric tag</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Unsynced lyric tag</translation>
     </message>
     <message>
         <source>Save Format</source>
@@ -3809,9 +3989,12 @@ Higher values make side artwork fainter.</translation>
         <source>Skipped: %1</source>
         <translation>Skipped: %1</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>Nothing to do</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>Pending operation: %Ln</numerusform>
+            <numerusform>Pending operations: %Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>Finishing operations…</source>
@@ -3820,6 +4003,10 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Determining operations…</source>
         <translation>Determining operations…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Nothing to do</translation>
     </message>
     <message>
         <source>Run</source>
@@ -3915,6 +4102,20 @@ Higher values make side artwork fainter.</translation>
         <source>More</source>
         <translation>More</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>Resume decoding below %Ln ms</numerusform>
+            <numerusform>Resume decoding below %Ln ms</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>Pause decoding at %Ln ms</numerusform>
+            <numerusform>Pause decoding at %Ln ms</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -3941,10 +4142,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Language:</source>
         <translation>Language:</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation>Interface</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -3987,10 +4184,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Prevent other splitter handles and parent splitters from changing the size of a locked widget.</translation>
     </message>
     <message>
-        <source>Tool Buttons</source>
-        <translation>Tool Buttons</translation>
-    </message>
-    <message>
         <source>Track Display</source>
         <translation>Track Display</translation>
     </message>
@@ -4003,12 +4196,30 @@ Higher values make side artwork fainter.</translation>
         <translation>Full star symbol:</translation>
     </message>
     <message>
+        <source>Symbol used for full stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>Symbol used for full stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when “Use custom rating symbols” is enabled.</translation>
+    </message>
+    <message>
         <source>Half star symbol:</source>
         <translation>Half star symbol:</translation>
     </message>
     <message>
+        <source>Symbol used for half stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>Symbol used for half stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when “Use custom rating symbols” is enabled.</translation>
+    </message>
+    <message>
         <source>Empty star symbol:</source>
         <translation>Empty star symbol:</translation>
+    </message>
+    <message>
+        <source>Symbol used for empty stars in %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>Symbol used for empty stars in %rating_stars_padded%.
+Also used in rating editors when “Use custom rating symbols” is enabled.</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -4089,6 +4300,12 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Effects</source>
         <translation type="unfinished">Effects</translation>
+    </message>
+    <message>
+        <source>Uses an opaque theme base colour beneath the artwork to keep colouring consistent across widgets.
+When disabled, the artwork blends with each widget’s own background.</source>
+        <translation>Uses an opaque theme base color beneath the artwork to keep coloring consistent across widgets.
+When disabled, the artwork blends with each widget’s own background.</translation>
     </message>
     <message>
         <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
@@ -4185,10 +4402,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Download</source>
         <translation>Download</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Embed in file</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -4419,8 +4632,24 @@ Higher values make side artwork fainter.</translation>
         <translation>Overwrite playcount in database when files are re-read</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>Overwrite rating in database when songs are re-read</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -4557,6 +4786,12 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>Write WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -4707,10 +4942,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Album sorting pattern:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Decoding</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Decoders:</translation>
     </message>
@@ -4829,10 +5060,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Now Playing</source>
         <translation>Now Playing</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>Enabled</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -5115,10 +5342,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Path type:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation type="unfinished">Auto</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>Absolute</translation>
     </message>
@@ -5191,10 +5414,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Confirmation threshold:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Tag Editor</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>Fields</translation>
     </message>
@@ -5229,6 +5448,14 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Conflict policy:</source>
         <translation>Conflict policy:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -5482,6 +5709,35 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>Auto-export to file</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>Multiple images</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Artwork found in %Ln file</numerusform>
+            <numerusform>Artwork found in %Ln files</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln file selected</numerusform>
+            <numerusform>%Ln files selected</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>No artwork present</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -5497,6 +5753,27 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>Library scan finished: %1, %2, %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>%Ln track added</numerusform>
+            <numerusform>%Ln tracks added</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>%Ln track updated</numerusform>
+            <numerusform>%Ln tracks updated</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>%Ln track removed</numerusform>
+            <numerusform>%Ln tracks removed</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -5525,10 +5802,6 @@ Higher values make side artwork fainter.</translation>
         <source>Capitalise</source>
         <translation>Capitalize</translation>
     </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>No artwork present</translation>
-    </message>
 </context>
 <context>
     <name>queue_part</name>
@@ -5550,10 +5823,6 @@ Higher values make side artwork fainter.</translation>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>Station</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>Votes</translation>
@@ -5659,11 +5928,7 @@ Higher values make side artwork fainter.</translation>
         <translation>Folder containing .milk presets</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>Full Screen</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>Shuffle Presets</translation>
     </message>
     <message>
@@ -5811,7 +6076,7 @@ Higher values make side artwork fainter.</translation>
 <context>
     <name>searches</name>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Search Results</translation>
     </message>
 </context>
@@ -5878,10 +6143,6 @@ Higher values make side artwork fainter.</translation>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Restore Defaults</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>Tooltip</translation>
@@ -6038,6 +6299,13 @@ Higher values make side artwork fainter.</translation>
         <source>Copy of %1</source>
         <translation>Copy of %1</translation>
     </message>
+    <message numerus="yes">
+        <source>Update ‘%1’ (%Ln playlist(s))</source>
+        <translation>
+            <numerusform>Update “%1” (%Ln playlist)</numerusform>
+            <numerusform>Update “%1” (%Ln playlists)</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Subheaders</source>
         <translation>Subheaders</translation>
@@ -6053,6 +6321,13 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Display covers below every subheader</source>
         <translation>Display covers below every subheader</translation>
+    </message>
+    <message numerus="yes">
+        <source>Used by %Ln playlist(s)</source>
+        <translation>
+            <numerusform>Used by %Ln playlist</numerusform>
+            <numerusform>Used by %Ln playlists</numerusform>
+        </translation>
     </message>
     <message>
         <source>Override height</source>
@@ -6078,8 +6353,12 @@ Higher values make side artwork fainter.</translation>
         <translation>Zoom</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>Lock Current Preset</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Full Screen</translation>
     </message>
 </context>
 <context>
@@ -6091,6 +6370,13 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Browse</source>
         <translation>Browse</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>Select all</translation>
     </message>
 </context>
 </TS>

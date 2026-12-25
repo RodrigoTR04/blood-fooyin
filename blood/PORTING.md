@@ -64,7 +64,8 @@ A lot, see [GAPS.md](GAPS.md).
 
 Settings has the languages in `translations/`, which has to be next to the program, or in `~/.local/share/fooyin-blood/`. The
 files are like the C++ version's, so Qt Linguist opens them. They start with what that has translated already, which is at most
-1,800 of about 3,800 texts, as the settings and menus have the same words. The rest is in English. The window is in the desktop's
+1,930 of 3,900 texts, as the settings and menus have the same words. Texts about a number have the plural forms of each language.
+The rest is in English. The window is in the desktop's
 language unless another one is chosen. `python3 tools/translations.py de` puts everything that can be translated in that language's file, and
 without a language it brings all of them up to date after texts changed.
 
@@ -174,8 +175,8 @@ interface" below for why.
 - Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
 - The spectrogram that moves is drawn again up to 30 times a second and in whole pixels, so it moves less smoothly than the
   C++ version's.
-- Of what a theme file can say about how controls look, about half is drawn. What isn't is only kept, and is grey in the window
-  for it: outlines for the keyboard's focus, reliefs, halos, tapered sliders, borders that change their width under the pointer,
+- Of what a theme file can say about how controls look, about half is drawn. What isn't is only kept, and only in the window
+  for it if that's asked for: outlines for the keyboard's focus, reliefs, halos, tapered sliders, borders that change their width under the pointer,
   icons in another colour, dock widgets, and buttons with two parts.
 - FFmpeg can't use a proxy over SOCKS5, so stations go through one of the program's own then, which only this computer can
   reach and only with a key that's new each time (`online/relay.blood`).

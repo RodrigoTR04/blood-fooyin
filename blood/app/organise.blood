@@ -311,7 +311,7 @@ pub fn draw_organise(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         }
     }
     v.row("below", line) { mut v =>
-        let said = if o.busy && o.ran { if o.to_do > 1 { l.fill("Pending operations: %1", ["${o.to_do}"]) } else { l.say("Finishing operations…") } } else if o.busy { l.say("Determining operations…") } else if o.stopped == 1 { l.say("Stopped: 1 operation not run") } else if o.stopped > 1 { l.fill("Stopped: %1 operations not run", ["${o.stopped}"]) } else if o.steps is .Some(_) { if able == 0 { l.say("Nothing to do") } else if able == 1 { l.say("Pending operation: 1") } else { l.fill("Pending operations: %1", ["$able"]) } } else { p.message.clone() }
+        let said = if o.busy && o.ran { if o.to_do > 1 { l.counted("Pending operation(s): %Ln", o.to_do) } else { l.say("Finishing operations…") } } else if o.busy { l.say("Determining operations…") } else if o.stopped > 0 { l.counted("Stopped: %Ln operation(s) not run", o.stopped) } else if o.steps is .Some(_) { if able == 0 { l.say("Nothing to do") } else { l.counted("Pending operation(s): %Ln", able) } } else { p.message.clone() }
         v.text_box("status", said, .Fill, .Fixed { pt: 20.0 }, plain)
         if o.busy && o.ran { button(mut v, l, "stop", l.say("Stop"), ui.kit.ButtonStyle { size: .Sm, disabled: o.stopping }, .Organise(.Stop)) } else { button(mut v, l, "run", l.say("Run"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: o.busy || able == 0 }, .Organise(.Start)) }
         button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Organise(.Close))

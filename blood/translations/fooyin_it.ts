@@ -221,6 +221,61 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>General</source>
+        <translation>Generale</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interfaccia</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visualizzazione</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Modifica Layout</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Preset</translation>
+    </message>
+    <message>
+        <source>Selection</source>
+        <translation>Selezione</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>In alto</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>In basso</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Libreria</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Riproduzione</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Decodifica</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Playlist</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -446,14 +501,6 @@
         <translation>Layout</translation>
     </message>
     <message>
-        <source>Playback</source>
-        <translation>Riproduzione</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Libreria</translation>
-    </message>
-    <message>
         <source>Help</source>
         <translation>Aiuto</translation>
     </message>
@@ -629,10 +676,6 @@
         <translation>Pulsante</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Visualizzazione</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>Solo icona</translation>
     </message>
@@ -678,10 +721,6 @@
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>Output</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>Destinazione</translation>
@@ -899,20 +938,6 @@
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Playlist</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Generale</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -1078,6 +1103,21 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Abilitato</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>Script di raggruppamento</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Ripristina le impostazioni predefinite</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1240,10 +1280,6 @@
         <source>Margins</source>
         <translation>Margini</translation>
     </message>
-    <message>
-        <source>Bottom</source>
-        <translation>In basso</translation>
-    </message>
 </context>
 <context>
     <name>main</name>
@@ -1287,10 +1323,6 @@
         <translation>rimuovi</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>Preset</translation>
-    </message>
-    <message>
         <source>Move right</source>
         <translation>Sposta a destra</translation>
     </message>
@@ -1303,10 +1335,6 @@
         <translation>Centro</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>Colonne…</translation>
-    </message>
-    <message>
         <source>Front cover</source>
         <translation>Copertina Frontale</translation>
     </message>
@@ -1314,13 +1342,13 @@
         <source>Back cover</source>
         <translation>Copertina Posteriore</translation>
     </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Incorpora nel file</translation>
+    </message>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Modifica Layout</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Filtro Libreria</translation>
@@ -1344,6 +1372,17 @@
     <message>
         <source>Restore defaults</source>
         <translation>Ripristina le impostazioni predefinite</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>Aggiungi a Per-Traccia</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>Aggiungi al Master</translation>
     </message>
 </context>
 <context>
@@ -1390,10 +1429,6 @@
     <message>
         <source>View mode</source>
         <translation>Modalità di visualizzazione</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation>In alto</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -1650,10 +1685,6 @@
         <translation>Lingua:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Interfaccia</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation>Durata:</translation>
     </message>
@@ -1766,10 +1797,6 @@
         <translation>Download</translation>
     </message>
     <message>
-        <source>Embed in file</source>
-        <translation>Incorpora nel file</translation>
-    </message>
-    <message>
         <source>File type:</source>
         <translation>Tipo di file:</translation>
     </message>
@@ -1870,10 +1897,6 @@
         <translation>Scala byte grezza 0–255</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Decodifica</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Decoders:</translation>
     </message>
@@ -1900,10 +1923,6 @@
     <message>
         <source>DSP chain presets</source>
         <translation>Preset catena DSP</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>Abilitato</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -2002,6 +2021,35 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>Esportazione automatica in file</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>Immagini multiple</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Copertina trovata in %Ln file</numerusform>
+            <numerusform>Copertina trovata in %Ln files</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln file selezionato</numerusform>
+            <numerusform>%Ln files selezionati</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Nessun artwork presente</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -2011,8 +2059,8 @@
 <context>
     <name>properties</name>
     <message>
-        <source>No artwork present</source>
-        <translation>Nessun artwork presente</translation>
+        <source>Lookup metadata…</source>
+        <translation>Cerca metadati…</translation>
     </message>
 </context>
 <context>
@@ -2048,13 +2096,6 @@
     <message>
         <source>Maximum</source>
         <translation>Massimo</translation>
-    </message>
-</context>
-<context>
-    <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Ripristina le impostazioni predefinite</translation>
     </message>
 </context>
 <context>
@@ -2129,6 +2170,13 @@
     <message>
         <source>Browse</source>
         <translation>Sfoglia</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>Seleziona tutto</translation>
     </message>
 </context>
 </TS>

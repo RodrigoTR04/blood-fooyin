@@ -1087,12 +1087,32 @@
         <translation>Textkod föredragen när den bästa automatiska matchningen är latinkompatibel en-byte-text</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Generellt</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>Teckenkod</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>Bildallokeringsgräns</translation>
     </message>
     <message>
         <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
         <translation>Maximal bildallokeringsstorlek i MB. Sätt till 0 för att stänga av begränsningen.</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Gränssnitt</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visning</translation>
     </message>
     <message>
         <source>Menu levels</source>
@@ -1103,12 +1123,24 @@
         <translation>Antal widgetnivåer som visas i layoutredigeringens snabbmeny</translation>
     </message>
     <message>
+        <source>Layout Editing</source>
+        <translation>Layoutredigering</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Förinställningar</translation>
+    </message>
+    <message>
         <source>Focus seekbars when clicked</source>
         <translation>Fokusera på letrutor när klickad</translation>
     </message>
     <message>
         <source>Give seekbars keyboard focus after clicking them</source>
         <translation>Ge letrutor tangentbordsfokus efter att ha klickat på dem</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>Letande</translation>
     </message>
     <message>
         <source>Drag only after selecting</source>
@@ -1119,12 +1151,32 @@
         <translation>Kräv att en rad är vald innan den kan dras från föremålsvyer</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation>Selektion</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Sökfält</translation>
     </message>
     <message>
         <source>Visibility and position of the search bar in the settings dialog</source>
         <translation>Synlighet och position på sökfältet i inställningsdialogen</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Dold</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>Topp</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Botten</translation>
+    </message>
+    <message>
+        <source>Settings Dialog</source>
+        <translation>Inställningsdialog</translation>
     </message>
     <message>
         <source>Compression level</source>
@@ -1137,6 +1189,14 @@ Changes take effect after restarting fooyin.</source>
 Ändringar träder i kraft efter att ha startat om fooyin.</translation>
     </message>
     <message>
+        <source>Library</source>
+        <translation>Bibliotek</translation>
+    </message>
+    <message>
+        <source>Metadata Compression</source>
+        <translation>Metadatakomprimering</translation>
+    </message>
+    <message>
         <source>Extra tags to compress below the threshold</source>
         <translation>Extrataggar att komprimera under gränsen</translation>
     </message>
@@ -1147,6 +1207,14 @@ Changes take effect after restarting fooyin.</source>
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>Maximal avkodat ljud buffrat för fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Uppspelning</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>Buffring</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1193,6 +1261,14 @@ Changes apply to newly opened streams.</source>
         <translation>Intervall för uppdatering av VBR-uppspelningsinformation. Sätt till 0 för att stänga av.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>Avkodning</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Utmatning</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>Automatisk omsamplingspreferens</translation>
     </message>
@@ -1225,8 +1301,28 @@ Changes apply to newly opened streams.</source>
         <translation>ReplayGain-värde skrivet till Opus-rubriken när metadata uppdateras</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>Använd spårförstärkning</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>Använd albumförstärkning</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>Lämna som null</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
         <source>Confirm before removing playlists</source>
         <translation>Bekräfta innan borttagning av spellistor</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Spellista</translation>
     </message>
     <message>
         <source>Inline editing delay</source>
@@ -1245,12 +1341,24 @@ Changes apply to newly opened streams.</source>
         <translation>Mellanslagsseparerad lista av separatorer som används när multivärdes-taggfält autofylls.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>Taggredigerare</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>Autofyll</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>Splitta manuellt redigerade multivärdestaggar på</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>Mellanslagsseparerad lista av separatorer som används när multivärdes-taggfält redigeras.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>Redigering</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1281,6 +1389,14 @@ Changes apply to newly opened streams.</source>
         <translation>ID3v2-version som används för skrivning av MP3-taggar</translation>
     </message>
     <message>
+        <source>Write ID3v2.3 tags</source>
+        <translation>Skriv ID3v2.3-taggar</translation>
+    </message>
+    <message>
+        <source>Write ID3v2.4 tags</source>
+        <translation>Skriv ID3v2.4-taggar</translation>
+    </message>
+    <message>
         <source>Tag writing scheme for untagged files</source>
         <translation>Taggskrivningsplan för otaggade filer</translation>
     </message>
@@ -1289,8 +1405,28 @@ Changes apply to newly opened streams.</source>
         <translation>Taggtyper som skapas vid skrivning till en MP3-fil som inte har existerande taggar</translation>
     </message>
     <message>
+        <source>ID3v2 + ID3v1</source>
+        <translation>ID3v2 + ID3v1</translation>
+    </message>
+    <message>
+        <source>ID3v2</source>
+        <translation>ID3v2</translation>
+    </message>
+    <message>
+        <source>APE + ID3v1</source>
+        <translation>APE + ID3v1</translation>
+    </message>
+    <message>
+        <source>APE</source>
+        <translation>APE</translation>
+    </message>
+    <message>
         <source>Confirm before wiping writable tags</source>
         <translation>Bekräfta innan rensning av skrivbara taggar</translation>
+    </message>
+    <message>
+        <source>Metadata Lookup</source>
+        <translation>Metadatauppsökning</translation>
     </message>
 </context>
 <context>
@@ -1384,6 +1520,13 @@ Changes apply to newly opened streams.</source>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Lägg till och arrangera widgetar för att anpassa din layout.</translation>
     </message>
+    <message numerus="yes">
+        <source>Remove %Ln playlist(s)?</source>
+        <translation>
+            <numerusform>Ta bort %Ln spellista?</numerusform>
+            <numerusform>Ta bort %Ln spellistor?</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Preset name</source>
         <translation>Förinställningsnamn</translation>
@@ -1395,6 +1538,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
         <translation>Kunde inte flytta ”%1” till papperskorgen. Radera den permanent?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Could not move %Ln file(s) to the trash. Delete them permanently?</source>
+        <translation>
+            <numerusform>Kunde inte flytta %Ln fil till papperskorgen. Radera den permanent?</numerusform>
+            <numerusform>Kunde inte flytta %Ln filer till papperskorgen. Radera dem permanent?</numerusform>
+        </translation>
     </message>
     <message>
         <source>Permanent deletion cannot be undone.</source>
@@ -1631,6 +1781,13 @@ Changes apply to newly opened streams.</source>
         <source>No matching tracks</source>
         <translation>Inga matchande spår</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln matching track(s)</source>
+        <translation>
+            <numerusform>%Ln matchande spår</numerusform>
+            <numerusform>%Ln matchande spår</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Query:</source>
         <translation>Fråga:</translation>
@@ -1661,14 +1818,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Layout</source>
         <translation>Layout</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>Uppspelning</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Bibliotek</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1841,6 +1990,13 @@ Changes apply to newly opened streams.</source>
         <source>Importing radio stations…</source>
         <translation>Importerar radiostationer…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>Exporterade %n radiostation.</numerusform>
+            <numerusform>Exporterade %n radiostationer.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Choose…</source>
         <translation>Välj…</translation>
@@ -1960,10 +2116,6 @@ Changes apply to newly opened streams.</source>
         <translation>Knapp</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Visning</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>Endast ikon</translation>
     </message>
@@ -2026,10 +2178,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>Utmatning</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>Destination</translation>
@@ -2263,20 +2411,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Spellista</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Generellt</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -2289,6 +2423,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Remove…</source>
         <translation>Ta bort…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>Station</translation>
     </message>
 </context>
 <context>
@@ -2614,6 +2755,37 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>Kolumnförinställningar är delade mellan alla widgetar.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>På</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>Grupperingsskript</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation>Displayskript</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>Sorteringsskript</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Återställ defaulter</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Verkställ</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2682,10 +2854,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
     </message>
     <message>
         <source>ReplayGain disabled</source>
@@ -2759,6 +2927,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Senaste sökning</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Stäng</translation>
     </message>
 </context>
 <context>
@@ -2838,11 +3010,11 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Spela/Pausa</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>Nästa förinställning</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>Föregående förinställning</translation>
     </message>
     <message>
@@ -2978,7 +3150,7 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Tåggla skrobbling</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>Slumpmässig förinställning</translation>
     </message>
     <message>
@@ -3073,12 +3245,19 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Spellistsflikar</translation>
     </message>
     <message>
         <source>Name of the playlist</source>
         <translation>Spellistans namn</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Enable all supported formats</source>
+        <translation>Sätt på alla stödda format</translation>
     </message>
 </context>
 <context>
@@ -3149,6 +3328,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>No matching releases found.</source>
         <translation>Inga matchande utsläpp hittades.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %Ln release(s).</source>
+        <translation>
+            <numerusform>Hittade %Ln utsläpp.</numerusform>
+            <numerusform>Hittade %Ln utsläpp.</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1 ID</source>
@@ -3230,6 +3416,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>The selected release produces no metadata changes.</source>
         <translation>Det valda utsläppet tillbringar inga metadataändringar.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln track(s) will be updated.</source>
+        <translation>
+            <numerusform>%Ln spår kommer uppdateras.</numerusform>
+            <numerusform>%Ln spår kommer uppdateras.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Changes (%1)…</source>
         <translation>Ändringar (%1)…</translation>
@@ -3302,6 +3495,20 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>%1 across %2.</source>
         <translation>%1 över %2.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln metadata change(s)</source>
+        <translation>
+            <numerusform>%Ln metadataändring</numerusform>
+            <numerusform>%Ln metadataändringar</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s)</source>
+        <translation>
+            <numerusform>%Ln fil</numerusform>
+            <numerusform>%Ln filer</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Changes</source>
         <translation>Ändringar</translation>
@@ -3345,20 +3552,12 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>No lyrics found</source>
         <translation>Ingen låttext hittad</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation>Verkställ</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation>Marginaler</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>Botten</translation>
     </message>
     <message>
         <source>Centre last line</source>
@@ -3425,6 +3624,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>marks</name>
+    <message>
+        <source>Love</source>
+        <translation>Älska</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -3475,10 +3681,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Oälska</translation>
     </message>
     <message>
-        <source>Love</source>
-        <translation>Älska</translation>
-    </message>
-    <message>
         <source>Using default settings</source>
         <translation>Med default-inställningar</translation>
     </message>
@@ -3523,10 +3725,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>ta bort</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>Förinställningar</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation>Gruppering</translation>
     </message>
@@ -3563,10 +3761,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Återställ kolumner till default</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>Kolumner…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Blanda</translation>
     </message>
@@ -3577,6 +3771,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Back cover</source>
         <translation>Baksidsomslag</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Inbädda i fil</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -3593,10 +3791,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Layoutredigering</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Biblioteksfilter</translation>
@@ -3647,6 +3841,21 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Word wrap</source>
         <translation>Radbrytning</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Tonhöjdsskifte</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>Lägg till i per spår</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>Lägg till i mästar</translation>
     </message>
 </context>
 <context>
@@ -3761,10 +3970,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Corner radius</source>
         <translation>Hörnradie</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation>Topp</translation>
     </message>
     <message>
         <source>Expand selected group</source>
@@ -4272,7 +4477,7 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Överskugga splittrar-handtagsstorlek</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Verktygsknappar</translation>
     </message>
     <message>
@@ -4480,6 +4685,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Filnamn</translation>
     </message>
     <message>
+        <source>Synced lyric tag</source>
+        <translation>Synkad låttext-tagg</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Osynkad låttext-tagg</translation>
+    </message>
+    <message>
         <source>Save Format</source>
         <translation>Sparformat</translation>
     </message>
@@ -4641,9 +4854,12 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Skipped: %1</source>
         <translation>Skippade: %1</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>Inget att göra</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>Väntande åtgärd: %Ln</numerusform>
+            <numerusform>Väntande åtgärder: %Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>Finishing operations…</source>
@@ -4652,6 +4868,17 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Determining operations…</source>
         <translation>Bestämmer åtgärder…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %Ln operation(s) not run</source>
+        <translation>
+            <numerusform>Stoppade: %Ln åtgärd kördes inte</numerusform>
+            <numerusform>Stoppade: %Ln åtgärder kördes inte</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Inget att göra</translation>
     </message>
     <message>
         <source>Run</source>
@@ -4751,6 +4978,20 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>More</source>
         <translation>Mer</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>Fortsätt avkodning under %Ln ms</numerusform>
+            <numerusform>Fortsätt avkodning under %Ln ms</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>Pausa avkodning vid %Ln ms</numerusform>
+            <numerusform>Pausa avkodning vid %Ln ms</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -4803,10 +5044,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Språk:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Gränssnitt</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>Effekt:</translation>
     </message>
@@ -4855,10 +5092,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Hindra andra splittrarhandtag och föräldrarsplittrare från att ändra storleken på en låst widget.</translation>
     </message>
     <message>
-        <source>Tool Buttons</source>
-        <translation>Verktygsknappar</translation>
-    </message>
-    <message>
         <source>Track Display</source>
         <translation>Spårdisplay</translation>
     </message>
@@ -4891,6 +5124,12 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Betygsredigerare</translation>
     </message>
     <message>
+        <source>Only show unrated stars on hovered
+or selected rows</source>
+        <translation>Visa endast obetygsatta stjärnor på hovrade
+eller valda rader</translation>
+    </message>
+    <message>
         <source>Star size:</source>
         <translation>Stjärnstorlek:</translation>
     </message>
@@ -4921,6 +5160,12 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Love Editor</source>
         <translation>Älskredigerade</translation>
+    </message>
+    <message>
+        <source>Only show unloved hearts on hovered
+or selected rows</source>
+        <translation>Visa endast oälskade hjärtan på hovrade
+eller valda rader</translation>
     </message>
     <message>
         <source>Heart size:</source>
@@ -5097,10 +5342,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Download</source>
         <translation>Ladda ner</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Inbädda i fil</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -5339,8 +5580,24 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Överskriv antal spelningar i databas när filer är ominlästa</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>När på: Antal spelningar- och spelad-tidsstämplar hittade i filtaggar ersätter databasvärdena.
+Saknade värden faller tillbaka till databasen.
+När av: Antal spelningar använder det högre värdet, först spelad använder det tidigare icke-tomma värdet,
+och senast spelad använder det senare värdet.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>Överskriv betyg i databas när låtar är ominlästa</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>När på: Ett betyg hittad i filtaggar ersätter databasbetyget
+När av: Databasbetyget behålls och filtaggar används bara när databasbetyget är tomt.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -5477,6 +5734,12 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>Skriv WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>Spara additionellt betyg till WM/SharedUserRating-attribut nät ASF-/WMA-filer skrivs.
+Detta förbättrar kompatibilitet med andra spelare men lagrar endast hela stjärnvärden.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -5627,10 +5890,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Albumsorteringsmönster:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Avkodning</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Avkodare:</translation>
     </message>
@@ -5757,10 +6016,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Now Playing</source>
         <translation>Nu spelar</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>På</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -6115,10 +6370,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Sökvägstyp:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation>Auto</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>Absolut</translation>
     </message>
@@ -6199,10 +6450,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Bekräftelsegräns:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Taggredigerare</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>Fält</translation>
     </message>
@@ -6237,6 +6484,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Conflict policy:</source>
         <translation>Konfliktpolicy:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>Bestämmer vad som händer om låttexter är sparade på en annan plats (fil ↔ tagg).
+Behåll ursprungliga: Behåller den förra versionen av låttexterna i dess ursprungliga plats.
+Ta bort ursprungliga: Raderar den förra filen eller taggen efter sparande.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -6554,6 +6809,35 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>Autoexportera till fil</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>Flera bilder</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Konstverk hittat i %Ln fil</numerusform>
+            <numerusform>Konstverk hittade i %Ln filer</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln fil vald</numerusform>
+            <numerusform>%Ln filer valda</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Inget konstverk närvarande</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -6569,6 +6853,27 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>Biblioteksskanning slutförd: %1, %2, %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>%Ln spår tillagt</numerusform>
+            <numerusform>%Ln spår tillagda</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>%Ln spår uppdaterat</numerusform>
+            <numerusform>%Ln spår uppdaterade</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>%Ln spår borttaget</numerusform>
+            <numerusform>%Ln spår borttagna</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -6598,8 +6903,8 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Versalisera</translation>
     </message>
     <message>
-        <source>No artwork present</source>
-        <translation>Inget konstverk närvarande</translation>
+        <source>Lookup metadata…</source>
+        <translation>Sök upp metadata…</translation>
     </message>
 </context>
 <context>
@@ -6630,10 +6935,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>Station</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>Röster</translation>
@@ -6755,11 +7056,7 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Mapp som innehåller .milk-förinställningar</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>Helskärm</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>Blanda förinställningar</translation>
     </message>
     <message>
@@ -6923,7 +7220,7 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Hantera biblioteksfilter…</translation>
     </message>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Sökresultat</translation>
     </message>
 </context>
@@ -6990,10 +7287,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Återställ defaulter</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>Inforuta</translation>
@@ -7174,6 +7467,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Copy of %1</source>
         <translation>Kopia av %1</translation>
     </message>
+    <message numerus="yes">
+        <source>Update ‘%1’ (%Ln playlist(s))</source>
+        <translation>
+            <numerusform>Uppdatera ”%1” (%Ln spellista)</numerusform>
+            <numerusform>Uppdatera ”%1” (%Ln spellistor)</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Subheaders</source>
         <translation>Underrubriker</translation>
@@ -7206,6 +7506,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Include column layout</source>
         <translation>Inkludera kolumnlayout</translation>
     </message>
+    <message numerus="yes">
+        <source>Used by %Ln playlist(s)</source>
+        <translation>
+            <numerusform>Används av %Ln spellista</numerusform>
+            <numerusform>Används av %Ln spellistor</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Override height</source>
         <translation>Överskugga höjd</translation>
@@ -7230,8 +7537,12 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Zoom</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>Lås aktuell förinställning</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Helskärm</translation>
     </message>
 </context>
 <context>
@@ -7243,6 +7554,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Browse</source>
         <translation>Bläddra</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>Välj alla</translation>
     </message>
 </context>
 </TS>

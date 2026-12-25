@@ -75,8 +75,36 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">Všeobecné</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Rozhranie</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Zobrazenie</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation type="unfinished">Vyhľadávací riadok</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Navrchu</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Dole</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Knižnica</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Prehrávanie</translation>
     </message>
 </context>
 <context>
@@ -125,14 +153,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Rozloženie</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Prehrávanie</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Knižnica</translation>
     </message>
     <message>
         <source>Help</source>
@@ -218,13 +238,6 @@
     </message>
 </context>
 <context>
-    <name>command_button</name>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Zobrazenie</translation>
-    </message>
-</context>
-<context>
     <name>convert_page</name>
     <message>
         <source>Status</source>
@@ -240,13 +253,6 @@
     <message>
         <source>Settings…</source>
         <translation>Nastavenia…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">Všeobecné</translation>
     </message>
 </context>
 <context>
@@ -311,6 +317,13 @@
     <message>
         <source>File Name</source>
         <translation type="unfinished">Názov súboru</translation>
+    </message>
+</context>
+<context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Povolené</translation>
     </message>
 </context>
 <context>
@@ -392,10 +405,6 @@
 <context>
     <name>lyrics_looks</name>
     <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Dole</translation>
-    </message>
-    <message>
         <source>Colours</source>
         <translation type="unfinished">Farby</translation>
     </message>
@@ -417,10 +426,6 @@
     <message>
         <source>Centre</source>
         <translation>Uprostred</translation>
-    </message>
-    <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Stĺpce…</translation>
     </message>
     <message>
         <source>Front cover</source>
@@ -450,10 +455,6 @@
     <message>
         <source>Display options</source>
         <translation type="unfinished">Možnosti zobrazenia</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Navrchu</translation>
     </message>
 </context>
 <context>
@@ -536,10 +537,6 @@
         <translation>Jazyk:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Rozhranie</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Trvanie:</translation>
     </message>
@@ -610,10 +607,6 @@
     <message>
         <source>Sorting</source>
         <translation>Zoradenie</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Povolené</translation>
     </message>
     <message>
         <source>Path:</source>

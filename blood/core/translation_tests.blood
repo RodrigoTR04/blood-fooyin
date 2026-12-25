@@ -11,3 +11,12 @@ test "translations are read from Qt's files" {
     assert Words {}.say("Play") == "Play" && Words {}.fill("%1%2", ["a", "b"]) == "ab"
     assert read("", "").is_empty() && read("<message><source>a", "").is_empty() && read("<message><source>a</source></message>", "").is_empty()
 }
+
+test "texts about numbers have as many forms as a language needs" {
+    let file = "<TS><message numerus=\"yes\"><source>%Ln track(s) in %1</source><translation><numerusform>%Ln дорожка в %1</numerusform><numerusform>%Ln дорожки в %1</numerusform><numerusform>%Ln дорожек в %1</numerusform></translation></message><message numerus=\"yes\"><source>%n file(s)</source><translation type=\"unfinished\"><numerusform></numerusform><numerusform></numerusform></translation></message></TS>"
+    let w = read(file, "ru")
+    assert w.count() == 1 && !w.is_empty()
+    assert w.counted("%Ln track(s) in %1", 1, ["%n"]) == "1 дорожка в %n" && w.counted("%Ln track(s) in %1", 23, ["x"]) == "23 дорожки в x" && w.counted("%Ln track(s) in %1", 1011, ["x"]) == "1,011 дорожек в x"
+    assert w.counted("%n file(s)", 1, []) == "1 file" && Words {}.counted("%Ln file(s) of %1", 0, ["a"]) == "0 files of a"
+    assert [plural_form("fr", n) for n in 0..3] == [0u64, 0, 1] && [plural_form("de", n) for n in 0..3] == [1u64, 0, 1] && plural_form("ja", 5) == 0 && plural_form("pl", 22) == 1 && plural_form("cs", 5) == 2 && plural_form("pt_BR", 0) == 0 && plural_form("pt", 0) == 1
+}

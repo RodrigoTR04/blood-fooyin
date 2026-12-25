@@ -117,6 +117,45 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>General</source>
+        <translation type="unfinished">Generelt</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Grensesnitt</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Layoutredigering</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Forhåndsinnstillinger</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliotek</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Avspilling</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Dekoding</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation type="unfinished">ReplayGain</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Spilleliste</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -186,14 +225,6 @@
     <message>
         <source>Layout</source>
         <translation>Oppsett</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Avspilling</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Bibliotek</translation>
     </message>
     <message>
         <source>Help</source>
@@ -279,20 +310,6 @@
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Spilleliste</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">Generelt</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Remove…</source>
@@ -354,10 +371,6 @@
         <source>Volume</source>
         <translation type="unfinished">Lydstyrke</translation>
     </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation type="unfinished">ReplayGain</translation>
-    </message>
 </context>
 <context>
     <name>keys</name>
@@ -409,10 +422,6 @@
         <translation type="unfinished">fjern</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Forhåndsinnstillinger</translation>
-    </message>
-    <message>
         <source>Alignment</source>
         <translation type="unfinished">Justering</translation>
     </message>
@@ -431,10 +440,6 @@
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Layoutredigering</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation type="unfinished">Biblioteksfilter</translation>
@@ -568,10 +573,6 @@
         <translation>Språk:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Grensesnitt</translation>
-    </message>
-    <message>
         <source>Alignment:</source>
         <translation type="unfinished">Justering:</translation>
     </message>
@@ -620,10 +621,6 @@
         <translation type="unfinished">Metadata</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Dekoding</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Dekodere:</translation>
     </message>
@@ -652,17 +649,35 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Flere bilder</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Kunstverk oppdaget i %Ln fil</numerusform>
+            <numerusform>Kunstverk oppdaget i %Ln filer</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln fil valgt</numerusform>
+            <numerusform>%Ln filer valgt</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Ingen kunstverk til stede</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation>Sett som hovedmappe</translation>
-    </message>
-</context>
-<context>
-    <name>properties</name>
-    <message>
-        <source>No artwork present</source>
-        <translation>Ingen kunstverk til stede</translation>
     </message>
 </context>
 <context>

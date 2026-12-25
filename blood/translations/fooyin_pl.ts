@@ -991,12 +991,32 @@
         <translation>Kodowanie preferowane, gdy najlepsze automatyczne dopasowanie to tekst jednobajtowy kompatybilny z alfabetem łacińskim</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation type="unfinished">Automatycznie</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Ogólne</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>Kodowanie tekstu</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>Limit przydziału na obrazy</translation>
     </message>
     <message>
         <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
         <translation>Maksymalny rozmiar przestrzeni dla obrazów w MB. Ustaw 0, aby wyłączyć limit.</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interfejs</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Wyświetlanie</translation>
     </message>
     <message>
         <source>Menu levels</source>
@@ -1007,12 +1027,24 @@
         <translation>Liczba poziomów widżetów wyświetlanych w menu kontekstowym edytowania układu</translation>
     </message>
     <message>
+        <source>Layout Editing</source>
+        <translation>Edytowanie układu</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Profile</translation>
+    </message>
+    <message>
         <source>Focus seekbars when clicked</source>
         <translation>Ustaw na paskach przewijania po kliknięciu</translation>
     </message>
     <message>
         <source>Give seekbars keyboard focus after clicking them</source>
         <translation>Ustaw kursor klawiatury na paskach przewijania po ich kliknięciu</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Przewijanie</translation>
     </message>
     <message>
         <source>Drag only after selecting</source>
@@ -1023,12 +1055,28 @@
         <translation>Wymagaj zaznaczania wierszy przed umożliwieniem przeciągnięcia ich z widoków elementów</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation type="unfinished">Zaznaczenie</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Pasek wyszukiwania</translation>
     </message>
     <message>
+        <source>Top</source>
+        <translation>Na samą górę</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Na sam dół</translation>
+    </message>
+    <message>
         <source>Compression level</source>
         <translation>Poziom kompresji</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Biblioteka</translation>
     </message>
     <message>
         <source>Buffer length for remote streams</source>
@@ -1037,6 +1085,14 @@
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>Maksymalny rozmiar zdekodowanego zdalnego strumienia audio</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Odtwarzanie</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>Buforowanie</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1083,6 +1139,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Odstęp czasowy używany do odświeżania informacji o odtwarzaniu ze zmienną przepływnością. Ustaw 0, aby wyłączyć.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>Dekodowanie</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Wyjście</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>Ustawienia automatycznej zmiany próbkowania</translation>
     </message>
@@ -1115,6 +1179,26 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Wartość ReplayGain zapisywana w nagłówku Opus podczas aktualizacji metadanych</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>Użyj wzmocnienia utworu</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>Użyj wzmocnienia albumu</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>Pozostaw puste</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Lista odtwarzania</translation>
+    </message>
+    <message>
         <source>Split auto-filled multivalue tags on</source>
         <translation>Podziel automatycznie wypełniane tagi wielowartościowe na</translation>
     </message>
@@ -1123,12 +1207,24 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Lista separatorów oddzielonych spacjami, używana podczas automatycznego wypełniania pól tagów wielowartościowych.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>Edytor tagów</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>Automatyczne wypełnianie</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>Dziel ręcznie edytowane tagi wielowartościowe na</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>Lista separatorów oddzielonych spacjami, używana podczas edytowania pól tagów wielowartościowych.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>Edytowanie</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1377,14 +1473,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Układ</translation>
     </message>
     <message>
-        <source>Playback</source>
-        <translation>Odtwarzanie</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Biblioteka</translation>
-    </message>
-    <message>
         <source>Help</source>
         <translation>Pomoc</translation>
     </message>
@@ -1524,6 +1612,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Importing radio stations…</source>
         <translation>Importowanie stacji radiowych…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>Wyeksportowano %n stację radiową.</numerusform>
+            <numerusform>Wyeksportowano %n stacje radiowe.</numerusform>
+            <numerusform>Wyeksportowano %n stacji radiowych.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>columns</name>
@@ -1635,10 +1731,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Przycisk</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Wyświetlanie</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>Tylko ikona</translation>
     </message>
@@ -1680,10 +1772,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Wyjście</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>Folder docelowy</translation>
@@ -1901,20 +1989,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Lista odtwarzania</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Ogólne</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -1927,6 +2001,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Remove…</source>
         <translation>Usuń…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>Stacja</translation>
     </message>
 </context>
 <context>
@@ -2212,6 +2293,37 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>Ustawienia kolumn są współdzielone przez wszystkie widżety.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Włączone</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>Skrypt grupujący</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation>Skrypt wyświetlania</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>Skrypt sortowania</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Przywróć ustawienia domyślne</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Zastosuj</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2272,10 +2384,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>DSP</source>
         <translation>Procesor sygnałowy</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
     </message>
     <message>
         <source>Scrobbling</source>
@@ -2345,6 +2453,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Ostatnio szukane</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Odrzuć</translation>
     </message>
 </context>
 <context>
@@ -2424,11 +2536,11 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Odtwarzanie/Pauza</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>Następny motyw</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>Poprzedni motyw</translation>
     </message>
     <message>
@@ -2536,7 +2648,7 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Włącz/wyłącz scrobblowanie</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>Losowy motyw</translation>
     </message>
     <message>
@@ -2623,7 +2735,7 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Zakładki list odtwarzania</translation>
     </message>
 </context>
@@ -2671,20 +2783,12 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>No lyrics found</source>
         <translation>Nie znaleziono tekstu</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Zastosuj</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation type="unfinished">Marginesy</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>Na sam dół</translation>
     </message>
     <message>
         <source>Edge fade size</source>
@@ -2829,10 +2933,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>usuń</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>Profile</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Grupowanie</translation>
     </message>
@@ -2865,10 +2965,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Resetuj kolumny do domyślnych</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Kolumny…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Losuj</translation>
     </message>
@@ -2879,6 +2975,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Back cover</source>
         <translation>Okładka tylna</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Osadź w pliku</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -2895,10 +2995,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Edytowanie układu</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Filtr biblioteki</translation>
@@ -2945,6 +3041,21 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Copy log</source>
         <translation>Skopiuj dziennik</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Przesunięcie tonacji</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>Dodaj do procesorów sygnałowych na utwór</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>Dodaj do głównych procesorów sygnałowych</translation>
     </message>
 </context>
 <context>
@@ -3051,10 +3162,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Height</source>
         <translation type="unfinished">Wysokość</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation>Na samą górę</translation>
     </message>
     <message>
         <source>Below</source>
@@ -3350,7 +3457,7 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Zastąp rozmiar uchwytu rozdzielacza</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Przyciski narzędzi</translation>
     </message>
     <message>
@@ -3424,6 +3531,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Filename</source>
         <translation>Nazwa pliku</translation>
+    </message>
+    <message>
+        <source>Synced lyric tag</source>
+        <translation>Tag zsynchronizowanego tekstu</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Tag niezsynchronizowanego tekstu</translation>
     </message>
     <message>
         <source>Save Format</source>
@@ -3531,13 +3646,21 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Delete archive after extraction</source>
         <translation>Usuń archiwum po rozpakowaniu</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>Brak zadań do wykonania</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>Oczekująca operacja: %Ln</numerusform>
+            <numerusform>Oczekujące operacje: %Ln</numerusform>
+            <numerusform>Oczekujących operacji: %Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>Determining operations…</source>
         <translation>Ustalanie operacji…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Brak zadań do wykonania</translation>
     </message>
     <message>
         <source>Run</source>
@@ -3633,6 +3756,22 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>More</source>
         <translation>Więcej</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>Wznów dekodowanie poniżej %Ln ms</numerusform>
+            <numerusform>Wznów dekodowanie poniżej %Ln ms</numerusform>
+            <numerusform>Wznów dekodowanie poniżej %Ln ms</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>Wstrzymaj dekodowanie przy %Ln ms</numerusform>
+            <numerusform>Wstrzymaj dekodowanie przy %Ln ms</numerusform>
+            <numerusform>Wstrzymaj dekodowanie przy %Ln ms</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -3659,10 +3798,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Language:</source>
         <translation>Język:</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation>Interfejs</translation>
     </message>
     <message>
         <source>Duration:</source>
@@ -3695,10 +3830,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Override splitter handle size:</source>
         <translation>Zastąp rozmiar uchwytu rozdzielacza:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Przyciski narzędzi</translation>
     </message>
     <message>
         <source>Track Display</source>
@@ -3879,10 +4010,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Download</source>
         <translation>Pobierz</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Osadź w pliku</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -4113,8 +4240,24 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Nadpisz liczbę odtworzeń w bazie danych przy ponownym wczytywaniu plików</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>Gdy włączone, liczba odtworzeń i znaczniki czasu odtwarzania znalezione w tagach plików zastępują wartości z bazy danych.
+Brakujące wartości wciąż korzystają z bazy danych.
+Gdy wyłączone, liczba odtworzeń używa wyższej wartości, pierwsze odtworzenie używa wcześniejszej niepustej wartości,
+a ostatnie odtworzenie używa późniejszej wartości.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>Nadpisz ocenę w bazie danych przy ponownym wczytywaniu utworów</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>Gdy włączone, ocena znaleziona w tagach plików zastępuje ocenę w bazie danych.
+Gdy wyłączone, ocena w bazie danych jest zachowywana, a tagi plików są używane tylko wtedy, gdy ocena w bazie danych jest pusta.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -4195,6 +4338,12 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>Zapisuj WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>Dodatkowo zapisuj oceny w atrybutach WM/SharedUserRating przy zapisywaniu plików ASF/WMA.
+Poprawia to kompatybilność z innymi odtwarzaczami, ale przechowuje tylko wartości pełnych gwiazdek.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -4333,10 +4482,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Wzorzec sortowania albumów:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Dekodowanie</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Dekodery:</translation>
     </message>
@@ -4451,10 +4596,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Now Playing</source>
         <translation>Obecnie odtwarzany</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>Włączone</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -4717,10 +4858,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Typ ścieżki:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation type="unfinished">Automatycznie</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>Bezwzględna</translation>
     </message>
@@ -4793,10 +4930,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Próg potwierdzania:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Edytor tagów</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>Pola</translation>
     </message>
@@ -4831,6 +4964,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Conflict policy:</source>
         <translation>Zasady postępowania w przypadku konfliktu:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>Określa, co się stanie, jeśli teksty zostaną zapisane w innym miejscu (plik ↔ tag).
+Zachowaj oryginał: zachowuje poprzednią wersję tekstów w ich oryginalnym położeniu.
+Usuń oryginał: usuwa poprzedni plik lub tag po zapisaniu.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -5076,6 +5217,37 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>Automatyczny eksport do pliku</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>Wiele obrazów</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Znaleziono okładki w %Ln pliku</numerusform>
+            <numerusform>Znaleziono okładki w %Ln plikach</numerusform>
+            <numerusform>Znaleziono okładki w %Ln plikach</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>Zaznaczono %Ln plik</numerusform>
+            <numerusform>Zaznaczono %Ln pliki</numerusform>
+            <numerusform>Zaznaczono %Ln plików</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Brak okładki</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -5091,6 +5263,30 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>Odświeżanie biblioteki zakończone: %1, %2, %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>Dodano %Ln utwór</numerusform>
+            <numerusform>Dodano %Ln utwory</numerusform>
+            <numerusform>Dodano %Ln utworów</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>Zaktualizowano %Ln utwór</numerusform>
+            <numerusform>Zaktualizowano %Ln utwory</numerusform>
+            <numerusform>Zaktualizowano %Ln utworów</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>Usunięto %Ln utwór</numerusform>
+            <numerusform>Usunięto %Ln utwory</numerusform>
+            <numerusform>Usunięto %Ln utworów</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -5119,10 +5315,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Capitalise</source>
         <translation>Zmień pierwsze litery wyrazów na wielkie</translation>
     </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>Brak okładki</translation>
-    </message>
 </context>
 <context>
     <name>queue_part</name>
@@ -5144,10 +5336,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>Stacja</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>Liczba głosów</translation>
@@ -5253,11 +5441,7 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Folder z motywami .milk</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>Pełny ekran</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>Losuj motywy</translation>
     </message>
     <message>
@@ -5401,7 +5585,7 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>searches</name>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Wyniki wyszukiwania</translation>
     </message>
 </context>
@@ -5468,10 +5652,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Przywróć ustawienia domyślne</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>Podpowiedź</translation>
@@ -5664,8 +5844,12 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Powiększenie</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>Zablokuj bieżący motyw</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Pełny ekran</translation>
     </message>
 </context>
 <context>
@@ -5677,6 +5861,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Browse</source>
         <translation>Przeglądaj</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>Zaznacz wszystkie</translation>
     </message>
 </context>
 </TS>

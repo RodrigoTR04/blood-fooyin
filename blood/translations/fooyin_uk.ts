@@ -675,16 +675,72 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation>Загальне</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation type="unfinished">Ліміт розподілу зображень</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Вигляд</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Відображення</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Попередні налаштування</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">Шукаю</translation>
     </message>
     <message>
         <source>Search bar</source>
         <translation>Рядок пошуку</translation>
     </message>
     <message>
+        <source>Top</source>
+        <translation type="unfinished">Зверху</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Знизу</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation type="unfinished">Бібліотека</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Відтворення</translation>
+    </message>
+    <message>
         <source>VBR update interval</source>
         <translation type="unfinished">Інтервал оновлення VBR</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Декодування</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Вихід</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Список відтворення</translation>
+    </message>
+    <message>
+        <source>Tag Editor</source>
+        <translation>Редактор тегів</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -804,14 +860,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Макет</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Відтворення</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Бібліотека</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1004,10 +1052,6 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Відображення</translation>
-    </message>
-    <message>
         <source>Icon</source>
         <translation type="unfinished">Значок</translation>
     </message>
@@ -1018,10 +1062,6 @@
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Вихід</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation type="unfinished">Призначення</translation>
@@ -1064,20 +1104,6 @@
     <message>
         <source>Settings…</source>
         <translation>Налаштування…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Список відтворення</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Загальне</translation>
     </message>
 </context>
 <context>
@@ -1282,6 +1308,21 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Увімкнено</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation type="unfinished">Сортування сценаріїв</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Відновити налаштування за замовчуванням</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1330,10 +1371,6 @@
     <message>
         <source>Mute</source>
         <translation type="unfinished">Вимкнути звук</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
     </message>
     <message>
         <source>Scrobbling</source>
@@ -1498,7 +1535,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Вкладки списків відтворення</translation>
     </message>
 </context>
@@ -1540,10 +1577,6 @@
     <message>
         <source>Margins</source>
         <translation type="unfinished">Поля</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Знизу</translation>
     </message>
     <message>
         <source>Current line font</source>
@@ -1620,10 +1653,6 @@
         <translation type="unfinished">вилучити</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>Попередні налаштування</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Групування</translation>
     </message>
@@ -1652,10 +1681,6 @@
         <translation type="unfinished">Скинути значення стовпців за замовчуванням</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Колонки…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Перемішати</translation>
     </message>
@@ -1666,6 +1691,10 @@
     <message>
         <source>Back cover</source>
         <translation>Задня обкладинка</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Вбудувати у файл</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -1770,10 +1799,6 @@
     <message>
         <source>Height</source>
         <translation type="unfinished">Висота</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation type="unfinished">Зверху</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -1937,7 +1962,7 @@
         <translation>Перевизначити розмір роздільника</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Кнопки інструментів</translation>
     </message>
     <message>
@@ -1995,6 +2020,14 @@
     <message>
         <source>Filename</source>
         <translation>Ім'я файлу</translation>
+    </message>
+    <message>
+        <source>Synced lyric tag</source>
+        <translation>Тег синхронізованого тексту пісні</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Несинхронізований тег тексту пісні</translation>
     </message>
     <message>
         <source>Save Format</source>
@@ -2059,12 +2092,12 @@
         <translation>Видалити порожні вихідні каталоги</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>Нічого робити</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Визначення операцій…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Нічого робити</translation>
     </message>
     <message>
         <source>Run</source>
@@ -2169,10 +2202,6 @@
         <translation>Мова:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Вигляд</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Тривалість:</translation>
     </message>
@@ -2203,10 +2232,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Перевизначити розмір роздільника:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Кнопки інструментів</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -2283,10 +2308,6 @@
     <message>
         <source>Download</source>
         <translation>Завантажити</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Вбудувати у файл</translation>
     </message>
     <message>
         <source>Save Location</source>
@@ -2509,10 +2530,6 @@
         <translation>Шаблон сортування альбомів:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Декодування</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Декодери:</translation>
     </message>
@@ -2535,10 +2552,6 @@
     <message>
         <source>Seek</source>
         <translation type="unfinished">Шукати</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Увімкнено</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -2721,10 +2734,6 @@
         <translation>Скорочення'</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Редактор тегів</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>Полем</translation>
     </message>
@@ -2900,6 +2909,17 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Декілька зображень</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Немає обкладинки</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -2919,10 +2939,6 @@
     <message>
         <source>Paste fields</source>
         <translation>Вставити поля</translation>
-    </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>Немає обкладинки</translation>
     </message>
 </context>
 <context>
@@ -3025,7 +3041,7 @@
 <context>
     <name>searches</name>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Результати пошуку</translation>
     </message>
 </context>
@@ -3069,10 +3085,6 @@
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Відновити налаштування за замовчуванням</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation type="unfinished">Підказка</translation>
@@ -3174,6 +3186,13 @@
     <message>
         <source>Browse</source>
         <translation>Переглянути</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished">Вибрати всі</translation>
     </message>
 </context>
 </TS>

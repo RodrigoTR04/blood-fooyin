@@ -1103,6 +1103,18 @@
         <translation>當最佳自動符合時，編碼偏好於與拉丁文相容的單位元文字</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>通則</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>文字編碼</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>圖片分配限制</translation>
     </message>
@@ -1111,12 +1123,24 @@
         <translation>最大影像分配大小 MB單位。設定為 0 則停用限制。.</translation>
     </message>
     <message>
+        <source>Interface</source>
+        <translation>介面</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>顯示</translation>
+    </message>
+    <message>
         <source>Menu levels</source>
         <translation>選單階層</translation>
     </message>
     <message>
         <source>Number of widget levels shown in the layout editing context menu</source>
         <translation>小工具層級數目顯示於配置編輯彈出選單</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>配置編輯</translation>
     </message>
     <message>
         <source>Preset combo box mode</source>
@@ -1131,12 +1155,28 @@ Applies when preset controls are next opened.</source>
 在下次開啟預設集控制時即會套用。.</translation>
     </message>
     <message>
+        <source>Editable</source>
+        <translation>可供編輯</translation>
+    </message>
+    <message>
+        <source>Selection only</source>
+        <translation>僅限選取</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>預設集</translation>
+    </message>
+    <message>
         <source>Focus seekbars when clicked</source>
         <translation>當點按時聚焦查尋欄</translation>
     </message>
     <message>
         <source>Give seekbars keyboard focus after clicking them</source>
         <translation>賦予 seekbars 鍵盤焦點 在點按之後</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>進行尋找</translation>
     </message>
     <message>
         <source>Drag only after selecting</source>
@@ -1147,12 +1187,32 @@ Applies when preset controls are next opened.</source>
         <translation>必需先要選取一列，才能從項目檢視中能夠進行拖放</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation>區段</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>搜尋列</translation>
     </message>
     <message>
         <source>Visibility and position of the search bar in the settings dialog</source>
         <translation>設定對話方塊中搜尋列的可見性和位置</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>隱藏</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>頂部</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>底部</translation>
+    </message>
+    <message>
+        <source>Settings Dialog</source>
+        <translation>設定對話框</translation>
     </message>
     <message>
         <source>Compression level</source>
@@ -1163,6 +1223,14 @@ Applies when preset controls are next opened.</source>
 Changes take effect after restarting fooyin.</source>
         <translation>較高等級可以降低記憶體使用，而代價是導致詮釋資料載入和更新變慢。
 重新啟動 fooyin 後，變更即會生效。.</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>歌曲音樂庫</translation>
+    </message>
+    <message>
+        <source>Metadata Compression</source>
+        <translation>詮釋資料壓縮</translation>
     </message>
     <message>
         <source>Extra tags to compress below the threshold</source>
@@ -1189,6 +1257,14 @@ Set to 0 to disable compression. Changes take effect after restarting fooyin.</s
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>最大解碼音訊作成緩衝用於遠端串流</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>緩衝</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1235,6 +1311,14 @@ Changes apply to newly opened streams.</source>
         <translation>用於重新整理 VBR 播放資訊的時間間隔。設定為 0 則停用。.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>解碼</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>輸出</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>自動重新取樣偏好選項</translation>
     </message>
@@ -1267,8 +1351,28 @@ Changes apply to newly opened streams.</source>
         <translation>ReplayGain 值寫入 Opus 標頭，當更新詮譯資料據時</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>使用曲目增益</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>使用專輯增益</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>留下空白</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>播放增益</translation>
+    </message>
+    <message>
         <source>Confirm before removing playlists</source>
         <translation>進行確認 在進行移除播放清單之前</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>播放清單</translation>
     </message>
     <message>
         <source>Inline editing delay</source>
@@ -1287,12 +1391,24 @@ Changes apply to newly opened streams.</source>
         <translation>空格分隔的分隔符號清單加以使用，當自動填入多重數值標籤欄位時。.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>標籤編輯器</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>自動填入</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>分割手動已經編輯的多重數值標籤於</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>空格分隔的分隔符號清單加以使用，當編輯多重數值標籤欄位時。.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>編輯</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1323,6 +1439,14 @@ Changes apply to newly opened streams.</source>
         <translation>ID3v2 修訂版已為使用，當寫入 MP3 標籤時</translation>
     </message>
     <message>
+        <source>Write ID3v2.3 tags</source>
+        <translation>寫入 ID3v2.3 標籤</translation>
+    </message>
+    <message>
+        <source>Write ID3v2.4 tags</source>
+        <translation>寫入 ID3v2.4 標籤</translation>
+    </message>
+    <message>
         <source>Tag writing scheme for untagged files</source>
         <translation>標籤寫入方案，用於無標籤的檔案</translation>
     </message>
@@ -1331,8 +1455,28 @@ Changes apply to newly opened streams.</source>
         <translation>標籤類型已為建立，當寫入 MP3 檔案其無現有的標籤</translation>
     </message>
     <message>
+        <source>ID3v2 + ID3v1</source>
+        <translation>ID3v2 + ID3v1</translation>
+    </message>
+    <message>
+        <source>ID3v2</source>
+        <translation>ID3v2</translation>
+    </message>
+    <message>
+        <source>APE + ID3v1</source>
+        <translation>APE + ID3v1</translation>
+    </message>
+    <message>
+        <source>APE</source>
+        <translation>APE</translation>
+    </message>
+    <message>
         <source>Confirm before wiping writable tags</source>
         <translation>在抹除可寫的標籤之前進行請確</translation>
+    </message>
+    <message>
+        <source>Metadata Lookup</source>
+        <translation>詮釋資料尋找</translation>
     </message>
 </context>
 <context>
@@ -1430,6 +1574,12 @@ Changes apply to newly opened streams.</source>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>新增並安排小工具至自訂您的版面配置。.</translation>
     </message>
+    <message numerus="yes">
+        <source>Remove %Ln playlist(s)?</source>
+        <translation>
+            <numerusform>移除 &amp;Ln 播放清單？</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Preset name</source>
         <translation>預設集名稱：</translation>
@@ -1441,6 +1591,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
         <translation>無法移動 "%1" 至垃圾桶。要永久刪除嗎？</translation>
+    </message>
+    <message numerus="yes">
+        <source>Could not move %Ln file(s) to the trash. Delete them permanently?</source>
+        <translation>
+            <numerusform>無法移動 %Ln 檔案至垃圾桶。要永久刪除嗎？</numerusform>
+        </translation>
     </message>
     <message>
         <source>Permanent deletion cannot be undone.</source>
@@ -1681,6 +1837,12 @@ Changes apply to newly opened streams.</source>
         <source>No matching tracks</source>
         <translation>無符合曲目</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln matching track(s)</source>
+        <translation>
+            <numerusform>%Ln 符合曲目</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Query:</source>
         <translation>查詢：:</translation>
@@ -1711,14 +1873,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Layout</source>
         <translation>配置</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>播放</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>歌曲音樂庫</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1891,6 +2045,12 @@ Changes apply to newly opened streams.</source>
         <source>Importing radio stations…</source>
         <translation>匯入廣播站台中…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>已經匯出 %n 廣播站台。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Choose…</source>
         <translation>選擇…</translation>
@@ -2014,10 +2174,6 @@ Changes apply to newly opened streams.</source>
         <translation>按鈕</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>顯示</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>僅有圖示</translation>
     </message>
@@ -2080,10 +2236,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>輸出</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>目的地</translation>
@@ -2321,20 +2473,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>播放清單</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>通則</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -2347,6 +2485,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove…</source>
         <translation>移除…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>站台</translation>
     </message>
 </context>
 <context>
@@ -2672,6 +2817,37 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>欄位預設集在全部工具之間已為共用。.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>已經啟用</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>群組腳本</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation>顯示腳本</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>排序腳本</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>還原預設</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>套用</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2740,10 +2916,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>播放增益</translation>
     </message>
     <message>
         <source>ReplayGain disabled</source>
@@ -2817,6 +2989,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Latest Search</source>
         <translation>最新搜尋</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>解除</translation>
     </message>
 </context>
 <context>
@@ -2896,11 +3072,11 @@ Automatic uses the available processor threads.</source>
         <translation>播放/暫停</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>下一個預設集</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>前一個預設集</translation>
     </message>
     <message>
@@ -3036,7 +3212,7 @@ Automatic uses the available processor threads.</source>
         <translation>切換聆聽記錄</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>隨機預設集</translation>
     </message>
     <message>
@@ -3131,12 +3307,19 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>播放清單分頁</translation>
     </message>
     <message>
         <source>Name of the playlist</source>
         <translation>播放清單的名稱</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Enable all supported formats</source>
+        <translation>啟用全部支援的格式</translation>
     </message>
 </context>
 <context>
@@ -3215,6 +3398,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>No matching releases found.</source>
         <translation>找無符合的發行。.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %Ln release(s).</source>
+        <translation>
+            <numerusform>找到 %Ln 個發行。</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1 ID</source>
@@ -3300,6 +3489,12 @@ Automatic uses the available processor threads.</source>
         <source>The selected release produces no metadata changes.</source>
         <translation>所選用的發行產生無任何詮釋資料變更。.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln track(s) will be updated.</source>
+        <translation>
+            <numerusform>%Ln 個曲目將會被更新。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Allow updating unresolved tracks</source>
         <translation>允許更新尚未解析的曲目</translation>
@@ -3376,6 +3571,18 @@ Automatic uses the available processor threads.</source>
         <source>%1 across %2.</source>
         <translation>%1 跨越 %2。.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln metadata change(s)</source>
+        <translation>
+            <numerusform>%Ln 個詮釋資料變更</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s)</source>
+        <translation>
+            <numerusform>%Ln 檔案</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Changes</source>
         <translation>變更</translation>
@@ -3419,20 +3626,12 @@ Automatic uses the available processor threads.</source>
         <source>No lyrics found</source>
         <translation>找無歌詞</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation>套用</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation>邊距</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>底部</translation>
     </message>
     <message>
         <source>Centre last line</source>
@@ -3499,6 +3698,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>marks</name>
+    <message>
+        <source>Love</source>
+        <translation>喜愛</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -3549,10 +3755,6 @@ Automatic uses the available processor threads.</source>
         <translation>取消喜愛</translation>
     </message>
     <message>
-        <source>Love</source>
-        <translation>喜愛</translation>
-    </message>
-    <message>
         <source>Using default settings</source>
         <translation>使用預設設定</translation>
     </message>
@@ -3597,10 +3799,6 @@ Automatic uses the available processor threads.</source>
         <translation>移除</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>預設集</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">群組</translation>
     </message>
@@ -3641,10 +3839,6 @@ Automatic uses the available processor threads.</source>
         <translation>重設欄位至預設</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>欄位…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>亂序</translation>
     </message>
@@ -3655,6 +3849,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Back cover</source>
         <translation>背面</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>內嵌於檔案</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -3671,10 +3869,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>配置編輯</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>音樂庫篩選器</translation>
@@ -3725,6 +3919,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Word wrap</source>
         <translation>文字換行</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>音調調動</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>新增至各依曲目</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>新增至主控</translation>
     </message>
 </context>
 <context>
@@ -3869,10 +4078,6 @@ Automatic uses the available processor threads.</source>
         <translation>圓角</translation>
     </message>
     <message>
-        <source>Top</source>
-        <translation>頂部</translation>
-    </message>
-    <message>
         <source>Expansion</source>
         <translation>展開</translation>
     </message>
@@ -3911,10 +4116,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Show close button</source>
         <translation>顯示關閉按鈕</translation>
-    </message>
-    <message>
-        <source>Use filter action</source>
-        <translation>使用篩選動作</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -4541,7 +4742,7 @@ Automatic uses the available processor threads.</source>
         <translation>覆蓋分割器調整桿大小</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>工具按鈕</translation>
     </message>
     <message>
@@ -4753,6 +4954,14 @@ Automatic uses the available processor threads.</source>
         <translation>檔案名稱</translation>
     </message>
     <message>
+        <source>Synced lyric tag</source>
+        <translation>已同步的歌詞標籤</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>未同步的歌詞標籤</translation>
+    </message>
+    <message>
         <source>Save Format</source>
         <translation>儲存格式</translation>
     </message>
@@ -4922,9 +5131,11 @@ Automatic uses the available processor threads.</source>
         <source>Skipped: %1</source>
         <translation>跳過： %1</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>不作處理</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>待處理操作： %Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>Finishing operations…</source>
@@ -4933,6 +5144,16 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Determining operations…</source>
         <translation>進行確定操作…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %Ln operation(s) not run</source>
+        <translation>
+            <numerusform>已經停止： %Ln 操作不執行</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>不作處理</translation>
     </message>
     <message>
         <source>Run</source>
@@ -5036,6 +5257,18 @@ Automatic uses the available processor threads.</source>
         <source>More</source>
         <translation>更多</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>恢復繼續解碼，低於 %Ln ms</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>暫停解碼 在 %Ln ms</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -5088,10 +5321,6 @@ Automatic uses the available processor threads.</source>
         <translation>語言:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>介面</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>特效:</translation>
     </message>
@@ -5140,10 +5369,6 @@ Automatic uses the available processor threads.</source>
         <translation>防止其他分割器調整桿和上層分割器會變更已經鎖定大小的小工具。.</translation>
     </message>
     <message>
-        <source>Tool Buttons</source>
-        <translation>工具按鈕</translation>
-    </message>
-    <message>
         <source>Track Display</source>
         <translation>曲目顯示</translation>
     </message>
@@ -5170,6 +5395,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Rating Editor</source>
         <translation>評分編輯器</translation>
+    </message>
+    <message>
+        <source>Only show unrated stars on hovered
+or selected rows</source>
+        <translation>僅顯示尚無評分星等 在游標懸停處
+或所選取的行列</translation>
     </message>
     <message>
         <source>Star size:</source>
@@ -5202,6 +5433,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Love Editor</source>
         <translation>喜愛編輯器</translation>
+    </message>
+    <message>
+        <source>Only show unloved hearts on hovered
+or selected rows</source>
+        <translation>僅顯示已經取消喜愛愛心的 在游標懸停處
+或所選取的行列</translation>
     </message>
     <message>
         <source>Heart size:</source>
@@ -5390,10 +5627,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Download</source>
         <translation>下載</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>內嵌於檔案</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -5632,8 +5865,24 @@ Automatic uses the available processor threads.</source>
         <translation>當檔案重新讀取時 覆蓋資料庫中的播放計數</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>當設定為啟用時，檔案標籤中的播放計數和播放時間戳記會取代資料庫中的數值。 
+遺失數值時仍會回歸返回至資料庫。 
+當設定為停用時，播放計數使用較高的數值，首次播放使用較早的非空白數值， 
+最後播放的內容使用較後期的數值。.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>重新讀取歌曲時 覆蓋資料庫中的評分</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>當設為啟用，檔案標籤中的評分將取代資料庫的評分。 
+當設為停用，將保留資料庫評分，僅當資料庫評分為空白時才使用檔案標籤。.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -5770,6 +6019,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>寫入 WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>此外，當寫入 ASF/WMA 檔案時，將評分儲存至 WM/SharedUserRating 屬性。
+這將提高與其他播放器的兼容性，但僅會儲存整個星星數值。.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -5940,10 +6195,6 @@ Automatic uses the available processor threads.</source>
         <translation>專輯排序模式:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>解碼</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>解碼器:</translation>
     </message>
@@ -6070,10 +6321,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Now Playing</source>
         <translation>現正進行播放</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>已經啟用</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -6448,10 +6695,6 @@ Automatic uses the available processor threads.</source>
         <translation>路徑類型:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation>自動</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>絕對的</translation>
     </message>
@@ -6532,10 +6775,6 @@ Automatic uses the available processor threads.</source>
         <translation>確認閾值:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>標籤編輯器</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>欄位</translation>
     </message>
@@ -6550,6 +6789,12 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Skip automatic searches if:</source>
         <translation>跳過自動搜尋，如果:</translation>
+    </message>
+    <message>
+        <source>Return any text to skip automatic searches, or nothing to allow them.
+Local lyrics will still be loaded.</source>
+        <translation>回傳任何文字以略過自動搜尋，或無字以允許其作用。
+本地歌詞仍會被載入。.</translation>
     </message>
     <message>
         <source>Skip remaining sources when lyrics are found</source>
@@ -6574,6 +6819,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Conflict policy:</source>
         <translation>衝突原則:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>將歌詞儲存至不同位置（檔案↔標籤）時，決定所要發生的情況。 
+保留原始：將先前版本的歌詞保留在其原始的位置。 
+移除原始：在儲存之後，刪除先前的檔案或標籤。.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -6895,6 +7148,33 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>自動匯出至檔案</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>多重圖片</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>找到圖面於 %Ln 檔案</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln 檔案已經選取</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>無圖面呈現</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -6910,6 +7190,24 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>音樂庫掃瞄完成： %1, %2, %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>%Ln 曲目已經新增</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>%Ln 曲目已經更新</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>%Ln 曲目已經移除</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -6939,8 +7237,8 @@ Automatic uses the available processor threads.</source>
         <translation>大寫</translation>
     </message>
     <message>
-        <source>No artwork present</source>
-        <translation>無圖面呈現</translation>
+        <source>Lookup metadata…</source>
+        <translation>尋找詮釋資料…</translation>
     </message>
 </context>
 <context>
@@ -6971,10 +7269,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>站台</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>投票</translation>
@@ -7096,11 +7390,7 @@ Automatic uses the available processor threads.</source>
         <translation>資料夾包含 .milk 預設集</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>全螢幕</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>亂序預設集</translation>
     </message>
     <message>
@@ -7264,7 +7554,7 @@ Automatic uses the available processor threads.</source>
         <translation>管理音庫篩選器…</translation>
     </message>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>搜尋結果</translation>
     </message>
 </context>
@@ -7331,10 +7621,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>還原預設</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>工具提示</translation>
@@ -7527,6 +7813,12 @@ Automatic uses the available processor threads.</source>
         <source>Save as new preset…</source>
         <translation>另存新建預設集…</translation>
     </message>
+    <message numerus="yes">
+        <source>Update ‘%1’ (%Ln playlist(s))</source>
+        <translation>
+            <numerusform>更新 ‘%1’ (%Ln 播放清單)</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Revert to saved preset</source>
         <translation>復原至已經儲存的預設集</translation>
@@ -7579,6 +7871,12 @@ Automatic uses the available processor threads.</source>
         <source>Use current playlist layout</source>
         <translation>使用目前播放清單配置</translation>
     </message>
+    <message numerus="yes">
+        <source>Used by %Ln playlist(s)</source>
+        <translation>
+            <numerusform>已經使用於 %Ln 播放清單</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Override height</source>
         <translation>覆蓋高度</translation>
@@ -7603,8 +7901,12 @@ Automatic uses the available processor threads.</source>
         <translation>縮放</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>鎖定目前預設集</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>全螢幕</translation>
     </message>
 </context>
 <context>
@@ -7616,6 +7918,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Browse</source>
         <translation>瀏覽</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>選擇全部</translation>
     </message>
 </context>
 </TS>

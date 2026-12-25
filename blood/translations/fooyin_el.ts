@@ -45,6 +45,13 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Επεξεργασία διαρρύθμισης</translation>
+    </message>
+</context>
+<context>
     <name>ask</name>
     <message>
         <source>Replace</source>
@@ -152,10 +159,6 @@
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Επεξεργασία διαρρύθμισης</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Φίλτρο Βιβλιοθήκης</translation>

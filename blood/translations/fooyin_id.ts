@@ -79,8 +79,44 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation type="unfinished">Umum</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation type="unfinished">Antarmuka</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Tampilan</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Menyunting Tampilan</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Pustaka</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Pemutaran</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Dekode</translation>
+    </message>
+    <message>
         <source>ReplayGain value written to the Opus header when updating metadata</source>
         <translation>Value ReplayGain ditulis ke tajuk Opus ketika memperbarui metadata</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Daftar Putar</translation>
     </message>
 </context>
 <context>
@@ -145,14 +181,6 @@
     <message>
         <source>Layout</source>
         <translation>Tata letak</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>Pemutaran</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Pustaka</translation>
     </message>
     <message>
         <source>Help</source>
@@ -222,10 +250,6 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation type="unfinished">Tampilan</translation>
-    </message>
-    <message>
         <source>Configure…</source>
         <translation>Konfigurasikan…</translation>
     </message>
@@ -251,20 +275,6 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Rincian</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Daftar Putar</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation type="unfinished">Umum</translation>
     </message>
 </context>
 <context>
@@ -358,10 +368,6 @@
 </context>
 <context>
     <name>free_draw</name>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
-    </message>
     <message>
         <source>ReplayGain disabled</source>
         <translation>ReplayGain mati</translation>
@@ -460,10 +466,6 @@
 <context>
     <name>menu_order</name>
     <message>
-        <source>Layout Editing</source>
-        <translation>Menyunting Tampilan</translation>
-    </message>
-    <message>
         <source>Library Filter</source>
         <translation>Filter Pustaka</translation>
     </message>
@@ -527,10 +529,6 @@
 <context>
     <name>pages_table</name>
     <message>
-        <source>Interface</source>
-        <translation type="unfinished">Antarmuka</translation>
-    </message>
-    <message>
         <source>Alignment:</source>
         <translation type="unfinished">Penyelarasan:</translation>
     </message>
@@ -573,10 +571,6 @@
     <message>
         <source>Metadata</source>
         <translation>Metadata</translation>
-    </message>
-    <message>
-        <source>Decoding</source>
-        <translation>Dekode</translation>
     </message>
     <message>
         <source>Bit depth:</source>
@@ -662,17 +656,21 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Beberapa gamabr</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation type="unfinished">Tidak ada sampul</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
         <translation>Atur sebagai root</translation>
-    </message>
-</context>
-<context>
-    <name>properties</name>
-    <message>
-        <source>No artwork present</source>
-        <translation type="unfinished">Tidak ada sampul</translation>
     </message>
 </context>
 <context>

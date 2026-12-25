@@ -155,6 +155,42 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>General</source>
+        <translation>Yleiset</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Käyttöliittymä</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Näytä</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Ulkoasun muokkaus</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Esiasetukset</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Kirjasto</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Toisto</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Dekoodaus</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Soittolista</translation>
+    </message>
+    <message>
         <source>Tagging</source>
         <translation type="unfinished">Taggaaminen</translation>
     </message>
@@ -224,14 +260,6 @@
     <message>
         <source>Layout</source>
         <translation>Asettelu</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>Toisto</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Kirjasto</translation>
     </message>
     <message>
         <source>Help</source>
@@ -313,10 +341,6 @@
 <context>
     <name>command_button</name>
     <message>
-        <source>Display</source>
-        <translation>Näytä</translation>
-    </message>
-    <message>
         <source>Configure…</source>
         <translation>Asetukset…</translation>
     </message>
@@ -333,20 +357,6 @@
     <message>
         <source>Settings…</source>
         <translation>Asetukset…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Soittolista</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Yleiset</translation>
     </message>
 </context>
 <context>
@@ -427,6 +437,13 @@
     <message>
         <source>Quality</source>
         <translation>Laatu</translation>
+    </message>
+</context>
+<context>
+    <name>filter_columns</name>
+    <message>
+        <source>Grouping Script</source>
+        <translation>Ryhmitys skripta</translation>
     </message>
 </context>
 <context>
@@ -531,10 +548,6 @@
         <translation>poista</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Esiasetukset</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Ryhmitys</translation>
     </message>
@@ -554,13 +567,13 @@
         <source>Back cover</source>
         <translation>Takakansi</translation>
     </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Upota tiedostoon</translation>
+    </message>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Ulkoasun muokkaus</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Kirjasto suodatin</translation>
@@ -572,6 +585,13 @@
     <message>
         <source>Separator</source>
         <translation>Erottaja</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Sävelkorkeuden muutos</translation>
     </message>
 </context>
 <context>
@@ -676,10 +696,6 @@
 <context>
     <name>pages_table</name>
     <message>
-        <source>Interface</source>
-        <translation>Käyttöliittymä</translation>
-    </message>
-    <message>
         <source>Alignment:</source>
         <translation type="unfinished">Sijoitus:</translation>
     </message>
@@ -768,10 +784,6 @@
         <translation>Lataa</translation>
     </message>
     <message>
-        <source>Embed in file</source>
-        <translation>Upota tiedostoon</translation>
-    </message>
-    <message>
         <source>File type:</source>
         <translation>Tiedostomuoto:</translation>
     </message>
@@ -848,10 +860,6 @@
         <translation type="unfinished">Arvio</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Dekoodaus</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Dekooderit:</translation>
     </message>
@@ -900,6 +908,35 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>Tuo automattisesti tiedostoon</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>Monta kuvaa</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Kansitaide löydetty %Ln tiedostosta</numerusform>
+            <numerusform>Kansitaide löydetty %Ln tiedostoista</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>%Ln tiedosto valittu</numerusform>
+            <numerusform>%Ln tiedostot valittu</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Ei kuvamateriaalia</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -911,13 +948,6 @@
     <message>
         <source>No stations found in file.</source>
         <translation>Tiedosta ei löytynyt asemia.</translation>
-    </message>
-</context>
-<context>
-    <name>properties</name>
-    <message>
-        <source>No artwork present</source>
-        <translation>Ei kuvamateriaalia</translation>
     </message>
 </context>
 <context>

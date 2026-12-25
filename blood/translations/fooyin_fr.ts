@@ -687,20 +687,80 @@
 <context>
     <name>advanced</name>
     <message>
+        <source>Auto</source>
+        <translation type="unfinished">Automatique</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Général</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation type="unfinished">Limite d'allocation d'images</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Édition de la disposition</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation type="unfinished">Préréglages</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation type="unfinished">En recherche</translation>
     </message>
     <message>
         <source>Search bar</source>
         <translation>Barre de Recherche</translation>
     </message>
     <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Tout en Bas</translation>
+    </message>
+    <message>
         <source>Compression level</source>
         <translation>Niveau de compression</translation>
     </message>
     <message>
+        <source>Library</source>
+        <translation type="unfinished">Bibliothèque</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation type="unfinished">Lecture en cours</translation>
+    </message>
+    <message>
         <source>VBR update interval</source>
         <translation type="unfinished">Intervalle de mise-à-jour du VBR (débit variable)</translation>
+    </message>
+    <message>
+        <source>Decoding</source>
+        <translation>Décodage</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">Sortie</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation type="unfinished">ReplayGain</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation type="unfinished">Liste de Lecture</translation>
+    </message>
+    <message>
+        <source>Tag Editor</source>
+        <translation>Éditeur d'étiquettes</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -852,14 +912,6 @@
     <message>
         <source>Layout</source>
         <translation type="unfinished">Disposition</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation type="unfinished">Lecture en cours</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished">Bibliothèque</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1064,10 +1116,6 @@
         <translation>Bouton</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Affichage</translation>
-    </message>
-    <message>
         <source>Icon</source>
         <translation>Icône</translation>
     </message>
@@ -1085,10 +1133,6 @@
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished">Sortie</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation type="unfinished">Destination</translation>
@@ -1263,20 +1307,6 @@
     <message>
         <source>Settings…</source>
         <translation>Réglages…</translation>
-    </message>
-</context>
-<context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation type="unfinished">Liste de Lecture</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Général</translation>
     </message>
 </context>
 <context>
@@ -1501,6 +1531,21 @@
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Actif</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation type="unfinished">Script de tri</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Rétablir les réglages par défaut</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -1549,10 +1594,6 @@
     <message>
         <source>Mute</source>
         <translation type="unfinished">Désactiver le son</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation type="unfinished">ReplayGain</translation>
     </message>
     <message>
         <source>Scrobbling</source>
@@ -1733,7 +1774,7 @@
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Onglets de Listes de Lecture</translation>
     </message>
 </context>
@@ -1775,10 +1816,6 @@
     <message>
         <source>Margins</source>
         <translation type="unfinished">Marges</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation type="unfinished">Tout en Bas</translation>
     </message>
     <message>
         <source>Current line font</source>
@@ -1867,10 +1904,6 @@
         <translation>supprimer</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation type="unfinished">Préréglages</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">Classer</translation>
     </message>
@@ -1899,10 +1932,6 @@
         <translation type="unfinished">Rétablir les colonnes par défaut</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation type="unfinished">Colonnes…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Mélanger</translation>
     </message>
@@ -1913,6 +1942,10 @@
     <message>
         <source>Back cover</source>
         <translation>Pochette Arrière</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Intégrer au fichier</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -1929,10 +1962,6 @@
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Édition de la disposition</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Filtre de bibliothèque</translation>
@@ -2204,7 +2233,7 @@
         <translation>Distance personnalisée entre les différents séparateurs</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Boutons</translation>
     </message>
     <message>
@@ -2262,6 +2291,14 @@
     <message>
         <source>Filename</source>
         <translation>Nom du fichier</translation>
+    </message>
+    <message>
+        <source>Synced lyric tag</source>
+        <translation>Étiquette de paroles synchronisées</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Étiquette de paroles non synchronisées</translation>
     </message>
     <message>
         <source>Save Format</source>
@@ -2326,12 +2363,12 @@
         <translation>Supprimer les dossiers source vides</translation>
     </message>
     <message>
-        <source>Nothing to do</source>
-        <translation>Aucune action</translation>
-    </message>
-    <message>
         <source>Determining operations…</source>
         <translation>Détermination des actions à mener…</translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Aucune action</translation>
     </message>
     <message>
         <source>Run</source>
@@ -2436,10 +2473,6 @@
         <translation>Langue:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Interface</translation>
-    </message>
-    <message>
         <source>Duration:</source>
         <translation type="unfinished">Durée:</translation>
     </message>
@@ -2470,10 +2503,6 @@
     <message>
         <source>Override splitter handle size:</source>
         <translation>Distance personnalisée entre les différents séparateurs:</translation>
-    </message>
-    <message>
-        <source>Tool Buttons</source>
-        <translation>Boutons</translation>
     </message>
     <message>
         <source>Window title:</source>
@@ -2554,10 +2583,6 @@
     <message>
         <source>Download</source>
         <translation>Télécharger</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Intégrer au fichier</translation>
     </message>
     <message>
         <source>Quality:</source>
@@ -2796,10 +2821,6 @@
         <translation>Modèle de tri des albums:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Décodage</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Décodeurs:</translation>
     </message>
@@ -2826,10 +2847,6 @@
     <message>
         <source>Seek</source>
         <translation type="unfinished">Balayage temporel</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Actif</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -2992,10 +3009,6 @@
         <translation type="unfinished">Type de chemin d'accès:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation type="unfinished">Automatique</translation>
-    </message>
-    <message>
         <source>Write metadata</source>
         <translation type="unfinished">Écraser les métadonnées</translation>
     </message>
@@ -3018,10 +3031,6 @@
     <message>
         <source>Shortcuts</source>
         <translation>Raccourcis</translation>
-    </message>
-    <message>
-        <source>Tag Editor</source>
-        <translation>Éditeur d'étiquettes</translation>
     </message>
     <message>
         <source>Fields</source>
@@ -3203,6 +3212,17 @@
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Multiple images</source>
+        <translation>Images multiples</translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Aucune illustration existante</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -3222,10 +3242,6 @@
     <message>
         <source>Paste fields</source>
         <translation>Coller les champs</translation>
-    </message>
-    <message>
-        <source>No artwork present</source>
-        <translation>Aucune illustration existante</translation>
     </message>
 </context>
 <context>
@@ -3335,7 +3351,7 @@
 <context>
     <name>searches</name>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Résultats de la Recherche</translation>
     </message>
 </context>
@@ -3379,10 +3395,6 @@
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Rétablir les réglages par défaut</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation type="unfinished">Info-Bulle</translation>
@@ -3488,6 +3500,13 @@
     <message>
         <source>Browse</source>
         <translation>Naviguer</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished">Tout Sélectionner</translation>
     </message>
 </context>
 </TS>

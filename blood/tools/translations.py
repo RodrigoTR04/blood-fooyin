@@ -34,7 +34,7 @@ def texts():
             for text in of_table(name, line):
                 if not re.search(r"^\W*$|^%", text):
                     out.setdefault(plain(text.replace("$$", "$")), (name, n))
-            for m in re.finditer(r"\.(?:say|fill)\(" + TEXT, line):
+            for m in re.finditer(r"\.(?:say|fill|counted)\(" + TEXT, line):
                 out.setdefault(plain(m[1]), (name, n))
             # Lines of menus.
             for m in re.finditer(r'\b(?:worded|worded_group|act_as)\(p, (?:"[a-z-]+", )?' + TEXT, line):
@@ -56,13 +56,14 @@ def of_table(name, line):
         if cells[0] == "#":
             return cells[1].split("/")[-1:] + cells[2:3]
         choices = [x.split("=", 1)[1] for x in cells[16].split(";") if "=" in x] if len(cells) > 16 and cells[0] == "combo" else []
-        return cells[13:15] + choices if len(cells) > 14 else []
+        return [x.replace("\\\\n", "\\n") for x in cells[13:15]] + choices if len(cells) > 14 else []
     row = re.match(r'\s+\(' + ", ".join([TEXT] * 6) + r"\)", line)
     if not row or not re.match(r"flag|number|real|word|pick|text|script|colour|brush|font|title", row[3]):
         return []
     kind, _, choices = row[3].partition(" ")
-    some = [x.split(":", 1)[-1] for x in choices.split("|")] if kind in ("word", "pick") else []
-    return [row[5], row[6]] + some
+    some = [re.sub(r"^\w*[:=](?=.)", "", x) for x in choices.split("|")] if kind in ("word", "pick") else []
+    # On the page of the advanced ones, the first is the category, and those inside of it.
+    return [row[5], row[6]] + some + (row[1].split("/") if name == "advanced.blood" else [])
 
 
 def plain(s):
@@ -75,12 +76,17 @@ def bare(s):
 
 
 def read(path):
-    """What a file has, as (translation, whether it still has to be looked at)."""
+    """What a file has, as (translation, whether it still has to be looked at). One about a number has a list of forms."""
     out = {}
     if not os.path.exists(path):
         return out
     for m in ElementTree.parse(path).getroot().iter("message"):
         t = m.find("translation")
+        if m.get("numerus") == "yes" and t is not None and t.get("type") not in ("vanished", "obsolete"):
+            forms = [f.text or "" for f in t.iter("numerusform")]
+            if forms and all(f.strip() for f in forms):
+                out.setdefault(m.findtext("source") or "", (forms, t.get("type") == "unfinished"))
+            continue
         if t is None or not (t.text or "").strip() or t.get("type") in ("vanished", "obsolete"):
             continue
         out.setdefault(m.findtext("source") or "", (t.text, t.get("type") == "unfinished"))
@@ -102,12 +108,27 @@ def update(code, all_texts, whole):
     path = os.path.join(OWN, f"fooyin_{code}.ts")
     old = read(path)
     cpp = {}
-    for source, (t, open_) in read(os.path.join(CPP, f"fooyin_{code}.ts")).items():
-        cpp.setdefault(bare(source), (source, t, open_))
+    theirs_too = read(os.path.join(CPP, f"fooyin_{code}.ts"))
+    for source, (t, open_) in theirs_too.items():
+        if isinstance(t, str):
+            cpp.setdefault(bare(source), (source, t, open_))
     done = 0
     rows = []
     for text, (name, line) in all_texts.items():
         t, open_ = old.get(text, ("", True))
+        if re.search(r"%L?n", text):
+            if not isinstance(t, list):
+                t, open_ = theirs_too.get(text, ([], True))
+            if not isinstance(t, list):
+                t = []
+            done += bool(t)
+            if t or whole:
+                place = f'<location filename="../app/{name}" line="{line}"/>\n        ' if whole else ""
+                forms = "".join(f"\n            <numerusform>{escape(f)}</numerusform>" for f in t or [""])
+                rows.append((name, f'    <message numerus="yes">\n        {place}<source>{escape(text)}</source>\n        <translation{" type=" + chr(34) + "unfinished" + chr(34) if open_ or not t else ""}>{forms}\n        </translation>\n    </message>\n'))
+            continue
+        if isinstance(t, list):
+            t, open_ = "", True
         if not t and text == text.strip() and bare(text) in cpp:
             source, theirs, open_ = cpp[bare(text)]
             t = fitting(text, source, theirs)

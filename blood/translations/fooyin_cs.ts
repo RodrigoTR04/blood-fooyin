@@ -1103,6 +1103,18 @@
         <translation>Preferované kódování pro jednobajtový latinský text</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation>Automaticky</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>Obecné</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>Kódování textu</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>Limit alokace pro obrázky</translation>
     </message>
@@ -1111,12 +1123,24 @@
         <translation>Maximální velikost alokace pro obrázky v MB. 0 znamená bez limitu.</translation>
     </message>
     <message>
+        <source>Interface</source>
+        <translation>Rozhraní</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Zobrazení</translation>
+    </message>
+    <message>
         <source>Menu levels</source>
         <translation>Úrovně nabídky</translation>
     </message>
     <message>
         <source>Number of widget levels shown in the layout editing context menu</source>
         <translation>Počet úrovní widgetů zobrazených v místní nabídce úpravy vzhledu</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>Úprava vzhledu</translation>
     </message>
     <message>
         <source>Preset combo box mode</source>
@@ -1131,12 +1155,28 @@ Applies when preset controls are next opened.</source>
 Změna platí od příštího otevření ovládacích prvků.</translation>
     </message>
     <message>
+        <source>Editable</source>
+        <translation>Upravitelný</translation>
+    </message>
+    <message>
+        <source>Selection only</source>
+        <translation>Pouze výběr</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Předvolby</translation>
+    </message>
+    <message>
         <source>Focus seekbars when clicked</source>
         <translation>Po kliknutí aktivovat časové lišty</translation>
     </message>
     <message>
         <source>Give seekbars keyboard focus after clicking them</source>
         <translation>Po kliknutí na časovou lištu pro ni aktivovat vstup z klávesnice</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>Přetáčení</translation>
     </message>
     <message>
         <source>Drag only after selecting</source>
@@ -1147,12 +1187,32 @@ Změna platí od příštího otevření ovládacích prvků.</translation>
         <translation>Povolit přesun položek zobrazení pouze pro vybrané řádky</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation>Výběr</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>Panel hledání</translation>
     </message>
     <message>
         <source>Visibility and position of the search bar in the settings dialog</source>
         <translation>Viditelnost a pozice panelu hledání v dialogu nastavení</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>Skrytý</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>Nahoře</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>Dole</translation>
+    </message>
+    <message>
+        <source>Settings Dialog</source>
+        <translation>Dialog nastavení</translation>
     </message>
     <message>
         <source>Compression level</source>
@@ -1163,6 +1223,14 @@ Změna platí od příštího otevření ovládacích prvků.</translation>
 Changes take effect after restarting fooyin.</source>
         <translation>Vyšší úrovně mohou snížit spotřebu paměti za cenu pomalejšího načítání a aktualizací metadat.
 Změny se projeví po restartování aplikace.</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Knihovna</translation>
+    </message>
+    <message>
+        <source>Metadata Compression</source>
+        <translation>Komprese metadat</translation>
     </message>
     <message>
         <source>Extra tags to compress below the threshold</source>
@@ -1189,6 +1257,14 @@ Nastav na 0 pro zakázání komprese. Změny se projeví po restartování aplik
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>Maximální délka dekódovaného zvuku ve vyrovnávací paměti pro vzdálené streamy</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>Přehrávání</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>Načítání do vyrovnávací paměti</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1235,6 +1311,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Interval aktualizace hodnot VBR při přehrávání. Nastav 0 pro zakázání.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>Dekódování</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Výstup</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>Nastavení automatického převzorkování</translation>
     </message>
@@ -1267,8 +1351,28 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Hodnota ReplayGain zapisovaná při aktualizaci metadat do Opus hlavičky</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>Použít zisk skladby</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>Použít zisk alba</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>Ponechat null</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>ReplayGain</translation>
+    </message>
+    <message>
         <source>Confirm before removing playlists</source>
         <translation>Před odstraněním seznamu skladeb si vyžádat potvrzení</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>Seznam skladeb</translation>
     </message>
     <message>
         <source>Inline editing delay</source>
@@ -1287,12 +1391,24 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Mezerou rozdělený seznam oddělovačů používaných při automatickém vyplnění vícehodnotových tagů.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>Editor tagů</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>Automaticky vyplnit</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>Oddělovače pro ruční úpravy vícehodnotových tagů</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>Mezerou rozdělený seznam oddělovačů používaných při úpravě vícehodnotových tagů.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>Úpravy</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1323,6 +1439,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Revize ID3v2 použitá při zápisu MP3 tagů</translation>
     </message>
     <message>
+        <source>Write ID3v2.3 tags</source>
+        <translation>Zapsat ID3v2.3 tagy</translation>
+    </message>
+    <message>
+        <source>Write ID3v2.4 tags</source>
+        <translation>Zapsat ID3v2.4 tagy</translation>
+    </message>
+    <message>
         <source>Tag writing scheme for untagged files</source>
         <translation>Schéma zápisu tagů pro soubory bez tagů</translation>
     </message>
@@ -1331,8 +1455,28 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Typ tagů zapsaných do MP3 souborů, které nemají žádné existující tagy</translation>
     </message>
     <message>
+        <source>ID3v2 + ID3v1</source>
+        <translation>ID3v2 + ID3v1</translation>
+    </message>
+    <message>
+        <source>ID3v2</source>
+        <translation>ID3v2</translation>
+    </message>
+    <message>
+        <source>APE + ID3v1</source>
+        <translation>APE + ID3v1</translation>
+    </message>
+    <message>
+        <source>APE</source>
+        <translation>APE</translation>
+    </message>
+    <message>
         <source>Confirm before wiping writable tags</source>
         <translation>Před smazáním editovatelných tagů požadovat potvrzení</translation>
+    </message>
+    <message>
+        <source>Metadata Lookup</source>
+        <translation>Vyhledání metadat</translation>
     </message>
 </context>
 <context>
@@ -1430,6 +1574,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Přidat a uspořádat widgety pro přizpůsobení vzhledu.</translation>
     </message>
+    <message numerus="yes">
+        <source>Remove %Ln playlist(s)?</source>
+        <translation>
+            <numerusform>Odstranit %Ln seznam skladeb?</numerusform>
+            <numerusform>Odstranit %Ln seznamy skladeb?</numerusform>
+            <numerusform>Odstranit %Ln seznamů skladeb?</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Preset name</source>
         <translation>Název předvolby</translation>
@@ -1441,6 +1593,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
         <translation>„%1“ se nepodařilo přesunout do koše. Trvale smazat?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Could not move %Ln file(s) to the trash. Delete them permanently?</source>
+        <translation>
+            <numerusform>%Ln soubor se nepodařilo přesunout do koše. Smazat trvale?</numerusform>
+            <numerusform>%Ln soubory se nepodařilo přesunout do koše. Smazat trvale?</numerusform>
+            <numerusform>%Ln souborů se nepodařilo přesunout do koše. Smazat trvale?</numerusform>
+        </translation>
     </message>
     <message>
         <source>Permanent deletion cannot be undone.</source>
@@ -1681,6 +1841,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <source>No matching tracks</source>
         <translation>Žádné odpovídající skladby</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln matching track(s)</source>
+        <translation>
+            <numerusform>%Ln odpovídající skladba</numerusform>
+            <numerusform>%Ln odpovídající skladby</numerusform>
+            <numerusform>%Ln odpovídajících skladeb</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Query:</source>
         <translation>Dotaz:</translation>
@@ -1711,14 +1879,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Layout</source>
         <translation>Vzhled</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>Přehrávání</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>Knihovna</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1907,6 +2067,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <source>Importing radio stations…</source>
         <translation>Importování rádio stanic…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>Exportována %n stanice.</numerusform>
+            <numerusform>Exportovány %n stanice.</numerusform>
+            <numerusform>Exportováno %n stanic.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Choose…</source>
         <translation>Vybrat…</translation>
@@ -2030,10 +2198,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Tlačítko</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Zobrazení</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>Pouze ikona</translation>
     </message>
@@ -2096,10 +2260,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>Výstup</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>Cíl</translation>
@@ -2337,20 +2497,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>Seznam skladeb</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>Obecné</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -2363,6 +2509,13 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Remove…</source>
         <translation>Odstranit…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>Stanice</translation>
     </message>
 </context>
 <context>
@@ -2688,6 +2841,37 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>Předvolby sloupců jsou sdíleny všemi widgety.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>Povoleno</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>Skript pro seskupení</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation>Skript pro zobrazení</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>Skript pro řazení</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>Obnovit výchozí</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Použít</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2756,10 +2940,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>DSP</source>
         <translation>DSP</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>ReplayGain</translation>
     </message>
     <message>
         <source>ReplayGain disabled</source>
@@ -2833,6 +3013,10 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Poslední hledání</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Zavřít</translation>
     </message>
 </context>
 <context>
@@ -2912,11 +3096,11 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Přehrát / Pozastavit</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>Další předvolba</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>Předchozí předvolba</translation>
     </message>
     <message>
@@ -3056,7 +3240,7 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Přepnout scrobblování</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>Náhodná předvolba</translation>
     </message>
     <message>
@@ -3155,12 +3339,19 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>Karty seznamů skladeb</translation>
     </message>
     <message>
         <source>Name of the playlist</source>
         <translation>Název seznamu skladeb</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Enable all supported formats</source>
+        <translation>Povolit všechny podporované formáty</translation>
     </message>
 </context>
 <context>
@@ -3239,6 +3430,14 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>No matching releases found.</source>
         <translation>Nebyla nalezena žádná odpovídající vydání.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %Ln release(s).</source>
+        <translation>
+            <numerusform>Nalezeno %Ln vydání.</numerusform>
+            <numerusform>Nalezena %Ln vydání.</numerusform>
+            <numerusform>Nalezeno %Ln vydání.</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1 ID</source>
@@ -3324,6 +3523,14 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <source>The selected release produces no metadata changes.</source>
         <translation>Vybrané vydání nemá za následek žádné změny metadat.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln track(s) will be updated.</source>
+        <translation>
+            <numerusform>Aktualizována bude %Ln skladba.</numerusform>
+            <numerusform>Aktualizovány budou %Ln skladby.</numerusform>
+            <numerusform>Aktualizováno bude %Ln skladeb.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Allow updating unresolved tracks</source>
         <translation>Povolit aktualizování neshodných skladeb</translation>
@@ -3400,6 +3607,22 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <source>%1 across %2.</source>
         <translation>%1 %2.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln metadata change(s)</source>
+        <translation>
+            <numerusform>%Ln změna metadat</numerusform>
+            <numerusform>%Ln změny metadat</numerusform>
+            <numerusform>%Ln změn metadat</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s)</source>
+        <translation>
+            <numerusform>v %Ln souboru</numerusform>
+            <numerusform>ve %Ln souborech</numerusform>
+            <numerusform>v %Ln souborech</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Changes</source>
         <translation>Změny</translation>
@@ -3443,20 +3666,12 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <source>No lyrics found</source>
         <translation>Žádné texty písní</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation>Použít</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation>Okraje</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>Dole</translation>
     </message>
     <message>
         <source>Centre last line</source>
@@ -3523,6 +3738,13 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     </message>
 </context>
 <context>
+    <name>marks</name>
+    <message>
+        <source>Love</source>
+        <translation>Oblíbit</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -3573,10 +3795,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Neoblíbit</translation>
     </message>
     <message>
-        <source>Love</source>
-        <translation>Oblíbit</translation>
-    </message>
-    <message>
         <source>Using default settings</source>
         <translation>Pomocí výchozího nastavení</translation>
     </message>
@@ -3621,10 +3839,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>odstranit</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>Předvolby</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation>Seskupení</translation>
     </message>
@@ -3665,10 +3879,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Obnovit výchozí sloupce</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>Sloupce…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>Promíchání</translation>
     </message>
@@ -3679,6 +3889,10 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Back cover</source>
         <translation>Zadní přebal</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>Vlož do hudebního souboru</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -3695,10 +3909,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>Úprava vzhledu</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>Filtr knihovny</translation>
@@ -3749,6 +3959,21 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Word wrap</source>
         <translation>Zalamování slov</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>Posun tónu</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>Přidat pro skladby</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>Přidat k hlavním</translation>
     </message>
 </context>
 <context>
@@ -3893,10 +4118,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Poloměr rohů</translation>
     </message>
     <message>
-        <source>Top</source>
-        <translation>Nahoře</translation>
-    </message>
-    <message>
         <source>Expansion</source>
         <translation>Rozbalení</translation>
     </message>
@@ -3935,10 +4156,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Show close button</source>
         <translation>Zobrazit tlačítko zavřít</translation>
-    </message>
-    <message>
-        <source>Use filter action</source>
-        <translation>Použít akci filtru</translation>
     </message>
     <message>
         <source>Add to front of playback queue</source>
@@ -4565,7 +4782,7 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Přenastavit velikost rozdělovačů</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>Tlačítka nástrojů</translation>
     </message>
     <message>
@@ -4797,6 +5014,14 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Název souboru</translation>
     </message>
     <message>
+        <source>Synced lyric tag</source>
+        <translation>Tag synchronizovaného textu</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>Tag nesynchronizovaného textu</translation>
+    </message>
+    <message>
         <source>Save Format</source>
         <translation>Formát uložení</translation>
     </message>
@@ -4966,9 +5191,13 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <source>Skipped: %1</source>
         <translation>Přeskočeno: %1</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>Žádné operace</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>Čekající operace: %Ln</numerusform>
+            <numerusform>Čekající operace: %Ln</numerusform>
+            <numerusform>Čekající operace: %Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>Finishing operations…</source>
@@ -4977,6 +5206,18 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Determining operations…</source>
         <translation>Určování operací…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %Ln operation(s) not run</source>
+        <translation>
+            <numerusform>Zastaveno: %Ln operace neprovedena</numerusform>
+            <numerusform>Zastaveno: %Ln operace neprovedeny</numerusform>
+            <numerusform>Zastaveno: %Ln operací neprovedeno</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>Žádné operace</translation>
     </message>
     <message>
         <source>Run</source>
@@ -5088,6 +5329,22 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <source>Open in the Script Editor for details</source>
         <translation>Pro podrobnosti otevři v Editoru skriptů</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>Obnovit dekódování při délce kratší než %Ln ms</numerusform>
+            <numerusform>Obnovit dekódování při délce kratší než %Ln ms</numerusform>
+            <numerusform>Obnovit dekódování při délce kratší než %Ln ms</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>Pozastavit dekódování po dosažení délky %Ln ms</numerusform>
+            <numerusform>Pozastavit dekódování po dosažení délky %Ln ms</numerusform>
+            <numerusform>Pozastavit dekódování po dosažení délky %Ln ms</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -5138,10 +5395,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Language:</source>
         <translation>Jazyk:</translation>
-    </message>
-    <message>
-        <source>Interface</source>
-        <translation>Rozhraní</translation>
     </message>
     <message>
         <source>Effect:</source>
@@ -5196,10 +5449,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Zabránit nadřazeným a ostatním rozdělovačům měnit velikost uzamčených widgetů.</translation>
     </message>
     <message>
-        <source>Tool Buttons</source>
-        <translation>Tlačítka nástrojů</translation>
-    </message>
-    <message>
         <source>Track Display</source>
         <translation>Zobrazení skladby</translation>
     </message>
@@ -5224,12 +5473,30 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Plná hvězda:</translation>
     </message>
     <message>
+        <source>Symbol used for full stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>Symbol použitý pro plné hvězdy v %rating_stars% a %rating_stars_padded%.
+Také použito v editorech hodnocení, pokud je povoleno ‚Použít vlastní symboly hodnocení‘.</translation>
+    </message>
+    <message>
         <source>Half star symbol:</source>
         <translation>Poloviční hvězda:</translation>
     </message>
     <message>
+        <source>Symbol used for half stars in %rating_stars% and %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>Symbol použitý pro poloviční hvězdy v %rating_stars% a %rating_stars_padded%.
+Také použito v editorech hodnocení, pokud je povoleno ‚Použít vlastní symboly hodnocení‘.</translation>
+    </message>
+    <message>
         <source>Empty star symbol:</source>
         <translation>Prázdná hvězda:</translation>
+    </message>
+    <message>
+        <source>Symbol used for empty stars in %rating_stars_padded%.
+Also used in rating editors when ‘Use custom rating symbols’ is enabled.</source>
+        <translation>Symbol použitý pro prázdné hvězdy v %rating_stars% a %rating_stars_padded%.
+Také použito v editorech hodnocení, pokud je povoleno ‚Použít vlastní symboly hodnocení‘.</translation>
     </message>
     <message>
         <source>Preview:</source>
@@ -5244,12 +5511,24 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Editor hodnocení</translation>
     </message>
     <message>
+        <source>Use the configured full, half and empty symbols in rating editors.
+When disabled, rating editors use the default star shapes.</source>
+        <translation>Použít nastavené plné, poloviční a prázdné symboly v editorech hodnocení.
+Pokud zakázáno, editory hodnocení použijí výchozí symboly hvězdiček.</translation>
+    </message>
+    <message>
         <source>Symbol font:</source>
         <translation>Písmo symbolů:</translation>
     </message>
     <message>
         <source>Font used for custom symbols in rating editors. Star size controls the symbol size.</source>
         <translation>Písmo použité pro vlastní symboly v editorech hodnocení. Velikost hvězd určuje velikost symbolu.</translation>
+    </message>
+    <message>
+        <source>Only show unrated stars on hovered
+or selected rows</source>
+        <translation>Po najetí na řádek, nebo na vybraných řádcích
+zobrazovat hvězdy jen u neohodnocených</translation>
     </message>
     <message>
         <source>Star size:</source>
@@ -5308,8 +5587,20 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Editor oblíbenosti</translation>
     </message>
     <message>
+        <source>Use the configured loved and unloved symbols in love editors.
+When disabled, love editors use the default heart shape.</source>
+        <translation>Použít nastavené symboly oblíbenosti a neoblíbenosti v editorech oblíbenosti.
+Pokud zakázáno, editory oblíbenosti použijí výchozí symbol srdce.</translation>
+    </message>
+    <message>
         <source>Font used for custom symbols in love editors. Heart size controls the symbol size.</source>
         <translation>Písmo použité pro vlastní symboly v editorech oblíbenosti. Velikost srdce určuje velikost symbolu.</translation>
+    </message>
+    <message>
+        <source>Only show unloved hearts on hovered
+or selected rows</source>
+        <translation>Po najetí na řádek, nebo na vybraných řádcích
+zobrazovat srdce jen u neoblíbených</translation>
     </message>
     <message>
         <source>Heart size:</source>
@@ -5402,6 +5693,12 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Effects</source>
         <translation>Efekty</translation>
+    </message>
+    <message>
+        <source>Uses an opaque theme base colour beneath the artwork to keep colouring consistent across widgets.
+When disabled, the artwork blends with each widget’s own background.</source>
+        <translation>Použije neprůhlednou základní barvu motivu pod přebalem alba pro zachování konzistence barev napříč widgety.
+Pokud zakázáno, přebal alba splývá s vlastním pozadím každého widgetu.</translation>
     </message>
     <message>
         <source>Choose ‘Global background’ in a widget’s background settings to use this image.</source>
@@ -5506,10 +5803,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Download</source>
         <translation>Stahování</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>Vlož do hudebního souboru</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -5748,8 +6041,24 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Při opětovném přidání souborů přepsat počet přehrání v databázi</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>Pokud povoleno, počet přehrání a časové značky přehrání z tagů souborů nahradí hodnoty v databázi.
+Chybějící hodnoty budou nadále přebírány z databáze.
+Pokud zakázáno, počet přehrání použije vyšší hodnotu, poprvé přehráno použije nejranější neprázdnou hodnotu
+a naposledy přehráno použije nejnovější hodnotu.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>Při opětovném přidání souborů přepsat hodnocení v databázi</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>Pokud povoleno, hodnocení z tagů souborů nahradí hodnocení v databázi.
+Pokud zakázáno, hodnocení v databázi je zachováno a hodnocení z tagů souborů je použito jen pokud v databázi chybí.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -5886,6 +6195,12 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>Zapisovat WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>U souborů ASF/WMA zapisovat hodnocení také do atributu WM/SharedUserRating.
+To zajistí lepší kompatibilitu s jinými přehrávači, ale ukládá pouze celočíselné hodnocení.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -6056,10 +6371,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Šablona řazení alb:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>Dekódování</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>Dekodéry:</translation>
     </message>
@@ -6186,10 +6497,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Now Playing</source>
         <translation>Přehrávané</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>Povoleno</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -6564,10 +6871,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Typ cesty:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation>Automaticky</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>Absolutní</translation>
     </message>
@@ -6648,10 +6951,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Prahová hodnota pro potvrzení:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>Editor tagů</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>Pole</translation>
     </message>
@@ -6666,6 +6965,13 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Skip automatic searches if:</source>
         <translation>Přeskočit automatické hledání pokud:</translation>
+    </message>
+    <message>
+        <source>Return any text to skip automatic searches, or nothing to allow them.
+Local lyrics will still be loaded.</source>
+        <translation>Výraz, který vrátí jakýkoliv text pro zakázání automatického hledání, nebo
+nic pro povolení hledání.
+Lokální texty budou stále načítány.</translation>
     </message>
     <message>
         <source>Skip remaining sources when lyrics are found</source>
@@ -6690,6 +6996,14 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Conflict policy:</source>
         <translation>Řešení konfliktů:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>Určuje, co se stane pokud jsou texty písní uloženy do jiného umístění (soubor ↔ tag).
+Zachovat originál: zachová předchozí verzi textu písně v originálním umístění.
+Odstranit originál: po uložení smaže soubor, nebo tag obsahující předchozí verzi textu písně.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -7011,6 +7325,37 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>Automaticky exportovat do souboru</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>Více obrázků</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>Přebal alba nalezen v %Ln souboru</numerusform>
+            <numerusform>Přebaly alb nalezeny ve %Ln souborech</numerusform>
+            <numerusform>Přebaly alb nalezeny v %Ln souborech</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>Vybrán %Ln soubor</numerusform>
+            <numerusform>Vybrány %Ln soubory</numerusform>
+            <numerusform>Vybráno %Ln souborů</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>Žádný přebal alba</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -7026,6 +7371,30 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>Skenování knihovny dokončeno: %1, %2, %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>Přidána %Ln skladba</numerusform>
+            <numerusform>Přidány %Ln skladby</numerusform>
+            <numerusform>Přidáno %Ln skladeb</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>Aktualizována %Ln skladba</numerusform>
+            <numerusform>Aktualizovány %Ln skladby</numerusform>
+            <numerusform>Aktualizováno %Ln skladeb</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>Odstraněna %Ln skladba</numerusform>
+            <numerusform>Odstraněny %Ln skladby</numerusform>
+            <numerusform>Odstraněno %Ln skladeb</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -7055,8 +7424,8 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>První ve slovech velká</translation>
     </message>
     <message>
-        <source>No artwork present</source>
-        <translation>Žádný přebal alba</translation>
+        <source>Lookup metadata…</source>
+        <translation>Vyhledat metadata…</translation>
     </message>
     <message>
         <source>When shuffling</source>
@@ -7111,10 +7480,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>Stanice</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>Hlasy</translation>
@@ -7236,11 +7601,7 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Složka s .milk předvolbami</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>Na celou obrazovku</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>Promíchat předvolby</translation>
     </message>
     <message>
@@ -7404,7 +7765,7 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Spravovat filtry knihovny…</translation>
     </message>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>Výsledky hledání</translation>
     </message>
 </context>
@@ -7471,10 +7832,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>Obnovit výchozí</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>Popisek</translation>
@@ -7667,6 +8024,14 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <source>Save as new preset…</source>
         <translation>Uložit jako novou předvolbu…</translation>
     </message>
+    <message numerus="yes">
+        <source>Update ‘%1’ (%Ln playlist(s))</source>
+        <translation>
+            <numerusform>Aktualizovat ‚%1‘ (%Ln seznam skladeb)</numerusform>
+            <numerusform>Aktualizovat ‚%1‘ (%Ln seznamy skladeb)</numerusform>
+            <numerusform>Aktualizovat ‚%1‘ (%Ln seznamů skladeb)</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Revert to saved preset</source>
         <translation>Obnovit uloženou předvolbu</translation>
@@ -7719,6 +8084,14 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <source>Use current playlist layout</source>
         <translation>Použít uspořádání aktuálního seznamu skladeb</translation>
     </message>
+    <message numerus="yes">
+        <source>Used by %Ln playlist(s)</source>
+        <translation>
+            <numerusform>Použito %Ln seznamem skladeb</numerusform>
+            <numerusform>Použito %Ln seznamy skladeb</numerusform>
+            <numerusform>Použito %Ln seznamy skladeb</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Override height</source>
         <translation>Přenastavit výšku</translation>
@@ -7743,8 +8116,12 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Velikost</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>Uzamknout aktuální předvolbu</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>Na celou obrazovku</translation>
     </message>
 </context>
 <context>
@@ -7756,6 +8133,13 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Browse</source>
         <translation>Procházet</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>Vybrat vše</translation>
     </message>
 </context>
 </TS>

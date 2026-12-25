@@ -1,30 +1,11 @@
 # What's missing
 
-What the C++ version has and this one doesn't, or does differently, from going through all of its source files, settings,
-actions, layout parts, script names and texts. What loses or hides music or data is first, and then what's noticed the
-soonest. Something is taken out of here once it's done.
+What the C++ version has and this one doesn't was listed here, from going through all of its source files, settings, actions,
+layout parts, script names and texts. Everything on that list is built now, or isn't something to build:
 
-It was found by reading, so look for a thing once more before building it. `NEW` and other names with numbers are from the
-lists that were used for that.
+- Translations of this version's own wording. About half of its texts are the C++ version's and have its translations, with
+  plural forms. The other half, about 1,950, need translators ([Other languages](PORTING.md#other-languages)).
+- Loading plugins, Qt's styles and what only concerns Qt's own workings. What the C++ version's plugins do is built in.
 
-## 1. Anything that loses or hides music or data
-
-## 2. Noticed at once
-
-## 3. Noticed in regular use
-
-## 4. Noticed by some users
-
-## 5. Rarely noticed, or out of scope
-
-### 77. Translations
-- C++: Full catalogues for about 30 languages, system language by default (data/translations/fooyin_de.ts, src/core/translationloader.cpp).
-- Port: The same files are offered but cover few of the port's texts; the desktop's language is used at first (blood/app/language.blood).
-- Build: New catalogues for the port's wording, from translators.
-- Depends on: The rest of this list.
-
-### 79. Plugins, Qt-only behaviour and internal structure (accepted or nothing to build)
-- C++: Plugin loading and pages, Qt styles and image limits, Qt action and menu containers, database wrappers, settings plumbing.
-- Port: Out of scope (blood/PORTING.md:53) or done another way.
-- Build: Nothing unless the decision changes.
-- Depends on: None.
+What's done in another way, or only in part, is under [Differences from the C++ version](PORTING.md#differences-from-the-c-version).
+Something that turns out to be missing goes here, with where the C++ version has it.

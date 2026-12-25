@@ -1095,6 +1095,18 @@
         <translation>当最佳的自动匹配为拉丁字符兼容的单字节文本时应采用编码</translation>
     </message>
     <message>
+        <source>Auto</source>
+        <translation type="unfinished">自动</translation>
+    </message>
+    <message>
+        <source>General</source>
+        <translation>常规</translation>
+    </message>
+    <message>
+        <source>Text Encoding</source>
+        <translation>文本编码</translation>
+    </message>
+    <message>
         <source>Image allocation limit</source>
         <translation>图片分配限制</translation>
     </message>
@@ -1103,12 +1115,24 @@
         <translation>最大图像分配大小（单位：MB）。设置为 0 可禁用此限制。.</translation>
     </message>
     <message>
+        <source>Interface</source>
+        <translation>界面</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>显示</translation>
+    </message>
+    <message>
         <source>Menu levels</source>
         <translation>菜单级别</translation>
     </message>
     <message>
         <source>Number of widget levels shown in the layout editing context menu</source>
         <translation>布局编辑上下文菜单中显示的控件层级数量</translation>
+    </message>
+    <message>
+        <source>Layout Editing</source>
+        <translation>布局编辑</translation>
     </message>
     <message>
         <source>Preset combo box mode</source>
@@ -1123,12 +1147,28 @@ Applies when preset controls are next opened.</source>
 此设置将在下次打开预设控件时生效。.</translation>
     </message>
     <message>
+        <source>Editable</source>
+        <translation>可编辑</translation>
+    </message>
+    <message>
+        <source>Selection only</source>
+        <translation>仅选择</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>预设</translation>
+    </message>
+    <message>
         <source>Focus seekbars when clicked</source>
         <translation>点击时聚焦进度条</translation>
     </message>
     <message>
         <source>Give seekbars keyboard focus after clicking them</source>
         <translation>点击进度条后赋予其键盘焦点</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>定位中</translation>
     </message>
     <message>
         <source>Drag only after selecting</source>
@@ -1139,12 +1179,32 @@ Applies when preset controls are next opened.</source>
         <translation>必须选中某一行后，才能从项目视图中将其拖出</translation>
     </message>
     <message>
+        <source>Selection</source>
+        <translation>选择</translation>
+    </message>
+    <message>
         <source>Search bar</source>
         <translation>搜索栏</translation>
     </message>
     <message>
         <source>Visibility and position of the search bar in the settings dialog</source>
         <translation>设置对话框中搜索栏的可见性与位置</translation>
+    </message>
+    <message>
+        <source>Hidden</source>
+        <translation>隐藏</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>顶部</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation>底部</translation>
+    </message>
+    <message>
+        <source>Settings Dialog</source>
+        <translation>设置对话框</translation>
     </message>
     <message>
         <source>Compression level</source>
@@ -1155,6 +1215,14 @@ Applies when preset controls are next opened.</source>
 Changes take effect after restarting fooyin.</source>
         <translation>较高的级别或许能减少内存占用，但代价是元数据的加载与更新速度会变慢。
 重启 fooyin 后，更改才会生效。.</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>媒体库</translation>
+    </message>
+    <message>
+        <source>Metadata Compression</source>
+        <translation>元数据压缩</translation>
     </message>
     <message>
         <source>Extra tags to compress below the threshold</source>
@@ -1181,6 +1249,14 @@ Set to 0 to disable compression. Changes take effect after restarting fooyin.</s
     <message>
         <source>Maximum decoded audio buffered for remote streams</source>
         <translation>远程流的解码音频最大缓冲量</translation>
+    </message>
+    <message>
+        <source>Playback</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Buffering</source>
+        <translation>缓冲</translation>
     </message>
     <message>
         <source>Open timeout for remote streams</source>
@@ -1227,6 +1303,14 @@ Changes apply to newly opened streams.</source>
         <translation>用于刷新 VBR 播放信息的间隔。设置为 0 可禁用。.</translation>
     </message>
     <message>
+        <source>Decoding</source>
+        <translation>解码</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>输出</translation>
+    </message>
+    <message>
         <source>Automatic resampling preference</source>
         <translation>自动重采样首选项</translation>
     </message>
@@ -1259,8 +1343,28 @@ Changes apply to newly opened streams.</source>
         <translation>新元数据时将 ReplayGain 值写入 Opus 文件头</translation>
     </message>
     <message>
+        <source>Use Track Gain</source>
+        <translation>使用音轨增益</translation>
+    </message>
+    <message>
+        <source>Use Album Gain</source>
+        <translation>使用专辑增益</translation>
+    </message>
+    <message>
+        <source>Leave null</source>
+        <translation>留空</translation>
+    </message>
+    <message>
+        <source>ReplayGain</source>
+        <translation>重放增益</translation>
+    </message>
+    <message>
         <source>Confirm before removing playlists</source>
         <translation>移除播放列表前进行确认</translation>
+    </message>
+    <message>
+        <source>Playlist</source>
+        <translation>播放列表</translation>
     </message>
     <message>
         <source>Inline editing delay</source>
@@ -1279,12 +1383,24 @@ Changes apply to newly opened streams.</source>
         <translation>用于自动填充多值标签字段的分隔符列表（以空格分隔）。.</translation>
     </message>
     <message>
+        <source>Tag Editor</source>
+        <translation>标签编辑器</translation>
+    </message>
+    <message>
+        <source>Auto Fill</source>
+        <translation>自动填充</translation>
+    </message>
+    <message>
         <source>Split manually edited multivalue tags on</source>
         <translation>拆分手动编辑的多值标签</translation>
     </message>
     <message>
         <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
         <translation>编辑多值标签字段时使用的分隔符列表，以空格分隔。.</translation>
+    </message>
+    <message>
+        <source>Editing</source>
+        <translation>编辑</translation>
     </message>
     <message>
         <source>Preserve timestamps</source>
@@ -1315,6 +1431,14 @@ Changes apply to newly opened streams.</source>
         <translation>写入 MP3 标签时使用 ID3v2 版本</translation>
     </message>
     <message>
+        <source>Write ID3v2.3 tags</source>
+        <translation>写入 ID3v2.3 标签</translation>
+    </message>
+    <message>
+        <source>Write ID3v2.4 tags</source>
+        <translation>写入 ID3v2.4 标签</translation>
+    </message>
+    <message>
         <source>Tag writing scheme for untagged files</source>
         <translation>为未标记文件设置标签写入方案</translation>
     </message>
@@ -1323,8 +1447,28 @@ Changes apply to newly opened streams.</source>
         <translation>在创建一个没有现有标签的 MP3 文件时生成的标签类型</translation>
     </message>
     <message>
+        <source>ID3v2 + ID3v1</source>
+        <translation>ID3v2 + ID3v1</translation>
+    </message>
+    <message>
+        <source>ID3v2</source>
+        <translation>ID3v2</translation>
+    </message>
+    <message>
+        <source>APE + ID3v1</source>
+        <translation>APE + ID3v1</translation>
+    </message>
+    <message>
+        <source>APE</source>
+        <translation>APE</translation>
+    </message>
+    <message>
         <source>Confirm before wiping writable tags</source>
         <translation>擦除可写标签前进行确认</translation>
+    </message>
+    <message>
+        <source>Metadata Lookup</source>
+        <translation>元数据查询</translation>
     </message>
 </context>
 <context>
@@ -1422,6 +1566,12 @@ Changes apply to newly opened streams.</source>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>添加并排列小组件以自定义您的布局。.</translation>
     </message>
+    <message numerus="yes">
+        <source>Remove %Ln playlist(s)?</source>
+        <translation>
+            <numerusform>移除播放列表 %Ln？</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Preset name</source>
         <translation>预设名称：</translation>
@@ -1433,6 +1583,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Could not move ‘%1’ to the trash. Delete it permanently?</source>
         <translation>无法将“%1”移至回收站。是否将其永久删除？</translation>
+    </message>
+    <message numerus="yes">
+        <source>Could not move %Ln file(s) to the trash. Delete them permanently?</source>
+        <translation>
+            <numerusform>无法将 %Ln 文件移至回收站。是否永久删除它们？</numerusform>
+        </translation>
     </message>
     <message>
         <source>Permanent deletion cannot be undone.</source>
@@ -1673,6 +1829,12 @@ Changes apply to newly opened streams.</source>
         <source>No matching tracks</source>
         <translation>没有匹配的曲目</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln matching track(s)</source>
+        <translation>
+            <numerusform>%Ln 条匹配的曲目</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Query:</source>
         <translation>查询：:</translation>
@@ -1703,14 +1865,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Layout</source>
         <translation>布局</translation>
-    </message>
-    <message>
-        <source>Playback</source>
-        <translation>播放</translation>
-    </message>
-    <message>
-        <source>Library</source>
-        <translation>媒体库</translation>
     </message>
     <message>
         <source>Help</source>
@@ -1883,6 +2037,12 @@ Changes apply to newly opened streams.</source>
         <source>Importing radio stations…</source>
         <translation>正在导入广播电台…</translation>
     </message>
+    <message numerus="yes">
+        <source>Exported %n radio station(s).</source>
+        <translation>
+            <numerusform>已导出 %n 个广播电台。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Choose…</source>
         <translation>选择…</translation>
@@ -2002,10 +2162,6 @@ Changes apply to newly opened streams.</source>
         <translation>按钮</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>显示</translation>
-    </message>
-    <message>
         <source>Icon only</source>
         <translation>仅图标</translation>
     </message>
@@ -2055,10 +2211,6 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>convert_page</name>
-    <message>
-        <source>Output</source>
-        <translation>输出</translation>
-    </message>
     <message>
         <source>Destination</source>
         <translation>目标</translation>
@@ -2292,20 +2444,6 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
-    <name>desktop</name>
-    <message>
-        <source>Playlist</source>
-        <translation>播放列表</translation>
-    </message>
-</context>
-<context>
-    <name>desktop_look</name>
-    <message>
-        <source>General</source>
-        <translation>常规</translation>
-    </message>
-</context>
-<context>
     <name>devices</name>
     <message>
         <source>Device</source>
@@ -2318,6 +2456,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove…</source>
         <translation>移除…</translation>
+    </message>
+</context>
+<context>
+    <name>edges</name>
+    <message>
+        <source>Station</source>
+        <translation>电台</translation>
     </message>
 </context>
 <context>
@@ -2643,6 +2788,37 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>filter_columns</name>
+    <message>
+        <source>Column presets are shared across all widgets.</source>
+        <translation>列预设在所有组件之间共享。.</translation>
+    </message>
+    <message>
+        <source>Enabled</source>
+        <translation>启用</translation>
+    </message>
+    <message>
+        <source>Grouping Script</source>
+        <translation>分组脚本</translation>
+    </message>
+    <message>
+        <source>Display Script</source>
+        <translation>显示脚本</translation>
+    </message>
+    <message>
+        <source>Sort Script</source>
+        <translation>排序脚本</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>恢复默认值</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+</context>
+<context>
     <name>filters</name>
     <message>
         <source>Rating</source>
@@ -2711,10 +2887,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>DSP</source>
         <translation>数字信号处理</translation>
-    </message>
-    <message>
-        <source>ReplayGain</source>
-        <translation>重放增益</translation>
     </message>
     <message>
         <source>ReplayGain disabled</source>
@@ -2788,6 +2960,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Latest Search</source>
         <translation>最新搜索</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -2867,11 +3043,11 @@ Changes apply to newly opened streams.</source>
         <translation>暂停/播放</translation>
     </message>
     <message>
-        <source>Next preset</source>
+        <source>Next Preset</source>
         <translation>下一个预设</translation>
     </message>
     <message>
-        <source>Previous preset</source>
+        <source>Previous Preset</source>
         <translation>上一个预设</translation>
     </message>
     <message>
@@ -3007,7 +3183,7 @@ Changes apply to newly opened streams.</source>
         <translation>切换歌曲记录状态</translation>
     </message>
     <message>
-        <source>Random preset</source>
+        <source>Random Preset</source>
         <translation>随机预设</translation>
     </message>
     <message>
@@ -3102,12 +3278,19 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>lists</name>
     <message>
-        <source>Playlist tabs</source>
+        <source>Playlist Tabs</source>
         <translation>播放列表选项卡</translation>
     </message>
     <message>
         <source>Name of the playlist</source>
         <translation>播放列表名称</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Enable all supported formats</source>
+        <translation>启用所有支持的格式</translation>
     </message>
 </context>
 <context>
@@ -3186,6 +3369,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>No matching releases found.</source>
         <translation>未找到匹配的版本。.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Found %Ln release(s).</source>
+        <translation>
+            <numerusform>找到 %Ln 个版本。</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1 ID</source>
@@ -3271,6 +3460,12 @@ Changes apply to newly opened streams.</source>
         <source>The selected release produces no metadata changes.</source>
         <translation>所选版本不会产生任何元数据更改。.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln track(s) will be updated.</source>
+        <translation>
+            <numerusform>%Ln 音轨将进行更新。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Allow updating unresolved tracks</source>
         <translation>允许更新未解析的音轨</translation>
@@ -3347,6 +3542,18 @@ Changes apply to newly opened streams.</source>
         <source>%1 across %2.</source>
         <translation>%1 跨越 %2。.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln metadata change(s)</source>
+        <translation>
+            <numerusform>%Ln 元数据更改</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s)</source>
+        <translation>
+            <numerusform>%Ln 文件</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Changes</source>
         <translation>更改</translation>
@@ -3390,20 +3597,12 @@ Changes apply to newly opened streams.</source>
         <source>No lyrics found</source>
         <translation>未找到歌词</translation>
     </message>
-    <message>
-        <source>Apply</source>
-        <translation>应用</translation>
-    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
         <translation>边距</translation>
-    </message>
-    <message>
-        <source>Bottom</source>
-        <translation>底部</translation>
     </message>
     <message>
         <source>Centre last line</source>
@@ -3470,6 +3669,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>marks</name>
+    <message>
+        <source>Love</source>
+        <translation>喜爱</translation>
+    </message>
+</context>
+<context>
     <name>menu</name>
     <message>
         <source>Add to playlist</source>
@@ -3520,10 +3726,6 @@ Changes apply to newly opened streams.</source>
         <translation>取消喜爱</translation>
     </message>
     <message>
-        <source>Love</source>
-        <translation>喜爱</translation>
-    </message>
-    <message>
         <source>Using default settings</source>
         <translation>使用默认设置</translation>
     </message>
@@ -3568,10 +3770,6 @@ Changes apply to newly opened streams.</source>
         <translation>移除</translation>
     </message>
     <message>
-        <source>Presets</source>
-        <translation>预设</translation>
-    </message>
-    <message>
         <source>Grouping</source>
         <translation type="unfinished">分组</translation>
     </message>
@@ -3612,10 +3810,6 @@ Changes apply to newly opened streams.</source>
         <translation>重置列为默认</translation>
     </message>
     <message>
-        <source>Columns…</source>
-        <translation>列…</translation>
-    </message>
-    <message>
         <source>Shuffle</source>
         <translation>乱序</translation>
     </message>
@@ -3626,6 +3820,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Back cover</source>
         <translation>背面</translation>
+    </message>
+    <message>
+        <source>Embed in file</source>
+        <translation>内嵌入文件</translation>
     </message>
     <message>
         <source>Horizontal</source>
@@ -3642,10 +3840,6 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>menu_order</name>
-    <message>
-        <source>Layout Editing</source>
-        <translation>布局编辑</translation>
-    </message>
     <message>
         <source>Library Filter</source>
         <translation>媒体库筛选器</translation>
@@ -3696,6 +3890,21 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Word wrap</source>
         <translation>自动换行</translation>
+    </message>
+</context>
+<context>
+    <name>more_effects</name>
+    <message>
+        <source>Pitch Shift</source>
+        <translation>音调偏移</translation>
+    </message>
+    <message>
+        <source>Add to Per-Track</source>
+        <translation>添加到每首曲目</translation>
+    </message>
+    <message>
+        <source>Add to Master</source>
+        <translation>添加到主要</translation>
     </message>
 </context>
 <context>
@@ -3810,10 +4019,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Corner radius</source>
         <translation>圆角半径</translation>
-    </message>
-    <message>
-        <source>Top</source>
-        <translation>顶部</translation>
     </message>
     <message>
         <source>Below</source>
@@ -4273,7 +4478,7 @@ Changes apply to newly opened streams.</source>
         <translation>覆盖分割器手柄大小</translation>
     </message>
     <message>
-        <source>Tool buttons</source>
+        <source>Tool Buttons</source>
         <translation>工具按钮</translation>
     </message>
     <message>
@@ -4485,6 +4690,14 @@ Changes apply to newly opened streams.</source>
         <translation>文件名</translation>
     </message>
     <message>
+        <source>Synced lyric tag</source>
+        <translation>带时间信息的歌词标签</translation>
+    </message>
+    <message>
+        <source>Unsynced lyric tag</source>
+        <translation>无时间信息的歌词标签</translation>
+    </message>
+    <message>
         <source>Save Format</source>
         <translation>保存格式</translation>
     </message>
@@ -4654,9 +4867,11 @@ Changes apply to newly opened streams.</source>
         <source>Skipped: %1</source>
         <translation>已跳过：%1</translation>
     </message>
-    <message>
-        <source>Nothing to do</source>
-        <translation>什么也不做</translation>
+    <message numerus="yes">
+        <source>Pending operation(s): %Ln</source>
+        <translation>
+            <numerusform>待处理操作：%Ln</numerusform>
+        </translation>
     </message>
     <message>
         <source>Finishing operations…</source>
@@ -4665,6 +4880,16 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Determining operations…</source>
         <translation>正在确定操作…</translation>
+    </message>
+    <message numerus="yes">
+        <source>Stopped: %Ln operation(s) not run</source>
+        <translation>
+            <numerusform>已停止：%Ln 个操作未运行</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to do</source>
+        <translation>什么也不做</translation>
     </message>
     <message>
         <source>Run</source>
@@ -4768,6 +4993,18 @@ Changes apply to newly opened streams.</source>
         <source>More</source>
         <translation>更多</translation>
     </message>
+    <message numerus="yes">
+        <source>Resume decoding below %Ln ms</source>
+        <translation>
+            <numerusform>继续解码，低于 %Ln 毫秒</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pause decoding at %Ln ms</source>
+        <translation>
+            <numerusform>在 %Ln 毫秒处暂停解码</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -4820,10 +5057,6 @@ Changes apply to newly opened streams.</source>
         <translation>语言:</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>界面</translation>
-    </message>
-    <message>
         <source>Effect:</source>
         <translation>效果:</translation>
     </message>
@@ -4872,10 +5105,6 @@ Changes apply to newly opened streams.</source>
         <translation>防止其他分隔器手柄和父级分隔器更改锁定小部件的大小。.</translation>
     </message>
     <message>
-        <source>Tool Buttons</source>
-        <translation>工具按钮</translation>
-    </message>
-    <message>
         <source>Track Display</source>
         <translation>曲目显示</translation>
     </message>
@@ -4902,6 +5131,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Rating Editor</source>
         <translation>评分编辑</translation>
+    </message>
+    <message>
+        <source>Only show unrated stars on hovered
+or selected rows</source>
+        <translation>仅在鼠标悬停或选中行时
+显示未评分的星标</translation>
     </message>
     <message>
         <source>Star size:</source>
@@ -4934,6 +5169,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Love Editor</source>
         <translation>喜爱编辑</translation>
+    </message>
+    <message>
+        <source>Only show unloved hearts on hovered
+or selected rows</source>
+        <translation>仅在鼠标悬停或选中行时显示
+未被点赞的心形图标</translation>
     </message>
     <message>
         <source>Heart size:</source>
@@ -5114,10 +5355,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Download</source>
         <translation>下载</translation>
-    </message>
-    <message>
-        <source>Embed in file</source>
-        <translation>内嵌入文件</translation>
     </message>
     <message>
         <source>File type:</source>
@@ -5356,8 +5593,24 @@ Changes apply to newly opened streams.</source>
         <translation>文件重新读取时，覆盖数据库中的播放计数</translation>
     </message>
     <message>
+        <source>When enabled, playcount and played timestamps found in file tags replace the database values.
+Missing values still fall back to the database.
+When disabled, playcount uses the higher value, first played uses the earlier non-empty value,
+and last played uses the later value.</source>
+        <translation>启用此功能后，文件标签中的播放次数和播放时间戳将替换数据库中的值。
+缺失值仍会回退到数据库中。
+禁用此功能后，播放次数使用较高的值，首次播放使用较早的非空值，
+最后播放使用较晚的值。.</translation>
+    </message>
+    <message>
         <source>Overwrite rating in database when songs are re-read</source>
         <translation>歌曲重读时覆盖数据库中的评分</translation>
+    </message>
+    <message>
+        <source>When enabled, a rating found in file tags replaces the database rating.
+When disabled, the database rating is kept and file tags are only used when the database rating is empty.</source>
+        <translation>启用此功能后，文件标签中的评分将替换数据库中的评分。
+禁用此功能后，将保留数据库评分，仅当数据库评分为空时才使用文件标签。.</translation>
     </message>
     <message>
         <source>Rating Tags</source>
@@ -5494,6 +5747,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Write WM/SharedUserRating</source>
         <translation>写入 WM/SharedUserRating</translation>
+    </message>
+    <message>
+        <source>Additionally save ratings to WM/SharedUserRating attributes when writing ASF/WMA files.
+This improves compatibility with other players, but stores whole-star values only.</source>
+        <translation>此外，在写入 ASF/WMA 文件时，还要将评分保存到 WM/SharedUserRating 属性中。
+这提高了与其他播放器的兼容性，但仅存储整数星级值。.</translation>
     </message>
     <message>
         <source>Search Matching</source>
@@ -5664,10 +5923,6 @@ Changes apply to newly opened streams.</source>
         <translation>专辑排序模式:</translation>
     </message>
     <message>
-        <source>Decoding</source>
-        <translation>解码</translation>
-    </message>
-    <message>
         <source>Decoders:</source>
         <translation>解码器:</translation>
     </message>
@@ -5794,10 +6049,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Now Playing</source>
         <translation>正在播放</translation>
-    </message>
-    <message>
-        <source>Enabled</source>
-        <translation>启用</translation>
     </message>
     <message>
         <source>Track changes</source>
@@ -6172,10 +6423,6 @@ Changes apply to newly opened streams.</source>
         <translation>路径类型:</translation>
     </message>
     <message>
-        <source>Auto</source>
-        <translation type="unfinished">自动</translation>
-    </message>
-    <message>
         <source>Absolute</source>
         <translation>绝对</translation>
     </message>
@@ -6256,10 +6503,6 @@ Changes apply to newly opened streams.</source>
         <translation>确认阈值:</translation>
     </message>
     <message>
-        <source>Tag Editor</source>
-        <translation>标签编辑器</translation>
-    </message>
-    <message>
         <source>Fields</source>
         <translation>字段</translation>
     </message>
@@ -6274,6 +6517,12 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Skip automatic searches if:</source>
         <translation>如果符合以下条件，请跳过自动搜索:</translation>
+    </message>
+    <message>
+        <source>Return any text to skip automatic searches, or nothing to allow them.
+Local lyrics will still be loaded.</source>
+        <translation>输入任意文本即可跳过自动搜索；若不输入任何内容，则允许自动搜索。
+本地歌词仍会加载。.</translation>
     </message>
     <message>
         <source>Skip remaining sources when lyrics are found</source>
@@ -6298,6 +6547,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Conflict policy:</source>
         <translation>冲突策略:</translation>
+    </message>
+    <message>
+        <source>Determines what happens if lyrics are saved to a different location (file ↔ tag).
+Keep original: keeps the previous version of the lyrics in its original location.
+Remove original: deletes the previous file or tag after saving.</source>
+        <translation>决定当将歌词保存至其他位置（文件 ↔ 标签）时会发生什么情况。
+保留原始：将歌词的先前版本保留在其原始位置。
+删除原始：保存后会删除先前的文件或标签。.</translation>
     </message>
     <message>
         <source>Remove original</source>
@@ -6619,6 +6876,33 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>pictures</name>
+    <message>
+        <source>Auto-export to file</source>
+        <translation>自动导出到文件</translation>
+    </message>
+    <message>
+        <source>Multiple images</source>
+        <translation>多个图像</translation>
+    </message>
+    <message numerus="yes">
+        <source>Artwork found in %Ln file(s)</source>
+        <translation>
+            <numerusform>在 %Ln 文件中找到的艺术作品</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) selected</source>
+        <translation>
+            <numerusform>已选择 %Ln 个文件</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No artwork present</source>
+        <translation>无现有插图</translation>
+    </message>
+</context>
+<context>
     <name>places_part</name>
     <message>
         <source>Set as root</source>
@@ -6634,6 +6918,24 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Library scan finished: %1, %2, %3</source>
         <translation>媒体库扫描完成：%1, %2, %3</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) added</source>
+        <translation>
+            <numerusform>%Ln 个曲目已添加</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) updated</source>
+        <translation>
+            <numerusform>%Ln 个曲目已更新</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln track(s) removed</source>
+        <translation>
+            <numerusform>%Ln 个曲目已移除</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -6663,8 +6965,8 @@ Changes apply to newly opened streams.</source>
         <translation>首字母大写</translation>
     </message>
     <message>
-        <source>No artwork present</source>
-        <translation>无现有插图</translation>
+        <source>Lookup metadata…</source>
+        <translation>正在查找元数据…</translation>
     </message>
 </context>
 <context>
@@ -6695,10 +6997,6 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>radio</name>
-    <message>
-        <source>Station</source>
-        <translation>电台</translation>
-    </message>
     <message>
         <source>Votes</source>
         <translation>投票</translation>
@@ -6820,11 +7118,7 @@ Changes apply to newly opened streams.</source>
         <translation>包含 .milk 预设的文件夹</translation>
     </message>
     <message>
-        <source>Full screen</source>
-        <translation>全屏</translation>
-    </message>
-    <message>
-        <source>Shuffle presets</source>
+        <source>Shuffle Presets</source>
         <translation>打乱预设</translation>
     </message>
     <message>
@@ -6988,7 +7282,7 @@ Changes apply to newly opened streams.</source>
         <translation>管理库筛选器…</translation>
     </message>
     <message>
-        <source>Search results</source>
+        <source>Search Results</source>
         <translation>搜索结果</translation>
     </message>
 </context>
@@ -7055,10 +7349,6 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>skin_page</name>
-    <message>
-        <source>Restore Defaults</source>
-        <translation>恢复默认值</translation>
-    </message>
     <message>
         <source>Tooltip</source>
         <translation>工具提示</translation>
@@ -7247,6 +7537,12 @@ Changes apply to newly opened streams.</source>
         <source>Save as new preset…</source>
         <translation>另存为新预设…</translation>
     </message>
+    <message numerus="yes">
+        <source>Update ‘%1’ (%Ln playlist(s))</source>
+        <translation>
+            <numerusform>更新 “%1”（%Ln 播放列表）</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Revert to saved preset</source>
         <translation>恢复至已保存的预设</translation>
@@ -7299,6 +7595,12 @@ Changes apply to newly opened streams.</source>
         <source>Use current playlist layout</source>
         <translation>使用当前播放列表布局</translation>
     </message>
+    <message numerus="yes">
+        <source>Used by %Ln playlist(s)</source>
+        <translation>
+            <numerusform>被 %Ln 个播放列表使用</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Override height</source>
         <translation>覆盖高度</translation>
@@ -7323,8 +7625,12 @@ Changes apply to newly opened streams.</source>
         <translation>缩放</translation>
     </message>
     <message>
-        <source>Lock current preset</source>
+        <source>Lock Current Preset</source>
         <translation>锁定当前预设</translation>
+    </message>
+    <message>
+        <source>Full screen</source>
+        <translation>全屏</translation>
     </message>
 </context>
 <context>
@@ -7336,6 +7642,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Browse</source>
         <translation>浏览</translation>
+    </message>
+</context>
+<context>
+    <name>writer_draw</name>
+    <message>
+        <source>Select All</source>
+        <translation>全选</translation>
     </message>
 </context>
 </TS>
