@@ -184,3 +184,18 @@ test "rules are put in groups and changed one by one" {
     let _ = doing(mut p, .Auto(.Tree(.Script(false))))
     assert p.auto_page.script && p.auto_page.odd && p.auto_page.query.contains("1990")
 }
+
+test "values of a rule can be changed one by one" {
+    let p = with_songs()
+    let _ = doing(mut p, .Auto(.New))
+    let _ = doing(mut p, .Auto(.Tree(.AddRule(0))))
+    let _ = doing(mut p, .Auto(.Tree(.Comparison { at: 1, to: 2 })))
+    let _ = doing(mut p, .Auto(.Tree(.Values(.Some(1)))))
+    let _ = doing(mut p, .Auto(.Tree(.OneValue { n: 0, text: "A" })))
+    let _ = doing(mut p, .Auto(.Tree(.OneValue { n: 1, text: "B" })))
+    assert p.auto_page.query == "(artist IN (\"A\", \"B\"))"
+    let _ = doing(mut p, .Auto(.Tree(.DropValue(0))))
+    assert p.auto_page.query == "(artist IN (\"B\"))" && p.auto_page.count == 2
+    let _ = doing(mut p, .Auto(.Tree(.Values(.None))))
+    assert p.auto_page.listing is .None
+}

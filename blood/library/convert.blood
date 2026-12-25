@@ -46,7 +46,18 @@ pub enum ConvertFound {
     Progress { done: u64, percent: u64, name: str }
     /// How many files were made and how many were there already. `failed` has the names of the others and why.
     /// `existed` has the places of those that were there already.
-    Done { made: u64, skipped: u64, failed: Vec<(str, str)>, stopped: bool, existed: Vec<u64> = [] }
+    Done { made: u64, skipped: u64, failed: Vec<(str, str)>, stopped: bool, existed: Vec<u64> = [], results: Vec<ConvertResult> = [] }
+}
+
+@derive(Copy, Eq)
+pub enum ConvertEnd { Made, Verified, Skipped, Failed, Cancelled }
+
+/// What came of one file.
+pub struct ConvertResult {
+    pub name: str
+    pub end: ConvertEnd = .Cancelled
+    pub output: str = ""
+    pub why: str = ""
 }
 
 priv enum Outcome { Made, Skipped, Failed(str) }
@@ -239,6 +250,7 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
         let skipped: u64 = 0
         let existed: Vec<u64> = []
         let failed: Vec<(str, str)> = []
+        let ends: Vec<ConvertResult> = [ConvertResult { name: f.track.display_title(), output: f.path.clone() } for f in r.files]
         let name = ""
         scope {
             let one = fork { convert_some(r, next, heard, stop, results, 0) }
@@ -257,11 +269,18 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
                     match c.outcome {
                         .Made => {
                             made += 1
+                            ends[c.at].end = if r.verify { .Verified } else { .Made }
                             for bad in copy_others(r, r.files[c.at], mut copied) { failed.push((bad.0.clone(), bad.1.clone())) }
                         }
-                        .Skipped => { skipped += 1; existed.push(c.at) }
+                        .Skipped => { skipped += 1; existed.push(c.at); ends[c.at].end = .Skipped }
                         // Those that were cut short didn't fail.
-                        .Failed(why) => { if why != "stopped" { failed.push((name.clone(), why)) } }
+                        .Failed(why) => {
+                            if why != "stopped" {
+                                failed.push((name.clone(), why.clone()))
+                                ends[c.at].end = .Failed
+                                ends[c.at].why = why
+                            }
+                        }
                     }
                 } else if stop.load(.Relaxed) { break }
                 let _ = found.send(.Progress { done, percent: if total == 0 { 0 } else { std.num.min(heard.load(.Relaxed) * 100 / total, 100) }, name: name.clone() })
@@ -276,6 +295,6 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
             eight.join_ok()
         }
         std.sync.Channel.release(move results)
-        let _ = found.send(.Done { made, skipped, failed, stopped: stop.load(.Relaxed), existed })
+        let _ = found.send(.Done { made, skipped, failed, stopped: stop.load(.Relaxed), existed, results: ends })
     }
 }

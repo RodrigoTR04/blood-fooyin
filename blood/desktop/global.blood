@@ -17,6 +17,8 @@ pub struct Anywhere {
     pub about: str
     /// Whether holding its keys does it again and again.
     pub repeats: bool = false
+    /// The keys that the user would like, which the desktop can suggest. It has the last word.
+    pub keys: str = ""
 }
 
 @derive(Copy, Eq)
@@ -109,7 +111,7 @@ priv fn Global.bind(mut g: Global) -> Errand {
     for w in g.wanted {
         body.pad(8)
         body.text(w.id)
-        body.value(.Dict([("description", .Text(w.about.clone()))]))
+        body.value(.Dict(if w.keys.is_empty() { [("description", .Text(w.about.clone()))] } else { [("description", .Text(w.about.clone())), ("preferred_trigger", .Text(w.keys.clone()))] }))
     }
     body.end_array(at, 8)
     body.text("")

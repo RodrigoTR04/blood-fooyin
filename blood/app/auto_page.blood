@@ -14,6 +14,11 @@ pub enum TreeMsg {
     Value { at: u64, text: str }
     /// The name of the tag of a rule about any tag.
     Tag { at: u64, text: str }
+    /// Opens the window for the values of a rule one by one, or closes it.
+    Values(Option<u64>)
+    /// Changes one of them, or adds it after the last.
+    OneValue { n: u64, text: str }
+    DropValue(u64)
     /// Hides what's in a group, or shows it again.
     Fold(u64)
     /// Mixes what's found.
@@ -67,6 +72,23 @@ pub fn Player.update_rules(mut p: Player, msg: TreeMsg) needs { std.sys.Clock } 
             p.auto_page.sort = if by.is_empty() { "" } else { "${if down { "SORT DESCENDING BY" } else { "SORT BY" }} $by" }
             p.check_auto()
             return
+        }
+        .Values(at) => {
+            p.auto_page.listing = at
+            return
+        }
+        .OneValue { n, text } => {
+            let at = p.auto_page.listing ?? return
+            if at >= all.len() { return }
+            let some = several_values(all[at].value)
+            if n < some.len() { some[n] = text.replace(";", ",") } else { some.push(text.replace(";", ",")) }
+            all[at].value = std.text.join(some, "; ")
+        }
+        .DropValue(n) => {
+            let at = p.auto_page.listing ?? return
+            if at >= all.len() { return }
+            let some = several_values(all[at].value)
+            all[at].value = std.text.join([some[i].clone() for i in 0..some.len() if i != n], "; ")
         }
         .Fold(at) => {
             if p.auto_page.folded.contains(at) { p.auto_page.folded = [n for n in p.auto_page.folded if n != at] } else { p.auto_page.folded.push(at) }
@@ -137,6 +159,49 @@ fn tree_items(p: Player, what: u64, at: u64) -> Vec<MenuItem> {
     }
 }
 
+/// The values of a rule that has several.
+priv fn several_values(text: str) -> Vec<str> { if fycore.text.trimmed(text).is_empty() { [] } else { [fycore.text.trimmed(x) for x in text.split(";")] } }
+
+/// The window for the values of a rule, one in each line.
+fn draw_values(p: Player, mut v: ui.View<Msg>) {
+    let at = p.auto_page.listing ?? return
+    if !p.auto_page.open || at >= p.auto_page.tree.len() { return }
+    let l = p.look
+    let c = l.colours.clone()
+    let kind = p.auto_page.tree[at].about().kind
+    let some = several_values(p.auto_page.tree[at].value)
+    let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.window), border_w: 1.0, border: .Some(l.line), radius: 6.0, pad: ui.Insets.all(12.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.5 })
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let bad = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
+    let field = field_spec(mut v, l)
+    let right = p.auto_page.missing != .Some(at)
+    let help = match kind { .Duration => "Values are durations in seconds. Empty lines are ignored.", .Number => "Enter whole numbers. Empty lines are ignored.", .Rating => "Half-star ratings are supported. Empty lines are ignored.", _ => "Empty lines are ignored." }
+    v.stack("values", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Auto(.Tree(.Values(.None))))
+        v.rect("rest", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.clear()) }) })
+        v.on_input { move e => match e.kind { .Down { .. } | .Wheel { .. } => .Take, _ => .Pass } }
+        v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.col("panel", ui.Box { w: .Fixed { pt: 420.0 }, h: .Fixed { pt: 340.0 }, gap: 8.0, style: panel }) { mut v =>
+                v.text_box("title", l.say("Edit Values"), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) }))
+                v.text("label", "${l.say("Values (one per line)")}:", text)
+                v.scroll("lines", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v => for n in 0..some.len() + 1 {
+                    v.row_ix(n, ui.Box { w: .Fixed { pt: 380.0 }, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+                        v.field("text", if n == some.len() { l.say("Another value") } else { "" }, if n < some.len() { some[n].clone() } else { "" }, field) { move x => Msg.Auto(.Tree(.OneValue { n, text: x })) }
+                        if n < some.len() { sign_button(p, mut v, "remove", "list-remove", l.say("Remove"), false, .Auto(.Tree(.DropValue(n)))) }
+                    }
+                } }
+                v.text_box("help", l.say(if some.is_empty() { "Enter at least one value." } else if right { help } else { "Enter a valid value on each line." }), .Fill, .Fixed { pt: 20.0 }, if right || some.is_empty() { muted } else { bad })
+                v.row("done", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+                    v.space()
+                    button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Auto(.Tree(.Values(.None))))
+                }
+            }
+        }
+    }
+}
+
 /// What a rule still needs.
 priv fn missing_text(p: Player, at: u64) -> str {
     let all = p.auto_page.tree
@@ -190,6 +255,7 @@ priv fn draw_tree(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
                 if kind == .Tag { v.col("tag", ui.Box { w: .Fixed { pt: 90.0 }, h: .Hug }) { mut v => v.field("text", l.say("Tag name"), n.tag, field) { move text => Msg.Auto(.Tree(.Tag { at, text })) } } }
                 choice_button(p, mut v, "comparison", l.say(c.label), .AutoChoice { what: 2, at }, 160.0, BUTTON_HEIGHT)
                 if c.value == fycore.playlist.ValueKind.None { v.space() } else { v.col("value", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say(fycore.playlist.value_hint(kind, c.value)), n.value, field) { move text => Msg.Auto(.Tree(.Value { at, text })) } } }
+                if c.value == fycore.playlist.ValueKind.Several { button(mut v, l, "edit", l.say("Edit…"), small, .Auto(.Tree(.Values(.Some(at))))) }
                 sign_button(p, mut v, "remove", "list-remove", l.say("Remove rule"), false, .Auto(.Tree(.Remove(at))))
             }
         }

@@ -30,3 +30,22 @@ priv fn digit(c: u8) -> u8 { if c >= 'a' { c - 'a' + 10 } else { c - '0' } }
 
 /// Bytes from how they're written in two digits each.
 priv fn bytes_of(hex: str) -> Vec<u8> { [digit(hex.byte(i * 2)) * 16 + digit(hex.byte(i * 2 + 1)) for i in 0..hex.len() / 2] }
+
+test "text in Greek, Hebrew, Arabic, Turkish and Russian from different systems is told apart" {
+    provide { TagLib, std.Unsafe } {
+        assert decode_text(bytes_of("d7dcf1e9f220c1ebe5eedfeff50acce9e120f0dff3f4e120e1f0fc20f6fef3f6eff1ef")) == "Χάρις Αλεξίου\nΜια πίστα από φώσφορο"
+        assert decode_text(bytes_of("c5ebebdce4e1")) == "Ελλάδα"
+        assert decode_text(bytes_of("f2f4f8e420e7e6e40ae9f8e5f9ece9ed20f9ec20e6e4e1")) == "עפרה חזה\nירושלים של זהב"
+        assert decode_text(bytes_of("c3e320dfe1cbe6e30ac3e4ca20dae3d1ed")) == "أم كلثوم\nأنت عمري"
+        assert decode_text(bytes_of("ddedd1e6d2")) == "فيروز"
+        assert decode_text(bytes_of("426172fdfe204d616ee76f0a47fc6c70656d62650a4461f06c6172204461f06c6172")) == "Barış Manço\nGülpembe\nDağlar Dağlar"
+        assert decode_text(bytes_of("53657a656e20416b7375209620defd6d6172fd6b")) == "Sezen Aksu – Şımarık"
+        assert decode_text(bytes_of("ebc9cecf0ae7d2d5d0d0c120cbd2cfd7c9")) == "Кино\nГруппа крови"
+        assert decode_text(bytes_of("dad7c5dac4c120d0cf20c9cdc5cec920d3cfcccec3c5")) == "звезда по имени солнце"
+        assert decode_text(bytes_of("c7c2c5c7c4c020cfce20c8ccc5cdc820d1cecbcdd6c5")) == "ЗВЕЗДА ПО ИМЕНИ СОЛНЦЕ"
+        assert decode_text(bytes_of("e7e2e5e7e4e020efee20e8ece5ede820f1eeebedf6e5")) == "звезда по имени солнце"
+        assert decode_text(bytes_of("edc1dbc9cec120d7d2c5cdc5cec9")) == "Машина времени"
+        // Icelandic has some of the letters that are others in Turkish.
+        assert decode_text(bytes_of("53696775722052f373209620537665666e2d672d656e676c61722c20de61f02062657374612073656d206775f020686566757220736b617061f0")) == "Sigur Rós – Svefn-g-englar, Það besta sem guð hefur skapað"
+    }
+}

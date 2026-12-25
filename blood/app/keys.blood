@@ -54,7 +54,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 195] = [
+const ACTIONS: [(str, str, str, bool); 208] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -250,6 +250,19 @@ const ACTIONS: [(str, str, str, bool); 195] = [
     ("properties-list", "Toggle track list", "", false)
     ("properties-before", "Previous track", "", false)
     ("properties-after", "Next track", "", false)
+    ("toggle-window", "Toggle main window", "", false)
+    ("layout-1", "Switch to layout 1", "", false)
+    ("layout-2", "Switch to layout 2", "", false)
+    ("layout-3", "Switch to layout 3", "", false)
+    ("layout-4", "Switch to layout 4", "", false)
+    ("layout-5", "Switch to layout 5", "", false)
+    ("layout-6", "Switch to layout 6", "", false)
+    ("layout-7", "Switch to layout 7", "", false)
+    ("layout-8", "Switch to layout 8", "", false)
+    ("layout-9", "Switch to layout 9", "", false)
+    ("layout-10", "Switch to layout 10", "", false)
+    ("layout-11", "Switch to layout 11", "", false)
+    ("layout-12", "Switch to layout 12", "", false)
 ]
 
 
@@ -259,11 +272,17 @@ pub fn Player.action_name(p: Player, i: u64) -> str {
         let own = p.order_name(fycore.leading_number(ACTIONS[i].0[5..]))
         if !own.is_empty() { return p.look.fill("Sort by %1", [own]) }
     }
+    if ACTIONS[i].0.starts_with("layout-") {
+        let n = fycore.leading_number(ACTIONS[i].0[7..])
+        let all = p.all_layouts()
+        if n >= 1 && n <= all.len() { return p.look.fill("Switch to layout ‘%1’", [all[n - 1].name.clone()]) }
+    }
     p.look.say(ACTIONS[i].1)
 }
 
 /// What the C++ version calls some of them, which its layouts have in them.
-const CPP_ACTIONS: [(str, str); 144] = [
+const CPP_ACTIONS: [(str, str); 145] = [
+    ("toggle-window", "View.ToggleMainWindow")
     ("sort-1", "Edit.Sort.Preset.0"), ("sort-2", "Edit.Sort.Preset.1"), ("sort-3", "Edit.Sort.Preset.2"), ("sort-4", "Edit.Sort.Preset.3"), ("sort-5", "Edit.Sort.Preset.4"), ("sort-6", "Edit.Sort.Preset.5"), ("sort-7", "Edit.Sort.Preset.6"), ("sort-8", "Edit.Sort.Preset.7"), ("sort-9", "Edit.Sort.Preset.8"), ("sort-10", "Edit.Sort.Preset.9"), ("sort-11", "Edit.Sort.Preset.10"), ("sort-12", "Edit.Sort.Preset.11")
     ("lookup", "Tracks.LookupMetadata"), ("lookup-disc", "Tracks.LookupMetadataByDiscToc"), ("lookup-id", "Tracks.LookupMetadataById")
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
@@ -440,13 +459,29 @@ pub fn KeysPage.anywhere_text(k: KeysPage) -> str { std.text.join([a.0.clone() f
 /// Those that make sense to do again and again while their keys are held.
 priv const REPEATING: [str; 6] = ["forward", "back", "far-forward", "far-back", "louder", "quieter"]
 
+/// Keys the way the desktop's portal writes them, for the first of those an action has.
+pub fn portal_keys(chord: str) -> str {
+    let first = fycore.text.trimmed(chord.split("|")[0])
+    if first.is_empty() { return "" }
+    let parts = first.split("+")
+    let out: Vec<str> = []
+    for i in 0..parts.len() {
+        let x = fycore.text.trimmed(parts[i])
+        out.push(match x.clone() {
+            "Ctrl" => "CTRL", "Shift" => "SHIFT", "Alt" => "ALT", "Meta" | "Super" => "LOGO", "Space" => "space", "Enter" => "Return", "Backspace" => "BackSpace", "PageUp" => "Page_Up", "PageDown" => "Page_Down"
+            _ => if x.len() == 1 { std.text.lower(x) } else { x }
+        })
+    }
+    std.text.join(out, "+")
+}
+
 /// The same for the desktop.
 fn KeysPage.for_desktop(k: KeysPage) -> Vec<fydesktop.Anywhere> {
     let out: Vec<fydesktop.Anywhere> = []
-    for a in ACTIONS { if k.anywhere.contains(a.0) {
+    for i in 0..ACTIONS.len() { let a = ACTIONS[i]; if k.anywhere.contains(a.0) {
         let repeats = false
         for name in REPEATING { if name == a.0 { repeats = true } }
-        out.push(fydesktop.Anywhere { id: a.0.clone(), about: a.1.clone(), repeats })
+        out.push(fydesktop.Anywhere { id: a.0.clone(), about: a.1.clone(), repeats, keys: if i < k.chords.len() { portal_keys(k.chords[i]) } else { "" } })
     } }
     out
 }
@@ -466,7 +501,7 @@ pub fn Player.on_list(p: Player) -> bool {
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-const ACTION_GROUPS: [(str, str); 195] = [
+const ACTION_GROUPS: [(str, str); 208] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -504,6 +539,19 @@ const ACTION_GROUPS: [(str, str); 195] = [
     ("layouts", "Layout")
     ("messages", "View")
     ("menu", "View")
+    ("toggle-window", "View")
+    ("layout-1", "Layout")
+    ("layout-2", "Layout")
+    ("layout-3", "Layout")
+    ("layout-4", "Layout")
+    ("layout-5", "Layout")
+    ("layout-6", "Layout")
+    ("layout-7", "Layout")
+    ("layout-8", "Layout")
+    ("layout-9", "Layout")
+    ("layout-10", "Layout")
+    ("layout-11", "Layout")
+    ("layout-12", "Layout")
     ("full-screen", "View")
     ("quit", "File")
     ("new-playlist", "File")
@@ -730,6 +778,7 @@ priv fn message_of(name: str) -> Option<Msg> {
         "down" => .ShiftSelected { down: true }
         "love" => .ToggleLove
         "sort-1" | "sort-2" | "sort-3" | "sort-4" | "sort-5" | "sort-6" | "sort-7" | "sort-8" | "sort-9" | "sort-10" | "sort-11" | "sort-12" => .Arrange(.Nth(fycore.leading_number(name[5..].clone())))
+        "layout-1" | "layout-2" | "layout-3" | "layout-4" | "layout-5" | "layout-6" | "layout-7" | "layout-8" | "layout-9" | "layout-10" | "layout-11" | "layout-12" => .Free(.UseNth(fycore.leading_number(name[7..].clone())))
         "quick-1" | "quick-2" | "quick-3" | "quick-4" | "quick-5" | "quick-6" | "quick-7" | "quick-8" | "quick-9" => .Quick(.Press(fycore.leading_number(name[6..].clone())))
         "restart" => .Restart
         "find-next" => .Searches(.Next)
@@ -921,6 +970,7 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
                 "mute" => p.toggle_mute()
                 "full-screen" => { p.keys.wants_full_screen = true }
                 "quit" => { p.quitting = true }
+                "toggle-window" => { p.hidden = !p.hidden && p.tray_there }
                 "search" => {
                     if !p.on_list() || (p.tab is .Lyrics) || (p.tab is .Statistics) { open_tab(mut p, .List { id: LIBRARY }) }
                     close_pages(mut p)

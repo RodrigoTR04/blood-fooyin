@@ -76,6 +76,10 @@ pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
     let plain = v.style(ui.Style { color: .Some(t.text), clip_children: true })
     let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
     let page = p.convert_page
+    if page.total == 0 && !page.results.is_empty() {
+        draw_converted(p, mut v, width, height)
+        return
+    }
     if page.total > 0 || !page.failed.is_empty() {
         // How far it is, and what went wrong.
         v.row("progress", line) { mut v =>
@@ -335,4 +339,36 @@ priv fn draw_other_tab(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     v.col("others", group_frame(p, mut v, width, 74.0)) { mut v =>
         group_title(p, mut v, "Copy other files to the destination folder")
         v.field("text", l.say("Other files in the old folders, such as *.jpg; *.pdf"), s.others, field) { move text => Msg.Convert(.Others(text)) } }
+}
+
+/// What came of each file, as a table.
+priv fn draw_converted(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let l = p.look
+    let page = p.convert_page
+    let counts: [u64; 4] = [0, 0, 0, 0]
+    let whys = !page.failed.is_empty()
+    let rows: Vec<Vec<str>> = []
+    for r in page.results {
+        let (n, word): (u64, str) = match r.end { .Made => (0, "Converted"), .Verified => (0, "Converted and verified"), .Skipped => (1, "Skipped"), .Failed => (2, "Failed"), .Cancelled => (3, "Cancelled") }
+        counts[n] += 1
+        let row: Vec<str> = [r.name.clone(), l.say(word), r.output.clone()]
+        if whys { row.push(r.why.clone()) }
+        rows.push(row)
+    }
+    // Other files that couldn't come along have no row of their own.
+    for f in page.failed {
+        let known = false
+        for r in page.results { if r.name == f.0 && r.why == f.1 { known = true } }
+        if !known { rows.push([f.0.clone(), l.say("Failed"), "", f.1.clone()]) }
+    }
+    let state = 170.0
+    let room = width - state - 4.0 - SCROLLBAR
+    let part = room / if whys { 3.0 } else { 2.0 }
+    let heads: Vec<HeadCell> = [HeadCell { name: l.say("Name"), width: part }, HeadCell { name: l.say("Status"), width: state }, HeadCell { name: l.say("Output"), width: part }]
+    if whys { heads.push(HeadCell { name: l.say("Details"), width: part }) }
+    lookup_table(p, mut v, "results", heads, rows, .None, "", width, height - BUTTON_HEIGHT - 8.0, false) { _ => Msg.Tick }
+    v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("summary", l.fill("Converted: %1 | Skipped: %2 | Failed: %3 | Cancelled: %4", ["${counts[0]}", "${counts[1]}", "${counts[2]}", "${counts[3]}"]), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.colours.text), clip_children: true }))
+        button(mut v, l, "back", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Convert(.Seen))
+    }
 }

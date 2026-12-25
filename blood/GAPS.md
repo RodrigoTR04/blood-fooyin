@@ -11,8 +11,8 @@ lists that were used for that.
 
 ### 12. Tag reading and writing that differs: text, ratings, counts
 - C++: APE tag schemes for MP3 (ID3v2+ID3v1 default, ID3v2, APE+ID3v1, APE); ID3v2.3 values split on ";" by a switch (default on); a preferred fallback encoding (auto or Windows-1251); choosable tag names for text ratings and counts (FMPS_RATING/RATING, FMPS_PLAYCOUNT/PLAYCOUNT by default); a POPM owner kept on rewrite; Opus header modes track, album (default), leave null (src/core/engine/input/taglibparser.cpp, ratingtagpolicy.cpp, tagpolicy.cpp).
-- Port: APE and ID3 schemes, with those that are there changed together, the fallback encoding, splitting ID3v2.3 values, names of rating and count tags and whose POPM it is can be chosen (blood/app/advanced.blood, blood/audio/ape.blood).
-- Build: Guessing Greek, Hebrew, Arabic, Turkish and KOI8-R text. Timed ID3 titles in streams.
+- Port: APE and ID3 schemes, with those that are there changed together, the fallback encoding and guessing the usual ones, splitting ID3v2.3 values, names of rating and count tags and whose POPM it is can be chosen (blood/app/advanced.blood, blood/audio/ape.blood, blood/audio/encoding.blood).
+- Build: Timed ID3 titles in streams.
 - Depends on: Nothing.
 
 ## 2. Noticed at once
@@ -63,8 +63,8 @@ lists that were used for that.
 
 ### 39. Global shortcuts without a portal
 - C++: An X11 backend, preferred keys for the portal, an id column, a choice of what the mouse buttons do (src/gui/settings/shortcuts, src/plugins/globalhotkeys).
-- Port: An action table with keys and portal shortcuts (blood/app/keys.blood, blood/desktop/global.blood). The back and forward mouse buttons are fixed to the track before and after.
-- Build: Preferred keys; X11 only if wanted.
+- Port: An action table with keys and portal shortcuts, which suggests the keys to the desktop (blood/app/keys.blood, blood/desktop/global.blood). The back and forward mouse buttons are fixed to the track before and after.
+- Build: Mouse buttons for other actions; X11 only if wanted.
 - Depends on: Nothing.
 
 ### 41. Lyrics display
@@ -81,8 +81,8 @@ lists that were used for that.
 
 ### 45. Internet radio: stations and lists
 - C++: A details view, the directory page, columns for language, votes and clicks, an icon grid with captions, a filter bar with lists of countries, languages, tags, codecs and bit rates, hide broken, import options, renaming kept searches (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
-- Port: Everything of the C++ version: filters, details, trying an address before it's kept, columns, pictures in a grid, import and export (blood/app/radio.blood, blood/app/station_page.blood, blood/app/radio_filters.blood).
-- Build: Remembering the last search from one start to the next; station numbers in imported files.
+- Port: Everything of the C++ version: filters, details, trying an address before it's kept, columns, pictures in a grid, import and export, and the last search from one start to the next (blood/app/radio.blood, blood/app/station_page.blood, blood/app/radio_filters.blood).
+- Build: Station numbers in imported files.
 - Depends on: Nothing.
 
 ### 46. Fonts, appearance and adaptive colours of themes

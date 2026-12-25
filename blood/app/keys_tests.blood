@@ -13,7 +13,7 @@ test "every usual shortcut makes sense" {
         if a.2.is_empty() { continue }
         for one in a.2.split("|") { assert chord(one).text() == one && problem_of(chord(one)).is_empty() && seen.insert(one.clone()) }
     }
-    let others: Vec<str> = ["forward", "back", "far-forward", "far-back", "louder", "quieter", "mute", "full-screen", "quit", "search"]
+    let others: Vec<str> = ["forward", "back", "far-forward", "far-back", "louder", "quieter", "mute", "full-screen", "quit", "search", "toggle-window"]
     for a in ACTIONS { assert !(message_of(a.0) is .None) || others.contains(a.0) }
 }
 
@@ -118,4 +118,13 @@ test "tracks with the same name share a converted file if that's wanted" {
         p.update_convert(.Start)
     }
     if p.convert_page.to_convert is .Some(r) { assert r.files.len() == 1 && r.files[0].all().len() == 3 && !r.sheet } else { assert false }
+}
+
+test "keys are written the way the portal wants them" {
+    assert portal_keys("Ctrl+Alt+P | F5") == "CTRL+ALT+p" && portal_keys("Meta+PageUp") == "LOGO+Page_Up" && portal_keys("F9") == "F9" && portal_keys("").is_empty()
+    let p = with_songs()
+    let last: u64 = 0
+    for i in 0..ACTIONS.len() { if ACTIONS[i].0 == "layout-12" { last = i } }
+    assert p.action_name(last) == "Switch to layout 12"
+    assert p.action_name(last - 11) == "Switch to layout ‘${p.all_layouts()[0].name}’"
 }

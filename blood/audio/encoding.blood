@@ -2,7 +2,7 @@
 namespace fyaudio
 
 /// The encodings that are considered, by their names in the C library. The first wins if two seem as likely.
-priv const ENCODINGS: [str; 8] = ["CP1252", "CP1250", "CP1251", "CP932", "EUC-JP", "GB18030", "BIG5", "CP949"]
+priv const ENCODINGS: [str; 13] = ["CP1252", "CP1250", "CP1254", "CP1251", "KOI8-R", "CP1253", "CP1255", "CP1256", "CP932", "EUC-JP", "GB18030", "BIG5", "CP949"]
 
 /// Some of what's written the most in Chinese and Korean, since the ways to encode those overlap.
 priv const SIMPLE_CHINESE: str = "的一是不了在人有我他这个们中来上大为和国地到以说时要就出会可也你对生能而子那得于着下自之年过发后作里爱心天情歌风花月夜梦雨雪海曲首最好听没想见无世界"
@@ -18,6 +18,13 @@ priv const ENOUGH: u64 = 20_000
 /// Text in another encoding, or `.None` if it can't be that.
 pub fn decode_as(bytes: Vec<u8>, encoding: str) -> Option<str> needs { TagLib, std.Unsafe } {
     if bytes.is_empty() { return .Some("") }
+    if encoding == "CP1255" && bytes[bytes.len() - 1] != ' ' {
+        // The C library holds the last letter back, in case a point for it follows.
+        let more = bytes.clone()
+        more.push(' ')
+        let text = decode_as(more, encoding)?
+        return .Some(text[0..text.len() - 1].clone())
+    }
     let how = provide { std.mem.Arena } { try { TagLib.start_text(c"UTF-8", std.ffi.CStr.from_str(encoding)?) } catch { std.Malformed { .. } => return .None } }
     if how == FAILED { return .None }
     // Four bytes are enough for any character.
@@ -84,6 +91,54 @@ priv fn cyrillic_score(text: str) -> f64 {
     if count == 0.0 { 0.0 } else { score / count }
 }
 
+/// Some of the letters that are the most common in each, small ones only.
+priv const RUSSIAN: str = "оеаинтсрвл"
+priv const GREEK: str = "αοιετνσςάίόέ"
+priv const HEBREW: str = "יוהלארתמשב"
+priv const ARABIC: str = "اليونرمتبةدع"
+
+/// The same for an alphabet of its own from `first` to `last`, by how it goes with capitals and how common its letters are.
+priv fn letters_score(text: str, usual: str, first: u32, last: u32) -> f64 {
+    let common: Set<u32> = Set.new()
+    for c in usual.chars() { let _ = common.insert(num(c)) }
+    let score: f64 = 0.0
+    let count: f64 = 0.0
+    let often: f64 = 0.0
+    let before: u32 = ' '
+    let all = [num(c) for c in text.chars()]
+    let small = [num(c) for c in fycore.text.lower(text).chars()]
+    if small.len() != all.len() { return -1.0 }
+    for i in 0..all.len() {
+        let c = all[i]
+        if c >= 0x80 {
+            count += 1.0
+            let near_latin = (before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z')
+            // A capital after a small letter, or one of the letters of Hebrew that only end a word before its end.
+            let odd = i > 0 && c != small[i] && all[i - 1] >= first && all[i - 1] <= last && all[i - 1] == small[i - 1]
+            let ends = (c == 0x5da || c == 0x5dd || c == 0x5df || c == 0x5e3 || c == 0x5e5) && i + 1 < all.len() && all[i + 1] >= first && all[i + 1] <= last
+            score += if near_latin || odd || ends { -0.8 } else if c >= first && c <= last { 0.72 } else { 0.0 }
+            if common.contains(small[i]) { often += 1.0 }
+        }
+        before = c
+    }
+    if count == 0.0 { 0.0 } else { (score + often * 0.2) / count }
+}
+
+/// Turkish has other letters in the places of a few that Icelandic has.
+priv fn turkish_score(text: str) -> f64 {
+    let own = false
+    let other = false
+    let theirs: Set<u32> = Set.new()
+    for c in "áéíúóæ".chars() { let _ = theirs.insert(num(c)) }
+    let turkish: Set<u32> = Set.new()
+    for c in "ğışİĞŞ".chars() { let _ = turkish.insert(num(c)) }
+    for c in text.chars() {
+        if turkish.contains(num(c)) { own = true }
+        if theirs.contains(num(c)) { other = true }
+    }
+    latin_score(text) + if own && !other { 0.02 } else { -0.2 }
+}
+
 /// The same for languages with many characters, each of two bytes. `known` are some that are used the most.
 priv fn wide_score(text: str, encoding: str, known: Set<u32>) -> f64 {
     let score: f64 = 0.0
@@ -117,7 +172,12 @@ pub fn guess_encoding(all: Vec<u8>, how: ReadStyle = ReadStyle {}) -> str needs 
         let score = match name {
             "CP1252" => latin_score(text)
             "CP1250" => latin_score(text) - 0.05
-            "CP1251" => cyrillic_score(text)
+            "CP1254" => turkish_score(text)
+            "CP1251" => (cyrillic_score(text) + letters_score(text, RUSSIAN, 0x400, 0x45f)) / 2.0 + 0.01
+            "KOI8-R" => (cyrillic_score(text) + letters_score(text, RUSSIAN, 0x400, 0x45f)) / 2.0
+            "CP1253" => letters_score(text, GREEK, 0x370, 0x3ff)
+            "CP1255" => letters_score(text, HEBREW, 0x5b0, 0x5ff)
+            "CP1256" => letters_score(text, ARABIC, 0x600, 0x6ff)
             _ => wide_score(text, name, known)
         }
         if score > most {

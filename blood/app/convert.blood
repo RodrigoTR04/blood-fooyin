@@ -51,6 +51,8 @@ pub struct ConvertPage {
     pub stopping: bool = false
     /// What didn't work the last time.
     pub failed: Vec<(str, str)> = []
+    /// What came of each file the last time.
+    pub results: Vec<fylibrary.ConvertResult> = []
     pub examples: Vec<str> = []
     pub tab: u64 = 0
     /// Which preset is marked, counting from 1, or 0 for the usual settings.
@@ -205,7 +207,10 @@ pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clo
             close_pages(mut p)
             p.convert_page.open = true
         }
-        .Seen => { p.convert_page.failed = [] }
+        .Seen => {
+            p.convert_page.failed = []
+            p.convert_page.results = []
+        }
         .Close => { p.convert_page.open = false }
         .UseFormat(n) => {
             let all = fycore.convert.formats()
@@ -369,7 +374,7 @@ pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
                 p.convert_page.percent = percent
                 p.convert_page.name = name.clone()
             }
-            .Done { made, skipped, failed, stopped, existed } => {
+            .Done { made, skipped, failed, stopped, existed, results } => {
                 let all = p.convert_page.failed.clone()
                 for f in failed { all.push((f.0.clone(), f.1.clone())) }
                 let words: Vec<str> = ["${if stopped { "Stopped. " } else { "" }}Made ${if made == 1 { "1 file" } else { "$made files" }}"]
@@ -381,7 +386,7 @@ pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
                     let at = (try page.first.rfind("/")).ok() ?? 0
                     p.quick.to_run.push(page.first[..at].clone())
                 }
-                p.convert_page = ConvertPage { open: page.open, failed: if page.report { all } else { [] }, part: page.part, tab: page.tab, preset: page.preset, last: page.last.clone(), existed: existed.clone(), profile: page.profile.clone() }
+                p.convert_page = ConvertPage { open: page.open, failed: if page.report { all } else { [] }, results: if page.report { results.clone() } else { [] }, part: page.part, tab: page.tab, preset: page.preset, last: page.last.clone(), existed: existed.clone(), profile: page.profile.clone() }
                 if p.convert.asks && !existed.is_empty() && !stopped { p.ask = .Some(Ask { what: .Existing }) }
             }
         }

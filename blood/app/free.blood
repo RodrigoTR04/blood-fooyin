@@ -6,6 +6,8 @@ namespace fooyin
 pub enum Picking { Another, Left, Right, Above, Below, Tab }
 
 pub enum FreeMsg {
+    /// Uses one of the layouts by its number from 1 on, if there are as many.
+    UseNth(u64)
     /// Puts a filter in a group with others, or takes it out of the one it's in.
     Group { at: u64, name: str }
     /// Has no filter be in a group any more.
@@ -547,6 +549,7 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
         .Part(edit) => p.edit_part(edit)
         .Ask { at, .. } => { p.free.chosen = at }
         .Group { at, name } => p.change_node(at, "Group", if name.is_empty() { .None } else { .Some(std.json.encode(name)) })
+        .UseNth(n) => { if n >= 1 && n <= p.all_layouts().len() { p.update_free(.Use(n - 1), mut out) } }
         .Ungroup => {
             let all: Vec<u64> = if p.free.layout is .Some(l) { filter_nodes(l) } else { [] }
             for at in all { p.change_node(at, "Group", .None) }
