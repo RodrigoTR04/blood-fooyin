@@ -34,6 +34,17 @@ pub fn completions(entries: Vec<fycore.playlist.Entry>, name: str, text: str) ->
     [found[i].0.clone() for i in 0..std.num.min(found.len(), MOST_OFFERED)]
 }
 
+/// The names of tags of the user's own that start like that.
+fn tag_names(entries: Vec<fycore.playlist.Entry>, text: str) -> Vec<str> {
+    let typed = fycore.text.upper(fycore.text.trimmed(text))
+    if typed.is_empty() { return [] }
+    let met: Set<str> = Set.new()
+    for x in entries { for t in x.track.extra { if t.name.starts_with(typed) && t.name != typed { let _ = met.insert(t.name.clone()) } } }
+    let out = [x.clone() for x in met.items_view()]
+    out.sort()
+    [out[i].clone() for i in 0..std.num.min(out.len(), MOST_OFFERED)]
+}
+
 /// The text with the name that's being typed as `value`.
 pub fn completed(name: str, text: str, value: str) -> str {
     let many = false
@@ -53,7 +64,12 @@ pub fn Player.offer_names(mut p: Player, at: u64) {
 /// Uses one of the names.
 pub fn Editor.take_name(mut e: Editor, n: u64) {
     let at = e.offered.at
-    if at >= e.fields.len() || n >= e.offered.names.len() { return }
+    if n >= e.offered.names.len() { return }
+    if at == e.fields.len() {
+        e.new_name = e.offered.names[n].clone()
+        e.offered = Offered {}
+    }
+    if at >= e.fields.len() { return }
     e.fields[at].text = completed(e.fields[at].name, e.fields[at].text, e.offered.names[n])
     e.fields[at].touched = true
     e.fields[at].own = []

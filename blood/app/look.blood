@@ -364,7 +364,7 @@ pub fn Player.lyrics_face(p: Player, usual: u8 = 0u8) -> u8 { if fycore.text.tri
 /// Works out the colours again, with what the picture that's shown gives them.
 pub fn Player.dress(mut p: Player) {
     let look = p.wanted_look.look()
-    if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, p.wanted_look.tinted > 1) } } }
+    if p.wanted_look.tinted > 0 { if p.art is .Some(art) { if art.tint is .Some(c) { look = look.tinted(c, match p.wanted_look.tinted { 1 => .Accent, 2 => .Tonal, _ => .Adaptive }, art.light) } } }
     look.words = std.mem.take(mut p.look.words)
     look.skin = Skin { said: std.mem.take(mut p.look.skin.said), widgets: p.look.skin.widgets.clone() }
     p.look = look
@@ -396,26 +396,90 @@ priv fn chosen_colour(c: Colours) -> u32 {
     blend(c.bg, c.accent, part)
 }
 
-/// `c` with as little white or black in it as makes it stand out from `from`.
-priv fn standing_out(c: u32, from: u32, least: f64) -> u32 {
-    let to: u32 = if contrast(0, from) > contrast(0xffffff, from) { 0 } else { 0xffffff }
+/// How well it can be seen on the worst of those.
+priv fn least_contrast(c: u32, on: Vec<u32>) -> f64 {
+    let out: f64 = 21.0
+    for x in on { out = std.num.min(out, contrast(c, x)) }
+    out
+}
+
+/// `c` with as little white or black in it as makes it stand out from all of `from`.
+priv fn standing_out_of(c: u32, from: Vec<u32>, least: f64) -> u32 {
+    let to: u32 = if least_contrast(0, from) > least_contrast(0xffffff, from) { 0 } else { 0xffffff }
     for part in 0u32..101u32 {
         let mixed = blend(c, to, part)
-        if contrast(mixed, from) >= least { return mixed }
+        if least_contrast(mixed, from) >= least { return mixed }
     }
     to
 }
 
-/// The look with a colour from a picture.
-pub fn Look.tinted(l: Look, colour: u32, all: bool) -> Look {
-    let c = l.raw.clone()
-    if all {
-        c.bg = blend(c.bg, colour, 9)
-        c.surface = blend(c.surface, colour, 12)
-        c.border = blend(c.border, colour, 16)
-        c.muted = standing_out(c.muted, c.bg, 4.5)
+fn standing_out(c: u32, from: u32, least: f64) -> u32 { standing_out_of(c, [from], least) }
+
+/// Hue, how vivid it is and how bright, each from 0 to 1.
+priv fn hsl_of(c: u32) -> (f64, f64, f64) {
+    let (r, g, b) = ((c >> 16 & 0xff).to_f64() / 255.0, (c >> 8 & 0xff).to_f64() / 255.0, (c & 0xff).to_f64() / 255.0)
+    let most = std.num.max(std.num.max(r, g), b)
+    let least = std.num.min(std.num.min(r, g), b)
+    let light = (most + least) / 2.0
+    let span = most - least
+    if span <= 0.0 { return (0.0, 0.0, light) }
+    let hue = if most == r { (g - b) / span } else if most == g { 2.0 + (b - r) / span } else { 4.0 + (r - g) / span }
+    ((if hue < 0.0 { hue + 6.0 } else { hue }) / 6.0, if light <= 0.5 { span / (most + least) } else { span / (2.0 - most - least) }, light)
+}
+
+priv fn from_hsl(hue: f64, vivid: f64, light: f64) -> u32 {
+    let high = if light < 0.5 { light * (1.0 + vivid) } else { light + vivid - light * vivid }
+    let low = 2.0 * light - high
+    let out: u32 = 0
+    for by in [1.0f64 / 3.0, 0.0, -1.0 / 3.0] {
+        let h = hue + by
+        if h < 0.0 { h += 1.0 }
+        if h > 1.0 { h -= 1.0 }
+        let x = if h * 6.0 < 1.0 { low + (high - low) * h * 6.0 } else if h * 2.0 < 1.0 { high } else if h * 3.0 < 2.0 { low + (high - low) * (2.0 / 3.0 - h) * 6.0 } else { low }
+        out = out << 8 | std.f64.round(std.num.clamp(x, 0.0, 1.0) * 255.0).to_u32()
     }
-    c.accent = standing_out(colour, c.bg, 3.0)
+    out
+}
+
+/// Which way the backgrounds go with a picture: not at all, with its hue, or with its brightness too.
+@derive(Copy, Eq)
+pub enum Tinting { Accent, Tonal, Adaptive }
+
+/// The look with a colour from a picture that's as bright as `light`, worked out as in the C++ version.
+pub fn Look.tinted(l: Look, colour: u32, how: Tinting, light: f64 = 0.0) -> Look {
+    let c = l.raw.clone()
+    let (hue, vivid, _) = hsl_of(colour)
+    let button = button_ink(c)
+    let other = other_ink(c)
+    let off = off_ink(c)
+    if how != .Accent {
+        let window = hsl_of(c.surface).2
+        let aim = if light < 0.5 { 0.16 + (0.32 - 0.16) * light * 2.0 } else { 0.72 + (0.90 - 0.72) * (light - 0.5) * 2.0 }
+        let inks: [u32; 5] = [c.surface, c.bg, other, button, c.border]
+        for i in 0..5 {
+            let own = hsl_of(inks[i]).2
+            if how == .Adaptive {
+                let by = std.num.clamp(own - window, -0.08, 0.08)
+                // Lists stay darker than the window if they were, or lighter.
+                if (i == 1 || i == 2) && (window < 0.5) != (aim < 0.5) { by = 0.0 - by }
+                own = std.num.clamp(aim + by, 0.06, 0.98)
+            }
+            inks[i] = from_hsl(hue, std.num.min(0.16, vivid * 0.25), own)
+        }
+        c.surface = inks[0]
+        c.bg = inks[1]
+        other = inks[2]
+        button = inks[3]
+        c.border = inks[4]
+        c.other = .Some(other)
+        c.button = .Some(button)
+        c.text = standing_out_of(c.text, [c.surface, button, c.bg, other], 4.5)
+        c.muted = standing_out_of(c.muted, [c.bg], 4.5)
+        c.subtle = standing_out_of(c.subtle, [c.bg], 3.0)
+        off = blend(c.surface, c.text, 45)
+        c.off = .Some(standing_out_of(off, [c.surface], 3.0))
+    }
+    c.accent = standing_out_of(colour, [c.surface, c.bg, other], 3.0)
     c.on_accent = if contrast(0x111111, c.accent) > contrast(0xffffff, c.accent) { 0x111111 } else { 0xffffff }
     look_of(c)
 }
@@ -530,7 +594,7 @@ pub fn tab_with(mut v: ui.View<Msg>, look: Look, key: str, label: str, chosen: b
 }
 
 priv const SLIDER_HEIGHT: f32 = 24.0
-priv const USUAL_THUMB: f32 = 18.0
+const USUAL_THUMB: f32 = 18.0
 
 /// A slider in the colours of `look`, worked like the kit's: dragging, arrows, Page Up and Down, Home and End.
 pub fn slider(mut v: ui.View<Msg>, look: Look, key: str, label: str, value: f32, spec: ui.kit.SliderSpec, aims: bool = false, change: |f32| -> Msg) {

@@ -367,11 +367,12 @@ fn less_word(text: str) -> str {
 /// Whether a bar still has to look, so that time is watched more closely.
 pub fn Player.bars_wait(p: Player) -> bool {
     for x in p.bars.texts.values_view() { if x.due > 0 { return true } }
-    false
+    p.records.due > 0
 }
 fn Player.tick_bars(mut p: Player, mut out: Vec<fyaudio.Command>) needs { std.sys.Clock } {
     if !p.bars_wait() { return }
     let now = fycore.date.now_ms()
+    if p.records.due > 0 && p.records.due <= now { p.divide_library() }
     let due: Vec<u64> = [x.0 for x in p.bars.texts.entries() if x.1.due > 0 && x.1.due <= now]
     for at in due { p.use_bar(at, .None, false, false, mut out) }
 }

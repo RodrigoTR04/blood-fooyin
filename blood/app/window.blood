@@ -86,19 +86,14 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
             return
         }
         let look = p.rating_symbols()
-        let half = t.stats.half_stars()
+        let half = p.stars_shown(.Row(at), t.stats.half_stars())
         let large = p.size("Interface/StarRatingSize")
         let own = if half > 0 { p.tint(RATING_COLOURS[(half + 1) / 2 - 1]) } else { Option<ui.Color>.None }
         let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
         if own is .Some(ink) { lit = v.style(ui.Style { color: .Some(ink), font }) } else { lit = v.style(ui.Style { color: .Some(if p.selected.contains(p.row_id(p.shown[at])) { p.look.on_accent } else { p.look.colours.text }), font }) }
         faint = v.style(ui.Style { font, color: .Some(p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted), opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
-        for star in 1..6 {
-            // They get narrower than usual before they'd be cut off.
-            v.row("star-$star", ui.Box { w: .Fixed { pt: std.num.min(large * 0.9, width / 5.0) }, h: .Fill, align: .Center }) { mut v =>
-                v.on_click(.StarRow { at, star })
-                v.text_box("mark", if half >= star * 2 { look.full.clone() } else if half == star * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if half >= star * 2 - 1 { lit } else { faint })
-            }
-        }
+        // They get narrower than usual before they'd be cut off.
+        draw_star_set(mut v, "stars", .Row(at), half, p.star_over, std.num.min(large * 0.9, width / 5.0), look, lit, faint)
     }
 }
 
@@ -455,12 +450,23 @@ priv fn draw_stars(p: Player, mut v: ui.View<Msg>) {
         let style = ui.kit.ButtonStyle { kind: .Ghost, size: .Sm, disabled: t is .None }
         // Buttons need something in them.
         let look = p.texts.texts.stars
+        let over = p.stars_shown(.Chosen, half_stars)
         for n in 1..6 {
-            let star = if half_stars >= n * 2 { look.full.clone() } else if half_stars == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }
+            let star = if over >= n * 2 { look.full.clone() } else if over == n * 2 - 1 { if look.half == "⯪" { "½" } else { look.half.clone() } } else { look.empty.clone() }
             button(mut v, p.look, "star-$n", star, style, .Star(n))
             if t is .None { continue }
             for k in [(ui.KeyIn.Left, false), (.Down, false), (.Right, true), (.Up, true)] { v.on_key(k.0, ui.Mods {}, .RateAs(if k.1 { half_stars + 1 } else { std.num.max(half_stars, 1) - 1 })) }
             for k in [ui.KeyIn.Delete, .Char { ch: '0' }] { v.on_key(k, ui.Mods {}, .RateAs(0)) }
+            let seen = p.star_over
+            v.on_input { move e => {
+                let half = n * 2 - 2 + std.f32.round(std.num.clamp(e.x / std.num.max(e.rect.w, 1.0), 0.0, 1.0) * 2.0).to_u64()
+                match e.kind {
+                    .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Stars(.Set { of: .Chosen, half }))
+                    .Move if seen != .Some((StarsOf.Chosen, half)) => ui.Reply.Send(Msg.Stars(.Over { of: .Chosen, half }))
+                    .Leave if !(seen is .None) => ui.Reply.Send(Msg.Stars(.Off))
+                    _ => .Pass
+                }
+            } }
         }
 }
 
@@ -634,7 +640,21 @@ pub fn draw(p: Player, mut v: ui.View<Msg>) {
         draw_command_picker(p, mut v)
         draw_filter_panel(p, mut v)
     }
+    // Alt by itself shows the menu bar while it's hidden, and hides it again.
+    if p.menu_bar && !p.alt_menu { return }
+    let armed = p.alt_down
+    v.on_input { move e => match e.kind {
+        .Mods => {
+            let alone = e.mods.opt && !e.mods.ctrl && !e.mods.shift
+            if alone && !armed { ui.Reply.Send(Msg.Alt(.Down)) } else if armed && !e.mods.opt { ui.Reply.Send(Msg.Alt(.Up)) } else { .Pass }
+        }
+        _ => .Pass
+    } }
 }
+
+/// Alt was pressed, or let go.
+@derive(Copy, Eq)
+pub enum AltMsg { Down, Up }
 
 /// Everything but the controls for playback.
 priv fn draw_body(p: Player, mut v: ui.View<Msg>, width: f32) {

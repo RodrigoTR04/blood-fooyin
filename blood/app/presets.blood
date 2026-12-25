@@ -3,7 +3,7 @@ namespace fooyin
 
 /// The pages that have them.
 @derive(Copy, Eq)
-pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads, Sort, Skin }
+pub enum PresetKind { Equaliser, Sound, Convert, Organise, Auto, Tree, Columns, Heads, Sort, Skin, Breakdown }
 
 pub struct Preset {
     /// `equaliser`, `sound`, `convert`, `organise`, `auto`, `tree`, `columns`, `heads`, `sort` or `search`.
@@ -32,6 +32,7 @@ priv fn kind_name(k: PresetKind) -> str {
         .Heads => "heads"
         .Sort => "sort"
         .Skin => "skin"
+        .Breakdown => BREAKDOWN_KIND
     }
 }
 
@@ -43,7 +44,7 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != "skin" && kind != ENCODER_KIND && kind != SEARCH_KIND) || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != "skin" && kind != BREAKDOWN_KIND && kind != ENCODER_KIND && kind != SEARCH_KIND) || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
@@ -69,11 +70,16 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                 .Heads => if p.list_style is .Some(s) { s.text() } else { "" }
                 .Sort => p.arrange.script.clone()
                 .Skin => p.look.skin.json()
+                .Breakdown => p.records.script.clone()
             }
             let new = Preset { kind: kind_name(kind), name, text }
             p.presets.retain({ o => o.kind != new.kind || o.name != new.name })
             p.message = p.look.fill("Saved “%1”", ["${new.name}"])
             p.presets.push(new)
+            if kind == .Breakdown {
+                p.records.saved = fycore.text.trimmed(p.preset_name)
+                p.divide_library()
+            }
         }
         .Use(n) => {
             if n >= p.presets.len() { return }

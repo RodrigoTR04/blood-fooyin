@@ -98,6 +98,10 @@ pub enum MenuAbout {
     EffectRow(u64)
     /// What decodes or reads files, by its place among those.
     LoaderRow { readers: bool, row: u64 }
+    /// An output device on the page about them.
+    DeviceRow(u64)
+    /// One of the library's folders.
+    LibraryRow(u64)
     /// The text of a script that's being written.
     Writer
     AutoReady
@@ -105,6 +109,12 @@ pub enum MenuAbout {
     ConvertChoice { what: u64 }
     /// The names of the presets for a page.
     PresetNames { kind: PresetKind }
+    /// A part for one of the effects, and the presets for the equaliser there.
+    EffectPart { at: u64 }
+    EqualiserPresets
+    /// What can be done with a script the library is divided by, and which kinds of listens are shown.
+    Breakdowns
+    HeardScope { history: bool }
     /// A box in the window for looking up tags.
     LookupChoice { what: u64 }
     /// A button for a command.
@@ -558,14 +568,20 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .SavedSearch => search_items(p)
                 .Writer => writer_items(p)
                 .EffectRow(id) => effect_items(p, id)
+                .DeviceRow(row) => device_items(p, row)
+                .LibraryRow(row) => library_folder_items(p, row)
                 .LoaderRow { readers, row } => loader_items(p, readers, row)
                 .AutoReady => auto_ready_items(p)
                 .ConvertChoice { what } => convert_items(p, what)
+                .EffectPart { at } => effect_part_items(p, at)
+                .EqualiserPresets => equaliser_preset_items(p)
                 .PresetNames { kind } => preset_name_items(p, kind)
                 .LookupChoice { what } => lookup_items(p, what)
                 .Commander { at } => commander_items(p, at)
                 .Search { at } => bar_menu_items(p, at)
                 .Divided => division_items(p)
+                .Breakdowns => breakdown_items(p)
+                .HeardScope { history } => scope_items(p, history)
                 .Manage => manage_items(p)
                 .Groupings => grouping_items(p).more.clone()
                 .Destinations => destination_items(p)

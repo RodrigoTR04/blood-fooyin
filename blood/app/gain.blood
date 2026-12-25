@@ -10,6 +10,8 @@ pub struct GainPage {
     /// What was measured and isn't saved yet.
     pub results: Vec<fylibrary.GainResult> = []
     pub albums: bool = false
+    /// How many seconds it took.
+    pub took: u64 = 0
     /// Whether removing was pressed once, and for which files.
     pub removing: Vec<str> = []
 }
@@ -143,7 +145,11 @@ pub fn Player.update_gain(mut p: Player, msg: GainMsg, mut jobs: Vec<fylibrary.J
                 let names = track.set_gains(fycore.Gains {}, true)
                 if !names.is_empty() { edits.push(fylibrary.TagEdit { track, names }) }
             }
-            if edits.is_empty() { p.message = p.look.say("These files have no ReplayGain") }
+            // Opus files can have some in their header too.
+            let now = if p.playing is .Some(play) { play.track.path.clone() } else { "" }
+            let headers = [t.clone() for t in tracks if fycore.is_opus(t.path) && fycore.archive.on_disk(t.path) == t.path && t.path != now]
+            if edits.is_empty() && headers.is_empty() { p.message = p.look.say("These files have no ReplayGain") }
+            if !headers.is_empty() { jobs.push(.OpusHeaders { tracks: headers, rule: fyaudio.OpusRule { to: .Nothing }, style: p.tag_style.clone() }) }
             save_soon(mut p, edits)
         }
     }
@@ -161,7 +167,7 @@ pub fn Player.gains_found(mut p: Player, move events: Vec<fylibrary.GainFound>) 
             }
             .Done { results, albums, failed, stopped } => {
                 p.message = if stopped { p.look.say("Stopped measuring") } else if failed > 0 { p.look.fill("%1 files couldn't be measured", ["${failed}"]) } else { "" }
-                p.gain_page = GainPage { results, albums }
+                p.gain_page = GainPage { results, albums, took: std.num.max(p.timing.seconds - (p.timing.began.lookup("gain") ?? p.timing.seconds), 0).to_u64() }
             }
         }
     }
@@ -229,6 +235,7 @@ pub fn draw_gain(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec
             let count = p.gain_page.results.len()
             v.row("results-head", line) { mut v =>
                 v.text("results-text", p.look.fill("Measured %1. Nothing is saved yet.", ["${if count == 1 { p.look.say("1 file") } else { p.look.fill("%1 files", ["${count}"]) }}"]), muted)
+                v.text("took", "${p.look.say("Time taken")}: ${fycore.format_duration(p.gain_page.took * 1000)}", muted)
                 v.space()
                 button(mut v, p.look, "save-gain", p.look.fill("Save in %1", ["${if count == 1 { p.look.say("the file") } else { p.look.say("the files") }}"]), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Gain(.Save))
                 button(mut v, p.look, "discard-gain", p.look.say("Discard"), small, .Gain(.Discard))

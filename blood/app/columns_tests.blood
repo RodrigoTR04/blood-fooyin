@@ -41,10 +41,13 @@ test "lengths are put in order as numbers" {
 test "rows can be rated and loved whatever's selected" {
     let p = with_songs()
     let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
-    let _ = doing(mut p, .StarRow { at: 1, star: 4 })
+    let _ = doing(mut p, .Stars(.Set { of: .Row(1), half: 8 }))
     let _ = doing(mut p, .LoveRow(2))
     assert stats_of(p, "Two").half_stars() == 8 && stats_of(p, "Ten").loved && stats_of(p, "One").half_stars() == 0
-    let _ = doing(mut p, .StarRow { at: 1, star: 4 })
+    let _ = doing(mut p, .Stars(.Over { of: .Row(1), half: 7 }))
+    assert p.stars_shown(.Row(1), 8) == 7 && p.stars_shown(.Row(0), 0) == 0 && stats_of(p, "Two").half_stars() == 8
+    let _ = doing(mut p, .Stars(.Set { of: .Row(1), half: 7 }))
+    assert half_at(0.0, 20.0) == 0 && half_at(8.0, 20.0) == 1 && half_at(16.0, 20.0) == 2 && half_at(99.0, 20.0) == 10 && p.star_over is .None
     assert stats_of(p, "Two").half_stars() == 7 && p.selected.len() == 1
     let columns = provide { std.sys.Clock.Fixed } { parse_columns("R = %Rating_Editor% | L = %love_editor% | T = %title%") }.unwrap_or([])
     assert columns[0].editor() == .Stars && columns[1].editor() == .Heart && columns[2].editor() == .Text

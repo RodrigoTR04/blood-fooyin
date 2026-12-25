@@ -14,6 +14,11 @@ pub enum PropertyMsg {
     /// Starts typing in one.
     Edit(u64)
     Remove
+    /// Starts typing another name for a tag, and is done with that or leaves it.
+    Rename(u64)
+    Name(str)
+    Named
+    Unname
     /// Opens or closes the row for another tag.
     Add
     Fill
@@ -61,7 +66,25 @@ fn Player.ready_editor(mut p: Player) {
 }
 
 pub fn Player.update_properties(mut p: Player, msg: PropertyMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    let done = match msg { .Row(n) | .Edit(n) => p.details.renames != .Some(n) || (msg is .Edit(_)), .Rename(_) | .Named | .Apply | .Ok => true, _ => false }
+    if done { if move std.mem.take(mut p.details.renames) is .Some(at) { if move std.mem.take(mut p.editor) is .Some(e) {
+        let problem = e.rename(at, p.details.name)
+        if !problem.is_empty() { p.message = p.look.say(problem) }
+        p.editor = .Some(move e)
+    } } }
     match msg {
+        .Named => {}
+        .Unname => { p.details.renames = .None }
+        .Name(text) => { p.details.name = text.clone() }
+        .Rename(n) => {
+            p.details.row = n
+            p.details.edits = .None
+            let .Some(e) = p.editor else { return }
+            if n >= e.fields.len() || !e.fields[n].can_rename() { return }
+            p.details.renames = .Some(n)
+            p.details.name = e.fields[n].name.clone()
+            p.focus_tag = true
+        }
         .GainOf { at, name, text } => { if move std.mem.take(mut p.editor) is .Some(e) {
             if at < e.tracks.len() { e.set_one(name, at, text) }
             p.editor = .Some(move e)
@@ -240,10 +263,16 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
                 if is_gain_field(f.name) != gain { continue }
                 let picked = !gain && p.details.row == i
                 v.row("tag-${f.name}", ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: TAG_ROW }, align: .Center, style: v.style(ui.Style { bg: .Some(if picked { l.chosen_dim } else { ui.Color.clear() }) }) }) { mut v =>
-                    v.row("name", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text_box("said", cut_to(mut v, l.say(f.label), ui.Font.sized(13.0, 0u8), wide - 14.0), .Fill, .Fixed { pt: 20.0 }, if f.is_changed() { changed } else { name }) }
-                    v.on_click(.Property(.Row(i)))
+                    v.row("name", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v =>
+                        if p.details.renames == .Some(i) {
+                            v.key(.Escape, ui.Mods {}, .Property(.Unname))
+                            v.key(.Enter, ui.Mods {}, .Property(.Named))
+                            v.field("naming", "", p.details.name, cell) { move text => Msg.Property(.Name(text)) }
+                        } else { v.text_box("said", cut_to(mut v, l.say(f.label), ui.Font.sized(13.0, 0u8), wide - 14.0), .Fill, .Fixed { pt: 20.0 }, if f.is_changed() { changed } else { name }) }
+                    }
+                    if p.details.renames != .Some(i) { v.on_input { move e => match e.kind { .Down { clicks, .. } => ui.Reply.Send(Msg.Property(if clicks == 2 && !gain { .Rename(i) } else { .Row(i) })), _ => .Pass } } }
                     v.rect("edge", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: edge })
-                    let hint = if !f.own.is_empty() || (f.mixed && !f.touched) { l.say("<<multiple values>>") } else { "" }
+                    let hint = if !f.own.is_empty() || (f.mixed && !f.touched) { if f.own.is_empty() && !f.all.is_empty() { "${l.say("<<multiple values>>")} ${f.all}" } else { l.say("<<multiple values>>") } } else { "" }
                     if once || p.details.edits == .Some(i) { v.col("cell", ui.Box { w: .Fixed { pt: rest }, h: .Fill }) { mut v => v.field("value", hint, f.text, cell) { move text => Msg.EditField { at: i, text } } } } else {
                         v.row("cell", ui.Box { w: .Fixed { pt: rest }, h: .Fill, align: .Center, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text_box("said", if f.text.is_empty() { hint } else { f.text }, .Fill, .Fixed { pt: 20.0 }, name) }
                         v.on_input { move e => match e.kind { .Down { clicks, .. } => ui.Reply.Send(Msg.Property(if clicks == 2 { .Edit(i) } else { .Row(i) })), _ => .Pass } }
@@ -278,7 +307,11 @@ fn draw_tag_table(p: Player, mut v: ui.View<Msg>, width: f32, gain: bool, field:
     if p.details.adding { v.row("adding", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
         v.field("new-name", l.say("Name, such as MOOD"), e.new_name, field) { move text => Msg.NewFieldName(text) }
         button(mut v, l, "add-field", l.say("Add"), ui.kit.ButtonStyle { size: .Sm }, .AddField)
+    }
+    if e.offered.at == e.fields.len() && !e.offered.names.is_empty() { v.row("offered-names", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0), style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+        for n in 0..e.offered.names.len() { button(mut v, l, "offer-$n", e.offered.names[n], ui.kit.ButtonStyle { size: .Sm }, .TakeName(n)) }
     } }
+    }
     v.row("tag-tools", ui.Box { w: .Fill, h: .Fixed { pt: 46.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
         sign_button(p, mut v, "add", "list-add", l.say("Add"), false, .Property(.Add))
         sign_button(p, mut v, "remove", "list-remove", l.say("Remove"), p.details.row >= e.fields.len(), .Property(.Remove))

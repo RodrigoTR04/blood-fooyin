@@ -3,6 +3,9 @@ namespace fooyin
 
 /// What separates the values of a tag that can have several, as in the C++ version.
 priv const BETWEEN: str = ";"
+/// How many values of several tracks are shown, and how long they can be together.
+priv const MOST_VALUES: u64 = 50
+priv const MOST_LETTERS: u64 = 2000
 
 /// The tags that are always offered, and what they're called.
 priv const FIELDS: [(str, str); 13] = [
@@ -26,9 +29,18 @@ pub struct Field {
     pub lines: bool = false
     /// What each track gets, if a tool has set that. Typing in the field takes its place.
     pub own: Vec<str> = []
+    /// What it was called, if it has another name now.
+    pub was: str = ""
+    /// What the tracks have, if that isn't the same.
+    pub all: str = ""
 }
 
-pub fn Field.is_changed(f: Field) -> bool { if !f.own.is_empty() { true } else if f.mixed { f.touched } else { f.text != f.start } }
+/// What the tag is called in the files.
+fn Field.source(f: Field) -> str { if f.was.is_empty() { f.name.clone() } else { f.was.clone() } }
+/// Whether the user can call it something else, as with all that aren't usual ones.
+fn Field.can_rename(f: Field) -> bool { f.label == f.name || f.label.starts_with("<") }
+
+pub fn Field.is_changed(f: Field) -> bool { if !f.own.is_empty() || !f.was.is_empty() { true } else if f.mixed { f.touched } else { f.text != f.start } }
 
 pub struct Editor {
     pub tracks: Vec<fycore.Track>
@@ -57,10 +69,12 @@ pub fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
     for v in values { if v != values[0] { same = false } }
     // One that's as it was isn't a change.
     let changed = false
-    for i in 0..values.len() { if values[i] != joined(name, e.tracks[i].tag(name)) { changed = true } }
+    let was = e.fields[at].was.clone()
+    let source = e.fields[at].source()
+    for i in 0..values.len() { if values[i] != joined(source, e.tracks[i].tag(source)) { changed = true } }
     let label = e.fields[at].label.clone()
     let (several, lines) = (e.fields[at].several, e.fields[at].lines)
-    e.fields[at] = Field { several, lines, ..field_of(e.tracks, name, label) }
+    e.fields[at] = Field { several, lines, was, name: name.clone(), ..field_of(e.tracks, source, label) }
     if !changed { return }
     if same {
         e.fields[at].text = values[0].clone()
@@ -73,7 +87,22 @@ pub fn Editor.set_each(mut e: Editor, name: str, values: Vec<str>) {
 }
 
 /// What a field has for a track now.
-fn Editor.value_of(e: Editor, f: Field, i: u64) -> str { if !f.own.is_empty() { f.own[i].clone() } else if f.is_changed() || !f.mixed { f.text.clone() } else { joined(f.name, e.tracks[i].tag(f.name)) } }
+fn Editor.value_of(e: Editor, f: Field, i: u64) -> str { if !f.own.is_empty() { f.own[i].clone() } else if !f.mixed || f.touched { f.text.clone() } else { joined(f.source(), e.tracks[i].tag(f.source())) } }
+
+/// Gives a tag another name. Says what's wrong if that can't be.
+fn Editor.rename(mut e: Editor, at: u64, to: str) -> str {
+    if at >= e.fields.len() { return "" }
+    let name = fycore.text.upper(fycore.text.trimmed(to))
+    if name == e.fields[at].name { return "" }
+    let problem = tag_name_problem(name)
+    if !problem.is_empty() { return problem }
+    for f in e.fields { if f.name == name { return "$name is already here" } }
+    let source = e.fields[at].source()
+    e.fields[at].was = if name == source { "" } else { source }
+    e.fields[at].label = if e.fields[at].label.starts_with("<") { "<$name>" } else { name.clone() }
+    e.fields[at].name = name
+    ""
+}
 
 /// Fills in tags from the names of the files. Gives what to tell the user.
 pub fn Editor.fill(mut e: Editor) -> str {
@@ -139,9 +168,23 @@ fn split_at(several: bool, text: str, signs: str) -> Vec<str> {
 /// Ratings have their own place, and `POPM` is one.
 priv fn is_rating(name: str) -> bool { name == "RATING" || name == "FMPS_RATING" || name == "POPM" || name == fycore.SHARED_RATING }
 
+/// The different values of a tag, up to a sensible length.
+priv fn all_values(tracks: Vec<fycore.Track>, name: str) -> str {
+    let seen: Set<str> = Set.new()
+    let out: Vec<str> = []
+    let long: u64 = 0
+    for t in tracks { for x in t.tag(name) {
+        if x.is_empty() || !seen.insert(x.clone()) { continue }
+        long += x.len()
+        if out.len() >= MOST_VALUES || (long > MOST_LETTERS && !out.is_empty()) { return std.text.join(out, "$BETWEEN ") }
+        out.push(x.clone())
+    } }
+    std.text.join(out, "$BETWEEN ")
+}
+
 priv fn field_of(tracks: Vec<fycore.Track>, name: str, label: str) -> Field {
     let start = joined(name, tracks[0].tag(name))
-    for t in tracks { if joined(name, t.tag(name)) != start { return Field { name: name.clone(), label: label.clone(), mixed: true } } }
+    for t in tracks { if joined(name, t.tag(name)) != start { return Field { name: name.clone(), label: label.clone(), mixed: true, all: all_values(tracks, name) } } }
     Field { name: name.clone(), label: label.clone(), text: start.clone(), start }
 }
 
@@ -196,11 +239,20 @@ pub fn Editor.add_field(mut e: Editor) -> str {
 /// What to save: each track as it should be, and the tags that changed.
 pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
     let names: Vec<str> = [f.name.clone() for f in e.fields if f.is_changed()]
+    for f in e.fields { if !f.was.is_empty() { names.push(f.was.clone()) } }
     if names.is_empty() { return [] }
     let out: Vec<fylibrary.TagEdit> = []
     for i in 0..e.tracks.len() {
         let track = e.tracks[i].clone()
-        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_at(f.several || fycore.has_several(f.name), if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() }, e.signs)) } }
+        for f in e.fields { if f.is_changed() {
+            let values = split_at(f.several || fycore.has_several(f.name), e.value_of(f, i), e.signs)
+            if !f.was.is_empty() {
+                // All of its values go along, if they weren't changed.
+                if f.own.is_empty() && if f.mixed { !f.touched } else { f.text == f.start } { values = e.tracks[i].tag(f.was).clone() }
+                track.set_tag(f.was, [])
+            }
+            track.set_tag(f.name, values)
+        } }
         // A tool can leave some of them as they were.
         let same = true
         for name in names { if track.tag(name) != e.tracks[i].tag(name) { same = false } }

@@ -11,6 +11,22 @@ test "decoders are chosen" {
         p.switch_loader(false, 0)
         assert !p.loaders_now(false).takes("/a.flac", false) && p.loaders_now(false).takes("/a.ogg", false) && p.loaders_now(true) == fycore.loaders.Loaders {}
         p.move_loader(false, 0, 9)
-        assert p.loader_order(false)[9].name == "FFmpeg" && loader_items(p, false, 9).len() == 2
+        assert p.loader_order(false)[9].name == "FFmpeg" && loader_items(p, false, 9).len() == 3
     }
+}
+
+test "a device's own preset and bit depth are chosen in the table of devices, and which are offered" {
+    let p = with_songs()
+    p.devices = [Device { name: "a", title: "A" }, Device { name: "b", title: "B" }]
+    p.presets.push(Preset { kind: "sound", name: "Night", text: "" })
+    assert p.device_cells("b") == ("<not set>", "Automatic")
+    let _ = doing(mut p, .Equaliser(.SendTo { at: 1, bits: 1 }))
+    let _ = doing(mut p, .Equaliser(.PresetFor { at: 1, name: "Night" }))
+    assert p.device_cells("b").0 == "Night" && p.device_cells("b").1 != "Automatic" && p.device_cells("a").1 == "Automatic"
+    p.presets.clear()
+    assert p.device_cells("b").0 == "<missing>"
+    let _ = doing(mut p, .Equaliser(.OfferAll(false)))
+    assert p.sound.own_of("a").hidden && p.sound.own_of("b").hidden && device_items(p, 0).len() == 5
+    let _ = doing(mut p, .Equaliser(.OfferAll(true)))
+    assert !p.sound.own_of("a").hidden && p.sound.own.len() == 1
 }

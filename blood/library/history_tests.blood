@@ -224,3 +224,28 @@ test "a listen to a station has the songs that were on meanwhile" {
         assert says == ["Other Radio: 3000 Bo - Three", "Some Radio: 5000 Ada - One, 50000 Two"]
     }
 }
+
+test "what was heard is added up by time and by source" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let now = fycore.date.now_ms()
+        let old = Sitting { at: now - 40 * 86_400_000, heard_ms: 100_000, counted: true, title: "One", source: "/m/one.flac", about: "Jazz", played_at: now - 40 * 86_400_000 }
+        let new = Sitting { at: now - 1000, heard_ms: 30_000, played_at: now - 500, ..old.clone() }
+        let skipped = Sitting { at: now - 900, heard_ms: 5000, title: "Two", source: "/m/two.flac" }
+        let live = Sitting { at: now - 800, heard_ms: 7000, radio: true, title: "Some Radio", source: "http://x.org/live" }
+        let _ = events(db, [.Sitting { sitting: old, new_ms: 100_000, whole: true }, .Sitting { sitting: new, new_ms: 30_000, whole: true }, .Sitting { sitting: skipped, new_ms: 5000, whole: true }, .Sitting { sitting: live, new_ms: 7000, whole: true }])
+        let says: Vec<str> = []
+        for e in events(db, [.HeardOverview { of: .All }, .HeardOverview { of: .Radio }, .Sittings { find: "", most: 10, of: .Some(.All) }, .Sittings { find: "jazz", most: 10, of: .Some(.Files) }, .Sittings { find: "x.org", most: 10, of: .Some(.All) }]) {
+            if e is .HeardOverview { sums, .. } {
+                says.push("${std.text.join(["${x.heard_ms} ${x.listens} ${x.sources}" for x in sums.sums], ", ")}: ${std.text.join(["${x.name} ${x.listens}" for x in sums.top], ", ")}")
+                assert sums.since > 0
+            }
+            if e is .Sittings { sittings, .. } { says.push(std.text.join([x.title.clone() for x in sittings], ", ")) }
+        }
+        assert says[0] == "142000 3 3, 42000 2 3, 42000 2 3, 42000 2 3: One 2, Some Radio 1, Two 0"
+        assert says[1] == "7000 1 1, 7000 1 1, 7000 1 1, 7000 1 1: Some Radio 1"
+        assert says[2] == "Some Radio, One, One" && says[3] == "One, One" && says[4] == "Some Radio"
+    }
+}

@@ -19,6 +19,8 @@ pub enum KeysMsg {
     Clear(u64)
     /// Goes back to the usual ones.
     Reset
+    /// The same for one of them, which others lose their keys for if they have the same.
+    ResetOne(u64)
     Find(str)
     /// Whether it can be done while another program has the keyboard.
     Anywhere(u64)
@@ -986,6 +988,14 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
             p.keys.changing = .None
         }
         .Find(text) => { p.keys.find = text.clone() }
+        .ResetOne(n) => {
+            if n >= p.keys.chords.len() { return }
+            let usual = usual_keys()[n].clone()
+            let own = usual.split("|")
+            for i in 0..p.keys.chords.len() { if i != n && !usual.is_empty() { p.keys.chords[i] = std.text.join([x.clone() for x in p.keys.chords[i].split("|") if !own.contains(x)], "|") } }
+            p.keys.chords[n] = usual
+            p.keys.changing = .None
+        }
         .Reset => {
             p.keys.chords = usual_keys()
             p.keys.changing = .None

@@ -3,6 +3,26 @@ namespace fylibrary
 
 pub fn is_sheet(name: str) -> bool { std.text.lower(name).ends_with(".cue") }
 
+/// The sheet next to a file whose name says it's for that, as in the C++ version: the one named most like it.
+fn sheet_for(path: str) -> Option<str> needs { std.sys.Fs } {
+    let folder = folder_of(path)
+    let file = std.text.lower(fycore.archive.last_name(path))
+    let stem = std.text.lower(stem_of(path))
+    let names = [e.name.clone() for e in (try std.sys.Fs.list(folder)).ok() ?? [] if !(e.kind is .Dir) && is_sheet(e.name)]
+    names.sort()
+    let best: u64 = 4
+    let out: Option<str> = .None
+    for name in names {
+        let own = std.text.lower(stem_of(name))
+        let rank: u64 = if own == file { 0 } else if own == stem { 1 } else if own.contains(file) { 2 } else if own.contains(stem) { 3 } else { 4 }
+        if rank < best {
+            best = rank
+            out = .Some(std.path.join(folder, name))
+        }
+    }
+    out
+}
+
 /// The file that a sheet in `dir` calls `name`. It can be spelled with other capitals, or be another kind of file by now,
 /// such as a FLAC file made from the WAV file it says.
 priv fn resolve_file(dir: str, name: str) -> str needs { std.sys.Fs } {

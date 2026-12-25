@@ -68,7 +68,7 @@ fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
         }
         "Advanced" => return p.advanced_rows()
         "Playback/Decoding" => { for x in p.loader_order(c.id == 1) { out.push(ViewRow { cells: ["${tick(x.on)}${x.name}"], id: x.name.clone() }) } }
-        "Playback/Output/Devices" => { for i in p.devices_of(p.listed_output() == "ALSA") { out.push(ViewRow { cells: ["${tick(!p.sound.own_of(p.devices[i].name).hidden)}${p.devices[i].title}", p.look.say("<not set>"), p.look.say("Automatic")], id: p.devices[i].name.clone() }) } }
+        "Playback/Output/Devices" => { for i in p.devices_of(p.listed_output() == "ALSA") { out.push(ViewRow { cells: ["${tick(!p.sound.own_of(p.devices[i].name).hidden)}${p.devices[i].title}", p.device_cells(p.devices[i].name).0, p.device_cells(p.devices[i].name).1], id: p.devices[i].name.clone() }) } }
         "Keyboard Shortcuts" => {
             let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
             let groups: Vec<str> = []
@@ -368,6 +368,8 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                             match e.kind {
                                 .Down { button, .. } if button is .Right && orders => ui.Reply.Send(Msg.Menu(.Open { about: .OrderRow { at: top, line: parts_line }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                                 .Down { button, .. } if button is .Right && path == "Playback/DSP Manager" => ui.Reply.Send(Msg.Menu(.Open { about: .EffectRow(effect), x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                                .Down { button, .. } if button is .Right && path == "Library" => ui.Reply.Send(Msg.Menu(.Open { about: .LibraryRow(n), x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                                .Down { button, .. } if button is .Right && path == "Playback/Output/Devices" => ui.Reply.Send(Msg.Menu(.Open { about: .DeviceRow(n), x: e.rect.x + e.x, y: e.rect.y + e.y }))
                                 .Down { button, .. } if button is .Right && loads => ui.Reply.Send(Msg.Menu(.Open { about: .LoaderRow { readers: id == 1, row: n }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                                 .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(if boxed { Msg.Prefs(.View { id, does: .Twice(n) }) } else { Msg.Prefs(.View { id, does: .TwiceIn { row: n, cell: i, now: said.clone() } }) })
                                 .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Prefs(.View { id, does: .Row(n) }))

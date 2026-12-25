@@ -59,8 +59,8 @@ priv fn writer_key(key: ui.KeyIn, mods: ui.Mods, offers: bool, hints: bool, line
 }
 
 /// Where a place in the text area is, by bytes.
-priv fn writer_place(lines: Vec<WriterLine>, top: u64, before: f32, x: f32, y: f32) -> u64 {
-    let n = std.num.clamp(top.to_i64() + (y / WRITER_LINE).floor().to_i64(), 0, lines.len().to_i64() - 1).to_u64()
+priv fn writer_place(lines: Vec<WriterLine>, top: u64, before: f32, x: f32, y: f32, tall: f32) -> u64 {
+    let n = std.num.clamp(top.to_i64() + (y / tall).floor().to_i64(), 0, lines.len().to_i64() - 1).to_u64()
     lines[n].at_x(x - before)
 }
 
@@ -71,7 +71,9 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let c = l.colours.clone()
     let spaces = p.flag("Interface/ScriptEditor/ShowWhitespace")
     let numbers = p.flag("Interface/ScriptEditor/ShowLineNumbers")
-    let font = ui.Font.sized(13.0, 0u8)
+    let own = p.font_of("Interface/ScriptEditor/Font")
+    let font = ui.Font.sized(own.size, own.face)
+    let tall = std.num.max(std.f32.ceil(own.size * 1.5), WRITER_LINE)
     let count: u64 = 1
     for b in std.bytes.of_str(s.script) { if b == '\n' { count += 1 } }
     let gutter = if numbers { 8.0 + v.measure_text("9", font) * "$count".len().to_f32() } else { 0.0 }
@@ -81,7 +83,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let shown = if w.composing.is_empty() { s.script.clone() } else { "${s.script[..caret]}${w.composing}${s.script[caret..]}" }
     let at = caret + w.composing.len()
     let lines = writer_lines(shown, p.flag("Interface/ScriptEditor/WordWrap"), spaces, width - before - SCROLLBAR - 4.0) { t => v.measure_text(t, font) }
-    let page = std.num.max((height / WRITER_LINE).floor().to_u64(), 1)
+    let page = std.num.max((height / tall).floor().to_u64(), 1)
     let on = line_with(lines, at)
     // The caret is always seen after it was moved, and the end of the text doesn't leave the bottom.
     let top = std.num.min(w.top, lines.len() - std.num.min(page, lines.len()))
@@ -107,7 +109,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
             for i in top..std.num.min(top + page + 1, lines.len()) {
                 let line = lines[i]
                 let is_here = i == on && p.flag("Interface/ScriptEditor/HighlightCurrentLine")
-                v.stack("line-$i", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: WRITER_LINE } }) { mut v =>
+                v.stack("line-$i", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: tall } }) { mut v =>
                     if is_here { v.row("here", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                         v.spacer("before", .Fixed { pt: gutter }, .Fixed { pt: 1.0 })
                         v.rect("back", ui.Box { w: .Fixed { pt: width - gutter }, h: .Fill, style: here })
@@ -124,7 +126,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
                         v.rect("back", ui.Box { w: .Fixed { pt: std.num.max(parts[n].1 - parts[n].0, 0.0) }, h: .Fill, style: parts[n].2 })
                     } }
                     v.row("text", ui.Box { w: .Fill, h: .Fill, align: .Center }) { mut v =>
-                        if numbers { v.text_box("number", if line.number > 0 { "${line.number}" } else { "" }, .Fixed { pt: gutter - 4.0 }, .Fixed { pt: WRITER_LINE }, quiet) }
+                        if numbers { v.text_box("number", if line.number > 0 { "${line.number}" } else { "" }, .Fixed { pt: gutter - 4.0 }, .Fixed { pt: tall }, quiet) }
                         v.spacer("before", .Fixed { pt: if numbers { 8.0 } else { before } }, .Fixed { pt: 1.0 })
                         for n in 0..line.pieces.len() {
                             let x = line.pieces[n]
@@ -145,7 +147,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
                 v.rect("thumb", ui.Box { w: .Fixed { pt: 6.0 }, h: .Fixed { pt: std.num.max(height * part, 16.0) }, style: v.style(ui.Style { bg: .Some(c.text.with_alpha(0.3)), radius: 3.0 }) })
             }
         }
-        let below = (on.to_i64() - top.to_i64() + 1).to_f32() * WRITER_LINE
+        let below = (on.to_i64() - top.to_i64() + 1).to_f32() * tall
         let x = before + if on < lines.len() { lines[on].x_of(at) } else { 0.0 }
         let card = ui.Style { bg: .Some(l.other), border: .Some(l.line), border_w: 1.0, radius: 3.0, clip_children: true }
         if offers {
@@ -155,7 +157,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
             let wide: f32 = 120.0
             for i in first..std.num.min(first + seen, some.len()) { wide = std.num.max(wide, v.measure_text(fycore.script.REFERENCE[some[i]].0, font) + 18.0) }
             let wide = std.num.min(wide, width)
-            let y = if below + high <= height { below } else { std.num.max(below - WRITER_LINE - high, 0.0) }
+            let y = if below + high <= height { below } else { std.num.max(below - tall - high, 0.0) }
             v.col("offers", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
                 v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
@@ -174,7 +176,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
             let strong = v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
             let wide = std.num.min(std.num.max(v.measure_text(h.0, font) + v.measure_text(h.1, ui.Font.sized(13.0, ui.FACE_SEMIBOLD)) + v.measure_text(h.2, font), v.measure_text(p.look.say(h.3), font)) + 16.0, std.num.min(width, 520.0))
             let high: f32 = 50.0
-            let above = below - WRITER_LINE - high - 4.0
+            let above = below - tall - high - 4.0
             let y = if above >= 0.0 { above } else { std.num.min(below + 4.0, std.num.max(height - high, 0.0)) }
             v.col("hint", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
@@ -195,7 +197,7 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     v.on_input { move e =>
         match e.kind {
             .Down { button, clicks } => {
-                let to = writer_place(lines, top, before, e.x, e.y)
+                let to = writer_place(lines, top, before, e.x, e.y, tall)
                 if button is .Right { return ui.Reply.Send(Msg.Menu(.Open { about: .Writer, x: e.rect.x + e.x, y: e.rect.y + e.y })) }
                 if !(button is .Left) { return .Pass }
                 if clicks == 2 {
@@ -211,9 +213,9 @@ fn draw_writer(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
                 }
                 ui.Reply.Send(writes(top, .Press { at: to, extend: e.mods.shift }))
             }
-            .Move => if w.held { ui.Reply.Send(writes(top, .Place { at: writer_place(lines, top, before, e.x, e.y), extend: true })) } else { .Pass }
+            .Move => if w.held { ui.Reply.Send(writes(top, .Place { at: writer_place(lines, top, before, e.x, e.y, tall), extend: true })) } else { .Pass }
             .Up { .. } | .Cancel => if w.held { ui.Reply.Send(writes(top, .Release)) } else { .Pass }
-            .Wheel { dy, precise, .. } => ui.Reply.Send(writes(top, .Wheel(if precise { (dy / WRITER_LINE).round().to_i64() } else if dy > 0.0 { 3 } else { -3 })))
+            .Wheel { dy, precise, .. } => ui.Reply.Send(writes(top, .Wheel(if precise { (dy / tall).round().to_i64() } else if dy > 0.0 { 3 } else { -3 })))
             .Focus => ui.Reply.Send(writes(top, .Focus(true)))
             .Blur => ui.Reply.Send(writes(top, .Focus(false)))
             .Text { text } => ui.Reply.Send(writes(top, .Put(text.clone())))

@@ -128,3 +128,24 @@ test "keys are written the way the portal wants them" {
     assert p.action_name(last) == "Switch to layout 12"
     assert p.action_name(last - 11) == "Switch to layout ‘${p.all_layouts()[0].name}’"
 }
+
+test "one action gets its usual keys back, and Alt shows the hidden menu bar" {
+    let p = with_songs()
+    let n = [i for i in 0..ACTIONS.len() if ACTIONS[i].0 == "menu"][0]
+    let other = if n == 0 { 1 } else { 0 }
+    p.keys.chords[other] = "F10|Ctrl+Shift+Y"
+    p.keys.chords[n] = ""
+    let _ = doing(mut p, .Keys(.ResetOne(n)))
+    assert p.keys.chords[n] == usual_keys()[n] && p.keys.chords[other] == "Ctrl+Shift+Y"
+    p.menu_bar = false
+    let _ = doing(mut p, .Alt(.Down))
+    let _ = doing(mut p, .MoveCursor(1))
+    let _ = doing(mut p, .Alt(.Up))
+    assert !p.menu_bar
+    let _ = doing(mut p, .Alt(.Down))
+    let _ = doing(mut p, .Alt(.Up))
+    assert p.menu_bar && p.alt_menu
+    let _ = doing(mut p, .Alt(.Down))
+    let _ = doing(mut p, .Alt(.Up))
+    assert !p.menu_bar && !p.alt_menu
+}

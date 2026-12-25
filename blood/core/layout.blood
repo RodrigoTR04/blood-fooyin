@@ -46,6 +46,8 @@ pub struct Node {
 }
 
 pub fn Node.is_split(n: Node) -> bool { n.widget == ROWS || n.widget == COLUMNS }
+/// Whether it's for an effect on the sound.
+priv fn Node.is_effect(n: Node) -> bool { n.widget.starts_with("DspSettings.") }
 /// Whether others go in it.
 pub fn Node.holds(n: Node) -> bool { n.is_split() || n.widget == TABS || n.widget == LISTS || n.widget == SEARCHES }
 
@@ -266,6 +268,9 @@ priv fn read_node(mut l: Layout, v: std.json.Value, depth: u64) -> Option<u64> {
                 for k in 0..items.len() { let x = items[k];  locks.push(if x is .Bool { value } { value } else { false }) }
             } else if name == "State" && node.holds() {
                 if settings[i] is .Str { value } { state = value.clone() }
+            } else if name == "Editor" && node.is_effect() {
+                // How it shows itself is one further in for these.
+                if settings[i] is .Object { keys: more, values: own } { for k in 0..more.len() { node.config.push((more[k].clone(), std.json.encode(own[k]))) } }
             } else {
                 node.config.push((name, std.json.encode(settings[i])))
             }
@@ -341,7 +346,11 @@ pub fn read_layout(text: str) -> Result<Layout, str> {
 
 priv fn node_text(l: Layout, at: u64) -> str {
     let n = l.nodes[at]
-    let parts = ["${std.json.encode(c.0)}:${c.1}" for c in n.config]
+    let parts = ["${std.json.encode(c.0)}:${c.1}" for c in n.config if !n.is_effect() || c.0 == "InstanceID"]
+    if n.is_effect() {
+        let own = ["${std.json.encode(c.0)}:${c.1}" for c in n.config if c.0 != "InstanceID"]
+        if !own.is_empty() { parts.push("\"Editor\":{${std.text.join(own, ",")}}") }
+    }
     if n.holds() {
         if n.is_split() {
             let all = [l.nodes[c].locked for c in n.children]

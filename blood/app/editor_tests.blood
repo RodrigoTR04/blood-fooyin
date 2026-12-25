@@ -109,3 +109,31 @@ test "tags are filled in, numbered and given capitals" {
     e.pattern = "%x"
     assert !e.fill().is_empty()
 }
+
+test "a tag of one's own can be called something else" {
+    let p = with_songs()
+    p.lists[0].entries[0].track.set_tag("MOOD", ["Calm", "Slow"])
+    p.lists[0].entries[1].track.set_tag("MOOD", ["Loud"])
+    choose(mut p, 0, 1)
+    let _ = doing(mut p, .EditTags)
+    let _ = doing(mut p, .NewFieldName("mo"))
+    if p.editor is .Some(e) { assert e.offered.names == ["MOOD"] && e.fields[at(p, "MOOD")].all == "Calm; Slow; Loud" }
+    let mood = at(p, "MOOD")
+    let _ = doing(mut p, .Property(.Rename(at(p, "TITLE"))))
+    assert p.details.renames is .None
+    let _ = doing(mut p, .Property(.Rename(mood)))
+    let _ = doing(mut p, .Property(.Name("title")))
+    let _ = doing(mut p, .Property(.Named))
+    assert p.message.contains("already") && at(p, "MOOD") == mood
+    let _ = doing(mut p, .Property(.Rename(mood)))
+    let _ = doing(mut p, .Property(.Name("feeling")))
+    let _ = doing(mut p, .Property(.Named))
+    assert at(p, "FEELING") == mood
+    if p.editor is .Some(e) {
+        let edits = e.edits()
+        assert edits.len() == 2 && edits[0].names == ["FEELING", "MOOD"]
+        assert edits[0].track.tag("FEELING") == ["Calm", "Slow"] && edits[0].track.tag("MOOD").is_empty() && edits[1].track.tag("FEELING") == ["Loud"]
+    }
+    let _ = doing(mut p, .UndoField(mood))
+    if p.editor is .Some(e) { assert e.edits().is_empty() && e.fields[mood].name == "MOOD" }
+}

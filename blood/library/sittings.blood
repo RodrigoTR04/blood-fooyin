@@ -12,8 +12,37 @@ pub struct Sitting {
     pub title: str = ""
     pub artist: str = ""
     pub album: str = ""
+    /// The file or the address, and more that it can be found by.
+    pub source: str = ""
+    pub about: str = ""
+    /// When it counted, or 0.
+    pub played_at: i64 = 0
     /// What a station played meanwhile: how long after the start in milliseconds, and what it was called.
     pub songs: Vec<(i64, str)> = []
+}
+
+/// Which kinds are meant.
+@derive(Copy, Eq)
+pub enum HeardOf { All, Files, Radio }
+
+/// What was heard during a time.
+@derive(Copy, Eq)
+pub struct HeardSum { pub heard_ms: u64 = 0, pub listens: u64 = 0, pub sources: u64 = 0 }
+
+/// A file or a station, and how much it was heard.
+pub struct HeardSource {
+    pub name: str
+    pub key: str
+    pub heard_ms: u64 = 0
+    pub listens: u64 = 0
+    pub last: i64 = 0
+}
+
+/// Ever, today, during the last 7 days and the last 30; what was heard longest; and since when that's known.
+pub struct HeardOverview {
+    pub sums: Vec<HeardSum> = []
+    pub top: Vec<HeardSource> = []
+    pub since: i64 = 0
 }
 
 /// How long was listened in all, to files and to stations.
@@ -22,6 +51,7 @@ pub struct Heard { pub files_ms: u64 = 0, pub radio_ms: u64 = 0 }
 
 priv fn create_sittings(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Sittings (At INTEGER PRIMARY KEY, Heard INTEGER, Radio INTEGER, Counted INTEGER, Title TEXT, Artist TEXT, Album TEXT)")?
+    if (try db.query("SELECT Source FROM Sittings LIMIT 1")).is_err() { for column in ["Source TEXT", "About TEXT", "PlayedAt INTEGER"] { let _ = db.exec("ALTER TABLE Sittings ADD COLUMN $column")? } }
     // The sums by day stay when single ones aren't kept.
     let _ = db.exec("CREATE TABLE IF NOT EXISTS HeardByDay (Day INTEGER, Radio INTEGER, Heard INTEGER, PRIMARY KEY (Day, Radio))")?
 }
@@ -35,18 +65,19 @@ fn Store.save_sitting(mut s: Store, sitting: Sitting, new_ms: u64, whole: bool) 
     let _ = s.db.exec_params("INSERT OR IGNORE INTO HeardByDay (Day, Radio, Heard) VALUES (?, ?, 0)", [day.clone(), radio.clone()])?
     let _ = s.db.exec_params("UPDATE HeardByDay SET Heard = Heard + ? WHERE Day = ? AND Radio = ?", [bsqlite.OwnedVal.Int(new_ms.to_i64()), day, radio.clone()])?
     if whole {
-        let _ = s.db.exec_params("INSERT OR REPLACE INTO Sittings (At, Heard, Radio, Counted, Title, Artist, Album) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        let _ = s.db.exec_params("INSERT OR REPLACE INTO Sittings (At, Heard, Radio, Counted, Title, Artist, Album, Source, About, PlayedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
             bsqlite.OwnedVal.Int(sitting.at), bsqlite.OwnedVal.Int(sitting.heard_ms.to_i64()), radio, bsqlite.OwnedVal.Int(if sitting.counted { 1 } else { 0 })
             bsqlite.OwnedVal.text(sitting.title), bsqlite.OwnedVal.text(sitting.artist), bsqlite.OwnedVal.text(sitting.album)
+            bsqlite.OwnedVal.text(sitting.source), bsqlite.OwnedVal.text(sitting.about), bsqlite.OwnedVal.Int(sitting.played_at)
         ])?
     }
     s.commit()?
 }
 
-/// Those with a text in their title, artist or album, the latest first.
-fn Store.sittings(mut s: Store, find: str) -> Vec<Sitting> needs { std.sys.Fs } fails { bsqlite.Error } {
+/// Those with a text in what's known about them, the latest first. Without `of` it's also those that didn't count.
+fn Store.sittings(mut s: Store, find: str, of: Option<HeardOf> = .None) -> Vec<Sitting> needs { std.sys.Fs } fails { bsqlite.Error } {
     let wanted = fycore.text.upper(fycore.text.trimmed(find))
-    let rows = s.db.query("SELECT At, Heard, Radio, Counted, Title, Artist, Album FROM Sittings ORDER BY At DESC")?
+    let rows = s.db.query("SELECT At, Heard, Radio, Counted, Title, Artist, Album, Source, About, PlayedAt FROM Sittings ORDER BY At DESC")?
     let played = s.db.query("SELECT At, Artist, Title FROM StationSongs ORDER BY At DESC, EntryID DESC")?
     // Both go back in time together.
     let next: u64 = 0
@@ -61,8 +92,9 @@ fn Store.sittings(mut s: Store, find: str) -> Vec<Sitting> needs { std.sys.Fs } 
             next += 1
         }
         songs.reverse()
-        let one = Sitting { at: int_at(rows, i, 0), heard_ms: std.num.max(int_at(rows, i, 1), 0).to_u64(), radio: int_at(rows, i, 2) == 1, counted: int_at(rows, i, 3) == 1, songs, title: text_at(rows, i, 4), artist: text_at(rows, i, 5), album: text_at(rows, i, 6) }
-        if wanted.is_empty() || fycore.text.upper("${one.title}\n${one.artist}\n${one.album}").contains(wanted) { out.push(one) }
+        let one = Sitting { at: int_at(rows, i, 0), heard_ms: std.num.max(int_at(rows, i, 1), 0).to_u64(), radio: int_at(rows, i, 2) == 1, counted: int_at(rows, i, 3) == 1, songs, title: text_at(rows, i, 4), artist: text_at(rows, i, 5), album: text_at(rows, i, 6), source: text_at(rows, i, 7), about: text_at(rows, i, 8), played_at: int_at(rows, i, 9) }
+        if of is .Some(which) { if !(one.radio || one.counted) || !which.has(one.radio) { continue } }
+        if wanted.is_empty() || fycore.text.upper("${one.title}\n${one.artist}\n${one.album}\n${one.source}\n${one.about}").contains(wanted) { out.push(one) }
     }
     out
 }
@@ -75,6 +107,58 @@ fn Store.heard_in_all(mut s: Store) -> Heard needs { std.sys.Fs } fails { bsqlit
         if int_at(rows, i, 0) == 1 { out.radio_ms = ms } else { out.files_ms = ms }
     }
     out
+}
+
+pub fn HeardOf.has(h: HeardOf, radio: bool) -> bool { h == .All || radio == (h == .Radio) }
+
+/// The numbers for that kind, seen from `now`.
+fn Store.heard_overview(mut s: Store, of: HeardOf, now: i64) -> HeardOverview needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let today = fycore.history.day_of(now)
+    let firsts: [i64; 4] = [0, today, today - 6, today - 29]
+    let starts: [i64; 4] = [0, fycore.history.day_start(today), fycore.history.day_start(today - 6), fycore.history.day_start(today - 29)]
+    let sums: Vec<HeardSum> = [HeardSum {} for _ in 0..4]
+    let since: i64 = 0
+    let days = s.db.query("SELECT Day, Radio, Heard FROM HeardByDay ORDER BY Day")?
+    for i in 0..days.len() {
+        if !of.has(int_at(days, i, 1) == 1) { continue }
+        let day = int_at(days, i, 0)
+        if since == 0 { since = fycore.history.day_start(day) }
+        for n in 0..4 { if day >= firsts[n] { sums[n].heard_ms += std.num.max(int_at(days, i, 2), 0).to_u64() } }
+    }
+    let rows = s.db.query("SELECT At, Heard, Radio, Counted, Title, Artist, Album, Source, PlayedAt FROM Sittings ORDER BY At")?
+    let known: Map<str, u64> = Map.new()
+    let sources: Vec<HeardSource> = []
+    let met: [Set<str>; 4] = [Set.new(), Set.new(), Set.new(), Set.new()]
+    for i in 0..rows.len() {
+        let radio = int_at(rows, i, 2) == 1
+        if !of.has(radio) { continue }
+        let at = int_at(rows, i, 0)
+        // Days are only known by themselves if single listens weren't kept yet.
+        if sources.is_empty() && (since == 0 || at < since + 86_400_000) { since = at }
+        let heard = std.num.max(int_at(rows, i, 1), 0).to_u64()
+        let counted = if radio { heard > 0 } else { int_at(rows, i, 3) == 1 }
+        let played = if radio || int_at(rows, i, 8) <= 0 { at } else { int_at(rows, i, 8) }
+        // Older ones don't say where they were from.
+        let key = if text_at(rows, i, 7).is_empty() { "${text_at(rows, i, 4)}\n${text_at(rows, i, 5)}\n${text_at(rows, i, 6)}" } else { text_at(rows, i, 7) }
+        for n in 0..4 {
+            if counted && played >= starts[n] { sums[n].listens += 1 }
+            if (heard > 0 && at >= starts[n]) || (counted && played >= starts[n]) { let _ = met[n].insert(key.clone()) }
+        }
+        let to = known.lookup(key) ?? sources.len()
+        if to == sources.len() {
+            known.insert(key.clone(), to)
+            sources.push(HeardSource { name: "", key: key.clone() })
+        }
+        sources[to].name = if text_at(rows, i, 4).is_empty() { key.clone() } else { text_at(rows, i, 4) }
+        sources[to].heard_ms += heard
+        sources[to].last = at + heard.to_i64()
+        if counted { sources[to].listens += 1 }
+    }
+    for n in 0..4 { sums[n].sources = met[n].len() }
+    std.sort.sort_by_key(mut sources) { x => 0 - x.last }
+    std.sort.sort_by_key(mut sources) { x => 0 - x.listens.to_i64() }
+    std.sort.sort_by_key(mut sources) { x => 0 - x.heard_ms.to_i64() }
+    HeardOverview { sums, top: [sources[i].clone() for i in 0..std.num.min(sources.len(), 10)], since }
 }
 
 fn Store.forget_sittings(mut s: Store) needs { std.sys.Fs } fails { bsqlite.Error } {

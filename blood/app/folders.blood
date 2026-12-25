@@ -49,6 +49,9 @@ pub enum FolderMsg {
     /// Whether the folders are looked through when the player starts.
     AtStart
     LookAgain
+    /// The same for one folder, and reading the tags of everything in it again.
+    LookIn(str)
+    ReadIn(str)
     StopLooking
     ReadAgain
     Tidy
@@ -164,6 +167,17 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
             p.cue_rules.shared = usual.shared.clone()
             show_fields(mut p)
             jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+        }
+        .LookIn(path) => {
+            p.looks = true
+            p.message = p.look.say("Looking for changes…")
+            jobs.push(.LookIn { path: path.clone() })
+        }
+        .ReadIn(path) => {
+            let tracks = [e.track.clone() for e in p.lists[0].entries if e.track.path.starts_with("$path/")]
+            if tracks.is_empty() { return }
+            p.message = p.look.say("Reading all tags again…")
+            jobs.push(.ReadAgain { tracks })
         }
         .LookAgain => {
             p.looks = true
@@ -307,4 +321,12 @@ fn chosen_folders(p: Player) -> Vec<str> {
     let out: Vec<str> = []
     for x in all { if out.is_empty() || !x.starts_with("${out[out.len() - 1]}/") { out.push(x.clone()) } }
     out
+}
+
+/// What can be done with one of the library's folders.
+fn library_folder_items(p: Player, row: u64) -> Vec<MenuItem> {
+    if row >= p.folders.len() { return [] }
+    let path = p.folders[row].path.clone()
+    let off = p.scanning || p.to_look > 0
+    [worded(p, "Scan for changes", .Folders(.LookIn(path.clone()))).off_if(off), worded(p, "Reload tracks", .Folders(.ReadIn(path))).off_if(off)]
 }

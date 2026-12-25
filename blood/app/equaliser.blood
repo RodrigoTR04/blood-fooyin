@@ -64,6 +64,11 @@ pub enum EqualiserMsg {
     /// Whether all devices are listed, for choosing which are. Then pressing one hides it or has it back.
     ChooseDevices
     HideDevice(u64)
+    /// Has all of an output's devices be offered, or none.
+    OfferAll(bool)
+    /// What one of them is sent and the preset that comes along with it, as for the one that's used.
+    SendTo { at: u64, bits: u64 }
+    PresetFor { at: u64, name: str }
     /// Which of `all_bits` it's sent, on every device or on this one. There 0 is for what every device gets.
     SendAs(u64)
     SendHere(u64)
@@ -120,6 +125,35 @@ pub fn SoundSettings.bits_now(s: SoundSettings) -> fyaudio.Bits { s.here().bits 
 priv fn bits_name(b: fyaudio.Bits) -> str {
     for x in fyaudio.all_bits() { if x.1 == b { return x.0.clone() } }
     ""
+}
+
+/// The two other cells of a device in the table of them.
+fn Player.device_cells(p: Player, name: str) -> (str, str) {
+    let own = p.sound.own_of(name)
+    let preset = if own.preset.is_empty() { p.look.say("<not set>") } else if p.preset_called("sound", own.preset) is .None { p.look.say("<missing>") } else { own.preset.clone() }
+    (preset, if own.bits is .Some(b) { p.look.say(bits_name(b)) } else { p.look.say("Automatic") })
+}
+
+fn device_items(p: Player, row: u64) -> Vec<MenuItem> {
+    let all = p.devices_of(p.listed_output() == "ALSA")
+    let at = if row < all.len() { all[row] } else { p.devices.len() }
+    let out: Vec<MenuItem> = []
+    if at < p.devices.len() {
+        let own = p.sound.own_of(p.devices[at].name)
+        let presets: Vec<MenuItem> = [worded(p, "<not set>", .Equaliser(.PresetFor { at, name: "" })).rounded(own.preset.is_empty())]
+        for x in p.presets { if x.kind == "sound" { presets.push(entry(x.name, .Equaliser(.PresetFor { at, name: x.name.clone() })).rounded(own.preset == x.name)) } }
+        out.push(worded_group(p, "DSP", presets))
+        let sent = fyaudio.all_bits()
+        let bits: Vec<MenuItem> = [worded(p, "Automatic", .Equaliser(.SendTo { at, bits: 0 })).rounded(own.bits is .None)]
+        for i in 0..sent.len() { bits.push(worded(p, sent[i].0, .Equaliser(.SendTo { at, bits: i + 1 })).rounded(own.bits == .Some(sent[i].1))) }
+        out.push(worded_group(p, "Bitdepth", bits))
+        out.push(line())
+    }
+    let off: u64 = 0
+    for i in all { if p.sound.own_of(p.devices[i].name).hidden { off += 1 } }
+    out.push(worded(p, "Select all", .Equaliser(.OfferAll(true))).off_if(off == 0))
+    out.push(worded(p, "Select none", .Equaliser(.OfferAll(false))).off_if(off == all.len()))
+    out
 }
 
 priv fn read_bits(name: str) -> Option<fyaudio.Bits> {
@@ -247,7 +281,7 @@ pub fn SoundSettings.text(s: SoundSettings) -> str {
     let phase = ""
     for x in PHASES { if x.1 == e.soxr.phase { phase = x.0.clone() } }
     let fades = std.text.join([fade_text(fade_of(e, f.1)) for f in FADES], " ")
-    let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 48.5).to_u64()}w ${e.precision} r${e.kept.replace(" ", "")} ${e.ready_ms}"
+    let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 10.0 + 240.5).to_u64()}x ${e.precision} r${e.kept.replace(" ", "")} ${e.ready_ms}"
     "$old $fades ${order_text(e)} ${e.soxr.band},$phase,${if e.soxr.images { "images" } else { "" }} ${bits_name(s.bits)} ${e.silence_ms},${(0.0 - e.silence_db).to_u64()},${if e.silence_first { "first" } else { "" }},${if e.silence_middle { "middle" } else { "" }} ${links_text(e)}"
 }
 
@@ -285,7 +319,7 @@ pub fn read_sound(text: str) -> SoundSettings {
         for r in FIXED_RATES { if r == rate { s.effects.fixed_rate = rate } }
     }
     // It only went an octave either way before.
-    if a.len() > 9 { s.effects.pitch = if a[9].ends_with("w") { std.num.min(fycore.leading_number(a[9]), 96).to_f64() / 2.0 - 24.0 } else { std.num.min(fycore.leading_number(a[9]), 48).to_f64() / 2.0 - 12.0 } }
+    if a.len() > 9 { s.effects.pitch = if a[9].ends_with("x") { (std.num.min(fycore.leading_number(a[9]), 480).to_f64() - 240.0) / 10.0 } else if a[9].ends_with("w") { std.num.min(fycore.leading_number(a[9]), 96).to_f64() / 2.0 - 24.0 } else { std.num.min(fycore.leading_number(a[9]), 48).to_f64() / 2.0 - 12.0 } }
     if a.len() > 11 {
         let bits = fycore.leading_number(a[10])
         for x in PRECISIONS { if x.1 == bits { s.effects.precision = bits } }
@@ -529,6 +563,27 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
                 one.hidden = !one.hidden
                 p.sound.set_here(one)
             }
+        }
+        .OfferAll(on) => {
+            for i in p.devices_of(p.listed_output() == "ALSA") {
+                let one = p.sound.own_of(p.devices[i].name)
+                one.hidden = !on
+                p.sound.set_here(one)
+            }
+        }
+        .SendTo { at, bits } => {
+            if at >= p.devices.len() { return }
+            let all = fyaudio.all_bits()
+            let one = p.sound.own_of(p.devices[at].name)
+            one.bits = if bits == 0 || bits > all.len() { .None } else { .Some(all[bits - 1].1) }
+            p.sound.set_here(one)
+        }
+        .PresetFor { at, name } => {
+            if at >= p.devices.len() { return }
+            let one = p.sound.own_of(p.devices[at].name)
+            one.preset = name.clone()
+            p.sound.set_here(one)
+            if p.devices[at].name == p.sound.device { p.use_own_preset() }
         }
         .SendAs(n) => {
             let all = fyaudio.all_bits()

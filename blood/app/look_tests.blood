@@ -42,12 +42,15 @@ test "colours from a picture can still be read" {
     for name in look_names() {
         let l = LookSettings { name: name.clone() }.look()
         for colour in [0x000000u32, 0xffffff, 0x101080, 0xffee00, 0x808080] {
-            for all in [false, true] {
-                let t = l.tinted(colour, all)
+            for how in [Tinting.Accent, .Tonal, .Adaptive] { for light in [0.0f64, 0.45, 0.55, 1.0] {
+                let all = how != .Accent
+                let t = l.tinted(colour, how, light)
                 assert contrast(t.raw.accent, t.raw.bg) >= 3.0 && contrast(t.raw.on_accent, t.raw.accent) >= 4.0
                 assert contrast(chosen_colour(t.raw), t.raw.text) >= 3.0
-                if all { assert contrast(t.raw.muted, t.raw.bg) >= 4.4 && contrast(t.raw.text, t.raw.bg) >= 4.0 }
-            }
+                if all { assert contrast(t.raw.muted, t.raw.bg) >= 4.4 && contrast(t.raw.text, t.raw.bg) >= 4.4 }
+                // It gets as bright as the picture, whatever it was before.
+                if how == .Adaptive { assert t.light == (light > 0.5) }
+            } }
         }
     }
     let p = with_songs()
@@ -110,4 +113,11 @@ test "themes of one's own are renamed and chosen on their page" {
     assert p.wanted_look.name == "Yours" && p.wanted_look.kept[0].name == "Yours" && p.pref("Theme/Name") == .Some("Yours")
     p.wanted_look.name = SYSTEM.clone()
     assert theme_items(p)[0].off && theme_items(p)[1].off
+}
+
+test "colours go there and back between two ways of writing them" {
+    for c in [0x123456u32, 0xffee00, 0x808080, 0x00cc44, 0xffffff, 0x000000, 0xc81e28] {
+        let h = hsl_of(c)
+        assert from_hsl(h.0, h.1, h.2) == c
+    }
 }

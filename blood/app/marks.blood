@@ -153,6 +153,7 @@ pub struct RowEditors {
     /// The list it's in and which entry it is there, if that isn't the list that's shown.
     entry: Option<(u64, u64)>
     half: u64
+    over: Option<(StarsOf, u64)>
     loved: bool
     symbols: fycore.script.Stars
     hearts: (str, str)
@@ -166,7 +167,7 @@ pub struct RowEditors {
 }
 
 fn Player.row_editors(p: Player, mut v: ui.View<Msg>, at: u64, t: fycore.Track, usual: ui.Color, entry: Option<(u64, u64)> = .None) -> RowEditors {
-    let half = t.stats.half_stars()
+    let half = p.stars_shown(if entry is .Some(x) { .Entry { list: x.0, entry: x.1 } } else { .Row(at) }, t.stats.half_stars())
     let large = p.size("Interface/StarRatingSize")
     let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
     let own = if half > 0 { p.tint(RATING_COLOURS[(half + 1) / 2 - 1]) } else { Option<ui.Color>.None }
@@ -174,7 +175,7 @@ fn Player.row_editors(p: Player, mut v: ui.View<Msg>, at: u64, t: fycore.Track, 
     let shy = p.flag("Playlist/RatingEditorOnlyOnHover")
     let shy_love = p.flag("Playlist/LoveEditorOnlyOnHover")
     RowEditors {
-        at, entry, half, loved: t.stats.loved, symbols: p.rating_symbols(), hearts: p.love_symbols(), star: large * 0.9, heart: p.size("Interface/LoveHeartSize") + 3.0
+        at, entry, half, over: p.star_over, loved: t.stats.loved, symbols: p.rating_symbols(), hearts: p.love_symbols(), star: large * 0.9, heart: p.size("Interface/LoveHeartSize") + 3.0
         lit: v.style(ui.Style { color: .Some(own ?? usual), font })
         faint: v.style(ui.Style { font, color: .Some(p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted), opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
         red: v.style(ui.Style { color: .Some(p.tint("Interface/LoveHeartColour") ?? usual), font: love })
@@ -185,19 +186,13 @@ fn Player.row_editors(p: Player, mut v: ui.View<Msg>, at: u64, t: fycore.Track, 
 priv fn draw_heart_here(mut v: ui.View<Msg>, key: str, e: RowEditors) {
     let (at, entry) = (e.at, e.entry)
     v.row(key, ui.Box { w: .Fixed { pt: e.heart }, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
-        v.on_click(if entry is .Some(x) { .MarkEntry { list: x.0, entry: x.1, star: 0 } } else { .LoveRow(at) })
+        v.on_click(if entry is .Some(x) { .MarkEntry { list: x.0, entry: x.1 } } else { .LoveRow(at) })
         v.text_box("mark", if e.loved { e.hearts.0 } else { e.hearts.1 }, .Fill, .Fixed { pt: 20.0 }, if e.loved { e.red } else { e.none })
     }
 }
 
 priv fn draw_stars_here(mut v: ui.View<Msg>, key: str, e: RowEditors) {
-    let (at, entry) = (e.at, e.entry)
-    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v => for star in 1..6 {
-        v.row("star-$star", ui.Box { w: .Fixed { pt: e.star }, h: .Fill, align: .Center }) { mut v =>
-            v.on_click(if entry is .Some(x) { .MarkEntry { list: x.0, entry: x.1, star } } else { .StarRow { at, star } })
-            v.text_box("mark", if e.half >= star * 2 { e.symbols.full.clone() } else if e.half == star * 2 - 1 { if e.symbols.half == "⯪" { "½" } else { e.symbols.half.clone() } } else { e.symbols.empty.clone() }, .Fill, .Fixed { pt: 20.0 }, if e.half >= star * 2 - 1 { e.lit } else { e.faint })
-        }
-    } }
+    draw_star_set(mut v, key, if e.entry is .Some(x) { .Entry { list: x.0, entry: x.1 } } else { .Row(e.at) }, e.half, e.over, e.star, e.symbols, e.lit, e.faint)
 }
 
 /// The pieces with each heart and stars as one of its own.

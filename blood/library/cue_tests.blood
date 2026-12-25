@@ -270,3 +270,22 @@ test "playlist files keep which song or chapter it is" {
     assert pls.contains("File1=game.nsf#1\n") && pls.contains("File2=all.flac\n") && !pls.contains("File3")
     assert fycore.playlist.split_song("/a#b.nsf#12") == ("/a#b.nsf", .Some(12)) && fycore.playlist.split_song("/a#b").0 == "/a#b"
 }
+
+test "a file that's opened by itself comes as the tracks of the sheet next to it" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let at = dir.path().clone()
+        let audio = std.sys.Fs.read("../tests/data/audio/audiotest.flac")?
+        for name in ["Album", "other"] { std.sys.Fs.write("$at/$name.flac", audio)? }
+        put("$at/album.cue", SHEET)?
+        assert sheet_for("$at/Album.flac") == .Some("$at/album.cue") && sheet_for("$at/other.flac") is .None
+        let says: Vec<str> = []
+        for e in events(db, [.Open { path: "$at/Album.flac", outside: true }, .Open { path: "$at/other.flac", outside: true }, .Gather { paths: ["$at/Album.flac"], into: .Queue }]) {
+            if e is .Opened { tracks, .. } { says.push("${tracks.len()} ${tracks[0].title == "One"}") }
+            if e is .Gathered { tracks, .. } { says.push("${tracks.len()}") }
+        }
+        assert says == ["2 true", "1 false", "2"]
+    }
+}

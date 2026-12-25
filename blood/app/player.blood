@@ -44,6 +44,7 @@ pub enum Msg {
     Order(OrderMsg)
     /// Shows or hides the menu bar.
     MenuBar
+    Alt(AltMsg)
     /// Starts or ends a section to repeat here, or stops repeating it.
     RepeatSection
     Section(SectionMsg)
@@ -109,11 +110,11 @@ pub enum Msg {
     /// Rates in half stars, from 0 to 10.
     Rate(u64)
     ToggleLove
-    /// The same for the row `at`, whatever's selected.
-    StarRow { at: u64, star: u64 }
+    /// Those of the selected tracks, a row or an entry of any list, by where the stars are pressed.
+    Stars(StarMsg)
     LoveRow(u64)
-    /// The same for an entry of any list, where `star` 0 is the heart.
-    MarkEntry { list: u64, entry: u64, star: u64 }
+    /// The heart of an entry of any list.
+    MarkEntry { list: u64, entry: u64 }
     /// Shows the statistics of the last few days, or of all time if it's 0.
     ShowDays(u64)
     /// Shows those of a whole year.
@@ -258,6 +259,7 @@ pub enum Msg {
     Look(LookMsg)
     /// Something on the page for the equaliser.
     Equaliser(EqualiserMsg)
+    Effects(EffectMsg)
     /// A shortcut, or something on their page.
     Keys(KeysMsg)
     /// Something on the page for settings.
@@ -562,6 +564,13 @@ pub struct Player {
     pub focus_found: bool = false
     pub focus_below: bool = false
     pub focus_tag: bool = false
+    /// Whether only Alt is held, and whether that's what showed the menu bar.
+    pub alt_down: bool = false
+    pub alt_menu: bool = false
+    /// How strong the effects were that are off now.
+    pub effects_before: Map<str, f64> = Map.new()
+    /// The stars the pointer is on, and what they'd give.
+    pub star_over: Option<(StarsOf, u64)> = .None
     pub typed_days: str = ""
     pub tip: Tip = Tip {}
     /// The entries of menus that aren't wanted.
@@ -691,6 +700,8 @@ pub struct Player {
     pub wants_language: bool = false
     /// The desktop's, for when none is chosen.
     pub system_language: str = ""
+    /// Whether days and times are written as in the United States.
+    pub american: bool = false
     pub always_awake: bool = false
     pub screen_on: bool = false
     pub notify: bool = false
@@ -1760,8 +1771,15 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                     p.records.waiting = false
                 }
             }
-            .Sittings { sittings, total, heard, find } => {
-                if find == p.records.find && p.records.every {
+            .HeardOverview { of, sums } => {
+                if of == p.records.scope {
+                    p.records.since = if sums.since == 0 { "" } else { p.said_moment(fylibrary.moment(sums.since).text) }
+                    p.records.lasts = [p.said_moment(fylibrary.moment(x.last).text) for x in sums.top]
+                    p.records.sums = sums.clone()
+                }
+            }
+            .Sittings { sittings, total, heard, find, of } => {
+                if find == p.records.find && of == (if p.records.window == 2 { Option<fylibrary.HeardOf>.Some(p.records.of) } else { .None }) && p.records.every {
                     p.records.sittings = sittings.clone()
                     p.records.times = [fylibrary.moment(s.at).text.clone() for s in sittings]
                     p.records.heard = heard
@@ -2019,6 +2037,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
     // Also what was said since the last time, such as by the library.
     p.note_message()
     defer p.note_message()
+    // Alt only counts by itself.
+    if p.alt_down && !(msg is .Tick) && !(msg is .Alt(_)) { p.alt_down = false }
     match msg {
         .Tick => {
             p.show_example()
@@ -2099,19 +2119,13 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             mark(mut p, .Some(next_stars(now, n)), .None, mut jobs)
         }
         .RateAs(n) => mark(mut p, .Some(std.num.min(n, 10)), .None, mut jobs)
-        .StarRow { at, star } => {
-            if at >= p.shown.len() { return }
-            let t = p.row_track(p.shown[at])
-            mark_some(mut p, [t.clone()], .Some(next_stars(t.stats.half_stars(), star)), .None, mut jobs)
-        }
-        .MarkEntry { list, entry, star } => {
-            let .Some(t) = track_at(p, .Entry { list, entry }) else { return }
-            if star == 0 { mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs) } else { mark_some(mut p, [t.clone()], .Some(next_stars(t.stats.half_stars(), star)), .None, mut jobs) }
-        }
+        .Stars(m) => p.update_stars(m, mut jobs)
+        .MarkEntry { list, entry } => { if track_at(p, .Entry { list, entry }) is .Some(t) { mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs) } }
         .LoveRow(at) => {
             if at >= p.shown.len() { return }
             let t = p.row_track(p.shown[at])
-            mark_some(mut p, [t.clone()], .None, .Some(!t.stats.loved), mut jobs)
+            let several = p.selected.len() > 1 && p.selected.contains(p.row_id(p.shown[at]))
+            mark_some(mut p, if several { p.rated_tracks() } else { [t.clone()] }, .None, .Some(!t.stats.loved), mut jobs)
         }
         .Rate(half_stars) => mark(mut p, .Some(std.num.min(half_stars, 10)), .None, mut jobs)
         .ToggleLove => {
@@ -2161,6 +2175,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         } }
         .UndoField(at) => {
             if move std.mem.take(mut p.editor) is .Some(e) {
+                if !e.fields[at].was.is_empty() {
+                    let was = e.fields[at].was.clone()
+                    let _ = e.rename(at, was)
+                }
                 e.fields[at].text = e.fields[at].start.clone()
                 e.fields[at].touched = false
                 e.fields[at].own = []
@@ -2170,6 +2188,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .NewFieldName(text) => {
             if move std.mem.take(mut p.editor) is .Some(e) {
                 e.new_name = text.clone()
+                e.offered = Offered { at: e.fields.len(), names: tag_names(p.lists[0].entries, text) }
                 p.editor = .Some(move e)
             }
         }
@@ -2203,6 +2222,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Filter(m) => if m is .Press { filter, row, twice } { p.press_value(filter, row, twice, mut out, mut jobs) } else if m is .Track { filter, entry, does, toggle } { p.press_opened(filter, entry, does, toggle, mut out, mut jobs) } else { p.update_filters(m, mut out) }
         .Radio(m) => p.update_radio(m, mut out)
         .Equaliser(m) => p.update_equaliser(m, mut out)
+        .Effects(m) => p.update_effects(m, mut out)
         .Setting(m) => p.update_settings(m, mut out)
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
@@ -2478,7 +2498,17 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .OpenFolder(path) => p.quick.to_run.push(path.clone())
         .OpenHelp(which) => p.quick.to_run.push(match which.clone() { "scripting" => "https://docs.fooyin.org/en/latest/scripting/basics.html", "searching" => "https://docs.fooyin.org/en/latest/library/searching-library.html", "faq" => "https://www.fooyin.org/faq", _ => "https://docs.fooyin.org/en/latest/quick-start/quick-start.html" })
-        .MenuBar => { p.menu_bar = !p.menu_bar }
+        .MenuBar => {
+            p.menu_bar = !p.menu_bar
+            p.alt_menu = false
+        }
+        .Alt(m) => {
+            if m == .Up && p.alt_down {
+                p.menu_bar = !p.menu_bar
+                p.alt_menu = p.menu_bar
+            }
+            p.alt_down = m == .Down
+        }
         .RepeatSection => p.next_section(mut out)
         .Section(m) => p.update_section(m, mut out)
         .SectionAt { end, part } => p.section_at(end, part, mut out)

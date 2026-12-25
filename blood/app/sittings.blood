@@ -19,11 +19,17 @@ fn Player.follow_listening(mut p: Player, at: i64, mut jobs: Vec<fylibrary.Job>)
         let radio = is_remote(play.track)
         let start = if p.last_start >= at { p.last_start + 1 } else { at }
         p.last_start = start
-        p.listening = Listening { serial: play.serial, now: fylibrary.Sitting { at: start, radio, title: if radio && !play.station.is_empty() { play.station.clone() } else { play.track.display_title() }, artist: if radio { "" } else { play.track.artist() }, album: if radio { "" } else { play.track.album.clone() } } }
+        p.listening = Listening { serial: play.serial, now: fylibrary.Sitting { at: start, radio, title: if radio && !play.station.is_empty() { play.station.clone() } else { play.track.display_title() }, artist: if radio { "" } else { play.track.artist() }, album: if radio { "" } else { play.track.album.clone() }, source: play.track.path.clone(), about: searched_by(play.track) } }
     }
+    if p.listening.now.played_at == 0 && p.tracker.has_counted() { p.listening.now.played_at = at }
     p.listening.now.heard_ms = p.tracker.listened_ms
     p.listening.now.counted = p.tracker.has_counted() && !p.listening.now.radio
     if p.listening.now.heard_ms >= p.listening.told_ms + TELL_EVERY { p.tell_listening(mut jobs) }
+}
+
+/// What else a listen can be found by.
+priv fn searched_by(t: fycore.Track) -> str {
+    std.text.join([std.text.join(t.album_artists, ", "), std.text.join(t.genres, ", "), std.text.join(t.composers, ", "), t.date.clone(), t.track_number.clone(), t.disc_number.clone(), t.codec.clone(), t.codec_profile.clone(), t.encoding.clone()], "\n")
 }
 
 priv fn Player.tell_listening(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
@@ -31,6 +37,7 @@ priv fn Player.tell_listening(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
     if l.heard_ms <= p.listening.told_ms || (!p.habits.history && !p.habits.only_sums) { return }
     jobs.push(.Sitting { sitting: l, new_ms: l.heard_ms - p.listening.told_ms, whole: p.habits.history })
     p.listening.told_ms = p.listening.now.heard_ms
+    if p.records.window > 0 && (p.tab is .Statistics) { p.ask_listens(mut jobs) }
 }
 
 /// Tells the rest of what was heard, if that's over.

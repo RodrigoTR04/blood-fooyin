@@ -87,6 +87,23 @@ pub fn Loaders.has(l: Loaders, at: u64) -> bool { l.off >> at & 1 == 0 }
 /// Whether FFmpeg is on.
 pub fn Loaders.has_plain(l: Loaders, readers: bool) -> bool { l.has(if readers { READERS.len() } else { DECODERS.len() } - 1) }
 
+/// The kinds of files one of them is for, twelve to a line.
+pub fn supported(name: str, readers: bool) -> Vec<str> {
+    let said = ""
+    for x in READERS { if readers && x.0 == name { said = x.1.clone() } }
+    for x in DECODERS { if !readers && x.0 == name { said = x.1.clone() } }
+    let all: Vec<str> = match said {
+        "games" => fycore.songs.game_types()
+        "modules" => fycore.songs.module_types()
+        "archives" => fycore.archive.types()
+        "discs" => ["cdda://"]
+        _ => said.split(" ")
+    }
+    let out: Vec<str> = []
+    for i in 0..all.len() { if i % 12 == 0 { out.push(all[i].clone()) } else { out[out.len() - 1].push(" ${all[i]}") } }
+    out
+}
+
 /// Whether anything that's on is for the file. One that none of them knows is FFmpeg's.
 pub fn Loaders.takes(l: Loaders, path: str, readers: bool) -> bool {
     if l.off == 0 { return true }

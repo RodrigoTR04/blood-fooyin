@@ -67,6 +67,8 @@ pub enum Job {
     ReadThatWay { how: fyaudio.ReadStyle }
     /// Looks through every folder for changes.
     LookAgain
+    /// The same for one of them.
+    LookIn { path: str }
     /// Ends that where it is, or any other looking through folders. What was found stays.
     StopLooking
     /// Reads the tags of some tracks again, or of everything in the library if there are none, even where nothing seems
@@ -127,7 +129,9 @@ pub enum Job {
     ClearHistory { stations: bool = false }
     /// Remembers how long something has been heard so far, asks for those, and forgets all of them.
     Sitting { sitting: Sitting, new_ms: u64, whole: bool }
-    Sittings { find: str, most: u64 }
+    Sittings { find: str, most: u64, of: Option<HeardOf> = .None }
+    /// Adds up what was heard.
+    HeardOverview { of: HeardOf }
     ClearSittings
     /// Remembers a song that a station played.
     StationSong { at: i64, station: str, artist: str, title: str }
@@ -201,7 +205,8 @@ pub enum Found {
     Listens { listens: Vec<fycore.history.Listen>, total: u64, find: str, stations: bool = false }
     Gathered { tracks: Vec<fycore.Track>, into: Into }
     /// What was heard, the latest first, how many of those there are and how long that was in all.
-    Sittings { sittings: Vec<Sitting>, total: u64, heard: Heard, find: str }
+    Sittings { sittings: Vec<Sitting>, total: u64, heard: Heard, find: str, of: Option<HeardOf> = .None }
+    HeardOverview { of: HeardOf, sums: HeardOverview }
     /// If it `plays`, the one at `at` starts. `outside` and `more` are as for `Open`, but a playlist is never from outside.
     Opened { name: str, tracks: Vec<fycore.Track>, plays: bool = false, at: u64 = 0, outside: bool = false, more: bool = false }
     /// `first_year` is that of the first listen ever, and `before` the report of the year before `year`, or of as many days before those.
@@ -652,8 +657,9 @@ priv fn scan_all(
     mut w: Watcher,
     jobs: std.sync.Channel<Job>,
     found: std.sync.Channel<Found>,
+    only: str = "",
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
-    let folders = store.folders()?
+    let folders = [f.clone() for f in store.folders()? if only.is_empty() || f == only]
     x.stopping = false
     x.sums = Summed {}
     for folder in folders {
@@ -1015,6 +1021,10 @@ priv fn do_job(
             if how.by.every != x.reading.by.every { x.left_out.more = more_endings(how.by) }
             x.reading = how.clone()
         }
+        .LookIn { path } => {
+            scan_all(mut store, mut x, mut w, jobs, found, path)?
+            let _ = found.send(.Note { message: if x.stopping { "Stopped looking. The rest is looked through the next time" } else { "Everything is up to date" } })
+        }
         .LookAgain => {
             scan_all(mut store, mut x, mut w, jobs, found)?
             check_listed(mut store, mut x, jobs, found)?
@@ -1107,10 +1117,11 @@ priv fn do_job(
             let _ = found.send(.Listens { listens: [all[total - 1 - i].clone() for i in 0..std.num.min(most, total)], total, find: find.clone(), stations })
         }
         .Sitting { sitting, new_ms, whole } => store.save_sitting(sitting, new_ms, whole)?
-        .Sittings { find, most } => {
-            let all = store.sittings(find)?
+        .HeardOverview { of } => { let _ = found.send(.HeardOverview { of, sums: store.heard_overview(of, fycore.date.now_ms())? }) }
+        .Sittings { find, most, of } => {
+            let all = store.sittings(find, of)?
             let total = all.len()
-            let _ = found.send(.Sittings { sittings: [all[i].clone() for i in 0..std.num.min(most, total)], total, heard: store.heard_in_all()?, find: find.clone() })
+            let _ = found.send(.Sittings { sittings: [all[i].clone() for i in 0..std.num.min(most, total)], total, heard: store.heard_in_all()?, find: find.clone(), of })
         }
         .ClearSittings => store.forget_sittings()?
         .ClearHistory { stations } => {
@@ -1482,6 +1493,14 @@ priv fn open(
             for i in 0..tracks.len() { if at is .None && tracks[i].path == path { at = .Some(i) } }
             if at is .Some(first) {
                 let _ = found.send(.Opened { name: fycore.archive.last_name(folder_of(path)), tracks, plays, at: first, outside, more })
+                return
+            }
+        }
+        // One that a sheet next to it is about comes as that sheet's tracks.
+        if sheet_for(path) is .Some(sheet) {
+            let tracks = [t.clone() for t in read_sheet(x, sheet, 0) if t.path == path]
+            if !tracks.is_empty() {
+                let _ = found.send(.Opened { name: "", tracks, plays, outside, more })
                 return
             }
         }

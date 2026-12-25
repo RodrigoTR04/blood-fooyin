@@ -28,8 +28,8 @@ test "listens are asked for, and clearing them takes two presses" {
 
 priv fn recorded(mut p: Player, move msg: RecordsMsg) -> str {
     let jobs: Vec<fylibrary.Job> = []
-    p.update_records(msg, mut jobs)
-    std.text.join([match j { .Listens { find, most, .. } => "listens $find $most", .ClearHistory { stations } => if stations { "clear stations" } else { "clear" }, .Sittings { find, most } => "sittings $find $most", .ClearSittings => "clear sittings", _ => "other" } for j in jobs], ", ")
+    provide { std.sys.Clock.Fixed } { p.update_records(msg, mut jobs) }
+    std.text.join([match j { .Listens { find, most, .. } => "listens $find $most", .ClearHistory { stations } => if stations { "clear stations" } else { "clear" }, .Sittings { find, most, .. } => "sittings $find $most", .ClearSittings => "clear sittings", .HeardOverview { .. } => "sums", _ => "other" } for j in jobs], ", ")
 }
 
 test "songs of stations are remembered once they've played for a moment" {
@@ -85,4 +85,46 @@ priv fn sat(mut p: Player, position_ms: u64) -> str {
     let at = p.last_heard + 1000
     provide { std.sys.Clock.Fixed } { p.heard(Heard { position_ms, at, duration_ms: 200_000, ..on(serial) }, mut out, mut jobs) }
     std.text.join([match j { .Sitting { sitting, new_ms, whole } => "${sitting.title} ${sitting.heard_ms}+$new_ms ", _ => "" } for j in jobs], "")
+}
+
+test "a script the library is divided by can be kept under a name" {
+    let p = with_songs()
+    let _ = doing(mut p, .Records(.Window(0)))
+    let _ = doing(mut p, .Records(.Divide(5)))
+    let _ = doing(mut p, .Records(.Script("")))
+    assert p.bars_wait() && p.records.error.is_empty()
+    p.divide_library()
+    assert !p.bars_wait() && p.records.error == "Enter a grouping expression."
+    let _ = doing(mut p, .Records(.Script("%artist%")))
+    p.divide_library()
+    for name in ["codec", "Mine", "mine"] {
+        let _ = doing(mut p, .Ask(.Open(.PresetName { kind: .Breakdown })))
+        let _ = doing(mut p, .Ask(.Type(name.clone())))
+        let _ = doing(mut p, .Ask(.Done))
+        assert (p.records.saved == "Mine") == (name != "codec") && p.records.error.is_empty() == (name == "Mine")
+    }
+    assert p.presets.len() == 1 && division_items(p).len() == 7
+    let _ = doing(mut p, .Records(.Script("%album%")))
+    let _ = doing(mut p, .Records(.KeepSaved))
+    assert p.presets[0].text == "%album%"
+    let _ = doing(mut p, .Records(.DropSaved))
+    assert p.presets.is_empty() && p.records.saved.is_empty()
+}
+
+test "the window asks for the numbers and the history by kind" {
+    let p = with_songs()
+    p.records.window = 2
+    let out: Vec<fyaudio.Command> = []
+    let _ = recorded(mut p, .Window(2))
+    provide { std.sys.Clock.Fixed } { p.library([.Sittings { sittings: [fylibrary.Sitting { at: 1, title: "One" }], total: 3, heard: fylibrary.Heard {}, find: "", of: .Some(.All) }], mut out) }
+    assert p.records.total == 3 && p.records.sittings.len() == 1
+    assert recorded(mut p, .Window(1)) == "sums" && recorded(mut p, .Scope(2)) == "sums" && p.records.scope == .Radio
+    assert recorded(mut p, .Window(2)) == "sums, sittings  100" && recorded(mut p, .Find("x")) == "sittings x 100" && recorded(mut p, .More) == "sittings x 200"
+    p.habits.only_sums = true
+    p.habits.history = false
+    assert recorded(mut p, .Window(2)) == "sums"
+    p.american = true
+    assert p.said_day("2026-12-25 16:05:00") == "Friday, December 25, 2026" && p.said_moment("2026-12-05 00:05:00") == "12/5/26 12:05 AM"
+    p.american = false
+    assert p.said_moment("2026-12-25 16:05:00") == "2026-12-25 16:05"
 }

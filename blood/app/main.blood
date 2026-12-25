@@ -260,7 +260,7 @@ priv fn show_artwork(
                 let soft = ui.ImageId.none()
                 let small = softened(image.rgba, image.width, image.height)
                 if !small.is_empty() { let _ = r.with_window(.Main) { mut sh => soft = sh.upload_image(small.view_of(), SOFT_SIDE, SOFT_SIDE) } }
-                let ready = Artwork { image: id, width: image.width, height: image.height, tint: c.tint, soft }
+                let ready = Artwork { image: id, width: image.width, height: image.height, tint: c.tint, light: c.light, soft }
                 kept.push(Uploaded { key: c.key.clone(), art: ready, disc: c.square.clone() })
                 art = .Some(ready)
             }
@@ -929,7 +929,8 @@ priv fn find_languages(own: str) -> Vec<Language> needs { std.sys.Fs } {
     let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
     let beside = (try std.path.parent(program)).ok() ?? ""
     let out: Vec<Language> = []
-    for folder in [std.path.join(own, "translations"), std.path.join(beside, "translations")] {
+    let installed = "${(try std.path.parent(beside)).ok() ?? ""}/share/fooyin-blood/translations"
+    for folder in [std.path.join(own, "translations"), std.path.join(beside, "translations"), installed] {
         for e in (try std.sys.Fs.list(folder)).ok() ?? [] {
             let code = language_code(e.name) ?? continue
             let known = false
@@ -1170,6 +1171,7 @@ priv fn show(
     if p.free.layout is .None { if fycore.layout.read_layout(READY_LAYOUTS[SIMPLE]) is .Ok(l) { p.use_layout(.Some(l)) } }
     p.scenes.usual = usual_scenes(home)
     p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
+    for x in ["LANG", "LC_TIME", "LC_ALL"] { if std.sys.Env.var(x) is .Some(said) { if !said.is_empty() { p.american = said.starts_with("en_US") } } }
     p.system_language = system_language([std.sys.Env.var(x) ?? "" for x in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]], p.languages)
     p.wants_language = true
     let _ = do_language_wish(mut p)
@@ -1245,7 +1247,7 @@ priv fn show(
                 p.focus_tag = false
                 let id = ui.Id.root().child("window")
                 if p.editor_here { if p.shown_part("TagEditor") is .Some(x) { for key in p.path_to(x.0) { id = id.child(key) } }; id = id.child("part") } else { id = id.child("dialog").child("across").child("panel").child("all").child("body").child("with-scope").child("tabbed").child("tab-body") }
-                if p.editor is .Some(e) { if p.details.row < e.fields.len() { cmds.focus(id.child("rows-frame").child("rows").child("tag-${e.fields[p.details.row].name}").child("cell").child("value")) } }
+                if p.editor is .Some(e) { if p.details.row < e.fields.len() { cmds.focus(id.child("rows-frame").child("rows").child("tag-${e.fields[p.details.row].name}").child(if p.details.renames is .None { "cell" } else { "name" }).child(if p.details.renames is .None { "value" } else { "naming" })) } }
             }
             if p.focus_below {
                 p.focus_below = false

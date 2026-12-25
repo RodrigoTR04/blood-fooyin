@@ -13,6 +13,17 @@ pub enum RecordsMsg {
     Year
     Devices
     Divide(u64)
+    /// Divides by a script with a name, and changes or forgets that.
+    Saved(u64)
+    KeepSaved
+    DropSaved
+    /// Which kinds the numbers and the history are of: all, files or stations.
+    Scope(u64)
+    Of(u64)
+    /// Hides or shows what was heard on a day.
+    Fold(str)
+    /// Forgets all that was heard, after a question.
+    ForgetAll
     Script(str)
     UseScript
     Find(str)
@@ -26,10 +37,24 @@ pub enum RecordsMsg {
 }
 
 pub struct RecordsPage {
+    /// The page of the window: 0 for the library, 1 for listening, and 2 for the history.
+    pub window: u64 = 0
+    pub scope: fylibrary.HeardOf = .All
+    pub of: fylibrary.HeardOf = .All
+    pub sums: fylibrary.HeardOverview = fylibrary.HeardOverview {}
+    /// Since when it's known, and when each of those was heard last.
+    pub since: str = ""
+    pub lasts: Vec<str> = []
+    pub folded: Vec<str> = []
+    /// The name of the script it's divided by, and what's wrong.
+    pub saved: str = ""
+    pub error: str = ""
+    /// When to divide by what was typed.
+    pub due: i64 = 0
     pub library: bool = false
     pub listens: bool = false
     pub by: fycore.Division = .Kind
-    pub script: str = ""
+    pub script: str = "%albumartist%"
     pub all: fycore.Share = fycore.Share {}
     pub parts: Vec<fycore.Share> = []
     pub find: str = ""
@@ -56,15 +81,16 @@ priv const MOST_PARTS: u64 = 300
 priv const DIVISIONS: [fycore.Division; 6] = [.Kind, .Bits, .Rate, .Folder, .Rating, .Script]
 priv fn division_names() -> Vec<str> { ["Kind of file", "Bits", "Sample rate", "Library folder", "Rating", "A script"] }
 
-pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylibrary.Job>) {
+pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     let clearing = std.mem.take(mut p.records.clearing)
     if !(msg is .Devices) { p.devices_page.open = false }
     match msg {
         .Charts | .Export | .Year | .Devices => {}
         .Window(n) => {
+            p.records.window = if n == 2 && p.only_sums() { 1 } else { n }
             p.records.library = n == 0
             p.records.listens = n > 0
-            p.records.every = n == 1
+            p.records.every = n > 0
             p.records.stations = false
             p.records.found = []
             p.records.sittings = []
@@ -72,6 +98,8 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
             p.records.most = FIRST_LISTENS
             p.year = 0
             p.divide_library()
+            // Since when it's known is said below each of them.
+            if p.records.window != 1 { jobs.push(.HeardOverview { of: p.records.scope }) }
             p.ask_listens(mut jobs)
         }
         .Library => {
@@ -80,6 +108,7 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
             p.divide_library()
         }
         .Listens => {
+            p.records.window = 0
             p.records.listens = !p.records.listens
             p.records.library = false
             p.records.most = FIRST_LISTENS
@@ -87,9 +116,42 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
         }
         .Divide(n) => {
             p.records.by = DIVISIONS[std.num.min(n, DIVISIONS.len() - 1)]
+            p.records.saved = ""
             p.divide_library()
         }
-        .Script(text) => { p.records.script = text.clone() }
+        .Script(text) => {
+            p.records.script = text.clone()
+            p.records.due = fycore.date.now_ms() + 250
+        }
+        .Saved(n) => {
+            if n >= p.presets.len() { return }
+            p.records.by = .Script
+            p.records.saved = p.presets[n].name.clone()
+            p.records.script = p.presets[n].text.clone()
+            p.divide_library()
+        }
+        .KeepSaved => { for i in 0..p.presets.len() { if p.presets[i].kind == BREAKDOWN_KIND && p.presets[i].name == p.records.saved { p.presets[i].text = p.records.script.clone() } } }
+        .DropSaved => {
+            p.presets.retain({ x => x.kind != BREAKDOWN_KIND || x.name != p.records.saved })
+            p.records.saved = ""
+            p.divide_library()
+        }
+        .Scope(n) => {
+            p.records.scope = SCOPES[std.num.min(n, 2)]
+            p.ask_listens(mut jobs)
+        }
+        .Of(n) => {
+            p.records.of = SCOPES[std.num.min(n, 2)]
+            p.records.most = FIRST_LISTENS
+            p.ask_listens(mut jobs)
+        }
+        .Fold(day) => { if p.records.folded.contains(day) { p.records.folded = [x.clone() for x in p.records.folded if x != day] } else { p.records.folded.push(day.clone()) } }
+        .ForgetAll => {
+            jobs.push(.ClearSittings)
+            jobs.push(.ClearHistory { stations: true })
+            p.outdated = true
+            p.ask_listens(mut jobs)
+        }
         .UseScript => p.divide_library()
         .Find(text) => {
             p.records.find = text.clone()
@@ -107,7 +169,7 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
         }
         .Unfold(at) => { if p.records.unfolded.contains(at) { p.records.unfolded = [x for x in p.records.unfolded if x != at] } else { p.records.unfolded.push(at) }; return }
         .More => {
-            p.records.most += MORE_LISTENS
+            p.records.most += if p.records.window == 2 { FIRST_LISTENS } else { MORE_LISTENS }
             p.ask_listens(mut jobs)
         }
         .Clear => {
@@ -122,9 +184,20 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
     }
 }
 
-priv fn Player.ask_listens(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+/// Whether only the time is kept, and not what was heard.
+priv fn Player.only_sums(p: Player) -> bool { p.habits.only_sums && !p.habits.history }
+
+fn Player.ask_listens(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
     if !p.records.listens { return }
+    if p.records.window == 1 {
+        jobs.push(.HeardOverview { of: p.records.scope })
+        return
+    }
     p.records.waiting = true
+    if p.records.window == 2 {
+        jobs.push(.Sittings { find: p.records.find.clone(), most: p.records.most, of: .Some(p.records.of) })
+        return
+    }
     jobs.push(if p.records.every { fylibrary.Job.Sittings { find: p.records.find.clone(), most: p.records.most } } else { fylibrary.Job.Listens { find: p.records.find.clone(), most: p.records.most, stations: p.records.stations } })
 }
 
@@ -140,12 +213,19 @@ pub fn Player.note_station_song(mut p: Player, at: i64, mut jobs: Vec<fylibrary.
 
 /// Works out the numbers again.
 pub fn Player.divide_library(mut p: Player) {
+    p.records.due = 0
+    p.records.error = ""
     if !p.records.library { return }
     let tracks = [e.track.clone() for e in p.lists[0].entries]
     p.records.all = fycore.overview(tracks)
     let script = album_script(p.records.script, "%<genre>%")
     p.records.parts = []
+    if p.records.by == .Script && fycore.text.trimmed(p.records.script).is_empty() {
+        p.records.error = p.look.say("Enter a grouping expression.")
+        return
+    }
     if p.records.by == .Script && !script.errors.is_empty() {
+        p.records.error = p.look.fill("Invalid expression: %1", ["${script.errors[0].message}"])
         p.message = p.look.say("Something's wrong with the script")
         return
     }
@@ -250,17 +330,22 @@ fn draw_library_window(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
     let l = p.look
     let r = p.records
     let c = l.colours.clone()
-    let now: u64 = if r.library { 0 } else if r.every { 1 } else { 2 }
+    let now: u64 = if r.library { 0 } else { std.num.max(r.window, 1) }
+    let tabs: u64 = if p.only_sums() { 2 } else { 3 }
     let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
     let right = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Right), clip_children: true })
     let centred = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center), clip_children: true })
     let names: [str; 3] = ["Library", "Listening", "History"]
     v.col("tabbed", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-        v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v => for i in 0..3 { tab_button(mut v, l, "tab-$i", l.say(names[i]), i == now, .Ghost, .Records(.Window(i))) } }
+        v.row("tabs", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT } }) { mut v => for i in 0..tabs { tab_button(mut v, l, "tab-$i", l.say(names[i]), i == now, .Ghost, .Records(.Window(i))) } }
         v.col("frame", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(8.0), style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radii: .Some(ui.CornerRadii.new(0.0, 5.0, 5.0, 5.0)), clip_children: true }) }) { mut v =>
             let inner = width - 18.0
-            if now > 0 {
-                draw_listens(p, mut v, inner, field)
+            if now == 1 {
+                draw_listening(p, mut v, inner)
+                return
+            }
+            if now == 2 {
+                draw_history(p, mut v, inner, field)
                 return
             }
             let a = r.all
@@ -278,11 +363,11 @@ fn draw_library_window(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
             let by: u64 = 0
             for i in 0..DIVISIONS.len() { if DIVISIONS[i] == r.by { by = i } }
             v.row("breakdown", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
-                v.text("name", "${l.say("Breakdown")}:", text)
-                choice_button(p, mut v, "which", l.say(DIVIDED_NAMES[by]), .Divided, if r.by == .Script { 140.0 } else { inner - 90.0 }, BUTTON_HEIGHT)
+                v.text_box("name", "${l.say("Breakdown")}:", .Fixed { pt: 76.0 }, .Fixed { pt: 20.0 }, text)
+                choice_button(p, mut v, "which", if r.by == .Script && !r.saved.is_empty() { r.saved.clone() } else { l.say(DIVIDED_NAMES[by]) }, .Divided, if r.by == .Script { 140.0 } else { inner - 84.0 }, BUTTON_HEIGHT)
                 if r.by == .Script {
-                    v.field("script", l.say("Grouping expression"), r.script, field) { move text => Msg.Records(.Script(text)) }
-                    button(mut v, l, "use", l.say("Use it"), ui.kit.ButtonStyle { size: .Sm }, .Records(.UseScript))
+                    v.field("script", "", r.script, field) { move text => Msg.Records(.Script(text)) }
+                    choice_button(p, mut v, "saved", "", .Breakdowns, 30.0, BUTTON_HEIGHT)
                 }
             }
             let first = inner - 4.0 - 68.0 - 84.0 - 78.0 - 94.0
@@ -306,11 +391,215 @@ fn draw_library_window(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
         }
     }
     v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
-        v.space()
+        let since = if !r.error.is_empty() { r.error.clone() } else if r.since.is_empty() { l.say("No listening statistics have been recorded yet.") } else { l.fill("Listening statistics tracked since %1", ["${r.since}"]) }
+        v.text_box("since", since, .Fill, .Fixed { pt: 20.0 }, text)
         choice_button(p, mut v, "manage", l.say("Manage"), .Manage, 88.0, BUTTON_HEIGHT)
         button(mut v, l, "close", l.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .CloseDialog)
     }
 }
 priv const DIVIDED_NAMES: [str; 6] = ["Codec", "Bit depth", "Sample rate", "Library folder", "Rating", "Custom"]
-fn division_items(p: Player) -> Vec<MenuItem> { [worded(p, DIVIDED_NAMES[i], .Records(.Divide(i))).rounded(p.records.by == DIVISIONS[i]) for i in 0..6] }
-fn manage_items(p: Player) -> Vec<MenuItem> { [worded(p, "Rebuild track statistics…", .Sharing(.Open)), worded(p, "Reset track statistics…", .Details(.Open)), line(), worded(p, "Clear listening history…", .Records(.Clear)).off_if(!p.records.listens)] }
+const BREAKDOWN_KIND: str = "breakdown"
+priv const SCOPES: [fylibrary.HeardOf; 3] = [.All, .Files, .Radio]
+priv const SCOPE_NAMES: [str; 3] = ["All playback", "Local tracks", "Remote streams"]
+priv fn scope_name(of: fylibrary.HeardOf) -> str { match of { .All => SCOPE_NAMES[0], .Files => SCOPE_NAMES[1], .Radio => SCOPE_NAMES[2] } }
+
+/// The kinds to choose from, for the numbers or for the history.
+fn scope_items(p: Player, history: bool) -> Vec<MenuItem> {
+    let now = if history { p.records.of } else { p.records.scope }
+    [worded(p, SCOPE_NAMES[i], .Records(if history { .Of(i) } else { .Scope(i) })).rounded(now == SCOPES[i]) for i in 0..3]
+}
+
+fn division_items(p: Player) -> Vec<MenuItem> {
+    let r = p.records
+    let out = [worded(p, DIVIDED_NAMES[i], .Records(.Divide(i))).rounded(r.by == DIVISIONS[i]) for i in 0..5]
+    for i in 0..p.presets.len() { if p.presets[i].kind == BREAKDOWN_KIND { out.push(entry(p.presets[i].name, .Records(.Saved(i))).rounded(r.by == .Script && r.saved == p.presets[i].name)) } }
+    out.push(worded(p, DIVIDED_NAMES[5], .Records(.Divide(5))).rounded(r.by == .Script && r.saved.is_empty()))
+    out
+}
+
+/// What can be done with the script that's typed.
+fn breakdown_items(p: Player) -> Vec<MenuItem> {
+    let r = p.records
+    let fine = r.error.is_empty() && !fycore.text.trimmed(r.script).is_empty()
+    let old = if p.preset_called(BREAKDOWN_KIND, r.saved) is .Some(i) { p.presets[i].text.clone() } else { "" }
+    [
+        worded(p, "Save as…", .Ask(.Open(.PresetName { kind: .Breakdown }))).off_if(!fine)
+        worded(p, "Update", .Records(.KeepSaved)).off_if(!fine || old.is_empty() || old == r.script)
+        worded(p, "Delete", .Records(.DropSaved)).off_if(old.is_empty())
+    ]
+}
+
+/// Whether a breakdown can't have that name since another one has it.
+fn Player.breakdown_there(p: Player, name: str) -> bool {
+    let wanted = fycore.text.upper(name)
+    for x in DIVIDED_NAMES { if fycore.text.upper(p.look.say(x)) == wanted { return true } }
+    for x in p.presets { if x.kind == BREAKDOWN_KIND && fycore.text.upper(x.name) == wanted { return true } }
+    false
+}
+
+fn manage_items(p: Player) -> Vec<MenuItem> { [worded(p, "Configure statistics grouping…", .Sharing(.Open)), worded(p, "Reset track statistics…", .Details(.Open)), line(), worded(p, "Clear listening history…", .Ask(.Open(.ForgetHeard)))] }
+
+/// How long that is with what's been heard since the library was told, if it's of the kind that's shown.
+priv fn Player.with_live(p: Player, ms: u64, of: fylibrary.HeardOf) -> u64 {
+    let l = p.listening
+    if l.serial == 0 || !of.has(l.now.radio) || l.now.heard_ms <= l.told_ms { ms } else { ms + l.now.heard_ms - l.told_ms }
+}
+
+/// A row with a name and a box that opens a menu.
+priv fn draw_heard_scope(p: Player, mut v: ui.View<Msg>, inner: f32, of: fylibrary.HeardOf, about: MenuAbout) {
+    let text = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
+    v.row("scope", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("name", "${p.look.say("Scope")}:", .Fixed { pt: 50.0 }, .Fixed { pt: 20.0 }, text)
+        choice_button(p, mut v, "which", p.look.say(scope_name(of)), about, inner - 58.0, BUTTON_HEIGHT)
+    }
+}
+
+/// A table whose first column is text and the others numbers.
+priv fn draw_heard_table(p: Player, mut v: ui.View<Msg>, key: str, high: ui.Sizing, heads: Vec<str>, widths: Vec<f32>, rows: Vec<Vec<str>>) {
+    let l = p.look
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(l.colours.text), text_align: .Some(.Right), clip_children: true })
+    let other = v.style(ui.Style { bg: .Some(l.other) })
+    let plain = v.style(ui.Style {})
+    v.col(key, ui.Box { w: .Fill, h: high, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say(heads[i]), width: widths[i] } for i in 0..heads.len()]) { _ => Option<Msg>.None }
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..rows.len() {
+            v.row("row-$i", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, style: if i % 2 == 1 { other } else { plain } }) { mut v =>
+                v.text_box("name", " ${rows[i][0]}", .Fixed { pt: widths[0] }, .Fixed { pt: 20.0 }, text)
+                for n in 1..widths.len() { v.text_box("value-$n", "${rows[i][n]}  ", .Fixed { pt: widths[n] }, .Fixed { pt: 20.0 }, right) }
+            }
+        } }
+    }
+}
+
+priv const HEARD_PERIODS: [str; 4] = ["Lifetime", "Today", "Last 7 days", "Last 30 days"]
+
+/// How much was listened, and to what most.
+priv fn draw_listening(p: Player, mut v: ui.View<Msg>, inner: f32) {
+    let r = p.records
+    draw_heard_scope(p, mut v, inner, r.scope, .HeardScope { history: false })
+    let short = p.only_sums()
+    let periods: Vec<Vec<str>> = []
+    for i in 0..4 {
+        let s = if i < r.sums.sums.len() { r.sums.sums[i] } else { fylibrary.HeardSum {} }
+        let row: Vec<str> = [p.look.say(HEARD_PERIODS[i]), fycore.format_duration(p.with_live(s.heard_ms, r.scope))]
+        if !short {
+            row.push(grouped(s.listens))
+            row.push(grouped(s.sources))
+        }
+        periods.push(row)
+    }
+    let room = inner - 4.0
+    let wide = (room - 200.0) / 2.0
+    if short {
+        draw_heard_table(p, mut v, "periods", .Fill, ["Period", "Listening time"], [room / 2.0, room / 2.0], periods)
+        return
+    }
+    draw_heard_table(p, mut v, "periods", .Fixed { pt: 192.0 }, ["Period", "Listening time", "Listens", "Unique sources"], [wide, 100.0, 100.0, wide], periods)
+    v.text_box("top-title", p.look.say("Top sources"), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true }))
+    let top: Vec<Vec<str>> = []
+    for i in 0..r.sums.top.len() {
+        let s = r.sums.top[i]
+        top.push([s.name.clone(), fycore.format_duration(if s.key == p.listening.now.source { p.with_live(s.heard_ms, r.scope) } else { s.heard_ms }), grouped(s.listens), if i < r.lasts.len() { r.lasts[i].clone() } else { "" }])
+    }
+    draw_heard_table(p, mut v, "top", .Fill, ["Source", "Listening time", "Listens", "Last listened"], [wide, 100.0, 100.0, wide], top)
+}
+
+/// What was heard, by day. A station can be opened for what it played.
+priv fn draw_history(p: Player, mut v: ui.View<Msg>, inner: f32, field: ui.FieldSpec) {
+    let r = p.records
+    let l = p.look
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let right = v.style(ui.Style { color: .Some(l.colours.text), text_align: .Some(.Right), clip_children: true })
+    draw_heard_scope(p, mut v, inner, r.of, .HeardScope { history: true })
+    v.row("filter", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("name", "${l.say("Filter")}:", .Fixed { pt: 50.0 }, .Fixed { pt: 20.0 }, text)
+        v.field("find", l.say("Filter by source, location, or track identity"), r.find, field) { move text => Msg.Records(.Find(text)) }
+    }
+    let widths: [f32; 5] = [110.0, std.num.max(inner - 4.0 - 110.0 - 200.0 - 80.0, 80.0), 100.0, 100.0, 80.0]
+    let heads: [str; 5] = ["Time", "Track", "Artist", "Album", "Listened"]
+    v.col("table", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        draw_heads_row(p, mut v, [HeadCell { name: l.say(heads[i]), width: widths[i] } for i in 0..5]) { _ => Option<Msg>.None }
+        let other = v.style(ui.Style { bg: .Some(l.other) })
+        let plain = v.style(ui.Style {})
+        v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            let n: u64 = 0
+            let day = ""
+            for i in 0..std.num.min(r.sittings.len(), r.times.len()) {
+                let s = r.sittings[i]
+                let date = day_part(r.times[i])
+                if date != day {
+                    day = date.clone()
+                    v.row("day-$date", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: if n % 2 == 1 { other } else { plain } }) { mut v =>
+                        v.on_click(.Records(.Fold(date.clone())))
+                        fold_mark(p, mut v, !r.folded.contains(date), 0.0)
+                        v.text_box("name", p.said_day(date), .Fill, .Fixed { pt: 20.0 }, text)
+                    }
+                    n += 1
+                }
+                if r.folded.contains(date) { continue }
+                let open = s.radio && r.unfolded.contains(s.at)
+                let heard = if i == 0 && s.at == p.listening.now.at { std.num.max(p.listening.now.heard_ms, s.heard_ms) } else { s.heard_ms }
+                let cells: [str; 5] = [p.said_time(r.times[i]), if s.title.is_empty() { s.source.clone() } else { s.title.clone() }, s.artist.clone(), s.album.clone(), fycore.format_duration(heard)]
+                v.row("sitting-$i", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: if n % 2 == 1 { other } else { plain } }) { mut v =>
+                    if !s.songs.is_empty() {
+                        v.on_click(.Records(.Unfold(s.at)))
+                        fold_mark(p, mut v, open, 18.0)
+                    } else { v.row("inset", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fill }) { mut v => } }
+                    draw_cells(mut v, cells, widths, 36.0, text, right)
+                }
+                n += 1
+                if !open { continue }
+                for k in 0..s.songs.len() {
+                    let from = s.songs[k].0.to_u64()
+                    let next = if k + 1 < s.songs.len() { s.songs[k + 1].0.to_u64() } else { heard }
+                    let cells: [str; 5] = ["+${fycore.format_duration(from)}", if s.songs[k].1.is_empty() { l.say("Untitled stream metadata") } else { s.songs[k].1.clone() }, "", "", if next > from { fycore.format_duration(next - from) } else { "" }]
+                    v.row("song-$i-$k", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: if n % 2 == 1 { other } else { plain } }) { mut v =>
+                        v.row("inset", ui.Box { w: .Fixed { pt: 54.0 }, h: .Fill }) { mut v => }
+                        draw_cells(mut v, cells, widths, 54.0, text, right)
+                    }
+                    n += 1
+                }
+            }
+        }
+    }
+    v.row("history-foot", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("count", if r.waiting && r.sittings.is_empty() { l.say("Loading…") } else if r.total == 0 { l.say("No listened tracks") } else { l.fill("Showing %1 of %2 listens", ["${grouped(r.sittings.len())}", "${grouped(r.total)}"]) }, .Fill, .Fixed { pt: 20.0 }, text)
+        button(mut v, l, "more", l.say("Load more"), ui.kit.ButtonStyle { size: .Sm, disabled: r.sittings.len() >= r.total }, .Records(.More))
+    }
+}
+
+priv fn draw_cells(mut v: ui.View<Msg>, cells: [str; 5], widths: [f32; 5], inset: f32, text: ui.StyleId, right: ui.StyleId) {
+    for i in 0..5 { v.text_box("cell-$i", cells[i], .Fixed { pt: if i == 0 { std.num.max(widths[0] - inset, 20.0) } else { widths[i] } }, .Fixed { pt: 20.0 }, if i == 4 { right } else { text }) }
+}
+
+priv fn fold_mark(p: Player, mut v: ui.View<Msg>, open: bool, inset: f32) {
+    if inset > 0.0 { v.spacer("inset", .Fixed { pt: inset }, .Fixed { pt: 1.0 }) }
+    v.col("fold", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 14.0 }, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "arrow", if open { "arrow-down" } else { "arrow-right" }, 12.0, false) }
+}
+
+priv fn day_part(moment: str) -> str { if moment.len() >= 10 { moment[0..10].clone() } else { "" } }
+
+/// `2026-12-25 16:05:00` as the user's country writes a day and a time.
+fn Player.said_day(p: Player, moment: str) -> str {
+    let day = day_part(moment)
+    if !p.american || day.is_empty() { return day }
+    let .Some(parsed) = fycore.date.parse(day) else { return day }
+    let at = parsed.date
+    let names: [str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    "${WEEKDAYS[((std.time.days_from_civil(at) % 7 + 11) % 7).to_u64()]}, ${names[at.month.to_u64() - 1]} ${at.day.to_i64()}, ${at.year}"
+}
+
+fn Player.said_time(p: Player, moment: str) -> str {
+    if moment.len() < 16 { return "" }
+    if !p.american { return moment[11..16].clone() }
+    let hour = fycore.leading_number(moment[11..13].clone())
+    "${if hour % 12 == 0 { 12 } else { hour % 12 }}:${moment[14..16]} ${if hour < 12 { "AM" } else { "PM" }}"
+}
+
+/// Both, in short.
+fn Player.said_moment(p: Player, moment: str) -> str {
+    if moment.len() < 16 { return "—" }
+    let time = p.said_time(moment)
+    if p.american { "${fycore.leading_number(moment[5..7].clone())}/${fycore.leading_number(moment[8..10].clone())}/${moment[2..4]} $time" } else { "${moment[0..10]} $time" }
+}

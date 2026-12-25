@@ -194,6 +194,8 @@ pub struct CoverFound {
     pub image: Option<fyaudio.Image>
     /// The colour that stands out in it, as `0xrrggbb`.
     pub tint: Option<u32> = .None
+    /// How bright it is on the whole, from 0 to 1.
+    pub light: f64 = 0.0
     /// The square, if one was asked for.
     pub square: Option<fyaudio.Image> = .None
 }
@@ -215,8 +217,9 @@ pub fn run_covers(requests: std.sync.Channel<CoverRequest>, found: std.sync.Chan
         let (image, own) = shown_cover(r)
         // One that stands for others says nothing about the track.
         let tint: Option<u32> = if own { if image is .Some(i) { fyaudio.tint_of(i) } else { .None } } else { .None }
+        let light = if own { if image is .Some(i) { fyaudio.lightness_of(i) } else { 0.0 } } else { 0.0 }
         let square = square_for(r, image)
-        let _ = found.send(CoverFound { key: r.key.clone(), image, tint, square })
+        let _ = found.send(CoverFound { key: r.key.clone(), image, tint, light, square })
     }
 }
 

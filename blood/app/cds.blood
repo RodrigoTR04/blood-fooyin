@@ -15,6 +15,8 @@ pub enum CdMsg {
     /// These put the tracks in a playlist first, unless they're in one.
     Copy
     Names
+    /// Opens the tag editor for them.
+    Edit
     Compare
     Style(fycore.disc.DriveStyle)
     /// Asks AccurateRip how much the drive is off.
@@ -189,15 +191,23 @@ pub fn Player.update_cds(mut p: Player, msg: CdMsg, mut out: Vec<fyaudio.Command
             p.library([fylibrary.Found.Opened { name, tracks, plays, at: 0 }], mut out)
         }
         .Copy => { if select_cd(mut p) { p.update(.Convert(.Open), mut out, mut jobs) } }
-        .Compare => { if select_cd(mut p) {
+        .Compare => {
+            // Some have files for computers behind the music, which moves what others counted.
+            if p.cds.drive() is .Some(d) { if d.contents.audio().len() != d.contents.tracks.len() {
+                p.message = p.look.say("CDs that also have data on them can't be compared")
+                return
+            } }
+            if select_cd(mut p) {
             p.update(.Check(.Start), mut out, mut jobs)
             p.check_page.total = 0
             p.check_page.to_check = .None
             p.update(.Check(.Rip), mut out, mut jobs)
-        } }
+        }
+        }
         .Names => { if select_cd(mut p) {
             p.update(.Lookup(.From(1)), mut out, mut jobs)
         } }
+        .Edit => { if select_cd(mut p) { p.update(.EditTags, mut out, mut jobs) } }
         .Style(style) => {
             p.cds.said = ""
             keep_style(mut p, style)
@@ -276,6 +286,7 @@ pub fn draw_cds(p: Player, mut v: ui.View<Msg>, width: f32) {
         button(mut v, look, "add", look.say("Add to a playlist"), off, .Cds(.Add))
         button(mut v, look, "copy", look.say("Copy to files…"), off, .Cds(.Copy))
         button(mut v, look, "names", look.say("Look up names…"), off, .Cds(.Names))
+        button(mut v, look, "edit", look.say("Edit names…"), off, .Cds(.Edit))
         button(mut v, look, "compare", look.say("Compare with others…"), ui.kit.ButtonStyle { size: .Sm, disabled: !c.left_out.is_empty() }, .Cds(.Compare))
         v.space()
         button(mut v, look, "all", if c.left_out.is_empty() { look.say("None") } else { look.say("All") }, small, .Cds(.ToggleAll))
