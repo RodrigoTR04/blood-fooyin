@@ -17,12 +17,6 @@ lists that were used for that.
 - Build: A toolbar that's dragged out as a window of its own.
 - Depends on: Nothing.
 
-### 27. Artwork: searching, saving, viewing, copying
-- C++: Scripts for what is searched, a match threshold to choose, Last.fm among the sources, order and options per source, save method per kind (embed or folder; default %path%, cover/back/artist, format, quality), copy and paste, export to a chosen name, zoom viewer, picture info, remove all, thumbnail cache settings, fade on change, placeholders with theme icons, track choice (src/gui/artwork/).
-- Port: Searching at four sites by hand or by itself, how alike it has to be, saving in files or in a folder by scripts for each kind, formats, own pictures for missing ones, extracting, removing one kind or all, a viewer with zoom, all on the settings page too (blood/app/covers.blood, blood/app/artwork.blood, blood/app/prefs.blood).
-- Build: Copying and pasting pictures, since Blood's clipboard only has text; how many files have a picture if they aren't the same; a cache on the disk.
-- Depends on: Choosers for export.
-
 ## 3. Noticed in regular use
 
 ### 46. Fonts, appearance and adaptive colours of themes

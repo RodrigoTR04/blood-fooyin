@@ -1,0 +1,63 @@
+/// What pictures some files have inside, for the window with their properties, and single ones for the clipboard.
+namespace fylibrary
+
+/// The pictures of one kind in some files.
+pub struct CoverSummary {
+    pub cover: fyaudio.Cover
+    /// How many of the files have one, out of how many, and whether they aren't all the same.
+    pub files: u64 = 0
+    pub of: u64 = 0
+    pub several: bool = false
+    /// How large it is, what it is, and a small one to show.
+    pub bytes: u64 = 0
+    pub width: u64 = 0
+    pub height: u64 = 0
+    pub ending: str = ""
+    pub small: Option<fyaudio.Image> = .None
+}
+
+/// More pixels than any picture has that can be shown.
+priv const WHOLE_PICTURE: u64 = 16_383
+
+fn pictures_in(tracks: Vec<fycore.Track>, room: u64, jobs: std.sync.Channel<Job>) -> Vec<CoverSummary> needs { fyaudio.TagLib, fyaudio.Ffmpeg, std.Unsafe } {
+    let once: Set<str> = Set.new()
+    let paths = [t.path.clone() for t in tracks if !fycore.playlist.is_remote(t.path) && !fycore.archive.is_inside(t.path) && once.insert(t.path.clone())]
+    let out: Vec<CoverSummary> = []
+    for cover in [fyaudio.Cover.Front, fyaudio.Cover.Back, fyaudio.Cover.Artist] {
+        let s = CoverSummary { cover, of: paths.len() }
+        let first: Vec<u8> = []
+        let without = false
+        for path in paths {
+            if jobs.is_closed() { return out }
+            let data = fyaudio.read_cover(path, cover)
+            if data.is_empty() {
+                without = true
+                continue
+            }
+            s.files += 1
+            if first.is_empty() { first = data } else if data != first { s.several = true }
+        }
+        // Some with and some without aren't the same either.
+        if s.files > 0 && without { s.several = true }
+        if s.files > 0 && !s.several {
+            s.bytes = first.len()
+            s.ending = fyaudio.image_ending(first)
+            if fyaudio.decode_image(first, WHOLE_PICTURE) is .Some(whole) {
+                s.width = whole.width
+                s.height = whole.height
+            }
+            s.small = fyaudio.decode_image(first, room)
+        }
+        out.push(s)
+    }
+    out
+}
+
+/// The picture of a track as it is in its file, or next to it, and the same as a PNG if it's something else.
+fn picture_to_copy(t: fycore.Track, cover: fyaudio.Cover, places: ArtPlaces, inside: bool) -> (Vec<u8>, Vec<u8>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+    let data = if inside { fyaudio.read_cover(t.path, cover) } else if places.inside_first { fyaudio.picture_of(t.path, cover) } else { picture_nearby(t, cover, places).data }
+    if data.is_empty() && !inside { data = if places.inside_first { picture_nearby(t, cover, places).data } else { fyaudio.picture_of(t.path, cover) } }
+    if data.is_empty() || fyaudio.image_ending(data) == ".png" { return (data, []) }
+    let png = if fyaudio.decode_image(data, WHOLE_PICTURE) is .Some(i) { i.encode(.Png, 90) } else { [] }
+    (data, png)
+}

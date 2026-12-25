@@ -1,0 +1,25 @@
+namespace fylibrary
+
+test "pictures inside files are summed up and copied" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let music = std.path.join(dir.path(), "music")
+        std.sys.Fs.make_dir_all(music)?
+        for n in ["a", "b"] { std.sys.Fs.write("$music/$n.mp3", std.sys.Fs.read("../tests/data/audio/audiotest.mp3")?)? }
+        let tracks = found_tracks(events(db, [.Open { path: music.clone() }]))
+        assert tracks.len() == 2
+        let picture = fyaudio.Image { width: 2, height: 1, rgba: [255, 0, 0, 255, 0, 255, 0, 255] }
+        let jpeg = picture.encode(.Jpeg, 90)
+        let summary: Vec<CoverSummary> = []
+        for e in events(db, [.WriteTags { edits: [TagEdit { track: tracks[0].clone(), covers: [CoverEdit { cover: .Front, picture: .Data { bytes: jpeg.clone() } }] }] }, .PicturesIn { tracks: tracks.clone(), room: 10, key: "k" }]) { if e is .PicturesIn { kinds, key } { assert key == "k"; summary = kinds.clone() } }
+        // One of two has it.
+        assert summary.len() == 3 && summary[0].files == 1 && summary[0].of == 2 && summary[0].several && summary[1].files == 0
+        for e in events(db, [.PicturesIn { tracks: [tracks[0].clone()], room: 10, key: "k" }]) { if e is .PicturesIn { kinds, .. } { summary = kinds.clone() } }
+        assert !summary[0].several && summary[0].width == 2 && summary[0].height == 1 && summary[0].ending == ".jpg" && summary[0].bytes == jpeg.len() && !(summary[0].small is .None)
+        let both: (Vec<u8>, Vec<u8>) = ([], [])
+        for e in events(db, [.PictureToCopy { track: tracks[0].clone(), cover: .Front, places: ArtPlaces {}, inside: true }]) { if e is .PictureToCopy { data, png } { both = (data.clone(), png.clone()) } }
+        assert both.0 == jpeg && fyaudio.image_ending(both.1) == ".png"
+    }
+}

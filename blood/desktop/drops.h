@@ -20,3 +20,12 @@ any_function *fy_drops_listen(struct wl_proxy *proxy, const char *kind, any_func
 void fy_drops_window(void *connection, uint32_t id);
 int32_t fy_drops_width(void);
 int fy_drops_event(void *connection, uint8_t *event);
+
+// Pictures on the clipboard: puts them there, asks for one, and what comes of both, on Wayland.
+int fy_offer_pictures(const char *const *names, int count);
+int fy_take_picture(void);
+void fy_picture_send(const char *kind, int32_t fd);
+void fy_picture_read(int fd);
+int fy_picture_better(const char *kind, const char *than);
+// The last press or release of a button, which taking the clipboard has to name.
+uint32_t fy_last_serial(void);

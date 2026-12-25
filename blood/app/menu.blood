@@ -60,6 +60,8 @@ pub enum MenuAbout {
     /// The tools for tags, and whether tracks come up by themselves.
     TagTools
     SaveTo
+    /// The pictures of one kind inside files.
+    PictureRow { cover: fyaudio.Cover }
     /// A row of the track viewer, and its header.
     Viewed { part: u64, row: u64 }
     ViewerHead { part: u64 }
@@ -478,7 +480,8 @@ priv fn picture_items(p: Player) -> Vec<MenuItem> {
     let now = p.cover
     [
         worded(p, "Front cover", .ShowCover(.Front)).rounded(now == .Front), worded(p, "Back cover", .ShowCover(.Back)).rounded(now == .Back), worded(p, "Artist", .ShowCover(.Artist)).rounded(now == .Artist), line()
-        worded(p, "View full size", .Enlarge), worded(p, "Search for artwork…", .Covers(.Open)), line(), worded(p, "Auto-extract artwork to files", .ExtractCover), worded(p, "Extract artwork to file…", .Choose(.Extract)), worded(p, "Attach image", .ToggleCoverTools), line()
+        worded(p, "View full size", .Enlarge), worded(p, "Search for artwork…", .Covers(.Open)), line(), worded(p, "Copy image", .Pictures(.Copy { cover: now, inside: false })).off_if(p.art is .None)
+        worded_group(p, "Paste image", [worded(p, "Embed in file", .Pictures(.Paste { cover: now, inside: true })), worded(p, "Save to artwork directory", .Pictures(.Paste { cover: now, inside: false }))]), line(), worded(p, "Auto-extract artwork to files", .ExtractCover), worded(p, "Extract artwork to file…", .Choose(.Extract)), worded(p, "Attach image", .ToggleCoverTools), line()
         configure(p, "ArtworkPanel")
     ]
 }
@@ -566,6 +569,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .ListensBy => divided_items(p)
                 .TagTools => tag_tool_items(p)
                 .SaveTo => save_items(p)
+                .PictureRow { cover } => picture_row_items(p, cover)
                 .ViewerHead { part } => viewer_items(p, part)
                 .Viewed { part, row } => {
                     let rows = p.viewer_rows(part)

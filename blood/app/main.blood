@@ -711,6 +711,41 @@ priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std
     }
 }
 
+/// Puts a picture on the clipboard, or takes the one that's there, and gets the pictures that the properties show.
+priv fn follow_pictures(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>) needs { fydesktop.Pointer, ui.WindowHost, std.sys.Clock } {
+    let Some(info) = r.window(.Main) else { return }
+    if p.want_pictures(info.scale) is .Some(job) { let _ = jobs.send(job) }
+    if p.pictures.images.is_empty() && !p.pictures.kinds.is_empty() {
+        for id in std.mem.take(mut p.pictures.shown) { let _ = r.with_window(.Main) { mut sh => sh.release_image(id) } }
+        for k in p.pictures.kinds {
+            let id = ui.ImageId.none()
+            if k.small is .Some(i) { let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(i.rgba.view_of(), i.width, i.height) } }
+            p.pictures.images.push(id)
+            if !id.is_none() { p.pictures.shown.push(id) }
+        }
+        r.invalidate(.Main)
+    }
+    if move std.mem.take(mut p.pictures.to_copy) is .Some(x) {
+        let done = fydesktop.Pointer.copy(x.0.view_of(), x.0.len(), x.1.view_of(), x.1.len()) != 0
+        p.message = p.look.say(if done { "Copied the picture" } else { "The clipboard can't be used" })
+        r.invalidate(.Main)
+    }
+    if p.pictures.wants_paste {
+        p.pictures.wants_paste = false
+        fydesktop.Pointer.paste()
+    }
+    if p.pictures.pastes is .None { return }
+    let nothing: Vec<u8> = []
+    let len = fydesktop.Pointer.pasted(mut nothing, 0)
+    if len == 0 { return }
+    let data: Vec<u8> = if len > 0 { [0 for _ in 0..len.to_u64()] } else { [] }
+    if len > 0 { let _ = fydesktop.Pointer.pasted(mut data, len.to_u64()) }
+    let work: Vec<fylibrary.Job> = []
+    p.pasted_picture(data, mut work)
+    for job in move work { let _ = jobs.send(move job) }
+    r.invalidate(.Main)
+}
+
 /// Has keys work everywhere on X, and gives what those that were pressed are for.
 priv fn keys_everywhere(mut p: Player) -> Vec<fydesktop.Ask> needs { fydesktop.Pointer } {
     let text = fydesktop.keys_text(p.keys.for_desktop())
@@ -1107,6 +1142,7 @@ priv fn show(
     p.proxy_around = fyonline.proxy_around()
     p.font_file = usual_font_file(p.wanted_look.font)
     // The session is in the player's own folder in there.
+    p.cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "$home/.cache"}/fooyin-blood"
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     p.free.apart = true
@@ -1307,6 +1343,7 @@ priv fn show(
         fydesktop.Pointer.follow(r.window_handle(.Main))
         pass_on_buttons(mut r, mut p, jobs, commands, st)
         pass_on_files(mut r, mut p, jobs, commands, st)
+        follow_pictures(mut r, mut p, jobs)
         let wanted: Vec<fydesktop.Ask> = keys_everywhere(mut p)
         let _ = asks.drain(mut wanted)
         if wanted.len() > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
@@ -1547,7 +1584,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                     let engine = fork { fyaudio.run(commands, st, news, heard) }
                     let library = fork { fylibrary.run(db, jobs, found) }
                     let artwork = fork { fylibrary.run_covers(requests, covers) }
-                    let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found) }
+                    let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found, "$cache/thumbnails") }
                     let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
                     let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
                     let online = fork { search_lyrics(searches, lyrics_found, searching, "$folder/lyrics-unavailable") }

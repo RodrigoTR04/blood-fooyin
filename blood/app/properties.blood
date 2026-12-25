@@ -338,39 +338,6 @@ fn tag_tool_items(p: Player) -> Vec<MenuItem> {
     ]
 }
 
-/// The pictures of the first track, and adding others.
-priv fn draw_pictures_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
-    let l = p.look
-    let c = l.colours.clone()
-    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
-    let kinds: [(str, fyaudio.Cover); 3] = [("Front Cover", .Front), ("Back Cover", .Back), ("Artist", .Artist)]
-    let side: f32 = 148.0
-    v.scroll("pictures", ui.Box { w: .Fill, h: .Fill, gap: 20.0, pad: ui.Insets.all(12.0) }) { mut v =>
-        for i in 0..3 {
-            let now = p.cover == kinds[i].1
-            v.row("kind-$i", ui.Box { w: .Fixed { pt: width - 24.0 }, h: .Fixed { pt: side }, gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("name", l.say(kinds[i].0), .Fixed { pt: 76.0 }, .Fixed { pt: 20.0 }, text)
-                v.stack("box", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, style: v.style(ui.Style { bg: .Some(c.surface), border: .Some(l.head_line), hover_border: .Some(c.accent), border_w: 1.0, radius: 5.0, clip_children: true }) }) { mut v =>
-                    if now && !(p.art is .None) { v.col("place", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => draw_art(p, mut v, reading(.None), p.art, side - 2.0, side - 2.0) } } else {
-                        v.row("add", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 6.0 }) { mut v =>
-                            if now { sign(p, mut v, "plus", "list-add", SMALL_SIGN, false) }
-                            v.text("word", if now { l.say("Add") } else { l.say("Show") }, text)
-                        }
-                    }
-                }
-                v.on_click(if now { Msg.Choose(.Cover) } else { .ShowCover(kinds[i].1) })
-                if now {
-                    if p.art is .None { v.text("none", l.say("No artwork present"), text) } else {
-                        button(mut v, l, "larger", l.say("View full size"), ui.kit.ButtonStyle { size: .Sm }, .Enlarge)
-                        button(mut v, l, "out", l.say("Remove"), ui.kit.ButtonStyle { size: .Sm }, .RemoveCover)
-                    }
-                    button(mut v, l, "find", l.say("Search for artwork…"), ui.kit.ButtonStyle { size: .Sm }, .Covers(.Open))
-                }
-            }
-        }
-    }
-}
-
 /// How the tracks play, whatever the settings are.
 priv fn draw_playing_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
     let l = p.look

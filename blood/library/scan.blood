@@ -82,6 +82,12 @@ pub enum Job {
     /// Gives the front picture of a track as a JPEG file, for `key`.
     JpegOf { track: fycore.Track, places: ArtPlaces, key: str }
     ExtractTo { path: str, cover: fyaudio.Cover, to: str }
+    /// Finds out how much room small pictures take in a folder, after emptying it if that's wanted.
+    KeptPictures { folder: str, clear: bool }
+    /// Finds out what pictures are in some files, with small ones of `room` pixels.
+    PicturesIn { tracks: Vec<fycore.Track>, room: u64, key: str }
+    /// Gets a picture for the clipboard, from inside its file or as it's shown.
+    PictureToCopy { track: fycore.Track, cover: fyaudio.Cover, places: ArtPlaces, inside: bool }
     /// Writes lyrics to a file next to a track. One that's there already stays unless `replace` is set.
     /// `path` is where, unless it's next to the track. Those in `trash` go there once that's done.
     SaveLyrics { track: fycore.Track, text: str, replace: bool, path: str = "", trash: Vec<str> = [], data: str = "" }
@@ -203,6 +209,9 @@ pub enum Found {
     /// What organising files would do.
     Planned { steps: Vec<Step> }
     Organised { result: Organised }
+    PicturesIn { kinds: Vec<CoverSummary>, key: str }
+    PictureToCopy { data: Vec<u8>, png: Vec<u8> }
+    KeptPictures { bytes: u64 }
     /// How many of those are still to do.
     Arranging { left: u64 }
     /// How many files have had their tags changed. It's over when that's all of them.
@@ -1025,6 +1034,12 @@ priv fn do_job(
         .JpegOf { track, places, key } => {
             let data = if load_cover(track, .Front, 1024, places) is .Some(image) { image.encode(.Jpeg, 85) } else { [] }
             let _ = found.send(.Jpeg { key: key.clone(), data })
+        }
+        .KeptPictures { folder, clear } => { let _ = found.send(.KeptPictures { bytes: kept_pictures(folder, clear) }) }
+        .PicturesIn { tracks, room, key } => { let _ = found.send(.PicturesIn { kinds: pictures_in(tracks, room, jobs), key: key.clone() }) }
+        .PictureToCopy { track, cover, places, inside } => {
+            let (data, png) = picture_to_copy(track, cover, places, inside)
+            let _ = found.send(.PictureToCopy { data, png })
         }
         .ExtractTo { path, cover, to } => {
             let data = fyaudio.read_cover(path, cover)

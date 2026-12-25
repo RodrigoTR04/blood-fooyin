@@ -181,28 +181,29 @@ pub fn Player.update_covers(mut p: Player, msg: CoversMsg, mut jobs: Vec<fylibra
             p.covers.sites = order
         }
         .Embed => { if p.covers.chosen is .Some(n) { p.change_covers(.Data { bytes: p.covers.found[n].data.clone() }) } }
-        .Save => {
-            let tracks = p.pictured_tracks()
-            let kind = match p.cover { .Front => "Front", .Back => "Back", .Artist => "Artist" }
-            let (dir, name) = (p.opt("Artwork/SaveMethods/$kind/Directory"), p.opt("Artwork/SaveMethods/$kind/Filename"))
-            let usual = p.options.rows.lookup("Artwork/SaveMethods/$kind/Filename")
-            if p.covers.chosen is .Some(n) { if dir != "%path%" || (if usual is .Some(u) { name != u.3 } else { false }) {
-                let data = p.covers.found[n].data.clone()
-                let cx = p.context()
-                let files: Vec<str> = []
-                for t in tracks {
-                    if is_remote(t) || t.is_part() && !fycore.text.trimmed(t.path).starts_with("/") { continue }
-                    let folder = p.scripted(dir, t, cx)
-                    let file = p.scripted(name, t, fycore.script.Context { for_path: true, ..cx.clone() })
-                    let path = std.path.join(folder, file)
-                    if path.starts_with("/") && !file.is_empty() && !files.contains(path) { files.push(path) }
-                }
-                if !files.is_empty() { jobs.push(.SavePictures { files, data }) }
-                return
-            } }
-            if p.covers.chosen is .Some(n) { if !tracks.is_empty() { jobs.push(.SaveCover { tracks, cover: p.cover, data: p.covers.found[n].data.clone() }) } }
-        }
+        .Save => { if p.covers.chosen is .Some(n) { let data = p.covers.found[n].data.clone(); p.save_picture(p.pictured_tracks(), data, mut jobs) } }
     }
+}
+
+/// Saves a picture as a file for each of some tracks, where the settings say, or in their folders.
+fn Player.save_picture(mut p: Player, tracks: Vec<fycore.Track>, data: Vec<u8>, mut jobs: Vec<fylibrary.Job>) {
+    let kind = match p.cover { .Front => "Front", .Back => "Back", .Artist => "Artist" }
+    let (dir, name) = (p.opt("Artwork/SaveMethods/$kind/Directory"), p.opt("Artwork/SaveMethods/$kind/Filename"))
+    let usual = p.options.rows.lookup("Artwork/SaveMethods/$kind/Filename")
+    if dir != "%path%" || (if usual is .Some(u) { name != u.3 } else { false }) {
+        let cx = p.context()
+        let files: Vec<str> = []
+        for t in tracks {
+            if is_remote(t) || t.is_part() && !fycore.text.trimmed(t.path).starts_with("/") { continue }
+            let folder = p.scripted(dir, t, cx)
+            let file = p.scripted(name, t, fycore.script.Context { for_path: true, ..cx.clone() })
+            let path = std.path.join(folder, file)
+            if path.starts_with("/") && !file.is_empty() && !files.contains(path) { files.push(path) }
+        }
+        if !files.is_empty() { jobs.push(.SavePictures { files, data: data.clone() }) }
+        return
+    }
+    if !tracks.is_empty() { jobs.push(.SaveCover { tracks: tracks.clone(), cover: p.cover, data: data.clone() }) }
 }
 
 /// Whether a picture that was found still belongs here.

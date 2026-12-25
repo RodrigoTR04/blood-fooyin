@@ -19,6 +19,7 @@ pub enum Msg {
     /// Sent several times a second to follow the other threads.
     Tick
     Edge(EdgeMsg)
+    Pictures(PicturesMsg)
     Viewer(ViewerMsg)
     FilterColumns(FilterColumnsMsg)
     /// A part that's there more than once is used from now on.
@@ -592,6 +593,9 @@ pub struct Player {
     pub picker: Option<Picker> = .None
     pub drag: Drag = Drag {}
     pub edges: Edges = Edges {}
+    pub pictures: PicturesPage = PicturesPage {}
+    /// The folder for what can be made again.
+    pub cache: str = ""
     pub filter_columns: FilterColumnsPage = FilterColumnsPage {}
     pub again: Again = Again {}
     /// Which effect the page for the sound shows, or 0 for the first ones.
@@ -1619,6 +1623,13 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             .Planned { steps } => p.planned(steps)
             .Organised { result } => p.organised(result)
             .Writing { done, total } => { p.writing = TagsWritten { done, total, stopping: p.writing.stopping && total > 0 } }
+            .PicturesIn { kinds, key } => { if key == p.pictures.key {
+                p.pictures.kinds = kinds.clone()
+                p.pictures.loading = false
+                p.pictures.images = []
+            } }
+            .PictureToCopy { data, png } => { if data.is_empty() { p.message = p.look.say("No artwork present") } else { p.pictures.to_copy = .Some((data.clone(), png.clone())) } }
+            .KeptPictures { bytes } => { p.pictures.kept = .Some(bytes) }
             .Arranging { left } => { p.organise.to_do = left }
             .Stations { stations } => p.stations_loaded(stations)
             .Folders { folders, left_out, types, only, at_start } => {
@@ -2239,6 +2250,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Songs(m) => p.update_songs(m, mut out, mut jobs)
         .Edge(m) => p.update_edges(m)
+        .Pictures(m) => p.update_pictures(m, mut out, mut jobs)
         .Viewer(m) => p.update_viewer(m, mut out)
         .FilterColumns(m) => p.update_filter_columns(m, mut out)
         .TakeTurn { part, at } => p.take_turn(part, at)

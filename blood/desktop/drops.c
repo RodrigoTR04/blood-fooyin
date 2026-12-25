@@ -80,7 +80,10 @@ extern void wl_proxy_destroy(struct wl_proxy *) __attribute__((weak));
 enum { DESTROY = 1 };
 
 // Offers whose kinds have been told so far. There are never more than a few.
-static struct { void *offer; int files; } offers[8];
+static struct { void *offer; int files; char picture[16]; } offers[8];
+// The offer that's on the clipboard, if it has a picture, and which kind.
+static void *clip_offer;
+static char clip_kind[16];
 static unsigned next_offer;
 static any_function usual_offer[3], our_offer[3];
 static any_function usual_device[6], our_device[6];
@@ -100,6 +103,11 @@ static int has_files(void *offer)
 
 static void offer_kind(void *data, void *offer, const char *kind)
 {
+    for(unsigned i = 0; i < 8; ++i) {
+        if(offers[i].offer == offer && kind && fy_picture_better(kind, offers[i].picture)) {
+            strncpy(offers[i].picture, kind, sizeof offers[i].picture - 1);
+        }
+    }
     if(kind && strcmp(kind, wanted) == 0) {
         for(unsigned i = 0; i < 8; ++i) {
             if(offers[i].offer == offer) {
@@ -119,7 +127,8 @@ static void offer_other(void *data, void *offer, uint32_t what)
 
 static void device_offer(void *data, void *dev, void *offer)
 {
-    offers[next_offer % 8].offer = offer;
+    offers[next_offer % 8].offer      = offer;
+    offers[next_offer % 8].picture[0] = 0;
     offers[next_offer++ % 8].files = 0;
     if(usual_device[0]) {
         ((void (*)(void *, void *, void *))usual_device[0])(data, dev, offer);
@@ -264,6 +273,13 @@ static void device_drop(void *data, void *dev)
 
 static void device_selection(void *data, void *dev, void *offer)
 {
+    clip_offer = NULL;
+    for(unsigned i = 0; i < 8; ++i) {
+        if(offer && offers[i].offer == offer && offers[i].picture[0]) {
+            clip_offer = offer;
+            memcpy(clip_kind, offers[i].picture, sizeof clip_kind);
+        }
+    }
     if(usual_device[5]) {
         ((void (*)(void *, void *, void *))usual_device[5])(data, dev, offer);
     }
@@ -442,6 +458,70 @@ int32_t fy_pointer_carry(const uint8_t *text, uint64_t len)
     }
     wl_proxy_marshal_flags(device, 0, NULL, wl_proxy_get_version(device), 0, source, surface, NULL, serial);
     wl_display_flush(display);
+    return 1;
+}
+
+static struct wl_proxy *clip_source;
+
+static void clip_send(void *data, void *src, const char *kind, int32_t fd)
+{
+    (void)data; (void)src;
+    fy_picture_send(kind, fd);
+}
+
+static void clip_end(void *data, void *src)
+{
+    (void)data;
+    if(src == clip_source) {
+        wl_proxy_marshal_flags(clip_source, 1, NULL, wl_proxy_get_version(clip_source), DESTROY);
+        clip_source = NULL;
+    }
+}
+
+static any_function clip_listener[6] = {(any_function)source_target, (any_function)clip_send, (any_function)clip_end,
+                                        (any_function)source_performed, (any_function)source_performed, (any_function)source_action};
+
+int fy_offer_pictures(const char *const *names, int count)
+{
+    const uint32_t serial = fy_last_serial();
+    if(!device || !serial || !wl_proxy_marshal_flags || !wl_proxy_get_display) {
+        return 0;
+    }
+    struct wl_proxy *display = wl_proxy_get_display(device);
+    find_manager(display);
+    const struct wl_interface *face = dlsym(RTLD_DEFAULT, "wl_data_source_interface");
+    if(!manager || !face) {
+        return 0;
+    }
+    struct wl_proxy *new = wl_proxy_marshal_flags(manager, 0, face, wl_proxy_get_version(manager), 0, NULL);
+    if(!new) {
+        return 0;
+    }
+    fy_add_listener(new, clip_listener, NULL);
+    for(int i = 0; i < count; ++i) {
+        wl_proxy_marshal_flags(new, 0, NULL, wl_proxy_get_version(new), 0, names[i]);
+    }
+    // The one before is told that it's over.
+    struct wl_proxy *old = clip_source;
+    clip_source          = new;
+    wl_proxy_marshal_flags(device, 1, NULL, wl_proxy_get_version(device), 0, new, serial);
+    if(old) {
+        wl_proxy_marshal_flags(old, 1, NULL, wl_proxy_get_version(old), DESTROY);
+    }
+    wl_display_flush(display);
+    return 1;
+}
+
+int fy_take_picture(void)
+{
+    int ends[2];
+    if(!clip_offer || !device || pipe2(ends, O_CLOEXEC) != 0) {
+        return 0;
+    }
+    wl_proxy_marshal_flags(clip_offer, 1, NULL, wl_proxy_get_version(clip_offer), 0, clip_kind, ends[1]);
+    wl_display_flush(wl_proxy_get_display(device));
+    close(ends[1]);
+    fy_picture_read(ends[0]);
     return 1;
 }
 

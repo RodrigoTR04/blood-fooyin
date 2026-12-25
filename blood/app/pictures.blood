@@ -1,0 +1,165 @@
+/// The pictures inside files in the window with their properties, and copying and pasting pictures.
+namespace fooyin
+
+pub enum PicturesMsg {
+    /// Copies the picture of that kind: the one inside the files, or the one that the artwork part shows.
+    Copy { cover: fyaudio.Cover, inside: bool }
+    /// Puts the one on the clipboard in the files, or where pictures are saved.
+    Paste { cover: fyaudio.Cover, inside: bool }
+    Add(fyaudio.Cover)
+    View(fyaudio.Cover)
+    Export { cover: fyaudio.Cover, asks: bool }
+    Remove(fyaudio.Cover)
+    /// Empties the folder with small ones.
+    ClearKept
+}
+
+pub struct PicturesPage {
+    /// What the summaries were asked for, and what they are for each kind.
+    pub key: str = ""
+    pub loading: bool = false
+    pub kinds: Vec<fylibrary.CoverSummary> = []
+    pub images: Vec<ui.ImageId> = []
+    /// Those of them that have to be let go of.
+    pub shown: Vec<ui.ImageId> = []
+    /// What's to be put on the clipboard, and what a picture from there is for.
+    pub to_copy: Option<(Vec<u8>, Vec<u8>)> = .None
+    pub wants_paste: bool = false
+    /// How much room small ones take on the disk, once that's known.
+    pub kept: Option<u64> = .None
+    pub pastes: Option<(fyaudio.Cover, bool)> = .None
+}
+
+priv const TAB_PICTURE: f32 = 150.0
+
+fn Player.update_pictures(mut p: Player, msg: PicturesMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    match msg {
+        .Copy { cover, inside } => {
+            let track: Option<fycore.Track> = if inside { let all = p.pictured_tracks(); if all.is_empty() { .None } else { .Some(all[0].clone()) } } else { p.pictured() }
+            if track is .Some(t) { jobs.push(.PictureToCopy { track: t, cover, places: p.places.clone(), inside }) }
+        }
+        .Paste { cover, inside } => {
+            p.pictures.pastes = .Some((cover, inside))
+            p.pictures.wants_paste = true
+        }
+        .Add(cover) => {
+            p.cover = cover
+            p.update(.Choose(.Cover), mut out, mut jobs)
+        }
+        .View(cover) => {
+            if p.cover != cover { p.update(.ShowCover(cover), mut out, mut jobs) }
+            p.update(.Enlarge, mut out, mut jobs)
+        }
+        .Export { cover, asks } => {
+            p.cover = cover
+            p.update(if asks { .Choose(.Extract) } else { .ExtractCover }, mut out, mut jobs)
+        }
+        .ClearKept => jobs.push(.KeptPictures { folder: p.thumbnails(), clear: true })
+        .Remove(cover) => {
+            p.cover = cover
+            p.change_covers(.Nothing)
+        }
+    }
+}
+
+/// Where small pictures are kept.
+fn Player.thumbnails(p: Player) -> str { "${p.cache}/thumbnails" }
+
+/// Takes the picture that was on the clipboard, or nothing if there was none.
+pub fn Player.pasted_picture(mut p: Player, data: Vec<u8>, mut jobs: Vec<fylibrary.Job>) {
+    let .Some(x) = std.mem.take(mut p.pictures.pastes) else { return }
+    if data.is_empty() || fyaudio.image_ending(data).is_empty() {
+        p.message = p.look.say("There's no picture on the clipboard")
+        return
+    }
+    p.cover = x.0
+    if x.1 { p.change_covers(.Data { bytes: data.clone() }) } else {
+        let tracks: Vec<fycore.Track> = if p.pictured() is .Some(t) { [t.clone()] } else { p.pictured_tracks() }
+        p.save_picture(tracks, data, mut jobs)
+    }
+}
+
+/// Asks for what's in the files that the window is about, if that isn't known.
+pub fn Player.want_pictures(mut p: Player, scale: f32) -> Option<fylibrary.Job> {
+    if !p.settings_open { p.pictures.kept = .None } else if p.pictures.kept is .None && p.prefs.at == "Interface/Artwork" && !p.cache.is_empty() {
+        p.pictures.kept = .Some(0)
+        return .Some(.KeptPictures { folder: p.thumbnails(), clear: false })
+    }
+    if !p.shows_properties() || p.details.tab != 3 {
+        if !p.pictures.key.is_empty() { p.pictures.key = "" }
+        return .None
+    }
+    let tracks = p.pictured_tracks()
+    let key = "${p.art_version} ${tracks.len()}"
+    for i in 0..std.num.min(tracks.len(), 200) { key.push(" ${tracks[i].modified.ms} ${tracks[i].path}") }
+    if key == p.pictures.key { return .None }
+    p.pictures.key = key.clone()
+    p.pictures.loading = true
+    .Some(.PicturesIn { tracks, room: (TAB_PICTURE * std.num.max(scale, 1.0)).to_u64(), key })
+}
+
+/// The menu of one of them.
+fn picture_row_items(p: Player, cover: fyaudio.Cover) -> Vec<MenuItem> {
+    let has = false
+    let one = false
+    for k in p.pictures.kinds { if k.cover == cover { has = k.files > 0; one = k.files > 0 && !k.several } }
+    let out: Vec<MenuItem> = [worded(p, if has { "Replace image" } else { "Add image" }, .Pictures(.Add(cover))), worded(p, "Copy image", .Pictures(.Copy { cover, inside: true })).off_if(!one), worded(p, "Paste image", .Pictures(.Paste { cover, inside: true }))]
+    if !has { return out }
+    for m in [worded(p, "View full size", .Pictures(.View(cover))).off_if(!one), line(), worded(p, "Auto-export to file", .Pictures(.Export { cover, asks: false })), worded(p, "Export as…", .Pictures(.Export { cover, asks: true })), worded(p, "Remove", .Pictures(.Remove(cover)))] { out.push(m.clone()) }
+    out
+}
+
+/// What a kind of file is called.
+priv fn ending_name(ending: str) -> str { match ending.clone() { ".png" => "PNG image", ".jpg" => "JPEG image", ".webp" => "WebP image", ".gif" => "GIF image", ".bmp" => "Windows BMP image", _ => ending.clone() } }
+
+/// The pictures inside the files, each with what it's like.
+priv fn draw_pictures_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let l = p.look
+    let c = l.colours.clone()
+    let q = p.pictures
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let middle = v.style(ui.Style { color: .Some(c.text), text_align: .Some(.Center) })
+    let boxed = v.style(ui.Style { bg: .Some(c.surface), border: .Some(l.head_line), hover_border: .Some(c.accent), border_w: 1.0, radius: 5.0, clip_children: true })
+    let bare = v.style(ui.Style { clip_children: true })
+    let kinds: [(str, fyaudio.Cover); 3] = [("Front Cover", .Front), ("Back Cover", .Back), ("Artist", .Artist)]
+    if q.kinds.len() < 3 {
+        draw_note(p, mut v, l.say(if q.loading { "Loading artwork…" } else { "No artwork present" }))
+        return
+    }
+    v.scroll("pictures", ui.Box { w: .Fill, h: .Fill, gap: 12.0, pad: ui.Insets.all(12.0) }) { mut v =>
+        for i in 0..3 {
+            let s = q.kinds[i]
+            let cover = kinds[i].1
+            v.row("kind-$i", ui.Box { w: .Fixed { pt: width - 24.0 }, h: .Fixed { pt: TAB_PICTURE }, gap: 12.0, align: .Center }) { mut v =>
+                v.text_box("name", l.say(kinds[i].0), .Fixed { pt: 84.0 }, .Fixed { pt: 20.0 }, text)
+                v.col("box", ui.Box { w: .Fixed { pt: TAB_PICTURE }, h: .Fixed { pt: TAB_PICTURE }, align: .Center, justify: .Center, style: if s.files > 0 && !s.several { bare } else { boxed } }) { mut v =>
+                    if s.several { v.text_box("word", l.say("Multiple images"), .Fill, .Hug, middle); return }
+                    if s.files == 0 {
+                        v.row("add", ui.Box { w: .Hug, h: .Fixed { pt: 20.0 }, gap: 6.0, align: .Center }) { mut v =>
+                            sign(p, mut v, "plus", "list-add", SMALL_SIGN, false)
+                            v.text("word", l.say("Add"), text)
+                        }
+                        return
+                    }
+                    if i < q.images.len() && !q.images[i].is_none() { if s.small is .Some(x) {
+                        let size = scaled_size(x.width, x.height, TAB_PICTURE, TAB_PICTURE, 0)
+                        v.image("picture", size, q.images[i])
+                    } }
+                }
+                if s.files == 0 { v.on_click(.Pictures(.Add(cover))) }
+                v.col("details", ui.Box { w: .Fixed { pt: 190.0 }, h: .Hug }) { mut v =>
+                    if s.several {
+                        v.text_box("found", if s.files == 1 { l.say("Artwork found in 1 file") } else { l.fill("Artwork found in %1 files", ["${s.files}"]) }, .Fill, .Hug, text)
+                        v.text_box("of", if s.of == 1 { l.say("1 file selected") } else { l.fill("%1 files selected", ["${s.of}"]) }, .Fill, .Hug, text)
+                    } else if s.files == 0 { v.text_box("none", l.say("No artwork present"), .Fill, .Hug, text) } else {
+                        v.text_box("bytes", "${s.bytes / 1024} KB", .Fill, .Hug, text)
+                        v.text_box("size", "${s.width}x${s.height}", .Fill, .Hug, text)
+                        v.text_box("what", l.say(ending_name(s.ending)), .Fill, .Hug, text)
+                    }
+                }
+                if s.files > 0 { button(mut v, l, "remove", l.say("Remove"), ui.kit.ButtonStyle { size: .Sm }, .Pictures(.Remove(cover))) }
+            }
+            v.on_input { move e => match e.kind { .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .PictureRow { cover }, x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
+        }
+    }
+}

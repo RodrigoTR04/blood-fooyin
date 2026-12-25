@@ -193,11 +193,17 @@ static void motion(void *data, void *pointer, uint32_t time, int32_t x, int32_t 
     ((motion_function)usual[MOTION])(data, pointer, time, x, y);
 }
 
+static uint32_t last;
+
+uint32_t fy_last_serial(void)
+{
+    return last;
+}
+
 static void button(void *data, void *pointer, uint32_t serial, uint32_t time, uint32_t which, uint32_t state)
 {
     ((button_function)usual[BUTTON])(data, pointer, serial, time, which, state);
     // There can be a second pointer that says the same.
-    static uint32_t last;
     static int any;
     if(any && serial == last) {
         return;
