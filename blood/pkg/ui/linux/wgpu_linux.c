@@ -104,6 +104,10 @@ struct UiGpu {
     bool                surface_ok;
     bool                surface_configured;
     bool                headless;
+    // fooyin: a copy of the last frame of a window, once someone has asked for its size, to read it afterwards.
+    bool                keeps, can_keep;
+    WGPUTexture         kept_tex;
+    uint32_t            kept_w, kept_h;
     uint32_t            width_pt, height_pt;
     uint32_t            px_w, px_h;
     float               scale;
@@ -287,6 +291,7 @@ static void choose_surface_format(UiGpu *g) {
         if (srgb_of(caps.formats[i]) != caps.formats[i]) pick = caps.formats[i];
     }
     if (pick == WGPUTextureFormat_Undefined && caps.formatCount > 0) pick = caps.formats[0];
+    g->can_keep = (caps.usages & WGPUTextureUsage_CopySrc) != 0;
     if (pick != WGPUTextureFormat_Undefined) {
         g->surface_fmt = pick;
         g->view_fmt = srgb_of(pick);
@@ -328,7 +333,7 @@ static bool configure_targets(UiGpu *g) {
     WGPUSurfaceConfiguration cfg = WGPU_SURFACE_CONFIGURATION_INIT;
     cfg.device = g->device;
     cfg.format = g->surface_fmt;
-    cfg.usage = WGPUTextureUsage_RenderAttachment;
+    cfg.usage = WGPUTextureUsage_RenderAttachment | (g->can_keep ? WGPUTextureUsage_CopySrc : 0);
     cfg.width = pw;
     cfg.height = ph;
     cfg.viewFormatCount = g->view_fmt != g->surface_fmt ? 1 : 0;
@@ -1046,6 +1051,24 @@ uint64_t ui_gpu_render_scene(
         g->post_ctx = NULL;
         fn(ctx, g->device, enc, g->target_tex, g->px_w, g->px_h);
     }
+    if (g->keeps && g->can_keep && !g->headless && frame_tex) {
+        if (!g->kept_tex || g->kept_w != g->px_w || g->kept_h != g->px_h) {
+            if (g->kept_tex) wgpuTextureRelease(g->kept_tex);
+            WGPUTextureDescriptor kd = WGPU_TEXTURE_DESCRIPTOR_INIT;
+            kd.usage = WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst;
+            kd.size = (WGPUExtent3D){ g->px_w, g->px_h, 1 };
+            kd.format = g->surface_fmt;
+            g->kept_tex = wgpuDeviceCreateTexture(g->device, &kd);
+            g->kept_w = g->px_w; g->kept_h = g->px_h;
+        }
+        if (g->kept_tex) {
+            WGPUTexelCopyTextureInfo from = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT, to = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+            from.texture = frame_tex;
+            to.texture = g->kept_tex;
+            WGPUExtent3D all = { g->px_w, g->px_h, 1 };
+            wgpuCommandEncoderCopyTextureToTexture(enc, &from, &to, &all);
+        }
+    }
     WGPUCommandBuffer cb = wgpuCommandEncoderFinish(enc, NULL);
     wgpuCommandEncoderRelease(enc);
     if (!cb) {
@@ -1286,7 +1309,9 @@ static void drop_readback_buf(UiGpu *g) {
 }
 
 uint64_t ui_gpu_read_pixels(UiGpu *g, uint8_t *dst, uint64_t dst_cap) {
-    if (!g || !g->headless || !g->target_tex || g->px_w == 0 || g->px_h == 0) return 0uLL;
+    if (g && !g->headless && dst_cap == 0uLL) g->keeps = true;
+    WGPUTexture read_tex = !g ? NULL : g->headless ? g->target_tex : (g->kept_w == g->px_w && g->kept_h == g->px_h) ? g->kept_tex : NULL;
+    if (!g || !read_tex || g->px_w == 0 || g->px_h == 0) return 0uLL;
     if (dst_cap == 0uLL) {
         return ((uint64_t)g->px_w << 32) | (uint64_t)g->px_h;
     }
@@ -1312,7 +1337,7 @@ uint64_t ui_gpu_read_pixels(UiGpu *g, uint8_t *dst, uint64_t dst_cap) {
     WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g->device, NULL);
     if (!enc) { drop_readback_buf(g); return 0uLL; }
     WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
-    src.texture = g->target_tex;
+    src.texture = read_tex;
     WGPUTexelCopyBufferInfo cpy = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
     cpy.buffer = g->readback_buf;
     cpy.layout.bytesPerRow = bpr;
@@ -1448,6 +1473,7 @@ void ui_gpu_destroy(UiGpu *g) {
     if (g->readback_buf) wgpuBufferRelease(g->readback_buf);
     if (g->target_view) wgpuTextureViewRelease(g->target_view);
     if (g->target_tex) wgpuTextureRelease(g->target_tex);
+    if (g->kept_tex) wgpuTextureRelease(g->kept_tex);
     if (g->frame_bg) wgpuBindGroupRelease(g->frame_bg);
     if (g->linear) wgpuSamplerRelease(g->linear);
     if (g->nearest) wgpuSamplerRelease(g->nearest);

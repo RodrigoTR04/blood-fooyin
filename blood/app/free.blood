@@ -164,6 +164,12 @@ pub struct FreePage {
     pub wants_size: Option<(f32, f32)> = .None
     /// How large it is.
     pub window: (f32, f32) = no_size()
+    /// The layout to go to once there's a picture of the one that's shown, that picture, and whether they can be made.
+    pub switches: Option<u64> = .None
+    pub old_picture: Option<(ui.ImageId, f32, f32)> = .None
+    pub can_picture: bool = false
+    /// How many frames were drawn since then, as the first still has the menu that was used.
+    pub pictured_after: u64 = 0
     pub queue: ui.VList
     /// The list of what the filters have left.
     pub viewer: ui.VList
@@ -521,6 +527,13 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
         .Use(n) => {
             let all = p.all_layouts()
             if n >= all.len() { return }
+            // The picture of the old one is taken first.
+            if p.free.switches is .None && !(p.free.layout is .None) && p.free.can_picture && p.flag("Interface/LayoutTransitionEnabled") {
+                p.free.switches = .Some(n)
+                p.free.pictured_after = 0
+                return
+            }
+            p.free.switches = .None
             before_change(mut p)
             p.use_layout(.Some(all[n].clone()))
             p.use_what_it_says()

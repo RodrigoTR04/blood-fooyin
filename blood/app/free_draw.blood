@@ -575,26 +575,36 @@ fn Player.tip_or(p: Player, usual: str) -> str {
     usual.clone()
 }
 
-/// The background over the window's parts, which fades once the layout is another one. When they slide, it moves away.
+/// The old layout over the window's parts, which goes away once the layout is another one: it fades, gets smaller or moves out.
 fn draw_switching(p: Player, mut v: ui.View<Msg>) {
     if p.free.switched == 0 { return }
     let long = std.num.max(p.num("Interface/LayoutTransitionDuration"), 1)
-    let gone = p.free.now_ms - p.free.switched
-    if gone >= long { return }
-    let left = 1.0 - std.num.clamp(gone.to_f32() / long.to_f32(), 0.0, 1.0)
+    let time = p.free.now_ms - p.free.switched
+    if time >= long { return }
     let how = p.opt("Interface/LayoutTransitionMethod")
-    let shade = v.style(ui.Style { bg: .Some(p.look.window.with_alpha(if how == "1" { std.num.min(left * 1.6, 1.0) } else { left })) })
-    let (width, height) = (v.width(), v.height())
-    // What's there now gives way in the direction that's wanted, or gets smaller.
-    let gone_part = 1.0 - left
-    let (dx, dy): (f32, f32) = if how != "3" { (0.0, 0.0) } else { match p.opt("Interface/LayoutTransitionSlideDirection") { "1" => (width * gone_part, 0.0), "3" => (0.0, height * gone_part), "4" => (0.0, -height * gone_part), _ => (-width * gone_part, 0.0) } }
-    let size = if how == "2" && p.opt("Interface/LayoutTransitionScaleDirection") == "1" { 1.0 - p.size("Interface/LayoutTransitionScaleAmount") / 100.0 * gone_part } else { 1.0 }
-    let (from_x, from_y) = (std.num.max(dx, 0.0) + width * (1.0 - size) / 2.0, std.num.max(dy, 0.0) + height * (1.0 - size) / 2.0)
-    v.col("switching", over_all(mut v)) { mut v =>
-        gap_of(mut v, "above", 1.0, p.bar_space() + from_y)
-        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
-            gap_of(mut v, "before", from_x, 1.0)
-            v.rect("shade", ui.Box { w: .Fixed { pt: std.num.max(width * size - std.f32.abs(dx), 1.0) }, h: .Fixed { pt: std.num.max(height * size - std.f32.abs(dy), 1.0) }, style: shade })
+    let part = std.num.clamp(time.to_f32() / long.to_f32(), 0.0, 1.0)
+    // Fast at first, or slow at both ends if it goes through the background.
+    let gone = if how != "1" { 1.0 - (1.0 - part) * (1.0 - part) * (1.0 - part) } else if part < 0.5 { 4.0 * part * part * part } else { 1.0 - 4.0 * (1.0 - part) * (1.0 - part) * (1.0 - part) }
+    let left = 1.0 - gone
+    let (width, height) = (v.width(), v.height() - p.bar_space())
+    let (dx, dy): (f32, f32) = if how != "3" { (0.0, 0.0) } else { match p.opt("Interface/LayoutTransitionSlideDirection") { "1" => (width * gone, 0.0), "3" => (0.0, height * gone), "4" => (0.0, -height * gone), _ => (-width * gone, 0.0) } }
+    let size = if how == "2" && p.opt("Interface/LayoutTransitionScaleDirection") == "1" { 1.0 - p.size("Interface/LayoutTransitionScaleAmount") / 100.0 * gone } else { 1.0 }
+    let ground: f32 = if how != "1" { if p.free.old_picture is .None { left } else { 0.0 } } else if left > 0.5 { 1.0 } else { left * 2.0 }
+    let shade = v.style(ui.Style { bg: .Some(p.look.window.with_alpha(ground)) })
+    let faint = v.style(ui.Style { opacity: if how == "1" { std.num.max(left * 2.0 - 1.0, 0.0) } else { left } })
+    v.stack("switching", over_all(mut v)) { mut v =>
+        if ground > 0.0 { v.col("ground", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            gap_of(mut v, "above", 1.0, p.bar_space())
+            v.rect("shade", ui.Box { w: .Fill, h: .Fixed { pt: std.num.max(height, 1.0) }, style: shade })
+        } }
+        let .Some(old) = p.free.old_picture else { return }
+        // What's left of or above the window isn't drawn, so the picture is as large as what's still there.
+        v.col("old", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            gap_of(mut v, "above", 1.0, p.bar_space() + std.num.max(dy, 0.0) + height * (1.0 - size) / 2.0)
+            v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                gap_of(mut v, "before", std.num.max(dx, 0.0) + width * (1.0 - size) / 2.0, 1.0)
+                v.col("frame", ui.Box { w: .Fixed { pt: std.num.max(old.1 * size - std.num.max(-dx, 0.0), 1.0) }, h: .Fixed { pt: std.num.max(old.2 * size - std.num.max(-dy, 0.0), 1.0) }, align: if dx < 0.0 { .End } else { .Start }, justify: if dy < 0.0 { .End } else { .Start }, style: v.style(ui.Style { clip_children: true }) }) { mut v => v.image_styled("picture", ui.Size { w: old.1 * size, h: old.2 * size }, old.0, faint) }
+            }
         }
     }
 }

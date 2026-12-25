@@ -118,6 +118,51 @@ priv fn usual_icon_theme() -> str needs { std.sys.Process } {
     ""
 }
 
+/// Takes a picture of the layout that's shown before another one is used, and lets go of it once that has gone away.
+priv fn picture_layout(mut r: ui.app.Runner<Win, Msg>, mut p: Player) -> Option<u64> needs { ui.WindowHost, std.sys.Clock } {
+    if !p.flag("Interface/LayoutTransitionEnabled") || r.window(.Main) is .None { return .None }
+    let size = ui.PixelSize { w: 0u32, h: 0u32 }
+    // The first time this asks, frames begin to be kept.
+    let _ = r.with_window(.Main) { mut sh => size = sh.pixel_size() }
+    p.free.can_picture = size.w > 0
+    if p.free.switches is .None {
+        if p.free.old_picture is .Some(old) { if p.free.switched > 0 && fycore.date.now_ms() > p.free.switched + p.num("Interface/LayoutTransitionDuration") + 100 {
+            let _ = r.with_window(.Main) { mut sh => sh.release_image(old.0) }
+            p.free.old_picture = .None
+        } }
+        return .None
+    }
+    p.free.pictured_after += 1
+    if p.free.pictured_after < 3 {
+        r.invalidate(.Main)
+        return .None
+    }
+    let Some(info) = r.window(.Main) else { return p.free.switches }
+    if size.w > 0 && info.w > 0.0 {
+        let (w, h) = (size.w.to_u64(), size.h.to_u64())
+        let all: Vec<u8> = [0 for _ in 0..w * h * 4]
+        let got: u64 = 0
+        let _ = r.with_window(.Main) { mut sh => got = sh.read_pixels(mut all.items.slice_mut(0, w * h * 4)) }
+        // The menu bar stays.
+        let skip = (p.bar_space() * w.to_f32() / info.w).to_u64()
+        if got == w * h * 4 && skip < h {
+            let rgba: Vec<u8> = [0 for _ in 0..w * (h - skip) * 4]
+            let from = skip * w * 4
+            for i in 0..w * (h - skip) {
+                rgba[i * 4] = all[from + i * 4 + 2]
+                rgba[i * 4 + 1] = all[from + i * 4 + 1]
+                rgba[i * 4 + 2] = all[from + i * 4]
+                rgba[i * 4 + 3] = 255
+            }
+            let id = ui.ImageId.none()
+            let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(rgba.view_of(), w, h - skip) }
+            if p.free.old_picture is .Some(old) { let _ = r.with_window(.Main) { mut sh => sh.release_image(old.0) } }
+            p.free.old_picture = if id.is_none() { .None } else { .Some((id, info.w, (h - skip).to_f32() * info.w / w.to_f32())) }
+        }
+    }
+    p.free.switches
+}
+
 priv fn show_signs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, asks: std.sync.Channel<fylibrary.IconsWanted>, found: std.sync.Channel<fylibrary.IconsFound>) needs { ui.WindowHost } {
     let Some(info) = r.window(.Main) else { return }
     for w in p.wanted_theme_icons(info.scale) { let _ = asks.send(w.clone()) }
@@ -1288,6 +1333,14 @@ priv fn show(
         p.tray_is(tray_there.load(.Acquire))
         if move p.tray_news() is .Some(tray) { let _ = trays.send(move tray) }
         if move p.presence(fycore.date.now_ms()) is .Some(presence) { let _ = presences.send(move presence) }
+        if picture_layout(mut r, mut p) is .Some(n) {
+            let out: Vec<fyaudio.Command> = []
+            let work: Vec<fylibrary.Job> = []
+            p.update(.Free(.Use(n)), mut out, mut work)
+            for job in move work { let _ = jobs.send(move job) }
+            send_commands(move out, commands, st)
+            r.invalidate(.Main)
+        }
         show_signs(mut r, mut p, theme_asks, theme_icons)
         show_artwork(mut r, mut p, mut kept, requests, covers, icons)
         turn_disc(mut r, mut p)

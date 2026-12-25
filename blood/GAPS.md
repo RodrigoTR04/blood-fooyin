@@ -37,12 +37,6 @@ lists that were used for that.
 - Build: A window for all columns at once; own columns in the track viewer.
 - Depends on: Nothing.
 
-### 33. Layout editing
-- C++: Switching layouts moves the parts there, and what's imported can be chosen (src/gui/layout/layoutdragcontroller.cpp:119).
-- Port: Everything about arranging, with notes that say what a drop would do, a page with each layout's options, space around parts, renaming and copies, windows for importing and exporting (blood/app/editing.blood, blood/app/layout_page.blood, blood/app/layout_files.blood). Trees, folder lists, queues and lyrics that are there several times each have a place and settings of their own (blood/app/parts_again.blood).
-- Build: Fonts that come along with a layout; moving a picture of the old layout and not only a colour.
-- Depends on: Nothing.
-
 ### 46. Fonts, appearance and adaptive colours of themes
 - C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
 - Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood), or be the desktop's; fonts are chosen in a window for that (blood/app/font_page.blood) and come with theme files. The appearance in theme files is read but not used.

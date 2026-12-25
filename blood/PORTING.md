@@ -331,10 +331,12 @@ Blood's `ui` package can't be used as an external dependency on Linux here: Bloo
 and headers from outside the package. It works as a workspace member with `allow_ffi: true` and `wgpu-native` 29 in its
 own `linux/` folder.
 
-`pkg/ui/linux/` has three changes of ours. Keep them when updating the package:
+`pkg/ui/linux/` has four changes of ours. Keep them when updating the package:
 
 - Clicks carry the modifiers that are held, for Ctrl and Shift selection.
 - The backup font is one with stars, hearts, Chinese, Japanese and Korean, if there is one. The package only uses one
   backup font, so characters that neither it nor the main font has, such as many emoji, still show as boxes.
+- `Window.pixel_size` and `Window.read_pixels` also work for a window, from the frame after the first time they're asked, for the
+  picture of the old layout while another one comes.
 - `Window.font` can also change the four weights of the main font, for drawing (`text_linux.c`) and measuring
   (`wgpu_linux.c`).
