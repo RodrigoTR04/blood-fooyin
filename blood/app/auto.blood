@@ -5,8 +5,6 @@ namespace fooyin
 priv const TYPING: i64 = 300
 /// How many of the tracks that are found are shown.
 priv const EXAMPLES: u64 = 8
-/// How many buttons there are in a row of choices.
-priv const IN_A_ROW: u64 = 9
 
 pub enum AutoMsg {
     New
@@ -25,6 +23,7 @@ pub enum AutoMsg {
     Value(str)
     AddRule { either: bool }
     RemoveRule(u64)
+    Tree(TreeMsg)
     /// Changes whether a rule goes with those before it or is enough by itself.
     FlipRule(u64)
     Save
@@ -49,6 +48,12 @@ pub struct AutoPage {
     pub examples: Vec<str> = []
     /// The search with each rule on a line of its own, if it has several.
     pub lines: Vec<str> = []
+    /// The same as rules in groups, whether it says more than those can, and whether it's shown as it's written.
+    pub tree: Vec<fycore.playlist.RuleNode> = [fycore.playlist.RuleNode { group: true }]
+    pub odd: bool = false
+    pub script: bool = false
+    /// The rule that still needs a value.
+    pub missing: Option<u64> = .None
     /// When something was last typed, until it's been looked at.
     priv typed: Option<i64> = .None
 }
@@ -176,7 +181,8 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
     match msg {
         .New => {
             close_pages(mut p)
-            p.auto_page = AutoPage { open: true }
+            p.auto_page = AutoPage { open: true, query: "ALL" }
+            p.settle_tree()
             p.check_auto()
         }
         .Edit => {
@@ -184,9 +190,11 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
             let .Some(a) = p.lists[at].auto else { return }
             close_pages(mut p)
             p.auto_page = AutoPage { open: true, editing: .Some(p.lists[at].id), name: p.lists[at].name.clone(), query: a.query.clone(), sort: a.sort.clone(), sorted: a.sorted }
+            p.settle_tree()
             p.check_auto()
         }
         .Close => { p.auto_page.open = false }
+        .Tree(m) => p.update_rules(m)
         .Name(text) => { p.auto_page.name = text.clone() }
         .Query(text) => {
             p.auto_page.query = text.clone()
@@ -206,6 +214,7 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
             }
             p.auto_page.query = preset.query
             p.auto_page.sort = preset.sort
+            p.settle_tree()
             p.check_auto()
         }
         .PickField(n) => {
@@ -231,7 +240,9 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
             let r = fycore.playlist.rules_of(p.auto_page.query)
             let n = fycore.leading_number(fycore.text.trimmed(text))
             r.limit = if n == 0 { "" } else { "LIMIT $n" }
-            p.auto_page.query = r.query()
+            // The rest stays just as it's written.
+            let (rest, _) = fycore.playlist.without_limit(p.auto_page.query)
+            p.auto_page.query = fycore.text.trimmed("${if rest.is_empty() && n > 0 { "ALL" } else { rest }} ${r.limit}")
             p.check_auto()
         }
         .RemoveRule(n) => {
@@ -266,97 +277,5 @@ pub fn Player.update_auto(mut p: Player, msg: AutoMsg, mut out: Vec<fyaudio.Comm
             p.refill(mut out)
             open_tab(mut p, .List { id })
         }
-    }
-}
-
-/// Buttons to choose one of `labels` with, in rows.
-priv fn draw_choices(mut v: ui.View<Msg>, look: Look, key: str, labels: Vec<str>, chosen: Option<u64>, pick: |u64| -> Msg) {
-    for row in 0..(labels.len() + IN_A_ROW - 1) / IN_A_ROW {
-        v.row("$key-$row", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, gap: 2.0, align: .Center }) { mut v =>
-            for i in row * IN_A_ROW..std.num.min((row + 1) * IN_A_ROW, labels.len()) {
-                let kind: ui.kit.ButtonKind = if chosen == .Some(i) { .Secondary } else { .Ghost }
-                button(mut v, look, "$key-choice-$i", look.say(labels[i]), ui.kit.ButtonStyle { kind, size: .Sm }, pick(i))
-            }
-        }
-    }
-}
-
-pub fn draw_auto(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let a = p.auto_page
-    let theme = p.look.colours.clone()
-    let muted = v.style(ui.Style { color: .Some(theme.muted) })
-    let strong = v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } })
-    let label = v.style(ui.Style { color: .Some(theme.muted), clip_children: true })
-    let line = v.style(ui.Style { color: .Some(p.look.colours.text), clip_children: true })
-    let small = ui.kit.ButtonStyle { size: .Sm }
-    let fields = fycore.playlist.rule_fields()
-    let all = fycore.playlist.comparisons(fields[a.field].kind)
-    let c = all[a.comparison].clone()
-    v.row("auto-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-        v.text("auto-title", if a.editing is .None { p.look.say("New autoplaylist") } else { p.look.say("Edit autoplaylist") }, strong)
-        v.space()
-        button(mut v, p.look, "auto-save", if a.editing is .None { p.look.say("Create") } else { p.look.say("Save") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !a.problem.is_empty() && !a.is_waiting() }, .Auto(.Save))
-        button(mut v, p.look, "auto-cancel", p.look.say("Cancel"), small, .Auto(.Close))
-    }
-    v.scroll("auto", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-        v.row("auto-name-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("auto-name-label", p.look.say("Name"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
-            v.field("auto-name", p.look.say("Autoplaylist"), a.name, field) { move text => Msg.Auto(.Name(text)) }
-            button(mut v, p.look, "auto-sorted", p.look.fill("Keep sorted: %1", ["${if a.sorted { p.look.say("on") } else { p.look.say("off") }}"]), small, .Auto(.ToggleSorted))
-        }
-        v.row("auto-query-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("auto-query-label", p.look.say("Find"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
-            v.field("auto-query", p.look.say("A search, such as genre IS Jazz AND rating >= 4"), a.query, field) { move text => Msg.Auto(.Query(text)) }
-        }
-        if a.lines.len() > 1 && !a.is_waiting() {
-            let written = v.style(ui.Style { color: .Some(theme.muted), font: ui.Font.sized(12.0, ui.FACE_MONO), clip_children: true })
-            for i in 0..a.lines.len() { v.row("line-$i", ui.Box { w: .Fill, h: .Fixed { pt: 16.0 }, gap: 8.0 }) { mut v =>
-                v.text_box("before", "", .Fixed { pt: 60.0 }, .Fixed { pt: 16.0 }, written)
-                v.text_box("text", a.lines[i], .Fill, .Fixed { pt: 16.0 }, written)
-            } }
-        }
-        v.row("auto-sort-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("auto-sort-label", p.look.say("Order"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
-            v.field("auto-sort", "SORT BY %artist%", a.sort, field) { move text => Msg.Auto(.Sort(text)) }
-        }
-        if !fycore.text.trimmed(a.query).is_empty() { v.row("auto-limit-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("auto-limit-label", p.look.say("At most"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label)
-            let now = fycore.playlist.rules_of(a.query).limit
-            v.col("auto-limit-box", ui.Box { w: .Fixed { pt: 120.0 }, h: .Hug }) { mut v => v.field("auto-limit", p.look.say("All of them"), if now.len() > 6 { now[6..].clone() } else { "" }, field) { move text => Msg.Auto(.Limit(text)) } }
-            v.text("auto-limit-tracks", p.look.say("tracks"), label)
-        } }
-        let found = if a.is_waiting() { "Updating…" } else if !a.problem.is_empty() { a.problem.clone() } else if a.count == 0 { "No matching tracks" } else if a.count == 1 { "1 matching track" } else { "${a.count} matching tracks" }
-        v.text("auto-found", found, muted)
-        v.text("auto-presets", p.look.say("Start from"), strong)
-        draw_choices(mut v, p.look, "preset", [x.name.clone() for x in fycore.playlist.presets()], .None) { i => Msg.Auto(.UsePreset(i)) }
-        draw_presets(p, mut v, .Auto, width - 14.0, field)
-        let rules = fycore.playlist.rules_of(a.query)
-        if rules.rules.len() > 1 {
-            v.text("auto-has", p.look.say("Rules"), strong)
-            for i in 0..rules.rules.len() {
-                v.row("rule-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
-                    if i == 0 { v.text_box("first", "", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, label) } else { v.col("join", ui.Box { w: .Fixed { pt: 60.0 }, h: .Hug }) { mut v => button(mut v, p.look, "flip", if rules.either[i] { p.look.say("or") } else { p.look.say("and") }, small, .Auto(.FlipRule(i))) } }
-                    v.text_box("text", rules.rules[i], .Fixed { pt: std.num.max(width - 180.0, 80.0) }, .Fixed { pt: 20.0 }, line)
-                    button(mut v, p.look, "remove", p.look.say("Remove"), ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Auto(.RemoveRule(i)))
-                }
-            }
-        }
-        v.text("auto-rules", p.look.say("Add a rule"), strong)
-        draw_choices(mut v, p.look, "field", [f.label.clone() for f in fields], .Some(a.field)) { i => Msg.Auto(.PickField(i)) }
-        draw_choices(mut v, p.look, "comparison", [x.label.clone() for x in all], .Some(a.comparison)) { i => Msg.Auto(.PickComparison(i)) }
-        v.row("auto-value-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("auto-rule", "${fields[a.field].label} ${c.label}", .Fixed { pt: 200.0 }, .Fixed { pt: 20.0 }, line)
-            if c.value != fycore.playlist.ValueKind.None {
-                v.field("auto-value", fycore.playlist.value_hint(fields[a.field].kind, c.value), a.value, field) { move text => Msg.Auto(.Value(text)) }
-            }
-            if fycore.text.trimmed(a.query).is_empty() {
-                button(mut v, p.look, "auto-add", p.look.say("Add"), small, .Auto(.AddRule { either: false }))
-            } else {
-                button(mut v, p.look, "auto-and", p.look.say("And also"), small, .Auto(.AddRule { either: false }))
-                button(mut v, p.look, "auto-or", p.look.say("Or else"), small, .Auto(.AddRule { either: true }))
-            }
-        }
-        if !a.examples.is_empty() { v.text("auto-examples", p.look.say("Such as"), strong) }
-        for i in 0..a.examples.len() { v.text_box("example-$i", a.examples[i], .Fill, .Fixed { pt: 18.0 }, label) }
     }
 }

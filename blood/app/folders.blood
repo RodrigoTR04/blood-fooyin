@@ -37,6 +37,9 @@ pub enum FolderMsg {
     Remove(str)
     LeaveOut
     LeaveOutSelected
+    /// The same for the folders they're in, with everything below those. It's asked about first.
+    LeaveOutFolders
+    LeaveOutNow
     TakeBack(str)
     SaveTypes
     TypeOnly(str)
@@ -112,6 +115,11 @@ pub fn Player.update_folders(mut p: Player, msg: FolderMsg, mut jobs: Vec<fylibr
         }
         .LeaveOutSelected => {
             let paths = chosen_files(p)
+            if !paths.is_empty() { jobs.push(.LeaveOut { paths }) }
+        }
+        .LeaveOutFolders => { if !chosen_folders(p).is_empty() { p.ask = .Some(question(.LeaveOut)) } }
+        .LeaveOutNow => {
+            let paths = chosen_folders(p)
             if !paths.is_empty() { jobs.push(.LeaveOut { paths }) }
         }
         .TakeBack(path) => jobs.push(.TakeBack { path: path.clone() })
@@ -279,4 +287,20 @@ pub fn draw_folders(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             button(mut v, p.look, "save-fields", p.look.say("Save fields"), ui.kit.ButtonStyle { size: .Sm, disabled: same }, .Folders(.SaveFields))
         }
     }
+}
+
+/// The folders that the selected tracks are in, without those in another one of them. A whole folder of the library stays.
+fn chosen_folders(p: Player) -> Vec<str> {
+    let all: Vec<str> = []
+    for path in chosen_files(p) {
+        let at = (try path.rfind("/")).ok() ?? continue
+        let folder = path[..at].clone()
+        let whole = folder.is_empty()
+        for f in p.folders { if f.path == folder { whole = true } }
+        if !whole && !all.contains(folder) { all.push(folder) }
+    }
+    all.sort()
+    let out: Vec<str> = []
+    for x in all { if out.is_empty() || !x.starts_with("${out[out.len() - 1]}/") { out.push(x.clone()) } }
+    out
 }

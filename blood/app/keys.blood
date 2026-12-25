@@ -51,7 +51,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 182] = [
+const ACTIONS: [(str, str, str, bool); 183] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -187,6 +187,7 @@ const ACTIONS: [(str, str, str, bool); 182] = [
     ("organise", "File operations…", "", true)
     ("measure", "Calculate ReplayGain values per-file", "", true)
     ("measure-album", "Calculate ReplayGain values as a single album", "", true)
+    ("leave-out-folders", "Exclude the selected tracks’ folders and their subfolders", "", true)
     ("leave-out", "Exclude the selected files from their libraries", "", true)
     ("playing-folder", "Open containing folder of playing track", "", false)
     ("playing-path", "Copy file path of playing track", "", false)
@@ -238,7 +239,7 @@ const ACTIONS: [(str, str, str, bool); 182] = [
 
 
 /// What the C++ version calls some of them, which its layouts have in them.
-const CPP_ACTIONS: [(str, str); 131] = [
+const CPP_ACTIONS: [(str, str); 132] = [
     ("lookup", "Tracks.LookupMetadata"), ("lookup-disc", "Tracks.LookupMetadataByDiscToc"), ("lookup-id", "Tracks.LookupMetadataById")
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
     ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
@@ -260,7 +261,7 @@ const CPP_ACTIONS: [(str, str); 131] = [
     ("replace-queue", "Tracks.SendToQueue"), ("unqueue", "Tracks.RemoveFromQueue"), ("love-on", "Tracks.Loved.Love"), ("love-off", "Tracks.Loved.Unlove")
     ("find-covers", "Tracks.SearchArtwork"), ("extract-covers", "Tracks.ExportArtwork"), ("convert", "Tracks.Convert"), ("check", "Tracks.VerifyIntegrity")
     ("organise", "FileOps.Rename"), ("organise", "FileOps.Move"), ("organise", "FileOps.Copy"), ("organise", "FileOps.Extract")
-    ("leave-out", "Library.ExcludeFromLibrary"), ("playing-trash", "FileOps.DeletePlaying"), ("folders", "Library.Configure"), ("arrange", "Layout.LayoutEditing")
+    ("leave-out", "Library.ExcludeFromLibrary"), ("leave-out-folders", "Library.ExcludeFoldersFromLibrary"), ("playing-trash", "FileOps.DeletePlaying"), ("folders", "Library.Configure"), ("arrange", "Layout.LayoutEditing")
     ("hold-edges", "Layout.LockSplitters"), ("find-lyrics", "Lyrics.Search"), ("find-lyrics", "Lyrics.SearchQuick"), ("edit-lyrics", "Lyrics.Edit")
     ("cursor-follows", "Playback.CursorFollowsPlayback"), ("follows-cursor", "Playback.PlaybackFollowsCursor"), ("stop-once", "Playback.StopAfterCurrent.Reset"), ("menu", "View.ToggleMenubar")
     ("menu", "View.MainMenu"), ("details", "Tracks.OpenProperties"), ("added", "Library.ShowRecentlyAdded"), ("played", "Library.ShowRecentlyPlayed")
@@ -428,11 +429,11 @@ pub fn Player.do_named(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, 
 
 /// Whether the keys for a list make sense now.
 pub fn Player.on_list(p: Player) -> bool {
-    (p.editor is .None || p.editor_here) && !p.fills() && !p.looks_up() && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.station.open && !p.skin_page.open && !p.paint.open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && (p.free.port is .None) && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
+    (p.editor is .None || p.editor_here) && !p.fills() && !p.looks_up() && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.station.open && !p.skin_page.open && !p.paint.open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && (p.free.port is .None) && !p.radio.guide.editing && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-const ACTION_GROUPS: [(str, str); 182] = [
+const ACTION_GROUPS: [(str, str); 183] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -565,7 +566,7 @@ const ACTION_GROUPS: [(str, str); 182] = [
     ("organise", "Tracks/File operations")
     ("measure", "Tracks/ReplayGain")
     ("measure-album", "Tracks/ReplayGain")
-    ("leave-out", "Library")
+    ("leave-out", "Library"), ("leave-out-folders", "Library")
     ("playing-folder", "Playback")
     ("playing-path", "Playback")
     ("playing-folder-path", "Playback")
@@ -731,6 +732,7 @@ priv fn message_of(name: str) -> Option<Msg> {
         "measure" => .Gain(.Measure(.Tracks))
         "measure-album" => .Gain(.Measure(.OneAlbum))
         "leave-out" => .Folders(.LeaveOutSelected)
+        "leave-out-folders" => .Folders(.LeaveOutFolders)
         "playing-folder" => .Playing(.Folder)
         "playing-path" => .Playing(.Path)
         "playing-folder-path" => .Playing(.FolderPath)

@@ -100,3 +100,14 @@ test "changes that wouldn't show are pointed out" {
     assert sheet_hint(fycore.cue.Rules { first: .Sheet }).contains("the sheet goes first")
     assert sheet_hint(fycore.cue.Rules { first: .File }).contains("may not show") && sheet_hint(fycore.cue.Rules { save: .File }).contains("can't be changed")
 }
+
+test "folders of tracks are left out once that's agreed to" {
+    let p = with_songs()
+    p.lists[0].entries[0].track.path = "/m/a/One.flac"
+    p.lists[0].entries[1].track.path = "/m/a/b/Two.flac"
+    p.lists[0].entries[2].track.path = "/m/c/Ten.flac"
+    let _ = doing(mut p, .SelectAll)
+    assert chosen_folders(p) == ["/m/a", "/m/c"]
+    assert asks(mut p, .LeaveOutFolders) == "" && !(p.ask is .None)
+    assert asks(mut p, .LeaveOutNow) == "leave /m/a /m/c"
+}

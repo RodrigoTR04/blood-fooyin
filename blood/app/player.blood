@@ -1890,6 +1890,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.keep_apart()
             if p.message_fresh && fycore.date.now_ms() - p.message_since > 5000 { p.message_fresh = false }
             p.count_elapsed()
+            p.start_guide(mut out)
             p.tell_texts()
             p.tell_free()
             if p.drag.edits_at is .Some(e) { if fycore.date.now_ms() >= e.1 {
@@ -2050,6 +2051,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
         .CloseDialog => {
+            if p.radio.guide.editing {
+                p.radio.guide.editing = false
+                return
+            }
             if !(p.free.port is .None) {
                 p.free.port = .None
                 return

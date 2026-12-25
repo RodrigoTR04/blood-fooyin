@@ -18,6 +18,8 @@ pub enum AskFor {
     Bin
     /// Whether everything else in the tags goes as well.
     Wipe
+    /// Whether folders stay out of the library.
+    LeaveOut
     /// The name of a new preset, and whether one that's there is replaced.
     PresetName { kind: PresetKind }
     Overwrite { kind: PresetKind }
@@ -62,7 +64,7 @@ pub struct Ask {
 }
 
 /// Whether there's something to type.
-priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Start && a != .Bin && !(a is .Overwrite { .. }) && a != .Wipe && a != .Discard && a != .Forever && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings && a != .EditHint }
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Start && a != .Bin && !(a is .Overwrite { .. }) && a != .Wipe && a != .LeaveOut && a != .Discard && a != .Forever && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings && a != .EditHint }
 
 pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
@@ -147,6 +149,10 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 p.update_organise(if a.what == .Discard { .ThrowNow } else { .ThrowForever }, mut jobs)
                 return
             }
+            if a.what == .LeaveOut {
+                p.update(.Folders(.LeaveOutNow), mut out, mut jobs)
+                return
+            }
             if a.what == .Wipe {
                 p.update_lookup(.Update)
                 return
@@ -228,7 +234,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 return
             }
             match a.what {
-                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
+                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .LeaveOut | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -293,13 +299,14 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
             p.look.fill(if p.organise.forever { if one { "Are you sure you want to permanently delete ‘%1’?" } else { "Are you sure you want to permanently delete %1 tracks?" } } else if one { "Are you sure you want to delete ‘%1’?" } else { "Are you sure you want to delete %1 tracks?" }, [what])
         }
         .Forever => "${if p.organise.failed.len() == 1 { p.look.fill("Could not move ‘%1’ to the trash. Delete it permanently?", [p.organise.failed[0].from.clone()]) } else { p.look.fill("Could not move %1 files to the trash. Delete them permanently?", ["${p.organise.failed.len()}"]) }}\n\n${p.look.say("Permanent deletion cannot be undone.")}"
+        .LeaveOut => "${p.look.say("All files in the listed folders and their subfolders will be excluded from the library.")}\n\n${std.text.join(chosen_folders(p), "\n")}"
         .Wipe => p.look.say("Clear existing tags?\n\nExisting metadata and custom tags will be removed before applying the selected release. Ratings, playback statistics and artwork will be kept.")
         .Bin => p.look.say("Put the archives in the trash once everything in them has been extracted?")
         .Edits => p.look.say("Save the tags that you changed?")
         .Address => p.look.say("The address of a file, playlist or station")
         .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .LeaveOut => "Exclude", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })

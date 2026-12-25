@@ -1,0 +1,257 @@
+/// The window for autoplaylists as the C++ version has it: the name and the presets, the rules in their groups or the search as
+/// it's written, and beside that what it finds.
+namespace fooyin
+
+pub enum TreeMsg {
+    How { at: u64, how: u64 }
+    /// Takes every track, whatever the rules were.
+    Everything
+    AddRule(u64)
+    AddGroup(u64)
+    Remove(u64)
+    Field { at: u64, to: u64 }
+    Comparison { at: u64, to: u64 }
+    Value { at: u64, text: str }
+    /// Shows the rules or the search as it's written.
+    Script(bool)
+    /// Whether what it finds is shown.
+    Preview
+    /// An order by one of the fields, or none, and which way.
+    SortBy { by: str, down: bool }
+}
+
+priv const HOW_NAMES: [str; 3] = ["Match all rules", "Match any rule", "Match an odd number of rules"]
+
+/// Has the rules be those of the search, unless it says more than rules can.
+fn Player.settle_tree(mut p: Player) {
+    match move fycore.playlist.read_tree(p.auto_page.query) {
+        .Some(all) => {
+            p.auto_page.tree = move all
+            p.auto_page.odd = false
+        }
+        .None => {
+            p.auto_page.odd = true
+            p.auto_page.script = true
+        }
+    }
+    p.auto_page.missing = .None
+}
+
+pub fn Player.update_rules(mut p: Player, msg: TreeMsg) needs { std.sys.Clock } {
+    let all = p.auto_page.tree.clone()
+    let limit = fycore.playlist.without_limit(p.auto_page.query).1
+    match msg {
+        .Script(on) => {
+            p.auto_page.script = on
+            if !on { p.settle_tree() }
+            return
+        }
+        .Preview => {
+            p.set_option("AutoPlaylistDialog/PreviewVisible", if p.flag("AutoPlaylistDialog/PreviewVisible") { "false" } else { "true" })
+            return
+        }
+        .SortBy { by, down } => {
+            p.auto_page.sort = if by.is_empty() { "" } else { "${if down { "SORT DESCENDING BY" } else { "SORT BY" }} $by" }
+            p.check_auto()
+            return
+        }
+        .Everything => { all = [fycore.playlist.RuleNode { group: true }] }
+        .How { at, how } => { if at < all.len() { all[at].how = how } }
+        .AddRule(at) | .AddGroup(at) => {
+            if at >= all.len() { return }
+            let end = fycore.playlist.tree_end(all, at)
+            let one = fycore.playlist.RuleNode { depth: all[at].depth + 1, group: msg is .AddGroup(_) }
+            let _ = (try all.insert(end, one)).is_ok()
+        }
+        .Remove(at) => {
+            if at == 0 || at >= all.len() { return }
+            let end = fycore.playlist.tree_end(all, at)
+            all = [all[i].clone() for i in 0..all.len() if i < at || i >= end]
+        }
+        .Field { at, to } => {
+            if at >= all.len() { return }
+            let fields = fycore.playlist.rule_fields()
+            if fields[to].kind != fields[all[at].field].kind {
+                all[at].comparison = 0
+                all[at].value = ""
+            }
+            all[at].field = to
+        }
+        .Comparison { at, to } => { if at < all.len() { all[at].comparison = to } }
+        .Value { at, text } => { if at < all.len() { all[at].value = text.clone() } }
+    }
+    p.auto_page.tree = all.clone()
+    match fycore.playlist.tree_query(all, limit) {
+        .Ok(query) => {
+            p.auto_page.missing = .None
+            p.auto_page.query = query
+            p.check_auto()
+        }
+        .Err(at) => { p.auto_page.missing = .Some(at) }
+    }
+}
+
+fn auto_page_options() -> Vec<(str, str, str, str, str, str)> { [("AutoPlaylistDialog/PreviewVisible", "", "flag", "true", "Show preview", "Show matching tracks")] }
+
+fn tree_items(p: Player, what: u64, at: u64) -> Vec<MenuItem> {
+    let all = p.auto_page.tree
+    if what == 3 {
+        let now = p.auto_page.sort
+        let out: Vec<MenuItem> = [worded(p, "None", .Auto(.Tree(.SortBy { by: "", down: false }))).rounded(now.is_empty()), line()]
+        for f in fycore.playlist.rule_fields() { if !f.name.starts_with("$") { out.push(worded(p, f.label, .Auto(.Tree(.SortBy { by: "%${f.name}%", down: now.contains("DESCENDING") }))).rounded(now.ends_with("%${f.name}%"))) } }
+        return out
+    }
+    if at >= all.len() { return [] }
+    let n = all[at].clone()
+    match what {
+        0 => {
+            let out = [worded(p, HOW_NAMES[i], .Auto(.Tree(.How { at, how: i }))).rounded(n.how == i && (at > 0 || all.len() > 1)) for i in 0..3]
+            if at == 0 { out.push(worded(p, "Include all tracks", .Auto(.Tree(.Everything))).rounded(all.len() == 1)) }
+            out
+        }
+        1 => { let f = fycore.playlist.rule_fields(); [worded(p, f[i].label, .Auto(.Tree(.Field { at, to: i }))).rounded(n.field == i) for i in 0..f.len()] }
+        _ => { let c = fycore.playlist.comparisons(fycore.playlist.rule_fields()[n.field].kind); [worded(p, c[i].label, .Auto(.Tree(.Comparison { at, to: i }))).rounded(n.comparison == i) for i in 0..c.len()] }
+    }
+}
+
+/// The groups and rules, each a little further in than what it's in.
+priv fn draw_tree(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let a = p.auto_page
+    let fields = fycore.playlist.rule_fields()
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let bad = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
+    v.scroll("tree", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        for at in 0..a.tree.len() {
+            let n = a.tree[at]
+            let before = 22.0 * n.depth.to_f32()
+            let room = width - before - SCROLLBAR
+            v.row_ix(at, ui.Box { w: .Fixed { pt: width - SCROLLBAR }, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+                v.spacer("before", .Fixed { pt: std.num.max(before - 6.0, 0.0) }, .Fixed { pt: 1.0 })
+                if n.group {
+                    choice_button(p, mut v, "how", l.say(if at == 0 && a.tree.len() == 1 { "Include all tracks" } else { HOW_NAMES[std.num.min(n.how, 2)] }), .AutoChoice { what: 0, at }, std.num.max(room - 260.0, 120.0), BUTTON_HEIGHT)
+                    button(mut v, l, "rule", l.say("Add rule"), small, .Auto(.Tree(.AddRule(at))))
+                    button(mut v, l, "group", l.say("Add group"), small, .Auto(.Tree(.AddGroup(at))))
+                    if at > 0 { sign_button(p, mut v, "remove", "list-remove", l.say("Remove group"), false, .Auto(.Tree(.Remove(at)))) }
+                    return
+                }
+                let kind = fields[n.field].kind
+                let c = fycore.playlist.comparisons(kind)[n.comparison].clone()
+                choice_button(p, mut v, "field", l.say(fields[n.field].label), .AutoChoice { what: 1, at }, 140.0, BUTTON_HEIGHT)
+                choice_button(p, mut v, "comparison", l.say(c.label), .AutoChoice { what: 2, at }, 160.0, BUTTON_HEIGHT)
+                if c.value == fycore.playlist.ValueKind.None { v.space() } else { v.col("value", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say(fycore.playlist.value_hint(kind, c.value)), n.value, field) { move text => Msg.Auto(.Tree(.Value { at, text })) } } }
+                sign_button(p, mut v, "remove", "list-remove", l.say("Remove rule"), false, .Auto(.Tree(.Remove(at))))
+            }
+        }
+        if a.missing is .Some(at) { if at < a.tree.len() {
+            let n = a.tree[at]
+            let kind = fields[n.field].kind
+            v.text_box("missing", l.fill("That needs something else: %1", [l.say(fycore.playlist.value_hint(kind, fycore.playlist.comparisons(kind)[n.comparison].value))]), .Fill, .Fixed { pt: 20.0 }, bad)
+        } }
+    }
+}
+
+pub fn draw_auto(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32, field: ui.FieldSpec) {
+    let a = p.auto_page
+    let l = p.look
+    let c = l.colours.clone()
+    let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
+    let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    let beside = p.flag("AutoPlaylistDialog/PreviewVisible")
+    let side: f32 = if beside { 250.0 } else { 0.0 }
+    let width = whole - if beside { side + 8.0 } else { 0.0 }
+    let high = height - BUTTON_HEIGHT - 8.0
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    v.row("editor-and-preview", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 8.0 }) { mut v =>
+        v.col("editor", ui.Box { w: .Fixed { pt: width }, h: .Fill, gap: 8.0 }) { mut v =>
+            v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: 96.0 }, gap: 10.0 }) { mut v =>
+                v.col("details", ui.Box { w: .Fixed { pt: width - 262.0 }, h: .Fill, gap: 8.0 }) { mut v =>
+                    v.row("name", line) { mut v =>
+                        v.text_box("label", l.say("Name:"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, text)
+                        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Autoplaylist"), a.name, field) { move x => Msg.Auto(.Name(x)) } }
+                    }
+                    v.row("sorted", line) { mut v =>
+                        v.spacer("under", .Fixed { pt: 60.0 }, .Fixed { pt: 1.0 })
+                        tick_box(p, mut v, "keep", l.say("Keep sorted"), a.sorted, .Auto(.ToggleSorted))
+                    }
+                }
+                v.col("presets", group_frame(p, mut v, 252.0, 96.0)) { mut v =>
+                    v.row("ready", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+                        preset_box(p, mut v, .Auto, 200.0, field)
+                        choice_button(p, mut v, "usual", "", .AutoReady, 30.0, BUTTON_HEIGHT)
+                    }
+                    v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0 }) { mut v => preset_buttons(p, mut v, .Auto) }
+                }
+            }
+            v.row("modes", ui.Box { w: .Fill, h: .Fixed { pt: TAB_HEIGHT }, align: .End }) { mut v =>
+                tab_button(mut v, l, "rules", l.say("Rules"), !a.script, .Ghost, .Auto(.Tree(.Script(false))))
+                tab_button(mut v, l, "script", l.say("Script"), a.script, .Ghost, .Auto(.Tree(.Script(true))))
+            }
+            v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(8.0), style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0 }) }) { mut v =>
+                if a.script { draw_auto_script(p, mut v, field) } else { draw_tree(p, mut v, width - 18.0, field) }
+                if !a.script { v.row("sort", line) { mut v =>
+                    v.text("label", "${l.say("Sort by")}:", text)
+                    let by = "None"
+                    for f in fycore.playlist.rule_fields() { if a.sort.ends_with("%${f.name}%") { by = f.label.clone() } }
+                    choice_button(p, mut v, "by", if by == "None" && !a.sort.is_empty() { a.sort.clone() } else { l.say(by) }, .AutoChoice { what: 3, at: 0 }, 150.0, BUTTON_HEIGHT)
+                    let down = a.sort.contains("DESCENDING")
+                    let what = if (try a.sort.find("%")).ok() is .Some(at) { a.sort[at..].clone() } else { "" }
+                    if !what.is_empty() { button(mut v, l, "way", l.say(if down { "Descending" } else { "Ascending" }), small, .Auto(.Tree(.SortBy { by: what, down: !down }))) }
+                    v.space()
+                    v.text("limit", "${l.say("Limit number of tracks")}:", text)
+                    let limit = fycore.playlist.without_limit(a.query).1
+                    v.col("most", ui.Box { w: .Fixed { pt: 80.0 }, h: .Hug }) { mut v => v.field("text", l.say("All of them"), if limit.len() > 6 { limit[6..].clone() } else { "" }, field) { move x => Msg.Auto(.Limit(x)) } }
+                } }
+            }
+        }
+        if beside { v.col("preview", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 6.0 }) { mut v =>
+            v.text_box("title", l.say("Preview"), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(c.text), font: ui.Font { face: ui.FACE_SEMIBOLD } }))
+            v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(6.0), style: v.style(l.frame(false)) }) { mut v => v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..a.examples.len() { v.text_box("example-$i", a.examples[i], .Fill, .Fixed { pt: 22.0 }, text) } } }
+        } }
+    }
+    v.row("footer", line) { mut v =>
+        sign_button(p, mut v, "show", "sidebar-right", l.say("Show preview"), false, .Auto(.Tree(.Preview)))
+        let found = if a.is_waiting() { l.say("Updating…") } else if !a.problem.is_empty() { a.problem.clone() } else if a.count == 0 { l.say("No matching tracks") } else if a.count == 1 { l.say("1 matching track") } else { l.fill("%1 matching tracks", ["${a.count}"]) }
+        v.text_box("status", found, .Fill, .Fixed { pt: 20.0 }, muted)
+        button(mut v, l, "save", if a.editing is .None { l.say("Create") } else { l.say("Save") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: (!a.problem.is_empty() && !a.is_waiting()) || (!a.script && !(a.missing is .None)) }, .Auto(.Save))
+        button(mut v, l, "cancel", l.say("Cancel"), small, .Auto(.Close))
+    }
+}
+
+/// The search as it's written.
+priv fn draw_auto_script(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+    let a = p.auto_page
+    let l = p.look
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let written = v.style(ui.Style { color: .Some(l.colours.muted), font: ui.Font.sized(12.0, ui.FACE_MONO), clip_children: true })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    v.row("query", line) { mut v =>
+        v.text_box("label", l.say("Query:"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, text)
+        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("A search, such as genre IS Jazz AND rating >= 4"), a.query, field) { move x => Msg.Auto(.Query(x)) } }
+    }
+    v.row("order", line) { mut v =>
+        v.text_box("label", l.say("Sort:"), .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, text)
+        v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", "SORT BY %artist%", a.sort, field) { move x => Msg.Auto(.Sort(x)) } }
+    }
+    if a.odd { v.text_box("odd", l.say("This query cannot be represented as rules. Continue editing it in Script mode."), .Fill, .Fixed { pt: 20.0 }, text) }
+    v.scroll("lines", ui.Box { w: .Fill, h: .Fill }) { mut v => if a.lines.len() > 1 && !a.is_waiting() { for i in 0..a.lines.len() { v.text_box("line-$i", a.lines[i], .Fill, .Fixed { pt: 16.0 }, written) } } }
+}
+
+/// The searches that come with it.
+fn auto_ready_items(p: Player) -> Vec<MenuItem> { let all = fycore.playlist.presets(); [worded(p, all[i].name, .Auto(.UsePreset(i))) for i in 0..all.len()] }
+
+/// How many buttons there are in a row of choices.
+priv const IN_A_ROW: u64 = 9
+
+/// Buttons to choose one of `labels` with, in rows.
+priv fn draw_choices(mut v: ui.View<Msg>, look: Look, key: str, labels: Vec<str>, chosen: Option<u64>, pick: |u64| -> Msg) {
+    for row in 0..(labels.len() + IN_A_ROW - 1) / IN_A_ROW {
+        v.row("$key-$row", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, gap: 2.0, align: .Center }) { mut v =>
+            for i in row * IN_A_ROW..std.num.min((row + 1) * IN_A_ROW, labels.len()) {
+                let kind: ui.kit.ButtonKind = if chosen == .Some(i) { .Secondary } else { .Ghost }
+                button(mut v, look, "$key-choice-$i", look.say(labels[i]), ui.kit.ButtonStyle { kind, size: .Sm }, pick(i))
+            }
+        }
+    }
+}
