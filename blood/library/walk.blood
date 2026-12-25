@@ -15,7 +15,7 @@ struct FolderWalk {
     now: str = ""
 }
 
-fn walk_from(root: str, left_out: LeftOut) -> FolderWalk { FolderWalk { left_out: LeftOut { paths: left_out.paths.clone(), types: left_out.types.clone(), only: left_out.only.clone() }, links: [root.clone()] } }
+fn walk_from(root: str, left_out: LeftOut) -> FolderWalk { FolderWalk { left_out: LeftOut { paths: left_out.paths.clone(), types: left_out.types.clone(), only: left_out.only.clone(), more: left_out.more.clone() }, links: [root.clone()] } }
 
 /// Whether a path leads to a folder, also as a link.
 priv fn leads_to_folder(path: str) -> bool needs { std.sys.Fs } { if (try stat_file(path)).ok() is .Some(st) { st.kind is .Dir } else { false } }
@@ -55,7 +55,7 @@ fn FolderWalk.look(mut w: FolderWalk, place: WalkedFolder, mut files: Vec<str>) 
             if !w.has_seen(real) { w.waiting.push(WalkedFolder { path, real }) }
         } else if e.kind is .Symlink && leads_to_folder(path) {
             w.links.push(path)
-        } else if is_music(e.name) || is_sheet(e.name) || fycore.archive.is_archive(e.name) {
+        } else if w.left_out.counts(e.name) || is_sheet(e.name) || fycore.archive.is_archive(e.name) {
             files.push(path)
         }
     }

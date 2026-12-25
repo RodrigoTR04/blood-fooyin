@@ -15,6 +15,8 @@ pub fn Player.update_songs(mut p: Player, msg: SongMsg, mut out: Vec<fyaudio.Com
         }
         .Close => { p.songs_open = false }
         .Set(style) => {
+            // What decodes files is chosen elsewhere.
+            let style = fycore.songs.SongStyle { by: p.songs.by, ..style }
             if style == p.songs { return }
             p.songs = style
             out.push(.SetSongs { style })
@@ -78,7 +80,7 @@ pub fn draw_songs(p: Player, mut v: ui.View<Msg>) {
     v.row("songs-head", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
         v.text("title", p.look.say("Tracker and game music"), strong)
         v.space()
-        let usual_style = fycore.songs.SongStyle {}
+        let usual_style = fycore.songs.SongStyle { by: s.by }
         if s != usual_style { button(mut v, look, "usual", p.look.say("Use the usual settings"), small, .Songs(.Set(usual_style))) }
         button(mut v, look, "close", p.look.say("Close"), small, .Songs(.Close))
     }

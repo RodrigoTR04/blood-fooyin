@@ -1,0 +1,112 @@
+/// What reads and decodes files. The C++ version has a part of its own for most kinds. Here FFmpeg does most of them, but they
+/// can be switched off and put in another order all the same.
+namespace fycore.loaders
+
+/// What decodes a kind of file, and their endings. FFmpeg comes last.
+priv const DECODERS: [(str, str); 10] = [
+    ("Vorbis", ".ogg .oga"), ("MPEG Audio", ".mp1 .mp2 .mp3"), ("FLAC", ".flac"), ("Opus", ".opus .ogg"), ("Game Music Emu", "games"), ("Audio CD", "discs"), ("OpenMpt", "modules"), ("RawAudio", ".bin")
+    ("Sndfile", ".aif .aiff .a .snd .sph .voc .wav .wavex .w64 .wve"), ("FFmpeg", ".aac .mp1 .mp2 .mp3 .ogg .opus .oga .m4a .m4b .wav .wv .flac .wma .asf .mpc .aiff .aif .ape .webm .mp4 .mka .dsf .dff .tak .tta")
+]
+priv const READERS: [(str, str); 8] = [
+    ("Archive", "archives"), ("TagLib", ".mp1 .mp2 .mp3 .ogg .opus .oga .m4a .m4b .wav .wv .flac .wma .asf .mpc .aiff .aif .ape .mp4 .dsf .dff .tak .tta .aac"), ("Game Music Emu", "games"), ("Audio CD", "discs")
+    ("OpenMpt", "modules"), ("RawAudio", ".bin"), ("Sndfile", ".aif .aiff .a .snd .sph .voc .wav .wavex .w64 .wve"), ("FFmpeg", ".aac .mp1 .mp2 .mp3 .ogg .opus .oga .m4a .m4b .wav .wv .flac .wma .asf .mpc .aiff .aif .ape .webm .mp4 .mka .dsf .dff .tak .tta")
+]
+
+pub const TAGLIB: u64 = 1
+pub const ARCHIVES: u64 = 0
+
+/// Which of them are off, by their place in the usual order.
+@derive(Copy, Eq)
+pub struct Loaders {
+    pub off: u64 = 0
+    /// Whether FFmpeg comes before the ones for tracker modules and games, and before TagLib.
+    pub plain_first: bool = false
+    /// Whether FFmpeg is used for everything it knows, and not only what's usual.
+    pub every: bool = false
+}
+
+/// One of them on the page about them.
+@derive(Eq)
+pub struct Loader { pub name: str, pub on: bool = true }
+
+/// The names of all, in the usual order.
+priv fn names(readers: bool) -> Vec<str> { if readers { [x.0.clone() for x in READERS] } else { [x.0.clone() for x in DECODERS] } }
+
+/// The order that's kept as text, such as `FLAC;-Opus`, where a `-` is for one that's off. Those it doesn't have come at their
+/// usual places.
+pub fn read_order(text: str, readers: bool) -> Vec<Loader> {
+    let all = names(readers)
+    let out: Vec<Loader> = []
+    for part in text.split(";") {
+        let off = part.starts_with("-")
+        let name = if off { part[1..].clone() } else { part.clone() }
+        if !all.contains(name) { continue }
+        let known = false
+        for o in out { if o.name == name { known = true } }
+        if !known { out.push(Loader { name, on: !off }) }
+    }
+    for i in 0..all.len() {
+        let known = false
+        for o in out { if o.name == all[i] { known = true } }
+        if !known { let _ = (try out.insert(std.num.min(i, out.len()), Loader { name: all[i].clone() })).is_ok() }
+    }
+    out
+}
+
+pub fn order_text(all: Vec<Loader>) -> str { std.text.join(["${if x.on { "" } else { "-" }}${x.name}" for x in all], ";") }
+
+/// What an order comes to.
+pub fn loaders_of(all: Vec<Loader>, readers: bool, every: bool) -> Loaders {
+    let usual = names(readers)
+    let out = Loaders { every }
+    let place_of = [0u64 for _ in usual]
+    for n in 0..all.len() { for i in 0..usual.len() { if usual[i] == all[n].name {
+        place_of[i] = n
+        if !all[n].on { out.off = out.off | 1 << i }
+    } } }
+    let last = usual.len() - 1
+    out.plain_first = if readers { place_of[last] < place_of[TAGLIB] } else { place_of[last] < place_of[4] || place_of[last] < place_of[6] }
+    out
+}
+
+priv fn is_for(endings: str, path: str, name: str) -> bool {
+    match endings {
+        "games" => fycore.songs.is_game(path)
+        "modules" => fycore.songs.is_module(path)
+        "discs" => fycore.disc.is_disc(path)
+        "archives" => fycore.archive.is_archive(path)
+        _ => {
+            for e in endings.split(" ") { if name.ends_with(e) { return true } }
+            false
+        }
+    }
+}
+
+pub fn Loaders.has(l: Loaders, at: u64) -> bool { l.off >> at & 1 == 0 }
+
+/// Whether FFmpeg is on.
+pub fn Loaders.has_plain(l: Loaders, readers: bool) -> bool { l.has(if readers { READERS.len() } else { DECODERS.len() } - 1) }
+
+/// Whether anything that's on is for the file. One that none of them knows is FFmpeg's.
+pub fn Loaders.takes(l: Loaders, path: str, readers: bool) -> bool {
+    if l.off == 0 { return true }
+    if fycore.playlist.is_remote(path) || l.every && l.has_plain(readers) { return l.has_plain(readers) }
+    let name = std.text.lower(path)
+    let known = false
+    let all: Vec<str> = if readers { [x.1.clone() for x in READERS] } else { [x.1.clone() for x in DECODERS] }
+    for i in 0..all.len() { if is_for(all[i], path, name) {
+        if l.has(i) { return true }
+        known = true
+    } }
+    !known && l.has_plain(readers)
+}
+
+/// Whether FFmpeg takes the songs in a file, and not what's made for those.
+pub fn Loaders.plain_song(l: Loaders, path: str) -> bool { l.every && l.has_plain(false) && (l.plain_first || !l.has(if fycore.songs.is_game(path) { 4 } else { 6 })) }
+
+pub fn Loaders.text(l: Loaders) -> str { "${l.off} ${if l.plain_first { "1" } else { "0" }} ${if l.every { "1" } else { "0" }}" }
+
+pub fn read_loaders(text: str) -> Loaders {
+    let n = [fycore.leading_number(x) for x in text.split(" ")]
+    if n.len() < 3 { Loaders {} } else { Loaders { off: n[0], plain_first: n[1] == 1, every: n[2] == 1 } }
+}

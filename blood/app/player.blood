@@ -2016,10 +2016,16 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.drag.edits_at = .None
                 p.update_cell(.Start(.Some(e.0)))
             } }
-            let reading = fyaudio.ReadStyle { splits: p.flag("Tagging/SplitId3v23SemicolonSeparatedTags"), cyrillic: p.opt("Encoding/PreferredFallbackEncoding") == "windows-1251" }
+            let reading = fyaudio.ReadStyle { splits: p.flag("Tagging/SplitId3v23SemicolonSeparatedTags"), cyrillic: p.opt("Encoding/PreferredFallbackEncoding") == "windows-1251", by: p.loaders_now(true), chapters: p.opt("Engine/ReaderProbeAllExtensions") }
             if reading != p.reading {
                 p.reading = reading.clone()
                 jobs.push(.ReadThatWay { how: reading })
+            }
+            let by = p.loaders_now(false)
+            if by != p.songs.by {
+                p.songs.by = by
+                out.push(.SetSongs { style: p.songs })
+                jobs.push(.UseSongs { style: p.songs })
             }
             let rules = fyaudio.StreamRules { buffer_ms: p.num("Engine/RemoteBufferLengthMs").to_u64(), start_ms: p.num("Engine/RemotePrebufferMs").to_u64(), open_ms: p.num("Engine/RemoteOpenTimeoutMs").to_u64(), hold_kb: p.num("Engine/RemoteReadAheadKb").to_u64(), count_ms: p.num("Engine/VBRUpdateInterval").to_u64(), proxy: if p.proxy_now() is .Some(x) { if x.socks { p.relay.clone() } else { x.address() } } else { "" } }
             p.wants_proxy = true

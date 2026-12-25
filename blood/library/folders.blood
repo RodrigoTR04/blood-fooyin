@@ -17,6 +17,17 @@ pub struct LeftOut {
     pub types: Vec<str> = []
     /// The only endings that aren't left out, if there are any.
     pub only: Vec<str> = []
+    /// Endings that count as music besides the usual ones.
+    pub more: Vec<str> = []
+}
+
+/// Whether a file with that name is music.
+fn LeftOut.counts(l: LeftOut, name: str) -> bool {
+    if is_music(name) { return true }
+    if l.more.is_empty() || fycore.archive.last_name(name).starts_with(HIDDEN) { return false }
+    let lower = std.text.lower(name)
+    for e in l.more { if lower.ends_with(e) { return true } }
+    false
 }
 
 /// Whether `path` is `folder` or in it.
@@ -135,7 +146,9 @@ priv fn leave_out(mut s: Store, mut x: Index, paths: Vec<str>, found: std.sync.C
         if !clean.is_empty() { let _ = s.db.exec_params("INSERT OR REPLACE INTO LibraryExclusions (Path) VALUES (?)", [bsqlite.OwnedVal.text(clean)])? }
     }
     s.commit()?
+    let more = x.left_out.more.clone()
     x.left_out = read_left_out(mut s)?
+    x.left_out.more = more
     drop_left_out(mut s, mut x, found)?
 }
 

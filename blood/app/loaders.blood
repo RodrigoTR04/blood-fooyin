@@ -1,0 +1,48 @@
+/// The page with what decodes files and reads their tags: which come first, and which are off.
+namespace fooyin
+
+priv fn order_key(readers: bool) -> str { if readers { "Engine/ReaderOrder" } else { "Engine/DecoderOrder" } }
+
+fn Player.loader_order(p: Player, readers: bool) -> Vec<fycore.loaders.Loader> { fycore.loaders.read_order(p.opt(order_key(readers)), readers) }
+
+/// What the order comes to for what's read from now on.
+fn Player.loaders_now(p: Player, readers: bool) -> fycore.loaders.Loaders { fycore.loaders.loaders_of(p.loader_order(readers), readers, p.flag("Engine/FFmpegAllExtensions")) }
+
+priv fn Player.put_order(mut p: Player, readers: bool, all: Vec<fycore.loaders.Loader>) needs { std.sys.Clock } {
+    p.set_option(order_key(readers), fycore.loaders.order_text(all))
+    p.options_changed()
+}
+
+fn Player.switch_loader(mut p: Player, readers: bool, row: u64) needs { std.sys.Clock } {
+    let all = p.loader_order(readers)
+    if row >= all.len() { return }
+    all[row].on = !all[row].on
+    p.put_order(readers, all)
+}
+
+/// Puts the one at `row` at the place of another.
+fn Player.move_loader(mut p: Player, readers: bool, row: u64, to: u64) needs { std.sys.Clock } {
+    let all = p.loader_order(readers)
+    if row >= all.len() || to >= all.len() || row == to { return }
+    let at = row
+    while at < to {
+        all.swap(at, at + 1)
+        at += 1
+    }
+    while at > to {
+        all.swap(at, at - 1)
+        at -= 1
+    }
+    p.put_order(readers, all)
+}
+
+/// The settings that one of them has.
+fn loader_items(p: Player, readers: bool, row: u64) -> Vec<MenuItem> {
+    let all = p.loader_order(readers)
+    if row >= all.len() { return [] }
+    let id: i64 = if readers { 1 } else { 0 }
+    let out: Vec<MenuItem> = [worded(p, "Enabled", .Prefs(.View { id, does: .Tick { row, cell: 0 } })).boxed(all[row].on)]
+    if all[row].name == "FFmpeg" { out.push(worded(p, "Enable all supported formats", .Option(.Set { at: .None, key: "Engine/FFmpegAllExtensions", value: if p.flag("Engine/FFmpegAllExtensions") { "false" } else { "true" } })).boxed(p.flag("Engine/FFmpegAllExtensions"))) }
+    if all[row].name == "OpenMpt" || all[row].name == "Game Music Emu" { out.push(worded(p, "Configure…", .Songs(.Open))) }
+    out
+}

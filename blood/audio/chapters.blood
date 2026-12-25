@@ -20,7 +20,13 @@ pub struct Chapter {
 }
 
 /// What can have chapters, among the files that are music.
-pub fn may_have_chapters(path: str) -> bool { ends_with_any(path, [".m4b", ".m4a", ".mp4", ".mka", ".webm", ".ogg", ".oga", ".opus", ".flac", ".mp3", ".wma", ".asf"]) }
+///
+/// TagLib doesn't know them, so FFmpeg is only asked about its files if their endings are in `list` or if it comes first.
+pub fn may_have_chapters(path: str, how: ReadStyle = ReadStyle {}) -> bool {
+    if how.by.plain_first || ends_with_any(path, [".m4b", ".mka", ".webm"]) || !how.by.has(fycore.loaders.TAGLIB) { return true }
+    for e in fycore.text.lower(how.chapters).split(";") { if !e.is_empty() && ends_with_any(path, [".$e"]) { return true } }
+    false
+}
 
 /// The chapters of a file, or none if it has fewer than two.
 pub fn read_chapters(path: str) -> Vec<Chapter> needs { Ffmpeg, std.Unsafe } {

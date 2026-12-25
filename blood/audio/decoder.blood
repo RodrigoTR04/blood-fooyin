@@ -100,14 +100,16 @@ fn open_plain(path: str) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, s
 priv const FILE_END: i32 = -541478725
 
 priv fn open_as(path: str, part: Part, flag: u64, move how: Decoder) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    if !is_supported() { return .None }
+    let by = part.style.by
+    if !is_supported() || !by.takes(path, false) { return .None }
+    let songs = fycore.songs.is_song_file(path) && !by.plain_song(path)
     if fycore.archive.is_inside(path) {
         let .Some(t) = move take_out(path) else { return .None }
-        let d = if fycore.songs.is_song_file(path) { open_song_file(t.path, path, part, move how) } else { open_as(t.path, Part {}, 0, move how) }
+        let d = if songs { open_song_file(t.path, path, part, move how) } else { open_as(t.path, Part { style: part.style }, 0, move how) }
         t.remove()
         return move d
     }
-    if fycore.songs.is_song_file(path) { return open_song_file(path, path, part, move how) }
+    if songs { return open_song_file(path, path, part, move how) }
     if fycore.disc.is_disc(path) { return open_whole_disc(path, part, move how) }
     Ffmpeg.set_log_level(LOG_FATAL)
     if !how.plain && !how.strict && ends_with_any(path, [".flac"]) && !fycore.playlist.is_remote(path) {

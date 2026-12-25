@@ -1,0 +1,16 @@
+namespace fooyin
+
+test "decoders are chosen" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        p.settle_options()
+        assert p.loader_order(false)[2].name == "FLAC" && p.loaders_now(false) == fycore.loaders.Loaders {}
+        p.switch_loader(false, 2)
+        p.move_loader(false, 9, 0)
+        assert p.loader_order(false)[0].name == "FFmpeg" && p.loader_order(false)[3].name == "FLAC" && !p.loader_order(false)[3].on && p.loaders_now(false).plain_first
+        p.switch_loader(false, 0)
+        assert !p.loaders_now(false).takes("/a.flac", false) && p.loaders_now(false).takes("/a.ogg", false) && p.loaders_now(true) == fycore.loaders.Loaders {}
+        p.move_loader(false, 0, 9)
+        assert p.loader_order(false)[9].name == "FFmpeg" && loader_items(p, false, 9).len() == 2
+    }
+}

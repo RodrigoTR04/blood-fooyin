@@ -241,7 +241,8 @@ test "chapters are tracks" {
         std.sys.Fs.make_dir_all(music)?
         std.sys.Fs.write("$music/a:b.mp3", book)?
         let db = std.path.join(dir.path(), "library.db")
-        let found = found_tracks(events(db, [.Open { path: music.clone() }]))
+        // MP3 files are only looked through for them if that's asked for.
+        let found = found_tracks(events(db, [.ReadThatWay { how: fyaudio.ReadStyle { chapters: "m4a;mp3" } }, .Open { path: music.clone() }]))
         let says = ["${t.track_number}/${t.track_total} ${t.title} ${t.album} ${t.artist()} ${t.duration_ms} ${t.cue_start}-${t.cue_end}" for t in found]
         says.sort()
         assert says == ["1/2 One The Book A Writer 400 0-30", "2/2 Two The Book A Writer 600 30-0"]

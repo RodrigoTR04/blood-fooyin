@@ -243,6 +243,9 @@ priv const EXTENSIONS: [str; 32] = [
 /// What music files can end in.
 pub fn music_endings() -> Vec<str> { [e.clone() for e in EXTENSIONS] }
 
+/// What counts as music besides those, if FFmpeg is used for everything it knows.
+priv fn more_endings(by: fycore.loaders.Loaders) -> Vec<str> needs { fyaudio.Ffmpeg, std.Unsafe } { if by.every { [e.clone() for e in fyaudio.every_ending() if !EXTENSIONS.to_vec().contains(e)] } else { [] } }
+
 /// Whether the player can decode files named like `name`.
 pub fn is_music(name: str) -> bool {
     // One that's still being made.
@@ -270,10 +273,17 @@ priv fn stat_file(path: str) -> std.sys.Stat needs { std.sys.Fs } fails { std.sy
 /// The tags of a file, or of each song in it. The file is at `place`, and called `path`.
 priv fn tags_in(x: Index, place: str, path: str) -> Vec<fycore.Track> needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     if !fycore.songs.is_song_file(path) {
-        let t = fyaudio.read_tags(place, x.reading)
-        if fyaudio.lacks_something(t, path) { fyaudio.fill_in(mut t, place) }
+        let by = x.reading.by
+        let plain = by.has_plain(true)
+        let taglib = by.has(fycore.loaders.TAGLIB)
+        let t = fycore.Track { path: place.clone() }
+        if !by.takes(path, true) { return [t] }
+        if plain && by.plain_first { fyaudio.fill_in(mut t, place) }
+        if taglib && t.duration_ms == 0 { t = fyaudio.read_tags(place, x.reading) }
+        if plain && !by.plain_first && fyaudio.lacks_something(t, path) { fyaudio.fill_in(mut t, place) }
         return [t]
     }
+    if !x.reading.by.takes(path, true) { return [fycore.Track { path: path.clone() }] }
     let all = fyaudio.read_songs_in(place, path, x.songs)
     if all.is_empty() { [fycore.Track { path: path.clone() }] } else { all }
 }
@@ -313,13 +323,14 @@ priv fn tags_of(x: Index, file: fyaudio.TakenOut, path: str) -> Vec<fycore.Track
 
 /// The music in an archive. It's `.None` if it can't be read to its end.
 priv fn read_archive(x: Index, path: str, added: i64) -> Option<Vec<fycore.Track>> needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+    if !x.reading.by.has(fycore.loaders.ARCHIVES) { return .None }
     let .Some(r) = move fyaudio.ArchiveReader.open(path) else { return .None }
     // When the archive changed is what counts for whether to read it again.
     let modified = moment(modified_of(path))
     let out: Vec<fycore.Track> = []
     while r.next() is .Some(e) {
         let place = fycore.archive.address(path, e.name)
-        if !is_music(e.name) || x.left_out.has(place) { continue }
+        if !x.left_out.counts(e.name) || x.left_out.has(place) { continue }
         let .Some(file) = move r.take_out(e.name) else { continue }
         let some = tags_of(x, file, place)
         file.remove()
@@ -774,7 +785,8 @@ priv fn save_batch(
 priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let store = Store.open(db_path)?
     defer Store.close(move store)
-    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?), reading: fyaudio.ReadStyle { splits: !store.setting("Reading")?.starts_with("whole"), cyrillic: store.setting("Reading")?.ends_with("cyrillic") }, ratings: fycore.read_rating_read(store.setting("RatingRead")?), list_rules: read_list_rules(store.setting("Lists")?) }
+    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?), reading: fyaudio.read_style(store.setting("Reading")?), ratings: fycore.read_rating_read(store.setting("RatingRead")?), list_rules: read_list_rules(store.setting("Lists")?) }
+    x.left_out.more = more_endings(x.reading.by)
     x.rules = fycore.regroup.read_rules(store.setting("PlaybackStatistics")?)
     x.grouping = grouping_of(x.rules)
     let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs, rating_read: x.ratings.clone(), lists: x.list_rules.clone(), sharing: x.rules.clone() })
@@ -932,6 +944,7 @@ priv fn do_job(
         .TakeBack { path } => {
             let _ = store.db.exec_params("DELETE FROM LibraryExclusions WHERE Path = ?", [bsqlite.OwnedVal.text(path)])?
             x.left_out = read_left_out(mut store)?
+            x.left_out.more = more_endings(x.reading.by)
             if fycore.archive.is_inside(path) { doubt_archives(mut x, path) }
             scan_all(mut store, mut x, mut w, jobs, found)?
         }
@@ -939,6 +952,7 @@ priv fn do_job(
             store.set_setting("LeftOutTypes", types)?
             store.set_setting("OnlyTypes", only)?
             x.left_out = read_left_out(mut store)?
+            x.left_out.more = more_endings(x.reading.by)
             drop_left_out(mut store, mut x, found)?
             // Types that aren't in the list any more come back.
             doubt_archives(mut x, "")
@@ -983,8 +997,9 @@ priv fn do_job(
             let _ = found.send(.Note { message: "Ratings are read that way now" })
         }
         .ReadThatWay { how } => {
-            store.set_setting("Reading", "${if how.splits { "split" } else { "whole" }} ${if how.cyrillic { "cyrillic" } else { "any" }}")?
-            x.reading = how
+            store.set_setting("Reading", how.text())?
+            if how.by.every != x.reading.by.every { x.left_out.more = more_endings(how.by) }
+            x.reading = how.clone()
         }
         .LookAgain => {
             scan_all(mut store, mut x, mut w, jobs, found)?
@@ -1384,7 +1399,7 @@ priv fn open(
         let _ = found.send(if tracks.is_empty() { Found.Note { message: "There's nothing in $path that can be played" } } else { Found.Opened { name: fycore.archive.last_name(tidy(path)), tracks, plays, outside, more } })
         return
     }
-    if !is_dir && outside && is_music(path) && !x.list_rules.takes(path) {
+    if !is_dir && outside && x.left_out.counts(path) && !x.list_rules.takes(path) {
         let _ = found.send(.Note { message: "${fycore.archive.last_name(path)} is of a type that isn't opened from other programs, by your settings" })
         return
     }
@@ -1416,7 +1431,7 @@ priv fn open(
         }
         return
     }
-    if !is_dir && is_music(path) {
+    if !is_dir && x.left_out.counts(path) {
         if outside && x.list_rules.whole_folder {
             let tracks = [t.clone() for t in tracks_beside(x, path) if x.list_rules.takes(t.path)]
             let at: Option<u64> = .None

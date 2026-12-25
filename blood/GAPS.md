@@ -33,12 +33,6 @@ lists that were used for that.
 - Build: Typing right in the coloured text, which Blood's text fields can't show, and with that the marks for brackets and the current line.
 - Depends on: Toolkit text editor.
 
-### 65. Audio output and decoding settings
-- C++: Outputs: PipeWire, ALSA, JACK, SDL, PulseAudio; auto-resample switch, resampler order, decode watermarks, device refresh interval, output bit depth choices, per-device profiles with mark for missing devices, decoder and tag-reader order and switches, FFmpeg options, live VBR bit rate (src/plugins/alsa/alsaoutput.cpp:254, src/gui/settings/playback/outputpage.cpp).
-- Port: PulseAudio only, chosen device, per-device bit depth and preset, how often devices are looked for (blood/audio/output.blood).
-- Build: Decide whether another backend is wanted; then ALSA. The order of decoders.
-- Depends on: Nothing.
-
 ## 5. Rarely noticed, or out of scope
 
 ### 77. Translations

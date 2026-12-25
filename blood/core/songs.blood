@@ -45,6 +45,8 @@ pub struct SongStyle {
     pub fade_ms: u64 = 4000
     /// Whether songs that don't repeat fade out too.
     pub fade_all: bool = false
+    /// What decodes files. It's here since this comes along wherever one is opened.
+    pub by: fycore.loaders.Loaders = fycore.loaders.Loaders {}
 }
 
 pub const SMOOTHINGS: [u64; 5] = [0, 1, 2, 4, 8]
@@ -52,12 +54,12 @@ pub const SMOOTHINGS: [u64; 5] = [0, 1, 2, 4, 8]
 pub fn SongStyle.text(s: SongStyle) -> str {
     let amiga = if s.amiga { "1" } else { "0" }
     let fade_all = if s.fade_all { "1" } else { "0" }
-    "${s.gain + 1200} ${s.width} ${s.ramping + 1} ${s.smoothing} $amiga ${s.again} ${s.usual_ms} ${s.loops} ${s.fade_ms} $fade_all"
+    "${s.gain + 1200} ${s.width} ${s.ramping + 1} ${s.smoothing} $amiga ${s.again} ${s.usual_ms} ${s.loops} ${s.fade_ms} $fade_all ${s.by.text()}"
 }
 
 pub fn read_song_style(text: str) -> SongStyle {
     let n = [fycore.leading_number(x) for x in text.split(" ")]
-    if n.len() != 10 { return SongStyle {} }
+    if n.len() != 10 && n.len() != 13 { return SongStyle {} }
     SongStyle {
         gain: std.num.min(n[0], 2400).to_i32() - 1200
         width: std.num.min(n[1], 200)
@@ -69,6 +71,7 @@ pub fn read_song_style(text: str) -> SongStyle {
         loops: std.num.clamp(n[7], 1, 16)
         fade_ms: std.num.min(n[8], 10_000)
         fade_all: n[9] == 1
+        by: if n.len() == 13 { fycore.loaders.Loaders { off: n[10], plain_first: n[11] == 1, every: n[12] == 1 } } else { fycore.loaders.Loaders {} }
     }
 }
 

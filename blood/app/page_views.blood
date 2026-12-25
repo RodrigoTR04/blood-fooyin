@@ -24,6 +24,8 @@ pub enum ViewMsg {
     Done
     /// Pressed twice in a cell, which changes it or does what the row is for.
     TwiceIn { row: u64, cell: u64, now: str }
+    /// Dragged to the place of another.
+    Shift { row: u64, to: u64 }
 }
 
 /// What a table has from the start, as it's in the pages' own table.
@@ -39,10 +41,10 @@ priv fn fixed_rows(text: str) -> Vec<ViewRow> {
 
 priv fn tick(on: bool) -> str { if on { "[x]" } else { "[ ]" } }
 
-/// The rows of the table with number `id` on a page.
 /// Which output's devices are on the page about those.
 fn Player.listed_output(p: Player) -> str { if !p.prefs.devices_of.is_empty() { p.prefs.devices_of.clone() } else if is_alsa(p.sound.device) { "ALSA" } else { "PulseAudio" } }
 
+/// The rows of the table with number `id` on a page.
 fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
     let out: Vec<ViewRow> = []
     match path.clone() {
@@ -65,6 +67,7 @@ fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
             if c.place.0 > 200.0 { for x in p.effects_offered() { out.push(ViewRow { cells: [x.name.clone()], id: x.id.clone() }) } } else { for x in p.effect_rows(c.place.1 > 200.0) { out.push(ViewRow { cells: ["${tick(x.on)}${x.name}"], id: x.id.clone() }) } }
         }
         "Advanced" => return p.advanced_rows()
+        "Playback/Decoding" => { for x in p.loader_order(c.id == 1) { out.push(ViewRow { cells: ["${tick(x.on)}${x.name}"], id: x.name.clone() }) } }
         "Playback/Output/Devices" => { for i in p.devices_of(p.listed_output() == "ALSA") { out.push(ViewRow { cells: ["${tick(!p.sound.own_of(p.devices[i].name).hidden)}${p.devices[i].title}", p.look.say("<not set>"), p.look.say("Automatic")], id: p.devices[i].name.clone() }) } }
         "Keyboard Shortcuts" => {
             let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
@@ -141,6 +144,10 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
             if r.id.is_empty() { return }
             if path == "Advanced" {
                 p.press_advanced(r.id, n)
+                return
+            }
+            if path == "Playback/Decoding" {
+                p.switch_loader(id == 1, n)
                 return
             }
             let at = fycore.leading_number(r.id)
@@ -233,6 +240,10 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
             p.set_cell(path, c.1, text)
         }
         .Done => { p.prefs.cell = .None }
+        .Shift { row, to } => {
+            p.prefs.row = .Some(to)
+            p.move_loader(id == 1, row, to)
+        }
         .TwiceIn { row, cell, now } => {
             let edits = is_among(TYPED_PAGES.to_vec(), path)
             p.update_view(id, if edits { ViewMsg.Edit { row, cell, now: now.clone() } } else { ViewMsg.Twice(row) }, mut out, mut jobs)
@@ -319,6 +330,7 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                 let is_now = chosen == .Some(n)
                 let ink = if is_now { lit } else { text }
                 let orders = path == "Interface/Context Menu"
+                let loads = path == "Playback/Decoding"
                 let top: Option<u64> = if !orders || r.level > 0 { .None } else { .Some(fycore.leading_number(r.id.replace("#", ""))) }
                 let parts_line = r.id.starts_with("#")
                 let effect = if path == "Playback/DSP Manager" { effect_code(r.id) } else { 0 }
@@ -344,6 +356,10 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                             let room = std.num.max(widths[i] - before - if boxed { 24.0 } else { 0.0 }, 8.0)
                             v.text_box("text", rest, .Fixed { pt: room }, .Fixed { pt: 20.0 }, if is_now { ink } else if rest == l.say("Use display script") { quiet } else { text })
                         }
+                        if loads { v.on_drag { e =>
+                            if e.kind is .End { return .Some(Msg.Prefs(.View { id, does: .Shift { row: n, to: std.num.clamp(n.to_i64() + ((e.y - e.start_y) / VIEW_ROW + 0.5).floor().to_i64(), 0, rows.len().to_i64() - 1).to_u64() } })) }
+                            .None
+                        } }
                         if orders { v.on_drag { e =>
                             if e.kind is .End { if top is .Some(from) { return .Some(Msg.MenuOrder(.Move { from, to: p.order_place(rows, n, ((e.y - e.start_y) / VIEW_ROW + 0.5).floor().to_i64()) })) } }
                             .None
@@ -352,6 +368,7 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                             match e.kind {
                                 .Down { button, .. } if button is .Right && orders => ui.Reply.Send(Msg.Menu(.Open { about: .OrderRow { at: top, line: parts_line }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                                 .Down { button, .. } if button is .Right && path == "Playback/DSP Manager" => ui.Reply.Send(Msg.Menu(.Open { about: .EffectRow(effect), x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                                .Down { button, .. } if button is .Right && loads => ui.Reply.Send(Msg.Menu(.Open { about: .LoaderRow { readers: id == 1, row: n }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
                                 .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(if boxed { Msg.Prefs(.View { id, does: .Twice(n) }) } else { Msg.Prefs(.View { id, does: .TwiceIn { row: n, cell: i, now: said.clone() } }) })
                                 .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Prefs(.View { id, does: .Row(n) }))
                                 _ => .Pass

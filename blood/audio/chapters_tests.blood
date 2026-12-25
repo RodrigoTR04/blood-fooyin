@@ -1,0 +1,14 @@
+namespace fyaudio
+
+test "only some files are looked through for chapters" {
+    assert may_have_chapters("/a.m4a") && may_have_chapters("/a.MKA") && !may_have_chapters("/a.mp3") && !may_have_chapters("/a.m4a", ReadStyle { chapters: "mp3" }) && may_have_chapters("/a.mp3", ReadStyle { chapters: "mp3" })
+    let r = ReadStyle { splits: false, by: fycore.loaders.Loaders { off: 3, plain_first: true }, chapters: "a;b" }
+    assert read_style(r.text()) == r && read_style("whole cyrillic") == ReadStyle { splits: false, cyrillic: true } && read_style("") == ReadStyle {}
+}
+
+test "FFmpeg says what it can open" {
+    provide { Ffmpeg, std.Unsafe } {
+        let all = every_ending()
+        assert all.contains(".ac3") && all.contains(".flac") && !all.contains(".txt") && !all.contains(".jpg")
+    }
+}

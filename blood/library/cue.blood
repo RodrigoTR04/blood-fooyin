@@ -42,7 +42,7 @@ priv fn read_sheet(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
     let paths = sheet_files(sheet, path)
     let files: Map<str, fycore.Track> = Map.new()
     for file in paths {
-        if file.is_empty() || files.contains(file) || !is_music(file) || (try stat_file(file)).is_err() { continue }
+        if file.is_empty() || files.contains(file) || !x.left_out.counts(file) || (try stat_file(file)).is_err() { continue }
         let t = read_file(x, file, added)
         if !t.extra_tag("CUESHEET").is_empty() { return [] }
         files.insert(file.clone(), t)
@@ -68,7 +68,7 @@ priv fn read_whole(x: Index, path: str, added: i64) -> Vec<fycore.Track> needs {
     let text = t.extra_tag("CUESHEET")
     if fycore.archive.is_inside(path) { return [t] }
     if text.is_empty() {
-        if !fyaudio.may_have_chapters(path) { return [t] }
+        if !fyaudio.may_have_chapters(path, x.reading) || !x.reading.by.has_plain(true) { return [t] }
         let parts = fyaudio.split_chapters(t, fyaudio.read_chapters(path))
         for part in mut parts { describe(x, mut part) }
         return if parts.is_empty() { [t] } else { parts }

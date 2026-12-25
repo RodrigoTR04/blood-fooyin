@@ -198,6 +198,24 @@ pub struct ReadStyle {
     pub splits: bool = true
     /// Whether text that could be Latin or Cyrillic is Cyrillic.
     pub cyrillic: bool = false
+    /// What reads files, and whose chapters are looked for, by their endings.
+    pub by: fycore.loaders.Loaders = fycore.loaders.Loaders {}
+    pub chapters: str = USUAL_CHAPTERS
+}
+
+pub const USUAL_CHAPTERS: str = "m4a;m4b;mp4;mka;mkv"
+
+/// `split any 0 0 0 m4a;m4b`, and back.
+pub fn ReadStyle.text(r: ReadStyle) -> str { "${if r.splits { "split" } else { "whole" }} ${if r.cyrillic { "cyrillic" } else { "any" }} ${r.by.text()} ${r.chapters.replace(" ", "")}" }
+
+pub fn read_style(text: str) -> ReadStyle {
+    let a = text.split(" ")
+    let out = ReadStyle { splits: a[0] != "whole", cyrillic: a.len() > 1 && a[1] == "cyrillic" }
+    if a.len() > 5 {
+        out.by = fycore.loaders.read_loaders("${a[2]} ${a[3]} ${a[4]}")
+        out.chapters = a[5].clone()
+    }
+    out
 }
 
 /// Reads a file's tags. A file TagLib can't read gives a track with only its path.

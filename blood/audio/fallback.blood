@@ -73,3 +73,24 @@ pub fn is_raw(path: str) -> bool { ends_with_any(path, [".bin"]) }
 
 /// Whether a file could be such sound, by its size.
 pub fn may_be_raw(size: u64) -> bool { size >= 1024 && size % 4 == 0 }
+
+/// Where one of FFmpeg's kinds of files has its endings.
+priv const INPUT_ENDINGS: u64 = 24
+
+/// Endings of pictures, subtitles and others without sound, which FFmpeg also knows.
+priv const NOT_SOUND: str = " ans apc aqt aqtitle art asc ass bin bmp_pipe bmp dds_pipe diz dpx_pipe dss dvbsub exr_pipe exr ffmetadata gif ice ico ilbc image2pipe jacosub jpeg_pipe jpeg jpg jxl mpl2 mpsub nfo pjs png_pipe png sami smi srt stl sub subviewer1 sup tif tiff_pipe tiff txt vt vtt webvtt "
+
+/// The endings of everything that FFmpeg can open.
+pub fn every_ending() -> Vec<str> needs { Ffmpeg, std.Unsafe } {
+    let out: Vec<str> = []
+    if !is_supported() { return out }
+    let at: u64 = 0
+    for _ in 0..2000 {
+        let one = Ffmpeg.next_input(mut at)
+        if one == 0 { break }
+        let words = field<u64>(one, INPUT_ENDINGS)
+        if words == 0 { continue }
+        for e in string_at(words).split(",") { if !e.is_empty() && !NOT_SOUND.contains(" $e ") && !out.contains(".$e") { out.push(".$e") } }
+    }
+    out
+}
