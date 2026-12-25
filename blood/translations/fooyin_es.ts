@@ -377,6 +377,17 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Search bar</source>
+        <translation type="unfinished">Barra de Búsqueda</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Etiquetado</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -605,6 +616,45 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Botón</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visualización</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>Solo ícono</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>Solo texto</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>Texto al lado de ícono</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>Texto debajo de ícono</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Ícono</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>Usar ícono de comando</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configurar…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Format</source>
@@ -660,10 +710,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Cambiar orientación</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configurar…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -822,10 +868,6 @@
         <source>Mute</source>
         <translation type="unfinished">Silenciar</translation>
     </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Texto</translation>
-    </message>
 </context>
 <context>
     <name>gain</name>
@@ -926,10 +968,6 @@
     <message>
         <source>Attach image</source>
         <translation>Adjuntar imagen</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Etiquetado</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -1100,10 +1138,6 @@
         <translation type="unfinished">Mostrar controles</translation>
     </message>
     <message>
-        <source>Icon</source>
-        <translation>Ícono</translation>
-    </message>
-    <message>
         <source>Browser Mode</source>
         <translation type="unfinished">Modo navegador</translation>
     </message>
@@ -1216,10 +1250,6 @@
     <message>
         <source>Filename</source>
         <translation type="unfinished">Nombre del archivo</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Visualización</translation>
     </message>
 </context>
 <context>
@@ -1479,6 +1509,10 @@
         <translation>Primer plano (Claro)</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Texto</translation>
+    </message>
+    <message>
         <source>Placeholder text</source>
         <translation>Texto de prueba</translation>
     </message>
@@ -1604,13 +1638,6 @@
     </message>
 </context>
 <context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Botón</translation>
-    </message>
-</context>
-<context>
     <name>part_frames</name>
     <message>
         <source>No Selection</source>
@@ -1662,6 +1689,13 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Enlace</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -1684,10 +1718,6 @@
     <message>
         <source>Shadow</source>
         <translation>Sombra</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Enlace</translation>
     </message>
 </context>
 <context>

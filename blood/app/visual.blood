@@ -12,6 +12,8 @@ pub const VISUAL_HEIGHTS: [f32; 3] = [84.0, 140.0, 220.0]
 priv const VISUAL_GAP: f32 = 8.0
 /// How often projectM's scenes move, in milliseconds.
 const VISUAL_PACE: i64 = 33
+/// Stands for projectM over everything, in place of a part's place in the layout.
+const WHOLE_WINDOW: u64 = 1_000_000
 /// How much sound the levels are of.
 priv const LEVEL_MS: u64 = 40
 
@@ -102,13 +104,14 @@ fn Player.shows_as(p: Player, at: Option<u64>, kind: VisualKind) -> VisualKind {
 /// Has one ready for each part that can be seen, in a window whose strip would be `width` wide.
 pub fn Player.arrange_shows(mut p: Player, width: f32) {
     let wanted: Vec<(Option<u64>, VisualKind, f32, f32)> = []
+    if p.scenes.whole { wanted.push((.Some(WHOLE_WINDOW), .Scenes, p.free.window.0, p.free.window.1)) }
     if p.free.layout is .Some(l) {
         for at in l.all() {
             let kind = visual_of(l.nodes[at].widget)
             if kind == .Off || at >= p.free.places.len() || !p.free.places[at].shown { continue }
             let kind = p.shows_as(.Some(at), kind)
             // There's one projectM.
-            if kind == .Scenes { let there = visual_of(p.free.floating) == .Scenes; for x in wanted { if x.1 == .Scenes { there = true } }; if there { continue } }
+            if kind == .Scenes { let there = p.scenes.whole || visual_of(p.free.floating) == .Scenes; for x in wanted { if x.1 == .Scenes { there = true } }; if there { continue } }
             wanted.push((.Some(at), kind, p.free.places[at].w.to_f32(), p.free.places[at].h.to_f32()))
         }
         if visual_of(p.free.floating) != .Off { wanted.push((.None, p.shows_as(.None, visual_of(p.free.floating)), FLOAT_WIDTH, FLOAT_HEIGHT)) }
@@ -157,7 +160,7 @@ priv fn Player.show_moves(p: Player, s: Show) -> bool {
 }
 
 /// How long until the next picture of one, in milliseconds.
-priv fn Player.show_pace(p: Player, s: Show) -> i64 { if s.kind == .Scenes { VISUAL_PACE } else if s.kind == .Scrolling || s.kind == .Whole { 16 } else { 1000 / std.num.max(p.num_at(s.at, "${s.kind.group()}/UpdateFps"), 1) } }
+priv fn Player.show_pace(p: Player, s: Show) -> i64 { if s.kind == .Scenes { 1000 / std.num.max(p.scenes.settings.fps, 1).to_i64() } else if s.kind == .Scrolling || s.kind == .Whole { 16 } else { 1000 / std.num.max(p.num_at(s.at, "${s.kind.group()}/UpdateFps"), 1) } }
 
 /// Whether any of them is moving, or still has to come to rest.
 pub fn Player.visual_moves(p: Player) -> bool {
@@ -480,7 +483,7 @@ fn visual_items(p: Player, at: Option<u64>) -> Vec<MenuItem> {
             for m in [line(), option_choices(p, at, "Channels", "Spectrogram/ChannelMode"), option_choices(p, at, "Style", "Spectrogram/PresentationMode"), option_choices(p, at, "FFT size", "Spectrogram/FftSize"), line(), configure_at(p, g, at)] { out.push(m.clone()) }
             out
         }
-        .Scenes => [worded(p, "Next preset", .Scenes(.Next)), line(), worded(p, "Configure…", .Scenes(.Open))]
+        .Scenes => [worded(p, "Next preset", .Scenes(.Next)), worded(p, "Previous preset", .Scenes(.Previous)), worded(p, "Random preset", .Scenes(.Random)), line(), worded(p, "Lock current preset", with_scenes(SceneSettings { locked: !p.scenes.settings.locked, ..p.scenes.settings.clone() })).boxed(p.scenes.settings.locked), worded(p, "Full screen", .FullScenes).boxed(p.scenes.whole), line(), worded(p, "Configure…", .Scenes(.Open))]
         .Off => []
     }
 }

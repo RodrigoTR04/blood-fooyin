@@ -45,6 +45,14 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
     .Some(match key.clone() {
         "Language" => p.language.clone()
         "Interface/ShowTrayIcon" => yes(p.tray)
+        "Playlist/ConfirmRemoval" => yes(p.list_page.ask_first)
+        "FileOps/DeleteEmptyFolders" => yes(p.organise.tidy)
+        "Library/CueGlobalFields" => std.text.join(p.cue_rules.album, ";")
+        "Library/CueInheritedFields" => std.text.join(p.cue_rules.shared, ";")
+        "Tagging/PreserveTimestamps" => yes(p.tag_style.keep_times)
+        "Tagging/Id3v2WriteVersion" => if p.tag_style.older { "3" } else { "4" }
+        "Tagging/Mp3TagWritingScheme" => if p.tag_style.ape { if p.tag_style.short { "2" } else { "3" } } else if p.tag_style.short { "0" } else { "1" }
+        "Engine/OpusHeaderWriteMode" => match p.tag_style.opus { .Track => "1", .Album => "2", .Nothing => "0", .Tags => "" }
         "Interface/TrayOnClose" => yes(p.closes_to_tray)
         "Interface/ShowMenuBar" => yes(p.menu_bar)
         "Interface/LockSplitterHandles" => yes(p.free.held)
@@ -327,6 +335,20 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "Library/SavePlaycountToFile" => .Setting(.PlaysInFiles)
         "Library/SaveRatingToFile" => .ToggleRatingsInFiles
         "Library/OverwritePlaycountOnReload" => .ReadRatings(fycore.RatingRead { over_plays: on, ..read })
+        "Playlist/ConfirmRemoval" => { p.list_page.ask_first = on; return }
+        "FileOps/DeleteEmptyFolders" => { p.organise.tidy = on; return }
+        "Library/CueGlobalFields" | "Library/CueInheritedFields" => {
+            let some = fycore.cue.read_fields(value)
+            p.message = fycore.cue.problem_with(some)
+            if !p.message.is_empty() { return }
+            if key.contains("Global") { p.cue_rules.album = some } else { p.cue_rules.shared = some }
+            jobs.push(.UseSheets { rules: p.cue_rules.clone() })
+            return
+        }
+        "Tagging/PreserveTimestamps" => .Setting(.Tags(fyaudio.TagStyle { keep_times: on, ..p.tag_style.clone() }))
+        "Tagging/Id3v2WriteVersion" => .Setting(.Tags(fyaudio.TagStyle { older: n == 3, ..p.tag_style.clone() }))
+        "Tagging/Mp3TagWritingScheme" => .Setting(.Tags(fyaudio.TagStyle { short: n == 0 || n == 2, ape: n > 1, ..p.tag_style.clone() }))
+        "Engine/OpusHeaderWriteMode" => .Setting(.Tags(fyaudio.TagStyle { opus: match n { 0 => .Nothing, 1 => .Track, _ => .Album }, ..p.tag_style.clone() }))
         "Library/OverwriteRatingOnReload" => .ReadRatings(fycore.RatingRead { over_rating: on, ..read })
         "Library/CueMetadataPriority" => .Folders(.SheetFirst(sheet_side(value)))
         "Library/CueEditDestination" => .Folders(.SheetSave(sheet_side(value)))

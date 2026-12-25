@@ -51,7 +51,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 155] = [
+const ACTIONS: [(str, str, str, bool); 177] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -207,11 +207,33 @@ const ACTIONS: [(str, str, str, bool); 155] = [
     ("cursor-follows", "Cursor follows playback", "", false)
     ("follows-cursor", "Playback follows cursor", "", false)
     ("stop-once", "Reset ‘Stop after current’ after stopping", "", false)
+    ("only-play", "Play", "", false)
+    ("only-pause", "Pause", "", false)
+    ("random-scene", "Random preset", "", false)
+    ("full-scene", "projectM full screen", "", false)
+    ("window-oscilloscope", "Oscilloscope", "", false)
+    ("window-peaks", "Peak Meter", "", false)
+    ("window-vu", "VU Meter", "", false)
+    ("window-spectrum", "Spectrum", "", false)
+    ("window-spectrogram", "Spectrogram", "", false)
+    ("window-wave", "Waveform Seekbar", "", false)
+    ("window-projectm", "projectM", "", false)
+    ("radio-bar", "Show search bar", "", false)
+    ("menu-in-toolbar", "Place menu bar in a toolbar", "", false)
+    ("lock-toolbars", "Lock toolbars", "", false)
+    ("make-waves", "Regenerate waveform data", "", true)
+    ("missing-waves", "Generate missing waveform data", "", true)
+    ("remove-waves", "Remove waveform data", "", true)
+    ("section-on", "Enable A–B repeat", "", false)
+    ("convert-last", "Convert with last used settings", "", true)
+    ("properties-list", "Toggle track list", "", false)
+    ("properties-before", "Previous track", "", false)
+    ("properties-after", "Next track", "", false)
 ]
 
 
 /// What the C++ version calls some of them, which its layouts have in them.
-priv const CPP_ACTIONS: [(str, str); 104] = [
+const CPP_ACTIONS: [(str, str); 126] = [
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
     ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
     ("search-list", "Edit.SearchPlaylist"), ("library", "View.LibraryTree"), ("queue", "View.PlaybackQueue")
@@ -239,6 +261,28 @@ priv const CPP_ACTIONS: [(str, str); 104] = [
     ("audio-cd", "File.OpenAudioCd"), ("love", "Tracks.Loved.Toggle"), ("read-again", "Tracks.ReloadTags"), ("search", "View.FocusSearchBar")
     ("search-library", "Library.SearchLibrary"), ("quick-search", "Library.QuickSearch"), ("forward", "Seek.Forward.Small"), ("back", "Seek.Backward.Small")
     ("far-forward", "Seek.Forward.Large"), ("far-back", "Seek.Backward.Large")
+    ("only-play", "Playback.Play")
+    ("only-pause", "Playback.Pause")
+    ("random-scene", "ProjectM.RandomPreset")
+    ("full-scene", "ProjectM.FullScreen")
+    ("window-oscilloscope", "Oscilloscope.ShowWindow")
+    ("window-peaks", "PeakMeter.ShowWindow")
+    ("window-vu", "VUMeter.ShowWindow")
+    ("window-spectrum", "Spectrum.ShowWindow")
+    ("window-spectrogram", "Spectrogram.ShowWindow")
+    ("window-wave", "WaveBar.ShowWindow")
+    ("window-projectm", "ProjectM.ShowWindow")
+    ("radio-bar", "RadioBrowser.ToggleFilterBar")
+    ("menu-in-toolbar", "Layout.MenuBarInToolbar")
+    ("lock-toolbars", "Layout.LockToolbars")
+    ("make-waves", "WaveBar.Regenerate")
+    ("missing-waves", "WaveBar.RegenerateMissing")
+    ("remove-waves", "WaveBar.Remove")
+    ("section-on", "Playback.ABRepeat.Enable")
+    ("convert-last", "Tracks.Convert.LastUsed")
+    ("properties-list", "Tracks.Properties.ToggleTrackList")
+    ("properties-before", "Tracks.Properties.PreviousTrack")
+    ("properties-after", "Tracks.Properties.NextTrack")
 ]
 
 /// Other names that the C++ version's buttons and links have for them.
@@ -382,7 +426,7 @@ pub fn Player.on_list(p: Player) -> bool {
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-priv const ACTION_GROUPS: [(str, str); 155] = [
+const ACTION_GROUPS: [(str, str); 177] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -538,6 +582,28 @@ priv const ACTION_GROUPS: [(str, str); 155] = [
     ("cursor-follows", "Playback")
     ("follows-cursor", "Playback")
     ("stop-once", "Playback")
+    ("only-play", "Playback")
+    ("only-pause", "Playback")
+    ("random-scene", "View/Visualisations")
+    ("full-scene", "View/Visualisations")
+    ("window-oscilloscope", "View/Visualisations")
+    ("window-peaks", "View/Visualisations")
+    ("window-vu", "View/Visualisations")
+    ("window-spectrum", "View/Visualisations")
+    ("window-spectrogram", "View/Visualisations")
+    ("window-wave", "View/Visualisations")
+    ("window-projectm", "View/Visualisations")
+    ("radio-bar", "Radio Browser")
+    ("menu-in-toolbar", "Layout")
+    ("lock-toolbars", "Layout")
+    ("make-waves", "Tracks/Utilities")
+    ("missing-waves", "Tracks/Utilities")
+    ("remove-waves", "Tracks/Utilities")
+    ("section-on", "Playback")
+    ("convert-last", "Tracks/Convert")
+    ("properties-list", "Tracks/Properties")
+    ("properties-before", "Tracks/Properties")
+    ("properties-after", "Tracks/Properties")
 ]
 fn action_group(name: str) -> str {
     for x in ACTION_GROUPS { if x.0 == name { return x.1.clone() } }
@@ -678,6 +744,28 @@ priv fn message_of(name: str) -> Option<Msg> {
         "cursor-follows" => .HabitKey(0)
         "follows-cursor" => .HabitKey(1)
         "stop-once" => .HabitKey(2)
+        "only-play" => .OnlyPlay(true)
+        "only-pause" => .OnlyPlay(false)
+        "random-scene" => .Scenes(.Random)
+        "full-scene" => .FullScenes
+        "window-oscilloscope" => .Free(.Float("Oscilloscope"))
+        "window-peaks" => .Free(.Float("PeakMeter"))
+        "window-vu" => .Free(.Float("VUMeter"))
+        "window-spectrum" => .Free(.Float("Spectrum"))
+        "window-spectrogram" => .Free(.Float("Spectrogram"))
+        "window-wave" => .Free(.Float("WaveBar"))
+        "window-projectm" => .Free(.Float("ProjectM"))
+        "radio-bar" => .Option(.Set { at: .None, key: "RadioBrowser/ShowFilterBar", value: "toggle" })
+        "menu-in-toolbar" => .Strips(.MenuIn)
+        "lock-toolbars" => .Strips(.Lock)
+        "make-waves" => .WaveStyle(.Make { again: true })
+        "missing-waves" => .WaveStyle(.Make { again: false })
+        "remove-waves" => .WaveStyle(.Remove)
+        "section-on" => .RepeatSection
+        "convert-last" => .Convert(.Start)
+        "properties-list" => .Property(.Sidebar)
+        "properties-before" => .EditMore(.Beside(false))
+        "properties-after" => .EditMore(.Beside(true))
         _ => {
             if !name.starts_with("rate-") { return .None }
             .Rate(fycore.leading_number(name[5..]) * 2)

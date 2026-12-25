@@ -1069,6 +1069,273 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Confirm before deleting source archives after extraction</source>
+        <translation>Подтверждать удаление исходных архивов после распаковки</translation>
+    </message>
+    <message>
+        <source>File Operations</source>
+        <translation>Операции с файлами</translation>
+    </message>
+    <message>
+        <source>Confirm before deleting tracks</source>
+        <translation>Подтверждать перед удалением дорожек</translation>
+    </message>
+    <message>
+        <source>Immediately delete tracks (bypass trash)</source>
+        <translation>Немедленно удалять треки (минуя корзину)</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders</source>
+        <translation>Удалять пустые родительские папки</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders after moving or deleting files, stopping at the library root</source>
+        <translation>Удалять пустые родительские папки после перемещения или удаления файлов, останавливаясь на корне фонотеки</translation>
+    </message>
+    <message>
+        <source>Preferred fallback encoding</source>
+        <translation>Предпочтительная резервная кодировка</translation>
+    </message>
+    <message>
+        <source>Encoding preferred when the best automatic match is Latin-compatible single-byte text</source>
+        <translation>Кодировка, предпочитаемая, когда лучшее автоматическое совпадение — латиносовместимый однобайтовый текст</translation>
+    </message>
+    <message>
+        <source>Image allocation limit</source>
+        <translation>Предел места для изображений</translation>
+    </message>
+    <message>
+        <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
+        <translation>Максимальный размер выделения памяти под изображения в МБ. Установите 0, чтобы отключить предел.</translation>
+    </message>
+    <message>
+        <source>Menu levels</source>
+        <translation>Уровни меню</translation>
+    </message>
+    <message>
+        <source>Number of widget levels shown in the layout editing context menu</source>
+        <translation>Количество уровней виджетов, отображаемых в контекстном меню редактирования макета</translation>
+    </message>
+    <message>
+        <source>Preset combo box mode</source>
+        <translation>Режим выпадающего списка предустановок</translation>
+    </message>
+    <message>
+        <source>‘Editable’ allows preset names to be entered directly.
+‘Selection only’ opens a naming dialog when saving.
+Applies when preset controls are next opened.</source>
+        <translation>«Редактируемый» позволяет вводить имена предустановок напрямую.
+«Только выбор» открывает диалог ввода имени при сохранении.
+Применяется при следующем открытии элементов управления предустановками.</translation>
+    </message>
+    <message>
+        <source>Focus seekbars when clicked</source>
+        <translation>Передавать фокус полосам поиска при щелчке</translation>
+    </message>
+    <message>
+        <source>Give seekbars keyboard focus after clicking them</source>
+        <translation>Давать клавиатурный фокус полосам прокрутки после щелчка по ним</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>Перетаскивать только после выделения</translation>
+    </message>
+    <message>
+        <source>Require a row to be selected before it can be dragged from item views</source>
+        <translation>Требовать выделения строки перед её перетаскиванием из представлений элементов</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Панель поиска</translation>
+    </message>
+    <message>
+        <source>Visibility and position of the search bar in the settings dialog</source>
+        <translation>Видимость и положение строки поиска в диалоге настроек</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>Уровень сжатия</translation>
+    </message>
+    <message>
+        <source>Higher levels may reduce memory use at the cost of slower metadata loading and updates.
+Changes take effect after restarting fooyin.</source>
+        <translation>Более высокие уровни могут уменьшить потребление памяти ценой более медленной загрузки и обновления метаданных.
+Изменения вступают в силу после перезапуска fooyin.</translation>
+    </message>
+    <message>
+        <source>Extra tags to compress below the threshold</source>
+        <translation>Дополнительные теги, сжимаемые ниже порога</translation>
+    </message>
+    <message>
+        <source>Extra tags to keep uncompressed</source>
+        <translation>Дополнительные теги, которые не сжимать</translation>
+    </message>
+    <message>
+        <source>Minimum extra tag size</source>
+        <translation>Минимальный размер дополнительного тега</translation>
+    </message>
+    <message>
+        <source>Compress extra tags whose combined UTF-16 value size reaches this threshold.
+Set to 0 to disable compression. Changes take effect after restarting fooyin.</source>
+        <translation>Сжимать дополнительные теги, суммарный размер значения в UTF-16 которых достигает этого порога.
+Установите 0, чтобы отключить сжатие. Изменения вступают в силу после перезапуска fooyin.</translation>
+    </message>
+    <message>
+        <source>Buffer length for remote streams</source>
+        <translation>Длина буфера для внешних потоков</translation>
+    </message>
+    <message>
+        <source>Maximum decoded audio buffered for remote streams</source>
+        <translation>Максимальный объём декодированного аудио, буферизируемого для удалённых потоков</translation>
+    </message>
+    <message>
+        <source>Open timeout for remote streams</source>
+        <translation>Тайм-аут открытия для удалённых потоков</translation>
+    </message>
+    <message>
+        <source>Maximum time spent opening and probing remote streams</source>
+        <translation>Максимальное время, затрачиваемое на открытие и зондирование удалённых потоков</translation>
+    </message>
+    <message>
+        <source>Prebuffer for remote streams</source>
+        <translation>Предварительная буферизация для удалённых потоков</translation>
+    </message>
+    <message>
+        <source>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</source>
+        <translation>Декодированное аудио, буферизируемое перед запуском или возобновлением удалённого воспроизведения.
+Установите 0, чтобы автоматически выбрать из длины удалённого буфера.</translation>
+    </message>
+    <message>
+        <source>Read-ahead for remote streams</source>
+        <translation>Упреждающее чтение для внешних потоков</translation>
+    </message>
+    <message>
+        <source>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</source>
+        <translation>Максимальный объём сетевых данных, буферизируемых для удалённых потоков.
+Изменения применяются к вновь открываемым потокам.</translation>
+    </message>
+    <message>
+        <source>Probe all readers for extensions</source>
+        <translation>Зондировать все программы чтения для расширений</translation>
+    </message>
+    <message>
+        <source>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</source>
+        <translation>Расширения, разделённые точкой с запятой, для которых пробуются все программы чтения и используется программа чтения с наибольшим количеством подпесен или глав.</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation>Период обновления VBR</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh VBR playback information. Set to 0 to disable.</source>
+        <translation>Период обновления информации о воспроизведении VBR. Установите 0 для отключения.</translation>
+    </message>
+    <message>
+        <source>Automatic resampling preference</source>
+        <translation>Настройки авто-передискретизации</translation>
+    </message>
+    <message>
+        <source>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</source>
+        <translation>Предпочтительные DSP-передискретизаторы в порядке приоритета. Другие зарегистрированные передискретизаторы используются как запасные.</translation>
+    </message>
+    <message>
+        <source>Automatically resample unsupported output rates</source>
+        <translation>Автоматически передискретизировать неподдерживаемые частоты вывода</translation>
+    </message>
+    <message>
+        <source>Resample audio when the selected output device uses a different sample rate</source>
+        <translation>Передискретизировать аудио, если выбранное устройство вывода использует другую частоту дискретизации</translation>
+    </message>
+    <message>
+        <source>Device refresh interval</source>
+        <translation>Период обновления устройств</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh the list of available output devices. Set to 0 to disable.</source>
+        <translation>Период обновления списка доступных устройств вывода. Установите 0 для отключения.</translation>
+    </message>
+    <message>
+        <source>Opus header gain</source>
+        <translation>Усиление заголовка Opus</translation>
+    </message>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>Значение ReplayGain, записываемое в заголовок Opus при обновлении метаданных</translation>
+    </message>
+    <message>
+        <source>Confirm before removing playlists</source>
+        <translation>Подтверждать перед удалением плейлистов</translation>
+    </message>
+    <message>
+        <source>Inline editing delay</source>
+        <translation>Задержка встроенного редактирования</translation>
+    </message>
+    <message>
+        <source>Delay before starting inline editing after clicking a selected editable cell</source>
+        <translation>Задержка перед началом встроенного редактирования после щелчка по выбранной редактируемой ячейке</translation>
+    </message>
+    <message>
+        <source>Split auto-filled multivalue tags on</source>
+        <translation>Разделять автоматически заполняемые многозначные теги по</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</source>
+        <translation>Разделённый пробелами список разделителей, используемых при автозаполнении многозначных полей тегов.</translation>
+    </message>
+    <message>
+        <source>Split manually edited multivalue tags on</source>
+        <translation>Разделять вручную редактируемые многозначные теги по</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
+        <translation>Разделённый пробелами список разделителей, используемых при редактировании многозначных полей тегов.</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation>Сохранять метки времени</translation>
+    </message>
+    <message>
+        <source>Preserve file access and modification timestamps when updating tags</source>
+        <translation>Сохранять временные метки доступа и изменения файлов при обновлении тегов</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation>Тегирование</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 semicolon-separated tags</source>
+        <translation>Разделять теги ID3v2.3, разделённые точкой с запятой</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 values with non-standard ‘;’ separators when reading tags.</source>
+        <translation>Разделять значения ID3v2.3 с нестандартными разделителями «;» при чтении тегов.</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision</source>
+        <translation>Ревизия ID3v2</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision used when writing MP3 tags</source>
+        <translation>Ревизия ID3v2, используемая при записи тегов MP3</translation>
+    </message>
+    <message>
+        <source>Tag writing scheme for untagged files</source>
+        <translation>Схема записи тегов для файлов без тегов</translation>
+    </message>
+    <message>
+        <source>Tag types created when writing an MP3 file that has no existing tags</source>
+        <translation>Типы тегов, создаваемые при записи MP3-файла без существующих тегов</translation>
+    </message>
+    <message>
+        <source>Confirm before wiping writable tags</source>
+        <translation>Подтверждать перед удалением записываемых тегов</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -1504,6 +1771,57 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Кнопка</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Отображение</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>Только значок</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>Только текст</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>Текст рядом со значком</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>Текст под значком</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Значок</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation>Пользовательское изображение</translation>
+    </message>
+    <message>
+        <source>No command selected</source>
+        <translation>Команда не выбрана</translation>
+    </message>
+    <message>
+        <source>Choose an icon</source>
+        <translation>Выберите значок</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>Использовать значок команды</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Настроить…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>yes</source>
@@ -1630,10 +1948,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Выбрать ориентацию</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Настроить…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1929,10 +2243,6 @@
         <translation>Скробблинг</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>Текст</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Откл</translation>
     </message>
@@ -2145,6 +2455,26 @@
         <translation>Переключить скробблинг</translation>
     </message>
     <message>
+        <source>Random preset</source>
+        <translation>Случайная предустановка</translation>
+    </message>
+    <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>Разместить строку меню на панели инструментов</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>Заблокировать панели инструментов</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>Предыдущая дорожка</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>Следующая дорожка</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
     </message>
@@ -2289,10 +2619,6 @@
     <message>
         <source>Attach image</source>
         <translation>Прикрепить изображение</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation>Тегирование</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -2460,6 +2786,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>Идёт поиск</translation>
@@ -2918,10 +3248,6 @@
         <translation>После добавления дорожек в начало очереди воспроизведения или замены очереди начинать воспроизведение немедленно</translation>
     </message>
     <message>
-        <source>Drag only after selecting</source>
-        <translation>Перетаскивать только после выделения</translation>
-    </message>
-    <message>
         <source>Tab title</source>
         <translation>Заголовок вкладки</translation>
     </message>
@@ -3020,10 +3346,6 @@
     <message>
         <source>Scroll the current track to the top</source>
         <translation>Прокручивать текущий трек вверх</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>Значок</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -3254,14 +3576,6 @@
     <message>
         <source>Dark</source>
         <translation>Тёмная</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>Разместить строку меню на панели инструментов</translation>
-    </message>
-    <message>
-        <source>Lock toolbars</source>
-        <translation>Заблокировать панели инструментов</translation>
     </message>
     <message>
         <source>Override root margin</source>
@@ -3558,10 +3872,6 @@
     <message>
         <source>Silence</source>
         <translation>Тишина</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Отображение</translation>
     </message>
     <message>
         <source>Configure listed devices…</source>
@@ -3912,10 +4222,6 @@
         <translation>Обложка дорожки</translation>
     </message>
     <message>
-        <source>Custom image</source>
-        <translation>Пользовательское изображение</translation>
-    </message>
-    <message>
         <source>Controls how the background image is scaled to the panel area</source>
         <translation>Управляет масштабированием фонового изображения под область панели</translation>
     </message>
@@ -4238,6 +4544,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Передний план (светлый)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Текст</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -5595,17 +5905,6 @@
         <source>Sort incoming tracks by:</source>
         <translation>Сортировать полученные треки по:</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Дополнительно</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Кнопка</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -5792,6 +6091,24 @@
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>Full screen</source>
+        <translation>Полный экран</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Категории</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5899,10 +6216,6 @@
     <message>
         <source>Shadow</source>
         <translation>Тень</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Ссылка</translation>
     </message>
 </context>
 <context>
@@ -6075,6 +6388,10 @@
     <message>
         <source>Zoom</source>
         <translation>Масштаб</translation>
+    </message>
+    <message>
+        <source>Lock current preset</source>
+        <translation>Закрепить текущую предустановку</translation>
     </message>
 </context>
 <context>

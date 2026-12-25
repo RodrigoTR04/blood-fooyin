@@ -1069,6 +1069,273 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Confirm before deleting source archives after extraction</source>
+        <translation>解凍後にソースアーカイブを削除する前に確認してください</translation>
+    </message>
+    <message>
+        <source>File Operations</source>
+        <translation>ファイル操作</translation>
+    </message>
+    <message>
+        <source>Confirm before deleting tracks</source>
+        <translation>トラックを削除する前に確認する</translation>
+    </message>
+    <message>
+        <source>Immediately delete tracks (bypass trash)</source>
+        <translation>トラックをすぐ削除する(bypass trash)</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders</source>
+        <translation>空の親フォルダーを削除する</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders after moving or deleting files, stopping at the library root</source>
+        <translation>ファイルの移動または削除後、ライブラリのルートディレクトリまでを上限として、空になった親フォルダーを削除する</translation>
+    </message>
+    <message>
+        <source>Preferred fallback encoding</source>
+        <translation>優先するフォールバックエンコーディング</translation>
+    </message>
+    <message>
+        <source>Encoding preferred when the best automatic match is Latin-compatible single-byte text</source>
+        <translation>自動検出で最適な一致がラテン系互換のシングルバイトテキストである場合に優先するエンコーディング</translation>
+    </message>
+    <message>
+        <source>Image allocation limit</source>
+        <translation>画像ファイル制限値</translation>
+    </message>
+    <message>
+        <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
+        <translation>画像の最大割り当てサイズ(MB)です。制限を無効にするには 0を設定してください。.</translation>
+    </message>
+    <message>
+        <source>Menu levels</source>
+        <translation>メニューの階層数</translation>
+    </message>
+    <message>
+        <source>Number of widget levels shown in the layout editing context menu</source>
+        <translation>レイアウト編集のコンテキストメニューに表示するウィジェットの階層数</translation>
+    </message>
+    <message>
+        <source>Preset combo box mode</source>
+        <translation>プリセットコンボボックスのモード</translation>
+    </message>
+    <message>
+        <source>‘Editable’ allows preset names to be entered directly.
+‘Selection only’ opens a naming dialog when saving.
+Applies when preset controls are next opened.</source>
+        <translation>「編集可能」ではプリセット名を直接入力できます。
+「選択のみ」では保存時に名前入力ダイアログが開きます。
+プリセットコントロールを次に開いたときに適用されます。.</translation>
+    </message>
+    <message>
+        <source>Focus seekbars when clicked</source>
+        <translation>クリック時にシークバーにフォーカスする</translation>
+    </message>
+    <message>
+        <source>Give seekbars keyboard focus after clicking them</source>
+        <translation>クリック後にシークバーへキーボードフォーカスを与える</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>選択後にのみドラッグを許可する</translation>
+    </message>
+    <message>
+        <source>Require a row to be selected before it can be dragged from item views</source>
+        <translation>アイテムビューから行をドラッグする前に、その行を選択済みであることを必須にする</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>検索バー</translation>
+    </message>
+    <message>
+        <source>Visibility and position of the search bar in the settings dialog</source>
+        <translation>設定ダイアログにおける検索バーの表示/非表示と位置</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>圧縮レベル</translation>
+    </message>
+    <message>
+        <source>Higher levels may reduce memory use at the cost of slower metadata loading and updates.
+Changes take effect after restarting fooyin.</source>
+        <translation>レベルを上げるとメモリ使用量を削減できますが、メタデータの読み込みと更新が遅くなります。
+変更は fooyin の再起動後に反映されます。.</translation>
+    </message>
+    <message>
+        <source>Extra tags to compress below the threshold</source>
+        <translation>しきい値未満でも圧縮する追加タグ</translation>
+    </message>
+    <message>
+        <source>Extra tags to keep uncompressed</source>
+        <translation>非圧縮のまま保持する追加タグ</translation>
+    </message>
+    <message>
+        <source>Minimum extra tag size</source>
+        <translation>追加タグの最小サイズ</translation>
+    </message>
+    <message>
+        <source>Compress extra tags whose combined UTF-16 value size reaches this threshold.
+Set to 0 to disable compression. Changes take effect after restarting fooyin.</source>
+        <translation>UTF-16 値の合計サイズがこのしきい値に達した追加タグを圧縮します。
+0 に設定すると圧縮が無効になります。変更は fooyin の再起動後に反映されます。.</translation>
+    </message>
+    <message>
+        <source>Buffer length for remote streams</source>
+        <translation>リモートストリームのバッファー長</translation>
+    </message>
+    <message>
+        <source>Maximum decoded audio buffered for remote streams</source>
+        <translation>リモートストリームでバッファリングするデコード済みオーディオの最大量</translation>
+    </message>
+    <message>
+        <source>Open timeout for remote streams</source>
+        <translation>リモートストリームのオープンタイムアウト</translation>
+    </message>
+    <message>
+        <source>Maximum time spent opening and probing remote streams</source>
+        <translation>リモートストリームのオープンおよびプローブにかける最大時間</translation>
+    </message>
+    <message>
+        <source>Prebuffer for remote streams</source>
+        <translation>リモートストリームのプリバッファー</translation>
+    </message>
+    <message>
+        <source>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</source>
+        <translation>リモート再生の開始または再開前にバッファリングするデコード済みオーディオの量です。
+0を設定すると、リモートバッファー長から自動的に選択されます。.</translation>
+    </message>
+    <message>
+        <source>Read-ahead for remote streams</source>
+        <translation>リモートストリームの先読み</translation>
+    </message>
+    <message>
+        <source>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</source>
+        <translation>リモートストリームでバッファリングするネットワークデータの最大量です。
+変更は新しく開いたストリームに適用されます。.</translation>
+    </message>
+    <message>
+        <source>Probe all readers for extensions</source>
+        <translation>拡張子に対してすべてのリーダーをプローブする</translation>
+    </message>
+    <message>
+        <source>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</source>
+        <translation>セミコロン区切りの拡張子です。指定した拡張子ではすべてのリーダーが試行され、サブソングまたはチャプター数が最も多いリーダーが使用されます。.</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation>VBR 更新間隔</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh VBR playback information. Set to 0 to disable.</source>
+        <translation>VBR 再生情報を更新する間隔です。無効にするには 0を設定してください。.</translation>
+    </message>
+    <message>
+        <source>Automatic resampling preference</source>
+        <translation>自動リサンプルの優先設定</translation>
+    </message>
+    <message>
+        <source>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</source>
+        <translation>優先するリサンプラー DSP名を順に指定。登録されている他のリサンプラーはフォールバックとして使用されます。.</translation>
+    </message>
+    <message>
+        <source>Automatically resample unsupported output rates</source>
+        <translation>サポートされていない出力レートを自動的にリサンプルする</translation>
+    </message>
+    <message>
+        <source>Resample audio when the selected output device uses a different sample rate</source>
+        <translation>選択した出力デバイスが異なるサンプルレートを使用している場合にオーディオをリサンプル</translation>
+    </message>
+    <message>
+        <source>Device refresh interval</source>
+        <translation>デバイスの更新間隔</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh the list of available output devices. Set to 0 to disable.</source>
+        <translation>使用可能な出力デバイスの一覧を更新する間隔です。無効にするには 0を設定してください。.</translation>
+    </message>
+    <message>
+        <source>Opus header gain</source>
+        <translation>Opus ヘッダーゲイン</translation>
+    </message>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>メタデータ更新時に Opus ヘッダーへ書き込む ReplayGain値</translation>
+    </message>
+    <message>
+        <source>Confirm before removing playlists</source>
+        <translation>プレイリストを削除する前に確認する</translation>
+    </message>
+    <message>
+        <source>Inline editing delay</source>
+        <translation>インライン編集の遅延</translation>
+    </message>
+    <message>
+        <source>Delay before starting inline editing after clicking a selected editable cell</source>
+        <translation>選択された編集可能セルをクリックした後、インライン編集を開始するまでの遅延</translation>
+    </message>
+    <message>
+        <source>Split auto-filled multivalue tags on</source>
+        <translation>自動入力した複数値タグの分割文字</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</source>
+        <translation>複数値タグフィールドの自動入力時に使用する区切り文字のリスト(空白区切り)です。.</translation>
+    </message>
+    <message>
+        <source>Split manually edited multivalue tags on</source>
+        <translation>手動編集した複数値タグの分割文字</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
+        <translation>複数値タグフィールドの編集時に使用する区切り文字のリスト(空白区切り)です。.</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation>タイムスタンプを維持</translation>
+    </message>
+    <message>
+        <source>Preserve file access and modification timestamps when updating tags</source>
+        <translation>タグの更新時にファイルのアクセス日時と更新日時を維持する</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation>タグ付け</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 semicolon-separated tags</source>
+        <translation>セミコロン区切りの ID3v2.3 タグを分割する</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 values with non-standard ‘;’ separators when reading tags.</source>
+        <translation>タグの読み取り時に、非標準の「;」区切りの ID3v2.3 の値を分割。.</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision</source>
+        <translation>ID3v2 リビジョン</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision used when writing MP3 tags</source>
+        <translation>MP3 タグ書き込み時に使用する ID3v2 リビジョン</translation>
+    </message>
+    <message>
+        <source>Tag writing scheme for untagged files</source>
+        <translation>タグのないファイルへのタグ書き込み方式</translation>
+    </message>
+    <message>
+        <source>Tag types created when writing an MP3 file that has no existing tags</source>
+        <translation>既存のタグがない MP3 ファイルへの書き込み時に作成するタグ種別</translation>
+    </message>
+    <message>
+        <source>Confirm before wiping writable tags</source>
+        <translation>書き込み可能なタグを消去する前に確認する</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -1504,6 +1771,57 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>ボタン</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>表示</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>アイコンのみ</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>テキストのみ</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>アイコンの横にテキスト</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>アイコンの下にテキスト</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>アイコン</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation>カスタム画像</translation>
+    </message>
+    <message>
+        <source>No command selected</source>
+        <translation>コマンドが選択されていません</translation>
+    </message>
+    <message>
+        <source>Choose an icon</source>
+        <translation>アイコンの選択</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>コマンドのアイコンを使用</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>設定…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>yes</source>
@@ -1630,10 +1948,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>向きを切り替え</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>設定…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1929,10 +2243,6 @@
         <translation>スクロブリング</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>テキスト</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>オフ</translation>
     </message>
@@ -2145,6 +2455,26 @@
         <translation>スクロブリングの切り替え</translation>
     </message>
     <message>
+        <source>Random preset</source>
+        <translation>ランダムプリセット</translation>
+    </message>
+    <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>メニューバーをツールバー内に配置する</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>ツールバーを固定</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>前のトラック</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>次のトラック</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>タブ</translation>
     </message>
@@ -2289,10 +2619,6 @@
     <message>
         <source>Attach image</source>
         <translation>画像を添付</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation>タグ付け</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -2460,6 +2786,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>詳細</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>検索中</translation>
@@ -2918,10 +3248,6 @@
         <translation>トラックを再生キューの先頭に追加した際、またはキューを置き換えた際に、すぐに再生を開始します</translation>
     </message>
     <message>
-        <source>Drag only after selecting</source>
-        <translation>選択後にのみドラッグを許可する</translation>
-    </message>
-    <message>
         <source>Tab title</source>
         <translation>タブのタイトル</translation>
     </message>
@@ -3020,10 +3346,6 @@
     <message>
         <source>Scroll the current track to the top</source>
         <translation>現在のトラックを一番上までスクロールする</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>アイコン</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -3254,14 +3576,6 @@
     <message>
         <source>Dark</source>
         <translation>ダーク</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>メニューバーをツールバー内に配置する</translation>
-    </message>
-    <message>
-        <source>Lock toolbars</source>
-        <translation>ツールバーを固定</translation>
     </message>
     <message>
         <source>Override root margin</source>
@@ -3558,10 +3872,6 @@
     <message>
         <source>Silence</source>
         <translation>無音</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>表示</translation>
     </message>
     <message>
         <source>Configure listed devices…</source>
@@ -3912,10 +4222,6 @@
         <translation>トラックのアートワーク</translation>
     </message>
     <message>
-        <source>Custom image</source>
-        <translation>カスタム画像</translation>
-    </message>
-    <message>
         <source>Controls how the background image is scaled to the panel area</source>
         <translation>背景画像をパネル領域にどのように拡大縮小するかを制御します</translation>
     </message>
@@ -4238,6 +4544,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>前景 (明るい)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>テキスト</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -5595,17 +5905,6 @@
         <source>Sort incoming tracks by:</source>
         <translation>新しいトラックの並べ替え基準:</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>詳細</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>ボタン</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -5792,6 +6091,24 @@
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>Full screen</source>
+        <translation>全画面表示</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>カテゴリ</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5899,10 +6216,6 @@
     <message>
         <source>Shadow</source>
         <translation>シャドウ</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>リンク</translation>
     </message>
 </context>
 <context>
@@ -6075,6 +6388,10 @@
     <message>
         <source>Zoom</source>
         <translation>ズーム</translation>
+    </message>
+    <message>
+        <source>Lock current preset</source>
+        <translation>現在のプリセットをロック</translation>
     </message>
 </context>
 <context>

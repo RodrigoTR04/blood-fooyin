@@ -327,7 +327,7 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "DURATION_MS" => Value.of(number_or_none(t.duration_ms))
         "FILESIZE" => Value.of("${t.file_size}")
         "FILESIZE_NATURAL" => Value.of(size_text(t.file_size))
-        "BITRATE" => Value.of(number_or_none(t.bitrate))
+        "BITRATE" => Value.of(number_or_none(if cx.playback is .Some(b) { if b.kbps > 0 { b.kbps } else { t.bitrate } } else { t.bitrate }))
         "SAMPLERATE" => Value.of(number_or_none(t.sample_rate))
         "CHANNELS" => Value.of(match t.channels {
             0 => ""
@@ -379,7 +379,7 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "TRACKCOUNT" | "PLAYTIME" | "PLAYLIST_DURATION" | "PLAYLIST_SIZE" | "PLAYLIST_ELAPSED" | "AVGBITRATE" | "GENRES" => total(name, cx)
         "PLAYLIST_NAME" => Value.of(cx.playlist.clone())
         "LIST_INDEX" | "DEPTH" | "QUEUE_INDEX" | "QUEUEINDEX" | "QUEUE_INDEXES" | "QUEUEINDEXES" | "QUEUE_TOTAL" | "QUEUETOTAL" => row_value(name, cx)
-        "QUEUE_MODE" | "QUEUEMODE" => if cx.playback is .None { Value {} } else { Value.of("playlist") }
+        "QUEUE_MODE" | "QUEUEMODE" => if cx.playback is .Some(b) { Value.of(if b.from_queue { "queue" } else { "playlist" }) } else { Value {} }
         "ISPLAYING" | "ISPAUSED" | "ISSTOPPED" | "PLAYBACK_TIME" | "PLAYBACK_TIME_S" | "PLAYBACK_TIME_SECONDS" => playback_value(name, cx)
         "PLAYBACK_TIME_REMAINING" | "PLAYBACK_TIME_REMAINING_S" | "PLAYBACK_TIME_REMAINING_SECONDS" => playback_value(name, cx)
         "DATETIME" => Value.of(cx.now.clone())
@@ -392,7 +392,9 @@ priv fn plain_value(name: str, t: fycore.Track, cx: Context) -> Value {
         "ISINARCHIVE" => Value.of(if fycore.archive.is_inside(t.path) { "1" } else { "" })
         "ISVIRTUAL" => Value.of(if fycore.disc.is_disc(t.path) { "1" } else { "" })
         "ISLIVESTREAM" => Value.of(if fycore.playlist.is_remote(t.path) && t.duration_ms == 0 { "1" } else { "" })
-        "PLAYINGICON" | "INPUT_DECODER" => Value {}
+        "INPUT_DECODER" => if cx.playback is .Some(b) { if b.decoder.is_empty() { Value {} } else { Value.of(b.decoder.clone()) } } else { Value {} }
+        // Lists draw it as a picture where it's alone.
+        "PLAYINGICON" => if cx.row is .None { Value {} } else if cx.playback is .Some(b) { Value.of(if b.state == .Paused { "⏸" } else { "▶" }) } else { Value {} }
         // They stand for themselves, for whatever shows the script to put a picture there.
         "FRONTCOVER" | "BACKCOVER" | "ARTISTPICTURE" => Value.of("%${std.text.lower(name)}%")
         "IS_QUEUE_CURRENT" | "IS_QUEUE_UPCOMING" | "IS_QUEUE_PLAYED" => Value {}

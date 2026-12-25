@@ -218,7 +218,9 @@ priv fn tell_all(list: u64) needs { ProjectM, std.Unsafe, std.sys.Stdio } {
 }
 
 priv fn fill(list: u64, folders: Vec<str>) needs { ProjectM } {
-    provide { std.mem.Arena } { for folder in folders { if (try std.ffi.CStr.from_str(folder)).ok() is .Some(path) { let _ = ProjectM.add_folder(list, path, true, false) } } }
+    // The folders in them don't count if that comes first.
+    let deep = !folders.contains("--flat")
+    provide { std.mem.Arena } { for folder in folders { if (try std.ffi.CStr.from_str(folder)).ok() is .Some(path) { let _ = ProjectM.add_folder(list, path, deep, false) } } }
     // By their paths, so that the order is the same each time.
     ProjectM.sort(list, 0, ProjectM.list_size(list), 0, 0)
 }

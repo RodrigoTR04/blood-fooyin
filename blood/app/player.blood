@@ -128,6 +128,8 @@ pub enum Msg {
     /// Whether ratings are written to files too.
     ToggleRatingsInFiles
     ReadRatings(fycore.RatingRead)
+    /// Goes a step on or back while a seek bar has the keyboard.
+    StepFocused(i64)
     RatingTag(str)
     /// Whether the library notices changes in its folders by itself.
     ToggleWatching
@@ -141,6 +143,13 @@ pub enum Msg {
     Aim(AimMsg)
     Station(StationMsg)
     Strips(StripMsg)
+    /// Copies what a part with a script says.
+    CopyWritten(u64)
+    Command(CommandMsg)
+    /// Plays or pauses, if it isn't so already.
+    OnlyPlay(bool)
+    /// projectM over the whole screen.
+    FullScenes
     Mirror(MirrorMsg)
     Lists(ListMsg)
     Texts(TextsMsg)
@@ -278,6 +287,7 @@ pub struct Heard {
     /// How the device is open.
     pub out_rate: u64 = 0
     pub out_channels: u64 = 0
+    pub kbps: u64 = 0
 }
 
 /// Where a track that's playing came from.
@@ -465,6 +475,13 @@ pub struct Player {
     pub choosing_devices: bool = false
     /// Whether to look for `devices` again.
     pub wants_devices: bool = false
+    /// When they were last looked for.
+    pub devices_at: i64 = 0
+    pub reading: fyaudio.ReadStyle = fyaudio.ReadStyle {}
+    /// How many thousand bits a second of what's playing takes now, or 0.
+    pub kbps: u64 = 0
+    /// Whether a seek bar has the keyboard.
+    pub seek_focus: bool = false
     pub organise: OrganisePage = OrganisePage {}
     pub scrobble: ScrobblePage = ScrobblePage {}
     pub telling: TellSettings = TellSettings {}
@@ -504,6 +521,8 @@ pub struct Player {
     pub options: OptionTable = new_options()
     pub part_page: PartPage = PartPage {}
     pub aim: Option<f32> = .None
+    pub command_picker: Option<CommandPicker> = .None
+    pub asked_program: str = ""
     pub station: StationPage = StationPage {}
     /// The playlist of the user's own that was shown last.
     pub last_own: u64 = LIBRARY
@@ -1340,6 +1359,7 @@ pub fn Player.heard(mut p: Player, h: Heard, mut out: Vec<fyaudio.Command>, mut 
         p.state = h.state
         p.length_ms = h.duration_ms
         p.out_rate = h.out_rate
+        p.kbps = h.kbps
         p.out_channels = h.out_channels
         p.position_ms = place_in_song(p, h.position_ms)
         if h.position_ms > 0 {
@@ -1840,6 +1860,27 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if p.message_fresh && fycore.date.now_ms() - p.message_since > 5000 { p.message_fresh = false }
             p.tell_texts()
             p.tell_free()
+            if p.drag.edits_at is .Some(e) { if fycore.date.now_ms() >= e.1 {
+                p.drag.edits_at = .None
+                p.update_cell(.Start(.Some(e.0)))
+            } }
+            let reading = fyaudio.ReadStyle { splits: p.flag("Tagging/SplitId3v23SemicolonSeparatedTags"), cyrillic: p.opt("Encoding/PreferredFallbackEncoding") == "windows-1251" }
+            if reading != p.reading {
+                p.reading = reading.clone()
+                jobs.push(.ReadThatWay { how: reading })
+            }
+            let rules = fyaudio.StreamRules { buffer_ms: p.num("Engine/RemoteBufferLengthMs").to_u64(), start_ms: p.num("Engine/RemotePrebufferMs").to_u64(), open_ms: p.num("Engine/RemoteOpenTimeoutMs").to_u64(), hold_kb: p.num("Engine/RemoteReadAheadKb").to_u64(), count_ms: p.num("Engine/VBRUpdateInterval").to_u64() }
+            let plain = fycore.text.lower(p.opt("Engine/OutputResamplerPreference")).starts_with("resampler (ffmpeg)")
+            if p.sound.effects.stream != rules || p.sound.effects.plain_match != plain {
+                p.sound.effects.stream = rules
+                p.sound.effects.plain_match = plain
+                out.push(.SetEffects { effects: p.sound.effects })
+            }
+            let refresh_ms = p.num("Engine/OutputDeviceRefreshMs")
+            if refresh_ms > 0 && fycore.date.now_ms() - p.devices_at >= refresh_ms {
+                p.devices_at = fycore.date.now_ms()
+                p.wants_devices = true
+            }
             read_own_columns(mut p)
             p.measure_selected()
             p.want_cover()
@@ -2009,9 +2050,17 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .SelectRun { at, count, toggle } => p.select_run(at, count, toggle)
         .SettingsFile(m) => p.update_settings_file(m)
         .Visual(m) => p.update_visual(m)
+        .StepFocused(by) => seek_by(mut p, p.habits.near_ms() * by)
         .Aim(m) => { if p.update_aim(m) is .Some(then) { p.update(then, mut out, mut jobs) } }
         .Station(m) => p.update_station(m)
         .Strips(m) => p.update_strips(m)
+        .CopyWritten(at) => { p.arrange.to_clipboard = without_marks(p.free.texts.lookup(at) ?? "") }
+        .Command(m) => p.update_command(m, mut out, mut jobs)
+        .OnlyPlay(on) => { if on != (p.state == fyaudio.PLAYING) { p.update(.TogglePlay, mut out, mut jobs) } }
+        .FullScenes => {
+            p.scenes.whole = !p.scenes.whole
+            if p.full_screen != p.scenes.whole { p.keys.wants_full_screen = true }
+        }
         .RatingTag(text) => { p.rating_tag = text.clone() }
         .ReadRatings(how) => {
             if how.text() == p.rating_read.text() { return }
@@ -2247,7 +2296,10 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.cell = .None
             let was = at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at]))
             // Pressing the only one that's selected again is for changing it, if that's wanted.
-            p.drag.edits = if p.habits.edits_cells && !toggle && !extend && p.selected.len() == 1 && at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at])) { column } else { .None }
+            p.seek_focus = false
+            // The second of two presses isn't for that.
+            let waited = !(std.mem.take(mut p.drag.edits_at) is .None)
+            p.drag.edits = if !waited && p.habits.edits_cells && !toggle && !extend && p.selected.len() == 1 && at < p.shown.len() && p.selected.contains(p.row_id(p.shown[at])) { column } else { .None }
             let waits = p.take_row(at) && !toggle && !extend
             if !waits { p.update(.Select { at, toggle, extend }, mut out, mut jobs) }
             p.update_drag(if p.flag("Interface/DragOnlyAfterSelect") && !was && !toggle && !extend { .Sweep { row: .Some(at), within, x, y, left } } else { .Take { x, y } }, mut out, mut jobs)

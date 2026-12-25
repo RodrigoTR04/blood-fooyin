@@ -151,7 +151,7 @@ priv fn add_asf_tags(mut t: fycore.Track, path: str) needs { std.sys.Fs } {
     }
 }
 
-priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
+priv fn read_open(file: u64, path: str, how: ReadStyle) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
     let audio = TagLib.audio(file)
     let t = fycore.Track {
         path: path.clone()
@@ -178,8 +178,8 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
     if t.disc_total.is_empty() { t.disc_total = first(file, c"TOTALDISCS") }
     t.set_number(first(file, c"TRACKNUMBER"))
     t.set_disc(first(file, c"DISCNUMBER"))
-    if ends_with_any(path, [".mp1", ".mp2", ".mp3", ".aif", ".aiff", ".wav", ".dsf"]) { put_right_latin(mut t) }
-    if is_older_id3(file) {
+    if ends_with_any(path, [".mp1", ".mp2", ".mp3", ".aif", ".aiff", ".wav", ".dsf"]) { put_right_latin(mut t, how) }
+    if how.splits && is_older_id3(file) {
         t.artists = split_older("ARTIST", t.artists)
         t.genres = split_older("GENRE", t.genres)
         t.composers = split_older("COMPOSER", t.composers)
@@ -191,14 +191,23 @@ priv fn read_open(file: u64, path: str) -> fycore.Track needs { TagLib, std.Unsa
     t
 }
 
+/// How tags and other text are read.
+@derive(Eq)
+pub struct ReadStyle {
+    /// Whether several values in ID3v2.3, which has no way to say where one ends, are taken apart where there's a semicolon.
+    pub splits: bool = true
+    /// Whether text that could be Latin or Cyrillic is Cyrillic.
+    pub cyrillic: bool = false
+}
+
 /// Reads a file's tags. A file TagLib can't read gives a track with only its path.
-pub fn read_tags(path: str) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
+pub fn read_tags(path: str, how: ReadStyle = ReadStyle {}) -> fycore.Track needs { TagLib, std.Unsafe, std.sys.Fs } {
     if is_tak(path) { return read_tak(path) }
     let file = provide { std.mem.Arena } {
         try { TagLib.open(std.ffi.CStr.from_str(path)?) } catch { std.Malformed { .. } => 0 }
     }
     if file == 0 { return fycore.Track { path: path.clone() } }
-    let track = if TagLib.is_valid(file) != 0 { read_open(file, path) } else { fycore.Track { path: path.clone() } }
+    let track = if TagLib.is_valid(file) != 0 { read_open(file, path, how) } else { fycore.Track { path: path.clone() } }
     TagLib.free(file)
     let rate = read_mp4_rate(path)
     if !rate.is_empty() { track.set_tag("RATE", [rate]) }

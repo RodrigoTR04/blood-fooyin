@@ -53,6 +53,8 @@ pub enum Job {
     UseSongs { style: fycore.songs.SongStyle }
     /// Changes how ratings are read from tags.
     ReadRatings { how: fycore.RatingRead }
+    /// Has files be read that way from now on, and those that are known the next time they change.
+    ReadThatWay { how: fyaudio.ReadStyle }
     /// Looks through every folder for changes.
     LookAgain
     /// Ends that where it is, or any other looking through folders. What was found stays.
@@ -126,7 +128,7 @@ pub enum Job {
     /// Does it, as it was planned.
     Organise { organising: Organising, steps: Vec<Step> }
     /// Puts files in the trash. `data` is the folder with the user's data.
-    ThrowAway { paths: Vec<str>, data: str, forever: bool = false }
+    ThrowAway { paths: Vec<str>, data: str, forever: bool = false, tidy: bool = false }
     /// Remembers these radio stations.
     SaveStations { stations: Vec<fycore.Track> }
 }
@@ -249,7 +251,7 @@ priv fn stat_file(path: str) -> std.sys.Stat needs { std.sys.Fs } fails { std.sy
 /// The tags of a file, or of each song in it. The file is at `place`, and called `path`.
 priv fn tags_in(x: Index, place: str, path: str) -> Vec<fycore.Track> needs { std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
     if !fycore.songs.is_song_file(path) {
-        let t = fyaudio.read_tags(place)
+        let t = fyaudio.read_tags(place, x.reading)
         if fyaudio.lacks_something(t, path) { fyaudio.fill_in(mut t, place) }
         return [t]
     }
@@ -748,7 +750,7 @@ priv fn save_batch(
 priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let store = Store.open(db_path)?
     defer Store.close(move store)
-    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?), ratings: fycore.read_rating_read(store.setting("RatingRead")?), list_rules: read_list_rules(store.setting("Lists")?) }
+    let x = Index { stats: stored_stats(mut store)?, left_out: read_left_out(mut store)?, cue_rules: fycore.cue.read_rules(store.setting("CueRules")?), songs: fycore.songs.read_song_style(store.setting("Songs")?), reading: fyaudio.ReadStyle { splits: !store.setting("Reading")?.starts_with("whole"), cyrillic: store.setting("Reading")?.ends_with("cyrillic") }, ratings: fycore.read_rating_read(store.setting("RatingRead")?), list_rules: read_list_rules(store.setting("Lists")?) }
     x.rules = fycore.regroup.read_rules(store.setting("PlaybackStatistics")?)
     x.grouping = grouping_of(x.rules)
     let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs, rating_read: x.ratings.clone(), lists: x.list_rules.clone(), sharing: x.rules.clone() })
@@ -953,6 +955,10 @@ priv fn do_job(
             let _ = found.send(.Tracks { tracks: all })
             let _ = found.send(.Note { message: "Ratings are read that way now" })
         }
+        .ReadThatWay { how } => {
+            store.set_setting("Reading", "${if how.splits { "split" } else { "whole" }} ${if how.cyrillic { "cyrillic" } else { "any" }}")?
+            x.reading = how
+        }
         .LookAgain => {
             scan_all(mut store, mut x, mut w, jobs, found)?
             check_listed(mut store, mut x, jobs, found)?
@@ -1066,7 +1072,10 @@ priv fn do_job(
             let _ = found.send(.Planned { steps: plan(organising, known, store.folders()?) })
         }
         .Organise { organising, steps } => organise(mut store, mut x, organising, steps, jobs, found)?
-        .ThrowAway { paths, data, forever } => throw_away(mut store, mut x, paths, data, forever, jobs, found)?
+        .ThrowAway { paths, data, forever, tidy } => {
+            throw_away(mut store, mut x, paths, data, forever, jobs, found)?
+            if tidy { for path in paths { if (try stat_file(path)).is_err() { remove_empty(folder_of(path), store.folders()?) } } }
+        }
         .SaveStations { stations } => store.save_stations(stations)?
     }
 }
@@ -1201,7 +1210,7 @@ priv fn tracks_at(x: Index, paths: Vec<str>, library: Map<str, fycore.Track>) ->
 }
 
 /// The text in a file.
-priv fn decode_text(bytes: Vec<u8>) -> str needs { fyaudio.TagLib, std.Unsafe } { fyaudio.decode_text(bytes) }
+priv fn decode_text(bytes: Vec<u8>, how: fyaudio.ReadStyle = fyaudio.ReadStyle {}) -> str needs { fyaudio.TagLib, std.Unsafe } { fyaudio.decode_text(bytes, how) }
 
 /// Reads the playlist file at `path`. Files that are gone and addresses, which can't be played yet, are left out.
 priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<Found>) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { std.sys.IoError } {
@@ -1212,7 +1221,7 @@ priv fn read_playlist(x: Index, path: str, plays: bool, found: std.sync.Channel<
 
 /// What a playlist file has, and how many of its entries can't be found.
 priv fn playlist_tracks(x: Index, path: str) -> (Vec<fycore.Track>, u64) needs { std.sys.Clock, std.sys.Fs, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { std.sys.IoError } {
-    let text = decode_text(std.sys.Fs.read(path)?)
+    let text = decode_text(std.sys.Fs.read(path)?, x.reading)
     let dir = folder_of(path)
     let entries = if std.text.lower(path).ends_with(".pls") {
         fycore.playlist.read_pls(text, dir)

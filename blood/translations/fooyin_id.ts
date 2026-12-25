@@ -77,6 +77,13 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>Value ReplayGain ditulis ke tajuk Opus ketika memperbarui metadata</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Artist</source>
@@ -197,6 +204,17 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Tampilan</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Konfigurasikan…</translation>
+    </message>
+</context>
+<context>
     <name>desktop</name>
     <message>
         <source>Playlist</source>
@@ -238,10 +256,6 @@
 </context>
 <context>
     <name>editing</name>
-    <message>
-        <source>Configure…</source>
-        <translation>Konfigurasikan…</translation>
-    </message>
     <message>
         <source>Replace</source>
         <translation>Timpa</translation>
@@ -429,10 +443,6 @@
 </context>
 <context>
     <name>options_play</name>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Tampilan</translation>
-    </message>
     <message>
         <source>Disabled</source>
         <translation type="unfinished">Nonaktif</translation>

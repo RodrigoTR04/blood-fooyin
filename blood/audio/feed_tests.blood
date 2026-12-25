@@ -1,0 +1,46 @@
+namespace fyaudio
+
+test "a station is read ahead, but not too far" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.path.join(dir.path(), "a.wav")
+        std.sys.Fs.write(path, still_wav(8192, 20_000))?
+        let .Some(d) = move Decoder.open(path) else { assert false; return }
+        d.start_counting()
+        let asks = std.sync.Channel.new<Fed>(0)
+        let pieces = std.sync.Channel.unbounded<FedPiece>()
+        let wanted = Atomic.new<u64>(1)
+        let busy = Atomic.new<bool>(false)
+        let frames: u64 = 0
+        let ends: u64 = 0
+        let kbps: u64 = 0
+        let waiting: u64 = 0
+        scope {
+            let reader = fork { run_feed(asks, pieces, wanted, busy) }
+            let _ = asks.send(Fed { id: 1, decoder: move d, most: 4 })
+            std.sys.Clock.sleep(std.time.millis(100))
+            waiting = pieces.len()
+            for _ in 0..200 {
+                if move pieces.recv_timeout(1_000_000_000) is .Ok(one) {
+                    kbps = std.num.max(kbps, one.kbps)
+                    frames += one.samples.len() / 2
+                    if one.samples.is_empty() {
+                        ends += 1
+                        break
+                    }
+                }
+            }
+            asks.close()
+            reader.join_ok()
+        }
+        assert waiting == 4 && frames == 20_000 && ends == 1 && !busy.load(.Acquire)
+        assert kbps == 0 || kbps == 256
+        asks.close_drain() { move x => x.decoder.close() }
+        let _ = pieces.into_vec()
+    }
+}
+
+test "how much there has to be before a station starts" {
+    assert (StreamRules {}).enough_ms() == 1500 && (StreamRules { start_ms: 100 }).enough_ms() == 500 && (StreamRules { buffer_ms: 2000, start_ms: 5000 }).enough_ms() == 2000
+}

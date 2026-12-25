@@ -685,6 +685,33 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Image allocation limit</source>
+        <translation type="unfinished">Limite d'allocation d'images</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Barre de Recherche</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>Niveau de compression</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation type="unfinished">Intervalle de mise-à-jour du VBR (débit variable)</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation type="unfinished">Préserver la date et l'heure</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Étiquetage</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -970,6 +997,25 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Bouton</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Affichage</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Icône</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configurer…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Convert</source>
@@ -1068,10 +1114,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Changer l'orientation</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configurer…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1283,10 +1325,6 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation type="unfinished">Texte</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Désactiver</translation>
     </message>
@@ -1492,10 +1530,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Illustration</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Étiquetage</translation>
     </message>
     <message>
         <source>Custom conversion…</source>
@@ -1730,10 +1764,6 @@
         <translation type="unfinished">Afficher la piste lue de la file d'attente</translation>
     </message>
     <message>
-        <source>Icon</source>
-        <translation>Icône</translation>
-    </message>
-    <message>
         <source>Browser Mode</source>
         <translation type="unfinished">Mode de navigation</translation>
     </message>
@@ -1934,10 +1964,6 @@
     <message>
         <source>Silence</source>
         <translation type="unfinished">Silence</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Affichage</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -2199,6 +2225,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Premier Plan (clair)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Texte</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -2774,13 +2804,6 @@
     </message>
 </context>
 <context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Bouton</translation>
-    </message>
-</context>
-<context>
     <name>part_frames</name>
     <message>
         <source>Value</source>
@@ -2855,6 +2878,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Résolution</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Lien</translation>
     </message>
 </context>
 <context>
@@ -2934,10 +2964,6 @@
     <message>
         <source>Shadow</source>
         <translation>Ombre</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Lien</translation>
     </message>
 </context>
 <context>

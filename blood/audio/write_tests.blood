@@ -170,3 +170,23 @@ test "values from ID3v2.3 are split like in the C++ version" {
     assert split_older("GENRE", ["Rock; Pop;"]) == ["Rock", "Pop"] && split_older("MOOD", ["x;y"]) == ["x", "y"]
     assert split_older("LYRICS", ["x;y"]) == ["x;y"] && split_older("ALBUMARTIST", ["a / b;c"]) == ["a / b;c"]
 }
+
+test "files without tags can get an APE tag" {
+    provide { std.sys.Host, TagLib, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fyaudio")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = copied(dir.path(), "audiotest.mp3")?
+        // Without what's in front and at the end of it.
+        let bytes = std.sys.Fs.read(path)?
+        let start = if bytes[0] == 'I' { (bytes[6].to_u64() << 21 | bytes[7].to_u64() << 14 | bytes[8].to_u64() << 7 | bytes[9].to_u64()) + 10 } else { 0 }
+        let end = if bytes[bytes.len() - 128] == 'T' && bytes[bytes.len() - 127] == 'A' { bytes.len() - 128 } else { bytes.len() }
+        std.sys.Fs.write(path, [bytes[i] for i in start..end])?
+        assert read_tags(path).title.is_empty()
+        let t = fycore.Track { path: path.clone(), title: "Jóga 坂", album: "Homogenic", artists: ["One", "Two"], track_number: "3", date: "1997" }
+        assert write_tags(t, ["TITLE", "ALBUM", "ARTIST", "TRACKNUMBER", "DATE"], TagStyle { ape: true }) == ""
+        let after = read_tags(path)
+        assert after.title == t.title && after.album == t.album && after.artists == t.artists && after.track_number == "3" && after.date == "1997"
+        let now = std.sys.Fs.read(path)?
+        assert now.len() > end - start + 128 && now[now.len() - 128] == 'T' && now[now.len() - 2] == 3 && now[0] != 'I'
+    }
+}

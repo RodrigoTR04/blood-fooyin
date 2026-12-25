@@ -257,6 +257,13 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Žymėjimas</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -436,6 +443,13 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Demonstracija</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Volume</source>
@@ -548,10 +562,6 @@
         <source>Mute</source>
         <translation type="unfinished">Išjungti garsą</translation>
     </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Tekstas</translation>
-    </message>
 </context>
 <context>
     <name>gain</name>
@@ -609,10 +619,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Iliustracija</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Žymėjimas</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -825,10 +831,6 @@
         <source>Filename</source>
         <translation type="unfinished">Failo pavadinimas</translation>
     </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Demonstracija</translation>
-    </message>
 </context>
 <context>
     <name>options_visuals</name>
@@ -987,6 +989,10 @@
         <translation>Pirmasis planas (Ryšku)</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Tekstas</translation>
+    </message>
+    <message>
         <source>Placeholder text</source>
         <translation>Laikinas tekstas</translation>
     </message>
@@ -1100,6 +1106,13 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Nuoroda</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -1119,10 +1132,6 @@
     <message>
         <source>Shadow</source>
         <translation>Šešėlis</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Nuoroda</translation>
     </message>
 </context>
 <context>

@@ -181,6 +181,10 @@ priv fn differences(path: str, changes: Vec<fycore.Tag>, kept: Vec<fycore.Tag>) 
 priv fn save_changes(path: str, changes: Vec<fycore.Tag>, style: TagStyle, keep_newer: bool) -> str needs { TagLib, std.Unsafe, std.sys.Fs } {
     let file = open_file(path)
     if file == 0 { return "the file can't be opened" }
+    if style.ape && TagLib.is_valid(file) != 0 && is_untagged(file) {
+        TagLib.free(file)
+        return add_ape(path, changes, style.short)
+    }
     let problem = if TagLib.is_valid(file) == 0 { "the file can't be opened" } else { change_open(file, path, changes) }
     if problem.is_empty() && !save_open(file, style, keep_newer) { problem = "the file can't be written" }
     TagLib.free(file)

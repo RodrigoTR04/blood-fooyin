@@ -99,7 +99,7 @@ priv fn wide_score(text: str, encoding: str, known: Set<u32>) -> f64 {
 }
 
 /// What text that isn't UTF-8 is most likely encoded as. It's empty if it's no kind of text.
-pub fn guess_encoding(all: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
+pub fn guess_encoding(all: Vec<u8>, how: ReadStyle = ReadStyle {}) -> str needs { TagLib, std.Unsafe } {
     let bytes = all.clone()
     if all.len() > ENOUGH {
         // Not in the middle of a character, as far as lines have none.
@@ -125,6 +125,7 @@ pub fn guess_encoding(all: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
             best = name.clone()
         }
     }
+    if how.cyrillic && (best == "CP1252" || best == "CP1250") && !(decode_as(bytes, "CP1251") is .None) { return "CP1251" }
     best
 }
 
@@ -149,7 +150,7 @@ priv fn decode_utf16(bytes: Vec<u8>, big: bool, has_mark: bool) -> str {
 }
 
 /// The text in a file, which is UTF-8 or UTF-16, or else what's likely for it.
-pub fn decode_text(bytes: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
+pub fn decode_text(bytes: Vec<u8>, how: ReadStyle = ReadStyle {}) -> str needs { TagLib, std.Unsafe } {
     if bytes.len() > 1 && bytes[0] == 0xff && bytes[1] == 0xfe { return decode_utf16(bytes, false, true) }
     if bytes.len() > 1 && bytes[0] == 0xfe && bytes[1] == 0xff { return decode_utf16(bytes, true, true) }
     // Without the mark, every other byte is still 0 for most letters.
@@ -162,7 +163,7 @@ pub fn decode_text(bytes: Vec<u8>) -> str needs { TagLib, std.Unsafe } {
         if text.contains("\u{1b}$") { if decode_as(bytes, "ISO-2022-JP") is .Some(other) { return other } }
         return if text.starts_with("\u{feff}") { text[3..].clone() } else { text }
     }
-    decode_as(bytes, guess_encoding(bytes)) ?? std.text.from_windows_1252(bytes)
+    decode_as(bytes, guess_encoding(bytes, how)) ?? std.text.from_windows_1252(bytes)
 }
 
 /// Whether every character is one of the first 256, and any isn't ASCII, as it is when TagLib took text for Latin-1.
@@ -176,7 +177,7 @@ priv fn may_be_latin(s: str) -> bool {
 }
 
 /// Puts right the tags in ID3 that say they're Latin-1 but aren't, going by all of them together.
-priv fn put_right_latin(mut t: fycore.Track) needs { TagLib, std.Unsafe } {
+priv fn put_right_latin(mut t: fycore.Track, how: ReadStyle) needs { TagLib, std.Unsafe } {
     let texts: Vec<str> = [t.title.clone(), t.album.clone(), t.comment.clone()]
     for list in [t.artists.clone(), t.album_artists.clone(), t.genres.clone(), t.composers.clone(), t.performers.clone()] { for v in list { texts.push(v.clone()) } }
     for e in t.extra { for v in e.values { texts.push(v.clone()) } }
@@ -186,7 +187,7 @@ priv fn put_right_latin(mut t: fycore.Track) needs { TagLib, std.Unsafe } {
         bytes.push('\n')
     } }
     if bytes.is_empty() { return }
-    let name = guess_encoding(bytes)
+    let name = guess_encoding(bytes, how)
     // Latin is what it's been read as already.
     if name.is_empty() || name == "CP1252" { return }
     t.title = as_meant(t.title, name)

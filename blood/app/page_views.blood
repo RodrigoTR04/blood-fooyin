@@ -63,6 +63,7 @@ fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
             let on: Vec<(str, bool)> = [("Convert mono to stereo", e.stereo), ("Downmix to mono", e.mono), ("Equaliser", p.equaliser.on), ("Playback Rate Shift", e.speed != 1.0), ("Pitch Shift", e.pitch != 0.0), ("Resampler", e.fixed_rate > 0), ("Reverse stereo channels", e.swapped), ("Skip Silence", e.skip_silence)]
             if c.place.0 > 200.0 { for x in on { out.push(ViewRow { cells: [p.look.say(x.0)], id: x.0.clone() }) } } else if c.place.1 > 200.0 { for x in on { if x.1 { out.push(ViewRow { cells: [p.look.say(x.0)], id: x.0.clone() }) } } }
         }
+        "Advanced" => return p.advanced_rows()
         "Playback/Output/Devices" => { let some = p.offered_devices(); for i in 0..p.devices.len() { out.push(ViewRow { cells: ["${tick(some.contains(i))}${p.devices[i].title}", p.look.say("<not set>"), p.look.say("Automatic")], id: p.devices[i].name.clone() }) } }
         "Keyboard Shortcuts" => {
             let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
@@ -137,6 +138,10 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
             p.prefs.row = .Some(n)
             let .Some(r) = p.chosen_row() else { return }
             if r.id.is_empty() { return }
+            if path == "Advanced" {
+                p.press_advanced(r.id, n)
+                return
+            }
             let at = fycore.leading_number(r.id)
             let twice = msg is .Twice(_)
             let table = fields_on(path)
@@ -247,6 +252,10 @@ priv const TYPED_PAGES: [str; 5] = ["Library/Filters", "Library/Sorting", "Taggi
 fn Player.set_cell(mut p: Player, path: str, cell: u64, text: str) {
     let .Some(r) = p.chosen_row() else { return }
     let at = fycore.leading_number(r.id)
+    if path == "Advanced" {
+        p.type_advanced(r.id, text)
+        return
+    }
     if !fields_on(path).is_empty() {
         let all = p.fields_of(fields_on(path))
         if at >= all.len() { return }

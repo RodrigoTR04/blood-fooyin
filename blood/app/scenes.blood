@@ -4,6 +4,7 @@ namespace fooyin
 /// What the C++ version starts with.
 @derive(Eq)
 pub struct SceneSettings {
+    /// Where they are. Several folders have a `;` between them.
     pub folder: str = ""
     /// The file of the scene that was there last, if that's to be remembered.
     pub last: str = ""
@@ -20,6 +21,12 @@ pub struct SceneSettings {
     pub beat: u64 = 10
     pub mesh: u64 = 48
     pub aspect: bool = true
+    /// How many pictures there are in a second, how high the mesh is, or 0 for as the width, and whether folders in the folders count.
+    pub fps: u64 = 60
+    pub mesh_high: u64 = 0
+    pub deep: bool = true
+    /// The folders of scenes that are wanted, or none for all.
+    pub kinds: Vec<str> = []
 }
 
 pub enum SceneMsg {
@@ -30,6 +37,10 @@ pub enum SceneMsg {
     Use
     Next
     Previous
+    /// Any of those that may come.
+    Random
+    /// Whether one of the folders of scenes is wanted.
+    Kind(str)
     Set(SceneSettings)
     /// What the names in the list have to have in them.
     Find(str)
@@ -78,6 +89,8 @@ pub struct Scenes {
     /// The user's favourites, also below the folder.
     pub favourites: Vec<str> = []
     pub only_favourites: bool = false
+    /// Whether it's over the whole screen.
+    pub whole: bool = false
 }
 
 /// As many pixels as it's worth drawing.
@@ -88,15 +101,17 @@ priv const SCENE_WAIT: u64 = 10_000_000_000
 priv fn digit(on: bool) -> str { if on { "1" } else { "0" } }
 
 pub fn SceneSettings.text(s: SceneSettings) -> str {
-    "${s.seconds} ${s.soft} ${digit(s.hard)} ${s.hard_seconds} ${s.hard_ease} ${s.beat} ${s.mesh} ${digit(s.aspect)} ${digit(s.locked)} ${digit(s.shuffle)} ${digit(s.remember)}\t${s.folder}\t${s.last}"
+    "${s.seconds} ${s.soft} ${digit(s.hard)} ${s.hard_seconds} ${s.hard_ease} ${s.beat} ${s.mesh} ${digit(s.aspect)} ${digit(s.locked)} ${digit(s.shuffle)} ${digit(s.remember)} ${s.fps} ${s.mesh_high} ${digit(s.deep)}\t${s.folder}\t${s.last}\t${std.text.join(s.kinds, "|")}"
 }
 
 pub fn read_scenes(text: str) -> SceneSettings {
     let parts = text.split("\t")
     let usual = SceneSettings {}
-    if parts.len() != 3 { return usual }
+    if parts.len() != 3 && parts.len() != 4 { return usual }
     let all = parts[0].split(" ")
-    if all.len() != 11 { return usual }
+    // The last three came later.
+    if all.len() != 11 && all.len() != 14 { return usual }
+    let more = all.len() > 11
     let n: Vec<u64> = [fycore.leading_number(x) for x in all]
     SceneSettings {
         folder: parts[1].clone()
@@ -112,6 +127,10 @@ pub fn read_scenes(text: str) -> SceneSettings {
         locked: n[8] == 1
         shuffle: n[9] == 1
         remember: n[10] == 1
+        fps: if more { std.num.clamp(n[11], 10, 240) } else { usual.fps }
+        mesh_high: if more { std.num.min(n[12], 256) } else { 0 }
+        deep: !more || n[13] == 1
+        kinds: if parts.len() > 3 && !parts[3].is_empty() { parts[3].split("|") } else { [] }
     }
 }
 
@@ -119,7 +138,7 @@ priv fn tenths(n: u64) -> str { "${n / 10}.${n % 10}" }
 
 /// The settings as the program takes them.
 pub fn SceneSettings.orders(s: SceneSettings) -> str {
-    "fps=30 duration=${s.seconds} soft=${tenths(s.soft)} hard=${digit(s.hard)} hard-duration=${s.hard_seconds} hard-sensitivity=${tenths(s.hard_ease)} beat=${tenths(s.beat)} mesh-width=${s.mesh} mesh-height=${s.mesh * 3 / 4} aspect=${digit(s.aspect)} locked=${digit(s.locked)} shuffle=${digit(s.shuffle)}"
+    "fps=${s.fps} duration=${s.seconds} soft=${tenths(s.soft)} hard=${digit(s.hard)} hard-duration=${s.hard_seconds} hard-sensitivity=${tenths(s.hard_ease)} beat=${tenths(s.beat)} mesh-width=${s.mesh} mesh-height=${if s.mesh_high > 0 { s.mesh_high } else { s.mesh * 3 / 4 }} aspect=${digit(s.aspect)} locked=${digit(s.locked)} shuffle=${digit(s.shuffle)}"
 }
 
 pub fn Scenes.folder(s: Scenes) -> str { if s.settings.folder.is_empty() { s.usual.clone() } else { s.settings.folder.clone() } }
@@ -131,7 +150,7 @@ pub fn Scenes.name(s: Scenes) -> str {
     file.clone()
 }
 
-pub fn Player.update_scenes(mut p: Player, msg: SceneMsg) {
+pub fn Player.update_scenes(mut p: Player, msg: SceneMsg) needs { std.sys.Clock } {
     match msg {
         .Open => {
             close_pages(mut p)
@@ -146,7 +165,15 @@ pub fn Player.update_scenes(mut p: Player, msg: SceneMsg) {
             p.scenes.start_over()
         }
         .Find(text) => { p.scenes.find = text.clone() }
-        .Go(name) => p.scenes.to_ask.push(.Do { what: 'G', with: std.path.join(p.scenes.folder(), name) })
+        .Go(name) => p.scenes.to_ask.push(.Do { what: 'G', with: p.scenes.full(name) })
+        .Random => {
+            let all = p.scenes.wanted()
+            if !all.is_empty() { p.scenes.to_ask.push(.Do { what: 'G', with: p.scenes.full(all[(fycore.date.now_ms() * 7919 % 1_000_003).to_u64() % all.len()]) }) }
+        }
+        .Kind(name) => {
+            if p.scenes.settings.kinds.contains(name) { p.scenes.settings.kinds.retain({ k => k != name }) } else { p.scenes.settings.kinds.push(name.clone()) }
+            p.scenes.choose_some()
+        }
         .Favour(name) => {
             if p.scenes.favourites.contains(name) { p.scenes.favourites.retain({ f => f != name }) } else { p.scenes.favourites.push(name.clone()) }
             if p.scenes.only_favourites { p.scenes.choose_some() }
@@ -166,7 +193,28 @@ pub fn Player.update_scenes(mut p: Player, msg: SceneMsg) {
 }
 
 /// The paths of the scenes that may come, or nothing for all of them.
-priv fn Scenes.only(s: Scenes) -> str { if s.only_favourites { std.text.join([std.path.join(s.folder(), f) for f in s.favourites], "\n") } else { "" } }
+fn Scenes.only(s: Scenes) -> str { if s.only_favourites || !s.settings.kinds.is_empty() { std.text.join([s.full(f) for f in s.wanted()], "\n") } else { "" } }
+
+/// Those that may come: of the wanted folders, and only favourites if that's chosen.
+pub fn Scenes.wanted(s: Scenes) -> Vec<str> { [x.clone() for x in if s.only_favourites { s.favourites.clone() } else { s.all.clone() } if s.settings.kinds.is_empty() || s.settings.kinds.contains(kind_of_scene(x))] }
+
+/// The folder a scene is in, which says what kind it is.
+pub fn kind_of_scene(name: str) -> str {
+    let parts = name.split("/")
+    if parts.len() < 2 { return "" }
+    if name.starts_with("/") { parts[parts.len() - 2].clone() } else { parts[0].clone() }
+}
+
+/// All kinds there are.
+pub fn Scenes.all_kinds(s: Scenes) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in s.all { let k = kind_of_scene(x); if !k.is_empty() && !out.contains(k) { out.push(k) } }
+    out.sort()
+    out
+}
+
+/// The path of one. Those of the first folder are kept without that.
+priv fn Scenes.full(s: Scenes, name: str) -> str { if name.starts_with("/") { name.clone() } else { std.path.join(s.folder().split(";")[0].clone(), name) } }
 
 priv fn Scenes.choose_some(mut s: Scenes) {
     if s.running { s.to_ask.push(.Do { what: 'Y', with: s.only() }) }
@@ -174,8 +222,10 @@ priv fn Scenes.choose_some(mut s: Scenes) {
 
 /// Takes in which scenes there are.
 pub fn Scenes.take_all(mut s: Scenes, paths: Vec<str>) {
-    let start = "${s.folder()}/"
+    let start = "${s.folder().split(";")[0]}/"
     s.all = [if x.starts_with(start) { x[start.len()..].clone() } else { x.clone() } for x in paths if !x.is_empty()]
+    // Which are wanted can only be said once they're known.
+    if !s.settings.kinds.is_empty() { s.choose_some() }
 }
 
 /// The scenes to choose from, and how many there are.
@@ -183,7 +233,7 @@ pub fn Scenes.listed(s: Scenes) -> (Vec<str>, u64) {
     let wanted = std.text.lower(fycore.text.trimmed(s.find))
     let out: Vec<str> = []
     let count: u64 = 0
-    for x in if s.only_favourites { s.favourites.clone() } else { s.all.clone() } {
+    for x in s.wanted() {
         if !wanted.is_empty() && !std.text.lower(x).contains(wanted) { continue }
         count += 1
         if out.len() < MOST_LISTED { out.push(x.clone()) }
@@ -216,13 +266,13 @@ pub fn Player.next_scene_asks(mut p: Player, now: i64, width: f64, height: f64) 
             p.scenes.problem = p.look.say("Choose a folder with scenes in the settings")
             return out
         }
-        out.push(.Start { folder, settings: p.scenes.settings.orders(), scene: p.scenes.settings.last.clone(), only: p.scenes.only() })
+        out.push(.Start { folder: if p.scenes.settings.deep { folder } else { "--flat;$folder" }, settings: p.scenes.settings.orders(), scene: p.scenes.settings.last.clone(), only: p.scenes.only() })
         p.scenes.running = true
         p.scenes.waiting = false
     }
     // Something else to see is shown at once, even if nothing plays.
     let first = p.scenes.count == 0 || !out.is_empty()
-    if p.scenes.waiting || p.hidden || (!first && p.state != fyaudio.PLAYING) || now - p.scenes.last_ms < VISUAL_PACE - 5 { return out }
+    if p.scenes.waiting || p.hidden || (!first && p.state != fyaudio.PLAYING) || now - p.scenes.last_ms < 1000 / std.num.max(p.scenes.settings.fps, 1).to_i64() - 3 { return out }
     // The sound that was heard since the last picture, for two channels.
     let h = p.visual.heard
     let samples: Vec<f32> = []
@@ -359,7 +409,7 @@ pub fn run_scenes(asks: std.sync.Channel<SceneAsk>, found: std.sync.Channel<Scen
         if ask is .Start { folder, settings, scene, only } {
             if !((try std.sys.Fs.exists(program)).ok() ?? false) { let _ = found.send(.Problem("The program for projectM isn't next to the player")) } else {
                 let c = std.sys.command(program)
-                std.sys.arg(mut c, folder)
+                for one in folder.split(";") { let path = fycore.text.trimmed(one); if !path.is_empty() { std.sys.arg(mut c, path) } }
                 let how = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: false, reset_sigpipe: true }
                 if move (try std.sys.spawn_io(c, how)).ok() is .Some(new) {
                     let one = move new
@@ -390,7 +440,7 @@ pub fn draw_scene_words(p: Player, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn with_scenes(s: SceneSettings) -> Msg { Msg.Scenes(.Set(s.clone())) }
+fn with_scenes(s: SceneSettings) -> Msg { Msg.Scenes(.Set(s.clone())) }
 
 pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
     let s = p.scenes.settings
@@ -407,7 +457,7 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 820.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
         v.row("folder", line) { mut v =>
             v.text_box("label", look.say("Scenes"), .Fixed { pt: 70.0 }, .Hug, muted)
-            v.field("scenes-folder", look.say("The folder with projectM's presets"), p.scenes.typed, field) { move text => Msg.Scenes(.Folder(text)) }
+            v.field("scenes-folder", look.say("The folders with projectM's presets, with ; between them"), p.scenes.typed, field) { move text => Msg.Scenes(.Folder(text)) }
             button(mut v, look, "use", look.say("Use"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Scenes(.Use))
         }
         let words = if !p.scenes.problem.is_empty() { look.say(p.scenes.problem) } else if p.scene_show() is .None { look.say("Choose projectM under \"Moving with the music\" in the settings to see them.") } else if p.scenes.count == 0 { look.say("Play something to see them.") } else { look.fill("%1 of %2: %3", ["${p.scenes.at + 1}", "${p.scenes.count}", p.scenes.name()]) }
@@ -416,6 +466,8 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
             v.row("moves", line) { mut v =>
                 button(mut v, look, "previous-scene", look.say("Previous"), small, .Scenes(.Previous))
                 button(mut v, look, "next-scene", look.say("Next"), small, .Scenes(.Next))
+                button(mut v, look, "random-scene", look.say("Random preset"), small, .Scenes(.Random))
+                button(mut v, look, "full-scene", look.say("Full screen"), small, .FullScenes)
             }
         }
         draw_switch(mut v, look, "locked", look.say("Stay with this scene"), s.locked, with_scenes(SceneSettings { locked: !s.locked, ..s.clone() }))
@@ -433,6 +485,17 @@ pub fn draw_scenes_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
         draw_steps(mut v, look, "beat", look.say("How much beats move it"), tenths(s.beat), with_scenes(SceneSettings { beat: stepped(s.beat.to_i64(), -1, 0, 50).to_u64(), ..s.clone() }), with_scenes(SceneSettings { beat: stepped(s.beat.to_i64(), 1, 0, 50).to_u64(), ..s.clone() }))
         let meshes: [u64; 7] = [16, 32, 48, 64, 96, 128, 256]
         draw_steps(mut v, look, "mesh", look.say("Detail of the movement"), "${s.mesh} × ${s.mesh * 3 / 4}", with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, false), ..s.clone() }), with_scenes(SceneSettings { mesh: next_to(meshes, s.mesh, true), ..s.clone() }))
+        let highs: [u64; 8] = [0, 12, 24, 36, 48, 72, 96, 192]
+        draw_steps(mut v, look, "mesh-high", look.say("Mesh height"), if s.mesh_high == 0 { look.say("Automatic") } else { "${s.mesh_high}" }, with_scenes(SceneSettings { mesh_high: next_to(highs, s.mesh_high, false), ..s.clone() }), with_scenes(SceneSettings { mesh_high: next_to(highs, s.mesh_high, true), ..s.clone() }))
+        let rates: [u64; 8] = [15, 24, 30, 40, 60, 90, 120, 144]
+        draw_steps(mut v, look, "fps", look.say("Maximum frame rate"), "${s.fps}", with_scenes(SceneSettings { fps: next_to(rates, s.fps, false), ..s.clone() }), with_scenes(SceneSettings { fps: next_to(rates, s.fps, true), ..s.clone() }))
+        draw_switch(mut v, look, "deep", look.say("Scan subdirectories"), s.deep, with_scenes(SceneSettings { deep: !s.deep, ..s.clone() }))
+        let kinds = p.scenes.all_kinds()
+        if kinds.len() > 1 {
+            v.text("kinds-title", look.say("Categories"), strong)
+            let rows = rows_of_names(kinds, std.num.min(width - 14.0, 820.0))
+            for n in 0..rows.len() { v.row("kinds-$n", line) { mut v => for i in rows[n] { button(mut v, look, "kind-$i", kinds[i], ui.kit.ButtonStyle { kind: if s.kinds.contains(kinds[i]) { .Primary } else { .Secondary }, size: .Sm }, .Scenes(.Kind(kinds[i].clone()))) } } }
+        }
         draw_switch(mut v, look, "aspect", look.say("Keep circles round"), s.aspect, with_scenes(SceneSettings { aspect: !s.aspect, ..s.clone() }))
         let list = p.scenes.listed()
         v.row("scene-find", line) { mut v =>

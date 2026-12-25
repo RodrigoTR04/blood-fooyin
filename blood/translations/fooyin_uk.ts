@@ -673,6 +673,29 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Image allocation limit</source>
+        <translation type="unfinished">Ліміт розподілу зображень</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Рядок пошуку</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation type="unfinished">Інтервал оновлення VBR</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation type="unfinished">Зберегти позначки часу</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Теги</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -946,6 +969,21 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Відображення</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation type="unfinished">Значок</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation type="unfinished">Налаштувати…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Format</source>
@@ -1020,10 +1058,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Орієнтація перемикача</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation type="unfinished">Налаштувати…</translation>
     </message>
     <message>
         <source>Split</source>
@@ -1205,10 +1239,6 @@
     <message>
         <source>Scrobbling</source>
         <translation>Скроблінг</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Текст</translation>
     </message>
     <message>
         <source>Off</source>
@@ -1401,10 +1431,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Обкладинка</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Теги</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -1619,10 +1645,6 @@
         <translation>Показати трек черги відтворення</translation>
     </message>
     <message>
-        <source>Icon</source>
-        <translation type="unfinished">Значок</translation>
-    </message>
-    <message>
         <source>Browser Mode</source>
         <translation type="unfinished">Режим перегляду</translation>
     </message>
@@ -1819,10 +1841,6 @@
     <message>
         <source>Silence</source>
         <translation type="unfinished">Тиша</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Відображення</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -2064,6 +2082,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Передній план (яскравий)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Текст</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -2700,6 +2722,13 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Посилання</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -2776,10 +2805,6 @@
     <message>
         <source>Shadow</source>
         <translation>Тінь</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Посилання</translation>
     </message>
 </context>
 <context>

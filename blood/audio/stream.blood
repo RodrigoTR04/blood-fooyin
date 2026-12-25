@@ -102,10 +102,11 @@ priv fn set_entry(mut options: u64, name: str, value: str) needs { Ffmpeg } {
 }
 
 /// Opens an address for reading. It gives up once HURRY is written to `flag`, unless that's 0. It's 0 if it can't be reached.
-priv fn open_address(address: str, flag: u64) -> u64 needs { Ffmpeg } {
+priv fn open_address(address: str, flag: u64, rules: StreamRules = StreamRules {}) -> u64 needs { Ffmpeg } {
     let options: u64 = 0
     set_entry(mut options, "user_agent", AGENT)
-    set_entry(mut options, "rw_timeout", "10000000")
+    set_entry(mut options, "rw_timeout", "${rules.open_ms * 1000}")
+    if rules.hold_kb > 0 { set_entry(mut options, "recv_buffer_size", "${std.num.min(rules.hold_kb, 1_000_000) * 1024}") }
     set_entry(mut options, "reconnect", "1")
     set_entry(mut options, "reconnect_streamed", "1")
     set_entry(mut options, "reconnect_delay_max", "5")

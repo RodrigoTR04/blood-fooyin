@@ -20,6 +20,15 @@ test "tags are changed in the list" {
     let _ = doing(mut p, .Drag(.Release))
     assert p.cell is .None
     p.habits.edits_cells = true
+    let _ = doing(mut p, press.clone())
+    let _ = doing(mut p, .Drag(.Release))
+    // It waits a little, since it could be the first of two presses.
+    assert p.cell is .None && !(p.drag.edits_at is .None)
+    let _ = doing(mut p, press.clone())
+    assert p.drag.edits is .None && p.drag.edits_at is .None
+    let _ = doing(mut p, .Drag(.Release))
+    assert p.cell is .None
+    setting(mut p, "PlaylistWidget/InlineEditDelayMs", "0")
     let _ = doing(mut p, press)
     let _ = doing(mut p, .Drag(.Release))
     assert (if p.cell is .Some(c) { c.name == "ARTIST" && c.text == "B" } else { false }) && read_habits(p.habits.text()).edits_cells

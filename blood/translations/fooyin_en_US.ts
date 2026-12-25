@@ -997,6 +997,221 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Confirm before deleting source archives after extraction</source>
+        <translation>Confirm before deleting source archives after extraction</translation>
+    </message>
+    <message>
+        <source>File Operations</source>
+        <translation>File Operations</translation>
+    </message>
+    <message>
+        <source>Confirm before deleting tracks</source>
+        <translation>Confirm before deleting tracks</translation>
+    </message>
+    <message>
+        <source>Immediately delete tracks (bypass trash)</source>
+        <translation>Immediately delete tracks (bypass trash)</translation>
+    </message>
+    <message>
+        <source>Preferred fallback encoding</source>
+        <translation>Preferred fallback encoding</translation>
+    </message>
+    <message>
+        <source>Encoding preferred when the best automatic match is Latin-compatible single-byte text</source>
+        <translation>Encoding preferred when the best automatic match is Latin-compatible single-byte text</translation>
+    </message>
+    <message>
+        <source>Image allocation limit</source>
+        <translation>Image allocation limit</translation>
+    </message>
+    <message>
+        <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
+        <translation>Maximum image allocation size in MB. Set to 0 to disable the limit.</translation>
+    </message>
+    <message>
+        <source>Menu levels</source>
+        <translation>Menu levels</translation>
+    </message>
+    <message>
+        <source>Number of widget levels shown in the layout editing context menu</source>
+        <translation>Number of widget levels shown in the layout editing context menu</translation>
+    </message>
+    <message>
+        <source>‘Editable’ allows preset names to be entered directly.
+‘Selection only’ opens a naming dialog when saving.
+Applies when preset controls are next opened.</source>
+        <translation>“Editable” allows preset names to be entered directly.
+“Selection only” opens a naming dialog when saving.
+Applies when preset controls are next opened.</translation>
+    </message>
+    <message>
+        <source>Focus seekbars when clicked</source>
+        <translation>Focus seekbars when clicked</translation>
+    </message>
+    <message>
+        <source>Give seekbars keyboard focus after clicking them</source>
+        <translation>Give seekbars keyboard focus after clicking them</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>Drag only after selecting</translation>
+    </message>
+    <message>
+        <source>Require a row to be selected before it can be dragged from item views</source>
+        <translation>Require a row to be selected before it can be dragged from item views</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Search Bar</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>Compression level</translation>
+    </message>
+    <message>
+        <source>Buffer length for remote streams</source>
+        <translation>Buffer length for remote streams</translation>
+    </message>
+    <message>
+        <source>Maximum decoded audio buffered for remote streams</source>
+        <translation>Maximum decoded audio buffered for remote streams</translation>
+    </message>
+    <message>
+        <source>Open timeout for remote streams</source>
+        <translation>Open timeout for remote streams</translation>
+    </message>
+    <message>
+        <source>Maximum time spent opening and probing remote streams</source>
+        <translation>Maximum time spent opening and probing remote streams</translation>
+    </message>
+    <message>
+        <source>Prebuffer for remote streams</source>
+        <translation>Prebuffer for remote streams</translation>
+    </message>
+    <message>
+        <source>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</source>
+        <translation>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</translation>
+    </message>
+    <message>
+        <source>Read-ahead for remote streams</source>
+        <translation>Read-ahead for remote streams</translation>
+    </message>
+    <message>
+        <source>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</source>
+        <translation>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</translation>
+    </message>
+    <message>
+        <source>Probe all readers for extensions</source>
+        <translation>Probe all readers for extensions</translation>
+    </message>
+    <message>
+        <source>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</source>
+        <translation>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation>VBR update interval</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh VBR playback information. Set to 0 to disable.</source>
+        <translation>Interval used to refresh VBR playback information. Set to 0 to disable.</translation>
+    </message>
+    <message>
+        <source>Automatic resampling preference</source>
+        <translation>Automatic resampling preference</translation>
+    </message>
+    <message>
+        <source>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</source>
+        <translation>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</translation>
+    </message>
+    <message>
+        <source>Automatically resample unsupported output rates</source>
+        <translation>Automatically resample unsupported output rates</translation>
+    </message>
+    <message>
+        <source>Resample audio when the selected output device uses a different sample rate</source>
+        <translation>Resample audio when the selected output device uses a different sample rate</translation>
+    </message>
+    <message>
+        <source>Device refresh interval</source>
+        <translation>Device refresh interval</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh the list of available output devices. Set to 0 to disable.</source>
+        <translation>Interval used to refresh the list of available output devices. Set to 0 to disable.</translation>
+    </message>
+    <message>
+        <source>Opus header gain</source>
+        <translation>Opus header gain</translation>
+    </message>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>ReplayGain value written to the Opus header when updating metadata</translation>
+    </message>
+    <message>
+        <source>Delay before starting inline editing after clicking a selected editable cell</source>
+        <translation>Delay before starting inline editing after clicking a selected editable cell</translation>
+    </message>
+    <message>
+        <source>Split auto-filled multivalue tags on</source>
+        <translation>Split auto-filled multivalue tags on</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</source>
+        <translation>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</translation>
+    </message>
+    <message>
+        <source>Split manually edited multivalue tags on</source>
+        <translation>Split manually edited multivalue tags on</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
+        <translation>Whitespace-separated list of separators used when editing multivalue tag fields.</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation>Preserve timestamps</translation>
+    </message>
+    <message>
+        <source>Preserve file access and modification timestamps when updating tags</source>
+        <translation>Preserve file access and modification timestamps when updating tags</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Tagging</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 semicolon-separated tags</source>
+        <translation>Split ID3v2.3 semicolon-separated tags</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 values with non-standard ‘;’ separators when reading tags.</source>
+        <translation>Split ID3v2.3 values with non-standard “;” separators when reading tags.</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision</source>
+        <translation>ID3v2 revision</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision used when writing MP3 tags</source>
+        <translation>ID3v2 revision used when writing MP3 tags</translation>
+    </message>
+    <message>
+        <source>Tag writing scheme for untagged files</source>
+        <translation>Tag writing scheme for untagged files</translation>
+    </message>
+    <message>
+        <source>Tag types created when writing an MP3 file that has no existing tags</source>
+        <translation>Tag types created when writing an MP3 file that has no existing tags</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -1357,6 +1572,49 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Button</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Display</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>Icon only</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>Text only</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>Text beside icon</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>Text under icon</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Icon</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation type="unfinished">Custom image</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>Use command icon</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configure…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>no</source>
@@ -1475,10 +1733,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Switch orientation</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configure…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1742,10 +1996,6 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>Text</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Off</translation>
     </message>
@@ -1938,6 +2188,18 @@
         <translation>Toggle scrobbling</translation>
     </message>
     <message>
+        <source>Random preset</source>
+        <translation>Random Preset</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>Previous Track</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>Next Track</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
@@ -2074,10 +2336,6 @@
     <message>
         <source>Attach image</source>
         <translation>Attach image</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Tagging</translation>
     </message>
     <message>
         <source>Custom conversion…</source>
@@ -2233,6 +2491,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Advanced</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>Searching</translation>
@@ -2426,10 +2688,6 @@ Higher values make side artwork fainter.</translation>
         <translation type="unfinished">After adding tracks to the front of or replacing the playback queue, start playback immediately</translation>
     </message>
     <message>
-        <source>Drag only after selecting</source>
-        <translation>Drag only after selecting</translation>
-    </message>
-    <message>
         <source>Tab position</source>
         <translation>Tab position</translation>
     </message>
@@ -2504,10 +2762,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Show playing queue track</source>
         <translation>Show playing queue track</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>Icon</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -2872,10 +3126,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Silence</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Display</translation>
-    </message>
-    <message>
         <source>Configure listed devices…</source>
         <translation>Configure listed devices…</translation>
     </message>
@@ -3082,10 +3332,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>No background image</source>
         <translation type="unfinished">No background image</translation>
-    </message>
-    <message>
-        <source>Custom image</source>
-        <translation type="unfinished">Custom image</translation>
     </message>
     <message>
         <source>Scaled and cropped</source>
@@ -3390,6 +3636,10 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Foreground (Bright)</source>
         <translation>Foreground (Bright)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -4547,17 +4797,6 @@ Higher values make side artwork fainter.</translation>
         <source>Sort incoming tracks by:</source>
         <translation>Sort incoming tracks by:</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Advanced</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Button</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -4716,6 +4955,24 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>Full screen</source>
+        <translation>Full Screen</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Categories</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -4823,10 +5080,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Shadow</source>
         <translation>Shadow</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Link</translation>
     </message>
 </context>
 <context>
@@ -4967,6 +5220,10 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Lock current preset</source>
+        <translation>Lock Current Preset</translation>
     </message>
 </context>
 <context>

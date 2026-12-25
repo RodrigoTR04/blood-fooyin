@@ -73,6 +73,13 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Search bar</source>
+        <translation type="unfinished">Vyhľadávací riadok</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -205,6 +212,13 @@
     <message>
         <source>Right</source>
         <translation>Vpravo</translation>
+    </message>
+</context>
+<context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Zobrazenie</translation>
     </message>
 </context>
 <context>
@@ -443,10 +457,6 @@
     <message>
         <source>Dark</source>
         <translation type="unfinished">Tmavá</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Zobrazenie</translation>
     </message>
 </context>
 <context>

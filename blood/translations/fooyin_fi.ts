@@ -153,6 +153,13 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Taggaaminen</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -288,6 +295,17 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation>Näytä</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Asetukset…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Format</source>
@@ -321,10 +339,6 @@
 </context>
 <context>
     <name>editing</name>
-    <message>
-        <source>Configure…</source>
-        <translation>Asetukset…</translation>
-    </message>
     <message>
         <source>Replace</source>
         <translation>Korvaa</translation>
@@ -428,10 +442,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Kuvamateriaali</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Taggaaminen</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -594,10 +604,6 @@
     <message>
         <source>Filename</source>
         <translation>Tiedostonimi</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Näytä</translation>
     </message>
 </context>
 <context>

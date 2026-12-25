@@ -29,6 +29,21 @@ pub fn read_qt_font(text: str) -> (str, u64) {
     (fycore.text.trimmed(parts[0]), size)
 }
 
+/// The fonts that a script has its text in.
+pub fn named_fonts(script: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = script.split("<font=")
+    for i in 1..parts.len() { if (try parts[i].find(">")).ok() is .Some(end) { let name = parts[i][..end].clone(); if !name.is_empty() && !out.contains(name) { out.push(name) } } }
+    out
+}
+
+/// The slot of a font by its name and weight, or `usual` if it isn't there.
+fn face_in(families: Vec<str>, name: str, weight: i64, usual: u8) -> u8 {
+    if name.is_empty() { return usual }
+    for i in 0..families.len() { if families[i] == name { return (FIRST_FACE + i * 2 + if weight >= 550 { 1u64 } else { 0u64 }).to_u8() } }
+    usual
+}
+
 /// Works out the fonts of the parts that can be seen.
 fn Player.find_part_fonts(mut p: Player) {
     let out: Map<str, PartFont> = Map.new()
@@ -67,6 +82,14 @@ fn Player.find_part_fonts(mut p: Player) {
             if !out.contains(part) { out.insert(part, one) }
         }
     }
+    // Those that scripts name.
+    let texts = [x.clone() for x in p.options.now.values_view()]
+    if p.free.layout is .Some(l) { for n in l.nodes { for c in n.config { if c.1.contains("<font=") { texts.push((try std.json.decode<str>(c.1)).ok() ?? "") } } } }
+    if p.list_style is .Some(s) {
+        texts.push(s.head.text.clone())
+        for x in s.subs { texts.push(x.text.clone()) }
+    }
+    for t in texts { for name in named_fonts(t) { if families.len() < MOST_FAMILIES && !families.contains(name) { families.push(name.clone()) } } }
     p.free.fonts = out
     p.free.families = families
 }

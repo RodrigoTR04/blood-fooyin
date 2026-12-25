@@ -169,6 +169,17 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Search bar</source>
+        <translation>Zoekbalk</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Taggen</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -390,6 +401,17 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Weergave</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Instellen…</translation>
+    </message>
+</context>
+<context>
     <name>covers</name>
     <message>
         <source>Settings…</source>
@@ -430,10 +452,6 @@
     <message>
         <source>Splitters</source>
         <translation type="unfinished">Splitsingen</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Instellen…</translation>
     </message>
     <message>
         <source>Split</source>
@@ -597,10 +615,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Albumhoes</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Taggen</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -863,10 +877,6 @@
     <message>
         <source>Silence</source>
         <translation type="unfinished">Stilte</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Weergave</translation>
     </message>
 </context>
 <context>

@@ -20,7 +20,7 @@ pub fn line_height_of(line: Vec<fycore.formatting.Piece>) -> f32 {
 priv fn face_of(weight: i64) -> u8 { if weight < 450 { 0u8 } else if weight < 550 { ui.FACE_MEDIUM } else if weight < 650 { ui.FACE_SEMIBOLD } else { ui.FACE_BOLD } }
 
 /// Draws one line, which is `width` wide. `usual` is the colour for what has none of its own.
-pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Piece>, width: f32, height: f32, side: ui.TextAlign, usual: ui.Color, face: u8 = 0u8) {
+pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Piece>, width: f32, height: f32, side: ui.TextAlign, usual: ui.Color, face: u8 = 0u8, families: Vec<str> = []) {
     let clipped = v.style(ui.Style { clip_children: true })
     if line.len() == 1 && line[0].is_line {
         let mark = v.style(ui.Style { bg: .Some(usual.with_alpha(0.3)) })
@@ -32,14 +32,14 @@ pub fn draw_marks(mut v: ui.View<Msg>, key: str, line: Vec<fycore.formatting.Pie
     for x in line { if x.format.side == .Right { parts.1.push(x.clone()) } else { parts.0.push(x.clone()) } }
     let justify: ui.Justify = if !parts.1.is_empty() { .Start } else if side is .Center { .Center } else if side is .Right { .End } else { .Start }
     v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, align: .Center, justify, style: clipped }) { mut v =>
-        for i in 0..parts.0.len() { draw_piece(mut v, "piece-$i", parts.0[i], usual, face) }
+        for i in 0..parts.0.len() { draw_piece(mut v, "piece-$i", parts.0[i], usual, face, families) }
         if parts.1.is_empty() { return }
         v.space()
-        for i in 0..parts.1.len() { draw_piece(mut v, "right-$i", parts.1[i], usual, face) }
+        for i in 0..parts.1.len() { draw_piece(mut v, "right-$i", parts.1[i], usual, face, families) }
     }
 }
 
-priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, usual: ui.Color, face: u8) {
+priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, usual: ui.Color, face: u8, families: Vec<str>) {
     let f = x.format
     let color = usual
     let part: f32 = 1.0
@@ -48,8 +48,23 @@ priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, us
         part = c.1.to_f32() / 255.0
     }
     if f.alpha >= 0 { part = std.num.min(f.alpha.to_f32() / 255.0, 1.0) }
-    let own = if f.weight == 400 { face } else { face_of(f.weight) }
+    let own: u8 = if f.italic { if f.weight < 550 { ITALIC_FACE } else { ITALIC_FACE + 1u8 } } else if f.weight == 400 { face } else { face_of(f.weight) }
+    own = face_in(families, f.font, f.weight, own)
     let style = ui.Style { color: .Some(if part < 1.0 { color.with_alpha(part) } else { color }), font: ui.Font.sized(drawn_size(f), own) }
+    if f.underlined || f.struck {
+        let ink = v.style(ui.Style { bg: .Some(if part < 1.0 { color.with_alpha(part) } else { color }) })
+        let size = drawn_size(f)
+        v.stack(key, ui.Box { w: .Hug, h: .Hug }) { mut v =>
+            v.text("text", x.text, v.style(style))
+            v.col("lines", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.decorative()
+                if f.struck { v.spacer("over", .Fixed { pt: 1.0 }, .Fixed { pt: std.f32.round(size * 0.78) }); v.rect("struck", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: ink }) }
+                if f.underlined { v.spacer("to-end", .Fixed { pt: 1.0 }, .Fixed { pt: std.f32.round(size * if f.struck { 0.4 } else { 1.25 }) }); v.rect("under", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: ink }) }
+            }
+        }
+        if can_follow(f.link) { v.on_click(.Link(f.link.clone())) }
+        return
+    }
     if can_follow(f.link) {
         v.row(key, ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { hover_bg: .Some(usual.with_alpha(0.16)), radius: 3.0 }) }) { mut v =>
             v.on_click(.Link(f.link.clone()))
@@ -62,12 +77,34 @@ priv fn draw_piece(mut v: ui.View<Msg>, key: str, x: fycore.formatting.Piece, us
 
 priv const COMMAND_LINK: str = "fooyin://command/"
 
-/// Whether a link can be pressed. Those that would start a program can't, since a file's tags could have one too.
-pub fn can_follow(link: str) -> bool { link.starts_with("https://") || link.starts_with("http://") || link.starts_with(COMMAND_LINK) }
+priv const PROGRAM_LINK: str = "fooyin://application/run?"
+
+/// Whether a link can be pressed.
+pub fn can_follow(link: str) -> bool { link.starts_with("https://") || link.starts_with("http://") || link.starts_with(COMMAND_LINK) || link.starts_with(PROGRAM_LINK) }
+
+/// The command that a link to a program is for: the program and its arguments. Where it should start isn't said there.
+pub fn program_of(link: str) -> str {
+    if !link.starts_with(PROGRAM_LINK) { return "" }
+    let program = ""
+    let rest = ""
+    for x in link[PROGRAM_LINK.len()..].clone().split("&") {
+        let eq = (try x.find("=")).ok() ?? x.len()
+        let value = if eq < x.len() { fydesktop.path_of("file:///${x[eq + 1..]}") } else { "" }
+        if !value.is_empty() { value = value[1..].clone() }
+        if x[..eq] == "application" { program = value } else if x[..eq] == "arguments" { rest = value }
+    }
+    if program.is_empty() { "" } else { fycore.text.trimmed("${if program.contains(" ") { "\"$program\"" } else { program }} $rest") }
+}
 
 /// Does what a link in a script is for: one of the actions, or opening an address in the browser.
 pub fn Player.follow_link(mut p: Player, link: str, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     if !can_follow(link) { return }
+    if link.starts_with(PROGRAM_LINK) {
+        // A file's tags could have one too, so it's asked first.
+        p.asked_program = program_of(link)
+        if !p.asked_program.is_empty() { p.ask = .Some(Ask { what: .Start }) }
+        return
+    }
     if !link.starts_with(COMMAND_LINK) {
         p.message = p.look.fill("Opening %1…", ["$link"])
         p.quick.to_run.push(link.clone())

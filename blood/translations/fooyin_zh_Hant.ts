@@ -1069,6 +1069,273 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Confirm before deleting source archives after extraction</source>
+        <translation>於解壓縮提取之後，在刪除來源封存檔之前進行確認</translation>
+    </message>
+    <message>
+        <source>File Operations</source>
+        <translation>檔案操作</translation>
+    </message>
+    <message>
+        <source>Confirm before deleting tracks</source>
+        <translation>刪除曲目之前進行確認</translation>
+    </message>
+    <message>
+        <source>Immediately delete tracks (bypass trash)</source>
+        <translation>立即刪除曲目(略過垃圾桶)</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders</source>
+        <translation>移除空的上層資料夾</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders after moving or deleting files, stopping at the library root</source>
+        <translation>移除空的上層資料夾，在移除或刪除檔案之後，停置於音樂庫根部</translation>
+    </message>
+    <message>
+        <source>Preferred fallback encoding</source>
+        <translation>偏好的後備編碼</translation>
+    </message>
+    <message>
+        <source>Encoding preferred when the best automatic match is Latin-compatible single-byte text</source>
+        <translation>當最佳自動符合時，編碼偏好於與拉丁文相容的單位元文字</translation>
+    </message>
+    <message>
+        <source>Image allocation limit</source>
+        <translation>圖片分配限制</translation>
+    </message>
+    <message>
+        <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
+        <translation>最大影像分配大小 MB單位。設定為 0 則停用限制。.</translation>
+    </message>
+    <message>
+        <source>Menu levels</source>
+        <translation>選單階層</translation>
+    </message>
+    <message>
+        <source>Number of widget levels shown in the layout editing context menu</source>
+        <translation>小工具層級數目顯示於配置編輯彈出選單</translation>
+    </message>
+    <message>
+        <source>Preset combo box mode</source>
+        <translation>預設集組合盒模式</translation>
+    </message>
+    <message>
+        <source>‘Editable’ allows preset names to be entered directly.
+‘Selection only’ opens a naming dialog when saving.
+Applies when preset controls are next opened.</source>
+        <translation>'可供編輯' 允許直接輸入預設集的名稱。
+'僅限選取' 在儲存時會開啟命名對話框。
+在下次開啟預設集控制時即會套用。.</translation>
+    </message>
+    <message>
+        <source>Focus seekbars when clicked</source>
+        <translation>當點按時聚焦查尋欄</translation>
+    </message>
+    <message>
+        <source>Give seekbars keyboard focus after clicking them</source>
+        <translation>賦予 seekbars 鍵盤焦點 在點按之後</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>僅在選擇後進行拖放</translation>
+    </message>
+    <message>
+        <source>Require a row to be selected before it can be dragged from item views</source>
+        <translation>必需先要選取一列，才能從項目檢視中能夠進行拖放</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>搜尋列</translation>
+    </message>
+    <message>
+        <source>Visibility and position of the search bar in the settings dialog</source>
+        <translation>設定對話方塊中搜尋列的可見性和位置</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>壓縮等級</translation>
+    </message>
+    <message>
+        <source>Higher levels may reduce memory use at the cost of slower metadata loading and updates.
+Changes take effect after restarting fooyin.</source>
+        <translation>較高等級可以降低記憶體使用，而代價是導致詮釋資料載入和更新變慢。
+重新啟動 fooyin 後，變更即會生效。.</translation>
+    </message>
+    <message>
+        <source>Extra tags to compress below the threshold</source>
+        <translation>額外標籤進行壓縮低於閾值</translation>
+    </message>
+    <message>
+        <source>Extra tags to keep uncompressed</source>
+        <translation>額外標籤要保持尚無壓縮</translation>
+    </message>
+    <message>
+        <source>Minimum extra tag size</source>
+        <translation>最小化額外標籤大小</translation>
+    </message>
+    <message>
+        <source>Compress extra tags whose combined UTF-16 value size reaches this threshold.
+Set to 0 to disable compression. Changes take effect after restarting fooyin.</source>
+        <translation>壓縮額外標籤，其所合併的 UTF-16 值大小達此閾值。
+設定 0 則停用壓縮。重新啟動 fooyin 後，變更生效。.</translation>
+    </message>
+    <message>
+        <source>Buffer length for remote streams</source>
+        <translation>緩衝區長度 用於遠端串流</translation>
+    </message>
+    <message>
+        <source>Maximum decoded audio buffered for remote streams</source>
+        <translation>最大解碼音訊作成緩衝用於遠端串流</translation>
+    </message>
+    <message>
+        <source>Open timeout for remote streams</source>
+        <translation>遠端串流的開啟逾時</translation>
+    </message>
+    <message>
+        <source>Maximum time spent opening and probing remote streams</source>
+        <translation>開啟與探測遠端串流的最長花費時間</translation>
+    </message>
+    <message>
+        <source>Prebuffer for remote streams</source>
+        <translation>遠端串流的預先緩衝</translation>
+    </message>
+    <message>
+        <source>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</source>
+        <translation>在開始啟動或恢復繼續遠端播放之前，解碼音訊已經緩衝。 
+設定 0 則從遠端緩衝區長度中自動選擇。.</translation>
+    </message>
+    <message>
+        <source>Read-ahead for remote streams</source>
+        <translation>用於遠端串流的預先讀取</translation>
+    </message>
+    <message>
+        <source>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</source>
+        <translation>最大網路資料已經緩衝，對於遠端串流。 
+所作變更套用於新近已經開啟的串流。.</translation>
+    </message>
+    <message>
+        <source>Probe all readers for extensions</source>
+        <translation>探測全部讀取者用於擴充功能</translation>
+    </message>
+    <message>
+        <source>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</source>
+        <translation>以分號分隔的擴充功能，全部讀取者在此試用，以及最多副歌或章節使用的讀取者。.</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation>VBR 更新間隔</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh VBR playback information. Set to 0 to disable.</source>
+        <translation>用於重新整理 VBR 播放資訊的時間間隔。設定為 0 則停用。.</translation>
+    </message>
+    <message>
+        <source>Automatic resampling preference</source>
+        <translation>自動重新取樣偏好選項</translation>
+    </message>
+    <message>
+        <source>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</source>
+        <translation>偏好重新取樣 DSP 名稱，依照順序。其他已經登錄的重新取樣器作為後備之用。.</translation>
+    </message>
+    <message>
+        <source>Automatically resample unsupported output rates</source>
+        <translation>自動對不支援的輸出速率進行重新取樣</translation>
+    </message>
+    <message>
+        <source>Resample audio when the selected output device uses a different sample rate</source>
+        <translation>重新取樣音訊，當所選輸出設備使用不同的取樣率時</translation>
+    </message>
+    <message>
+        <source>Device refresh interval</source>
+        <translation>裝置重新整理間隔</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh the list of available output devices. Set to 0 to disable.</source>
+        <translation>可用輸出設備清單進行重新整理的時間間隔。設定 0 則停用。.</translation>
+    </message>
+    <message>
+        <source>Opus header gain</source>
+        <translation>Opus 標頭增益</translation>
+    </message>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>ReplayGain 值寫入 Opus 標頭，當更新詮譯資料據時</translation>
+    </message>
+    <message>
+        <source>Confirm before removing playlists</source>
+        <translation>進行確認 在進行移除播放清單之前</translation>
+    </message>
+    <message>
+        <source>Inline editing delay</source>
+        <translation>內嵌編輯延遲</translation>
+    </message>
+    <message>
+        <source>Delay before starting inline editing after clicking a selected editable cell</source>
+        <translation>在點按所選的可編輯格子之後，開始進行內嵌編輯之前，會有延遲</translation>
+    </message>
+    <message>
+        <source>Split auto-filled multivalue tags on</source>
+        <translation>分割自動填入的多重數值標籤於</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</source>
+        <translation>空格分隔的分隔符號清單加以使用，當自動填入多重數值標籤欄位時。.</translation>
+    </message>
+    <message>
+        <source>Split manually edited multivalue tags on</source>
+        <translation>分割手動已經編輯的多重數值標籤於</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
+        <translation>空格分隔的分隔符號清單加以使用，當編輯多重數值標籤欄位時。.</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation>保留時間戳記</translation>
+    </message>
+    <message>
+        <source>Preserve file access and modification timestamps when updating tags</source>
+        <translation>保留檔案存取與修改時間戳記，當更新標籤時</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation>進行標籤</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 semicolon-separated tags</source>
+        <translation>分割 ID3v2.3 以分號分隔的標籤</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 values with non-standard ‘;’ separators when reading tags.</source>
+        <translation>使用非標準的 ";" 分隔符號來分割 ID3v2.3 數值，當讀取標籤時。.</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision</source>
+        <translation>ID3v2 修訂版</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision used when writing MP3 tags</source>
+        <translation>ID3v2 修訂版已為使用，當寫入 MP3 標籤時</translation>
+    </message>
+    <message>
+        <source>Tag writing scheme for untagged files</source>
+        <translation>標籤寫入方案，用於無標籤的檔案</translation>
+    </message>
+    <message>
+        <source>Tag types created when writing an MP3 file that has no existing tags</source>
+        <translation>標籤類型已為建立，當寫入 MP3 檔案其無現有的標籤</translation>
+    </message>
+    <message>
+        <source>Confirm before wiping writable tags</source>
+        <translation>在抹除可寫的標籤之前進行請確</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -1488,6 +1755,57 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>按鈕</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>顯示</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>僅有圖示</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>僅有文字</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>圖示附上文字</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>圖示下附文字</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>圖示</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation>自訂圖片</translation>
+    </message>
+    <message>
+        <source>No command selected</source>
+        <translation>尚無選擇指令</translation>
+    </message>
+    <message>
+        <source>Choose an icon</source>
+        <translation>選擇一個圖示</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>使用指令的圖示</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>調整設定…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>yes</source>
@@ -1614,10 +1932,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>切換方向</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>調整設定…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1913,10 +2227,6 @@
         <translation>聆聽記錄</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>文字</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>關閉</translation>
     </message>
@@ -2125,6 +2435,26 @@
         <translation>切換聆聽記錄</translation>
     </message>
     <message>
+        <source>Random preset</source>
+        <translation>隨機預設集</translation>
+    </message>
+    <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>將功能選單列置於工具列中</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>鎖定工具列</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>上一個曲目</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>下一個曲目</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>分頁</translation>
     </message>
@@ -2265,10 +2595,6 @@
     <message>
         <source>Attach image</source>
         <translation>附加圖片</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation>進行標籤</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -2436,6 +2762,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>進階</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>進行搜尋</translation>
@@ -2894,10 +3224,6 @@
         <translation>在新增曲目至播放佇列前端或取代播放佇列之後，立即開始播放</translation>
     </message>
     <message>
-        <source>Drag only after selecting</source>
-        <translation>僅在選擇後進行拖放</translation>
-    </message>
-    <message>
         <source>Tab title</source>
         <translation>分頁標題</translation>
     </message>
@@ -2996,10 +3322,6 @@
     <message>
         <source>Scroll the current track to the top</source>
         <translation>捲動目前曲目至頂端</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>圖示</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -3230,14 +3552,6 @@
     <message>
         <source>Dark</source>
         <translation>暗色</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>將功能選單列置於工具列中</translation>
-    </message>
-    <message>
-        <source>Lock toolbars</source>
-        <translation>鎖定工具列</translation>
     </message>
     <message>
         <source>Override root margin</source>
@@ -3518,10 +3832,6 @@
     <message>
         <source>Silence</source>
         <translation>靜音</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>顯示</translation>
     </message>
     <message>
         <source>Configure listed devices…</source>
@@ -3810,10 +4120,6 @@
     <message>
         <source>Track artwork</source>
         <translation>曲目圖面</translation>
-    </message>
-    <message>
-        <source>Custom image</source>
-        <translation>自訂圖片</translation>
     </message>
     <message>
         <source>Controls how the background image is scaled to the panel area</source>
@@ -4134,6 +4440,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>前景 (明亮)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文字</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -5491,17 +5801,6 @@
         <source>Sort incoming tracks by:</source>
         <translation>排序進入曲目依照:</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>進階</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>按鈕</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -5664,6 +5963,24 @@
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>Full screen</source>
+        <translation>全螢幕</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>類別</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>連結</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5771,10 +6088,6 @@
     <message>
         <source>Shadow</source>
         <translation>陰影</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>連結</translation>
     </message>
 </context>
 <context>
@@ -5947,6 +6260,10 @@
     <message>
         <source>Zoom</source>
         <translation>縮放</translation>
+    </message>
+    <message>
+        <source>Lock current preset</source>
+        <translation>鎖定目前預設集</translation>
     </message>
 </context>
 <context>

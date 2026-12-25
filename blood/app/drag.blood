@@ -40,6 +40,8 @@ pub struct Drag {
     pub lets_go: bool = false
     /// The column to change once the button is let go without dragging.
     pub edits: Option<u64> = .None
+    /// The one to change once it's this late, unless something else is pressed until then.
+    pub edits_at: Option<(u64, i64)> = .None
     /// Rows that are being selected by dragging over them, and where the list is in the window.
     pub band: Option<Band> = .None
     pub band_top: Option<f32> = .None
@@ -90,7 +92,10 @@ pub fn Player.update_drag(mut p: Player, msg: DragMsg, mut out: Vec<fyaudio.Comm
         .Release => {
             p.drag.held = false
             p.drag.band = .None
-            if std.mem.take(mut p.drag.edits) is .Some(n) { p.update_cell(.Start(.Some(n))) }
+            if std.mem.take(mut p.drag.edits) is .Some(n) {
+                let wait = p.num("PlaylistWidget/InlineEditDelayMs")
+                if wait > 0 { p.drag.edits_at = .Some((n, fycore.date.now_ms() + wait)) } else { p.update_cell(.Start(.Some(n))) }
+            }
             if std.mem.take(mut p.drag.alone) is .Some(at) { p.update(.Select { at, toggle: false, extend: false }, mut out, mut jobs) }
         }
         .Over { at, x, y } => {

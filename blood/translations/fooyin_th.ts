@@ -86,6 +86,13 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">แสดง</translation>
+    </message>
+</context>
+<context>
     <name>desktop_look</name>
     <message>
         <source>General</source>
@@ -150,13 +157,6 @@
     <message>
         <source>Middle-click</source>
         <translation type="unfinished">คลิกกลาง</translation>
-    </message>
-</context>
-<context>
-    <name>options_play</name>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">แสดง</translation>
     </message>
 </context>
 <context>

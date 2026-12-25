@@ -1053,6 +1053,247 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Confirm before deleting source archives after extraction</source>
+        <translation>Bekräfta innan radering av källarkiver efter extrahering</translation>
+    </message>
+    <message>
+        <source>File Operations</source>
+        <translation>Filåtgärder</translation>
+    </message>
+    <message>
+        <source>Confirm before deleting tracks</source>
+        <translation>Bekräftelse innan radering av spår</translation>
+    </message>
+    <message>
+        <source>Immediately delete tracks (bypass trash)</source>
+        <translation>Radera spår omedelbart (kringgår papperskorg)</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders</source>
+        <translation>Ta bort tomma föräldramappar</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders after moving or deleting files, stopping at the library root</source>
+        <translation>Ta bort tomma föräldramappar efter flyttning eller radering av filer, upp till biblioteksroten</translation>
+    </message>
+    <message>
+        <source>Preferred fallback encoding</source>
+        <translation>Föredragen reservtextkod</translation>
+    </message>
+    <message>
+        <source>Encoding preferred when the best automatic match is Latin-compatible single-byte text</source>
+        <translation>Textkod föredragen när den bästa automatiska matchningen är latinkompatibel en-byte-text</translation>
+    </message>
+    <message>
+        <source>Image allocation limit</source>
+        <translation>Bildallokeringsgräns</translation>
+    </message>
+    <message>
+        <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
+        <translation>Maximal bildallokeringsstorlek i MB. Sätt till 0 för att stänga av begränsningen.</translation>
+    </message>
+    <message>
+        <source>Menu levels</source>
+        <translation>Menynivåer</translation>
+    </message>
+    <message>
+        <source>Number of widget levels shown in the layout editing context menu</source>
+        <translation>Antal widgetnivåer som visas i layoutredigeringens snabbmeny</translation>
+    </message>
+    <message>
+        <source>Focus seekbars when clicked</source>
+        <translation>Fokusera på letrutor när klickad</translation>
+    </message>
+    <message>
+        <source>Give seekbars keyboard focus after clicking them</source>
+        <translation>Ge letrutor tangentbordsfokus efter att ha klickat på dem</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>Dra endast efter väljande</translation>
+    </message>
+    <message>
+        <source>Require a row to be selected before it can be dragged from item views</source>
+        <translation>Kräv att en rad är vald innan den kan dras från föremålsvyer</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Sökfält</translation>
+    </message>
+    <message>
+        <source>Visibility and position of the search bar in the settings dialog</source>
+        <translation>Synlighet och position på sökfältet i inställningsdialogen</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>Komprimeringsnivå</translation>
+    </message>
+    <message>
+        <source>Higher levels may reduce memory use at the cost of slower metadata loading and updates.
+Changes take effect after restarting fooyin.</source>
+        <translation>Högre nivåer kan minska minnesanvändning men ökar tiden för inläsning och uppdatering av metadata.
+Ändringar träder i kraft efter att ha startat om fooyin.</translation>
+    </message>
+    <message>
+        <source>Extra tags to compress below the threshold</source>
+        <translation>Extrataggar att komprimera under gränsen</translation>
+    </message>
+    <message>
+        <source>Buffer length for remote streams</source>
+        <translation>Buffertlängd för fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Maximum decoded audio buffered for remote streams</source>
+        <translation>Maximal avkodat ljud buffrat för fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Open timeout for remote streams</source>
+        <translation>Öppningstimeout för fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Maximum time spent opening and probing remote streams</source>
+        <translation>Maximal tid som spenderas på att öppna och probera fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Prebuffer for remote streams</source>
+        <translation>Förbuffert för fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</source>
+        <translation>Avkodat ljud buffrat innan påbörjande eller fortsättning av fjärruppspelning.
+Sätt till 0 för att automatiskt välja från fjärr-buffert-längden.</translation>
+    </message>
+    <message>
+        <source>Read-ahead for remote streams</source>
+        <translation>Framåtläsning för fjärrströmmar</translation>
+    </message>
+    <message>
+        <source>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</source>
+        <translation>Maximal nätverksdata buffrad för fjärrströmmar.
+Ändringar tillämpas på nyöppnade strömmar.</translation>
+    </message>
+    <message>
+        <source>Probe all readers for extensions</source>
+        <translation>Probera alla läsare efter tillägg</translation>
+    </message>
+    <message>
+        <source>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</source>
+        <translation>Semikolonseparerade ändelser där alla läsare prövas och den med mest sublåtar eller kapitel används.</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation>VBR-updateringsintervall</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh VBR playback information. Set to 0 to disable.</source>
+        <translation>Intervall för uppdatering av VBR-uppspelningsinformation. Sätt till 0 för att stänga av.</translation>
+    </message>
+    <message>
+        <source>Automatic resampling preference</source>
+        <translation>Automatisk omsamplingspreferens</translation>
+    </message>
+    <message>
+        <source>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</source>
+        <translation>Föredragna omsamplar-DSP-namn, i ordning. Andra registrerade omsamplare används som reserv.</translation>
+    </message>
+    <message>
+        <source>Automatically resample unsupported output rates</source>
+        <translation>Omsampla automatiskt ostödda utgångsfrekvenser</translation>
+    </message>
+    <message>
+        <source>Resample audio when the selected output device uses a different sample rate</source>
+        <translation>Omsampla ljud när den valda utgångsenheten använder en annan samplingsfrekvens</translation>
+    </message>
+    <message>
+        <source>Device refresh interval</source>
+        <translation>Enhetsuppdateringsintervall</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh the list of available output devices. Set to 0 to disable.</source>
+        <translation>Intervall som används för att uppdatera listan av tillgängliga utgångsenheter. Sätt till 0 för att stänga av.</translation>
+    </message>
+    <message>
+        <source>Opus header gain</source>
+        <translation>Opus rubrikförstärkning</translation>
+    </message>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>ReplayGain-värde skrivet till Opus-rubriken när metadata uppdateras</translation>
+    </message>
+    <message>
+        <source>Confirm before removing playlists</source>
+        <translation>Bekräfta innan borttagning av spellistor</translation>
+    </message>
+    <message>
+        <source>Inline editing delay</source>
+        <translation>Inline-redigeringsfördröjning</translation>
+    </message>
+    <message>
+        <source>Delay before starting inline editing after clicking a selected editable cell</source>
+        <translation>Fördröjning innan påbörjande av inline-redigering efter att ha klickat på en vald redigerbar cell</translation>
+    </message>
+    <message>
+        <source>Split auto-filled multivalue tags on</source>
+        <translation>Splitta autofyllda multivärdes-taggar vid</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</source>
+        <translation>Mellanslagsseparerad lista av separatorer som används när multivärdes-taggfält autofylls.</translation>
+    </message>
+    <message>
+        <source>Split manually edited multivalue tags on</source>
+        <translation>Splitta manuellt redigerade multivärdestaggar på</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
+        <translation>Mellanslagsseparerad lista av separatorer som används när multivärdes-taggfält redigeras.</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation>Bevara tidsstämplar</translation>
+    </message>
+    <message>
+        <source>Preserve file access and modification timestamps when updating tags</source>
+        <translation>Bevara filåtkomst och modifikationstidsstämplar när taggar uppdateras</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation>Taggning</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 semicolon-separated tags</source>
+        <translation>Splitta ID3v2.3-semikolonseparerade taggar</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 values with non-standard ‘;’ separators when reading tags.</source>
+        <translation>Splitta ID3v2.3-värden med icke-standard ”;”-separator när taggar läses.</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision</source>
+        <translation>ID3v2-version</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision used when writing MP3 tags</source>
+        <translation>ID3v2-version som används för skrivning av MP3-taggar</translation>
+    </message>
+    <message>
+        <source>Tag writing scheme for untagged files</source>
+        <translation>Taggskrivningsplan för otaggade filer</translation>
+    </message>
+    <message>
+        <source>Tag types created when writing an MP3 file that has no existing tags</source>
+        <translation>Taggtyper som skapas vid skrivning till en MP3-fil som inte har existerande taggar</translation>
+    </message>
+    <message>
+        <source>Confirm before wiping writable tags</source>
+        <translation>Bekräfta innan rensning av skrivbara taggar</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -1468,6 +1709,57 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Knapp</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visning</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>Endast ikon</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>Endast text</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>Text bredvid ikon</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>Text under ikon</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Ikon</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation>Egen bild</translation>
+    </message>
+    <message>
+        <source>No command selected</source>
+        <translation>Inget kommando valt</translation>
+    </message>
+    <message>
+        <source>Choose an icon</source>
+        <translation>Välj en ikon</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>Använd kommandoikon</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Konfigurera…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>yes</source>
@@ -1594,10 +1886,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Byt riktning</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Konfigurera…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1893,10 +2181,6 @@
         <translation>Skrobbling</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>Text</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Av</translation>
     </message>
@@ -2105,6 +2389,26 @@
         <translation>Tåggla skrobbling</translation>
     </message>
     <message>
+        <source>Random preset</source>
+        <translation>Slumpmässig förinställning</translation>
+    </message>
+    <message>
+        <source>Place menu bar in a toolbar</source>
+        <translation>Placera menyfält i verktygsfält</translation>
+    </message>
+    <message>
+        <source>Lock toolbars</source>
+        <translation>Lås verktygsfält</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>Föregående spår</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>Nästa spår</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Flik</translation>
     </message>
@@ -2245,10 +2549,6 @@
     <message>
         <source>Attach image</source>
         <translation>Bifoga bild</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation>Taggning</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -2412,6 +2712,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Avancerat</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>Söker</translation>
@@ -2707,10 +3011,6 @@
         <translation>Efter att ha lagt till spår längst fram i eller ersatt uppspelningskön, starta uppspelning omedelbart</translation>
     </message>
     <message>
-        <source>Drag only after selecting</source>
-        <translation>Dra endast efter väljande</translation>
-    </message>
-    <message>
         <source>Tab title</source>
         <translation>Fliktitel</translation>
     </message>
@@ -2801,10 +3101,6 @@
     <message>
         <source>Scroll the current track to the top</source>
         <translation>Skrolla det aktuella spåret till toppen</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>Ikon</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -3015,14 +3311,6 @@
     <message>
         <source>Dark</source>
         <translation>Mörkt</translation>
-    </message>
-    <message>
-        <source>Place menu bar in a toolbar</source>
-        <translation>Placera menyfält i verktygsfält</translation>
-    </message>
-    <message>
-        <source>Lock toolbars</source>
-        <translation>Lås verktygsfält</translation>
     </message>
     <message>
         <source>Override root margin</source>
@@ -3291,10 +3579,6 @@
     <message>
         <source>Silence</source>
         <translation>Tystnad</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Visning</translation>
     </message>
     <message>
         <source>Configure listed devices…</source>
@@ -3587,10 +3871,6 @@
     <message>
         <source>Track artwork</source>
         <translation>Spårkonstverk</translation>
-    </message>
-    <message>
-        <source>Custom image</source>
-        <translation>Egen bild</translation>
     </message>
     <message>
         <source>Scaled and cropped</source>
@@ -3899,6 +4179,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Förgund (ljust)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -5208,17 +5492,6 @@
         <source>Sort incoming tracks by:</source>
         <translation>Sortera inkommande spår efter:</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Avancerat</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Knapp</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -5381,6 +5654,24 @@
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>Full screen</source>
+        <translation>Helskärm</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Kategorier</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Länk</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5488,10 +5779,6 @@
     <message>
         <source>Shadow</source>
         <translation>Skugga</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Länk</translation>
     </message>
 </context>
 <context>
@@ -5660,6 +5947,10 @@
     <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Lock current preset</source>
+        <translation>Lås aktuell förinställning</translation>
     </message>
 </context>
 <context>

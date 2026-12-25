@@ -67,6 +67,9 @@ fn Player.sound_preset(p: Player) -> str {
     ""
 }
 
+/// What the C++ version calls what reads a file.
+fn decoder_of(t: fycore.Track) -> str { if fycore.disc.is_disc(t.path) { "Audio CD" } else if fycore.songs.is_module(t.path) { "OpenMPT" } else if fycore.songs.is_game(t.path) { "Game Music Emu" } else { "FFmpeg" } }
+
 /// What scripts can know about what's playing, for its own track.
 fn Player.playback(p: Player) -> Option<fycore.script.Playback> {
     let .Some(play) = p.playing else { return .None }
@@ -81,7 +84,7 @@ fn Player.playback(p: Player) -> Option<fycore.script.Playback> {
         buffer_ms: p.sound.effects.ready_ms
         gain: p.gain.now(play.track.gains(), p.mode.shuffle_tracks)
     }
-    .Some(fycore.script.Playback { state: if p.state == fyaudio.PAUSED { .Paused } else { .Playing }, position_ms: p.position_ms, duration_ms: p.duration_ms(), line: p.line_now(), output: .Some(output) })
+    .Some(fycore.script.Playback { state: if p.state == fyaudio.PAUSED { .Paused } else { .Playing }, position_ms: p.position_ms, duration_ms: p.duration_ms(), line: p.line_now(), decoder: decoder_of(play.track), kbps: p.kbps, from_queue: p.queue.keeps, output: .Some(output) })
 }
 
 /// Works out what the script gives for the selected track, or the one that's playing.

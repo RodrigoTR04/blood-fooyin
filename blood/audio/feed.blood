@@ -1,0 +1,63 @@
+/// Reading a station ahead of what's heard, so that the network can hesitate without a gap. It's read in a thread of its own,
+/// since nobody knows how long it takes to answer.
+namespace fyaudio
+
+/// How something from the internet is played.
+@derive(Copy, Eq)
+pub struct StreamRules {
+    /// How much is read ahead, and how much of that there has to be before it starts. 0 is for a quarter of it.
+    pub buffer_ms: u64 = 6000
+    pub start_ms: u64 = 0
+    /// How long to wait for an answer.
+    pub open_ms: u64 = 8000
+    /// How much the network may hold back before it's decoded.
+    pub hold_kb: u64 = 2048
+    /// How often to say how many bits a second takes, or 0 for not at all.
+    pub count_ms: u64 = 1000
+}
+
+/// How much has to be there before it starts or goes on, in milliseconds.
+pub fn StreamRules.enough_ms(r: StreamRules) -> u64 { std.num.min(std.num.clamp(if r.start_ms > 0 { r.start_ms } else { r.buffer_ms / 4 }, 500, 5000), r.buffer_ms) }
+
+/// One to read, by its number, and how many pieces ahead.
+priv struct Fed {
+    id: u64
+    decoder: Decoder
+    most: u64
+}
+
+/// The next of what was read. The last has no samples.
+priv struct FedPiece {
+    id: u64
+    samples: Vec<f32>
+    info: Option<StreamInfo> = .None
+    kbps: u64 = 0
+}
+
+priv const PIECE_FRAMES: u64 = 1024
+/// How long to wait if there's nothing to do, in milliseconds.
+priv const FEED_REST: i64 = 10
+
+priv fn run_feed(asks: std.sync.Channel<Fed>, pieces: std.sync.Channel<FedPiece>, wanted: Atomic<u64>, busy: Atomic<bool>) needs { Ffmpeg, Songs, std.sys.Clock, std.Unsafe } {
+    while move (try asks.recv()).ok() is .Some(one) {
+        busy.store(true, .Release)
+        let fed = move one
+        let turn: u64 = 0
+        while wanted.load(.Acquire) == fed.id {
+            if pieces.len() >= fed.most {
+                std.sys.Clock.sleep(std.time.millis(FEED_REST))
+                continue
+            }
+            let samples: Vec<f32> = [0.0 for _ in 0..PIECE_FRAMES * fed.decoder.channels]
+            let n = fed.decoder.read(mut samples.items.slice_mut(0, samples.len()))
+            samples.truncate(n * fed.decoder.channels)
+            // About once a second.
+            let asked = turn % 40 == 0
+            turn += 1
+            let _ = pieces.send(FedPiece { id: fed.id, samples: move samples, info: if asked { .Some(fed.decoder.stream_info()) } else { .None }, kbps: if asked { fed.decoder.take_bitrate() } else { 0 } })
+            if n == 0 { break }
+        }
+        fed.decoder.close()
+        busy.store(false, .Release)
+    }
+}

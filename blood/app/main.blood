@@ -24,6 +24,7 @@ priv fn hear(st: fyaudio.Status) -> Heard needs { std.sys.Clock } {
         lost: st.lost.load(.Acquire)
         out_rate: st.out_rate.load(.Acquire)
         out_channels: st.out_channels.load(.Acquire)
+        kbps: st.kbps.load(.Acquire)
     }
 }
 
@@ -67,6 +68,18 @@ priv struct Uploaded {
     art: Artwork
     /// The same as a disc, if that's how it's shown.
     disc: Option<fyaudio.Image> = .None
+}
+
+/// The file with a font's slanted letters, or its name if there's no such file.
+priv fn italic_file(name: str, strong: bool) -> str needs { std.sys.Process } {
+    let c = std.sys.command("fc-match")
+    for a in ["-f", "%{file}", "$name:italic${if strong { ":bold" } else { "" }}"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 2_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    let file = if out is .Some(o) { if (try std.text.from_utf8_slice(o.stdout)).ok() is .Some(t) { fycore.text.trimmed(t) } else { "" } } else { "" }
+    if file.starts_with("/") { file } else { name.clone() }
 }
 
 /// The file of a font, or of the desktop's usual one, if it's of a kind that can be read here.
@@ -442,7 +455,7 @@ priv fn resize_window(mut r: ui.app.Runner<Win, Msg>, width: f32, height: f32) n
 }
 
 /// Has the window use the fonts that are chosen.
-priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.WindowHost } {
+priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { std.sys.Process, ui.WindowHost } {
     let font = fycore.text.trimmed(p.wanted_look.font)
     let words = fycore.text.trimmed(p.wanted_look.lyrics_font)
     // Those of a layout's parts have slots of their own.
@@ -456,6 +469,7 @@ priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.Wind
                 let _ = r.with_window(.Main) { mut sh => there = sh.font(slot, name, weight) }
                 // One that isn't there is the usual one.
                 let usual = if font.is_empty() { "?" } else { font.clone() }
+                if !there { let _ = r.with_window(.Main) { mut sh => let _ = sh.font(slot, usual, weight) } }
                 r.font(slot, if there { name } else { usual }, weight)
             }
         }
@@ -475,10 +489,11 @@ priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.Wind
         r.invalidate(.Main)
     }
     p.scale_known = true
-    if p.fonts.0 == font && p.fonts.1 == words { return }
+    if p.fonts.0 == font && p.fonts.1 == words && p.free.slanted { return }
     if r.window(.Main) is .None { return }
     let found = true
-    if p.fonts.0 != font {
+    if p.fonts.0 != font || !p.free.slanted {
+        p.free.slanted = true
         for weight in 0u8..4u8 {
             // The desktop's own comes back if there's none by that name, which nothing is called.
             let name = if font.is_empty() { "?" } else { font.clone() }
@@ -486,6 +501,15 @@ priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { ui.Wind
             r.font(weight, name, weight)
         }
         p.no_font = !found && !font.is_empty()
+        for strong in 0u8..2u8 {
+            let slot = ITALIC_FACE + strong
+            for name in [italic_file(if font.is_empty() { "Noto Sans" } else { font }, strong == 1), if font.is_empty() { "?" } else { font.clone() }] {
+                let there = false
+                let _ = r.with_window(.Main) { mut sh => there = sh.font(slot, name, strong * 3) }
+                r.font(slot, name, strong * 3)
+                if there { break }
+            }
+        }
     }
     if p.fonts.1 != words {
         let there = false
@@ -903,7 +927,8 @@ priv fn show(
             }
             if p.focus_ask {
                 p.focus_ask = false
-                cmds.focus(ui.Id.root().child("window").child("ask").child("place").child("panel").child("text"))
+                let window = ui.Id.root().child("window")
+                cmds.focus(if p.command_picker is .Some(_) { window.child("command-picker").child("place").child("panel").child("head").child("find").child("text") } else { window.child("ask").child("place").child("panel").child("text") })
             }
             if p.focus_cell {
                 p.focus_cell = false

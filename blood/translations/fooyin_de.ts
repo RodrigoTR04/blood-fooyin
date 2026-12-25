@@ -1021,6 +1021,217 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Confirm before deleting source archives after extraction</source>
+        <translation>Bestätigung anfordern, bevor Quellarchive nach der Extraktion gelöscht werden</translation>
+    </message>
+    <message>
+        <source>File Operations</source>
+        <translation>Dateiaktionen</translation>
+    </message>
+    <message>
+        <source>Confirm before deleting tracks</source>
+        <translation>Löschen von Titeln bestätigen</translation>
+    </message>
+    <message>
+        <source>Immediately delete tracks (bypass trash)</source>
+        <translation>Titel sofort löschen (überspringt den Papierkorb)</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders</source>
+        <translation>Entferne leere übergeordnete Ordner</translation>
+    </message>
+    <message>
+        <source>Remove empty parent folders after moving or deleting files, stopping at the library root</source>
+        <translation>Entferne leere übergeordnete Ordner nach dem Verschieben oder Löschen von Dateien; stoppt im Wurzelverzeichnis der Bibliothek</translation>
+    </message>
+    <message>
+        <source>Preferred fallback encoding</source>
+        <translation>Bevorzugte Ausweichkodierung</translation>
+    </message>
+    <message>
+        <source>Encoding preferred when the best automatic match is Latin-compatible single-byte text</source>
+        <translation>Kodierung, die bevorzugt wird, wenn die beste automatische Übereinstimmung Latein-kompatibler ein-Byte-Text ist</translation>
+    </message>
+    <message>
+        <source>Image allocation limit</source>
+        <translation>Bildspeicher-Limit</translation>
+    </message>
+    <message>
+        <source>Maximum image allocation size in MB. Set to 0 to disable the limit.</source>
+        <translation>Maximale Speicherzuweisung für Bilder in MB. Auf 0 stellen um das Limit zu deaktivieren.</translation>
+    </message>
+    <message>
+        <source>Menu levels</source>
+        <translation>Menü-Ebenen</translation>
+    </message>
+    <message>
+        <source>Number of widget levels shown in the layout editing context menu</source>
+        <translation>Anzahl der Widget-Ebenen, die im Kontextmenü des Layout-Bearbeitungsmodus angezeigt werden</translation>
+    </message>
+    <message>
+        <source>Focus seekbars when clicked</source>
+        <translation>Fokussiere Fortschrittsleiste beim Klicken</translation>
+    </message>
+    <message>
+        <source>Give seekbars keyboard focus after clicking them</source>
+        <translation>Weise den Fortschrittsleisten nach dem Anklicken den Tastaturfokus zu</translation>
+    </message>
+    <message>
+        <source>Drag only after selecting</source>
+        <translation>Ziehe erst nach dem Auswählen</translation>
+    </message>
+    <message>
+        <source>Require a row to be selected before it can be dragged from item views</source>
+        <translation>Eine Zeile muss ausgewählt sein, bevor sie gezogen werden kann</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Suchleiste</translation>
+    </message>
+    <message>
+        <source>Compression level</source>
+        <translation>Komprimierungsstufe</translation>
+    </message>
+    <message>
+        <source>Buffer length for remote streams</source>
+        <translation>Pufferlänge für entfernte Streams</translation>
+    </message>
+    <message>
+        <source>Maximum decoded audio buffered for remote streams</source>
+        <translation>Wie viel dekodiertes Audio höchstens für entfernte Streams gepuffert wird</translation>
+    </message>
+    <message>
+        <source>Open timeout for remote streams</source>
+        <translation>Öffnungs-Zeitüberschreitung für entfernte Streams</translation>
+    </message>
+    <message>
+        <source>Maximum time spent opening and probing remote streams</source>
+        <translation>Wie viel Zeit höchstens für das Öffnen und Abfragen entfernter Streams verwendet wird</translation>
+    </message>
+    <message>
+        <source>Prebuffer for remote streams</source>
+        <translation>Vor-Puffer für entfernte Streams</translation>
+    </message>
+    <message>
+        <source>Decoded audio buffered before starting or resuming remote playback.
+Set to 0 to choose automatically from the remote buffer length.</source>
+        <translation>Dekodiertes Audio, das vor Beginn oder Wiederaufnahme der entfernten Wiedergabe gepuffert wird.
+Setze auf 0 damit es automatisch anhand der entfernten Puffergröße eingestellt wird.</translation>
+    </message>
+    <message>
+        <source>Read-ahead for remote streams</source>
+        <translation>Vorauslesen für entfernte Streams</translation>
+    </message>
+    <message>
+        <source>Maximum network data buffered for remote streams.
+Changes apply to newly opened streams.</source>
+        <translation>Maximale Menge an Netzwerkdaten, die für entfernte Streams gepuffert werden.
+Änderungen betreffen neu geöffnete Streams.</translation>
+    </message>
+    <message>
+        <source>Probe all readers for extensions</source>
+        <translation>Alle Leser für diese Erweiterungen probieren</translation>
+    </message>
+    <message>
+        <source>Semicolon-separated extensions where all readers are tried and the reader with the most subsongs or chapters is used.</source>
+        <translation>Semikola-getrennte Erweiterungen, für die alle Leser probiert werden und der Leser mit den meisten Einzeltiteln oder Kapiteln verwendet wird.</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation>VBR-Updateintervall</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh VBR playback information. Set to 0 to disable.</source>
+        <translation>Intervall in dem die VBR-Wiedergabeinformationen aktualisiert werden. Auf 0 setzen um die Aktualisierung zu deaktivieren.</translation>
+    </message>
+    <message>
+        <source>Automatic resampling preference</source>
+        <translation>Einstellung für automatisches Resampling</translation>
+    </message>
+    <message>
+        <source>Preferred resampler DSP names, in order. Other registered resamplers are used as fallbacks.</source>
+        <translation>Bezeichnungen der bevorzugten Resampler-DSPs, in Reihenfolge ihrer Priorität. Andere registrierte Resampler werden als Ausweichmöglichkeiten verwendet.</translation>
+    </message>
+    <message>
+        <source>Automatically resample unsupported output rates</source>
+        <translation>Nicht unterstützte Abtastraten automatisch resamplen</translation>
+    </message>
+    <message>
+        <source>Resample audio when the selected output device uses a different sample rate</source>
+        <translation>Audio resamplen, wenn das gewählte Ausgabegerät eine andere Abtastrate verwendet</translation>
+    </message>
+    <message>
+        <source>Device refresh interval</source>
+        <translation>Geräteaktualisierungs-Intervall</translation>
+    </message>
+    <message>
+        <source>Interval used to refresh the list of available output devices. Set to 0 to disable.</source>
+        <translation>Intervall, das zur Aktualisierung der verfügbaren Ausgabegeräte verwendet wird. Zum Deaktivieren auf 0 setzen.</translation>
+    </message>
+    <message>
+        <source>Opus header gain</source>
+        <translation>Opus-Header „Verstärkung“</translation>
+    </message>
+    <message>
+        <source>ReplayGain value written to the Opus header when updating metadata</source>
+        <translation>ReplayGain-Wert, der beim Aktualisieren von Metadaten in den Opus-Header geschrieben wird</translation>
+    </message>
+    <message>
+        <source>Split auto-filled multivalue tags on</source>
+        <translation>Trenne automatisch gefüllte Mehrfachwert-Tags: an</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when auto-filling multivalue tag fields.</source>
+        <translation>Leerraum-getrennte Liste der Trenner, die beim automatischen Füllen von Mehrfachwert-Tag-Feldern verwendet werden.</translation>
+    </message>
+    <message>
+        <source>Split manually edited multivalue tags on</source>
+        <translation>Trenne manuell bearbeitete Mehrfachwert-Tags: an</translation>
+    </message>
+    <message>
+        <source>Whitespace-separated list of separators used when editing multivalue tag fields.</source>
+        <translation>Leerraum-getrennte Liste der Trenner, die beim Bearbeiten von Mehrfachwert-Tag-Feldern verwendet werden.</translation>
+    </message>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation>Zeitstempel beibehalten</translation>
+    </message>
+    <message>
+        <source>Preserve file access and modification timestamps when updating tags</source>
+        <translation>Behalte Dateizugriffs- und -änderungs-Zeitstempel beim Aktualisieren von Tags bei</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation>Tagging</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 semicolon-separated tags</source>
+        <translation>Trenne durch Semikola getrennte ID3v2.3-Tags</translation>
+    </message>
+    <message>
+        <source>Split ID3v2.3 values with non-standard ‘;’ separators when reading tags.</source>
+        <translation>Trenne ID3v2.3-Werte, die nicht durch Standardtrenner „;“ getrennt sind, beim Einlesen von Tags.</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision</source>
+        <translation>ID3v2-Revision</translation>
+    </message>
+    <message>
+        <source>ID3v2 revision used when writing MP3 tags</source>
+        <translation>ID3v2-Revision, die beim Schreiben von MP3-Tags verwendet wird</translation>
+    </message>
+    <message>
+        <source>Tag writing scheme for untagged files</source>
+        <translation>Tag-Schreibschema für nicht getaggte Dateien</translation>
+    </message>
+    <message>
+        <source>Tag types created when writing an MP3 file that has no existing tags</source>
+        <translation>Tag-Typen, die erstellt werden, wenn eine MP3-Datei ohne existierende Tags geschrieben wird</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Close</source>
@@ -1388,6 +1599,57 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Schaltfläche</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Anzeige</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>Nur Icon</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>Nur Text</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>Text neben Icon</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>Text unter Icon</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Symbol</translation>
+    </message>
+    <message>
+        <source>Custom image</source>
+        <translation type="unfinished">Benutzerdefiniertes Bild</translation>
+    </message>
+    <message>
+        <source>No command selected</source>
+        <translation>Keine Befehle ausgewählt</translation>
+    </message>
+    <message>
+        <source>Choose an icon</source>
+        <translation>Wähle ein Symbol</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>Verwende Befehlssymbol</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Konfigurieren…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>no</source>
@@ -1506,10 +1768,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Wechle Ausrichtung</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Konfigurieren…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1773,10 +2031,6 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation>Text</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Aus</translation>
     </message>
@@ -1981,6 +2235,18 @@
         <translation>Scrobbling umschalten</translation>
     </message>
     <message>
+        <source>Random preset</source>
+        <translation>Zufällige Voreinstellung</translation>
+    </message>
+    <message>
+        <source>Previous track</source>
+        <translation>Vorheriger Titel</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>Nächster Titel</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
@@ -2121,10 +2387,6 @@
     <message>
         <source>Attach image</source>
         <translation>Bild hinzufügen</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation>Tagging</translation>
     </message>
     <message>
         <source>Unlove</source>
@@ -2284,6 +2546,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Zusatzeinstellungen</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>Suchen</translation>
@@ -2455,10 +2721,6 @@
         <translation type="unfinished">Starte die Wiedergabe sofort, nachdem die Wiedergabewarteschlange ersetzt oder Titel an ihrem Anfang hinzugefügt wurden</translation>
     </message>
     <message>
-        <source>Drag only after selecting</source>
-        <translation>Ziehe erst nach dem Auswählen</translation>
-    </message>
-    <message>
         <source>Tab position</source>
         <translation>Reiterposition</translation>
     </message>
@@ -2533,10 +2795,6 @@
     <message>
         <source>Show playing queue track</source>
         <translation>Zeige aktuellen Titel der Wiedergabewarteschlange</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>Symbol</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -2909,10 +3167,6 @@
         <translation>Stille</translation>
     </message>
     <message>
-        <source>Display</source>
-        <translation>Anzeige</translation>
-    </message>
-    <message>
         <source>Configure listed devices…</source>
         <translation>Konfiguriere aufgelistete Geräte…</translation>
     </message>
@@ -3111,10 +3365,6 @@
     <message>
         <source>No background image</source>
         <translation type="unfinished">Kein Hintergrundbild</translation>
-    </message>
-    <message>
-        <source>Custom image</source>
-        <translation type="unfinished">Benutzerdefiniertes Bild</translation>
     </message>
     <message>
         <source>Scaled and cropped</source>
@@ -3419,6 +3669,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Vordergrund (Hell)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -4544,17 +4798,6 @@
         <source>Sort incoming tracks by:</source>
         <translation>Sortiere eingehende Titel anhand von:</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Zusatzeinstellungen</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Schaltfläche</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -4717,6 +4960,24 @@
     </message>
 </context>
 <context>
+    <name>scenes</name>
+    <message>
+        <source>Full screen</source>
+        <translation>Vollbild</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Kategorien</translation>
+    </message>
+</context>
+<context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -4824,10 +5085,6 @@
     <message>
         <source>Shadow</source>
         <translation>Schatten</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Link</translation>
     </message>
 </context>
 <context>
@@ -4968,6 +5225,10 @@
     <message>
         <source>Zoom</source>
         <translation>Vergrößerung</translation>
+    </message>
+    <message>
+        <source>Lock current preset</source>
+        <translation>Sperre aktuelle Voreinstellung</translation>
     </message>
 </context>
 <context>

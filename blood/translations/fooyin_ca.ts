@@ -645,6 +645,21 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Search bar</source>
+        <translation>Barra de cerca</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation type="unfinished">Interval d'actualització de VBR</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Etiquetatge</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -914,6 +929,21 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Visualització</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation type="unfinished">Icona</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation type="unfinished">Configura…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Format</source>
@@ -988,10 +1018,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Orientació de l'interruptor</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation type="unfinished">Configura…</translation>
     </message>
     <message>
         <source>Split</source>
@@ -1171,10 +1197,6 @@
         <translation>Scrobbling</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation type="unfinished">Text</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Desactivat</translation>
     </message>
@@ -1349,10 +1371,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Art gràfic</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Etiquetatge</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -1563,10 +1581,6 @@
         <translation type="unfinished">Animació d'expansió/contracció</translation>
     </message>
     <message>
-        <source>Icon</source>
-        <translation type="unfinished">Icona</translation>
-    </message>
-    <message>
         <source>Browser Mode</source>
         <translation type="unfinished">Mode de navegador</translation>
     </message>
@@ -1751,10 +1765,6 @@
     <message>
         <source>Silence</source>
         <translation type="unfinished">Silenci</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Visualització</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -1992,6 +2002,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Primer pla (Clar)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Text</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -2556,6 +2570,13 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Enllaç</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -2632,10 +2653,6 @@
     <message>
         <source>Shadow</source>
         <translation>Ombra</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Enllaç</translation>
     </message>
 </context>
 <context>

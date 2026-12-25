@@ -506,6 +506,53 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Button</source>
+        <translation>Pulsante</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Visualizzazione</translation>
+    </message>
+    <message>
+        <source>Icon only</source>
+        <translation>Solo icona</translation>
+    </message>
+    <message>
+        <source>Text only</source>
+        <translation>Solo testo</translation>
+    </message>
+    <message>
+        <source>Text beside icon</source>
+        <translation>Testo accanto all'icona</translation>
+    </message>
+    <message>
+        <source>Text under icon</source>
+        <translation>Testo sotto l'icona</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>Icona</translation>
+    </message>
+    <message>
+        <source>No command selected</source>
+        <translation>Nessun comando selezionato</translation>
+    </message>
+    <message>
+        <source>Choose an icon</source>
+        <translation>Scegli un'icona</translation>
+    </message>
+    <message>
+        <source>Use command icon</source>
+        <translation>Utilizzare l'icona di comando</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configura…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>yes</source>
@@ -592,10 +639,6 @@
     <message>
         <source>Parent: %1</source>
         <translation>Elemento padre: %1</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configura…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -753,10 +796,6 @@
     <message>
         <source>Output</source>
         <translation>Output</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Testo</translation>
     </message>
     <message>
         <source>Off</source>
@@ -941,6 +980,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Advanced</source>
+        <translation>Avanzate</translation>
+    </message>
+    <message>
         <source>Searching</source>
         <translation>Ricerca in corso</translation>
     </message>
@@ -1025,10 +1068,6 @@
     <message>
         <source>Show controls</source>
         <translation>Mostra controlli</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation>Icona</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -1207,10 +1246,6 @@
     <message>
         <source>Set B here</source>
         <translation>Imposta B qui</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation>Visualizzazione</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -1427,6 +1462,10 @@
         <translation>Playlist attuale:</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Testo</translation>
+    </message>
+    <message>
         <source>Metadata</source>
         <translation>Metadati</translation>
     </message>
@@ -1593,17 +1632,6 @@
     <message>
         <source>System</source>
         <translation>Sistema</translation>
-    </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Avanzate</translation>
-    </message>
-</context>
-<context>
-    <name>paint</name>
-    <message>
-        <source>Button</source>
-        <translation>Pulsante</translation>
     </message>
 </context>
 <context>

@@ -413,6 +413,21 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Search bar</source>
+        <translation>Barra de pesquisa</translation>
+    </message>
+    <message>
+        <source>VBR update interval</source>
+        <translation type="unfinished">Intervalo de atualização do VBR</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Marcações</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -658,6 +673,21 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Exibição</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation type="unfinished">Ícone</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configurar…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Volume</source>
@@ -712,10 +742,6 @@
     <message>
         <source>Splitters</source>
         <translation>Separadores</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configurar…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -883,10 +909,6 @@
         <translation type="unfinished">Ganho de repetição</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation type="unfinished">Texto</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Desligado</translation>
     </message>
@@ -1008,10 +1030,6 @@
     <message>
         <source>Artwork</source>
         <translation>Capa</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Marcações</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -1222,10 +1240,6 @@
         <translation type="unfinished">Animação de expansão/colapso</translation>
     </message>
     <message>
-        <source>Icon</source>
-        <translation type="unfinished">Ícone</translation>
-    </message>
-    <message>
         <source>Browser Mode</source>
         <translation type="unfinished">Modo da Navegação</translation>
     </message>
@@ -1370,10 +1384,6 @@
     <message>
         <source>Silence</source>
         <translation type="unfinished">Silêncio</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Exibição</translation>
     </message>
 </context>
 <context>
@@ -1623,6 +1633,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Primeiro plano (Claro)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Texto</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -1947,6 +1961,13 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -1980,10 +2001,6 @@
     <message>
         <source>Shadow</source>
         <translation>Sombra</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Link</translation>
     </message>
 </context>
 <context>

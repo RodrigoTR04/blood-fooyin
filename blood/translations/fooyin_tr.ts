@@ -225,6 +225,17 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Preserve timestamps</source>
+        <translation type="unfinished">Zaman etiketlerini koru</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Etiketlemek</translation>
+    </message>
+</context>
+<context>
     <name>artwork</name>
     <message>
         <source>Back</source>
@@ -372,6 +383,13 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Göster</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Volume</source>
@@ -461,10 +479,6 @@
         <source>Mute</source>
         <translation type="unfinished">Sesi kıs</translation>
     </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Yazı</translation>
-    </message>
 </context>
 <context>
     <name>gain</name>
@@ -535,10 +549,6 @@
     <message>
         <source>Artwork</source>
         <translation type="unfinished">Albüm kapağı</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Etiketlemek</translation>
     </message>
     <message>
         <source>Copy to…</source>
@@ -770,10 +780,6 @@
         <source>Client ID</source>
         <translation>Kullanıcı kimliği</translation>
     </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Göster</translation>
-    </message>
 </context>
 <context>
     <name>options_visuals</name>
@@ -952,6 +958,10 @@
         <translation>Yazı rengi (Parlak)</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Yazı</translation>
+    </message>
+    <message>
         <source>Placeholder text</source>
         <translation>Yer tutucu metni</translation>
     </message>
@@ -1082,7 +1092,7 @@
     </message>
 </context>
 <context>
-    <name>skin</name>
+    <name>script_part</name>
     <message>
         <source>Link</source>
         <translation>Bağlantı</translation>

@@ -146,6 +146,8 @@ pub struct FreePage {
     families: Vec<str> = []
     /// Those that the window has.
     families_set: Vec<str> = []
+    /// Whether slanted letters have their font.
+    slanted: bool = false
     /// The size that the window should get, if a layout has one.
     pub wants_size: Option<(f32, f32)> = .None
     /// How large it is.
@@ -866,8 +868,10 @@ pub fn Player.sees_lyrics(p: Player) -> bool { (p.tab is .Lyrics) || !(p.shown_p
 pub fn Player.tell_free(mut p: Player) needs { std.sys.Clock } {
     let .Some(l) = p.free.layout else { return }
     if !p.is_free() { return }
-    let first: Option<fycore.Track> = if p.playing is .None { p.first_selected() } else { .None }
-    let who = if p.playing is .Some(play) { "${play.serial} ${play.track.modified.ms} ${play.track.title} ${play.track.stats.half_stars()} ${play.track.stats.play_count} ${play.track.stats.loved}" } else if first is .Some(t) { t.key() } else { "" }
+    let whose: Vec<Option<fycore.Track>> = [if l.nodes[at].widget == "ScriptDisplay" { p.script_track(at) } else { Option<fycore.Track>.None } for at in 0..l.nodes.len()]
+    let who = "${p.options.turn} "
+    for t in whose { if t is .Some(x) { who.push("${x.key()} ${x.modified.ms} ${x.title} ${x.stats.half_stars()} ${x.stats.play_count} ${x.stats.loved} ") } }
+    if p.playing is .Some(play) { who.push("${play.serial}") }
     let key = "$who ${p.state} ${p.position_ms / 1000}"
     if key == p.free.told { return }
     p.free.told = key
@@ -875,12 +879,10 @@ pub fn Player.tell_free(mut p: Player) needs { std.sys.Clock } {
     for at in 0..l.nodes.len() {
         if l.nodes[at].widget != "ScriptDisplay" { continue }
         let cx = p.context()
-        let t = fycore.Track { path: "" }
-        if p.playing is .Some(play) {
-            cx.playback = p.playback()
-            t = play.track.clone()
-        } else if first is .Some(one) { t = one.clone() } else { continue }
-        p.free.texts.insert(at, fycore.script.parse(l.nodes[at].text_of("Script"), .Preserve).evaluate(t, cx).replace(fycore.script.SEPARATOR, ", "))
+        let .Some(t) = whose[at] else { continue }
+        if p.playing is .Some(play) { if play.track.key() == t.key() { cx.playback = p.playback() } }
+        let of = if p.playing is .Some(play) { if play.track.key() == t.key() { play.track.clone() } else { t } } else { t }
+        p.free.texts.insert(at, fycore.script.parse(p.opt_of(at, "ScriptDisplay/Script"), .Preserve).evaluate(of, cx).replace(fycore.script.SEPARATOR, ", "))
     }
 }
 

@@ -429,6 +429,21 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>File Operations</source>
+        <translation>Operações de Ficheiro</translation>
+    </message>
+    <message>
+        <source>Search bar</source>
+        <translation>Barra de pesquisa</translation>
+    </message>
+    <message>
+        <source>Tagging</source>
+        <translation type="unfinished">Marcações</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -690,6 +705,21 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Display</source>
+        <translation type="unfinished">Exibição</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation type="unfinished">Ícone</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configurar…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>no</source>
@@ -756,10 +786,6 @@
     <message>
         <source>Splitters</source>
         <translation>Separadores</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configurar…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -975,10 +1001,6 @@
         <translation type="unfinished">Ganho de repetição</translation>
     </message>
     <message>
-        <source>Text</source>
-        <translation type="unfinished">Texto</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation type="unfinished">Desligado</translation>
     </message>
@@ -1047,6 +1069,14 @@
         <translation>Operações de Ficheiro…</translation>
     </message>
     <message>
+        <source>Previous track</source>
+        <translation>Faixa Anterior</translation>
+    </message>
+    <message>
+        <source>Next track</source>
+        <translation>Próxima Faixa</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Guia</translation>
     </message>
@@ -1096,10 +1126,6 @@
     <message>
         <source>Artwork</source>
         <translation>Capa</translation>
-    </message>
-    <message>
-        <source>Tagging</source>
-        <translation type="unfinished">Marcações</translation>
     </message>
     <message>
         <source>File operations</source>
@@ -1191,6 +1217,10 @@
 </context>
 <context>
     <name>options</name>
+    <message>
+        <source>Advanced</source>
+        <translation>Avançado</translation>
+    </message>
     <message>
         <source>Searching</source>
         <translation>A pesquisar</translation>
@@ -1324,10 +1354,6 @@
     <message>
         <source>Expand/collapse animation</source>
         <translation type="unfinished">Animação de expansão/colapso</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation type="unfinished">Ícone</translation>
     </message>
     <message>
         <source>Browser Mode</source>
@@ -1498,10 +1524,6 @@
     <message>
         <source>Silence</source>
         <translation>Silêncio</translation>
-    </message>
-    <message>
-        <source>Display</source>
-        <translation type="unfinished">Exibição</translation>
     </message>
     <message>
         <source>Disabled</source>
@@ -1779,6 +1801,10 @@
     <message>
         <source>Foreground (Bright)</source>
         <translation>Primeiro plano (Claro)</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Texto</translation>
     </message>
     <message>
         <source>Placeholder text</source>
@@ -2140,10 +2166,6 @@
         <source>System</source>
         <translation>Sistema</translation>
     </message>
-    <message>
-        <source>Advanced</source>
-        <translation>Avançado</translation>
-    </message>
 </context>
 <context>
     <name>part_frames</name>
@@ -2219,6 +2241,13 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Ligação</translation>
+    </message>
+</context>
+<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -2256,10 +2285,6 @@
     <message>
         <source>Shadow</source>
         <translation>Sombra</translation>
-    </message>
-    <message>
-        <source>Link</source>
-        <translation>Ligação</translation>
     </message>
 </context>
 <context>

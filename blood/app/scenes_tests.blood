@@ -55,3 +55,20 @@ test "projectM is asked for scenes while it's shown" {
     p.scenes.failed("Late")
     assert p.scenes.problem.is_empty()
 }
+
+test "only some folders of scenes can be wanted" {
+    let p = with_songs()
+    let _ = doing(mut p, .Scenes(.Folder("/some;/other")))
+    let _ = doing(mut p, .Scenes(.Use))
+    p.scenes.take_all(["/some/Calm/A.milk", "/some/Fast/B.milk", "/other/Calm/C.milk"])
+    assert p.scenes.all == ["Calm/A.milk", "Fast/B.milk", "/other/Calm/C.milk"] && p.scenes.all_kinds() == ["Calm", "Fast"]
+    let _ = doing(mut p, .Scenes(.Kind("Calm")))
+    assert p.scenes.wanted() == ["Calm/A.milk", "/other/Calm/C.milk"] && p.scenes.only() == "/some/Calm/A.milk\n/other/Calm/C.milk"
+    let _ = doing(mut p, .Scenes(.Random))
+    assert p.scenes.to_ask[p.scenes.to_ask.len() - 1] is .Do { what: w, .. } && w == 'G'
+    let back = read_scenes(p.scenes.settings.text())
+    assert back == p.scenes.settings && back.kinds == ["Calm"] && back.fps == 60 && back.deep
+    let _ = doing(mut p, .FullScenes)
+    p.arrange_shows(300.0)
+    assert p.scenes.whole && p.visual.shows.len() == 1 && p.visual.shows[0].kind == .Scenes
+}

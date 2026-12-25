@@ -40,6 +40,8 @@ pub struct Editor {
     /// What the buttons next to fields fill them with.
     pub script: str = ""
     pub lookup: Lookup = Lookup {}
+    /// What's between several values.
+    pub signs: str = ";"
     /// Names from the library for the field that was typed in last.
     pub offered: Offered = Offered {}
 }
@@ -115,10 +117,17 @@ priv fn joined(name: str, values: Vec<str>) -> str { if fycore.has_several(name)
 
 /// The values that `text` stands for.
 pub fn split_values(name: str, text: str) -> Vec<str> { split_some(fycore.has_several(name), text) }
-priv fn split_some(several: bool, text: str) -> Vec<str> {
+priv fn split_some(several: bool, text: str) -> Vec<str> { split_at(several, text, BETWEEN) }
+/// The same with other signs in between, which have spaces between them.
+fn split_at(several: bool, text: str, signs: str) -> Vec<str> {
     if !several { return if text.is_empty() { [] } else { [text.clone()] } }
     let out: Vec<str> = []
-    for part in text.split(BETWEEN) {
+    // The longest go first, since a shorter one can be a part of them.
+    let all = separators_in(signs)
+    all.sort_by { a, b => b.len().cmp(a.len()) }
+    let plain = text.clone()
+    for s in all { plain = plain.replace(s, "\u{1}") }
+    for part in plain.split("\u{1}") {
         let value = fycore.text.trimmed(part)
         if !value.is_empty() { out.push(value) }
     }
@@ -189,7 +198,7 @@ pub fn Editor.edits(e: Editor) -> Vec<fylibrary.TagEdit> {
     let out: Vec<fylibrary.TagEdit> = []
     for i in 0..e.tracks.len() {
         let track = e.tracks[i].clone()
-        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_some(f.several || fycore.has_several(f.name), if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() })) } }
+        for f in e.fields { if f.is_changed() { track.set_tag(f.name, split_at(f.several || fycore.has_several(f.name), if f.own.is_empty() { f.text.clone() } else { f.own[i].clone() }, e.signs)) } }
         // A tool can leave some of them as they were.
         let same = true
         for name in names { if track.tag(name) != e.tracks[i].tag(name) { same = false } }
@@ -268,6 +277,7 @@ pub fn Player.start_editing(mut p: Player) {
 /// Saves what was changed, and closes the editor.
 pub fn Player.save_edits(mut p: Player) {
     let Some(e) = move std.mem.take(mut p.editor) else { return }
+    e.signs = p.opt("TagEditor/MultiValueSeparators")
     save_soon(mut p, e.edits())
 }
 

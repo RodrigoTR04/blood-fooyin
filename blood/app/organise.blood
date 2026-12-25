@@ -7,7 +7,7 @@ pub struct OrganisePage {
     pub folder: str = ""
     pub pattern: str = "%filename%"
     pub whole: bool = false
-    pub tidy: bool = true
+    pub tidy: bool = false
     /// Whether archives go in the trash once everything in them has been extracted.
     pub bin: bool = false
     /// What would be done, once that's been asked for, and for what.
@@ -100,16 +100,14 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
         }
         .Start => {
             let .Some(o) = p.organise.planned.clone() else { return }
-            let .Some(steps) = p.organise.steps.clone() else { return }
-            p.organise.busy = true
-            p.organise.steps = .None
-            jobs.push(.Organise { organising: o, steps })
+            if o.operation == fylibrary.Operation.Extract && o.tidy && p.flag("FileOps/ConfirmDeleteSourceArchives") { p.ask = .Some(question(.Bin)) } else { p.start_organising(mut jobs) }
             return
         }
         .Trash { forever } => {
             let files = files_of(p)
             if files.is_empty() { return }
-            if throwing == files && forever == p.organise.forever { jobs.push(.ThrowAway { paths: files, data: p.organise.data.clone(), forever }) } else {
+            let forever = forever || p.flag("FileOps/ImmediateDelete")
+            if !p.flag("FileOps/ConfirmDelete") || (throwing == files && forever == p.organise.forever) { jobs.push(.ThrowAway { paths: files, data: p.organise.data.clone(), forever, tidy: p.organise.tidy }) } else {
                 p.organise.throwing = files
                 p.organise.forever = forever
             }
@@ -124,6 +122,15 @@ pub fn Player.update_organise(mut p: Player, msg: OrganiseMsg, mut jobs: Vec<fyl
     }
     // Whatever was planned isn't what would happen now.
     p.organise.steps = .None
+}
+
+/// Does what was planned.
+fn Player.start_organising(mut p: Player, mut jobs: Vec<fylibrary.Job>) {
+    let .Some(o) = p.organise.planned.clone() else { return }
+    let .Some(steps) = p.organise.steps.clone() else { return }
+    p.organise.busy = true
+    p.organise.steps = .None
+    jobs.push(.Organise { organising: o, steps })
 }
 
 /// Takes in what would be done. It doesn't count if something has been changed since.

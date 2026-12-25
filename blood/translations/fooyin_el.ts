@@ -67,11 +67,14 @@
     </message>
 </context>
 <context>
-    <name>editing</name>
+    <name>command_button</name>
     <message>
         <source>Configure…</source>
         <translation>Παραμετροποίηση…</translation>
     </message>
+</context>
+<context>
+    <name>editing</name>
     <message>
         <source>Replace</source>
         <translation>Αντικατάσταση</translation>

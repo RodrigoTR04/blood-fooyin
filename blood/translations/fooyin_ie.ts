@@ -109,6 +109,13 @@
     </message>
 </context>
 <context>
+    <name>advanced</name>
+    <message>
+        <source>Search bar</source>
+        <translation type="unfinished">Barra de sercha</translation>
+    </message>
+</context>
+<context>
     <name>arrange</name>
     <message>
         <source>Sort</source>
@@ -283,6 +290,17 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Icon</source>
+        <translation type="unfinished">Icone</translation>
+    </message>
+    <message>
+        <source>Configure…</source>
+        <translation>Configurar…</translation>
+    </message>
+</context>
+<context>
     <name>covers</name>
     <message>
         <source>Settings…</source>
@@ -319,10 +337,6 @@
     <message>
         <source>Filters</source>
         <translation type="unfinished">Filtres</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Configurar…</translation>
     </message>
     <message>
         <source>Insert</source>
@@ -504,10 +518,6 @@
     <message>
         <source>Show controls</source>
         <translation type="unfinished">Monstrar controles</translation>
-    </message>
-    <message>
-        <source>Icon</source>
-        <translation type="unfinished">Icone</translation>
     </message>
     <message>
         <source>Browser Mode</source>

@@ -252,6 +252,13 @@
     </message>
 </context>
 <context>
+    <name>command_button</name>
+    <message>
+        <source>Configure…</source>
+        <translation>Konfigurer…</translation>
+    </message>
+</context>
+<context>
     <name>convert</name>
     <message>
         <source>Format</source>
@@ -281,10 +288,6 @@
     <message>
         <source>Filters</source>
         <translation type="unfinished">Filtre</translation>
-    </message>
-    <message>
-        <source>Configure…</source>
-        <translation>Konfigurer…</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -326,10 +329,6 @@
     <message>
         <source>ReplayGain</source>
         <translation type="unfinished">ReplayGain</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation type="unfinished">Tekst</translation>
     </message>
 </context>
 <context>
@@ -549,6 +548,10 @@
         <translation>Forgrunn</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation type="unfinished">Tekst</translation>
+    </message>
+    <message>
         <source>Placeholder text</source>
         <translation>Plassholdertekst</translation>
     </message>
@@ -611,17 +614,17 @@
     </message>
 </context>
 <context>
+    <name>script_part</name>
+    <message>
+        <source>Link</source>
+        <translation>Lenke</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
         <translation>Skrifter</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Link</source>
-        <translation>Lenke</translation>
     </message>
 </context>
 <context>

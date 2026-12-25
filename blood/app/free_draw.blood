@@ -130,7 +130,7 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "ArtworkPanel" => v.col("part", whole) { mut v => draw_art_part(p, mut v, at, width, height) }
         "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
         "SelectionInfo" => v.col("part", based) { mut v => draw_info_part(p, mut v, width, .Some(at)); opens_menu(mut v, .Info { at }) }
-        "ScriptDisplay" => draw_free_text(p, mut v, l, at, width, height)
+        "ScriptDisplay" => draw_free_text(p, mut v, at, width, height)
         "PlayerControls" => if p.stands(.Some(at), "PlayerControls", width, height) { v.col("part", ui.Box { gap: 0.0, ..whole }) { mut v => draw_playing_buttons(p, mut v, width) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_playing_buttons(p, mut v, width) } }
         "SeekBar" => v.row("part", ui.Box { gap: SEEK_GAP, pad: ui.Insets { left: 1.0, top: 0.0, right: 1.0, bottom: 0.0 }, ..line }) { mut v => draw_free_seek(p, mut v, width, p.draws_wave(l.nodes[at].widget)) }
         "PlaylistControls" if p.stands(.Some(at), "PlaylistControls", width, height) => v.col("part", ui.Box { gap: 6.0, ..whole }) { mut v => draw_order_buttons(p, mut v, width) }
@@ -208,40 +208,9 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
         "TagEditor" => v.col("part", based) { mut v => if p.editor_here && height > 60.0 { draw_tag_table(p, mut v, width, false, field) } else { button(mut v, p.look, "edit", p.look.say("Edit tags"), ui.kit.ButtonStyle { size: .Sm, disabled: p.first_rated() is .None }, .EditTags) } }
         "RadioBrowser" if !p.has_part("Playlist") => v.col("part", ui.Box { style: v.style(ui.Style { bg: .Some(p.look.colours.bg), clip_children: true }), ..whole }) { mut v => draw_track_list(p, mut v, width) }
         "RadioBrowser" => v.row("part", line) { mut v => button(mut v, p.look, "radio", p.look.say("Radio"), ui.kit.ButtonStyle { kind: if p.tab is .Radio { .Primary } else { .Secondary }, size: .Sm }, .Show(.Radio)) }
-        "CommandButton" => {
-            let id = l.nodes[at].text_of("CommandId")
-            let own = l.nodes[at].text_of("Text")
-            let what = p.button_for(id)
-            v.row("part", line) { mut v =>
-                if what is .Some(w) { button(mut v, p.look, "command", if own.is_empty() { p.look.say(w.1) } else { own }, ui.kit.ButtonStyle { size: .Sm, disabled: !w.2 }, .Keys(.Run(w.0))) } else { button(mut v, p.look, "command", if !own.is_empty() { own } else if id.is_empty() { p.look.say("Nothing yet") } else { id }, ui.kit.ButtonStyle { size: .Sm, disabled: true }, .Free(.Around)) }
-            }
-        }
+        "CommandButton" => draw_command(p, mut v, at, width, height)
         "Spacer" => v.spacer("part", .Fixed { pt: width }, .Fixed { pt: height })
         _ => draw_note(p, mut v, "${l.nodes[at].widget} isn't here yet")
-    }
-}
-
-/// A text the user wrote a script for.
-priv fn draw_free_text(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, width: f32, height: f32) {
-    let side: ui.TextAlign = .Left
-    // Qt's numbers for which side text is on.
-    for c in l.nodes[at].config { if c.0 == "HorizontalAlignment" { side = match fycore.leading_number(c.1) { 2 => .Right, 4 => .Center, _ => .Left } } }
-    let own = p.part_font("$at")
-    // And for which end of the room it's at.
-    let justify: ui.Justify = .Center
-    let color = p.look.colours.text
-    for c in l.nodes[at].config { if c.0 == "VerticalAlignment" { justify = match fycore.leading_number(c.1) { 32 => .Start, 64 => .End, _ => .Center } } }
-    if fycore.formatting.read_colour(l.nodes[at].text_of("ForegroundColour")) is .Some(c) { if c.1 > 0 { color = rgb(c.0) } }
-    v.col("part", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, justify, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
-        let lines = marked_lines(p.free.texts.lookup(at) ?? "", (POINTS.to_f32() * own.times() + 0.5).to_i64())
-        let left = height
-        for i in 0..lines.len() {
-            let high = line_height_of(lines[i])
-            // What there's no room for isn't drawn, but there's always a first line.
-            if i > 0 && left < high { break }
-            left -= high
-            draw_marks(mut v, "line-$i", lines[i], width, high, side, color, own.face)
-        }
     }
 }
 

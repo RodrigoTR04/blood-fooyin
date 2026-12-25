@@ -34,11 +34,11 @@ priv fn option_rows(group: str) -> Vec<(str, str, str, str, str, str)> {
     if own.is_empty() { own = look_option_rows(group) }
     if own.is_empty() { own = play_option_rows(group) }
     if own.is_empty() { own = visual_option_rows(group) }
-    if group == "Lyrics" { own = lyrics_option_rows() } else if group == "Menus" { own = menu_order_options() } else if group == "RadioSearch" { own = station_filter_rows() } else if group == "RadioBrowser" { own = station_view_rows() } else if group == "TagFill" { own = fill_options() } else if group == "Tables" { own = field_list_options() } else if group == "SelectionInfo" { own = info_options() } else if group == "SearchBar" { own = bar_options() } else if group == "Searching" { own = searching_options() }
+    if group == "Advanced" { own = advanced_options() } else if group == "CommandButton" { own = command_rows() } else if group == "ScriptDisplay" { own = script_part_rows() } else if group == "Lyrics" { own = lyrics_option_rows() } else if group == "Menus" { own = menu_order_options() } else if group == "RadioSearch" { own = station_filter_rows() } else if group == "RadioBrowser" { own = station_view_rows() } else if group == "TagFill" { own = fill_options() } else if group == "Tables" { own = field_list_options() } else if group == "SelectionInfo" { own = info_options() } else if group == "SearchBar" { own = bar_options() } else if group == "Searching" { own = searching_options() }
     own
 }
 
-priv const OPTION_GROUPS: [str; 43] = ["Lyrics", "RadioSearch", "RadioBrowser", "WaveBar", "Spectrum", "VUMeter", "PeakMeter", "Oscilloscope", "Spectrogram", "Pages", "Menus", "TagFill", "Tables", "SelectionInfo", "SearchBar", "Searching", "PlayerControls", "PlaylistControls", "RatingControl", "SeekBar", "VolumeControls", "OutputSelector", "ReplayGainMode", "Steps", "QueueHistory", "Splitter", "Background", "BackgroundIn", "Window", "ArtworkPanel", "ArtworkSaving", "ArtworkSearch", "ArtworkCache", "LibraryFilter", "SavedFilterSelector", "TabStack", "Playlist", "PlaylistTabs", "PlaylistOrganiser", "LibraryTree", "PlaybackQueue", "DirectoryBrowser", "Sending"]
+priv const OPTION_GROUPS: [str; 46] = ["Advanced", "CommandButton", "ScriptDisplay", "Lyrics", "RadioSearch", "RadioBrowser", "WaveBar", "Spectrum", "VUMeter", "PeakMeter", "Oscilloscope", "Spectrogram", "Pages", "Menus", "TagFill", "Tables", "SelectionInfo", "SearchBar", "Searching", "PlayerControls", "PlaylistControls", "RatingControl", "SeekBar", "VolumeControls", "OutputSelector", "ReplayGainMode", "Steps", "QueueHistory", "Splitter", "Background", "BackgroundIn", "Window", "ArtworkPanel", "ArtworkSaving", "ArtworkSearch", "ArtworkCache", "LibraryFilter", "SavedFilterSelector", "TabStack", "Playlist", "PlaylistTabs", "PlaylistOrganiser", "LibraryTree", "PlaybackQueue", "DirectoryBrowser", "Sending"]
 
 /// What's known of each, by its name.
 pub struct OptionTable {
@@ -290,6 +290,7 @@ pub fn Player.update_options(mut p: Player, msg: OptMsg) needs { std.sys.Clock }
         .Tab(n) => { p.part_page.tab = n }
         .Set { at, key, value } => {
             let .Some(r) = p.options.rows.lookup(key) else { return }
+            let value = if value == "toggle" { if p.flag(key) { "false" } else { "true" } } else { value.clone() }
             if at is .Some(n) {
                 p.change_node(n, r.1, .Some(layout_value(r.2, value)))
                 // These parts have to say so for the C++ version to look at their colours.
@@ -426,6 +427,7 @@ pub fn draw_options(p: Player, mut v: ui.View<Msg>, group: str, at: Option<u64>,
                 if words.len() > 4 { v.text("unit", words[4], muted) }
                 return
             }
+            if kind == "pickers" { button(mut v, p.look, "choose", p.look.say("Choose…"), ui.kit.ButtonStyle { size: .Sm }, .Command(.Choose { icons: words[1] == "icon", at, key: key.clone() })) }
             if kind == "colour" || kind == "brush" {
                 v.rect("shows", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, style: v.style(ui.Style { bg: .Some(as_colour(value) ?? ui.Color.clear()), border: .Some(c.subtle), border_w: 1.0, radius: 4.0 }) })
                 v.on_click(.Pick(.Open { what: .Setting { at, key: key.clone() }, now: value.clone() })) 

@@ -37,6 +37,8 @@ pub enum PrefsMsg {
     Tab(u64)
     Fold(str)
     Find(str)
+    /// What to look for on the page with the advanced ones.
+    Sift(str)
     Put { key: str, value: str }
     /// What's typed in a field, which can be something that isn't a value yet.
     Type { id: i64, key: str, text: str }
@@ -57,6 +59,7 @@ pub struct PrefsPage {
     pub at: str = "General"
     pub tab: u64 = 0
     pub find: str = ""
+    pub sift: str = ""
     pub folded: Set<str> = Set.new()
     /// What was changed and not applied yet, by its setting.
     pub changed: Map<str, str> = Map.new()
@@ -122,6 +125,7 @@ fn PrefsPage.pages(q: PrefsPage) -> Vec<u64> { [i for i in 0..q.book.len() if q.
 /// Whether a page says something with these words.
 priv fn page_says(p: Player, s: SettingsPageText, wanted: str) -> bool {
     if wanted.is_empty() || fycore.text.lower("${s.path} ${s.tab}").contains(wanted) { return true }
+    if s.path == "Advanced" && any_advanced(p, wanted) { return true }
     for c in s.controls { if fycore.text.lower("${p.look.say(c.label)} ${p.look.say(c.tip)}").contains(wanted) { return true } }
     false
 }
@@ -228,6 +232,10 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
                 break
             } } }
         }
+        .Sift(text) => {
+            p.prefs.sift = text.clone()
+            p.leave_view()
+        }
         .Put { key, value } => {
             p.prefs.typing = .None
             p.prefs.changed.insert(key.clone(), value.clone())
@@ -265,6 +273,7 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
             let all: Vec<(str, str)> = []
             for s in p.prefs.book { for c in s.controls { if !c.key.is_empty() { if move p.prefs.changed.remove(c.key) is .Some(x) { all.push((c.key.clone(), x)) } } } }
             for x in all { p.set_pref(x.0, x.1, mut out, mut jobs) }
+            p.apply_advanced(mut out, mut jobs)
             p.prefs.changed = Map.new()
             if msg is .Ok { p.settings_open = false }
         }
@@ -273,7 +282,7 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
             p.prefs.typing = .None
             p.settings_open = false
         }
-        .ResetPage => { for i in p.prefs.pages() { for c in p.prefs.book[i].controls { if !c.key.is_empty() { p.prefs.changed.insert(c.key.clone(), usual_value(c)) } } } }
+        .ResetPage => { if p.prefs.at == "Advanced" { p.reset_advanced() }; for i in p.prefs.pages() { for c in p.prefs.book[i].controls { if !c.key.is_empty() { p.prefs.changed.insert(c.key.clone(), usual_value(c)) } } } }
         .View { id, does } => p.update_view(id, does, mut out, mut jobs)
         .ResetAll => p.update(.Ask(.Open(.UsualSettings)), mut out, mut jobs)
     }
@@ -334,8 +343,11 @@ pub fn draw_prefs(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
     let high = height - BUTTON_HEIGHT - 12.0
     v.row("prefs", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 6.0 }) { mut v =>
         v.col("nav", ui.Box { w: .Fixed { pt: NAV_WIDTH }, h: .Fill, gap: 6.0 }) { mut v =>
-            v.field("filter", l.say("Filter…"), p.prefs.find, field_for(mut v, l, p.prefs.find)) { move text => Msg.Prefs(.Find(text)) }
-            draw_categories(p, mut v, wanted, high - BUTTON_HEIGHT - 6.0)
+            // Where it is, or whether it's there, is one of the advanced ones.
+            let place = p.num("Interface/SettingsSearchBarPosition")
+            if place == 1 { v.field("filter", l.say("Filter…"), p.prefs.find, field_for(mut v, l, p.prefs.find)) { move text => Msg.Prefs(.Find(text)) } }
+            draw_categories(p, mut v, if place == 0 { "" } else { wanted }, if place == 0 { high } else { high - BUTTON_HEIGHT - 6.0 })
+            if place == 2 { v.field("filter", l.say("Filter…"), p.prefs.find, field_for(mut v, l, p.prefs.find)) { move text => Msg.Prefs(.Find(text)) } }
         }
         v.col("page-side", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_page(p, mut v, width - NAV_WIDTH - 6.0, high, field) }
     }
@@ -543,6 +555,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             let part = ((p.shown_number(owner) - n.least) / std.num.max(n.most - n.least, 0.0001)).to_f32()
             slider(mut v, l, "slider", l.say(c.tip), part, ui.kit.SliderSpec { width: w, step: 0.0, disabled: !on }) { x => Msg.Prefs(.Put { key: owner.key.clone(), value: number_value(owner, slid_to(n, x.to_f64())) }) }
         }
+        "line" if s.path == "Advanced" => v.field("sift", l.say(c.hint), p.prefs.sift, field_sized(mut v, l, "lineEdit", h)) { move x => Msg.Prefs(.Sift(x)) }
         "line" | "script" | "text" => {
             let text = p.pref_now(c)
             if p.prefs.typing is .Some(x) { if x.0 == c.id { text = x.1.clone() } }
