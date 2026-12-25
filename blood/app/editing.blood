@@ -87,6 +87,22 @@ priv fn holds_part(l: fycore.layout.Layout, widget: str) -> bool {
 }
 
 /// The menu for a part while arranging, with what it's in below that.
+/// Which filters go together: those in a group narrow each other.
+priv fn filter_group_items(p: Player, l: fycore.layout.Layout, at: u64) -> Vec<MenuItem> {
+    let now = l.nodes[at].text_of("Group")
+    let names: Vec<str> = []
+    for i in filter_nodes(l) { let x = l.nodes[i].text_of("Group"); if !x.is_empty() && !names.contains(x) { names.push(x) } }
+    let out: Vec<MenuItem> = [worded(p, "Ungrouped", .Free(.Group { at, name: "" })).rounded(now.is_empty())]
+    for i in 0..names.len() { out.push(entry(p.look.fill("Group %1", ["${i + 1}"]), .Free(.Group { at, name: names[i].clone() })).rounded(names[i] == now)) }
+    // A name that none has yet.
+    let n: u64 = 1
+    while names.contains("Default.$n") { n += 1 }
+    out.push(line())
+    out.push(worded(p, "Add New Group", .Free(.Group { at, name: "Default.$n" })))
+    out.push(worded(p, "Clear Groups", .Free(.Ungroup)).off_if(names.is_empty()))
+    out
+}
+
 fn part_items(p: Player, at: u64) -> Vec<MenuItem> {
     let .Some(l) = p.free.layout else { return [] }
     let out: Vec<MenuItem> = []
@@ -101,6 +117,7 @@ fn part_items(p: Player, at: u64) -> Vec<MenuItem> {
         let node = now
         if n.is_split() { out.push(worded(p, "Switch orientation", .Free(.Part(.Turn(node))))) }
         if !n.holds() && !empty && has_options(window_part(n.widget)) { out.push(worded(p, "Configure…", .Option(.Open { group: window_part(n.widget), at: .Some(node) }))) }
+        if n.widget == "LibraryFilter" { out.push(worded_group(p, "Filter group", filter_group_items(p, l, node))) }
         if up is .Some(x) { if l.nodes[x.0].is_split() {
             let across = l.nodes[x.0].widget == fycore.layout.COLUMNS
             out.push(worded(p, if across { "Lock width" } else { "Lock height" }, .Free(.Part(.Lock(node)))).boxed(n.locked))
@@ -299,6 +316,28 @@ priv fn draw_cover(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: 
     }
 }
 
+/// What letting go there would do, in the C++ version's words.
+fn Player.drop_words(p: Player, c: Carried, to: Option<DropPlace>) -> str {
+    let .Some(l) = p.free.layout else { return "" }
+    let s = p.look
+    let .Some(at) = to else { return s.say("Drop beside a panel or on a tab bar") }
+    if c.at is .Some(from) { if from == at.at || l.is_in(at.at, from) { return s.say("Cannot move this panel here") } }
+    let there = s.say(part_name(l.nodes[at.at].widget))
+    if at.how == .Another || at.how == .Tab {
+        if l.nodes[at.at].widget == fycore.layout.NOTHING { return s.say(if c.at is .None { "Fill empty area" } else { "Move into empty area" }) }
+        return if c.at is .Some(_) { s.fill("Swap with %1", [there]) } else { s.fill("Replace %1 with %2", [there, s.say(part_name(c.widget))]) }
+    }
+    let across = at.how == .Left || at.how == .Right
+    let beside = if l.parent(at.at) is .Some(up) { l.nodes[up.0].widget == (if across { fycore.layout.COLUMNS } else { fycore.layout.ROWS }) } else { false }
+    let words = match at.how {
+        .Left => if beside { "Place before %1" } else { "Split %1: place left" }
+        .Right => if beside { "Place after %1" } else { "Split %1: place right" }
+        .Above => if beside { "Place above %1" } else { "Split %1: place above" }
+        _ => if beside { "Place below %1" } else { "Split %1: place below" }
+    }
+    s.fill(words, [there])
+}
+
 /// What's dragged, and where it would go.
 fn draw_carried(p: Player, mut v: ui.View<Msg>) {
     let .Some(c) = p.free.carried else { return }
@@ -323,7 +362,10 @@ fn draw_carried(p: Player, mut v: ui.View<Msg>) {
         gap_of(mut v, "above", 1.0, c.y + 12.0)
         v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
             gap_of(mut v, "before", c.x + 12.0, 1.0)
-            v.row("card", ui.Box { w: .Hug, h: .Hug, style }) { mut v => v.text("name", p.look.say(name), v.style(ui.Style { color: .Some(p.look.colours.text) })) } 
+            v.col("card", ui.Box { w: .Hug, h: .Hug, style }) { mut v =>
+                v.text("name", p.look.say(name), v.style(ui.Style { color: .Some(p.look.colours.text), font: ui.Font { face: ui.FACE_SEMIBOLD } }))
+                v.text("does", p.drop_words(c, p.drop_place(c.x, c.y)), v.style(ui.Style { color: .Some(p.look.colours.text) }))
+            } 
         }
     }
 }

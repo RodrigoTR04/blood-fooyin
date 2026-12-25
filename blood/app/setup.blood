@@ -34,12 +34,15 @@ priv fn place_of_name(names: Vec<str>, name: str) -> Option<u64> {
 priv fn dialog_size(p: Player, width: f32, height: f32) -> (f32, f32) {
     if p.free.port is .Some(o) { return (520.0, if o.saves { 230.0 } else { 260.0 }) }
     if p.opus.open { return (560.0, 420.0) }
+    if !p.page.out_of.is_empty() { return (std.num.min(width - 20.0, 680.0), std.num.min(height - 20.0, 420.0)) }
+    if p.edits_script() { return (std.num.min(width - 20.0, 1000.0), std.num.min(height - 20.0, 640.0)) }
     if p.radio.guide.editing { return (620.0, std.num.min(height - 20.0, 540.0)) }
     if p.free.quick { return (620.0, 440.0) }
     if p.looks_up() { return (std.num.min(width - 20.0, 1050.0), std.num.min(height - 20.0, 730.0)) }
     if p.organise.open { return (std.num.min(width - 20.0, 860.0), std.num.min(height - 20.0, 510.0)) }
     if p.auto_page.open { return (std.num.min(width - 20.0, 960.0), std.num.min(height - 20.0, 640.0)) }
     if p.scripts.open { return (std.num.min(width - 20.0, 1000.0), std.num.min(height - 20.0, 640.0)) }
+    if p.sharing.open { return (std.num.min(width - 20.0, 640.0), std.num.min(height - 20.0, 700.0)) }
     if p.convert_page.open { return (std.num.min(width - 20.0, 920.0), std.num.min(height - 20.0, 640.0)) }
     if p.fills() { return (std.num.min(width - 20.0, 960.0), std.num.min(height - 20.0, 492.0)) }
     if p.shows_properties() { return (std.num.min(width - 20.0, 640.0 + if p.shows_scope() { SCOPE_WIDTH } else { 0.0 }), std.num.min(height - 20.0, 600.0)) }
@@ -60,6 +63,8 @@ const TITLE_BAR: f32 = 30.0
 fn Player.dialog_title(p: Player) -> str {
     if p.free.port is .Some(o) { return p.look.say(if o.saves { "Export Layout" } else { "Import Layout" }) }
     if p.opus.open { return p.look.say("Opus Header Gain") }
+    if !p.page.out_of.is_empty() { return p.look.fill("Exclusions — %1", [p.folder_called(p.page.out_of)]) }
+    if p.edits_script() { return p.look.say("Script Editor") }
     if p.radio.guide.editing { return p.look.say("Radio Guide Settings") }
     if p.free.quick { return p.look.say("Quick Setup") }
     if p.seeker is .Some(e) { return p.look.say(if e.lookup.changes { "Metadata Changes" } else { "Metadata Lookup" }) }
@@ -70,7 +75,7 @@ fn Player.dialog_title(p: Player) -> str {
     if p.station.open { return p.station_title() }
     let all: Vec<(bool, str)> = [
         (p.settings_open || p.playback_open || p.texts.open || p.list_page.page_open || p.menu_page_open || p.keys.open || p.folders_open || p.gain_open || p.songs_open || p.scrobble.open, "Settings"), (p.skin_page.open || p.paint.open, "Theme Editor")
-        (p.part_page.open, "Configure"), (p.columns_page.open, "Columns"), (p.scripts.open, "Script Editor"), (p.messages.open, "Log"), (p.sharing.open, "Share statistics"), (p.free.open, "Layouts"), (p.switcher.open, "Playlist Manager"), (p.places_page.open, "Directory Browser")
+        (p.part_page.open, "Configure"), (p.columns_page.open, "Columns"), (p.scripts.open, "Script Editor"), (p.messages.open, "Log"), (p.sharing.open, "Rebuild track statistics"), (p.free.open, "Layouts"), (p.switcher.open, "Playlist Manager"), (p.places_page.open, "Directory Browser")
         (p.arrange.open, "Sort"), (p.details.open, "Properties"), (p.quick.open, "Quick Tagger"), (p.equaliser_open, "Equaliser"), (p.convert_page.open, "Converter Setup"), (p.organise.open, "File Operations"), (p.covers.open, "Artwork Finder"), (p.check_page.open, "Verify file integrity")
         (p.auto_page.open, "Autoplaylist"), (p.cds.open, "Open audio CD"), (p.scenes.open, "projectM"), (!(p.editor is .None) && !p.editor_here, "Tag Editor"), (p.reviews(), "Year in review"), (p.tab is .Statistics, "Statistics"), (p.tab is .Lyrics, "Lyrics")
     ]
@@ -99,7 +104,7 @@ priv fn draw_dialog(p: Player, mut v: ui.View<Msg>) {
                 }
             }
             v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(MARGIN) }) { mut v =>
-                if !(p.free.port is .None) { draw_port(p, mut v, inner) } else if p.opus.open { draw_opus_page(p, mut v, inner) } else if p.radio.guide.editing { draw_guide_page(p, mut v, inner) } else if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.looks_up() { draw_lookup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
+                if !(p.free.port is .None) { draw_port(p, mut v, inner) } else if p.opus.open { draw_opus_page(p, mut v, inner) } else if !p.page.out_of.is_empty() { draw_left_out(p, mut v, inner) } else if p.radio.guide.editing { draw_guide_page(p, mut v, inner) } else if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.looks_up() { draw_lookup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
             }
         }
     }

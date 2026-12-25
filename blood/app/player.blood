@@ -158,6 +158,8 @@ pub enum Msg {
     FullScenes
     Mirror(MirrorMsg)
     Lists(ListMsg)
+    LeftOut(LeftOutMsg)
+    Service(ServiceMsg)
     Texts(TextsMsg)
     Quick(QuickMsg)
     Details(DetailsMsg)
@@ -338,6 +340,7 @@ pub struct Player {
     pub descending: bool = false
     /// The time now, for scripts.
     pub now: str = ""
+    pub timing: Timing = Timing {}
     /// Rows of the current tab that match the search, as indexes into its tracks.
     pub shown: Vec<u64> = []
     /// Ids of the selected rows.
@@ -422,6 +425,10 @@ pub struct Player {
     pub scanner: fyaudio.Scanner = .Library
     pub album_script: str = ALBUM_SCRIPT
     pub watching: bool = true
+    /// Whether changes inside of files count too.
+    pub watches_files: bool = true
+    /// Whether the user asked for the scan that goes on.
+    pub looks: bool = false
     /// The library's folders, what's left out of them, and the page for both.
     pub folders: Vec<fylibrary.Folder> = []
     pub left_out: Vec<str> = []
@@ -652,6 +659,8 @@ pub struct Player {
     pub language: str = ""
     pub languages: Vec<Language> = []
     pub wants_language: bool = false
+    /// The desktop's, for when none is chosen.
+    pub system_language: str = ""
     pub always_awake: bool = false
     pub screen_on: bool = false
     pub notify: bool = false
@@ -1606,7 +1615,8 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 }
                 p.gain = fycore.read_gain_settings(gain)
                 p.lyrics.auto = lyrics == "online"
-                p.watching = watching != "off"
+                p.watching = !watching.starts_with("off")
+                p.watches_files = !watching.ends_with("folders")
                 p.ratings_in_files = ratings == "on"
                 p.artwork = artwork != "hidden"
                 if !columns.is_empty() { let _ = use_columns(mut p, columns) }
@@ -1733,9 +1743,14 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 // What was said when it began is over.
                 if total > 0 && p.message.ends_with("…") { p.message = "" }
             }
-            .Finished { .. } => {
+            .Finished { folders, sums } => {
                 p.scanning = false
                 if p.message.ends_with("…") { p.message = "" }
+                if folders > 0 && (sums.added + sums.updated + sums.removed > 0 || p.looks) {
+                    let told = p.look.fill("Library scan finished: %1, %2, %3", [p.look.fill("%1 track(s) added", ["${sums.added}"]), p.look.fill("%1 track(s) updated", ["${sums.updated}"]), p.look.fill("%1 track(s) removed", ["${sums.removed}"])])
+                    if p.message.is_empty() { p.message = told }
+                }
+                p.looks = false
             }
             .Failed { message } => {
                 p.message = message.clone()
@@ -2088,7 +2103,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .ToggleWatching => {
             p.watching = !p.watching
             p.message = if p.watching { p.look.say("Changes in your folders show up by themselves") } else { p.look.say("Changes in your folders show up after a restart") }
-            jobs.push(.Watch { on: p.watching })
+            jobs.push(.Watch { on: p.watching, files: p.watches_files })
         }
         .Auto(m) => p.update_auto(m, mut out)
         .Convert(m) => p.update_convert(m)
@@ -2104,6 +2119,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Setting(m) => p.update_settings(m, mut out)
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
+        .LeftOut(m) => p.update_left_out(m, mut jobs)
+        .Service(m) => p.update_service(m)
         .Texts(m) => p.update_texts(m)
         .Columns(m) => p.update_columns(m, mut jobs)
         .Scripts(m) => p.update_scripts(m)
@@ -2115,6 +2132,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
         .CloseDialog => {
             if p.opus.open { p.opus.open = false; return }
+            if p.edits_script() { p.update_scripts(.Close); return }
+            if !p.page.out_of.is_empty() { p.page.out_of = ""; return }
             if p.radio.guide.editing {
                 p.radio.guide.editing = false
                 return

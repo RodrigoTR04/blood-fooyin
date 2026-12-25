@@ -493,6 +493,18 @@
         <translation type="unfinished">Filtrai</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Nesugrupuoti</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Pridėti naują grupę</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Išvalyti grupes</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Padalinti</translation>
     </message>
@@ -1167,6 +1179,13 @@
     </message>
 </context>
 <context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Skriptu redaguotojas</translation>
+    </message>
+</context>
+<context>
     <name>skin</name>
     <message>
         <source>Midlight</source>
@@ -1217,6 +1236,13 @@
     <message>
         <source>Track number</source>
         <translation type="unfinished">Dainos skaičius</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Apskaičiuojama…</translation>
     </message>
 </context>
 <context>

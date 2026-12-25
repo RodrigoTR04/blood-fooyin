@@ -29,9 +29,26 @@ pub fn language_code(file: str) -> Option<str> {
     .Some(code)
 }
 
+/// The translation for the desktop's language, out of `languages`, or empty for English. `said` are the variables it's in, the
+/// first that has something counts.
+pub fn system_language(said: Vec<str>, languages: Vec<Language>) -> str {
+    for text in said {
+        for one in text.split(":") {
+            let whole = one.split(".")[0].split("@")[0].clone()
+            if whole.is_empty() { continue }
+            let short = whole.split("_")[0].clone()
+            if short == "en" || whole == "C" || whole == "POSIX" { return "" }
+            let also = if whole == "zh_TW" || whole == "zh_HK" || whole == "zh_MO" { "zh_Hant" } else if short == "zh" { "zh_CN" } else if short == "no" || short == "nb" { "nb_NO" } else { short.clone() }
+            for wanted in [whole, also] { for l in languages { if l.code == wanted { return wanted.clone() } } }
+        }
+        if !text.is_empty() { return "" }
+    }
+    ""
+}
+
 pub const MOST_TRANSLATION_BYTES: u64 = 8_388_608
 
-/// Chooses one of `languages`, or English if it's past them. It's read a moment later.
+/// Chooses one of `languages`, or the desktop's if it's past them. It's read a moment later.
 pub fn Player.choose_language(mut p: Player, n: u64) {
     p.language = if n < p.languages.len() { p.languages[n].code.clone() } else { "" }
     p.wants_language = true
@@ -43,7 +60,7 @@ pub fn Player.speak(mut p: Player, move words: fycore.translation.Words) { p.loo
 pub fn draw_languages(p: Player, mut v: ui.View<Msg>, width: f32, plain: ui.StyleId, muted: ui.StyleId) {
     if p.languages.is_empty() { return }
     v.text("language-title", p.look.say("Language"), plain)
-    let names: Vec<str> = ["English"]
+    let names: Vec<str> = [p.look.say("Use System Default")]
     for l in p.languages { names.push(l.name()) }
     let rows = rows_of_names(names, width)
     for r in 0..rows.len() {

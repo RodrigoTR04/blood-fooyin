@@ -1,0 +1,171 @@
+/// The settings page with the scrobbling services: who the user is at each, and what goes to and comes from it.
+namespace fooyin
+
+pub enum ServiceMsg {
+    /// Has a service told of what's loved, or asked what it knows.
+    Loves(str)
+    Asks(str)
+    /// Opens the form for another server, or for the one with that name.
+    Add
+    Edit(str)
+    Name(str)
+    Url(str)
+    Token(str)
+    /// Finds out whether the form is right, and whether that also saves it.
+    Try { save: bool }
+    Leave
+}
+
+/// A server that's being added or changed.
+pub struct ServiceForm {
+    pub open: bool = false
+    /// The service it's about, unless it's a new one.
+    pub was: str = ""
+    pub name: str = ""
+    pub url: str = ""
+    pub token: str = ""
+    pub said: str = ""
+    pub good: bool = false
+}
+
+priv const FORM_HIGH: f32 = 216.0
+
+/// What's wrong with the form, or nothing.
+fn Player.form_problem(p: Player) -> str {
+    let f = p.scrobble.form
+    let name = fycore.text.trimmed(f.name)
+    if name.is_empty() || fycore.text.trimmed(f.url).is_empty() || fycore.text.trimmed(f.token).is_empty() { return " " }
+    for a in p.scrobble.accounts { if a.service != f.was && fyonline.service_name(a.service) == name { return p.look.say("A service with that name already exists") } }
+    for s in ["Last.fm", "Libre.fm", "ListenBrainz"] { if s == name { return p.look.say("A service with that name already exists") } }
+    let url = fycore.text.trimmed(f.url)
+    if !url.starts_with("http://") && !url.starts_with("https://") { return p.look.say("The server's address has to start with https:// or http://") }
+    ""
+}
+
+pub fn Player.update_service(mut p: Player, msg: ServiceMsg) {
+    match msg {
+        .Loves(service) => {
+            // With the switch for all of them off, it's only this one that's wanted.
+            let first = !p.scrobble.settings.loves
+            p.scrobble.settings.loves = true
+            for a in mut p.scrobble.accounts { if a.service == service { a.loves = first || !a.loves } else if first { a.loves = false } }
+            p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
+        }
+        .Asks(service) => {
+            for a in mut p.scrobble.accounts { if a.service == service { a.asks = !a.asks } }
+            p.scrobble.to_do.push(.Use { accounts: p.scrobble.accounts.clone() })
+        }
+        .Add => { p.scrobble.form = ServiceForm { open: true } }
+        .Edit(service) => { for a in p.scrobble.accounts { if a.service == service { p.scrobble.form = ServiceForm { open: true, was: service.clone(), name: fyonline.service_name(service), url: a.url.clone(), token: a.key.clone() } } } }
+        .Name(text) => { p.scrobble.form.name = text.clone() }
+        .Url(text) => { p.scrobble.form.url = text.clone() }
+        .Token(text) => { p.scrobble.form.token = text.clone() }
+        .Try { save } => {
+            if !p.form_problem().is_empty() { return }
+            let f = p.scrobble.form.clone()
+            p.scrobble.form.said = p.look.say("Asking the server…")
+            p.scrobble.form.good = false
+            let account = fyonline.Account { service: "${fyonline.OWN_SERVICE}${fycore.text.trimmed(f.name)}", url: fycore.text.trimmed(f.url), key: fycore.text.trimmed(f.token) }
+            for a in p.scrobble.accounts { if a.service == f.was { account.on = a.on; account.loves = a.loves; account.asks = a.asks } }
+            p.scrobble.to_do.push(.Test { account, was: f.was, save })
+        }
+        .Leave => { p.scrobble.form = ServiceForm {} }
+    }
+}
+
+priv fn draw_form(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let f = p.scrobble.form.clone()
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    v.col("form", group_frame(p, mut v, width, FORM_HIGH)) { mut v =>
+        group_title(p, mut v, if f.was.is_empty() { "Add Scrobbling Service" } else { "Edit Scrobbling Service" })
+        v.row("name", line) { mut v => v.text_box("label", "${l.say("Name")}:", .Fixed { pt: 70.0 }, .Hug, text); v.field("typed", "", f.name, field) { move x => Msg.Service(.Name(x)) } }
+        v.row("url", line) { mut v => v.text_box("label", "${l.say("URL")}:", .Fixed { pt: 70.0 }, .Hug, text); v.field("typed", "https://…", f.url, field) { move x => Msg.Service(.Url(x)) } }
+        v.row("token", line) { mut v => v.text_box("label", "${l.say("Token")}:", .Fixed { pt: 70.0 }, .Hug, text); v.field("typed", "", f.token, field) { move x => Msg.Service(.Token(x)) } }
+        let wrong = p.form_problem()
+        let shade = ui.Color.from_rgb(if f.good && wrong.is_empty() { 0x27AE60 } else { 0xDA4453 }, 1.0)
+        v.text_box("said", if wrong.is_empty() { f.said } else { wrong.clone() }, .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(shade), clip_children: true }))
+        v.row("done", line) { mut v =>
+            v.space()
+            button(mut v, l, "test", l.say("Test"), ui.kit.ButtonStyle { size: .Sm, disabled: !wrong.is_empty() }, .Service(.Try { save: false }))
+            button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !wrong.is_empty() }, .Service(.Try { save: true }))
+            button(mut v, l, "cancel", l.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Service(.Leave))
+        }
+    }
+}
+
+/// A box that can't be ticked now.
+priv fn off_box(p: Player, mut v: ui.View<Msg>, key: str, label: str) {
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, gap: 6.0, align: .Center }) { mut v =>
+        draw_indicator(mut v, p.look, false, false, true)
+        v.text("label", label, v.style(ui.Style { color: .Some(p.look.off) }))
+    }
+}
+
+priv fn draw_service(p: Player, mut v: ui.View<Msg>, service: str, width: f32, field: ui.FieldSpec) {
+    let l = p.look
+    let s = p.scrobble
+    let own = service.starts_with(fyonline.OWN_SERVICE)
+    let brainz = fyonline.is_brainz(service)
+    let account = account_of(p, service)
+    let text = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
+    let quiet = v.style(ui.Style { color: .Some(l.colours.muted), clip_children: true })
+    let line = ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }
+    let small = ui.kit.ButtonStyle { size: .Sm }
+    let here = !(account is .None)
+    let loves = fyonline.takes_loves(service)
+    let high = 46.0 + BUTTON_HEIGHT + if own { BUTTON_HEIGHT + 6.0 } else { 0.0 } + if loves { 56.0 } else { 0.0 } + if brainz && !own { 26.0 } else { 0.0 }
+    v.col("service-$service", group_frame(p, mut v, width, high)) { mut v =>
+        let on = if account is .Some(a) { a.on } else { false }
+        v.row("title", ui.Box { w: .Fill, h: .Fixed { pt: 22.0 }, justify: .Center }) { mut v => tick_box(p, mut v, "on", if service == "lastfm" { "LastFM" } else if service == "librefm" { "LibreFM" } else { fyonline.service_name(service) }, on, .Scrobble(.Toggle(service.clone()))) }
+        if own { if account is .Some(a) {
+            v.row("url", line) { mut v =>
+                v.text_box("label", "${l.say("URL")}:", .Fixed { pt: 60.0 }, .Hug, text)
+                v.text_box("now", a.url, .Fill, .Fixed { pt: 20.0 }, quiet)
+                button(mut v, l, "edit", l.say("Edit"), small, .Service(.Edit(service.clone())))
+            }
+            v.row("token", line) { mut v =>
+                v.text_box("label", "${l.say("Token")}:", .Fixed { pt: 60.0 }, .Hug, text)
+                // Enough to tell which one it is.
+                v.text_box("now", if a.key.len() > 8 { "…${a.key[a.key.len() - 4..]}" } else { "…" }, .Fill, .Fixed { pt: 20.0 }, quiet)
+                button(mut v, l, "delete", l.say("Delete"), small, .Scrobble(.Logout(service.clone())))
+            }
+        } } else {
+            let known = if account is .Some(a) { !a.key.is_empty() } else { false }
+            let who = if account is .Some(a) { a.user.clone() } else { "" }
+            v.row("who", line) { mut v =>
+                if brainz && !known {
+                    v.text_box("label", "${l.say("Token")}:", .Fixed { pt: 50.0 }, .Hug, text)
+                    v.field("typed", "", s.token, field) { move x => Msg.Scrobble(.Token(x)) }
+                    button(mut v, l, "sign-in", l.say("Sign In"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(s.token).is_empty() }, .Scrobble(.UseToken))
+                    return
+                }
+                v.text_box("state", if known { l.fill("Signed in as %1", [who]) } else if s.login == service { l.say("Allow the player in on the page that opens, then come back here") } else { l.say("Not signed in") }, .Fill, .Fixed { pt: 20.0 }, text)
+                if known { button(mut v, l, "sign-out", l.say("Sign Out"), small, .Scrobble(.Logout(service.clone()))) } else {
+                    if s.login == service { button(mut v, l, "finish", l.say("I've allowed it"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .Scrobble(.Finish(service.clone()))) }
+                    button(mut v, l, "sign-in", l.say("Sign In"), small, .Scrobble(.Login(service.clone())))
+                }
+            }
+            if brainz { v.text_box("hint", "${l.say("You can find your token here")}: https://listenbrainz.org/settings/", .Fill, .Fixed { pt: 20.0 }, quiet) }
+        }
+        if loves && here {
+            if account is .Some(a) {
+                tick_box(p, mut v, "loves", l.say("Submit loved changes"), p.scrobble.settings.loves && a.loves, .Service(.Loves(service.clone())))
+                tick_box(p, mut v, "asks", l.say(if brainz { "Synchronise Loved status" } else { "Synchronise playback statistics" }), a.asks, .Service(.Asks(service.clone())))
+            }
+        } else if loves {
+            off_box(p, mut v, "loves", l.say("Submit loved changes"))
+            off_box(p, mut v, "asks", l.say(if brainz { "Synchronise Loved status" } else { "Synchronise playback statistics" }))
+        }
+    }
+}
+
+fn draw_services(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
+    let room = width - 14.0
+    v.scroll("services", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height }, gap: 8.0 }) { mut v =>
+        for service in ["lastfm", "librefm", "listenbrainz"] { draw_service(p, mut v, service, room, field) }
+        for a in p.scrobble.accounts { if a.service.starts_with(fyonline.OWN_SERVICE) && !(p.scrobble.form.open && p.scrobble.form.was == a.service) { draw_service(p, mut v, a.service, room, field) } }
+        if p.scrobble.form.open { draw_form(p, mut v, room, field) } else { wide_button(mut v, p.look, "add", p.look.say("Add Service"), room, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm }, .Service(.Add)) }
+    }
+}

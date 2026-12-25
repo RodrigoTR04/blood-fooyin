@@ -1934,6 +1934,18 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Rozdzielacze</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Niepogrupowane</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Dodaj nową grupę</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Wyczyść grupy</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>Rodzic: %1</translation>
     </message>
@@ -2066,6 +2078,18 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Sample rate</source>
         <translation>Częstotliwość próbkowania</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>Filtrowanie częstotliwości</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>Przefiltrowane częstotliwości</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>np. 44100, 48000, 96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2543,6 +2567,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -2558,10 +2589,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -2697,6 +2724,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Opus header gain…</source>
         <translation>Wzmocnienie nagłówka Opus…</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Usuń „%1”</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>Ustaw „%1” na</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -2902,6 +2937,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Disk cache usage</source>
         <translation>Rozmiar pamięci podręcznej na dysku</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Otwórz w edytorze skryptów</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -3467,10 +3506,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Scanning</source>
         <translation>Odświeżanie</translation>
-    </message>
-    <message>
-        <source>Pitch Shift</source>
-        <translation>Przesunięcie tonacji</translation>
     </message>
     <message>
         <source>&lt;not set&gt;</source>
@@ -4958,6 +4993,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>No stations found in file.</source>
         <translation>Nie znaleziono żadnych stacji w pliku.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>Odświeżanie biblioteki zakończone: %1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -4995,6 +5034,17 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Pusta kolejka</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>Wiersz %1: Pole jest wymagane.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>Wiersz %1: Co najmniej jedna wartość jest wymagana.</translation>
     </message>
 </context>
 <context>
@@ -5216,6 +5266,37 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>Usługa o tej nazwie już istnieje</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>Adres URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Przetestuj</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Zalogowano jako „%1”</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Wyloguj się</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>Możesz znaleźć swój token tutaj</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -5229,6 +5310,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Wzmocnienie nagłówka Opus</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>Edytor skryptów</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Ustawienia przewodnika radiowego</translation>
     </message>
@@ -5239,6 +5324,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Playlist Layout</source>
         <translation>Układ listy odtwarzania</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished">Maksimum</translation>
     </message>
 </context>
 <context>
@@ -5384,6 +5476,21 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>No</source>
         <translation type="unfinished">Nie</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Obliczanie…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>Upłynęło czasu: %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>Szacowany: %1</translation>
     </message>
 </context>
 <context>

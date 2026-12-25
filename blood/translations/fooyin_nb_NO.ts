@@ -298,6 +298,18 @@
         <translation type="unfinished">Filtre</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Ugruppert</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Legg til ny gruppe</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Tøm grupper</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Splitt</translation>
     </message>

@@ -207,3 +207,20 @@ test "a report has the time before it to compare with" {
         assert found == ["1 1", "3 -"]
     }
 }
+
+test "a listen to a station has the songs that were on meanwhile" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } {
+        let dir = std.r#test.TempDir.with_prefix("fylibrary")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let db = std.path.join(dir.path(), "library.db")
+        let first = Sitting { at: 1_000_000, heard_ms: 60_000, radio: true, title: "Some Radio" }
+        let second = Sitting { at: 2_000_000, title: "Other Radio", ..first.clone() }
+        let _ = events(db, [
+            .Sitting { sitting: first, new_ms: 60_000, whole: true }, .StationSong { at: 1_005_000, station: "Some Radio", artist: "Ada", title: "One" }, .StationSong { at: 1_050_000, station: "Some Radio", artist: "", title: "Two" }
+            .Sitting { sitting: second, new_ms: 60_000, whole: true }, .StationSong { at: 2_003_000, station: "Other Radio", artist: "Bo", title: "Three" }
+        ])
+        let says: Vec<str> = []
+        for e in events(db, [.Sittings { find: "", most: 10 }]) { if e is .Sittings { sittings, .. } { for s in sittings { says.push("${s.title}: ${std.text.join(["${x.0} ${x.1}" for x in s.songs], ", ")}") } } }
+        assert says == ["Other Radio: 3000 Bo - Three", "Some Radio: 5000 Ada - One, 50000 Two"]
+    }
+}

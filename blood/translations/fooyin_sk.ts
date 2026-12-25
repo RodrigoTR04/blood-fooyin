@@ -263,6 +263,14 @@
         <translation type="unfinished">Filtre</translation>
     </message>
     <message>
+        <source>Add New Group</source>
+        <translation>Pridať novú skupinu</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Vyčistiť skupiny</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Rozdeliť</translation>
     </message>

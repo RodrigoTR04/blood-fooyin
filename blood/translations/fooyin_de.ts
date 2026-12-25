@@ -2061,6 +2061,18 @@ Changes apply to newly opened streams.</source>
         <translation>Trenner</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Ungruppiert</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Füge neue Gruppe hinzu</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Gruppen leeren</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>Übergeordnet: %1</translation>
     </message>
@@ -2193,6 +2205,18 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sample rate</source>
         <translation>Abtastrate</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>Abtastraten-Filter</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>Gefilterte Abtastraten</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>z.B. 44100, 48000, 96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2698,6 +2722,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -2792,10 +2823,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>First track, last track, lead-out sector, then track offsets</source>
         <translation>Erster Titel, letzter Titel, Auslaufsektor, dann Titel-Offsets</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
     </message>
     <message>
         <source>ID</source>
@@ -3054,6 +3081,14 @@ Changes apply to newly opened streams.</source>
         <translation>Opus-Header „Verstärkung“…</translation>
     </message>
     <message>
+        <source>Remove %1</source>
+        <translation>Entferne %1</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>Setze %1 auf</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation type="unfinished">Artwork</translation>
     </message>
@@ -3277,6 +3312,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Disk cache usage</source>
         <translation>Festplattencache-Nutzung</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Öffne im Skript-Editor</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -3964,16 +4003,16 @@ Changes apply to newly opened streams.</source>
         <translation>Scanne</translation>
     </message>
     <message>
-        <source>Pitch Shift</source>
-        <translation>Tonhöhenverschiebung</translation>
-    </message>
-    <message>
         <source>&lt;not set&gt;</source>
         <translation>&lt;nicht gesetzt&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
         <translation>Verwende Anzeigeskript</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Neu laden</translation>
     </message>
 </context>
 <context>
@@ -5549,6 +5588,10 @@ Changes apply to newly opened streams.</source>
         <source>No stations found in file.</source>
         <translation>Keine Stationen in der Datei gefunden.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>Bibliotheks-Überprüfung abgeschlossen: %1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -5586,6 +5629,17 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Empty Queue</source>
         <translation>Leere Wiedergabewarteschlange</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>Zeile %1: Feld wird benötigt.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>Zeile %1: Es wird mindestens ein Wert benötigt.</translation>
     </message>
 </context>
 <context>
@@ -5807,6 +5861,37 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>Ein Dienst mit diesem Namen existiert bereits</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Angemeldet als %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Abmelden</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>Der Token kann hier gefunden werden</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -5820,6 +5905,10 @@ Changes apply to newly opened streams.</source>
         <translation>Opus-Header „Verstärkung“</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>Skript-Editor</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Einstellungen: Radio-Katalog</translation>
     </message>
@@ -5830,6 +5919,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Playlist Layout</source>
         <translation>Wiedergabelisten-Layout</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
     </message>
 </context>
 <context>
@@ -5975,6 +6071,21 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>No</source>
         <translation type="unfinished">Nein</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Berechnung…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>Vergangene Zeit: %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>Erwartet: %1</translation>
     </message>
 </context>
 <context>

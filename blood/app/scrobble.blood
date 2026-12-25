@@ -63,6 +63,8 @@ pub struct ScrobblePage {
     priv song_from: u64 = 0
     priv song_told: bool = false
     pub settings: ScrobbleSettings = ScrobbleSettings {}
+    /// The server that's being added on the settings page.
+    pub form: ServiceForm = ServiceForm {}
     /// For whoever has the thread for that.
     pub to_do: Vec<fyonline.ScrobbleJob> = []
 }
@@ -262,6 +264,12 @@ pub fn Player.scrobbler_said(mut p: Player, all: Vec<fyonline.ScrobbleFound>) {
                 p.message = p.look.say("Allow the player in on the page that opens, then come back here")
             }
             .Note { message } => { p.message = message.clone() }
+            .Tested { good, message, saved } => {
+                if saved { p.scrobble.form = ServiceForm {}; p.message = p.look.say(message) } else {
+                    p.scrobble.form.said = p.look.say(message)
+                    p.scrobble.form.good = good
+                }
+            }
             .Knows { key, known } => learn(mut p, key, known)
             .Picture { addresses, address } => { p.discord_pictures.insert(addresses[0].clone(), if address.is_empty() { NO_PICTURE.clone() } else { address.clone() }) }
         }

@@ -16,6 +16,7 @@ pub enum ChooseFor {
     SaveAll
     AddFolder
     LeaveOut
+    LeaveOutFiles
     Look
     Convert
     /// The same, for now only.
@@ -86,6 +87,7 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
             c.name = if history && what == .Save { "fooyin-history.json" } else { "${name.replace("/", "-")}.m3u8" }
         }
         .SaveAll => { c.choice = .Folder; c.title = p.look.say("Where to save all playlists") }
+        .LeaveOutFiles => { c.choice = .Files; c.title = p.look.say("Exclude Files"); c.kinds = [(p.look.say("All files"), every)] }
         .LeaveOut => { c.choice = .Folder; c.title = p.look.say("Leave a folder out of the library") }
         .Look => { c.choice = .Folder; c.title = p.look.say("Look around in a folder") }
         .Convert | .ConvertInto => { c.choice = .Folder; c.title = p.look.say("Where converted files go") }
@@ -169,7 +171,11 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
             }
             return
         }
-        .LeaveOut => .Folders(.TypeLeaveOut(path))
+        .LeaveOutFiles => { p.leave_out_chosen(path, mut jobs); return }
+        .LeaveOut => {
+            if !p.page.out_of.is_empty() { p.leave_out_chosen(path, mut jobs); return }
+            .Folders(.TypeLeaveOut(path))
+        }
         .Look => .Places(.Go(path))
         .Convert => .Convert(.Folder(path))
         .ConvertInto => .Convert(.Into(path))

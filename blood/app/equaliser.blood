@@ -29,9 +29,9 @@ pub enum EqualiserMsg {
     /// Which of `FIXED_RATES`.
     Rate(u64)
     Ready(u64)
-    /// Which of `PRECISIONS`, and which of `KEPT_RATES` to turn on or off.
+    /// Which of `PRECISIONS`, and which rates are listed.
     Precision(u64)
-    KeepRate(u64)
+    KeepRates(str)
     ToggleOnly
     /// From 0 to 1, for 85 to 99.9 percent, and back to the usual.
     Band(f32)
@@ -236,7 +236,7 @@ pub fn SoundSettings.text(s: SoundSettings) -> str {
     let phase = ""
     for x in PHASES { if x.1 == e.soxr.phase { phase = x.0.clone() } }
     let fades = std.text.join([fade_text(fade_of(e, f.1)) for f in FADES], " ")
-    let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 48.5).to_u64()}w ${e.precision} ${e.kept} ${e.ready_ms}"
+    let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 48.5).to_u64()}w ${e.precision} r${e.kept.replace(" ", "")} ${e.ready_ms}"
     "$old $fades ${order_text(e)} ${e.soxr.band},$phase,${if e.soxr.images { "images" } else { "" }} ${bits_name(s.bits)} ${e.silence_ms},${(0.0 - e.silence_db).to_u64()},${if e.silence_first { "first" } else { "" }},${if e.silence_middle { "middle" } else { "" }}"
 }
 
@@ -277,7 +277,12 @@ pub fn read_sound(text: str) -> SoundSettings {
     if a.len() > 11 {
         let bits = fycore.leading_number(a[10])
         for x in PRECISIONS { if x.1 == bits { s.effects.precision = bits } }
-        s.effects.kept = fycore.leading_number(a[11]) & 63
+        // They were bits for six of them before.
+        if a[11].starts_with("r") { s.effects.kept = a[11][1..].clone().replace(",", ", ") } else {
+            let bits = fycore.leading_number(a[11])
+            let all: [u64; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000]
+            s.effects.kept = std.text.join(["${all[i]}" for i in 0..6 if bits >> i & 1 == 1], ", ")
+        }
     }
     if a.len() > 12 { s.effects.ready_ms = std.num.clamp(fycore.leading_number(a[12]), 50, 30_000) }
     if a.len() > 21 {
@@ -440,7 +445,7 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         .Ready(n) => { p.sound.effects.ready_ms = READIES[std.num.min(n, READIES.len() - 1)] }
         .Rate(n) => { p.sound.effects.fixed_rate = FIXED_RATES[std.num.min(n, FIXED_RATES.len() - 1)] }
         .Precision(n) => { p.sound.effects.precision = PRECISIONS[std.num.min(n, PRECISIONS.len() - 1)].1 }
-        .KeepRate(n) => { p.sound.effects.kept = p.sound.effects.kept ^ (1u64 << std.num.min(n, 5)) }
+        .KeepRates(text) => { p.sound.effects.kept = text.clone() }
         .ToggleOnly => { p.sound.effects.only_kept = !p.sound.effects.only_kept }
         .Band(x) => { p.sound.effects.soxr.band = LEAST_BAND + std.f32.round(std.num.clamp(x, 0.0, 1.0) * (MOST_BAND - LEAST_BAND).to_f32()).to_u64() }
         .UsualBand => { p.sound.effects.soxr.band = 0 }
@@ -595,9 +600,10 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
     }
     if e.fixed_rate > 0 {
         v.row("kept", line) { mut v =>
-            button(mut v, p.look, "only", if e.only_kept { p.look.say("Only from") } else { p.look.say("Except from") }, ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ToggleOnly))
-            v.text_box("label", "", .Fixed { pt: 4.0 }, .Fixed { pt: 20.0 }, muted)
-            for i in 0..fyaudio.KEPT_RATES.len() { if fyaudio.KEPT_RATES[i] != e.fixed_rate { button(mut v, p.look, "kept-$i", "${fyaudio.KEPT_RATES[i]} Hz", ui.kit.ButtonStyle { kind: if e.kept >> i & 1 == 1 { .Primary } else { .Secondary }, size: .Sm }, .Equaliser(.KeepRate(i))) } }
+            v.text_box("label", "${p.look.say("Rate filtering")}:", .Fixed { pt: 120.0 }, .Fixed { pt: 20.0 }, muted)
+            button(mut v, p.look, "only", p.look.say(if e.only_kept { "Only the filtered rates" } else { "All but the filtered rates" }), ui.kit.ButtonStyle { size: .Sm }, .Equaliser(.ToggleOnly))
+            v.text_box("rates-label", "${p.look.say("Filtered rates")}:", .Fixed { pt: 110.0 }, .Fixed { pt: 20.0 }, muted)
+            v.field("rates", p.look.say("e.g. 44100, 48000, 96000"), e.kept, field_spec(mut v, p.look)) { move text => Msg.Equaliser(.KeepRates(text)) }
         }
     }
     if e.fixed_rate > 0 || e.speed != 1.0 || e.pitch != 0.0 {

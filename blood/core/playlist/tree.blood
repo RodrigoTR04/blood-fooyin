@@ -12,6 +12,16 @@ pub struct RuleNode {
     pub field: u64 = 0
     pub comparison: u64 = 0
     pub value: str = ""
+    /// The name of the tag, for a rule about any tag.
+    pub tag: str = ""
+}
+
+/// What a rule is about.
+pub fn RuleNode.about(n: RuleNode) -> RuleField {
+    let field = rule_fields()[n.field].clone()
+    if field.kind != .Tag { return field }
+    let c = comparisons(.Tag)
+    tag_field(fycore.text.trimmed(n.tag), c[std.num.min(n.comparison, c.len() - 1)].value == .None)
 }
 
 priv const JOINED_BY: [str; 3] = ["AND", "OR", "XOR"]
@@ -50,6 +60,11 @@ priv fn parts_joined(text: str) -> Option<(u64, Vec<str>)> {
             for w in 0..3 {
                 let word = " ${JOINED_BY[w]} "
                 if !text[i..].starts_with(word) { continue }
+                // The word between two dates isn't one that joins rules.
+                if w == 0 && text[from..i].contains(" BETWEEN ") && !text[from..i].contains(" AND ") {
+                    i += word.len() - 1
+                    break
+                }
                 if how != .None && how != .Some(w) { return .None }
                 how = .Some(w)
                 out.push(fycore.text.trimmed(text[from..i]))
@@ -78,7 +93,17 @@ priv fn unquoted(text: str) -> Option<str> {
 priv fn read_rule(text: str) -> Option<RuleNode> {
     let s = unwrapped(text)
     let fields = rule_fields()
+    let tag = ""
+    if s.starts_with("$$meta(\"") {
+        if closing(s, 5) is .Some(end) { tag = unquoted(s[6..end]) ?? "" }
+        if !tag.is_empty() { fields = [tag_field(tag, false)] }
+    } else if s.starts_with("\"") {
+        for word in [" PRESENT", " MISSING"] { if s.ends_with(word) { tag = unquoted(s[0..s.len() - word.len()]) ?? "" } }
+        if !tag.is_empty() { fields = [tag_field(tag, true)] }
+    }
+    let first = if tag.is_empty() { 0u64 } else { rule_fields().len() - 1 }
     for f in 0..fields.len() {
+        if fields[f].name.is_empty() { continue }
         if !s.starts_with("${fields[f].name} ") { continue }
         let rest = fycore.text.trimmed(s[fields[f].name.len()..])
         let all = comparisons(fields[f].kind)
@@ -89,29 +114,34 @@ priv fn read_rule(text: str) -> Option<RuleNode> {
             let c = all[i]
             let of_day = fields[f].kind == .YesNo
             if c.value == .None && !of_day {
-                if rest == c.text { return .Some(RuleNode { field: f, comparison: i }) }
+                if rest == c.text { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i }) }
                 continue
             }
             if !rest.starts_with("${c.text} ") { continue }
             let value = fycore.text.trimmed(rest[c.text.len()..])
-            if of_day { if value == "\"1\"" || value == "1" { return .Some(RuleNode { field: f, comparison: i }) }; continue }
+            if of_day { if value == "\"1\"" || value == "1" { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i }) }; continue }
             match c.value {
                 .None => {}
+                .Days => {
+                    let two = value.split(" AND ")
+                    if two.len() != 2 { continue }
+                    if unquoted(two[0]) is .Some(a) { if unquoted(two[1]) is .Some(b) { return .Some(RuleNode { field: first + f, comparison: i, value: "$a – $b", tag: tag.clone() }) } }
+                }
                 .Span => {
                     if !value.starts_with("LAST ") { continue }
                     let said = std.text.lower(value[5..].clone())
-                    if read_span(said) is .Some(_) { return .Some(RuleNode { field: f, comparison: i, value: said }) }
+                    if read_span(said) is .Some(_) { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i, value: said }) }
                 }
                 .Day | .One => {
                     if value.starts_with("LAST ") { continue }
-                    if unquoted(value) is .Some(x) { return .Some(RuleNode { field: f, comparison: i, value: x }) }
+                    if unquoted(value) is .Some(x) { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i, value: x }) }
                 }
                 .Several => {
                     if !value.starts_with("(") || closing(value, 0) != .Some(value.len() - 1) { continue }
                     let some: Vec<str> = []
                     let good = true
                     for part in value[1..value.len() - 1].clone().split(",") { if unquoted(part) is .Some(x) { some.push(x) } else { good = false } }
-                    if good { return .Some(RuleNode { field: f, comparison: i, value: std.text.join(some, "; ") }) }
+                    if good { return .Some(RuleNode { field: first + f, tag: tag.clone(), comparison: i, value: std.text.join(some, "; ") }) }
                 }
             }
         }
@@ -164,7 +194,8 @@ priv fn group_query(all: Vec<RuleNode>, at: u64) -> std.Result<str, u64> {
             }
             continue
         }
-        let field = rule_fields()[all[i].field].clone()
+        let field = all[i].about()
+        if field.kind == .Tag && fycore.text.trimmed(all[i].tag).is_empty() { return .Err(i) }
         let c = comparisons(field.kind)[all[i].comparison].clone()
         if rule_text(field, c, all[i].value) is .Some(text) { parts.push("($text)") } else { return .Err(i) }
     }

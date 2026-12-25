@@ -12,6 +12,8 @@ pub struct Sitting {
     pub title: str = ""
     pub artist: str = ""
     pub album: str = ""
+    /// What a station played meanwhile: how long after the start in milliseconds, and what it was called.
+    pub songs: Vec<(i64, str)> = []
 }
 
 /// How long was listened in all, to files and to stations.
@@ -45,9 +47,21 @@ fn Store.save_sitting(mut s: Store, sitting: Sitting, new_ms: u64, whole: bool) 
 fn Store.sittings(mut s: Store, find: str) -> Vec<Sitting> needs { std.sys.Fs } fails { bsqlite.Error } {
     let wanted = fycore.text.upper(fycore.text.trimmed(find))
     let rows = s.db.query("SELECT At, Heard, Radio, Counted, Title, Artist, Album FROM Sittings ORDER BY At DESC")?
+    let played = s.db.query("SELECT At, Artist, Title FROM StationSongs ORDER BY At DESC, EntryID DESC")?
+    // Both go back in time together.
+    let next: u64 = 0
     let out: Vec<Sitting> = []
     for i in 0..rows.len() {
-        let one = Sitting { at: int_at(rows, i, 0), heard_ms: std.num.max(int_at(rows, i, 1), 0).to_u64(), radio: int_at(rows, i, 2) == 1, counted: int_at(rows, i, 3) == 1, title: text_at(rows, i, 4), artist: text_at(rows, i, 5), album: text_at(rows, i, 6) }
+        let start = int_at(rows, i, 0)
+        let songs: Vec<(i64, str)> = []
+        while next < played.len() && int_at(played, next, 0) >= start {
+            let artist = text_at(played, next, 1)
+            let title = text_at(played, next, 2)
+            songs.push((int_at(played, next, 0) - start, if artist.is_empty() { title } else { "$artist - $title" }))
+            next += 1
+        }
+        songs.reverse()
+        let one = Sitting { at: int_at(rows, i, 0), heard_ms: std.num.max(int_at(rows, i, 1), 0).to_u64(), radio: int_at(rows, i, 2) == 1, counted: int_at(rows, i, 3) == 1, songs, title: text_at(rows, i, 4), artist: text_at(rows, i, 5), album: text_at(rows, i, 6) }
         if wanted.is_empty() || fycore.text.upper("${one.title}\n${one.artist}\n${one.album}").contains(wanted) { out.push(one) }
     }
     out

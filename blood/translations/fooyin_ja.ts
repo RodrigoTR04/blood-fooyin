@@ -1542,6 +1542,26 @@ Changes apply to newly opened streams.</source>
         <translation>すべてのトラックを含める</translation>
     </message>
     <message>
+        <source>Enter a tag name for rule %1.</source>
+        <translation>ルール %1 のタグ名を入力してください。.</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date for rule %1.</source>
+        <translation>ルール %1 の開始日は終了日より後にできません。.</translation>
+    </message>
+    <message>
+        <source>Enter ratings from 0 to 5 in half-star steps.</source>
+        <translation>0 から 5 までの評価を半星刻みで入力してください。.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>整数を入力してください。空行は無視されます。.</translation>
+    </message>
+    <message>
+        <source>Enter a valid value on each line.</source>
+        <translation>各行に有効な値を入力してください。.</translation>
+    </message>
+    <message>
         <source>Add rule</source>
         <translation>ルールを追加</translation>
     </message>
@@ -1552,6 +1572,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove group</source>
         <translation>グループを削除</translation>
+    </message>
+    <message>
+        <source>Metadata tag</source>
+        <translation>メタデータタグ</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>タグ名</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -1576,6 +1604,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sort by</source>
         <translation>ソート基準</translation>
+    </message>
+    <message>
+        <source>Randomise order</source>
+        <translation>順序をランダム化</translation>
     </message>
     <message>
         <source>Limit number of tracks</source>
@@ -2306,6 +2338,18 @@ Automatic uses the available processor threads.</source>
         <translation>スプリッター</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>グループ化解除</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>新規グループを追加</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>複数のグループをクリア</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>親 : %1</translation>
     </message>
@@ -2360,6 +2404,18 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Right-click to add a new widget</source>
         <translation>ウィジェットの追加は右クリック</translation>
+    </message>
+    <message>
+        <source>Drop beside a panel or on a tab bar</source>
+        <translation>パネルの横またはタブバーにドロップ</translation>
+    </message>
+    <message>
+        <source>Cannot move this panel here</source>
+        <translation>このパネルをここに移動できません</translation>
+    </message>
+    <message>
+        <source>Replace %1 with %2</source>
+        <translation>%1 を %2 で置き換え</translation>
     </message>
     <message>
         <source>Widgets</source>
@@ -2442,6 +2498,18 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Sample rate</source>
         <translation>サンプルレート</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>レートフィルタリング</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>対象レート</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>例 : 44100、48000、96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2999,6 +3067,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>タイプ</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -3097,10 +3172,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>First track, last track, lead-out sector, then track offsets</source>
         <translation>最初のトラック、最後のトラック、リードアウトセクター、そしてトラックのオフセット</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>タイプ</translation>
     </message>
     <message>
         <source>ID</source>
@@ -3383,6 +3454,14 @@ Automatic uses the available processor threads.</source>
         <translation>Opus ヘッダーゲイン…</translation>
     </message>
     <message>
+        <source>Remove %1</source>
+        <translation>%1 を削除</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>%1 の設定先</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>アートワーク</translation>
     </message>
@@ -3614,6 +3693,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Disk cache usage</source>
         <translation>ディスクキャッシュの使用量</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>スクリプトエディタで開く</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -4816,16 +4899,16 @@ Automatic uses the available processor threads.</source>
         <translation>スキャン</translation>
     </message>
     <message>
-        <source>Pitch Shift</source>
-        <translation>ピッチシフト</translation>
-    </message>
-    <message>
         <source>&lt;not set&gt;</source>
         <translation>&lt;未設定&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
         <translation>表示スクリプトを使用</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>更新</translation>
     </message>
 </context>
 <context>
@@ -6785,6 +6868,10 @@ Automatic uses the available processor threads.</source>
         <source>No stations found in file.</source>
         <translation>ファイル内に局が見つかりません。.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>ライブラリスキャンが完了しました : %1、%2、%3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -6846,6 +6933,25 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Empty Queue</source>
         <translation>キューが空です</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>行 %1 : フィールドは必須です。.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>行 %1 : 少なくとも 1つの値が必要です。.</translation>
+    </message>
+    <message>
+        <source>Service %1: Name is required.</source>
+        <translation>サービス %1 : 名前は必須です。.</translation>
+    </message>
+    <message>
+        <source>Service %1: Path is required.</source>
+        <translation>サービス %1 : パスは必須です。.</translation>
     </message>
 </context>
 <context>
@@ -6990,6 +7096,14 @@ Automatic uses the available processor threads.</source>
         <translation>演算子</translation>
     </message>
     <message>
+        <source>Reset editor settings</source>
+        <translation>エディター設定をリセット</translation>
+    </message>
+    <message>
+        <source>Reset colours</source>
+        <translation>色をリセット</translation>
+    </message>
+    <message>
         <source>Filter</source>
         <translation>フィルター</translation>
     </message>
@@ -7091,6 +7205,37 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>その名前のサービスは既に存在します</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>トークン</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>テスト</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>%1 としてサインイン済み</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>サインアウト</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>トークンはこちらで確認できます</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -7104,6 +7249,10 @@ Automatic uses the available processor threads.</source>
         <translation>Opus ヘッダーゲイン</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>スクリプトエディタ</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>ラジオガイドの設定</translation>
     </message>
@@ -7114,6 +7263,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Playlist Layout</source>
         <translation>プレイリストレイアウト</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>最大</translation>
     </message>
 </context>
 <context>
@@ -7271,6 +7427,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Yes</source>
         <translation>はい</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>計算中…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>経過時間 : %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>推定 : %1</translation>
     </message>
 </context>
 <context>

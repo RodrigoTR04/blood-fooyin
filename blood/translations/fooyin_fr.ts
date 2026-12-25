@@ -1303,6 +1303,18 @@
         <translation>Séparateurs</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Non groupé</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Ajouter un nouveau groupe</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Effacer les groupes</translation>
+    </message>
+    <message>
         <source>Switch orientation</source>
         <translation>Changer l'orientation</translation>
     </message>
@@ -1673,6 +1685,13 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1688,10 +1707,6 @@
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation>Type</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -1928,6 +1943,10 @@
     <message>
         <source>Disk cache usage</source>
         <translation>Taille du cache</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Ouvrir dans l'éditeur de scripts</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -3238,10 +3257,48 @@
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>Un service existant porte déjà ce nom</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation type="unfinished">URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Connecté en tant que %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Se déconnecter</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation type="unfinished">Retrouver votre token ici</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
         <translation>Polices</translation>
+    </message>
+</context>
+<context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Éditeur de scripts</translation>
     </message>
 </context>
 <context>
@@ -3329,6 +3386,13 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nom de la Liste de Lecture</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Calcul…</translation>
     </message>
 </context>
 <context>

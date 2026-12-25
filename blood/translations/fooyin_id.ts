@@ -382,17 +382,17 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipe</translation>
+    </message>
+</context>
+<context>
     <name>lists</name>
     <message>
         <source>Name of the playlist</source>
         <translation>Nama daftar putar</translation>
-    </message>
-</context>
-<context>
-    <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation type="unfinished">Tipe</translation>
     </message>
 </context>
 <context>

@@ -84,6 +84,8 @@ pub enum MenuAbout {
     GuideStart
     /// One of the boxes for a rule of an autoplaylist, and the searches it can start from.
     AutoChoice { what: u64, at: u64 }
+    SharingWay(u64)
+    EffectRow(u64)
     AutoReady
     /// A box in the window for converting.
     ConvertChoice { what: u64 }
@@ -242,7 +244,17 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
         worded(p, "Calculate ReplayGain values as albums (by tags)", .Gain(.Measure(.Albums))), line(), worded(p, "Remove ReplayGain information from files", .Gain(.Remove)), line(), worded(p, "Opus header gain…", .Opus(.Open))
     ])
     let quick: Vec<MenuItem> = [act_as(p, "quick", "Quick Tagger"), line()]
-    for i in 0..p.quick.services.len() { quick.push(entry(p.quick.services[i].name, .Quick(.Run(i)))) }
+    for i in 0..p.quick.tags.len() {
+        let t = p.quick.tags[i]
+        if fycore.text.trimmed(t.field).is_empty() || t.choices().is_empty() { continue }
+        let values: Vec<MenuItem> = [entry(x, .Quick(.Tag { at: i, value: x.clone() })) for x in t.choices()]
+        values.push(line())
+        let name = if t.name.is_empty() { t.field.clone() } else { t.name.clone() }
+        values.push(entry(p.look.fill("Remove %1", [name.clone()]), .Quick(.Untag(i))))
+        quick.push(worded_group(p, p.look.fill("Set %1 to", [name]), values))
+    }
+    quick.push(line())
+    for i in 0..p.quick.services.len() { if p.quick.services[i].on { quick.push(entry(p.service_label(i), .Quick(.Run(i)))) } }
     let art = worded_group(p, "Artwork", [
         worded(p, "View full size", .Enlarge), worded(p, "Search for artwork…", .Covers(.Open)), line(), worded(p, "Auto-extract artwork to files", .ExtractCover), worded(p, "Extract artwork to file…", .Choose(.Extract)), worded(p, "Attach image", .ToggleCoverTools), line()
         worded(p, "Remove all artwork", .Ask(.Open(.AllCovers)))
@@ -529,6 +541,8 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Guide => guide_items(p)
                 .GuideStart => guide_start_items(p)
                 .AutoChoice { what, at } => tree_items(p, what, at)
+                .SharingWay(what) => sharing_items(p, what)
+                .EffectRow(n) => effect_items(p, effects_there(p)[n].0)
                 .AutoReady => auto_ready_items(p)
                 .ConvertChoice { what } => convert_items(p, what)
                 .PresetNames { kind } => preset_name_items(p, kind)

@@ -13,6 +13,9 @@ pub struct Account {
     pub key: str = ""
     /// Another server than the usual one, for ListenBrainz.
     pub url: str = ""
+    /// Whether it's told what's loved, and asked what it knows, if any of them are.
+    pub loves: bool = true
+    pub asks: bool = true
 }
 
 /// A track that was listened to.
@@ -28,6 +31,8 @@ pub struct Scrobble {
     pub at: i64 = 0
     pub track_id: str = ""
     pub album_id: str = ""
+    /// Whether it was on the radio, so the user didn't choose it.
+    pub radio: bool = false
     /// Whether it was in something the service refused, so that it's sent by itself.
     pub doubted: bool = false
 }
@@ -41,6 +46,12 @@ pub struct Love {
     pub track_id: str = ""
     pub loved: bool
 }
+
+/// What the services that work like ListenBrainz start with, which are named by the user.
+pub const OWN_SERVICE: str = "own:"
+
+/// Whether a service works like ListenBrainz.
+pub fn is_brainz(service: str) -> bool { service == "listenbrainz" || service.starts_with(OWN_SERVICE) }
 
 /// Whether the player tells a service what's loved, as in the C++ version.
 pub fn takes_loves(service: str) -> bool { service != "lastfm" }
@@ -64,6 +75,7 @@ pub fn Scrobble.of(t: fycore.Track, at: i64) -> Scrobble {
         at
         track_id: first_of(t.extra_tag("MUSICBRAINZ_TRACKID"))
         album_id: first_of(t.extra_tag("MUSICBRAINZ_ALBUMID"))
+        radio: fycore.playlist.is_remote(t.path)
     }
 }
 
@@ -121,6 +133,7 @@ pub fn fm_fields(key: str, all: Vec<Scrobble>) -> Vec<(str, str)> {
         out.push(("track[$i]", s.title.clone()))
         out.push(("artist[$i]", s.artist.clone()))
         out.push(("timestamp[$i]", "${s.at}"))
+        if s.radio { out.push(("chosenByUser[$i]", "0")) }
         if !s.track_id.is_empty() { out.push(("mbid[$i]", s.track_id.clone())) }
         if s.seconds > 0 { out.push(("duration[$i]", "${s.seconds}")) }
         if !s.album.is_empty() { out.push(("album[$i]", s.album.clone())) }
@@ -270,11 +283,11 @@ priv fn talk(url: str, body: http.ClientBody, token: str) -> Option<Reply> needs
 priv fn fm_talk(service: str, server: str, fields: Vec<(str, str)>) -> Option<Reply> needs { http.Client } { talk(if server.is_empty() { fm_of(service).0 } else { server.clone() }, .Text { data: signed_form(service, fields) }, "") }
 
 /// How many a service takes at once.
-pub fn most_at_once(service: str) -> u64 { if service == "listenbrainz" { 10 } else { 50 } }
+pub fn most_at_once(service: str) -> u64 { if is_brainz(service) { 10 } else { 50 } }
 
 /// Tells a service what was listened to.
 pub fn send_scrobbles(a: Account, all: Vec<Scrobble>) -> Sent needs { http.Client } {
-    let brainz = a.service == "listenbrainz"
+    let brainz = is_brainz(a.service)
     let reply = if brainz { talk("${brainz_url(a)}/1/submit-listens", .Json { data: listens_json(all) }, a.key) } else { fm_talk(a.service, a.url, fm_fields(a.key, all)) }
     let .Some(r) = reply else { return .Later { why: "it can't be reached", wait_s: 0 } }
     if brainz { brainz_result(r.status, r.body, r.retry_after) } else { fm_result(r.status, r.body, all, r.retry_after) }
@@ -282,7 +295,7 @@ pub fn send_scrobbles(a: Account, all: Vec<Scrobble>) -> Sent needs { http.Clien
 
 /// Tells a service what's playing. It doesn't matter much if that fails.
 pub fn send_playing(a: Account, s: Scrobble) needs { http.Client } {
-    if a.service == "listenbrainz" {
+    if is_brainz(a.service) {
         let _ = talk("${brainz_url(a)}/1/submit-listens", .Json { data: "{\"listen_type\":\"playing_now\",\"payload\":[{\"track_metadata\":${listen_json(s)}}]}" }, a.key)
     } else {
         let _ = fm_talk(a.service, a.url, fm_playing(a.key, s))
@@ -291,7 +304,7 @@ pub fn send_playing(a: Account, s: Scrobble) needs { http.Client } {
 
 /// What an answer to a love means. Those that are refused aren't sent again.
 pub fn love_result(service: str, status: u64, body: str, retry_after: Option<u64>) -> Sent {
-    if service == "listenbrainz" { return brainz_result(status, body, retry_after) }
+    if is_brainz(service) { return brainz_result(status, body, retry_after) }
     let v = as_json(body)
     if number_at(inside(v, ["error"])) is .Some(code) {
         if code == 9 || code == 14 || code == 17 || code == 26 { return .LoggedOut }
@@ -328,7 +341,7 @@ pub struct Known {
 
 /// Asks a service how often the user has played a track there and whether they love it. ListenBrainz only says the second.
 pub fn known_of(a: Account, l: Love) -> Option<Known> needs { http.Client } {
-    if a.service == "listenbrainz" {
+    if is_brainz(a.service) {
         let id = recording_of(a, l)?
         if id.is_empty() { return .None }
         let r = talk("${brainz_url(a)}/1/feedback/user/${form_text(a.user, "")}/get-feedback-for-recordings", .Json { data: "{\"recording_mbids\":[\"$id\"]}" }, a.key)?
@@ -347,7 +360,7 @@ pub fn known_of(a: Account, l: Love) -> Option<Known> needs { http.Client } {
 /// Tells a service whether a track is loved.
 pub fn send_love(a: Account, l: Love) -> Sent needs { http.Client } {
     let reply: Option<Reply> = .None
-    if a.service == "listenbrainz" {
+    if is_brainz(a.service) {
         let .Some(id) = recording_of(a, l) else { return .Later { why: "it can't be reached", wait_s: 0 } }
         if id.is_empty() { return .Refused { why: "it doesn't know the track" } }
         reply = talk("${brainz_url(a)}/1/feedback/recording-feedback", .Json { data: "{\"recording_mbid\":\"$id\",\"score\":${if l.loved { "1" } else { "0" }}}" }, a.key)

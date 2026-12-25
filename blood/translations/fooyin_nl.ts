@@ -501,6 +501,18 @@
         <translation type="unfinished">Splitsingen</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Ongegroepeerd</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Groep toevoegen</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Groepen verwijderen</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Splitsen</translation>
     </message>

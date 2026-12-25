@@ -58,9 +58,8 @@ fn Player.view_rows(p: Player, path: str, c: PageControl) -> Vec<ViewRow> {
             for i in 0..p.presets.len() { if p.presets[i].kind == "sort" { out.push(ViewRow { cells: ["[x]", p.presets[i].name.clone(), p.presets[i].text.clone()], id: "$i" }) } }
         }
         "Playback/DSP Manager" => {
-            let e = p.sound.effects
             // The second box has what's on, in its order, and the third everything there is.
-            let on: Vec<(str, bool)> = [("Convert mono to stereo", e.stereo), ("Downmix to mono", e.mono), ("Equaliser", p.equaliser.on), ("Playback Rate Shift", e.speed != 1.0), ("Pitch Shift", e.pitch != 0.0), ("Resampler", e.fixed_rate > 0), ("Reverse stereo channels", e.swapped), ("Skip Silence", e.skip_silence)]
+            let on = effects_there(p)
             if c.place.0 > 200.0 { for x in on { out.push(ViewRow { cells: [p.look.say(x.0)], id: x.0.clone() }) } } else if c.place.1 > 200.0 { for x in on { if x.1 { out.push(ViewRow { cells: [p.look.say(x.0)], id: x.0.clone() }) } } }
         }
         "Advanced" => return p.advanced_rows()
@@ -104,6 +103,45 @@ priv fn layout_rows(p: Player, l: fycore.layout.Layout, at: u64, level: u64, mut
     if level > 12 { return }
     out.push(ViewRow { level, cells: [p.look.say(part_name(l.nodes[at].widget))], id: "$at" })
     for c in l.nodes[at].children { layout_rows(p, l, c, level + 1, mut out) }
+}
+
+/// Every effect, and whether it's on.
+priv fn effects_there(p: Player) -> Vec<(str, bool)> {
+    let e = p.sound.effects
+    [("Convert mono to stereo", e.stereo), ("Downmix to mono", e.mono), ("Equaliser", p.equaliser.on), ("Playback Rate Shift", e.speed != 1.0), ("Pitch Shift", e.pitch != 0.0), ("Resampler", e.fixed_rate > 0), ("Reverse stereo channels", e.swapped), ("Skip Silence", e.skip_silence)]
+}
+
+/// What turns an effect on or off, by its name on the page, or opens its settings if it needs one.
+priv fn effect_switch(p: Player, id: str) -> Msg {
+    match id.clone() {
+        "Convert mono to stereo" => .Equaliser(.ToggleStereo)
+        "Downmix to mono" => .Equaliser(.ToggleMono)
+        "Equaliser" => .Equaliser(.Toggle)
+        "Reverse stereo channels" => .Equaliser(.ToggleSwapped)
+        "Skip Silence" => .Equaliser(.ToggleSilence)
+        "Playback Rate Shift" if p.sound.effects.speed != 1.0 => .Equaliser(.Speed(0.5))
+        "Pitch Shift" if p.sound.effects.pitch != 0.0 => .Equaliser(.Pitch(0.5))
+        "Resampler" if p.sound.effects.fixed_rate > 0 => .Equaliser(.Rate(0))
+        _ => .Equaliser(.Open)
+    }
+}
+
+/// The menu of an effect on that page.
+fn effect_items(p: Player, id: str) -> Vec<MenuItem> {
+    let which: Option<fyaudio.Effect> = match id.clone() { "Downmix to mono" => .Some(.Mono), "Equaliser" => .Some(.Equaliser), "Playback Rate Shift" | "Pitch Shift" => .Some(.Speed), "Resampler" => .Some(.Rate), "Reverse stereo channels" => .Some(.Swap), "Skip Silence" => .Some(.Silence), _ => .None }
+    let out: Vec<MenuItem> = [worded(p, "Configure…", .Equaliser(.Open)), line()]
+    if which is .Some(w) {
+        for i in 0..fyaudio.EFFECTS { if p.sound.effects.order[i] == w {
+            out.push(worded(p, "Move Up", .Equaliser(.Order { at: i, later: false })).off_if(i == 0))
+            out.push(worded(p, "Move Down", .Equaliser(.Order { at: i, later: true })).off_if(i + 1 == fyaudio.EFFECTS))
+            out.push(line())
+        } }
+    }
+    let on = effects_there(p)
+    let is_on = false
+    for x in on { if x.0 == id { is_on = x.1 } }
+    out.push(worded(p, if is_on { "Disable" } else { "Enable" }, effect_switch(p, id)))
+    out
 }
 
 /// The table that rows are chosen in on this page.
@@ -159,14 +197,7 @@ pub fn Player.update_view(mut p: Player, id: i64, msg: ViewMsg, mut out: Vec<fya
                 "Lyrics/Sources" => { let all = fyonline.SITES.to_vec(); let found: Option<Msg> = .None; for i in 0..all.len() { if all[i].0 == r.id { found = .Some(.Lyrics(.Site(i))) } }; found }
                 "Playback/Output/Devices" => { let found: Option<Msg> = .None; for i in 0..p.devices.len() { if p.devices[i].name == r.id { found = .Some(.Equaliser(.HideDevice(i))) } }; found }
                 "Keyboard Shortcuts" => if twice { .Some(.Keys(.Change(at))) } else { .None }
-                "Playback/DSP Manager" => match r.id.clone() {
-                    "Convert mono to stereo" => .Some(.Equaliser(.ToggleStereo))
-                    "Downmix to mono" => .Some(.Equaliser(.ToggleMono))
-                    "Equaliser" => .Some(.Equaliser(.Toggle))
-                    "Reverse stereo channels" => .Some(.Equaliser(.ToggleSwapped))
-                    "Skip Silence" => .Some(.Equaliser(.ToggleSilence))
-                    _ => .Some(.Equaliser(.Open))
-                }
+                "Playback/DSP Manager" => .Some(effect_switch(p, r.id))
                 _ => .None
             }
             if wanted is .Some(m) { p.update(m.clone(), mut out, mut jobs) }
@@ -327,6 +358,8 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                 let orders = path == "Interface/Context Menu"
                 let top: Option<u64> = if !orders || r.level > 0 { .None } else { .Some(fycore.leading_number(r.id.replace("#", ""))) }
                 let parts_line = r.id.starts_with("#")
+                let effect: u64 = 0
+                if path == "Playback/DSP Manager" { let all = effects_there(p); for k in 0..all.len() { if all[k].0 == r.id { effect = k } } }
                 v.row_ix(n, ui.Box { w: .Fixed { pt: inner - 14.0 }, h: .Fixed { pt: VIEW_ROW }, align: .Center, style: if is_now { picked } else if headed && !deep && n % 2 == 1 { other } else { plain } }) { mut v =>
                     for i in 0..r.cells.len() {
                         if i >= widths.len() { break }
@@ -356,6 +389,7 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                         v.on_input { move e =>
                             match e.kind {
                                 .Down { button, .. } if button is .Right && orders => ui.Reply.Send(Msg.Menu(.Open { about: .OrderRow { at: top, line: parts_line }, x: e.rect.x + e.x, y: e.rect.y + e.y }))
+                                .Down { button, .. } if button is .Right && path == "Playback/DSP Manager" => ui.Reply.Send(Msg.Menu(.Open { about: .EffectRow(effect), x: e.rect.x + e.x, y: e.rect.y + e.y }))
                                 .Down { button, clicks } if button is .Left && clicks == 2 => ui.Reply.Send(if boxed { Msg.Prefs(.View { id, does: .Twice(n) }) } else { Msg.Prefs(.View { id, does: .TwiceIn { row: n, cell: i, now: said.clone() } }) })
                                 .Down { button, .. } if button is .Left => ui.Reply.Send(Msg.Prefs(.View { id, does: .Row(n) }))
                                 _ => .Pass
@@ -372,6 +406,12 @@ pub fn draw_view(p: Player, mut v: ui.View<Msg>, path: str, c: PageControl, w: f
                 let moves = path == "Tagging/Quick Tagger" || !fields_on(path).is_empty()
                 sign_button(p, mut v, "add", "list-add", l.say("Add"), !adds, .Prefs(.View { id, does: .Add }))
                 sign_button(p, mut v, "remove", "window-close", l.say("Remove"), !adds || !has, .Prefs(.View { id, does: .Remove }))
+                if path == "Library" {
+                    v.space()
+                    let at = chosen ?? 0
+                    button(mut v, l, "again", l.say("Refresh"), ui.kit.ButtonStyle { size: .Sm }, .Folders(.LookAgain))
+                    button(mut v, l, "left-out", l.say("Exclusions…"), ui.kit.ButtonStyle { size: .Sm, disabled: !has || at >= p.folders.len() }, .LeftOut(.Open(if at < p.folders.len() { p.folders[at].path.clone() } else { "" })))
+                }
                 if c.hint.contains("move") {
                     sign_button(p, mut v, "up", "go-up", l.say("Move up"), !has || !moves, .Prefs(.View { id, does: .Up }))
                     sign_button(p, mut v, "down", "go-down", l.say("Move down"), !has || !moves, .Prefs(.View { id, does: .Down }))

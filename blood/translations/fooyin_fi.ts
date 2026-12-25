@@ -462,11 +462,14 @@
     </message>
 </context>
 <context>
-    <name>lookup</name>
+    <name>left_out</name>
     <message>
         <source>Type</source>
         <translation>Tyyppi</translation>
     </message>
+</context>
+<context>
+    <name>lookup</name>
     <message>
         <source>Format</source>
         <translation>Formaatti</translation>
@@ -650,13 +653,6 @@
     <message>
         <source>Filename</source>
         <translation>Tiedostonimi</translation>
-    </message>
-</context>
-<context>
-    <name>page_views</name>
-    <message>
-        <source>Pitch Shift</source>
-        <translation>Sävelkorkeuden muutos</translation>
     </message>
 </context>
 <context>

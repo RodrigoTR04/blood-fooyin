@@ -433,6 +433,18 @@
         <translation type="unfinished">Filtreler</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Gruplanmamış</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Yeni Grup Ekle</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Grupları Temizle</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Ayır</translation>
     </message>
@@ -576,7 +588,7 @@
     </message>
 </context>
 <context>
-    <name>lookup</name>
+    <name>left_out</name>
     <message>
         <source>Type</source>
         <translation>Tür</translation>
@@ -1156,6 +1168,13 @@
     </message>
 </context>
 <context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Betik editörü</translation>
+    </message>
+</context>
+<context>
     <name>skin_page</name>
     <message>
         <source>Restore Defaults</source>
@@ -1187,6 +1206,13 @@
     <message>
         <source>layout</source>
         <translation>düzen</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Hesaplanıyor…</translation>
     </message>
 </context>
 <context>

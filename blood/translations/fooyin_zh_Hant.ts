@@ -1542,6 +1542,26 @@ Changes apply to newly opened streams.</source>
         <translation>包含全部曲目</translation>
     </message>
     <message>
+        <source>Enter a tag name for rule %1.</source>
+        <translation>輸入標籤名稱，用於規則%1。.</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date for rule %1.</source>
+        <translation>開始日期不可在 規則 %1 的結束日期之後。.</translation>
+    </message>
+    <message>
+        <source>Enter ratings from 0 to 5 in half-star steps.</source>
+        <translation>輸入評分，由 0 至 5，於半星階級。.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>輸入完整數字。空白行會被忽略。.</translation>
+    </message>
+    <message>
+        <source>Enter a valid value on each line.</source>
+        <translation>輸入有效的數值在每一行上。.</translation>
+    </message>
+    <message>
         <source>Add rule</source>
         <translation>新增規則</translation>
     </message>
@@ -1552,6 +1572,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove group</source>
         <translation>移除群組</translation>
+    </message>
+    <message>
+        <source>Metadata tag</source>
+        <translation>詮釋資料標籤</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>標籤名稱</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -1576,6 +1604,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sort by</source>
         <translation>排序依照：</translation>
+    </message>
+    <message>
+        <source>Randomise order</source>
+        <translation>隨機順序</translation>
     </message>
     <message>
         <source>Limit number of tracks</source>
@@ -2290,6 +2322,18 @@ Automatic uses the available processor threads.</source>
         <translation>分割器</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>尚無群組</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>新增新建群組</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>清除群組</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>上層： %1</translation>
     </message>
@@ -2344,6 +2388,18 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Right-click to add a new widget</source>
         <translation>右鍵點按以新增新小工具</translation>
+    </message>
+    <message>
+        <source>Drop beside a panel or on a tab bar</source>
+        <translation>放置在面板旁側或分頁列上</translation>
+    </message>
+    <message>
+        <source>Cannot move this panel here</source>
+        <translation>無法移動此面板此處</translation>
+    </message>
+    <message>
+        <source>Replace %1 with %2</source>
+        <translation>取代 %1 使用 %2</translation>
     </message>
     <message>
         <source>Widgets</source>
@@ -2426,6 +2482,18 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Sample rate</source>
         <translation>取樣率</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>頻率篩選：</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>已經篩選的頻率：</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>例如 44100, 48000, 96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2975,6 +3043,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>類型</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -3073,10 +3148,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>First track, last track, lead-out sector, then track offsets</source>
         <translation>首個曲目、最後曲目、引出區段、然後是曲目偏移</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>類型</translation>
     </message>
     <message>
         <source>ID</source>
@@ -3359,6 +3430,14 @@ Automatic uses the available processor threads.</source>
         <translation>Opus 標頭增益…</translation>
     </message>
     <message>
+        <source>Remove %1</source>
+        <translation>移除 %1</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>設定 %1 至</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>圖面</translation>
     </message>
@@ -3590,6 +3669,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Disk cache usage</source>
         <translation>磁碟快取用量</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>在指令腳本輯器中開啟</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -4772,16 +4855,16 @@ Automatic uses the available processor threads.</source>
         <translation>掃瞄</translation>
     </message>
     <message>
-        <source>Pitch Shift</source>
-        <translation>音調調動</translation>
-    </message>
-    <message>
         <source>&lt;not set&gt;</source>
         <translation>&lt;無設定&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
         <translation>使用顯示腳本</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>重新整理</translation>
     </message>
 </context>
 <context>
@@ -6677,6 +6760,10 @@ Automatic uses the available processor threads.</source>
         <source>No stations found in file.</source>
         <translation>找無站台於此檔案。.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>音樂庫掃瞄完成： %1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -6714,6 +6801,25 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Empty Queue</source>
         <translation>空白佇列</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>行列 %1：欄位是必填項目。.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>行列 %1：至少需要一個數值。.</translation>
+    </message>
+    <message>
+        <source>Service %1: Name is required.</source>
+        <translation>服務 %1：名稱是必要的。.</translation>
+    </message>
+    <message>
+        <source>Service %1: Path is required.</source>
+        <translation>服務 %1：路徑是必要的。.</translation>
     </message>
 </context>
 <context>
@@ -6858,6 +6964,14 @@ Automatic uses the available processor threads.</source>
         <translation>運算子</translation>
     </message>
     <message>
+        <source>Reset editor settings</source>
+        <translation>重新設定編輯器設定</translation>
+    </message>
+    <message>
+        <source>Reset colours</source>
+        <translation>重新設定顏色</translation>
+    </message>
+    <message>
         <source>Filter</source>
         <translation>篩選器</translation>
     </message>
@@ -6959,6 +7073,37 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>其服務所用名稱已經存在</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>權杖</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>測試</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>已經登入為 %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>登出</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>您在此能找到您的權杖</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -6972,6 +7117,10 @@ Automatic uses the available processor threads.</source>
         <translation>Opus 標頭增益</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>指令腳本編輯器</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>廣播指引設定</translation>
     </message>
@@ -6982,6 +7131,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Playlist Layout</source>
         <translation>播放清單配置</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>最大</translation>
     </message>
 </context>
 <context>
@@ -7139,6 +7295,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Yes</source>
         <translation>是</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>計算中…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>已過時間： %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>估計： %1</translation>
     </message>
 </context>
 <context>

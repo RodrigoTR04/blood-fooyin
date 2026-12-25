@@ -67,7 +67,8 @@ pub enum Job {
     /// Makes the database as small and quick as it can be.
     Tidy
     /// Whether to look out for changes in the library's folders.
-    Watch { on: bool }
+    /// `files` is for whether changes inside of files count too, and not only new and removed ones.
+    Watch { on: bool, files: bool = true }
     /// Changes tags in files.
     WriteTags { edits: Vec<TagEdit>, style: fyaudio.TagStyle = fyaudio.TagStyle {} }
     /// Writes the pictures inside some tracks to files next to them.
@@ -205,7 +206,7 @@ pub enum Found {
     /// How far it is with looking through files, both 0 when that's over.
     Looking { done: u64, total: u64 }
     /// Everything has been checked. `folders` is how many are in the library.
-    Finished { folders: u64 }
+    Finished { folders: u64, sums: Summed = Summed {} }
     Failed { message: str }
 }
 
@@ -276,6 +277,7 @@ priv fn read_file(x: Index, path: str, added: i64) -> fycore.Track needs { std.s
         if (try stat_file(path)).ok() is .Some(st) {
             t.modified = moment(st.modified.ns / 1_000_000)
             t.file_size = st.len
+            t.created = moment(fyaudio.made_ms(path))
         }
     }
     t.added = moment(added)
@@ -430,6 +432,7 @@ priv fn put_in(mut store: Store, mut x: Index, mut n: Intake, old: Vec<str>, tra
             // It's back, or something had it already.
             if x.elsewhere.lookup(key) is .Some(k) { if k.added.ms > 0 { t.added = k.added.clone() } }
         }
+        if before is .None { x.sums.added += 1 } else { x.sums.updated += 1 }
         remember(mut x, t)
         if before is .Some(k) { n.changes.push(change_to(x, k.hash, k.counts_as, t)) }
         n.batch.push(t)
@@ -567,7 +570,9 @@ priv fn take_in(
 
     if l.told != 0 { let _ = found.send(.Looking { done: 0, total: 0 }) }
     let moves = std.mem.take(mut n.moves)
+    x.sums.updated += moves.len()
     let removed: Vec<str> = if is_stopped(x, jobs) { [] } else { [key.clone() for key in n.dropped.items_view() if !n.moved.contains(key)] }
+    x.sums.removed += removed.len()
     if !moves.is_empty() || !removed.is_empty() {
         store.begin()?
         for m in moves { forget(mut x, m.from) }
@@ -614,6 +619,7 @@ priv fn scan_all(
 ) needs { std.sys.Clock, std.sys.Fs, std.sys.Random, Inotify, fyaudio.TagLib, fyaudio.Libarchive, fyaudio.Ffmpeg, fyaudio.Songs, std.Unsafe } fails { bsqlite.Error, std.sys.IoError } {
     let folders = store.folders()?
     x.stopping = false
+    x.sums = Summed {}
     for folder in folders {
         if is_stopped(x, jobs) { break }
         // The tracks of a folder that can't be read are kept, since its drive may only be unplugged.
@@ -626,7 +632,7 @@ priv fn scan_all(
         }
     }
     send_folders(mut store, x, found)?
-    let _ = found.send(.Finished { folders: folders.len() })
+    let _ = found.send(.Finished { folders: folders.len(), sums: std.mem.take(mut x.sums) })
 }
 
 /// Whether a folder is there and has something in it, which one whose drive is unplugged doesn't.
@@ -757,6 +763,7 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     x.rules = fycore.regroup.read_rules(store.setting("PlaybackStatistics")?)
     x.grouping = grouping_of(x.rules)
     let _ = found.send(.Settings { columns: store.setting("Columns")?, sort: store.setting("Sort")?, artwork: store.setting("Artwork")?, ratings: store.setting("RatingsInFiles")?, watching: store.setting("Watching")?, gain: store.setting("Gain")?, lyrics: store.setting("Lyrics")?, cue_rules: x.cue_rules.clone(), songs: x.songs, rating_read: x.ratings.clone(), lists: x.list_rules.clone(), sharing: x.rules.clone() })
+    store.find_created()?
     let tracks = store.tracks()?
     for t in mut tracks {
         remember(mut x, t)
@@ -786,7 +793,9 @@ priv fn work(db_path: str, jobs: std.sync.Channel<Job>, found: std.sync.Channel<
     send_folders(mut store, x, found)?
     let w = Watcher {}
     defer w.turn_off()
-    if store.setting("Watching")? != "off" { w.turn_on() }
+    let watching = store.setting("Watching")?
+    w.files = !watching.ends_with("folders")
+    if !watching.starts_with("off") { w.turn_on() }
     try {
         // Files that were read before this version have to be read again either way.
         if store.setting("LooksAtStart")? != "off" || store.setting("TagsRead")? != TAGS_READ { scan_all(mut store, mut x, mut w, jobs, found)? } else {
@@ -992,10 +1001,13 @@ priv fn do_job(
             let after = size_of_file(db_path)
             let _ = found.send(.Note { message: if after < before { "The database is tidy, and ${(before - after + 1023) / 1024} KB smaller" } else { "The database is tidy" } })
         }
-        .Watch { on } => {
-            store.set_setting("Watching", if on { "on" } else { "off" })?
+        .Watch { on, files } => {
+            store.set_setting("Watching", "${if on { "on" } else { "off" }}${if files { "" } else { " folders" }}")?
+            w.files = files
             if on {
+                let was = w.is_on()
                 w.turn_on()
+                if was { return }
                 scan_all(mut store, mut x, mut w, jobs, found)?
             } else {
                 w.turn_off()

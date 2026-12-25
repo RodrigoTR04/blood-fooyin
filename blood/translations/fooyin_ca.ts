@@ -1072,6 +1072,18 @@
         <translation>Divisors</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Desagrupat</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Afegeix un grup nou</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Esborra els grups</translation>
+    </message>
+    <message>
         <source>Switch orientation</source>
         <translation>Orientació de l'interruptor</translation>
     </message>
@@ -1386,6 +1398,13 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Tipus</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1401,10 +1420,6 @@
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation type="unfinished">Tipus</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -1625,6 +1640,10 @@
     <message>
         <source>Disk cache usage</source>
         <translation>Ús de la memòria cau del disc</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Obre a l'editor de scripts</translation>
     </message>
 </context>
 <context>
@@ -2784,10 +2803,32 @@
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>URL</source>
+        <translation type="unfinished">URL</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation type="unfinished">Sessió iniciada com a %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation type="unfinished">Tanca la sessió</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
         <translation>Fonts</translation>
+    </message>
+</context>
+<context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Editor de scripts</translation>
     </message>
 </context>
 <context>
@@ -2871,6 +2912,13 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nom de la llista de reproducció</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Calculant…</translation>
     </message>
 </context>
 <context>

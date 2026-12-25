@@ -9,7 +9,7 @@ priv const SEPARATOR: str = "\u{1f}"
 /// Separates tags that share a column.
 priv const TAG_SEPARATOR: str = "\u{1e}"
 
-priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding, CodecProfile, Tool, TagTypes"
+priv const COLUMNS: str = "FilePath, ModifiedDate, AddedDate, FileSize, Title, Artists, Album, AlbumArtist, Genres, Composer, Performer, Comment, Date, TrackNumber, TrackTotal, DiscNumber, DiscTotal, ExtraTags, Duration, BitRate, SampleRate, Channels, Cue, Codec, BitDepth, Encoding, CodecProfile, Tool, TagTypes, CreatedDate"
 
 /// The table with what's known about tracks that aren't in the library: those in playlists and the queue, and those that
 /// were in it before.
@@ -33,6 +33,7 @@ pub fn Store.open(path: str) -> Store needs { std.sys.Fs } fails { bsqlite.Error
         if (try db.query("SELECT Cue FROM $table LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE $table ADD COLUMN Cue TEXT")? }
         if (try db.query("SELECT Codec FROM $table LIMIT 1")).is_err() { for column in ["Codec TEXT", "BitDepth INTEGER", "Encoding TEXT"] { let _ = db.exec("ALTER TABLE $table ADD COLUMN $column")? } }
         if (try db.query("SELECT CodecProfile FROM $table LIMIT 1")).is_err() { for column in ["CodecProfile TEXT", "Tool TEXT", "TagTypes TEXT"] { let _ = db.exec("ALTER TABLE $table ADD COLUMN $column")? } }
+        if (try db.query("SELECT CreatedDate FROM $table LIMIT 1")).is_err() { let _ = db.exec("ALTER TABLE $table ADD COLUMN CreatedDate INTEGER")? }
     }
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Settings (Name TEXT PRIMARY KEY, Value TEXT)")?
     let _ = db.exec("CREATE TABLE IF NOT EXISTS Playlists (PlaylistIndex INTEGER PRIMARY KEY, Name TEXT)")?
@@ -147,9 +148,25 @@ priv fn read_tracks(rows: bsqlite.RowSet) -> Vec<fycore.Track> needs { std.sys.C
             codec_profile: text_at(rows, i, 26)
             tool: text_at(rows, i, 27)
             tag_types: split_values(text_at(rows, i, 28))
+            created: moment(int_at(rows, i, 29))
         })
     }
     out
+}
+
+/// Finds out when the files were made that are known from before that was kept.
+fn Store.find_created(mut s: Store) needs { std.sys.Fs, fyaudio.Libarchive } fails { bsqlite.Error } {
+    for table in ["Tracks", ELSEWHERE] {
+        let rows = s.db.query("SELECT FilePath FROM $table WHERE CreatedDate IS NULL")?
+        if rows.len() == 0 { continue }
+        let _ = s.db.exec("BEGIN")?
+        for i in 0..rows.len() {
+            let key = text_at(rows, i, 0)
+            let path = fycore.key_path(key)
+            let _ = s.db.exec_params("UPDATE $table SET CreatedDate = ? WHERE FilePath = ?", [bsqlite.OwnedVal.Int(if path.starts_with("/") { fyaudio.made_ms(path) } else { 0 }), bsqlite.OwnedVal.text(key)])?
+        }
+        let _ = s.db.exec("COMMIT")?
+    }
 }
 
 pub fn Store.save(mut s: Store, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } { save_in(mut s, "Tracks", t)? }
@@ -186,11 +203,12 @@ fn row_of(t: fycore.Track) -> Vec<bsqlite.OwnedVal> {
         bsqlite.OwnedVal.text(t.codec_profile)
         bsqlite.OwnedVal.text(t.tool)
         bsqlite.OwnedVal.text(std.text.join(t.tag_types, SEPARATOR))
+        bsqlite.OwnedVal.Int(t.created.ms)
     ]
 }
 
 fn save_in(mut s: Store, table: str, t: fycore.Track) needs { std.sys.Fs } fails { bsqlite.Error } {
-    let _ = s.db.exec_params("INSERT OR REPLACE INTO $table ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row_of(t))?
+    let _ = s.db.exec_params("INSERT OR REPLACE INTO $table ($COLUMNS) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row_of(t))?
 }
 
 pub fn Store.setting(mut s: Store, name: str) -> str needs { std.sys.Fs } fails { bsqlite.Error } {

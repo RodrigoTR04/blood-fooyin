@@ -205,7 +205,8 @@ test "effects that stay aren't interrupted when others change" {
 }
 
 test "only some sample rates are changed" {
-    let e = Effects { fixed_rate: 48_000, kept: 0b1, only_kept: true }
+    let e = Effects { fixed_rate: 48_000, kept: "44100, 22050", only_kept: true }
+    assert read_rates(e.kept) == [44_100u64, 22_050] && read_rates("x").is_empty() && Effects { kept: "96000", ..e.clone() }.rate_for(44_100) == 44_100 && Effects { kept: "96000", only_kept: false, ..e.clone() }.rate_for(44_100) == 48_000
     assert e.rate_for(44_100) == 48_000 && e.rate_for(96_000) == 96_000
 }
 

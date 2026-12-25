@@ -12,6 +12,19 @@ pub enum ScriptsMsg {
     Offer(u64)
     Tab(u64)
     Kind(u64)
+    /// Opens it for the script of a setting, or of a part of the layout.
+    Edit { what: ScriptOf, script: str }
+    /// Puts the script where it's from.
+    Done
+    /// Has the editor look as it did at first, or its colours.
+    Usual { colours: bool }
+}
+
+/// Where the script that's edited is from.
+pub enum ScriptOf {
+    Nothing
+    Pref(str)
+    Option { at: Option<u64>, key: str }
 }
 
 pub struct ScriptsPage {
@@ -25,15 +38,42 @@ pub struct ScriptsPage {
     /// Which page is beside it, and which list of what can be used.
     pub tab: u64 = 0
     pub kind: u64 = 0
+    pub what: ScriptOf = ScriptOf.Nothing
 }
 
-pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) {
+/// Whether it's open over the page that the script is from.
+pub fn Player.edits_script(p: Player) -> bool { p.scripts.open && !(p.scripts.what is .Nothing) }
+
+pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) needs { std.sys.Clock } {
     match msg {
         .Open => {
             close_pages(mut p)
             p.scripts.open = true
+            p.scripts.what = .Nothing
         }
-        .Close => { p.scripts.open = false }
+        .Close => {
+            p.scripts.open = false
+            p.scripts.what = .Nothing
+        }
+        .Edit { what, script } => {
+            p.scripts.open = true
+            p.scripts.what = what.clone()
+            p.scripts.script = script.clone()
+        }
+        .Done => {
+            let script = p.scripts.script.clone()
+            match p.scripts.what {
+                .Nothing => {}
+                .Pref(key) => {
+                    p.prefs.typing = .None
+                    p.prefs.changed.insert(key.clone(), script)
+                }
+                .Option { at, key } => p.update_options(.Set { at, key: key.clone(), value: script })
+            }
+            p.scripts.open = false
+            p.scripts.what = .Nothing
+        }
+        .Usual { colours } => { for r in script_editor_options() { if (r.2 == "colour") == colours { p.update_options(.Set { at: .None, key: r.0.clone(), value: r.3.clone() }) } } }
         .Type(text) => { p.scripts.script = text.clone() }
         .Find(text) => { p.scripts.find = text.clone() }
         .Offer(at) => { if at < fycore.script.REFERENCE.len() { p.scripts.script = with_offer(p.scripts.script, at) } }

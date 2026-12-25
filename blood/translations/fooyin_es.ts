@@ -740,6 +740,18 @@
         <translation>Separadores</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Sin agrupar</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Añadir un nuevo grupo</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Limpiar los grupos</translation>
+    </message>
+    <message>
         <source>Switch orientation</source>
         <translation>Cambiar orientación</translation>
     </message>
@@ -991,11 +1003,14 @@
     </message>
 </context>
 <context>
-    <name>lookup</name>
+    <name>left_out</name>
     <message>
         <source>Type</source>
         <translation>Tipo</translation>
     </message>
+</context>
+<context>
+    <name>lookup</name>
     <message>
         <source>Format</source>
         <translation>Formato</translation>
@@ -1777,6 +1792,10 @@
 <context>
     <name>setup</name>
     <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Editor de scripts</translation>
+    </message>
+    <message>
         <source>Automatically Fill Values</source>
         <translation>Rellenar valores automáticamente</translation>
     </message>
@@ -1854,6 +1873,13 @@
     <message>
         <source>Playlist name</source>
         <translation>Nombre de la lista</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Calculando…</translation>
     </message>
 </context>
 <context>

@@ -796,6 +796,18 @@
         <translation>Separadores</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Não agrupado</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Adicionar novo grupo</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Limpar Grupos</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Dividir</translation>
     </message>
@@ -1054,6 +1066,13 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1069,10 +1088,6 @@
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation>Tipo</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -2108,6 +2123,13 @@
     </message>
 </context>
 <context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Editor de script</translation>
+    </message>
+</context>
+<context>
     <name>skin</name>
     <message>
         <source>Midlight</source>
@@ -2184,6 +2206,13 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nome da lista de reprodução</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Calculando…</translation>
     </message>
 </context>
 <context>

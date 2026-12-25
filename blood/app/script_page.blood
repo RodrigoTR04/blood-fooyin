@@ -162,12 +162,12 @@ pub fn draw_scripts(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
     let s = p.scripts
     let l = p.look
     let c = l.colours.clone()
-    let plain = v.style(ui.Style { color: .Some(c.text) })
     let muted = v.style(ui.Style { color: .Some(c.muted), clip_children: true })
     let bad = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })
     let left = std.f32.round((width - 8.0) * 0.64)
     let right = width - 8.0 - left
     let frame = v.style(ui.Style { pad: ui.Insets.all(6.0), ..l.frame(false) })
+    let height = height - if p.edits_script() { BUTTON_HEIGHT + 8.0 } else { 0.0 }
     v.row("scripts", ui.Box { w: .Fill, h: .Fixed { pt: height }, gap: 8.0 }) { mut v =>
         v.col("document", ui.Box { w: .Fixed { pt: left }, h: .Fill, gap: 6.0 }) { mut v =>
             v.row("script-row", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center }) { mut v => v.field("script", l.say("Script"), s.script.replace("\n", " ⏎ "), field) { move text => Msg.Scripts(.Type(text.replace(" ⏎ ", "\n"))) } }
@@ -200,11 +200,21 @@ pub fn draw_scripts(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
                     } }
                 }
                 1 => draw_reference(p, mut v, right - 14.0, field)
-                _ => draw_options(p, mut v, "ScriptEditor", .None, right - 14.0, field)
+                _ => {
+                    draw_options(p, mut v, "ScriptEditor", .None, right - 14.0, field)
+                    v.row("usual", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+                        button(mut v, l, "editor", l.say("Reset editor settings"), ui.kit.ButtonStyle { size: .Sm }, .Scripts(.Usual { colours: false }))
+                        button(mut v, l, "colours", l.say("Reset colours"), ui.kit.ButtonStyle { size: .Sm }, .Scripts(.Usual { colours: true }))
+                    }
+                }
             } }
         }
     }
-    let _ = plain
+    if p.edits_script() { v.row("done", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
+        v.space()
+        button(mut v, l, "ok", l.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: !s.problem.is_empty() }, .Scripts(.Done))
+        button(mut v, l, "cancel", l.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Scripts(.Close))
+    } }
 }
 
 /// A script in its colours, a line for each of its lines and more for those that are too long.

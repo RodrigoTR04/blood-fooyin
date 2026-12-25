@@ -63,3 +63,14 @@ test "quick buttons can be pressed by their place" {
     let _ = quickly(mut p, .Press(9))
     assert p.message == "There's no quick button 9"
 }
+
+test "services can have a script for a name, and what's missing is told" {
+    let p = with_songs()
+    p.quick.services = [Service { name: "Look up %artist%", script: "x" }, Service {}]
+    let _ = doing(mut p, .Select { at: 0, toggle: false, extend: false })
+    let t = p.first_rated()
+    assert !(t is .None) && p.service_label(0).starts_with("Look up ") && !p.service_label(0).contains("%")
+    assert p.quick_problem("Integrations/Run Services") == "Service 2: Name is required."
+    p.quick.tags = [QuickTag {}, QuickTag { name: "Mood", field: "MOOD" }]
+    assert p.quick_problem("Tagging/Quick Tagger") == "Row 2: At least one value is required."
+}

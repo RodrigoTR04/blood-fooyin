@@ -1534,6 +1534,26 @@ Changes apply to newly opened streams.</source>
         <translation>包含所有曲目</translation>
     </message>
     <message>
+        <source>Enter a tag name for rule %1.</source>
+        <translation>为规则 %1 输入标签名称。.</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date for rule %1.</source>
+        <translation>对于规则 %1，起始日期不得晚于结束日期。.</translation>
+    </message>
+    <message>
+        <source>Enter ratings from 0 to 5 in half-star steps.</source>
+        <translation>输入 0 到 5 之间的评分，以半颗星为增量。.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>请输入整数。空行将被忽略。.</translation>
+    </message>
+    <message>
+        <source>Enter a valid value on each line.</source>
+        <translation>在每一行输入有效值。.</translation>
+    </message>
+    <message>
         <source>Add rule</source>
         <translation>添加规则</translation>
     </message>
@@ -1544,6 +1564,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove group</source>
         <translation>移除分组</translation>
+    </message>
+    <message>
+        <source>Metadata tag</source>
+        <translation>元数据标签</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>标签名称</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -1568,6 +1596,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sort by</source>
         <translation>排序方式：</translation>
+    </message>
+    <message>
+        <source>Randomise order</source>
+        <translation>随机排序</translation>
     </message>
     <message>
         <source>Limit number of tracks</source>
@@ -2261,6 +2293,18 @@ Changes apply to newly opened streams.</source>
         <translation>分割器</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>未分组</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>添加新组</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>清除组</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>父级：%1</translation>
     </message>
@@ -2315,6 +2359,18 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Right-click to add a new widget</source>
         <translation>右键单击以添加新小部件</translation>
+    </message>
+    <message>
+        <source>Drop beside a panel or on a tab bar</source>
+        <translation>放置在面板旁边或标签栏上</translation>
+    </message>
+    <message>
+        <source>Cannot move this panel here</source>
+        <translation>无法将此面板移至此处</translation>
+    </message>
+    <message>
+        <source>Replace %1 with %2</source>
+        <translation>将 %1 替换为 %2</translation>
     </message>
     <message>
         <source>Widgets</source>
@@ -2397,6 +2453,18 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sample rate</source>
         <translation>采样率</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>筛选条件：</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>已筛选采样率：</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>例如：44100、48000、96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2946,6 +3014,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -3044,10 +3119,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>First track, last track, lead-out sector, then track offsets</source>
         <translation>第一音轨、最后一音轨、引出扇区，然后是音轨偏移量</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>类型</translation>
     </message>
     <message>
         <source>ID</source>
@@ -3330,6 +3401,14 @@ Changes apply to newly opened streams.</source>
         <translation>Opus 头部增益…</translation>
     </message>
     <message>
+        <source>Remove %1</source>
+        <translation>移除 %1</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>设置 %1 为</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>艺术品</translation>
     </message>
@@ -3561,6 +3640,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Disk cache usage</source>
         <translation>磁盘缓存使用情况</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>在脚本编辑器中打开</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -4504,16 +4587,16 @@ Changes apply to newly opened streams.</source>
         <translation>正在扫描</translation>
     </message>
     <message>
-        <source>Pitch Shift</source>
-        <translation>音调偏移</translation>
-    </message>
-    <message>
         <source>&lt;not set&gt;</source>
         <translation>&lt;未设置&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
         <translation>使用显示脚本</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>刷新</translation>
     </message>
 </context>
 <context>
@@ -6401,6 +6484,10 @@ Changes apply to newly opened streams.</source>
         <source>No stations found in file.</source>
         <translation>文件中未找到任何站点。.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>媒体库扫描完成：%1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -6438,6 +6525,25 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Empty Queue</source>
         <translation>空队列</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>第 %1 行：此字段为必填项。.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>第 %1 行：至少需要一个值。.</translation>
+    </message>
+    <message>
+        <source>Service %1: Name is required.</source>
+        <translation>服务 %1：名称为必填项。.</translation>
+    </message>
+    <message>
+        <source>Service %1: Path is required.</source>
+        <translation>服务 %1：必须指定路径。.</translation>
     </message>
 </context>
 <context>
@@ -6582,6 +6688,14 @@ Changes apply to newly opened streams.</source>
         <translation>操作</translation>
     </message>
     <message>
+        <source>Reset editor settings</source>
+        <translation>重置编辑器设置</translation>
+    </message>
+    <message>
+        <source>Reset colours</source>
+        <translation>重置颜色</translation>
+    </message>
+    <message>
         <source>Filter</source>
         <translation type="unfinished">筛选器</translation>
     </message>
@@ -6683,6 +6797,37 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>该名称的服务已经存在</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>令牌</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>测试</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>已作为 %1 登录</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>登出</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>你可以在这里找到你的令牌</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -6696,6 +6841,10 @@ Changes apply to newly opened streams.</source>
         <translation>Opus 头部增益</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>脚本编辑器</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>无线电台南设置</translation>
     </message>
@@ -6706,6 +6855,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Playlist Layout</source>
         <translation>播放列表布局</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>最大</translation>
     </message>
 </context>
 <context>
@@ -6859,6 +7015,21 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Yes</source>
         <translation>是</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>计算中…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>已用时间：1%</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>预计：%1</translation>
     </message>
 </context>
 <context>

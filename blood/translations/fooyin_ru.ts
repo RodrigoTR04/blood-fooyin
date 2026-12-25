@@ -1542,6 +1542,26 @@ Changes apply to newly opened streams.</source>
         <translation>Включить все дорожки</translation>
     </message>
     <message>
+        <source>Enter a tag name for rule %1.</source>
+        <translation>Введите имя тега для правила %1.</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date for rule %1.</source>
+        <translation>Начальная дата не должна быть позже конечной для правила %1.</translation>
+    </message>
+    <message>
+        <source>Enter ratings from 0 to 5 in half-star steps.</source>
+        <translation>Введите оценки от 0 до 5 с шагом в половину звезды.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Введите целые числа. Пустые строки игнорируются.</translation>
+    </message>
+    <message>
+        <source>Enter a valid value on each line.</source>
+        <translation>Введите допустимое значение в каждой строке.</translation>
+    </message>
+    <message>
         <source>Add rule</source>
         <translation>Добавить правило</translation>
     </message>
@@ -1552,6 +1572,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove group</source>
         <translation>Удалить группу</translation>
+    </message>
+    <message>
+        <source>Metadata tag</source>
+        <translation>Тег метаданных</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>Имя тега</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -1576,6 +1604,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sort by</source>
         <translation>Сортировать по</translation>
+    </message>
+    <message>
+        <source>Randomise order</source>
+        <translation>Случайный порядок</translation>
     </message>
     <message>
         <source>Limit number of tracks</source>
@@ -2306,6 +2338,18 @@ Automatic uses the available processor threads.</source>
         <translation>Разделители</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Разгруппированный</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Добавить новую группу</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Очистить группы</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>Родитель: %1</translation>
     </message>
@@ -2360,6 +2404,18 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Right-click to add a new widget</source>
         <translation>Щёлкните правой кнопкой для добавления нового виджета</translation>
+    </message>
+    <message>
+        <source>Drop beside a panel or on a tab bar</source>
+        <translation>Перетащите рядом с панелью или на панель вкладок</translation>
+    </message>
+    <message>
+        <source>Cannot move this panel here</source>
+        <translation>Невозможно переместить эту панель сюда</translation>
+    </message>
+    <message>
+        <source>Replace %1 with %2</source>
+        <translation>Заменить %1 на %2</translation>
     </message>
     <message>
         <source>Widgets</source>
@@ -2442,6 +2498,18 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Sample rate</source>
         <translation>Частота дискретизации</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>Фильтрация частот</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>Фильтруемые частоты</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>например: 44100, 48000, 96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2999,6 +3067,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -3097,10 +3172,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>First track, last track, lead-out sector, then track offsets</source>
         <translation>Первая дорожка, последняя дорожка, сектор вывода, затем смещения дорожек</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Тип</translation>
     </message>
     <message>
         <source>ID</source>
@@ -3383,6 +3454,14 @@ Automatic uses the available processor threads.</source>
         <translation>Усиление заголовка Opus…</translation>
     </message>
     <message>
+        <source>Remove %1</source>
+        <translation>Удалить %1</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>Установить %1 в</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>Обложка</translation>
     </message>
@@ -3614,6 +3693,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Disk cache usage</source>
         <translation>Размер дискового кэша</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Открыть в редакторе скриптов</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -4816,16 +4899,16 @@ Automatic uses the available processor threads.</source>
         <translation>Сканирование</translation>
     </message>
     <message>
-        <source>Pitch Shift</source>
-        <translation>Сдвиг высоты тона</translation>
-    </message>
-    <message>
         <source>&lt;not set&gt;</source>
         <translation>&lt;не задано&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
         <translation>Использовать скрипт отображения</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
     </message>
 </context>
 <context>
@@ -6785,6 +6868,10 @@ Automatic uses the available processor threads.</source>
         <source>No stations found in file.</source>
         <translation>В файле не найдено станций.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>Сканирование фонотеки завершено: %1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -6846,6 +6933,25 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Empty Queue</source>
         <translation>Очередь пуста</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>Строка %1: поле обязательно.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>Строка %1: требуется хотя бы одно значение.</translation>
+    </message>
+    <message>
+        <source>Service %1: Name is required.</source>
+        <translation>Служба %1: требуется имя.</translation>
+    </message>
+    <message>
+        <source>Service %1: Path is required.</source>
+        <translation>Служба %1: требуется путь.</translation>
     </message>
 </context>
 <context>
@@ -6990,6 +7096,14 @@ Automatic uses the available processor threads.</source>
         <translation>Операторы</translation>
     </message>
     <message>
+        <source>Reset editor settings</source>
+        <translation>Сбросить настройки редактора</translation>
+    </message>
+    <message>
+        <source>Reset colours</source>
+        <translation>Сбросить цвета</translation>
+    </message>
+    <message>
         <source>Filter</source>
         <translation>Фильтр</translation>
     </message>
@@ -7091,6 +7205,37 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>Служба с этим именем уже существует</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL-адрес</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Токен</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Тест</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Вход выполнен как %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>Вы можете найти свой токен здесь</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -7104,6 +7249,10 @@ Automatic uses the available processor threads.</source>
         <translation>Усиление заголовка Opus</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>Редактор скриптов</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Настройки гида по радио</translation>
     </message>
@@ -7114,6 +7263,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Playlist Layout</source>
         <translation>Макет плейлиста</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>Максимум</translation>
     </message>
 </context>
 <context>
@@ -7271,6 +7427,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Yes</source>
         <translation>Да</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Вычисление…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>Прошло: %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>Расчётное: %1</translation>
     </message>
 </context>
 <context>

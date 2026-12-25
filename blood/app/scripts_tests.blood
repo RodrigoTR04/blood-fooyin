@@ -67,3 +67,15 @@ test "scripts know how far the playlist is" {
     assert p.context().elapsed_ms == .Some(first + p.position_ms)
     assert provide { std.sys.Clock.Fixed } { fycore.script.parse("%playlist_elapsed%", .IgnoreLayout).evaluate(p.row_track(1), p.context()) } == fycore.format_duration(first + p.position_ms)
 }
+
+test "scripts of settings are edited in the window for that" {
+    let p = with_songs()
+    let _ = doing(mut p, .Scripts(.Edit { what: .Pref("Scrobbling/TitleField"), script: "%title%" }))
+    assert p.edits_script() && p.dialog_title() == "Script Editor"
+    let _ = doing(mut p, .Scripts(.Type("$$upper(%title%)")))
+    let _ = doing(mut p, .Scripts(.Done))
+    assert !p.scripts.open && p.prefs.changed.lookup("Scrobbling/TitleField") == .Some("$$upper(%title%)")
+    let _ = doing(mut p, .Scripts(.Edit { what: .Option { at: .None, key: "Interface/ScriptEditor/ShowWhitespace" }, script: "true" }))
+    let _ = doing(mut p, .CloseDialog)
+    assert !p.scripts.open && !p.flag("Interface/ScriptEditor/ShowWhitespace")
+}

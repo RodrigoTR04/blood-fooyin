@@ -132,8 +132,8 @@ pub struct Effects {
     /// How many bits are right when the sample rate is changed, through SoXR. 0 is for FFmpeg's own way.
     pub precision: u64 = 20
     pub soxr: SoxrStyle = SoxrStyle {}
-    /// Which of `KEPT_RATES` aren't changed to the fixed one, as bits, or the only ones that are.
-    pub kept: u64 = 0
+    /// Which rates aren't changed to the fixed one, or the only ones that are, as the user wrote them.
+    pub kept: str = ""
     pub only_kept: bool = false
     /// Whether all channels play the same.
     pub mono: bool = false
@@ -159,15 +159,23 @@ pub struct Effects {
     pub plain_match: bool = false
 }
 
-/// The sample rates that can stay as they are.
-pub const KEPT_RATES: [u64; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000]
+/// The sample rates in a list with commas or spaces.
+pub fn read_rates(text: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let n: u64 = 0
+    for b in std.bytes.of_str("$text ") {
+        if b >= '0' && b <= '9' { n = std.num.min(n * 10 + (b - '0').to_u64(), 1_000_000) } else {
+            if n > 0 && !out.contains(n) { out.push(n) }
+            n = 0
+        }
+    }
+    out
+}
 
 /// The rate that something of `rate` is played at.
 pub fn Effects.rate_for(e: Effects, rate: u64) -> u64 {
     if e.fixed_rate == 0 { return rate }
-    let listed = false
-    for i in 0..KEPT_RATES.len() { if KEPT_RATES[i] == rate && e.kept >> i & 1 == 1 { listed = true } }
-    if listed == e.only_kept { e.fixed_rate } else { rate }
+    if read_rates(e.kept).contains(rate) == e.only_kept { e.fixed_rate } else { rate }
 }
 
 /// Moves the effect at `at` a place earlier or later.

@@ -1496,6 +1496,26 @@ Changes apply to newly opened streams.</source>
         <translation>Inkludera alla spår</translation>
     </message>
     <message>
+        <source>Enter a tag name for rule %1.</source>
+        <translation>Skriv in ett taggnamn för regel %1.</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date for rule %1.</source>
+        <translation>Startdatumet får inte vara efter slutdatumet för regel %1.</translation>
+    </message>
+    <message>
+        <source>Enter ratings from 0 to 5 in half-star steps.</source>
+        <translation>Skriv in betyg från 0 till 5 i halvstjärnssteg.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Skriv in hela tal. Tomma rader ignoreras.</translation>
+    </message>
+    <message>
+        <source>Enter a valid value on each line.</source>
+        <translation>Skriv in ett giltigt värde på varje rad.</translation>
+    </message>
+    <message>
         <source>Add rule</source>
         <translation>Lägg till regel</translation>
     </message>
@@ -1506,6 +1526,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove group</source>
         <translation>Ta bort grupp</translation>
+    </message>
+    <message>
+        <source>Metadata tag</source>
+        <translation>Metadata-tagg</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>Taggnamn</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -1530,6 +1558,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Sort by</source>
         <translation>Sortera efter</translation>
+    </message>
+    <message>
+        <source>Randomise order</source>
+        <translation>Slumpa ordning</translation>
     </message>
     <message>
         <source>Limit number of tracks</source>
@@ -2240,6 +2272,18 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Splittrare</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Ogrupperad</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Lägg till ny grupp</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Rensa grupper</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>Förälder: %1</translation>
     </message>
@@ -2294,6 +2338,18 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Right-click to add a new widget</source>
         <translation>Högerklicka för att lägga till ny widget</translation>
+    </message>
+    <message>
+        <source>Drop beside a panel or on a tab bar</source>
+        <translation>Släpp bredvid en panel eller på ett flikfält</translation>
+    </message>
+    <message>
+        <source>Cannot move this panel here</source>
+        <translation>Kan inte flytta den här panelen hit</translation>
+    </message>
+    <message>
+        <source>Replace %1 with %2</source>
+        <translation>Ersätt %1 med %2</translation>
     </message>
     <message>
         <source>Widgets</source>
@@ -2376,6 +2432,18 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Sample rate</source>
         <translation>Samplingsfrekvens</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>Frekvensfiltrering</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>Filtrerade frekvenser</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>t.ex. 44100, 48000, 96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2925,6 +2993,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -3011,10 +3086,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>TOC</source>
         <translation>Innehållsförteckning</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Typ</translation>
     </message>
     <message>
         <source>ID</source>
@@ -3293,6 +3364,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Opus rubrikförstärkning…</translation>
     </message>
     <message>
+        <source>Remove %1</source>
+        <translation>Ta bort %1</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>Sätt %1 till</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>Konstverk</translation>
     </message>
@@ -3516,6 +3595,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Disk cache usage</source>
         <translation>Diskcacheanvändning</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Öppna i skriptredigerare</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -4493,10 +4576,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Scanning</source>
         <translation>Skanning</translation>
-    </message>
-    <message>
-        <source>Pitch Shift</source>
-        <translation>Tonhöjdsskifte</translation>
     </message>
     <message>
         <source>&lt;not set&gt;</source>
@@ -6344,6 +6423,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>No stations found in file.</source>
         <translation>Inga stationer hittade i fil.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>Biblioteksskanning slutförd: %1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -6381,6 +6464,25 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Tom kö</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>Rad %1: Fält krävs.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>Rad %1: Åtminstone ett värde behövs.</translation>
+    </message>
+    <message>
+        <source>Service %1: Name is required.</source>
+        <translation>Tjänst %1: Namn krävs.</translation>
+    </message>
+    <message>
+        <source>Service %1: Path is required.</source>
+        <translation>Tjänst %1: Sökväg krävs.</translation>
     </message>
 </context>
 <context>
@@ -6525,6 +6627,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Operatörer</translation>
     </message>
     <message>
+        <source>Reset editor settings</source>
+        <translation>Återställ redigerarinställningar</translation>
+    </message>
+    <message>
+        <source>Reset colours</source>
+        <translation>Återställ färger</translation>
+    </message>
+    <message>
         <source>Filter</source>
         <translation type="unfinished">Filter</translation>
     </message>
@@ -6626,6 +6736,37 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>En tjänst med det namnet existerar redan</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Pollett</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Testa</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Inloggad som %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Logga ut</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>Du kan hitta din pollett här</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -6639,6 +6780,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Opus rubrikförstärkning</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>Skriptredigerare</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Radioguide-inställningar</translation>
     </message>
@@ -6649,6 +6794,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Playlist Layout</source>
         <translation>Spellistslayout</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
     </message>
 </context>
 <context>
@@ -6802,6 +6954,21 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Yes</source>
         <translation>Ja</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Kalkylerar…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>Förfluten tid: %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>Förväntad: %1</translation>
     </message>
 </context>
 <context>

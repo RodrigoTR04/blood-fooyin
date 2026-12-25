@@ -773,7 +773,7 @@ priv fn do_language_wish(mut p: Player) -> bool needs { std.sys.Fs } {
     p.wants_language = false
     let words = fycore.translation.none()
     for l in p.languages {
-        if l.code != p.language { continue }
+        if l.code != (if p.language.is_empty() { p.system_language.clone() } else { p.language.clone() }) { continue }
         let size = if (try std.sys.Fs.stat(l.path)).ok() is .Some(st) { st.len } else { 0 }
         let text: Option<str> = if size > MOST_TRANSLATION_BYTES { .None } else { (try std.sys.Fs.read_text(l.path)).ok() }
         if text is .Some(some) { words = fycore.translation.read(some, l.code) } else { p.message = p.look.fill("%1 can't be read", [l.path.clone()]) }
@@ -980,6 +980,8 @@ priv fn show(
     if p.free.layout is .None { if fycore.layout.read_layout(READY_LAYOUTS[SIMPLE]) is .Ok(l) { p.use_layout(.Some(l)) } }
     p.scenes.usual = usual_scenes(home)
     p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
+    p.system_language = system_language([std.sys.Env.var(x) ?? "" for x in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]], p.languages)
+    p.wants_language = true
     let _ = do_language_wish(mut p)
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
     let _ = commands.send(.SetEffects { effects: p.sound.effects.clone() })
@@ -1025,7 +1027,10 @@ priv fn show(
                 let second = fycore.date.now_ms() / 1000
                 let is_new = second != ticks
                 ticks = second
-                if is_new { p.now = fylibrary.moment(fycore.date.now_ms()).text }
+                if is_new {
+                    p.now = fylibrary.moment(fycore.date.now_ms()).text
+                    p.time_jobs(second)
+                }
                 if is_new { if move p.take_unsaved() is .Some(job) { work.push(move job) } }
                 if is_new { if move p.take_mirror(second, false) is .Some(job) { work.push(move job) } }
                 if is_new { if move p.take_stations() is .Some(job) { work.push(move job) } }

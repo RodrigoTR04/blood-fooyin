@@ -19,6 +19,8 @@ pub enum RecordsMsg {
     /// Shows the plays that count, everything that was heard, or songs that stations played.
     Show(u64)
     More
+    /// Shows what a station played during the listen that started then, or hides it.
+    Unfold(i64)
     /// Takes two presses.
     Clear
 }
@@ -35,6 +37,7 @@ pub struct RecordsPage {
     pub every: bool = false
     pub sittings: Vec<fylibrary.Sitting> = []
     pub heard: fylibrary.Heard = fylibrary.Heard {}
+    pub unfolded: Vec<i64> = []
     pub most: u64 = FIRST_LISTENS
     pub found: Vec<fycore.history.Listen> = []
     /// When each was.
@@ -102,6 +105,7 @@ pub fn Player.update_records(mut p: Player, msg: RecordsMsg, mut jobs: Vec<fylib
             p.records.most = FIRST_LISTENS
             p.ask_listens(mut jobs)
         }
+        .Unfold(at) => { if p.records.unfolded.contains(at) { p.records.unfolded = [x for x in p.records.unfolded if x != at] } else { p.records.unfolded.push(at) }; return }
         .More => {
             p.records.most += MORE_LISTENS
             p.ask_listens(mut jobs)
@@ -220,13 +224,22 @@ priv fn draw_listens(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         for i in 0..r.sittings.len() {
             let s = r.sittings[i]
             let space = std.num.max(room - 78.0, 100.0)
+            let open = s.radio && r.unfolded.contains(s.at)
             v.row("sitting-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center }) { mut v =>
                 v.text_box("when", r.times[i], .Fixed { pt: 170.0 }, .Hug, muted)
                 v.text_box("heard", fycore.format_duration(s.heard_ms), .Fixed { pt: 70.0 }, .Hug, if s.counted { plain } else { muted })
-                v.text_box("title", s.title, .Fixed { pt: space * 0.4 }, .Hug, plain)
+                if s.radio { v.col("fold", ui.Box { w: .Fixed { pt: 14.0 }, h: .Fixed { pt: 14.0 }, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "arrow", if open { "arrow-down" } else { "arrow-right" }, 12.0, false) } }
+                v.text_box("title", s.title, .Fixed { pt: space * 0.4 - if s.radio { 22.0 } else { 0.0 } }, .Hug, plain)
                 v.text_box("artist", if s.radio { p.look.say("Radio") } else { s.artist.clone() }, .Fixed { pt: space * 0.3 }, .Hug, if s.radio { muted } else { plain })
                 v.text_box("album", s.album, .Fixed { pt: space * 0.3 }, .Hug, muted)
             }
+            if s.radio { v.on_click(.Records(.Unfold(s.at))) }
+            if !open { continue }
+            if s.songs.is_empty() { v.row("none-$i", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, align: .Center, pad: ui.Insets { left: 200.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => v.text("text", p.look.say("No timed stream metadata"), muted) } }
+            for n in 0..s.songs.len() { v.row("song-$i-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Fixed { pt: 22.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 200.0, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.text_box("when", "+${fycore.format_duration(s.songs[n].0.to_u64())}", .Fixed { pt: 60.0 }, .Hug, muted)
+                v.text_box("what", if s.songs[n].1.is_empty() { p.look.say("Untitled stream metadata") } else { s.songs[n].1.clone() }, .Fill, .Fixed { pt: 20.0 }, plain)
+            } }
         }
         if count < r.total { v.row("more", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => button(mut v, p.look, "more", p.look.say("Show more"), small, .Records(.More)) } }
     }
@@ -300,4 +313,4 @@ fn draw_library_window(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
 }
 priv const DIVIDED_NAMES: [str; 6] = ["Codec", "Bit depth", "Sample rate", "Library folder", "Rating", "Custom"]
 fn division_items(p: Player) -> Vec<MenuItem> { [worded(p, DIVIDED_NAMES[i], .Records(.Divide(i))).rounded(p.records.by == DIVISIONS[i]) for i in 0..6] }
-fn manage_items(p: Player) -> Vec<MenuItem> { [worded(p, "Share statistics…", .Sharing(.Open)), worded(p, "Reset track statistics…", .Details(.Open)), line(), worded(p, "Clear listening history…", .Records(.Clear)).off_if(!p.records.listens)] }
+fn manage_items(p: Player) -> Vec<MenuItem> { [worded(p, "Rebuild track statistics…", .Sharing(.Open)), worded(p, "Reset track statistics…", .Details(.Open)), line(), worded(p, "Clear listening history…", .Records(.Clear)).off_if(!p.records.listens)] }

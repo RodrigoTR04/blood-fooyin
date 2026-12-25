@@ -263,6 +263,7 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
                 let items: Vec<MenuItem> = []
                 if c.key == LANGUAGE {
                     items.push(worded(p, "Use System Default", .Prefs(.Put { key: LANGUAGE, value: "" })).rounded(now.is_empty()))
+                    items.push(entry("English", .Prefs(.Put { key: LANGUAGE, value: "en" })).rounded(now == "en"))
                     for x in p.languages { items.push(entry(x.name(), .Prefs(.Put { key: LANGUAGE, value: x.code.clone() })).rounded(now == x.code)) }
                     p.menu = .Some(Menu { x, y, items })
                     return
@@ -284,7 +285,8 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
             for x in all { p.set_pref(x.0, x.1, mut out, mut jobs) }
             p.apply_advanced(mut out, mut jobs)
             p.prefs.changed = Map.new()
-            if msg is .Ok { p.settings_open = false }
+            let problem = p.quick_problem(p.prefs.at)
+            if !problem.is_empty() { p.message = problem } else if msg is .Ok { p.settings_open = false }
         }
         .Cancel => {
             p.prefs.changed = Map.new()
@@ -316,12 +318,11 @@ priv fn usual_value(c: PageControl) -> str {
 /// Pages that have a list or a table of their own, which this player draws itself.
 priv fn Player.draws_page(p: Player, path: str) -> bool {
     let _ = p
-    is_among(["Playlist/Presets"], path)
+    is_among(["Playlist/Presets", "Integrations/Scrobbling/Services"], path)
 }
 
 /// What a button of a page does.
 priv fn page_button(p: Player, path: str, label: str) -> Option<Msg> {
-    let _ = path
     .Some(match label.clone() {
         "Export Settings…" => .Choose(.SaveSettings)
         "Import Settings…" => .Choose(.Settings)
@@ -329,6 +330,12 @@ priv fn page_button(p: Player, path: str, label: str) -> Option<Msg> {
         "Open Configuration Folder" | "Open Data Folder" | "Open State Folder" => .OpenFolder("${p.organise.data}/fooyin-blood")
         "Open Cache Folder" => .OpenFolder("${p.places_page.home}/.cache/fooyin-blood")
         "Clear tracks with no lyrics found" => .Lyrics(.ForgetMissing)
+        "Load" | "Save" | "Delete" if path == "Playback/DSP Manager" => {
+            let at = p.preset_called("sound", fycore.text.trimmed(p.preset_name))
+            if label == "Save" { return .Some(if p.flag("Interface/PresetComboBoxMode") && !fycore.text.trimmed(p.preset_name).is_empty() { .Presets(.Save(.Sound)) } else { .Ask(.Open(.PresetName { kind: .Sound })) }) }
+            let n = at?
+            if label == "Load" { .Presets(.Use(n)) } else { .Presets(.Remove(n)) }
+        }
         "New" => .Ask(.Open(.LayoutName))
         "Rename" => if p.owns_layout(p.shown_layout()) { .Ask(.Open(.LayoutRename)) } else { return .None }
         "Duplicate" => if p.shown_layout().is_empty() { return .None } else { .Ask(.Open(.LayoutCopy)) }
@@ -524,6 +531,10 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
                 if works && !key.is_empty() { v.button_box("press", l.say(c.label), .Fill, .Fill, nothing_style(mut v), .Prefs(.Put { key, value: p.toggled(c) })) }
             }
         }
+        "combo" if s.path == "Playback/DSP Manager" => {
+            let spec = field_sized(mut v, l, "lineEdit", h)
+            preset_box(p, mut v, .Sound, w, spec)
+        }
         "combo" => {
             let now = p.pref_now(c)
             let shown = now.clone()
@@ -582,6 +593,14 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             if key == PASSWORD && works {
                 let before = text.clone()
                 v.field("value", "", dotted(text), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: undotted(before, x) }) }
+                return
+            }
+            if works && c.kind == "script" && !key.is_empty() {
+                let wide = field_spec(mut v, l)
+                v.row("edited", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, gap: 4.0, align: .Center }) { mut v =>
+                    v.col("typed", ui.Box { w: .Fixed { pt: w - BUTTON_HEIGHT - 4.0 }, h: .Hug }) { mut v => v.field("value", if c.hint.is_empty() || c.hint.starts_with("if:") { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), wide) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } }
+                    sign_button(p, mut v, "open", "view-scripteditor", l.say("Open in script editor"), false, .Scripts(.Edit { what: .Pref(c.key.clone()), script: text.clone() }))
+                }
                 return
             }
             if works && !key.is_empty() { v.field("value", if c.hint.is_empty() || c.hint.starts_with("if:") { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } } else { draw_dead_field(p, mut v, text, w, h) }
@@ -661,5 +680,5 @@ priv fn draw_small_arrow(mut v: ui.View<Msg>, key: str, up: bool, ink: ui.Color)
 
 /// Those that this player still draws its own way.
 priv fn draw_own_page(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, field: ui.FieldSpec) {
-    draw_views_page(p, mut v, width, height, field)
+    if p.prefs.at == "Playlist/Presets" { draw_views_page(p, mut v, width, height, field) } else { draw_services(p, mut v, width, height, field) }
 }

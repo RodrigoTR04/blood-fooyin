@@ -21,6 +21,7 @@ pub shareable extern service Libarchive {
     fn write_file(file: i32, @ptr from: [u8], count: u64) -> i64 = "write";
     fn close_file(file: i32) -> i32 = "close";
     fn remove_file(name: u64) -> i32 = "unlink";
+    fn about_file(folder: i32, name: std.ffi.CStr, flags: i32, what: u32, @ptr mut out: [u8]) -> i32 = "statx";
     fn copy_text(to: u64, @ptr from: [u8], count: u64) -> u64 = "memcpy";
     fn allocate_text(size: u64) -> u64 = "malloc";
     fn free_text(block: u64) = "free";
@@ -270,4 +271,17 @@ priv fn read_inside(path: str) -> Vec<u8> needs { Libarchive, Songs, std.Unsafe 
     }
     r.close()
     data
+}
+
+/// When a file was made, in milliseconds since 1970, or 0 where that isn't kept.
+pub fn made_ms(path: str) -> i64 needs { Libarchive } {
+    let about: [u8; 256] = [0; 256]
+    // By its whole path, following links, and only when it was made.
+    let failed = provide { std.mem.Arena } { try { Libarchive.about_file(-100, std.ffi.CStr.from_str(path)?, 0, 0x800, mut about[0..256]) } catch { std.Malformed { .. } => -1 } }
+    if failed != 0 || about[1] & 8 == 0 { return 0 }
+    let seconds: u64 = 0
+    let part: u64 = 0
+    for i in 0..8 { seconds |= about[80 + i].to_u64() << (8 * i) }
+    for i in 0..4 { part |= about[88 + i].to_u64() << (8 * i) }
+    std.num.max(seconds.to_i64() * 1000 + (part / 1_000_000).to_i64(), 0)
 }

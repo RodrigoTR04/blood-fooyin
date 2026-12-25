@@ -1112,6 +1112,18 @@
         <translation>Розгалужувачі</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Негруповані</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Додати нову групу</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Очистити групи</translation>
+    </message>
+    <message>
         <source>Switch orientation</source>
         <translation>Орієнтація перемикача</translation>
     </message>
@@ -1446,6 +1458,13 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1461,10 +1480,6 @@
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation>Тип</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -1685,6 +1700,10 @@
     <message>
         <source>Disk cache usage</source>
         <translation>Використання кешу диска</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Відкрити в редакторі скриптів</translation>
     </message>
 </context>
 <context>
@@ -2936,10 +2955,48 @@
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>Сервіс із такою назвою вже існує</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation type="unfinished">URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Токен</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Тест</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Увійшов як %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Вийти у</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>Ви можете знайти свій токен тут</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
         <translation>Шрифти</translation>
+    </message>
+</context>
+<context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Редактор сценаріїв</translation>
     </message>
 </context>
 <context>
@@ -3023,6 +3080,13 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Назва списку відтворення</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Розрахунок…</translation>
     </message>
 </context>
 <context>

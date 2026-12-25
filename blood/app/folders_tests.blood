@@ -111,3 +111,27 @@ test "folders of tracks are left out once that's agreed to" {
     assert asks(mut p, .LeaveOutFolders) == "" && !(p.ask is .None)
     assert asks(mut p, .LeaveOutNow) == "leave /m/a /m/c"
 }
+
+test "what's left out of a folder has a window of its own" {
+    let p = with_folder()
+    p.left_out = ["/music/live", "/music/x.flac", "/other/y"]
+    let jobs: Vec<fylibrary.Job> = []
+    p.update_left_out(.Open("/music"), mut jobs)
+    assert left_out_of(p, p.page.out_of) == ["/music/live", "/music/x.flac"] && p.dialog_title() == "Exclusions — Mine" && !p.on_list()
+    p.leave_out_chosen("/other/z", mut jobs)
+    assert jobs.is_empty() && p.message == "Select a file or subfolder within ‘/music’."
+    p.leave_out_chosen("/music/z", mut jobs)
+    p.update_left_out(.Pick("/music/live"), mut jobs)
+    p.update_left_out(.Remove, mut jobs)
+    assert jobs.len() == 2 && (jobs[0] is .LeaveOut { .. }) && (jobs[1] is .TakeBack { .. })
+    let _ = doing(mut p, .CloseDialog)
+    assert p.page.out_of.is_empty()
+}
+
+test "a scan says what came of it" {
+    let p = with_folder()
+    p.message = "Looking for changes…"
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } { p.library([.Finished { folders: 1, sums: fylibrary.Summed { added: 2, removed: 1 } }], mut out) }
+    assert p.message == "Library scan finished: 2 tracks added, 0 tracks updated, 1 track removed"
+}

@@ -318,3 +318,34 @@ pub fn draw_quick(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpe
 
 /// How many values go next to each other.
 priv const QUICK_ROW: u64 = 8
+
+/// What a service is called for the selected track, since its name can be a script.
+pub fn Player.service_label(p: Player, at: u64) -> str {
+    let name = p.quick.services[at].name.clone()
+    if !name.contains("%") && !name.contains("$") { return name }
+    let Some(t) = p.first_rated() else { return name }
+    let said = provide { std.sys.Clock.Fixed } { fycore.text.trimmed(fycore.script.parse(name, .IgnoreLayout).evaluate(t, fycore.script.Context {}).replace(fycore.script.SEPARATOR, ", ")) }
+    if said.is_empty() { name } else { said }
+}
+
+/// What's missing in the tables of tags and services, or nothing.
+pub fn Player.quick_problem(p: Player, path: str) -> str {
+    if path == "Tagging/Quick Tagger" {
+        for i in 0..p.quick.tags.len() {
+            let t = p.quick.tags[i]
+            let n = "${i + 1}"
+            if fycore.text.trimmed("${t.name}${t.field}${t.values}").is_empty() { continue }
+            if fycore.text.trimmed(t.field).is_empty() { return p.look.fill("Row %1: Field is required.", [n]) }
+            if t.choices().is_empty() { return p.look.fill("Row %1: At least one value is required.", [n]) }
+        }
+    }
+    if path == "Integrations/Run Services" {
+        for i in 0..p.quick.services.len() {
+            let s = p.quick.services[i]
+            let n = "${i + 1}"
+            if fycore.text.trimmed(s.name).is_empty() { return p.look.fill("Service %1: Name is required.", [n]) }
+            if fycore.text.trimmed(s.script).is_empty() { return p.look.fill("Service %1: Path is required.", [n]) }
+        }
+    }
+    ""
+}

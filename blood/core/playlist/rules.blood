@@ -2,7 +2,16 @@
 namespace fycore.playlist
 
 @derive(Copy, Eq)
-pub enum FieldKind { Text, Number, Rating, Duration, Date, YesNo }
+pub enum FieldKind {
+    Text
+    Number
+    Rating
+    Duration
+    Date
+    YesNo
+    /// A tag of any name, with the name beside the rule.
+    Tag
+}
 
 pub struct RuleField {
     pub name: str
@@ -16,16 +25,24 @@ pub fn rule_fields() -> Vec<RuleField> {
         ("genre", "Genre", .Text), ("composer", "Composer", .Text), ("performer", "Performer", .Text), ("comment", "Comment", .Text)
         ("lyrics", "Lyrics", .Text), ("date", "Date", .Date), ("year", "Year", .Number), ("duration_s", "Duration", .Duration)
         ("rating", "Rating", .Rating), ("loved", "Loved", .YesNo), ("playcount", "Playcount", .Number), ("addedtime", "Date added", .Date)
-        ("firstplayed", "First played", .Date), ("lastplayed", "Last played", .Date), ("codec", "Codec", .Text), ("bitrate", "Bitrate", .Number)
-        ("samplerate", "Sample rate", .Number), ("bitdepth", "Bit depth", .Number), ("$$info(channels)", "Channels", .Number), ("lastmodified", "Last modified", .Date)
-        ("extension", "File extension", .Text), ("path", "Folder", .Text), ("filepath", "File path", .Text)
+        ("firstplayed", "First played", .Date), ("lastplayed", "Last played", .Date), ("codec", "Codec", .Text), ("bitrate", "Bitrate (kbps)", .Number)
+        ("samplerate", "Sample rate (Hz)", .Number), ("bitdepth", "Bit depth", .Number), ("$$info(channels)", "Number of channels", .Number), ("createdtime", "File created", .Date), ("lastmodified", "Last modified", .Date)
+        ("extension", "File extension", .Text), ("path", "Folder path", .Text), ("filepath", "File path", .Text), ("", "Metadata tag…", .Tag)
     ]
     [RuleField { name: a.0.clone(), label: a.1.clone(), kind: a.2 } for a in all]
 }
 
 /// What a value that goes with a comparison looks like.
 @derive(Copy, Eq)
-pub enum ValueKind { None, One, Several, Day, Span }
+pub enum ValueKind {
+    None
+    One
+    Several
+    Day
+    /// Two days, with `–` or `..` between them.
+    Days
+    Span
+}
 
 pub struct Comparison {
     pub label: str
@@ -34,25 +51,33 @@ pub struct Comparison {
 }
 
 pub fn comparisons(kind: FieldKind) -> Vec<Comparison> {
-    let all: Vec<(str, str, ValueKind)> = match kind {
-        .Text => [
-            ("is", "IS", .One), ("isn't", "NOT IS", .One), ("is one of", "IN", .Several), ("contains", "HAS", .One), ("doesn't contain", "NOT HAS", .One)
-            ("isn't one of", "NOT IN", .Several), ("contains any of", "HAS ANY", .Several), ("contains none of", "NOT HAS ANY", .Several), ("has the word", "HAS WORD", .One), ("starts with", "STARTS WITH", .One), ("ends with", "ENDS WITH", .One)
-            ("doesn't start with", "NOT STARTS WITH", .One), ("doesn't end with", "NOT ENDS WITH", .One)
-            ("is there", "PRESENT", .None), ("is missing", "MISSING", .None)
-        ]
-        .Date => [
-            ("before", "BEFORE", .Day), ("after", "AFTER", .Day), ("since", "SINCE", .Day), ("on", "DURING", .Day), ("in the last", "DURING", .Span)
-            ("not in the last", "NOT DURING", .Span), ("is there", "PRESENT", .None), ("is missing", "MISSING", .None)
-        ]
-        .YesNo => [("yes", "IS", .None), ("no", "NOT IS", .None)]
-        _ => [
-            ("is", "IS", .One), ("isn't", "NOT IS", .One), ("is one of", "IN", .Several), ("isn't one of", "NOT IN", .Several), ("more than", ">", .One), ("at least", ">=", .One), ("less than", "<", .One)
-            ("at most", "<=", .One)
-        ]
+    let words: Vec<(str, str, ValueKind)> = [
+        ("is", "IS", .One), ("is not", "NOT IS", .One), ("is one of", "IN", .Several), ("is not one of", "NOT IN", .Several), ("contains", "HAS", .One)
+        ("does not contain", "NOT HAS", .One), ("contains any of", "HAS ANY", .Several), ("does not contain any of", "NOT HAS ANY", .Several)
+        ("contains word", "HAS WORD", .One), ("does not contain word", "NOT HAS WORD", .One), ("starts with", "STARTS WITH", .One)
+        ("does not start with", "NOT STARTS WITH", .One), ("ends with", "ENDS WITH", .One), ("does not end with", "NOT ENDS WITH", .One)
+    ]
+    let sizes: Vec<(str, str, ValueKind)> = [("is greater than", ">", .One), ("is at least", ">=", .One), ("is less than", "<", .One), ("is at most", "<=", .One)]
+    let there: Vec<(str, str, ValueKind)> = [("is present", "PRESENT", .None), ("is missing", "MISSING", .None)]
+    let all: Vec<(str, str, ValueKind)> = []
+    match kind {
+        .Text => { for part in [words, there] { for x in part { all.push(x.clone()) } } }
+        .Tag => { for part in [words, sizes, there] { for x in part { all.push(x.clone()) } } }
+        .Date => {
+            for x in [("before", "BEFORE", ValueKind.Day), ("after", "AFTER", .Day), ("on or after", "SINCE", .Day), ("on", "DURING", .Day), ("in the last", "DURING", .Span), ("between", "BETWEEN", .Days)] {
+                all.push(("is ${x.0}", x.1.clone(), x.2))
+                all.push(("is not ${x.0}", "NOT ${x.1}", x.2))
+            }
+            for x in there { all.push(x.clone()) }
+        }
+        .YesNo => { all = [("is yes", "IS", .None), ("is no", "NOT IS", .None)] }
+        _ => { for part in [words[0..4].to_vec(), sizes] { for x in part { all.push(x.clone()) } } }
     }
     [Comparison { label: a.0.clone(), text: a.1.clone(), value: a.2 } for a in all]
 }
+
+/// A field for the tag called `name`, for a rule that is or isn't about whether it's there.
+pub fn tag_field(name: str, presence: bool) -> RuleField { RuleField { name: if presence { quoted(name) } else { "$$meta(${quoted(name)})" }, label: "$name (tag)", kind: .Tag } }
 
 /// What to type for a rule.
 pub fn value_hint(kind: FieldKind, value: ValueKind) -> str {
@@ -60,6 +85,7 @@ pub fn value_hint(kind: FieldKind, value: ValueKind) -> str {
         .None => ""
         .Day => "A date, such as 2024-01-31"
         .Span => "How long, such as 2 weeks"
+        .Days => "Two dates, such as 2024-01-31 – 2024-03-31"
         _ => {
             let one = match kind {
                 .Duration => "Minutes and seconds, such as 3:30"
@@ -92,7 +118,7 @@ priv fn read_value(kind: FieldKind, text: str) -> Option<str> {
     let s = fycore.text.trimmed(text)
     if s.is_empty() || s.contains("\n") { return .None }
     match kind {
-        .Text => .Some(quoted(s))
+        .Text | .Tag => .Some(quoted(s))
         .Rating => {
             let x = fycore.number.to_double(s)?
             if x < 0.0 || x > 5.0 || std.f64.floor(x * 2.0) != x * 2.0 { return .None }
@@ -133,6 +159,11 @@ pub fn rule_text(field: RuleField, c: Comparison, value: str) -> Option<str> {
         .None => .Some(start)
         .Day => .Some("$start ${read_day(value)?}")
         .Span => .Some("$start ${read_span(value)?}")
+        .Days => {
+            let parts = value.replace("–", "..").split("..")
+            if parts.len() != 2 || fycore.text.trimmed(parts[0]) > fycore.text.trimmed(parts[1]) { return .None }
+            .Some("$start ${read_day(parts[0])?} AND ${read_day(parts[1])?}")
+        }
         .One => .Some("$start ${read_value(field.kind, value)?}")
         .Several => {
             let all: Vec<str> = []

@@ -1390,6 +1390,10 @@ Changes apply to newly opened streams.</translation>
         <translation type="unfinished">Name:</translation>
     </message>
     <message>
+        <source>Randomise order</source>
+        <translation>Randomize order</translation>
+    </message>
+    <message>
         <source>Preview</source>
         <translation>Preview</translation>
     </message>
@@ -2014,6 +2018,18 @@ Changes apply to newly opened streams.</translation>
         <translation>Splitters</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Ungrouped</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Add New Group</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Clear Groups</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>Parent: %1</translation>
     </message>
@@ -2146,6 +2162,18 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Sample rate</source>
         <translation>Sample rate</translation>
+    </message>
+    <message>
+        <source>Rate filtering</source>
+        <translation>Rate filtering</translation>
+    </message>
+    <message>
+        <source>Filtered rates</source>
+        <translation>Filtered rates</translation>
+    </message>
+    <message>
+        <source>e.g. 44100, 48000, 96000</source>
+        <translation>e.g. 44100, 48000, 96000</translation>
     </message>
     <message>
         <source>Quality</source>
@@ -2631,6 +2659,13 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -2653,10 +2688,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Use the original release date for the Date tag instead of this specific release’s date.</source>
         <translation>Use the original release date for the Date tag instead of this specific release’s date.</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Type</translation>
     </message>
     <message>
         <source>ID</source>
@@ -2809,6 +2840,14 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Opus header gain…</source>
         <translation>Opus header gain…</translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
+        <translation>Remove %1</translation>
+    </message>
+    <message>
+        <source>Set %1 to</source>
+        <translation>Set %1 to</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -3022,6 +3061,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Disk cache usage</source>
         <translation>Disk cache usage</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Open in script editor</translation>
     </message>
     <message>
         <source>Save as default</source>
@@ -3737,10 +3780,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Scanning</source>
         <translation>Scanning</translation>
-    </message>
-    <message>
-        <source>Pitch Shift</source>
-        <translation>Pitch shift</translation>
     </message>
     <message>
         <source>&lt;not set&gt;</source>
@@ -5352,6 +5391,10 @@ Higher values make side artwork fainter.</translation>
         <source>No stations found in file.</source>
         <translation>No stations found in file.</translation>
     </message>
+    <message>
+        <source>Library scan finished: %1, %2, %3</source>
+        <translation>Library scan finished: %1, %2, %3</translation>
+    </message>
 </context>
 <context>
     <name>properties</name>
@@ -5389,6 +5432,17 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Empty Queue</translation>
+    </message>
+</context>
+<context>
+    <name>quick</name>
+    <message>
+        <source>Row %1: Field is required.</source>
+        <translation>Row %1: Field is required.</translation>
+    </message>
+    <message>
+        <source>Row %1: At least one value is required.</source>
+        <translation>Row %1: At least one value is required.</translation>
     </message>
 </context>
 <context>
@@ -5509,6 +5563,10 @@ Higher values make side artwork fainter.</translation>
         <translation>Variables</translation>
     </message>
     <message>
+        <source>Reset colours</source>
+        <translation>Reset colors</translation>
+    </message>
+    <message>
         <source>Filter</source>
         <translation type="unfinished">Filter</translation>
     </message>
@@ -5610,6 +5668,37 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>A service with that name already exists</source>
+        <translation>A service with that name already exists</translation>
+    </message>
+    <message>
+        <source>URL</source>
+        <translation>URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Signed in as %1</source>
+        <translation>Signed in as %1</translation>
+    </message>
+    <message>
+        <source>Sign Out</source>
+        <translation>Sign Out</translation>
+    </message>
+    <message>
+        <source>You can find your token here</source>
+        <translation>You can find your token here</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
@@ -5623,6 +5712,10 @@ Higher values make side artwork fainter.</translation>
         <translation>Opus header gain</translation>
     </message>
     <message>
+        <source>Script Editor</source>
+        <translation>Script Editor</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Radio Guide Settings</translation>
     </message>
@@ -5633,6 +5726,13 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Playlist Layout</source>
         <translation>Playlist Layout</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
     </message>
 </context>
 <context>
@@ -5778,6 +5878,21 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>No</source>
         <translation type="unfinished">No</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Calculating…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>Time elapsed: %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>Estimated: %1</translation>
     </message>
 </context>
 <context>

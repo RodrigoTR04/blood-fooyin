@@ -335,6 +335,22 @@
         <translation>Includi tutte le tracce</translation>
     </message>
     <message>
+        <source>Enter a tag name for rule %1.</source>
+        <translation>Inserisci un nome di tag per la regola %1.</translation>
+    </message>
+    <message>
+        <source>The start date must not be after the end date for rule %1.</source>
+        <translation>La data di inizio non deve essere successiva alla data di fine per la regola %1.</translation>
+    </message>
+    <message>
+        <source>Enter whole numbers. Empty lines are ignored.</source>
+        <translation>Inserisci numeri interi. Le righe vuote vengono ignorate.</translation>
+    </message>
+    <message>
+        <source>Enter a valid value on each line.</source>
+        <translation>Inserisci un valore valido su ogni riga.</translation>
+    </message>
+    <message>
         <source>Add rule</source>
         <translation>Aggiungi regola</translation>
     </message>
@@ -345,6 +361,14 @@
     <message>
         <source>Remove group</source>
         <translation>Rimuovi gruppo</translation>
+    </message>
+    <message>
+        <source>Metadata tag</source>
+        <translation>Tag metadati</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>Nome tag</translation>
     </message>
     <message>
         <source>Remove rule</source>
@@ -876,6 +900,14 @@
 <context>
     <name>editing</name>
     <message>
+        <source>Ungrouped</source>
+        <translation>Non raggruppati</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Aggiungi Nuovo Gruppo</translation>
+    </message>
+    <message>
         <source>Parent: %1</source>
         <translation>Elemento padre: %1</translation>
     </message>
@@ -1116,6 +1148,13 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1131,10 +1170,6 @@
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation>Tipo</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation>ID</translation>
@@ -1566,6 +1601,10 @@
         <source>&lt;not set&gt;</source>
         <translation>&lt;non impostato&gt;</translation>
     </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
 </context>
 <context>
     <name>pages_table</name>
@@ -1968,6 +2007,13 @@
     </message>
 </context>
 <context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation>Massimo</translation>
+    </message>
+</context>
+<context>
     <name>skin_page</name>
     <message>
         <source>Restore Defaults</source>
@@ -2021,6 +2067,21 @@
     <message>
         <source>Yes</source>
         <translation>Si</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>Calcolo in corso…</translation>
+    </message>
+    <message>
+        <source>Time elapsed: %1</source>
+        <translation>Tempo trascorso: %1</translation>
+    </message>
+    <message>
+        <source>Estimated: %1</source>
+        <translation>Stima: %1</translation>
     </message>
 </context>
 <context>

@@ -58,6 +58,8 @@ pub struct Watcher {
     pub refused: bool = false
     /// Folders that were unmounted or removed as a whole.
     pub lost: Vec<str> = []
+    /// Whether changes inside of files that were there before count.
+    pub files: bool = true
 }
 
 pub fn Watcher.is_on(w: Watcher) -> bool { w.fd >= 0 }
@@ -157,6 +159,7 @@ priv fn Watcher.notice(mut w: Watcher, id: u32, mask: u32, name: str, now: i64) 
         if is_picture(name) { w.pictures = true }
         return
     }
+    if !w.files && !is_folder && mask & (CREATED | MOVED_TO | MOVED_FROM | DELETED) == 0 && !w.touched.contains(path) { return }
     if w.touched.len() == 0 { w.first = now }
     w.last = now
     w.touched.insert(path, Touched { unfinished: !is_folder && mask & CREATED != 0, size: .None })

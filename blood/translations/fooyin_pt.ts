@@ -848,6 +848,18 @@
         <translation>Separadores</translation>
     </message>
     <message>
+        <source>Ungrouped</source>
+        <translation>Não agrupado</translation>
+    </message>
+    <message>
+        <source>Add New Group</source>
+        <translation>Adicionar novo grupo</translation>
+    </message>
+    <message>
+        <source>Clear Groups</source>
+        <translation>Limpar Grupos</translation>
+    </message>
+    <message>
         <source>Split</source>
         <translation>Repartir</translation>
     </message>
@@ -1178,6 +1190,13 @@
     </message>
 </context>
 <context>
+    <name>left_out</name>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1193,10 +1212,6 @@
 </context>
 <context>
     <name>lookup</name>
-    <message>
-        <source>Type</source>
-        <translation>Tipo</translation>
-    </message>
     <message>
         <source>ID</source>
         <translation type="unfinished">ID</translation>
@@ -1369,6 +1384,10 @@
     <message>
         <source>Disk cache usage</source>
         <translation>Uso de disco do cache</translation>
+    </message>
+    <message>
+        <source>Open in script editor</source>
+        <translation>Abrir no editor de scripts</translation>
     </message>
 </context>
 <context>
@@ -2416,10 +2435,39 @@
     </message>
 </context>
 <context>
+    <name>services_page</name>
+    <message>
+        <source>URL</source>
+        <translation type="unfinished">URL</translation>
+    </message>
+    <message>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <source>Test</source>
+        <translation>Teste</translation>
+    </message>
+</context>
+<context>
     <name>settings</name>
     <message>
         <source>Fonts</source>
         <translation>Fontes</translation>
+    </message>
+</context>
+<context>
+    <name>setup</name>
+    <message>
+        <source>Script Editor</source>
+        <translation type="unfinished">Editor de Script</translation>
+    </message>
+</context>
+<context>
+    <name>sharing</name>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished">Máximo</translation>
     </message>
 </context>
 <context>
@@ -2518,6 +2566,13 @@
     <message>
         <source>No</source>
         <translation type="unfinished">Não</translation>
+    </message>
+</context>
+<context>
+    <name>timing</name>
+    <message>
+        <source>Calculating…</source>
+        <translation>A calcular…</translation>
     </message>
 </context>
 <context>
