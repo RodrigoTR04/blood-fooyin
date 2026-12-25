@@ -197,12 +197,18 @@ fn swap_sides(mut samples: Vec<f32>, frames: u64, channels: u64) {
     }
 }
 
+/// How much of a channel goes into a single one. The one in the middle counts more, and the one for the lowest sounds not at
+/// all, by the places that channels usually have.
+priv fn mono_part(c: u64, channels: u64) -> f32 { if c == 2 && channels != 4 && channels > 2 { 0.707_106_8 } else if c == 3 && channels > 5 { 0.0 } else { 0.5 } }
+
 /// Has all channels play the same.
 fn make_mono(mut samples: Vec<f32>, frames: u64, channels: u64) {
+    let whole: f32 = 0.0
+    for c in 0..channels { whole += mono_part(c, channels) }
     for f in 0..frames {
         let sum: f32 = 0.0
-        for c in 0..channels { sum += samples[f * channels + c] }
-        for c in 0..channels { samples[f * channels + c] = sum / channels.to_f32() }
+        for c in 0..channels { sum += samples[f * channels + c] * mono_part(c, channels) }
+        for c in 0..channels { samples[f * channels + c] = sum / whole }
     }
 }
 

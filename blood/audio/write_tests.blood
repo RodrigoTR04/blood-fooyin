@@ -188,5 +188,17 @@ test "files without tags can get an APE tag" {
         assert after.title == t.title && after.album == t.album && after.artists == t.artists && after.track_number == "3" && after.date == "1997"
         let now = std.sys.Fs.read(path)?
         assert now.len() > end - start + 128 && now[now.len() - 128] == 'T' && now[now.len() - 2] == 3 && now[0] != 'I'
+        // The APE tag is changed from then on, with everything else in it left alone.
+        t.title = "Hunter"
+        t.track_number = ""
+        assert write_tags(t, ["TITLE", "TRACKNUMBER"], TagStyle {}) == ""
+        let again = read_tags(path)
+        assert again.title == "Hunter" && again.track_number.is_empty() && again.album == t.album && again.artists == t.artists
+        let last = std.sys.Fs.read(path)?
+        assert last[last.len() - 125] == 'H' && last[last.len() - 65] == 'H' && last[last.len() - 2] == 0
+        assert last[0] != 'I' && last.len() < now.len() && !(find_ape(last) is .None)
+        // One that has both kinds has them say the same.
+        let both = with_ape_changes(last, [fycore.Tag { name: "MOOD", values: ["a", "b"] }]) ?? []
+        assert with_ape_changes(both, [fycore.Tag { name: "MOOD", values: [] }]) == .Some(last) && with_ape_changes([1, 2, 3], []) is .None
     }
 }

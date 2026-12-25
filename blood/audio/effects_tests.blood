@@ -109,3 +109,16 @@ test "files can be made with the equaliser and effects" {
         for i in 8000..24000 { assert std.num.max(soft[i] * 2 - before[i], before[i] - soft[i] * 2) < 60 }
     }
 }
+
+test "several channels become one with the middle ones louder" {
+    let two: Vec<f32> = [1.0, 0.0]
+    make_mono(mut two, 1, 2)
+    assert two == [0.5f32, 0.5]
+    // Only the lowest sounds, and then only the middle.
+    let low: Vec<f32> = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    make_mono(mut low, 1, 6)
+    assert low[0] == 0.0
+    let middle: Vec<f32> = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    make_mono(mut middle, 1, 6)
+    assert std.f32.abs(middle[5] - 0.707_106_8 / 2.707_106_8) < 0.000_01
+}

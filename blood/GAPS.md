@@ -11,8 +11,8 @@ lists that were used for that.
 
 ### 12. Tag reading and writing that differs: text, ratings, counts
 - C++: APE tag schemes for MP3 (ID3v2+ID3v1 default, ID3v2, APE+ID3v1, APE); ID3v2.3 values split on ";" by a switch (default on); a preferred fallback encoding (auto or Windows-1251); choosable tag names for text ratings and counts (FMPS_RATING/RATING, FMPS_PLAYCOUNT/PLAYCOUNT by default); a POPM owner kept on rewrite; Opus header modes track, album (default), leave null (src/core/engine/input/taglibparser.cpp, ratingtagpolicy.cpp, tagpolicy.cpp).
-- Port: APE and ID3 schemes, the fallback encoding, splitting ID3v2.3 values, names of rating and count tags and whose POPM it is can be chosen (blood/app/advanced.blood, blood/audio/ape.blood).
-- Build: Guessing Greek, Hebrew, Arabic, Turkish and KOI8-R text. Timed ID3 titles in streams. APE tags that are there already aren't changed, only ID3 ones.
+- Port: APE and ID3 schemes, with those that are there changed together, the fallback encoding, splitting ID3v2.3 values, names of rating and count tags and whose POPM it is can be chosen (blood/app/advanced.blood, blood/audio/ape.blood).
+- Build: Guessing Greek, Hebrew, Arabic, Turkish and KOI8-R text. Timed ID3 titles in streams.
 - Depends on: Nothing.
 
 ## 2. Noticed at once
@@ -29,12 +29,6 @@ lists that were used for that.
 - Build: Dragging tracks out on X11; dropping tree nodes and filters on other programs.
 - Depends on: Nothing.
 
-### 21. Playlist tabs and organiser: looks
-- C++: Tabs with script titles, their position, close and clear buttons, double click actions and drag order; an organiser with its own scripts and colours, sorting of everything and empty groups (src/gui/playlist/playlisttabs.cpp, organiser/).
-- Port: Tabs with menus and closing by the middle button; a playlists page with find, order, lengths and groups that can be renamed, ordered, taken apart and deleted (blood/app/switcher.blood). What's folded is forgotten at the end.
-- Build: Tab options, dragging tabs, remembering what's folded.
-- Depends on: Nothing.
-
 ### 23. Editing in the list: scripts and layouts
 - C++: Editors placed by scripts, ratings filled in while pointed at, columns with scripts of their own (src/gui/playlist/playlistview.cpp, scripting/inlinetrackeditors.cpp).
 - Port: Columns that show one tag can be changed in place, with F2 or by pressing a selected track; stars and love can be pressed (blood/app/cells.blood). In a layout of one's own the field has to be pressed first.
@@ -43,8 +37,8 @@ lists that were used for that.
 
 ### 25. Fields of the details and the editor
 - C++: Configurable detail fields and editor fields (multi-line, several values, separators, edit on a single click), a list of the tracks beside them, where changes to CUE tracks go for each edit, a preview of filling in (src/gui/dialog/propertiesdialog.cpp, selectioninfo/, plugins/tageditor).
-- Port: Which fields there are, with several values or lines, the tracks beside them, and ReplayGain for each track (blood/app/field_lists.blood, blood/app/gain_table.blood).
-- Build: Where changes to CUE tracks go for each edit; remembering how wide the window is; copying from the details.
+- Port: Which fields there are, with several values or lines, the tracks beside them, ReplayGain for each track, and copying (blood/app/field_lists.blood, blood/app/gain_table.blood, blood/app/details.blood, blood/app/edit_more.blood).
+- Build: Where changes to CUE tracks go for each edit; remembering how wide the window is.
 - Depends on: Nothing.
 
 ### 27. Artwork: searching, saving, viewing, copying
@@ -65,12 +59,6 @@ lists that were used for that.
 - C++: Switching layouts moves the parts there, and what's imported can be chosen (src/gui/layout/layoutdragcontroller.cpp:119).
 - Port: Everything about arranging, with notes that say what a drop would do, a page with each layout's options, space around parts, renaming and copies, windows for importing and exporting (blood/app/editing.blood, blood/app/layout_page.blood, blood/app/layout_files.blood). Trees, folder lists, queues and lyrics can be there several times but show the same.
 - Build: A state of its own for each of those; fonts that come along with a layout; moving a picture of the old layout and not only a colour.
-- Depends on: Nothing.
-
-### 37. Behaviour while stopped, skipping and fades
-- C++: crossfade skips the same album by an editable script (default off); mono downmix weighted by channel; mono-to-stereo step; fade and crossfade lengths and curves with preset values (src/core/playback/playbackcursor.cpp:47, playbackordernavigator.cpp:202, src/core/application.cpp:481).
-- Port: Lengths, curves, the script for the same album (blood/app/equaliser.blood).
-- Build: Fading out first when the player is closed; mixing down by weights for each channel.
 - Depends on: Nothing.
 
 ### 39. Global shortcuts without a portal
@@ -99,8 +87,8 @@ lists that were used for that.
 
 ### 46. Fonts, appearance and adaptive colours of themes
 - C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
-- Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood); font names are typed. Fonts and appearance in theme files are read but not used.
-- Build: A font chooser, fonts from theme files, light or dark as the desktop. The appearance editor is about Qt's controls, so most of its pages have nothing here to change; corners, borders and spacing of buttons and panels would be.
+- Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood), or be the desktop's; fonts are chosen in a window for that (blood/app/font_page.blood) and come with theme files. The appearance in theme files is read but not used.
+- Build: The appearance editor is about Qt's controls, so most of its pages have nothing here to change; corners, borders and spacing of buttons and panels would be.
 - Depends on: Nothing.
 
 ### 47. Rating and love symbols and editors
@@ -111,8 +99,8 @@ lists that were used for that.
 
 ### 48. Icons and tooltips
 - C++: Icon themes (system, light, dark), application icon choice, icon picker for buttons; tooltips on controls, the seek bar and the volume (src/gui/iconloader.cpp:59, src/gui/widgets/tooltip.cpp).
-- Port: The C++ version's icons and tooltips on most buttons (blood/app/icon_pictures.blood, blood/app/tips.blood).
-- Build: Icons of the desktop's theme; the menu that opens over the volume button.
+- Port: The C++ version's icons and tooltips on most buttons (blood/app/icon_pictures.blood, blood/app/tips.blood), and the volume beside its icon (blood/app/volume_popup.blood).
+- Build: Icons of the desktop's theme.
 - Depends on: Nothing.
 
 ### 52. Autoplaylists
@@ -131,12 +119,6 @@ lists that were used for that.
 - C++: Each control of its settings pages works (src/gui/settings).
 - Port: All pages are there with their controls. Greyed out are another icon of the program, fonts for star and heart symbols, sizes of caches, Qt's styles and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
 - Build: What's behind each.
-- Depends on: Nothing.
-
-### 55. ReplayGain scanning
-- C++: Opus header gain dialog (target volume, only louder), set header gain by hand, scan progress with elapsed time, results dialog, preamp range and step (src/plugins/rgscanner/).
-- Port: Measure per track, album or by tags, with how long that takes, save or remove, where the gain of Opus files goes, and the window for setting it to a loudness (blood/app/gain.blood, blood/app/opus_page.blood).
-- Build: Nothing that's known.
 - Depends on: Nothing.
 
 ### 56. Converter
@@ -205,12 +187,6 @@ lists that were used for that.
 - C++: Any number of named ListenBrainz servers with test button, delay 0-600 s, album artist as a script, per-service loves, import plays and loves including removals, browser callback login, pending entries keep radio flag (src/plugins/scrobbler/).
 - Port: Accounts and any number of own servers, tried before they're kept, with loves and plays chosen for each (blood/app/services_page.blood). Logging in is confirmed with "I've allowed it".
 - Build: Logging in without that button.
-- Depends on: Nothing.
-
-### 70. Discord
-- C++: Own application id, artwork upload with retention (24 h), source order MusicBrainz/upload, small state icon choice (src/plugins/discord/).
-- Port: Fixed id, Cover Art Archive by MusicBrainz id only (blood/app/telling.blood:75-84).
-- Build: Upload own covers (needs a decision: sends files to a third party), client id.
 - Depends on: Nothing.
 
 ### 72. Audio CD

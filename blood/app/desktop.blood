@@ -129,3 +129,17 @@ pub fn Player.obey(mut p: Player, ask: fydesktop.Ask, mut out: Vec<fyaudio.Comma
         .Louder { by } => { p.place_volume(p.volume_place() + by.to_f32()) }
     }
 }
+
+/// Whether the player can close now. What plays fades out before that, if stopping does.
+pub fn Player.may_quit(mut p: Player, size: (f32, f32), mut out: Vec<fyaudio.Command>) -> bool needs { std.sys.Clock } {
+    if !p.quitting { return false }
+    let now = fycore.date.now_ms()
+    if p.farewell_at > 0 { return now >= p.farewell_at }
+    let fade = p.sound.effects.stop.out_ms
+    if p.state != fyaudio.PLAYING || fade == 0 { return true }
+    p.farewell = p.session(size.0, size.1).text()
+    // A little more for what the sound server still has.
+    p.farewell_at = now + std.num.min(fade, 10_000).to_i64() + 150
+    out.push(.Stop)
+    false
+}

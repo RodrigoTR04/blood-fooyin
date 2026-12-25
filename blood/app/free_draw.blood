@@ -153,10 +153,9 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
                 wheel_does(mut v, "louder", "quieter")
             }
             if icon {
-                let place = p.volume_place()
-                let name = if p.volume == 0.0 { "audio-volume-muted" } else if place < 0.33 { "audio-volume-low" } else if place < 0.66 { "audio-volume-medium" } else { "audio-volume-high" }
-                tool(p, mut v, "mute", name, p.look.say("Mute"), ORDER_WIDTH, TOOL_HEIGHT, false, if message_of("mute") is .Some(m) { m.clone() } else { .Volume(0.0) })
-                wheel_does(mut v, "louder", "quieter")
+                let name = if p.volume == 0.0 { "audio-volume-muted" } else if p.volume < 0.2 { "audio-volume-low" } else if p.volume < 0.4 { "audio-volume-medium" } else { "audio-volume-high" }
+                v.row("volume-icon", ui.Box { w: .Hug, h: .Hug }) { mut v => tool(p, mut v, "mute", name, p.look.say("Mute"), ORDER_WIDTH, TOOL_HEIGHT, false, if message_of("mute") is .Some(m) { m.clone() } else { .Volume(0.0) }) }
+                if mode & 2 == 0 { notice_volume(mut v, p.volume_popup.shown && p.volume_popup.over) } else { wheel_does(mut v, "louder", "quieter") }
             }
         }
         "RatingControl" => if p.stands(.Some(at), "RatingControl", width, height) { v.col("part", whole) { mut v => draw_stars(p, mut v) } } else { v.row("part", ui.Box { gap: 0.0, ..line }) { mut v => draw_stars(p, mut v) } }

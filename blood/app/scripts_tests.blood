@@ -79,3 +79,11 @@ test "scripts of settings are edited in the window for that" {
     let _ = doing(mut p, .CloseDialog)
     assert !p.scripts.open && !p.flag("Interface/ScriptEditor/ShowWhitespace")
 }
+
+test "a script that's wrong says so, and settings are only replaced once that's agreed to" {
+    assert script_problem("%title%").is_empty() && script_problem("plain text").is_empty() && !script_problem("$$if(%title%").is_empty()
+    let p = with_songs()
+    p.ask = .Some(Ask { what: .UseSettings, text: "/x/settings" })
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.settings_wish is .Some(.Open { sure, .. }) && sure
+}

@@ -161,3 +161,10 @@ pub fn found_in_reference(find: str) -> Vec<u64> {
     let wanted = fycore.text.upper(fycore.text.trimmed(find))
     [i for i in 0..fycore.script.REFERENCE.len() if wanted.is_empty() || fycore.text.upper("${fycore.script.REFERENCE[i].0} ${fycore.script.REFERENCE[i].1} ${fycore.script.REFERENCE[i].2}").contains(wanted)]
 }
+
+/// What's wrong with a script, or nothing.
+pub fn script_problem(text: str) -> str {
+    if !text.contains("$") && !text.contains("[") && !text.contains("%") { return "" }
+    let s = provide { std.sys.Clock.Fixed } { fycore.script.parse(text, .IgnoreLayout) }
+    if s.errors.is_empty() { "" } else { s.errors[0].message.clone() }
+}

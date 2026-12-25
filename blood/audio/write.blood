@@ -185,9 +185,17 @@ priv fn save_changes(path: str, changes: Vec<fycore.Tag>, style: TagStyle, keep_
         TagLib.free(file)
         return add_ape(path, changes, style.short)
     }
+    // One that only has an APE tag doesn't get another kind as well.
+    let (ape, id3) = if TagLib.is_valid(file) == 0 { (false, false) } else { ape_and_id3(file) }
+    if ape && !id3 {
+        TagLib.free(file)
+        return change_ape(path, changes)
+    }
     let problem = if TagLib.is_valid(file) == 0 { "the file can't be opened" } else { change_open(file, path, changes) }
     if problem.is_empty() && !save_open(file, style, keep_newer) { problem = "the file can't be written" }
     TagLib.free(file)
+    // Other players may look at that one first.
+    if problem.is_empty() && ape { return change_ape(path, changes) }
     problem
 }
 

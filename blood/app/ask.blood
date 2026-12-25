@@ -57,8 +57,11 @@ pub enum AskFor {
     StationAddress
     /// Whether to take every picture out of the selected files.
     AllCovers
-    /// Whether every setting is to be as it comes.
+    /// Whether every setting is to be as it comes, or as in a file.
     UsualSettings
+    UseSettings
+    /// Whether tags are written in the files, from the editor that's a part of the window.
+    SureOfTags
     /// What a new layout is called.
     LayoutName
     /// How to arrange the window.
@@ -76,15 +79,25 @@ pub enum AskMsg {
     /// One of the kinds of playlist files.
     Pick(str)
     Close
+    /// Whether it's not to be asked again.
+    Never
 }
 
 pub struct Ask {
     pub what: AskFor
     pub text: str = ""
+    pub never: bool = false
+}
+
+/// The setting that says whether that's asked at all, for those that have one.
+priv fn AskFor.asks_by(a: AskFor) -> str {
+    if a == .Trash || a == .Discard || a == .Forever { return "FileOps/ConfirmDelete" }
+    if a == .Bin { return "FileOps/ConfirmDeleteSourceArchives" }
+    if a == .Wipe { "MetadataLookup/ConfirmWipeWritableTags" } else { "" }
 }
 
 /// Whether there's something to type.
-priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Start && a != .Bin && !(a is .Overwrite { .. }) && a != .Wipe && a != .TakeKeys && a != .LayoutDelete && a != .LeaveOut && a != .Discard && a != .Forever && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings && a != .EditHint && a != .StationsInto && a != .SaveFormat && a != .Existing }
+priv fn AskFor.has_text(a: AskFor) -> bool { !(a is .Delete(_)) && a != .About && a != .Start && a != .UseSettings && a != .SureOfTags && a != .Bin && !(a is .Overwrite { .. }) && a != .Wipe && a != .TakeKeys && a != .LayoutDelete && a != .LeaveOut && a != .Discard && a != .Forever && a != .Trash && a != .Edits && a != .DeleteGroup && a != .DeleteChosen && a != .AllCovers && a != .UsualSettings && a != .EditHint && a != .StationsInto && a != .SaveFormat && a != .Existing }
 
 pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Command>, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
     match msg {
@@ -167,7 +180,9 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
             p.save_ending = ending.clone()
             p.choose(.SaveAll)
         }
+        .Never => { if p.ask is .Some(a) { p.ask = .Some(Ask { never: !a.never, ..a.clone() }) } }
         .Done => {
+            if p.ask is .Some(a) { if a.never && !a.what.asks_by().is_empty() { p.set_option(a.what.asks_by(), "false") } }
             let .Some(a) = move std.mem.take(mut p.ask) else { return }
             let text = fycore.text.trimmed(a.text)
             if text.is_empty() && (a.what is .Rename(_) || a.what is .Double(_) || a.what is .Export(_)) { return }
@@ -268,6 +283,15 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 p.move_group(from, tidy_group("$around$text"))
                 return
             }
+            if a.what == .UseSettings {
+                p.settings_wish = .Some(.Open { path: a.text.clone(), sure: true })
+                return
+            }
+            if a.what == .SureOfTags {
+                if a.never { p.set_option("TagEditor/DontAskAgain", "true") }
+                p.save_edits()
+                return
+            }
             if a.what == .Edits {
                 p.go_on_after(true, mut out, mut jobs)
                 return
@@ -290,7 +314,7 @@ pub fn Player.update_ask(mut p: Player, msg: AskMsg, mut out: Vec<fyaudio.Comman
                 return
             }
             match a.what {
-                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .SearchName | .StationsInto | .SaveFormat | .Existing | .EncoderName | .ViewNew | .ViewSave | .ViewRename | .ViewClone | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .TakeKeys | .LayoutRename | .LayoutCopy | .LayoutDelete | .LeaveOut | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
+                .Address | .About | .Trash | .Edits | .NameGroup | .DeleteGroup | .NewGroup | .DeleteChosen | .StationName | .StationAddress | .AllCovers | .UsualSettings | .UseSettings | .SureOfTags | .SearchName | .StationsInto | .SaveFormat | .Existing | .EncoderName | .ViewNew | .ViewSave | .ViewRename | .ViewClone | .LayoutName | .EditHint | .Start | .Bin | .Wipe | .TakeKeys | .LayoutRename | .LayoutCopy | .LayoutDelete | .LeaveOut | .Discard | .Forever | .PresetName { .. } | .Overwrite { .. } => {}
                 .Rename(id) => { if p.list_at(id) is .Some(at) { p.lists[at].name = text } }
                 .Group(id) => { if p.list_at(id) is .Some(at) { p.lists[at].group = tidy_group(text) } }
                 .Double(id) => {
@@ -370,11 +394,13 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
         .TakeKeys => p.clash_text()
         .Wipe => p.look.say("Clear existing tags?\n\nExisting metadata and custom tags will be removed before applying the selected release. Ratings, playback statistics and artwork will be kept.")
         .Bin => p.look.say("Put the archives in the trash once everything in them has been extracted?")
-        .Edits => p.look.say("Save the tags that you changed?")
+        .Edits => p.look.say("There are unsaved tag changes. Save before switching tracks?")
+        .UseSettings => "${p.look.fill("Replace your settings with the ones in %1?", [a.text.clone()])}\n\n${p.look.say("Settings that aren't in the file keep their current value.")}"
+        .SureOfTags => "${p.look.say("Are you sure?")}\n\n${p.look.say("Metadata in the associated files will be overwritten.")}"
         .Address => p.look.say("The address of a file, playlist or station")
         .About => "fooyin $VERSION. ${p.look.say("A music player that's free software, under the GNU General Public License, version 3 or later.")}"
     }
-    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .TakeKeys => "Overwrite Shortcut", .LayoutRename => "Rename", .LayoutCopy => "Duplicate", .LayoutDelete => "Delete", .LeaveOut => "Exclude", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .SearchName => "Rename", .ViewNew | .ViewSave | .ViewClone => "Save", .ViewRename => "Rename", .StationsInto => "Append", .SaveFormat => "M3U8", .Existing => "Overwrite", .EncoderName => "Save", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
+    let button_text = match a.what { .Rename(_) => "Rename", .Group(_) => "Put it there", .Double(_) => "Copy", .Export(_) => "Save", .Delete(_) => "Delete", .UseSettings => "Import", .SureOfTags => "Yes", .Address => "Open", .About => "Close", .Start => "Start", .Bin => "Extract", .TakeKeys => "Overwrite Shortcut", .LayoutRename => "Rename", .LayoutCopy => "Duplicate", .LayoutDelete => "Delete", .LeaveOut => "Exclude", .PresetName { .. } => "Save", .Overwrite { .. } => "Overwrite", .Discard => "Delete", .Forever => "Delete Permanently", .Wipe => "Clear tags", .Trash => "Trash", .Edits => "Save", .NameGroup => "Rename", .DeleteGroup => "Delete", .NewGroup => "Create", .DeleteChosen => "Delete", .StationName => "Rename", .SearchName => "Rename", .ViewNew | .ViewSave | .ViewClone => "Save", .ViewRename => "Rename", .StationsInto => "Append", .SaveFormat => "M3U8", .Existing => "Overwrite", .EncoderName => "Save", .StationAddress => "Save", .AllCovers => "Take them out", .UsualSettings => "Reset", .LayoutName => "OK", .EditHint => "OK" }
     let cover = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(c.surface), border_w: 1.0, border: .Some(c.subtle.with_alpha(0.4)), radius: 8.0, pad: ui.Insets.all(16.0), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
     let strong = v.style(ui.Style { color: .Some(c.text), clip_children: true })
@@ -388,6 +414,7 @@ pub fn draw_ask(p: Player, mut v: ui.View<Msg>) {
             v.col("panel", ui.Box { w: .Fixed { pt: 440.0 }, h: .Hug, gap: 12.0, style: panel }) { mut v =>
                 v.text_box("title", title, .Fill, .Hug, strong)
                 if a.what.has_text() { v.field("text", title, a.text, field) { move text => Msg.Ask(.Type(text)) } }
+                if !a.what.asks_by().is_empty() || a.what == .SureOfTags { tick_box(p, mut v, "never", p.look.say("Do not ask again"), a.never, .Ask(.Never)) }
                 v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
                     v.space()
                     if a.what != .About && a.what != .EditHint { button(mut v, p.look, "cancel", p.look.say("Cancel"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Close)) }

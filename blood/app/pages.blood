@@ -397,6 +397,7 @@ priv fn draw_categories(p: Player, mut v: ui.View<Msg>, wanted: str, high: f32) 
     let text = v.style(ui.Style { color: .Some(c.text), clip_children: true })
     let lit = v.style(ui.Style { color: .Some(l.on_accent), clip_children: true })
     v.col("tree-frame", ui.Box { w: .Fill, h: .Fixed { pt: high }, pad: ui.Insets.all(2.0), style: v.style(l.frame(false)) }) { mut v =>
+        if shown.is_empty() { v.text_box("none", l.say("No matching settings."), .Fill, .Fixed { pt: 24.0 }, v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Center) })) }
         v.scroll("tree", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             for i in 0..shown.len() {
                 let path = shown[i]
@@ -517,7 +518,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
                 if c.kind == "groupcheck" && works { v.on_click(.Prefs(.Put { key, value: p.toggled(c) })) }
             }
         }
-        "label" => v.text_box("label", l.say(c.label), .Fixed { pt: w + 4.0 }, .Hug, v.style(ui.Style { color: .Some(if c.usable { t.text } else { l.off }) }))
+        "label" => v.text_box("label", l.say(c.label), .Fixed { pt: w + 4.0 }, .Hug, v.style(ui.Style { color: .Some(if works { t.text } else { l.off }) }))
         "hint" => v.row("hint", ui.Box { w: .Fill, h: .Hug, gap: 6.0, align: .Start }) { mut v =>
             sign(p, mut v, "icon", "dialog-information", SMALL_SIGN, false)
             v.text_box("text", l.say(c.label), .Fixed { pt: w - 20.0 }, .Hug, v.style(ui.Style { color: .Some(t.text) }))
@@ -597,9 +598,11 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             }
             if works && c.kind == "script" && !key.is_empty() {
                 let wide = field_spec(mut v, l)
+                let wrong = script_problem(text)
                 v.row("edited", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, gap: 4.0, align: .Center }) { mut v =>
-                    v.col("typed", ui.Box { w: .Fixed { pt: w - BUTTON_HEIGHT - 4.0 }, h: .Hug }) { mut v => v.field("value", if c.hint.is_empty() || c.hint.starts_with("if:") { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), wide) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } }
-                    sign_button(p, mut v, "open", "view-scripteditor", l.say("Open in script editor"), false, .Scripts(.Edit { what: .Pref(c.key.clone()), script: text.clone() }))
+                    v.col("typed", ui.Box { w: .Fixed { pt: w - BUTTON_HEIGHT - 4.0 - if wrong.is_empty() { 0.0 } else { 90.0 } }, h: .Hug }) { mut v => v.field("value", if c.hint.is_empty() || c.hint.starts_with("if:") { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), wide) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } }
+                    if !wrong.is_empty() { v.text_box("wrong", l.say("Script error"), .Fixed { pt: 86.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xDA4453, 1.0)), clip_children: true })) }
+                    sign_button(p, mut v, "open", "view-scripteditor", if wrong.is_empty() { l.say("Open in script editor") } else { "$wrong. ${l.say("Open in the Script Editor for details")}" }, false, .Scripts(.Edit { what: .Pref(c.key.clone()), script: text.clone() }))
                 }
                 return
             }
@@ -616,6 +619,13 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
         }
         "view" => draw_view(p, mut v, s.path, c, w, h)
         "button" => {
+            // The button beside the box for a font says which it is, and has another be chosen.
+            for n in c.needs { if control_by(s, n.1) is .Some(i) { if s.controls[i].spec == "font" {
+                let owner = s.controls[i].clone()
+                let now = p.pref_now(owner)
+                v.row("wide", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v => wide_button(mut v, l, "button", if now.is_empty() { c.label.clone() } else { font_title(now) }, w, h, ui.kit.ButtonStyle { size: .Sm, disabled: now.is_empty() }, .FontPage(.Open { what: .Pref(owner.key.clone()), now })) }
+                return
+            } } }
             let does = page_button(p, s.path, c.label)
             let style = ui.kit.ButtonStyle { size: .Sm, disabled: does is .None }
             v.row("wide", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v => wide_button(mut v, l, "button", l.say(c.label), w, h, style, does ?? Msg.Tick) }

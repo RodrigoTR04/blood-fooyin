@@ -1,0 +1,84 @@
+/// The volume beside its icon, where that's all there is of it: it comes when the pointer is on the icon, and goes a moment after.
+namespace fooyin
+
+pub enum PopupMsg {
+    /// The pointer is on the icon, which has that place in the window.
+    Over { x: f32, y: f32, w: f32, h: f32 }
+    /// It's on what came.
+    Stay
+    Leave
+}
+
+pub struct VolumePopup {
+    pub shown: bool = false
+    pub over: bool = false
+    /// Where the icon is.
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    priv left: i64 = 0
+}
+
+/// How long it stays without the pointer, in milliseconds.
+priv const POPUP_STAYS: i64 = 1000
+priv const POPUP_WIDTH: f32 = 40.0
+priv const POPUP_HEIGHT: f32 = 124.0
+priv const POPUP_GAP: f32 = 10.0
+
+pub fn Player.update_volume_popup(mut p: Player, msg: PopupMsg) needs { std.sys.Clock } {
+    match msg {
+        .Over { x, y, w, h } => { if !p.habits.fixed_volume { p.volume_popup = VolumePopup { shown: true, over: true, x, y, w, h } } }
+        .Stay => { p.volume_popup.over = true }
+        .Leave => {
+            p.volume_popup.over = false
+            p.volume_popup.left = fycore.date.now_ms()
+        }
+    }
+}
+
+/// Has it go once it's time.
+fn Player.end_volume_popup(mut p: Player, now: i64) { if p.volume_popup.shown && !p.volume_popup.over && now - p.volume_popup.left >= POPUP_STAYS { p.volume_popup = VolumePopup {} } }
+
+/// Where it goes: right of the icon, or left of it if there's no room, and never out of the window.
+pub fn popup_place(at: VolumePopup, width: f32, height: f32) -> (f32, f32) {
+    let right = at.x + at.w + POPUP_GAP
+    let left = at.x - POPUP_GAP - POPUP_WIDTH
+    let goes_right = right + POPUP_WIDTH <= width || (left < 0.0 && width - at.x - at.w >= at.x)
+    (if goes_right { right } else { left }, std.num.clamp(at.y + at.h / 2.0 - POPUP_HEIGHT / 2.0, 0.0, std.num.max(height - POPUP_HEIGHT, 0.0)))
+}
+
+priv fn action_place(name: str) -> u64 {
+    for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name { return i } }
+    0
+}
+
+/// Notices when the pointer is on the icon.
+fn notice_volume(mut v: ui.View<Msg>, shown: bool) {
+    let ups = action_place("louder")
+    let downs = action_place("quieter")
+    v.on_input { move e => match e.kind {
+        .Wheel { dy, .. } => if dy == 0.0 { ui.Reply.Take } else { ui.Reply.Send(Msg.Keys(.Run(if dy < 0.0 { ups } else { downs }))) }
+        .Move if !shown => ui.Reply.Send(Msg.VolumePopup(.Over { x: e.rect.x, y: e.rect.y, w: e.rect.w, h: e.rect.h }))
+        .Leave if shown => ui.Reply.Send(Msg.VolumePopup(.Leave))
+        _ => .Pass
+    } }
+}
+
+fn draw_volume_popup(p: Player, mut v: ui.View<Msg>) {
+    let q = p.volume_popup
+    if !q.shown || p.habits.fixed_volume || !(p.menu is .None) { return }
+    let place = popup_place(q, v.width(), v.height())
+    let over = q.over
+    let card = v.style(ui.Style { bg: .Some(p.look.panel), border: .Some(p.look.line), border_w: 1.0, radius: 5.0, shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.35 })
+    v.stack("volume-popup", over_all(mut v)) { mut v =>
+        v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            gap_of(mut v, "above", 1.0, place.1)
+            v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                gap_of(mut v, "before", place.0, 1.0)
+                v.col("card", ui.Box { w: .Fixed { pt: POPUP_WIDTH }, h: .Fixed { pt: POPUP_HEIGHT }, align: .Center, justify: .Center, style: card }) { mut v => draw_standing_volume(p, mut v, 100.0) }
+                v.on_input { move e => match e.kind { .Move if !over => ui.Reply.Send(Msg.VolumePopup(.Stay)), .Leave if over => ui.Reply.Send(Msg.VolumePopup(.Leave)), _ => .Pass } }
+            }
+        }
+    }
+}

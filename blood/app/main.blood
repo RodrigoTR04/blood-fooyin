@@ -456,6 +456,20 @@ priv fn resize_window(mut r: ui.app.Runner<Win, Msg>, width: f32, height: f32) n
     r.invalidate(.Main)
 }
 
+/// Finds out which fonts there are, for the window to choose one.
+priv fn list_fonts(mut p: Player) -> bool needs { std.sys.Process } {
+    if !p.font_page.wants_names { return false }
+    p.font_page.wants_names = false
+    let c = std.sys.command("fc-list")
+    for a in [":", "family"] { std.sys.arg(mut c, a) }
+    c.stdout = .Capture
+    c.stderr = .Null
+    c.timeout_ns = 4_000_000_000
+    let out: Option<std.sys.Output> = try std.sys.Process.run(c)
+    if out is .Some(o) { p.font_page.names = font_names(std.text.from_utf8_lossy(o.stdout)) }
+    true
+}
+
 /// Has the window use the fonts that are chosen.
 priv fn set_fonts(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { std.sys.Process, ui.WindowHost } {
     let font = fycore.text.trimmed(p.wanted_look.font)
@@ -786,19 +800,29 @@ priv fn do_language_wish(mut p: Player) -> bool needs { std.sys.Fs } {
 priv fn do_settings_wish(mut p: Player, home: str, now: str, mut out: Vec<fyaudio.Command>) needs { std.sys.Fs, std.sys.Clock } {
     let .Some(wish) = move std.mem.take(mut p.settings_wish) else { return }
     match wish {
-        .Open(path) => {
+        .Open { path, sure } => {
             let place = full_path(path, home)
             let size = if (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(place))).ok() is .Some(st) { st.len } else { 0 }
             let text: Option<str> = if size > MOST_SETTINGS_BYTES { .None } else { (try std.sys.Fs.read_text(place)).ok() }
-            if text is .Some(some) { if with_settings(now, some) is .Some(new) { p.use_settings(new, mut out) } else { p.message = p.look.fill("%1 has no settings of this player", ["${path}"]) } } else { p.message = p.look.fill("%1 can't be read", ["${path}"]) }
+            let Some(some) = text else {
+                p.message = p.look.fill("%1 can't be read", [path.clone()])
+                return
+            }
+            let Some(new) = with_settings(now, some) else {
+                p.message = p.look.fill("%1 isn't a fooyin settings file. Your settings haven't been changed.", [path.clone()])
+                return
+            }
+            if sure { p.use_settings(new, mut out) } else { p.ask = .Some(Ask { what: .UseSettings, text: path.clone() }) }
         }
         .Save(path) => {
             let place = full_path(path, home)
-            if (try std.sys.Fs.exists(place)).ok() ?? false {
+            // Another file of settings can go, but nothing else.
+            let before = (try std.sys.Fs.read_text(place)).ok() ?? ""
+            if ((try std.sys.Fs.exists(place)).ok() ?? false) && with_settings("", before) is .None {
                 p.message = p.look.fill("%1 is there already", ["${path}"])
                 return
             }
-            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(settings_text(now)))).is_ok() { p.look.fill("Saved the settings in %1", ["${path}"]) } else { p.look.fill("%1 can't be written", ["${path}"]) }
+            p.message = if (try std.sys.Fs.write(place, std.bytes.of_str(settings_text(now)))).is_ok() { p.look.fill("Your settings were exported to %1.\n\nImport this file into fooyin on another computer, or here later, to use them again.", [path.clone()]).replace("\n\n", " ") } else { p.look.fill("Could not write %1.", [path.clone()]) }
         }
     }
 }
@@ -1082,7 +1106,7 @@ priv fn show(
                 cmds.focus(ui.Id.root().child("window").child("page").child("body").child("words").child("word-${p.words.at}").child("text"))
             }
             if move std.mem.take(mut p.texts.to_write) is .Some(w) { write_now(w, home) }
-            if p.quitting { cmds.quit() }
+            if p.may_quit(now_size, mut out) { cmds.quit() }
             if move std.mem.take(mut p.to_measure) is .Some(request) { let _ = measuring.send(move request) }
             if p.gain_page.stopping { stop.store(true, .Relaxed) }
             if move std.mem.take(mut p.convert_page.to_convert) is .Some(request) { let _ = converting.send(expand_paths(request, home)) }
@@ -1100,6 +1124,7 @@ priv fn show(
             // The size it opens with stays as it is, so the one to remember is kept apart.
             now_size = (info.w, info.h)
             let second = fycore.date.now_ms() / 1000
+            if p.may_quit(now_size, mut Vec.new<fyaudio.Command>()) && p.farewell_at > 0 { r.request_quit() }
             let now = p.session(info.w, info.h)
             let text = now.text()
             // The place in a track is always moving, so for that alone it's not worth writing more than now and then.
@@ -1108,7 +1133,7 @@ priv fn show(
                 now.playing = .Some(move r)
             }
             let rest = "${now.text()}${p.jumps}"
-            if text != saved && ((rest != saved_rest && second != saved_at) || second - saved_at >= 10) {
+            if p.farewell.is_empty() && text != saved && ((rest != saved_rest && second != saved_at) || second - saved_at >= 10) {
                 saved_rest = rest
                 saved_at = second
                 saved = text
@@ -1128,6 +1153,7 @@ priv fn show(
         if do_language_wish(mut p) { r.invalidate(.Main) }
         do_layout_wish(mut p, home)
         if move std.mem.take(mut p.free.wants_size) is .Some(s) { resize_window(mut r, s.0, s.1) }
+        if list_fonts(mut p) { r.invalidate(.Main) }
         set_fonts(mut r, mut p)
         if p.menu_in_strip() {
             let wide: f32 = 0.0
@@ -1176,8 +1202,9 @@ priv fn show(
             for ask in wanted { p.obey(ask, mut out, mut work) }
             for job in move work { let _ = jobs.send(move job) }
             st.volume.store((p.volume * fyaudio.FULL_VOLUME.to_f32()).to_u32(), .Relaxed)
+            let quits = p.may_quit(now_size, mut out)
             send_commands(move out, commands, st)
-            if p.quitting { r.request_quit() }
+            if quits { r.request_quit() }
             r.invalidate(.Main)
         }
         if p.keys.wants_full_screen {
@@ -1255,7 +1282,7 @@ priv fn show(
         if move std.mem.take(mut p.lyrics.to_save) is .Some(job) { let _ = jobs.send(move job) }
         follow_radio(mut r, mut p, radio, radio_found, news)
     }
-    let last = p.session(now_size.0, now_size.1).text()
+    let last = if p.farewell.is_empty() { p.session(now_size.0, now_size.1).text() } else { p.farewell.clone() }
     if last != saved { save_session(session_path, last) }
     if move p.take_unsaved() is .Some(job) { let _ = jobs.send(move job) }
     if move p.take_mirror(0, true) is .Some(job) { let _ = jobs.send(expand_home(move job, home)) }

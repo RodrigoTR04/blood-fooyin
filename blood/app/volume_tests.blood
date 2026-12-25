@@ -25,3 +25,15 @@ test "the volume follows its curve" {
     q.restore(read_session(p.session(900.0, 600.0).text()))
     assert std.f32.abs(q.volume - p.volume) < 0.000002 && q.volume > 0.0
 }
+
+test "the volume comes beside its icon and goes again" {
+    let p = with_songs()
+    let _ = doing(mut p, .VolumePopup(.Over { x: 100.0, y: 10.0, w: 30.0, h: 30.0 }))
+    assert p.volume_popup.shown && popup_place(p.volume_popup, 900.0, 600.0) == (140.0, 0.0)
+    assert popup_place(p.volume_popup, 150.0, 600.0) == (50.0, 0.0)
+    p.end_volume_popup(5_000_000_000_000)
+    assert p.volume_popup.shown
+    let _ = doing(mut p, .VolumePopup(.Leave))
+    p.end_volume_popup(5_000_000_000_000)
+    assert !p.volume_popup.shown
+}

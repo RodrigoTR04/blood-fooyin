@@ -89,3 +89,17 @@ test "the desktop can have the window fill the screen" {
         assert p.news() is .Some(s) && s.full_screen
     }
 }
+
+test "what plays fades out before the player closes" {
+    let p = with_songs()
+    p.quitting = true
+    let out: Vec<fyaudio.Command> = []
+    provide { std.sys.Clock.Fixed } {
+        assert p.may_quit((900.0, 600.0), mut out) && out.is_empty()
+        p.state = fyaudio.PLAYING
+        p.sound.effects.stop = fyaudio.Fade { out_ms: 300 }
+        assert !p.may_quit((900.0, 600.0), mut out) && out.len() == 1 && !p.farewell.is_empty() && !p.may_quit((900.0, 600.0), mut out)
+        p.farewell_at = 1
+        assert p.may_quit((900.0, 600.0), mut out) && out.len() == 1
+    }
+}

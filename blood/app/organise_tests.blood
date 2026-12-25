@@ -46,3 +46,13 @@ test "deleting for good is asked for by itself" {
     assert organise_jobs(mut p, .Trash { forever: false }) == "" && organise_jobs(mut p, .Trash { forever: true }) == ""
     assert organise_jobs(mut p, .ThrowNow) == "trash 3"
 }
+
+test "questions about files can be asked for the last time" {
+    let p = with_songs()
+    p.ask = .Some(question(.Discard))
+    let _ = doing(mut p, .Ask(.Never))
+    assert (if p.ask is .Some(a) { a.never } else { false }) && p.flag("FileOps/ConfirmDelete")
+    let _ = doing(mut p, .Ask(.Done))
+    p.settle_options()
+    assert !p.flag("FileOps/ConfirmDelete") && p.flag("FileOps/ConfirmDeleteSourceArchives")
+}

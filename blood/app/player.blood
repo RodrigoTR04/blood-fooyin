@@ -159,6 +159,8 @@ pub enum Msg {
     Mirror(MirrorMsg)
     Lists(ListMsg)
     LeftOut(LeftOutMsg)
+    FontPage(FontMsg)
+    VolumePopup(PopupMsg)
     Service(ServiceMsg)
     Texts(TextsMsg)
     Quick(QuickMsg)
@@ -341,6 +343,8 @@ pub struct Player {
     /// The time now, for scripts.
     pub now: str = ""
     pub timing: Timing = Timing {}
+    pub font_page: FontPage = FontPage {}
+    pub volume_popup: VolumePopup = VolumePopup {}
     /// Rows of the current tab that match the search, as indexes into its tracks.
     pub shown: Vec<u64> = []
     /// Ids of the selected rows.
@@ -692,6 +696,9 @@ pub struct Player {
     pub jumps: u64 = 0
     /// Whether the desktop asked to quit.
     pub quitting: bool = false
+    /// The session as it was before the sound was faded out for closing the player, and when that's done.
+    pub farewell: str = ""
+    pub farewell_at: i64 = 0
     pub scanning: bool = true
     /// How many files the library has looked through and how many there are, or 0 if it isn't doing that.
     pub looked: u64 = 0
@@ -1997,6 +2004,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.want_cover()
             for job in move std.mem.take(mut p.covers.to_save) { jobs.push(move job) }
             p.ripen_tip(fycore.date.now_ms())
+            p.end_volume_popup(fycore.date.now_ms())
             p.show_details()
             p.fill_tag_part()
             if p.free.switched > 0 { p.free.now_ms = fycore.date.now_ms() }
@@ -2092,7 +2100,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.editor = .Some(move e)
             }
         }
-        .SaveTags => p.save_edits()
+        .SaveTags => { if p.editor_here && !(p.editor is .None) && !p.flag("TagEditor/DontAskAgain") { p.ask = .Some(question(.SureOfTags)) } else { p.save_edits() } }
         .CancelEditing => { p.editor = .None }
         .EditMore(m) => p.update_edit_more(m)
         .ToggleRatingsInFiles => {
@@ -2120,6 +2128,8 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Mirror(m) => p.update_mirror(m)
         .Lists(m) => p.update_lists(m, mut jobs)
         .LeftOut(m) => p.update_left_out(m, mut jobs)
+        .FontPage(m) => p.update_font_page(m, mut out, mut jobs)
+        .VolumePopup(m) => p.update_volume_popup(m)
         .Service(m) => p.update_service(m)
         .Texts(m) => p.update_texts(m)
         .Columns(m) => p.update_columns(m, mut jobs)

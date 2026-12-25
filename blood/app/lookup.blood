@@ -83,6 +83,7 @@ fn lookup_options() -> Vec<(str, str, str, str, str, str)> {
         ("MetadataLookup/WriteGenres", "", "flag", "true", "Write genres", "Write genres supplied by the selected metadata provider when available.")
         ("MetadataLookup/WriteReleaseIds", "", "flag", "true", "Write provider IDs", "Write identifiers supplied by the selected metadata provider.")
         ("MetadataLookup/UseOriginalReleaseDate", "", "flag", "false", "Use original date for Date", "Use the original release date for the Date tag instead of this specific release’s date.")
+        ("TagEditor/DontAskAgain", "", "flag", "false", "Write tags without asking", "")
         ("MetadataLookup/LookupMode", "", "number 0 3 1", "0", "Lookup by", "")
     ]
 }
@@ -499,7 +500,7 @@ fn draw_lookup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
         v.col("ours", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 4.0 }) { mut v =>
             v.row("title-row", ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, align: .Center }) { mut v =>
                 v.text_box("title", look.say("Local tracks"), .Fill, .Fixed { pt: 20.0 }, strong)
-                v.text("hint", look.say("Drag rows to align tracks"), muted)
+                v.text_box("hint", if l.release is .None { look.say("Drag rows to align tracks") } else { match_notes(p, e, l.row) }, .Fixed { pt: side - 110.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(t.muted), text_align: .Some(.Right), clip_children: true }))
             }
             let heads: Vec<HeadCell> = [HeadCell { name: look.say("Current #"), width: 76.0 }, HeadCell { name: look.say("Title / file"), width: inner - 256.0 }, HeadCell { name: look.say("Duration"), width: 80.0 }, HeadCell { name: look.say("Match / Δ"), width: 100.0 }]
             let rows: Vec<Vec<str>> = [[e.tracks[i].track_number.clone(), if e.tracks[i].title.is_empty() { e.tracks[i].file_name() } else { e.tracks[i].title.clone() }, fycore.format_duration(e.tracks[i].duration_ms), match_said(p, l, e.tracks[i], i)] for i in 0..e.tracks.len()]
@@ -525,6 +526,19 @@ fn draw_lookup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
         button(mut v, look, "update", look.say("Update files"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: l.busy || edits == 0 || (unsure && !l.unresolved) }, .Lookup(.Update))
         button(mut v, look, "close", look.say("Close"), ui.kit.ButtonStyle { size: .Sm }, .Lookup(.Close))
     }
+}
+
+/// What there is to know about how a track was matched.
+fn match_notes(p: Player, e: Editor, i: u64) -> str {
+    let l = e.lookup
+    let .Some(r) = l.release else { return "" }
+    if i >= l.matches.len() || i >= e.tracks.len() { return "" }
+    let m = l.matches[i]
+    let .Some(at) = m.at else { return p.look.say("This local track is not matched to a retrieved track.") }
+    let notes: Vec<str> = [if l.by_hand.contains(i) { p.look.say("This match was set manually.") } else { p.look.fill("Automatic match confidence: %1%.", ["${m.score}"]) }]
+    if r.tracks[at].length_ms is .Some(ms) { if e.tracks[i].duration_ms > 0 && std.f64.abs(e.tracks[i].duration_ms.to_f64() - ms.to_f64()) > 10_000.0 { notes.push(p.look.say("The local and retrieved durations differ by more than 10 seconds.")) } }
+    if m.unsure && !l.by_hand.contains(i) { notes.push(p.look.say("This automatic match is ambiguous.")) }
+    std.text.join(notes, " ")
 }
 
 /// The row of one's own track that a track of the album is taken for.

@@ -12,7 +12,8 @@ pub enum SettingsFileMsg {
 }
 
 /// What's wanted of a settings file, until the main loop gets to it.
-pub enum SettingsWish { Open(str), Save(str) }
+/// `sure` is for whether replacing the settings was agreed to.
+pub enum SettingsWish { Open { path: str, sure: bool }, Save(str) }
 
 pub const MOST_SETTINGS_BYTES: u64 = 8_388_608
 
@@ -47,7 +48,7 @@ pub fn Player.update_settings_file(mut p: Player, msg: SettingsFileMsg) {
     match msg {
         .Path(text) => { p.settings_path = text.clone() }
         .Save => { if path.is_empty() { p.choose(.SaveSettings) } else { p.settings_wish = .Some(.Save(path)) } }
-        .Open => { if path.is_empty() { p.choose(.Settings) } else { p.settings_wish = .Some(.Open(path)) } }
+        .Open => { if path.is_empty() { p.choose(.Settings) } else { p.settings_wish = .Some(.Open { path, sure: false }) } }
     }
 }
 

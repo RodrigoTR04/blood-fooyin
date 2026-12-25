@@ -1,0 +1,16 @@
+namespace fooyin
+
+test "a font is chosen in a window for that" {
+    assert font_names("Noto Sans,Noto Sans Light\nHack\nnoto Mono\nHack\n\n") == ["Hack", "noto Mono", "Noto Sans"]
+    let p = with_songs()
+    let _ = doing(mut p, .FontPage(.Open { what: .Setting { at: .None, key: "PlaylistWidget/PlayingRowFont" }, now: "Hack, 12" }))
+    assert p.font_page.open && p.font_page.wants_names && p.font_page.size == 12 && p.font_page.family == "Hack" && p.free.families.contains("Hack")
+    let _ = doing(mut p, .FontPage(.Family("Noto Mono")))
+    let _ = doing(mut p, .FontPage(.Size(14)))
+    let _ = doing(mut p, .FontPage(.Done))
+    p.settle_options()
+    assert !p.font_page.open && p.opt("PlaylistWidget/PlayingRowFont") == "Noto Mono,14" && font_title("Noto Mono,14") == "Noto Mono (14)"
+    let _ = doing(mut p, .FontPage(.Open { what: .Window, now: "Hack" }))
+    let _ = doing(mut p, .FontPage(.Done))
+    assert p.wanted_look.font == "Hack"
+}
