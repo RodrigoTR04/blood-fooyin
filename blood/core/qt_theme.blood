@@ -10,9 +10,21 @@ pub struct Used {
     pub argb: u32
 }
 
+/// A font for a kind of text, or for everything if that's empty. Its size is in points, or in pixels if there are none.
+@derive(Eq)
+pub struct UsedFont {
+    pub of: str
+    pub family: str
+    pub points: f64 = 10.0
+    pub pixels: i64 = -1
+    pub weight: u64 = 400
+    pub italic: bool = false
+}
+
 pub struct Theme {
     pub name: str
     pub colours: Vec<Used> = []
+    pub fonts: Vec<UsedFont> = []
 }
 
 priv struct Reader {
@@ -52,7 +64,27 @@ priv fn next_text(mut r: Reader) -> Option<str> {
 
 priv const MOST_COLOURS: u64 = 1000
 
-/// Reads the `Theme` of a layout file, or gives none if it isn't one. Fonts and shapes come after the colours, and aren't read.
+/// One font, as Qt 6 writes it.
+priv fn next_font(mut r: Reader, of: str) -> Option<UsedFont> {
+    let out = UsedFont { of: of.clone(), family: next_text(mut r)? }
+    let _ = next_text(mut r)?
+    out.points = std.f64.from_bits(next(mut r, 8)?)
+    let pixels = next(mut r, 4)?
+    out.pixels = if pixels >= 0x8000_0000 { -1 } else { pixels.to_i64() }
+    // What it should be like if it isn't there.
+    let _ = next(mut r, 3)?
+    out.weight = next(mut r, 2)?
+    out.italic = next(mut r, 1)? & 1 == 1
+    // How wide it is, the space between letters and words, and how it's drawn.
+    let _ = next(mut r, 7)?
+    let _ = next(mut r, 6)?
+    let names = next(mut r, 4)?
+    if names > 64 { return .None }
+    for _ in 0..names { let _ = next_text(mut r)? }
+    .Some(out)
+}
+
+/// Reads the `Theme` of a layout file, or gives none if it isn't one. Shapes come after the fonts, and aren't read.
 pub fn read(base64: str) -> Option<Theme> {
     let r = Reader { b: fycore.inflate.from_base64(base64) }
     let version = next(mut r, 4)?
@@ -73,18 +105,20 @@ pub fn read(base64: str) -> Option<Theme> {
         // Others than red, green and blue are never written.
         if kind == 1 && role < 22 { out.colours.push(Used { role, group, argb: (parts[0] << 24 | parts[1] << 16 | parts[2] << 8 | parts[3]).to_u32() }) }
     }
+    // Older ones can end here.
+    if next(mut r, 4) is .Some(fonts) { for _ in 0..std.num.min(fonts, 200) {
+        let .Some(of) = next_text(mut r) else { break }
+        let .Some(f) = next_font(mut r, of) else { break }
+        out.fonts.push(f)
+    } }
     .Some(out)
 }
 
 priv fn put(mut out: Vec<u8>, n: u64, count: u64) { for i in 0..count { out.push((n >> (8 * (count - 1 - i)) & 255).to_u8()) } }
 
-/// The same the other way round, without fonts and shapes.
-pub fn Theme.text(t: Theme) -> str {
-    let out: Vec<u8> = []
-    put(mut out, 1, 4)
-    put(mut out, 0, 8)
+priv fn put_text(mut out: Vec<u8>, text: str) {
     let units: Vec<u64> = []
-    for c in t.name.chars() {
+    for c in text.chars() {
         let n = c.to_u64()
         if n >= 0x10000 {
             units.push(0xd800 + (n - 0x10000) / 0x400)
@@ -93,6 +127,14 @@ pub fn Theme.text(t: Theme) -> str {
     }
     put(mut out, units.len() * 2, 4)
     for u in units { put(mut out, u, 2) }
+}
+
+/// The same the other way round, without shapes.
+pub fn Theme.text(t: Theme) -> str {
+    let out: Vec<u8> = []
+    put(mut out, 1, 4)
+    put(mut out, 0, 8)
+    put_text(mut out, t.name)
     put(mut out, 0, 1)
     put(mut out, t.colours.len(), 4)
     for c in t.colours {
@@ -102,7 +144,22 @@ pub fn Theme.text(t: Theme) -> str {
         for shift in [24u32, 16, 8, 0] { put(mut out, (c.argb >> shift & 255).to_u64() * 257, 2) }
         put(mut out, 0, 2)
     }
-    // No fonts.
-    put(mut out, 0, 4)
+    put(mut out, t.fonts.len(), 4)
+    for f in t.fonts {
+        put_text(mut out, f.of)
+        put_text(mut out, f.family)
+        put(mut out, 0xffff_ffff, 4)
+        put(mut out, std.f64.to_bits(f.points), 8)
+        put(mut out, if f.pixels < 0 { 0xffff_ffff } else { f.pixels.to_u64() }, 4)
+        put(mut out, 0x050001, 3)
+        put(mut out, f.weight, 2)
+        put(mut out, if f.italic { 0x11 } else { 0x10 }, 1)
+        put(mut out, 0, 2)
+        put(mut out, 1, 1)
+        put(mut out, 0, 8)
+        put(mut out, 0, 2)
+        put(mut out, 1, 4)
+        put_text(mut out, f.family)
+    }
     fycore.layout.to_base64(out)
 }

@@ -29,3 +29,23 @@ test "a layout is taken from a file with what's wanted of it" {
     let _ = doing(mut p, .Free(.Port(.Done)))
     assert p.free.wish is .Some(w) && w is .SaveAs { path, text } && path == "/tmp/out.fyl" && text.contains("\"Width\":800")
 }
+
+test "fonts come along with a layout if that's wanted" {
+    let p = with_songs()
+    if move fycore.layout.read_layout("{\"Name\":\"Mine\",\"Widgets\":[{\"Playlist\":{}}]}") is .Ok(l) { provide { std.sys.Clock.Fixed } { p.use_layout(.Some(move l)) } }
+    p.wanted_look.font = "Noto Serif"
+    p.wanted_look.lyrics_font = "Hack"
+    let _ = doing(mut p, .Free(.Port(.Open { saves: true })))
+    let _ = doing(mut p, .Free(.Port(.Fonts)))
+    let _ = doing(mut p, .Free(.Port(.Path("/tmp/out"))))
+    let _ = doing(mut p, .Free(.Port(.Done)))
+    let text = if p.free.wish is .Some(w) { if w is .SaveAs { text: t, .. } { t.clone() } else { "" } } else { "" }
+    assert text.contains("\"ThemeOptions\":2")
+    let q = with_songs()
+    let colours = q.wanted_look.name.clone()
+    let _ = doing(mut q, .Free(.Port(.Open { saves: false })))
+    q.peeked(.Some(text))
+    assert (if q.free.port is .Some(o) { o.fonts && !o.colours } else { false })
+    let _ = doing(mut q, .Free(.Port(.Done)))
+    assert q.wanted_look.font == "Noto Serif" && q.wanted_look.lyrics_font == "Hack" && q.wanted_look.name == colours
+}

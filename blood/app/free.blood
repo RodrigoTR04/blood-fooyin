@@ -704,12 +704,10 @@ pub fn Player.update_free(mut p: Player, msg: FreeMsg, mut out: Vec<fyaudio.Comm
             }
         }
         .KeepColours => {
-            let theme = layout_theme(p.wanted_look.look().raw)
             if p.free.layout is .Some(l) {
                 let new = l.clone()
                 let has = l.option("ApplyTheme", false)
-                new.set_rest("Theme", if has { "" } else { std.json.encode(theme) })
-                new.set_option("ApplyTheme", !has)
+                p.put_theme(mut new, if has { 0 } else { 3 })
                 p.free.layout = .Some(move new)
             }
         }
@@ -953,11 +951,14 @@ fn Player.use_what_it_says(mut p: Player) {
     if size is .Some(s) { p.free.wants_size = .Some((s.0.to_f32(), s.1.to_f32())) }
     let text = ""
     let name = ""
+    let parts: i64 = if p.free.layout is .Some(l) { theme_parts(l) } else { 0 }
     if p.free.layout is .Some(l) { if l.option("ApplyTheme", false) { if l.rest_of("Theme") is .Some(x) {
         text = (try std.json.decode<str>(x)).ok() ?? ""
         name = l.name.clone()
     } } }
     if text.is_empty() { return }
     let .Some(theme) = fycore.qt_theme.read(text) else { return }
+    if parts & 2 == 2 { p.use_theme_fonts(theme) }
+    if parts & 1 == 0 { return }
     if colours_of_theme(theme, name) is .Some(c) { p.add_theme(c) }
 }

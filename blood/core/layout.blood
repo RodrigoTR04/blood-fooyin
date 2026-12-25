@@ -110,13 +110,20 @@ pub fn Layout.option(l: Layout, name: str, usual: bool) -> bool {
     let Some(v) = (try std.json.decode<std.json.Value>(text)).ok() else { return usual }
     if (try v.get(name)).ok() is .Some(x) { if x is .Bool { value } { value } else { usual } } else { usual }
 }
+/// One that's a whole number.
+pub fn Layout.option_number(l: Layout, name: str) -> Option<i64> {
+    let v = (try std.json.decode<std.json.Value>(l.rest_of("Options")?)).ok()?
+    let x = (try v.get(name)).ok()?
+    fycore.number.to_int(std.json.encode(x))
+}
 /// Turns one on or off. The others stay.
-pub fn Layout.set_option(mut l: Layout, name: str, on: bool) {
+pub fn Layout.set_option(mut l: Layout, name: str, on: bool) { l.set_option_to(name, "$on") }
+pub fn Layout.set_option_to(mut l: Layout, name: str, json: str) {
     let parts: Vec<str> = []
     if l.rest_of("Options") is .Some(text) { if (try std.json.decode<std.json.Value>(text)).ok() is .Some(v) { if v is .Object { keys, values } {
         for i in 0..keys.len() { if keys[i] != name { parts.push("${std.json.encode(keys[i])}:${std.json.encode(values[i])}") } }
     } } }
-    parts.push("${std.json.encode(name)}:$on")
+    parts.push("${std.json.encode(name)}:$json")
     l.set_rest("Options", "{${std.text.join(parts, ",")}}")
 }
 

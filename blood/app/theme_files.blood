@@ -135,6 +135,13 @@ pub fn read_theme_file(text: str) -> Result<ThemeFile, str> {
     .Ok(out)
 }
 
+/// Uses the fonts of a theme, for everything and for lyrics.
+fn Player.use_theme_fonts(mut p: Player, t: fycore.qt_theme.Theme) {
+    p.wanted_look.font = ""
+    p.wanted_look.lyrics_font = ""
+    for f in t.fonts { if f.of.is_empty() || f.of == "default" { p.wanted_look.font = f.family.clone() } else if f.of == LYRICS_CLASS { p.wanted_look.lyrics_font = f.family.clone() } }
+}
+
 /// The colour for the first of `roles` that there's one for, over `under` as far as it's see-through.
 priv fn found(all: Map<str, u32>, alpha: Map<str, u32>, roles: Vec<str>, under: u32) -> Option<u32> {
     for r in roles {
@@ -240,12 +247,42 @@ fn colours_of_theme(t: fycore.qt_theme.Theme, layout: str) -> Option<Colours> {
     made_of(if name.is_empty() { layout.clone() } else { name }, all, alpha)
 }
 
-/// The colours here as the theme of a layout.
-fn layout_theme(c: Colours) -> str {
+/// What of a theme comes along with a layout: 1 is for the colours and 2 for the fonts, as in the C++ version's files.
+fn theme_parts(l: fycore.layout.Layout) -> i64 {
+    if !l.option("ApplyTheme", false) { return 0 }
+    if l.option_number("ThemeOptions") is .Some(n) { return n }
+    let .Some(x) = l.rest_of("Theme") else { return 0 }
+    let .Some(t) = fycore.qt_theme.read((try std.json.decode<str>(x)).ok() ?? "") else { return 3 }
+    (if t.colours.is_empty() { 0 } else { 1 }) + (if t.fonts.is_empty() { 0 } else { 2 })
+}
+
+/// Puts the look of now in a layout, or as much of it as `parts` says.
+fn Player.put_theme(p: Player, mut l: fycore.layout.Layout, parts: i64) {
+    l.set_rest("Theme", if parts == 0 { "" } else { std.json.encode(layout_theme(p.wanted_look, parts)) })
+    l.set_option("ApplyTheme", parts != 0)
+    l.set_option_to("ThemeOptions", "$parts")
+}
+
+/// Leaves only those parts in the theme of a layout.
+fn keep_theme(mut l: fycore.layout.Layout, parts: i64) {
+    let .Some(x) = l.rest_of("Theme") else { return }
+    let .Some(t) = fycore.qt_theme.read((try std.json.decode<str>(x)).ok() ?? "") else { return }
+    if parts & 1 == 0 { t.colours = [] }
+    if parts & 2 == 0 { t.fonts = [] }
+    l.set_rest("Theme", if parts == 0 { "" } else { std.json.encode(t.text()) })
+    l.set_option("ApplyTheme", parts != 0)
+    l.set_option_to("ThemeOptions", "$parts")
+}
+
+/// The colours and fonts here as the theme of a layout.
+fn layout_theme(look: LookSettings, parts: i64) -> str {
+    let c = look.look().raw
     let used: Vec<fycore.qt_theme.Used> = []
     for x in palette_of(c) {
         let parts = x.0.split(".")
         for i in 0..ROLES.len() { if ROLES[i] == parts[1] { used.push(fycore.qt_theme.Used { role: i, group: if parts[0] == "all" { 5 } else { 1 }, argb: 0xff00_0000 | x.1 }) } }
     }
-    fycore.qt_theme.Theme { name: c.name.clone(), colours: used }.text()
+    let fonts: Vec<fycore.qt_theme.UsedFont> = []
+    for x in [("", look.font.clone()), (LYRICS_CLASS.clone(), look.lyrics_font.clone())] { if !fycore.text.trimmed(x.1).is_empty() { fonts.push(fycore.qt_theme.UsedFont { of: x.0.clone(), family: fycore.text.trimmed(x.1) }) } }
+    fycore.qt_theme.Theme { name: c.name.clone(), colours: if parts & 1 == 1 { used } else { [] }, fonts: if parts & 2 == 2 { fonts } else { [] } }.text()
 }
