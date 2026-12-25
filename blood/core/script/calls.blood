@@ -375,20 +375,20 @@ priv fn percent_encoded(s: str, keep: str) -> str {
 
 /// The value of a query in an address, as Qt writes it: what's written as `%XX` already stays that, unless it needn't be.
 fn as_query(s: str) -> str {
+    // One that isn't followed by a code means that nothing is written that way.
+    for i in 0..s.len() { if s.byte(i) == '%' {
+        if i + 2 >= s.len() || hex_digit(s.byte(i + 1)) > 15 || hex_digit(s.byte(i + 2)) > 15 { return percent_encoded(s, IN_QUERY) }
+    } }
     let out: str = ""
     let from: u64 = 0
     let i: u64 = 0
     while i < s.len() {
-        if s.byte(i) != '%' || i + 2 >= s.len() {
+        if s.byte(i) != '%' {
             i += 1
             continue
         }
         let high = hex_digit(s.byte(i + 1))
         let low = hex_digit(s.byte(i + 2))
-        if high > 15 || low > 15 {
-            i += 1
-            continue
-        }
         out.push(percent_encoded(s[from..i].clone(), IN_QUERY))
         let value = high * 16 + low
         if std.text.is_ascii_alnum(value) || value == '-' || value == '.' || value == '_' || value == '~' { out.push_byte(value) } else { out.push("%${std.text.fmt_hex_u64_upper(value.to_u64(), 2)}") }
