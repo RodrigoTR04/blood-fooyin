@@ -748,12 +748,20 @@
         <translation>Nom predefinit</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Pista no trobada</translation>
+    </message>
+    <message>
         <source>Are you sure?</source>
         <translation>N'estàs segur?</translation>
     </message>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation type="unfinished">Les metadades dels fitxers associats se sobreescriuran.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Continua</translation>
     </message>
     <message>
         <source>Save</source>
@@ -774,6 +782,10 @@
     <message>
         <source>Create</source>
         <translation>Crea</translation>
+    </message>
+    <message>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Continua sempre la reproducció si una pista no està disponible</translation>
     </message>
 </context>
 <context>
@@ -1199,6 +1211,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activat</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Mostra els controls</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Medium</source>
@@ -1261,10 +1284,6 @@
 </context>
 <context>
     <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Activat</translation>
-    </message>
     <message>
         <source>Sort Script</source>
         <translation type="unfinished">Script d'ordenació</translation>
@@ -1335,6 +1354,10 @@
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Temps que s'ha trigat</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation type="unfinished">Títol</translation>
@@ -1473,6 +1496,13 @@
     <message>
         <source>Playlist Tabs</source>
         <translation>Pestanyes de llista de reproducció</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Extensions compatibles</translation>
     </message>
 </context>
 <context>
@@ -1790,10 +1820,6 @@
     <message>
         <source>Show splitter handles</source>
         <translation>Mostra els controls de divisió</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Mostra els controls</translation>
     </message>
     <message>
         <source>Expand/collapse animation</source>

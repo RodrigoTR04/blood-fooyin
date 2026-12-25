@@ -788,12 +788,20 @@
         <translation>Назва пресета</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Доріжку не знайдено</translation>
+    </message>
+    <message>
         <source>Are you sure?</source>
         <translation>Ви впевнені?</translation>
     </message>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation type="unfinished">Метадані у пов'язаних файлах будуть перезаписані.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Продовжити</translation>
     </message>
     <message>
         <source>Save</source>
@@ -814,6 +822,10 @@
     <message>
         <source>Create</source>
         <translation>Створити</translation>
+    </message>
+    <message>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Завжди продовжувати відтворення, якщо доріжка недоступна</translation>
     </message>
 </context>
 <context>
@@ -1243,6 +1255,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Увімкнено</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Показувати елементи керування</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Medium</source>
@@ -1309,10 +1332,6 @@
 </context>
 <context>
     <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Увімкнено</translation>
-    </message>
     <message>
         <source>Sort Script</source>
         <translation type="unfinished">Сортування сценаріїв</translation>
@@ -1383,6 +1402,10 @@
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Витрачений час</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Назва</translation>
@@ -1537,6 +1560,13 @@
     <message>
         <source>Playlist Tabs</source>
         <translation>Вкладки списків відтворення</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Підтримувані розширення</translation>
     </message>
 </context>
 <context>
@@ -1850,10 +1880,6 @@
     <message>
         <source>Show splitter handles</source>
         <translation>Показувати роздільники</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Показувати елементи керування</translation>
     </message>
     <message>
         <source>Expand/collapse animation</source>

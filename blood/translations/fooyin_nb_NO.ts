@@ -173,6 +173,10 @@
         <translation type="unfinished">Navn</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation type="unfinished">Fortsett</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Lagre</translation>
     </message>
@@ -352,6 +356,13 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Vis kontroller</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Sample rate</source>
@@ -384,6 +395,13 @@
     <message>
         <source>Language</source>
         <translation>Språk</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Støttede utvidelser</translation>
     </message>
 </context>
 <context>
@@ -484,10 +502,6 @@
     <message>
         <source>Click Behaviour</source>
         <translation type="unfinished">Klikk-adferd</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Vis kontroller</translation>
     </message>
     <message>
         <source>Show icons</source>
@@ -678,6 +692,13 @@
     <message>
         <source>Set as root</source>
         <translation>Sett som hovedmappe</translation>
+    </message>
+</context>
+<context>
+    <name>records</name>
+    <message>
+        <source>Time</source>
+        <translation>Tid</translation>
     </message>
 </context>
 <context>

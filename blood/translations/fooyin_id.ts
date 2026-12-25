@@ -410,6 +410,13 @@
     </message>
 </context>
 <context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Ekstensi yang didukung</translation>
+    </message>
+</context>
+<context>
     <name>look</name>
     <message>
         <source>Rename…</source>

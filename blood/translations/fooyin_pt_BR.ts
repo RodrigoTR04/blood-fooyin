@@ -520,12 +520,20 @@
         <translation>Nome da predefinição</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Faixa não encontrada</translation>
+    </message>
+    <message>
         <source>Are you sure?</source>
         <translation type="unfinished">Tem certeza?</translation>
     </message>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation type="unfinished">Os metadados nos arquivos associados serão substituídos.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Continuar</translation>
     </message>
     <message>
         <source>Save</source>
@@ -538,6 +546,10 @@
     <message>
         <source>Create</source>
         <translation>Criar</translation>
+    </message>
+    <message>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Sempre continue a reprodução se uma faixa não estiver disponível</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -923,6 +935,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Habilitado</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Exibir controles</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Mono</source>
@@ -977,10 +1000,6 @@
 </context>
 <context>
     <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Habilitado</translation>
-    </message>
     <message>
         <source>Restore Defaults</source>
         <translation>Restaurar padrões</translation>
@@ -1141,6 +1160,13 @@
     <message>
         <source>Playlist Tabs</source>
         <translation>Abas da lista de reprodução</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Extensões suportadas</translation>
     </message>
 </context>
 <context>
@@ -1406,10 +1432,6 @@
     <message>
         <source>Show splitter handles</source>
         <translation>Mostrar alças do separador</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Exibir controles</translation>
     </message>
     <message>
         <source>Expand/collapse animation</source>

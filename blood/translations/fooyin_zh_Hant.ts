@@ -1615,6 +1615,10 @@ Changes apply to newly opened streams.</source>
         <translation>刪除配置 "%1"？</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>找無曲目</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>有尚未儲存的標籤變更。切換曲目之前進行儲存？</translation>
     </message>
@@ -1627,6 +1631,14 @@ Changes apply to newly opened streams.</source>
         <translation>關聯檔案中的詮釋資料將會被覆蓋。.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>繼續</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>是</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>儲存</translation>
     </message>
@@ -1637,10 +1649,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Import</source>
         <translation>匯入</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>是</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1683,8 +1691,8 @@ Changes apply to newly opened streams.</source>
         <translation>不再詢問</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>如果曲目無法供用，總是繼續進行播放</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1842,6 +1850,10 @@ Changes apply to newly opened streams.</source>
         <translation>
             <numerusform>%Ln 符合曲目</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2660,7 +2672,78 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>已經啟用</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>顯示控制</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>顯示名稱</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>顯示數值</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>自動等級</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>儲存預設集…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>節拍</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>音調</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>播放速率</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>前級擴大機</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>零等級</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>載入預設集…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;無設定&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;遺失&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>位元深度</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>選擇無</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>適中</translation>
@@ -2684,10 +2767,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>略過曲目中間的無聲靜音</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>音調</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2823,10 +2902,6 @@ Automatic uses the available processor threads.</source>
         <translation>欄位預設集在全部工具之間已為共用。.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>已經啟用</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>群組腳本</translation>
     </message>
@@ -2914,10 +2989,6 @@ Automatic uses the available processor threads.</source>
         <translation>選單</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>播放增益已經取消</translation>
     </message>
@@ -2932,6 +3003,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>佔用時間</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>標題</translation>
@@ -3320,6 +3395,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Enable all supported formats</source>
         <translation>啟用全部支援的格式</translation>
+    </message>
+    <message>
+        <source>Supported extensions</source>
+        <translation>支援的擴充功能</translation>
     </message>
 </context>
 <context>
@@ -3801,6 +3880,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Grouping</source>
         <translation type="unfinished">群組</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>取消掃瞄</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>狀態列設定…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -4454,10 +4541,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>單一點按 展開/縮合 節點</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>顯示控制</translation>
     </message>
     <message>
         <source>Controls position</source>
@@ -5165,10 +5248,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Scanning</source>
         <translation>掃瞄</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;無設定&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -7370,6 +7449,10 @@ Remove original: deletes the previous file or tag after saving.</source>
     <message>
         <source>Bit depth</source>
         <translation>位元深度</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>時間</translation>
     </message>
 </context>
 <context>

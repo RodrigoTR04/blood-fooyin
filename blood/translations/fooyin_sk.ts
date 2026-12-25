@@ -124,6 +124,10 @@
         <source>Name</source>
         <translation type="unfinished">Názov</translation>
     </message>
+    <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Skladba nenájdená</translation>
+    </message>
 </context>
 <context>
     <name>auto_page</name>
@@ -309,6 +313,13 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Povolené</translation>
+    </message>
+</context>
+<context>
     <name>fill_page</name>
     <message>
         <source>File names</source>
@@ -317,13 +328,6 @@
     <message>
         <source>File Name</source>
         <translation type="unfinished">Názov súboru</translation>
-    </message>
-</context>
-<context>
-    <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Povolené</translation>
     </message>
 </context>
 <context>

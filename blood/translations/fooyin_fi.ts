@@ -409,6 +409,21 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Tempo</source>
+        <translation type="unfinished">Tempo</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation type="unfinished">Äänenkorkeus</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Toisto kerroin</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Minimum silence duration to activate removal:</source>
@@ -425,10 +440,6 @@
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Ohita hiljaisuudet kappaleen sisällä</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation type="unfinished">Äänenkorkeus</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -494,6 +505,13 @@
     <message>
         <source>Type</source>
         <translation>Tyyppi</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Tuetut lisäosat</translation>
     </message>
 </context>
 <context>
@@ -955,6 +973,10 @@
     <message>
         <source>Bit depth</source>
         <translation>Bittisyvyys</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Aika</translation>
     </message>
 </context>
 <context>

@@ -1615,6 +1615,10 @@ Changes apply to newly opened streams.</source>
         <translation>レイアウト「%1」を削除しますか?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>トラックが見つかりません</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>未保存のタグの変更があります。トラックを切り替える前に保存しますか?</translation>
     </message>
@@ -1627,6 +1631,14 @@ Changes apply to newly opened streams.</source>
         <translation>関連するファイル内のメタデータは上書きされます。.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>続行</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>はい</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -1637,10 +1649,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Import</source>
         <translation>インポート</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>はい</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1683,8 +1691,8 @@ Changes apply to newly opened streams.</source>
         <translation>次回から確認しない</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>トラックが利用できない場合は常に再生を続行する</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1842,6 +1850,10 @@ Changes apply to newly opened streams.</source>
         <translation>
             <numerusform>%Ln 件の一致するトラック</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2676,7 +2688,78 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>有効化</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>コントロールを表示</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>名前を表示</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>値を表示</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>自動レベル調整</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>プリセットを保存…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>テンポ</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>ピッチ</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>再生速度</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>プリアンプ</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>レベルをゼロにする</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>プリセットの読み込み…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;未設定&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;未指定&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>ビット深度</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>すべて選択しない</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>普通</translation>
@@ -2700,10 +2783,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>トラック中間の無音をスキップする</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>ピッチ</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2839,10 +2918,6 @@ Automatic uses the available processor threads.</source>
         <translation>列プリセットはすべてのウィジェットで共有されます。.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>有効化</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>グループ化スクリプト</translation>
     </message>
@@ -2930,10 +3005,6 @@ Automatic uses the available processor threads.</source>
         <translation>メニュー</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>ReplayGain は無効です</translation>
     </message>
@@ -2948,6 +3019,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>所要時間</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>タイトル</translation>
@@ -3344,6 +3419,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Enable all supported formats</source>
         <translation>サポートされているすべての形式を有効にする</translation>
+    </message>
+    <message>
+        <source>Supported extensions</source>
+        <translation>サポートされる拡張機能</translation>
     </message>
 </context>
 <context>
@@ -3825,6 +3904,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Grouping</source>
         <translation>グループ</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>スキャンをキャンセル</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>ステータスバーの設定…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -4478,10 +4565,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>シングルクリックでノードを展開/折りたたむ</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>コントロールを表示</translation>
     </message>
     <message>
         <source>Controls position</source>
@@ -5209,10 +5292,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Scanning</source>
         <translation>スキャン</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;未設定&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -7546,6 +7625,10 @@ Remove original: deletes the previous file or tag after saving.</source>
     <message>
         <source>Bit depth</source>
         <translation>ビット深度</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>時間</translation>
     </message>
 </context>
 <context>

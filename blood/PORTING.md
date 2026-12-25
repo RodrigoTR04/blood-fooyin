@@ -64,7 +64,7 @@ See [GAPS.md](GAPS.md).
 
 Settings has the languages in `translations/`, which has to be next to the program, or in `~/.local/share/fooyin-blood/`. The
 files are like the C++ version's, so Qt Linguist opens them. They start with what that has translated already, which is at most
-1,930 of 3,900 texts, as the settings and menus have the same words. Texts about a number have the plural forms of each language.
+1,951 of 3,949 texts, as the settings and menus have the same words. Texts about a number have the plural forms of each language.
 The rest is in English. The window is in the desktop's
 language unless another one is chosen. `python3 tools/translations.py de` puts everything that can be translated in that language's file, and
 without a language it brings all of them up to date after texts changed.
@@ -103,6 +103,7 @@ Needs the FFmpeg (with `libswscale` and `libavfilter`), SoXR, PulseAudio, TagLib
 sh tools/fetch-wgpu.sh                      # once
 blood build fooyin.main -o fooyin           # or add --dev for a faster build
 ./fooyin ~/Music                            # adds the folder; later starts remember it
+python3 tools/install.py                    # optional: puts it in ~/.local with its menu entry and icons
 ```
 
 `pkg/` holds Blood 0.0.19's `ui` packages without their tests, plus the library folder for wgpu. See "Building the
@@ -144,6 +145,14 @@ interface" below for why.
 - `ß` is `ss` for every search. In the C++ version it isn't for some in quotes, so `"se"` finds `Straße` only here.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
+- With a file called `PORTABLE` next to the program everything is kept there, in `data` and `cache`.
+- Tags and pictures of the file that plays are written once another one plays or the player closes, so that it isn't disturbed.
+- What isn't loved any more on Last.fm or ListenBrainz stays loved here. Only new ones are taken over.
+- The presets for the equaliser that come along can't be changed or deleted, so there's nothing to restore.
+- Tempo, pitch and playback rate as parts of a layout change the first of these effects, and not a chosen copy. Tempo and rate
+  are the same setting, once with the pitch as it was and once without, so one takes the place of the other.
+- Artwork from Last.fm can be chosen. The C++ version has the code for it, but doesn't offer it.
+- Days and times in the statistics are written as in the United States there, and as 2026-12-25 and 16:05 everywhere else.
 - The library is in `~/.local/share/fooyin-blood/`, apart from the C++ version's, so neither can damage the other's.
 - A few small parts are in C, since Blood's window code or its calls of C can't do that. `desktop/pointer.c` stands between it
   and the system's libraries, passes everything on as it was, and notes other mouse buttons than the left one.

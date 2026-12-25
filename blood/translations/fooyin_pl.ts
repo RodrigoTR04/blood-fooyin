@@ -1351,6 +1351,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Usunąć układ „%1”?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Nie znaleziono utworu</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>Istnieją niezapisane zmiany tagów. Zapisać przed zmianą utworu?</translation>
     </message>
@@ -1361,6 +1365,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation>Metadane w powiązanych plikach zostaną nadpisane.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Kontynuuj</translation>
     </message>
     <message>
         <source>Save</source>
@@ -1411,8 +1419,8 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Nie pytaj ponownie</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Anuluj</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Zawsze kontynuuj odtwarzanie, jeśli utwór jest niedostępny</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1444,6 +1452,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Preview</source>
         <translation>Podgląd</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2160,7 +2172,66 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Włączone</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Pokazuj przyciski sterowania</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>Pokaż nazwę</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>Pokaż wartość</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation type="unfinished">Automatyczny poziom</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Tempo</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Tonacja</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Prędkość odtwarzania</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Przedwzmacniacz</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;nie ustawiono&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;brak&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>Procesor sygnałowy</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>Głębia bitowa</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Odznacz wszystkie</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>Średnio</translation>
@@ -2184,10 +2255,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Pomijaj ciszę w środku utworu</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>Tonacja</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2299,10 +2366,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Ustawienia kolumn są współdzielone przez wszystkie widżety.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>Włączone</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Skrypt grupujący</translation>
     </message>
@@ -2382,10 +2445,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Wycisz</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>Procesor sygnałowy</translation>
-    </message>
-    <message>
         <source>Scrobbling</source>
         <translation>Scrobblowanie</translation>
     </message>
@@ -2396,6 +2455,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Zajęło czasu</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Tytuł</translation>
@@ -2740,6 +2803,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Wspierane wtyczki</translation>
+    </message>
+</context>
+<context>
     <name>look</name>
     <message>
         <source>Rename…</source>
@@ -2935,6 +3005,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Grouping</source>
         <translation type="unfinished">Grupowanie</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Anuluj odświeżanie</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Ustawienia paska stanu…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -3265,10 +3343,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>Pojedyncze kliknięcie rozwija/zwija węzły</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>Pokazuj przyciski sterowania</translation>
     </message>
     <message>
         <source>Auto-expand if matching track count is at most</source>
@@ -3672,10 +3746,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Scanning</source>
         <translation>Odświeżanie</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;nie ustawiono&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -5421,6 +5491,10 @@ Usuń oryginał: usuwa poprzedni plik lub tag po zapisaniu.</translation>
     <message>
         <source>Bit depth</source>
         <translation>Głębia bitowa</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Czas</translation>
     </message>
 </context>
 <context>

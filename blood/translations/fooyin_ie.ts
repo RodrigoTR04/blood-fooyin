@@ -164,6 +164,10 @@
         <translation type="unfinished">Nómine</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation type="unfinished">Continuar</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Gardar</translation>
     </message>
@@ -401,6 +405,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activ</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Monstrar controles</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Mono</source>
@@ -420,13 +435,6 @@
     <message>
         <source>File Name</source>
         <translation>Nómine de file</translation>
-    </message>
-</context>
-<context>
-    <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Activ</translation>
     </message>
 </context>
 <context>
@@ -601,10 +609,6 @@
     <message>
         <source>Appearance</source>
         <translation type="unfinished">Aspecte</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Monstrar controles</translation>
     </message>
     <message>
         <source>Browser Mode</source>

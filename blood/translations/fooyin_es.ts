@@ -491,6 +491,10 @@
         <translation>Nombre predeterminado</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Pista no encontrada</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>Hay cambios de etiquetas sin guardar. ¿Guardar antes de cambiar pistas?</translation>
     </message>
@@ -503,6 +507,10 @@
         <translation>Los metadatos en los archivos asociados serán sobrescritos.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation type="unfinished">Continuar</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Guardar</translation>
     </message>
@@ -513,6 +521,10 @@
     <message>
         <source>Create</source>
         <translation type="unfinished">Crear</translation>
+    </message>
+    <message>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Siempre continuar reproduciendo si una pista no está disponible</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -883,6 +895,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Activado</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Mostrar controles</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Sample rate</source>
@@ -933,10 +956,6 @@
 </context>
 <context>
     <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Activado</translation>
-    </message>
     <message>
         <source>Restore Defaults</source>
         <translation>Restaurar predeterminados</translation>
@@ -1083,6 +1102,13 @@
     </message>
 </context>
 <context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Extenciones soportadas</translation>
+    </message>
+</context>
+<context>
     <name>look</name>
     <message>
         <source>Rename…</source>
@@ -1138,6 +1164,14 @@
     <message>
         <source>remove</source>
         <translation>remover</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Cancelar escaneo</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Configuración de la barra de estado…</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1277,10 +1311,6 @@
     <message>
         <source>Remember last tab</source>
         <translation>Recordar última pestaña</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Mostrar controles</translation>
     </message>
     <message>
         <source>Browser Mode</source>

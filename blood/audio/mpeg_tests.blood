@@ -29,6 +29,7 @@ test "MP3 files say how they were made" {
     assert told(first_frame("Xing", 15, "Lavf", 0, 0)) == "VBR|Lavf"
     assert told(first_frame("Xing", 15, "\u{1}\u{2}", 0, 0)) == "VBR|"
     assert told(first_frame("Nope", 15, "LAME3.100", 0, 0)) == "|"
+    assert mpeg_facts(first_frame("Xing", 15, "LAME3.100", 4, 500)).more[0].0 == "MP3_STEREO_MODE" && [x.0.clone() for x in mpeg_facts(first_frame("Info", 7, "LAME3.98.", 1, 320)).more].contains("ENC_DELAY")
     let whole = first_frame("Xing", 15, "LAME3.100", 4, 500)
     for n in 0..whole.len() { let _ = mpeg_facts([whole[i] for i in 0..n]) }
 }
@@ -43,5 +44,12 @@ test "files say which tags they have" {
         for name in ["flac", "ogg", "opus"] { assert origin_of(name) == "XiphComment  " }
         for name in ["wav", "aiff"] { assert origin_of(name).starts_with("ID3v2.") }
         assert origin_of("m4a") == "  " && origin_of("mp3").contains("ID3v2.")
+    }
+}
+
+test "the first frame of a file is found after its tags" {
+    provide { std.sys.Host } {
+        let more = mpeg_more("../tests/data/audio/audiotest.mp3")
+        assert more[0].0 == "MP3_STEREO_MODE" && mpeg_more("/nowhere.mp3").is_empty()
     }
 }

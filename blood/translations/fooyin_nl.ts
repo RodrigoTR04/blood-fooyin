@@ -264,6 +264,10 @@
         <translation>Naam van voorinstelling</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Het nummer is niet aangetroffen</translation>
+    </message>
+    <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation type="unfinished">De metagegevens in de bijbehorende bestanden worden overschreven.</translation>
     </message>
@@ -572,6 +576,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Ingeschakeld</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Bediening tonen</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Mono</source>
@@ -614,10 +629,6 @@
 </context>
 <context>
     <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Ingeschakeld</translation>
-    </message>
     <message>
         <source>Sort Script</source>
         <translation type="unfinished">Scripts sorteren</translation>
@@ -741,6 +752,13 @@
     <message>
         <source>Playlist Tabs</source>
         <translation>Afspeellijsttabladen</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Ondersteunde extensies</translation>
     </message>
 </context>
 <context>
@@ -919,10 +937,6 @@
     <message>
         <source>Show splitter handles</source>
         <translation>Splitshandvaten tonen</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Bediening tonen</translation>
     </message>
     <message>
         <source>Browser Mode</source>

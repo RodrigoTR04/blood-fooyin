@@ -1607,6 +1607,10 @@ Changes apply to newly opened streams.</source>
         <translation>删除布局“%1”？</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>未找到音轨</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>有未保存的标签更改。切换曲目前是否需要保存？</translation>
     </message>
@@ -1619,6 +1623,14 @@ Changes apply to newly opened streams.</source>
         <translation>关联文件中的元数据标签将被覆盖。.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>继续</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>是</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -1629,10 +1641,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Import</source>
         <translation>导入</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>是</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1675,8 +1683,8 @@ Changes apply to newly opened streams.</source>
         <translation>不再询问</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>如果有音轨不可用则继续播放下一首</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1834,6 +1842,10 @@ Changes apply to newly opened streams.</source>
         <translation>
             <numerusform>%Ln 条匹配的曲目</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2631,7 +2643,78 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>启用</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>显示控件</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>显示名称</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>显示值</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>自动级别</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>保存预设…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>计时</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>音调</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>播放速率</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>前置放大器</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>零级</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>加载预设…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;未设置&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;缺失&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>数字信号处理</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>位深度</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>选择无</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>适中</translation>
@@ -2655,10 +2738,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>跳过歌曲中间的静音部分</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>音调</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2794,10 +2873,6 @@ Changes apply to newly opened streams.</source>
         <translation>列预设在所有组件之间共享。.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>启用</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>分组脚本</translation>
     </message>
@@ -2885,10 +2960,6 @@ Changes apply to newly opened streams.</source>
         <translation>菜单</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>数字信号处理</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>重放增益已禁用</translation>
     </message>
@@ -2903,6 +2974,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>用时</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>标题</translation>
@@ -3291,6 +3366,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Enable all supported formats</source>
         <translation>启用所有支持的格式</translation>
+    </message>
+    <message>
+        <source>Supported extensions</source>
+        <translation>支持的扩展</translation>
     </message>
 </context>
 <context>
@@ -3774,6 +3853,14 @@ Changes apply to newly opened streams.</source>
         <translation type="unfinished">分组</translation>
     </message>
     <message>
+        <source>Cancel scan</source>
+        <translation>取消扫描</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>状态栏设置…</translation>
+    </message>
+    <message>
         <source>Restore playlist order</source>
         <translation>恢复播放列表顺序</translation>
     </message>
@@ -4190,10 +4277,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>单击即可展开/折叠节点</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>显示控件</translation>
     </message>
     <message>
         <source>Controls position</source>
@@ -4901,10 +4984,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Scanning</source>
         <translation>正在扫描</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;未设置&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -7098,6 +7177,10 @@ Remove original: deletes the previous file or tag after saving.</source>
     <message>
         <source>Bit depth</source>
         <translation>位深度</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>时间</translation>
     </message>
 </context>
 <context>

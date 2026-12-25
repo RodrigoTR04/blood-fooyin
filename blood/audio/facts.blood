@@ -7,6 +7,8 @@ pub struct Facts {
     pub profile: str = ""
     /// How many bits each sample has, or 0 if that means nothing for the format or it isn't known.
     pub bits: u64 = 0
+    /// What else its first bytes say.
+    pub more: Vec<(str, str)> = []
 }
 
 /// Where a codec has its long name and its number.
@@ -22,8 +24,12 @@ pub fn read_facts(t: fycore.Track) -> Facts needs { Ffmpeg, Libarchive, Songs, s
 }
 
 /// Answers each track with its key and what's known about its file, until `wanted` closes.
-pub fn run_facts(wanted: std.sync.Channel<fycore.Track>, found: std.sync.Channel<(str, Facts)>) needs { Ffmpeg, Libarchive, Songs, std.Unsafe } {
-    while move (try wanted.recv()).ok() is .Some(t) { let _ = found.send((t.key(), read_facts(t))) }
+pub fn run_facts(wanted: std.sync.Channel<fycore.Track>, found: std.sync.Channel<(str, Facts)>) needs { std.sys.Fs, Ffmpeg, Libarchive, Songs, std.Unsafe } {
+    while move (try wanted.recv()).ok() is .Some(t) {
+        let f = read_facts(t)
+        if std.text.lower(t.path).ends_with(".mp3") { f.more = mpeg_more(t.path) }
+        let _ = found.send((t.key(), move f))
+    }
 }
 
 fn Decoder.facts(d: Decoder) -> Facts needs { Ffmpeg, std.Unsafe } {

@@ -1619,6 +1619,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Smazat vzhled „%1“?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>Skladba nenalezena</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>Nebyly uloženy změny tagů. Uložit před změnou skladby?</translation>
     </message>
@@ -1631,6 +1635,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Metadata v souborech budou přepsána.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>Pokračovat</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Ano</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Uložit</translation>
     </message>
@@ -1641,10 +1653,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Import</source>
         <translation>Importovat</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Ano</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1687,8 +1695,8 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Příště se neptat</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Zrušit</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>Pokračovat v přehrávání i když je skladba nedostupná</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1848,6 +1856,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
             <numerusform>%Ln odpovídající skladby</numerusform>
             <numerusform>%Ln odpovídajících skladeb</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušit</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2684,7 +2696,78 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Povoleno</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Zobrazit tlačítka</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>Zobrazit název</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>Zobrazit hodnotu</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>Vyrovnat</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>Uložit předvolbu…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Tempo</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Tón</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Rychlost přehrávání</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Předzesílení</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>Úroveň nuly</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>Načíst předvolbu…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;nenastaveno&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;nenalezeno&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>Bitová hloubka</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Zrušit výběr</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>Střední</translation>
@@ -2708,10 +2791,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Přeskočit ticho uvnitř skladby</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>Tón</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2847,10 +2926,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Předvolby sloupců jsou sdíleny všemi widgety.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>Povoleno</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Skript pro seskupení</translation>
     </message>
@@ -2938,10 +3013,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Nabídka</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>ReplayGain zakázáno</translation>
     </message>
@@ -2956,6 +3027,10 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Uplynulý čas</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Název</translation>
@@ -3352,6 +3427,10 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Enable all supported formats</source>
         <translation>Povolit všechny podporované formáty</translation>
+    </message>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Podporované přípony</translation>
     </message>
 </context>
 <context>
@@ -3841,6 +3920,14 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Grouping</source>
         <translation>Seskupení</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Zrušit skenování</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Nastavení stavového řádku…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -4494,10 +4581,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>Kliknutí rozbalí / sbalí uzly</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>Zobrazit tlačítka</translation>
     </message>
     <message>
         <source>Controls position</source>
@@ -5229,10 +5312,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Scanning</source>
         <translation>Analyzování</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;nenastaveno&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -7581,6 +7660,10 @@ Odstranit originál: po uložení smaže soubor, nebo tag obsahující předchoz
     <message>
         <source>Bit depth</source>
         <translation>Bitová hloubka</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Čas</translation>
     </message>
 </context>
 <context>

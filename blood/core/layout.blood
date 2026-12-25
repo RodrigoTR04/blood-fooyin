@@ -276,6 +276,17 @@ priv fn read_node(mut l: Layout, v: std.json.Value, depth: u64) -> Option<u64> {
             }
         }
     }
+    // The C++ version writes one it doesn't know as an empty place that remembers it.
+    if node.widget == "Dummy" { for i in 0..node.config.len() { if node.config[i].0 == "MissingWidget" {
+        let name = (try std.json.decode<str>(node.config[i].1)).ok() ?? ""
+        let own: Vec<(str, str)> = []
+        for c in node.config { if c.0 == "MissingWidgetData" { if (try std.json.decode<std.json.Value>(c.1)).ok() is .Some(v) { if v is .Object { keys, values } { for k in 0..keys.len() { own.push((keys[k].clone(), std.json.encode(values[k]))) } } } } }
+        if !name.is_empty() {
+            node.widget = name
+            node.config = own
+        }
+        break
+    } } }
     if node.is_split() {
         let sizes = read_sizes(state)
         for i in 0..node.children.len() {

@@ -1478,6 +1478,10 @@ Changes apply to newly opened streams.</source>
         <translation>Layout "%1" löschen?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>Titel nicht gefunden</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>Es gibt ungespeicherte Änderungen an Tags. Vor dem Titelwechsel speichern?</translation>
     </message>
@@ -1488,6 +1492,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation>Metadaten in den zugehörigen Dateien werden überschrieben.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Fortsetzen</translation>
     </message>
     <message>
         <source>Save</source>
@@ -1542,8 +1550,8 @@ Changes apply to newly opened streams.</source>
         <translation>Nicht noch einmal fragen</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Abbrechen</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>Immer weiter abspielen, wenn ein Titel nicht verfügbar ist</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -1575,6 +1583,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Preview</source>
         <translation>Vorschau</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2329,7 +2341,78 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Aktiviert</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Zeige Steuerung</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>Name anzeigen</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>Wert anzeigen</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>Automatischer Pegel</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation type="unfinished">Voreinstellung speichern…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Tempo</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Tonhöhe</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Wiedergabegeschwindigkeit</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Vorverstärker</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>Nullpegel</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>Voreinstellung laden…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;nicht gesetzt&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;fehlend&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>Auflösung</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Alle abwählen</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>Mittelschnell</translation>
@@ -2353,10 +2436,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Stille in Titeln überspringen</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>Tonhöhe</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2468,10 +2547,6 @@ Changes apply to newly opened streams.</source>
         <translation>Spalten-Voreinstellungen werden mit allen Widgets geteilt.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>Aktiviert</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Gruppierungs-Skript</translation>
     </message>
@@ -2555,10 +2630,6 @@ Changes apply to newly opened streams.</source>
         <translation>Stummschalten</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>Scrobbling</source>
         <translation>Scrobbling</translation>
     </message>
@@ -2569,6 +2640,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Benötigte Zeit</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Titel</translation>
@@ -2938,6 +3013,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name of the playlist</source>
         <translation>Name der Widergabeliste</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Unterstützte Erweiterungen</translation>
     </message>
 </context>
 <context>
@@ -3370,6 +3452,14 @@ Changes apply to newly opened streams.</source>
         <translation type="unfinished">Gruppierung</translation>
     </message>
     <message>
+        <source>Cancel scan</source>
+        <translation>Überprüfung abbrechen</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Statusleisten-Einstellungen…</translation>
+    </message>
+    <message>
         <source>Restore playlist order</source>
         <translation>Wiedergabelisten-Reihenfolge wiederherstellen</translation>
     </message>
@@ -3726,10 +3816,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>Einzel-Klick klappt Knoten aus/ein</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>Zeige Steuerung</translation>
     </message>
     <message>
         <source>Auto-expand if matching track count is at most</source>
@@ -4228,10 +4314,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Scanning</source>
         <translation>Scanne</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;nicht gesetzt&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -6074,6 +6156,10 @@ Original entfernen: löscht die ursprüngliche Datei oder Metadaten nach dem Spe
     <message>
         <source>Bit depth</source>
         <translation>Samplingtiefe</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Zeit</translation>
     </message>
 </context>
 <context>

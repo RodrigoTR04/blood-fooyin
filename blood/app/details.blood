@@ -177,6 +177,15 @@ pub fn Player.show_details(mut p: Player) {
 pub fn Player.take_facts(mut p: Player, key: str, f: fyaudio.Facts) {
     if (!p.details.open && p.shown_part("SelectionInfo") is .None) || key != p.details.asked { return }
     p.details.asked = ""
+    if !f.more.is_empty() {
+        let lines = [("<${x.0}>", x.1.clone()) for x in f.more]
+        let there = false
+        for s in mut p.details.sections { if s.title == "Other" {
+            there = true
+            for l in lines { s.lines.push(l.clone()) }
+        } }
+        if !there { p.details.sections.push(fycore.Section { title: "Other", lines }) }
+    }
     // The library may know some of it.
     let known = false
     for s in p.details.sections { for l in s.lines { if l.0 == "Bit Depth" { known = true } } }

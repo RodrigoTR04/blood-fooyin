@@ -816,12 +816,20 @@
         <translation>Nom du Préréglage</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Piste Introuvable</translation>
+    </message>
+    <message>
         <source>Are you sure?</source>
         <translation>Êtes-vous sûr(e) ?</translation>
     </message>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation type="unfinished">Les métadonnées des fichiers associés seront écrasées.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Poursuivre</translation>
     </message>
     <message>
         <source>Save</source>
@@ -856,8 +864,8 @@
         <translation>Réinitialiser</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Poursuivre la lecture si une piste n'est pas disponible</translation>
     </message>
     <message>
         <source>Replace</source>
@@ -885,6 +893,10 @@
     <message>
         <source>Preview</source>
         <translation>Aperçu</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -1450,6 +1462,21 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Actif</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Afficher les contrôles</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Pré-amplification</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
     <message>
         <source>Medium</source>
@@ -1533,10 +1560,6 @@
 <context>
     <name>filter_columns</name>
     <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Actif</translation>
-    </message>
-    <message>
         <source>Sort Script</source>
         <translation type="unfinished">Script de tri</translation>
     </message>
@@ -1606,6 +1629,10 @@
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Temps passé</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Titre</translation>
@@ -1776,6 +1803,13 @@
     <message>
         <source>Playlist Tabs</source>
         <translation>Onglets de Listes de Lecture</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Extensions supportées</translation>
     </message>
 </context>
 <context>
@@ -2117,10 +2151,6 @@
     <message>
         <source>Show splitter handles</source>
         <translation>Afficher les limites des séparateurs</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Afficher les contrôles</translation>
     </message>
     <message>
         <source>Expand/collapse animation</source>

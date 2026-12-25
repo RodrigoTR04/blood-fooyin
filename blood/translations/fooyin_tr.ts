@@ -289,6 +289,14 @@
         <translation type="unfinished">Ad</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Parça Bulunamadı</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Devam et</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Kaydet</translation>
     </message>
@@ -299,6 +307,10 @@
     <message>
         <source>Create</source>
         <translation>Yarat</translation>
+    </message>
+    <message>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Bir parça mevcut değilse her zaman oynatmaya devam et</translation>
     </message>
 </context>
 <context>
@@ -488,6 +500,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Etkin</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Kontrolleri göster</translation>
+    </message>
+</context>
+<context>
     <name>field_lists</name>
     <message>
         <source>Show header</source>
@@ -507,10 +530,6 @@
 </context>
 <context>
     <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Etkin</translation>
-    </message>
     <message>
         <source>Restore Defaults</source>
         <translation>Varsayılana dön</translation>
@@ -632,6 +651,13 @@
     <message>
         <source>Type</source>
         <translation>Tür</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Desteklenen eklentiler</translation>
     </message>
 </context>
 <context>
@@ -764,10 +790,6 @@
     <message>
         <source>Click Behaviour</source>
         <translation type="unfinished">Tıklama Davranışı</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Kontrolleri göster</translation>
     </message>
     <message>
         <source>Browser Mode</source>

@@ -21,6 +21,7 @@ priv fn powers() -> Vec<Power> {
     ]
 }
 
+priv const LOGOUT: u32 = 1
 priv const SUSPEND: u32 = 4
 /// The screen going off, for GNOME and the portal.
 priv const IDLE: u32 = 8
@@ -73,7 +74,8 @@ fn Awake.step(mut a: Awake) -> Option<Errand> {
         return .Some(call(p.service, p.path, p.interface, p.release, "u", body))
     }
     a.screen_asked = a.screen
-    let what = if a.screen { SUSPEND + IDLE } else { SUSPEND }
+    // Logging out asks first too, as with the C++ version.
+    let what = if a.screen { LOGOUT + SUSPEND + IDLE } else { LOGOUT + SUSPEND }
     match if a.only_screen { 1 } else { a.at } {
         0 => {
             body.text("org.fooyin.fooyin")

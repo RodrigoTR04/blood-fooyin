@@ -1457,6 +1457,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Delete layout “%1”?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Track Not Found</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>There are unsaved tag changes. Save before switching tracks?</translation>
     </message>
@@ -1467,6 +1471,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Metadata in the associated files will be overwritten.</source>
         <translation>Metadata in the associated files will be overwritten.</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Continue</translation>
     </message>
     <message>
         <source>Save</source>
@@ -1517,8 +1525,8 @@ Changes apply to newly opened streams.</translation>
         <translation>Do not ask again</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Cancel</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Always continue playing if a track is unavailable</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1558,6 +1566,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Preview</source>
         <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2285,7 +2297,78 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Enabled</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Show controls</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>Show name</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>Show value</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>Auto level</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation type="unfinished">Save Preset…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Tempo</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Pitch</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Playback Rate</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Preamp</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>Zero level</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>Load preset…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;not set&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;missing&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>Bitdepth</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Select none</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>Medium</translation>
@@ -2309,10 +2392,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Skip silence in the middle of a track</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>Pitch</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2424,10 +2503,6 @@ Changes apply to newly opened streams.</translation>
         <translation>Column presets are shared across all widgets.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>Enabled</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Grouping script</translation>
     </message>
@@ -2507,10 +2582,6 @@ Changes apply to newly opened streams.</translation>
         <translation type="unfinished">Mute</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>ReplayGain disabled</translation>
     </message>
@@ -2525,6 +2596,10 @@ Changes apply to newly opened streams.</translation>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Time taken</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Title</translation>
@@ -2873,6 +2948,13 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Supported extensions</translation>
+    </message>
+</context>
+<context>
     <name>look</name>
     <message>
         <source>Rename…</source>
@@ -3124,6 +3206,14 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Grouping</source>
         <translation type="unfinished">Grouping</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Cancel scan</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Status bar settings…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -3508,10 +3598,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>Single-click expands/collapses nodes</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>Show controls</translation>
     </message>
     <message>
         <source>Auto-expand if matching track count is at most</source>
@@ -4018,10 +4104,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Scanning</source>
         <translation>Scanning</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;not set&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -5908,6 +5990,10 @@ Remove original: deletes the previous file or tag after saving.</translation>
     <message>
         <source>Bit depth</source>
         <translation>Bit depth</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Time</translation>
     </message>
 </context>
 <context>

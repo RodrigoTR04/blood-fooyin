@@ -317,6 +317,14 @@
         <translation type="unfinished">Pavadinimas</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation type="unfinished">Daina nerasta</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished">Tęsti</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Išsaugoti</translation>
     </message>
@@ -327,6 +335,10 @@
     <message>
         <source>Create</source>
         <translation>Sukurti</translation>
+    </message>
+    <message>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation type="unfinished">Visada testi grojimą jei daina yra nepasiekiama</translation>
     </message>
 </context>
 <context>
@@ -555,6 +567,17 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation type="unfinished">Įjungta</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation type="unfinished">Rodyti valdymo mygtukus</translation>
+    </message>
+</context>
+<context>
     <name>field_lists</name>
     <message>
         <source>Show header</source>
@@ -582,13 +605,6 @@
     <message>
         <source>File Name</source>
         <translation>Failo pavadinimas</translation>
-    </message>
-</context>
-<context>
-    <name>filter_columns</name>
-    <message>
-        <source>Enabled</source>
-        <translation type="unfinished">Įjungta</translation>
     </message>
 </context>
 <context>
@@ -697,6 +713,13 @@
     </message>
 </context>
 <context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Palaikomi išplėtimai</translation>
+    </message>
+</context>
+<context>
     <name>look</name>
     <message>
         <source>Rename…</source>
@@ -800,10 +823,6 @@
     <message>
         <source>Show splitter handles</source>
         <translation>Rodyti skirstytuvo rankenas</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation type="unfinished">Rodyti valdymo mygtukus</translation>
     </message>
     <message>
         <source>Browser Mode</source>

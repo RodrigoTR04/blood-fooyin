@@ -335,6 +335,10 @@
         <translation>Esiste già una preimpostazione denominata ‘%1’. Sovrascriverla?</translation>
     </message>
     <message>
+        <source>Yes</source>
+        <translation>Si</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Salva</translation>
     </message>
@@ -347,20 +351,12 @@
         <translation>Importa</translation>
     </message>
     <message>
-        <source>Yes</source>
-        <translation>Si</translation>
-    </message>
-    <message>
         <source>Overwrite</source>
         <translation>Sovrascrivi</translation>
     </message>
     <message>
         <source>Reset</source>
         <translation>Reimposta</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancella</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -468,6 +464,10 @@
     <message>
         <source>Preview</source>
         <translation>Anteprima</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancella</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -1042,7 +1042,38 @@
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Abilitato</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Mostra controlli</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>Salva preimpostazione…</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Preamplificatore</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;non impostato&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Deseleziona tutto</translation>
+    </message>
     <message>
         <source>Sample rate</source>
         <translation>Frequenza di campionamento</translation>
@@ -1105,10 +1136,6 @@
 <context>
     <name>filter_columns</name>
     <message>
-        <source>Enabled</source>
-        <translation>Abilitato</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Script di raggruppamento</translation>
     </message>
@@ -1158,10 +1185,6 @@
     <message>
         <source>Position</source>
         <translation>Posizione</translation>
-    </message>
-    <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
     </message>
     <message>
         <source>Off</source>
@@ -1254,6 +1277,13 @@
     <message>
         <source>Name of the playlist</source>
         <translation>Nome della playlist</translation>
+    </message>
+</context>
+<context>
+    <name>loaders</name>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Estensioni supportate</translation>
     </message>
 </context>
 <context>
@@ -1474,10 +1504,6 @@
         <translation>Espandi schede per riempire spazio vuoto</translation>
     </message>
     <message>
-        <source>Show controls</source>
-        <translation>Mostra controlli</translation>
-    </message>
-    <message>
         <source>Browser Mode</source>
         <translation>Modalità browser</translation>
     </message>
@@ -1669,10 +1695,6 @@
 </context>
 <context>
     <name>page_views</name>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;non impostato&gt;</translation>
-    </message>
     <message>
         <source>Refresh</source>
         <translation>Aggiorna</translation>
@@ -2068,6 +2090,10 @@
     <message>
         <source>Bit depth</source>
         <translation>Profondità in bit</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Tempo</translation>
     </message>
 </context>
 <context>

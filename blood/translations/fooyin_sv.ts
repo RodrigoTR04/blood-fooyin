@@ -1563,6 +1563,10 @@ Changes apply to newly opened streams.</source>
         <translation>Radera layout ”%1”?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>Spår hittades inte</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>Det finns osparade taggändringar. Spara innan spårbyte?</translation>
     </message>
@@ -1575,6 +1579,14 @@ Changes apply to newly opened streams.</source>
         <translation>Metadata i de associerade filerna kommer överskrivas.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>Fortsätt</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Ja</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Spara</translation>
     </message>
@@ -1585,10 +1597,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Import</source>
         <translation>Importera</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Ja</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1631,8 +1639,8 @@ Changes apply to newly opened streams.</source>
         <translation>Fråga inte igen</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Avbryt</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>Fortsätt alltid spela om ett spår är otillgängligt</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1787,6 +1795,10 @@ Changes apply to newly opened streams.</source>
             <numerusform>%Ln matchande spår</numerusform>
             <numerusform>%Ln matchande spår</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2598,7 +2610,78 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>På</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Visa kontroller</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>Visa namn</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>Visa värde</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>Autonivå</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>Spara förinställning…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Tempo</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Tönhöjd</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Uppspelningstakt</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Förförstärkning</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>Nollnivå</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>Läs in förinställning…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;ej satt&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;saknas&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>Bitdjup</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Välj ingen</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>Medium</translation>
@@ -2622,10 +2705,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Hoppa över tystnad i mitten av ett spår</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>Tönhöjd</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2761,10 +2840,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Kolumnförinställningar är delade mellan alla widgetar.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>På</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Grupperingsskript</translation>
     </message>
@@ -2852,10 +2927,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Meny</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>ReplayGain av</translation>
     </message>
@@ -2870,6 +2941,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Tid tagen</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Titel</translation>
@@ -3258,6 +3333,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Enable all supported formats</source>
         <translation>Sätt på alla stödda format</translation>
+    </message>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Stödda ändelser</translation>
     </message>
 </context>
 <context>
@@ -3727,6 +3806,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Grouping</source>
         <translation>Gruppering</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Avbryt skanning</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Statusfältinställningar…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -4217,10 +4304,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>Enkelklick expanderar/kollapsar noder</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>Visa kontroller</translation>
     </message>
     <message>
         <source>Controls position</source>
@@ -4890,10 +4973,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Scanning</source>
         <translation>Skanning</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;ej satt&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -7036,6 +7115,10 @@ Ta bort ursprungliga: Raderar den förra filen eller taggen efter sparande.</tra
     <message>
         <source>Bit depth</source>
         <translation>Bitdjup</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Tid</translation>
     </message>
 </context>
 <context>

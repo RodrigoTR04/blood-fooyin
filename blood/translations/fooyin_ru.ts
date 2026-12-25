@@ -1619,6 +1619,10 @@ Changes apply to newly opened streams.</source>
         <translation>Удалить макет «%1»?</translation>
     </message>
     <message>
+        <source>Track Not Found</source>
+        <translation>Трек не найден</translation>
+    </message>
+    <message>
         <source>There are unsaved tag changes. Save before switching tracks?</source>
         <translation>Есть несохранённые изменения тегов. Сохранить перед переключением дорожек?</translation>
     </message>
@@ -1631,6 +1635,14 @@ Changes apply to newly opened streams.</source>
         <translation>Метаданные в связанных файлах будут перезаписаны.</translation>
     </message>
     <message>
+        <source>Continue</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Да</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
@@ -1641,10 +1653,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Import</source>
         <translation>Импорт</translation>
-    </message>
-    <message>
-        <source>Yes</source>
-        <translation>Да</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1687,8 +1695,8 @@ Changes apply to newly opened streams.</source>
         <translation>Больше не спрашивать</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Отмена</translation>
+        <source>Always continue playing if a track is unavailable</source>
+        <translation>Всегда продолжать проигрывание, если трек недоступен</translation>
     </message>
     <message>
         <source>Don't show this again</source>
@@ -1848,6 +1856,10 @@ Changes apply to newly opened streams.</source>
             <numerusform>%Ln подходящих трека</numerusform>
             <numerusform>%Ln подходящих треков</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
     </message>
     <message>
         <source>Query:</source>
@@ -2684,7 +2696,78 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>effect_parts</name>
+    <message>
+        <source>Enabled</source>
+        <translation>Включено</translation>
+    </message>
+    <message>
+        <source>Show controls</source>
+        <translation>Показать элементы управления</translation>
+    </message>
+    <message>
+        <source>Show name</source>
+        <translation>Показать название</translation>
+    </message>
+    <message>
+        <source>Show value</source>
+        <translation>Показать значение</translation>
+    </message>
+    <message>
+        <source>Auto level</source>
+        <translation>Автоуровень</translation>
+    </message>
+    <message>
+        <source>Save preset…</source>
+        <translation>Сохранить предустановку…</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Темп</translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <translation>Высота тона</translation>
+    </message>
+    <message>
+        <source>Playback rate</source>
+        <translation>Скорость воспроизведения</translation>
+    </message>
+    <message>
+        <source>Preamp</source>
+        <translation>Предусиление</translation>
+    </message>
+    <message>
+        <source>Zero level</source>
+        <translation>Нулевой уровень</translation>
+    </message>
+    <message>
+        <source>Load preset…</source>
+        <translation>Загрузить предустановку…</translation>
+    </message>
+</context>
+<context>
     <name>equaliser</name>
+    <message>
+        <source>&lt;not set&gt;</source>
+        <translation>&lt;не задано&gt;</translation>
+    </message>
+    <message>
+        <source>&lt;missing&gt;</source>
+        <translation>&lt;отсутствует&gt;</translation>
+    </message>
+    <message>
+        <source>DSP</source>
+        <translation>DSP</translation>
+    </message>
+    <message>
+        <source>Bitdepth</source>
+        <translation>Разрядность</translation>
+    </message>
+    <message>
+        <source>Select none</source>
+        <translation>Снять все</translation>
+    </message>
     <message>
         <source>Medium</source>
         <translation>Средний</translation>
@@ -2708,10 +2791,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Skip silence in the middle of a track</source>
         <translation>Пропускать тишину в середине дорожки</translation>
-    </message>
-    <message>
-        <source>Pitch</source>
-        <translation>Высота тона</translation>
     </message>
     <message>
         <source>Sample rate</source>
@@ -2847,10 +2926,6 @@ Automatic uses the available processor threads.</source>
         <translation>Предустановки столбцов являются общими для всех виджетов.</translation>
     </message>
     <message>
-        <source>Enabled</source>
-        <translation>Включено</translation>
-    </message>
-    <message>
         <source>Grouping Script</source>
         <translation>Сценарий группировки</translation>
     </message>
@@ -2938,10 +3013,6 @@ Automatic uses the available processor threads.</source>
         <translation>Меню</translation>
     </message>
     <message>
-        <source>DSP</source>
-        <translation>DSP</translation>
-    </message>
-    <message>
         <source>ReplayGain disabled</source>
         <translation>ReplayGain отключён</translation>
     </message>
@@ -2956,6 +3027,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>gain</name>
+    <message>
+        <source>Time taken</source>
+        <translation>Затраченное время</translation>
+    </message>
     <message>
         <source>Title</source>
         <translation>Название</translation>
@@ -3352,6 +3427,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Enable all supported formats</source>
         <translation>Включить все поддерживаемые форматы</translation>
+    </message>
+    <message>
+        <source>Supported extensions</source>
+        <translation>Поддерживаемые расширения</translation>
     </message>
 </context>
 <context>
@@ -3841,6 +3920,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Grouping</source>
         <translation>Группировка</translation>
+    </message>
+    <message>
+        <source>Cancel scan</source>
+        <translation>Отменить проверку</translation>
+    </message>
+    <message>
+        <source>Status bar settings…</source>
+        <translation>Настройки строки состояния…</translation>
     </message>
     <message>
         <source>Restore playlist order</source>
@@ -4494,10 +4581,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Single-click expands/collapses nodes</source>
         <translation>Одиночный щелчок разворачивает/сворачивает узлы</translation>
-    </message>
-    <message>
-        <source>Show controls</source>
-        <translation>Показать элементы управления</translation>
     </message>
     <message>
         <source>Controls position</source>
@@ -5229,10 +5312,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Scanning</source>
         <translation>Сканирование</translation>
-    </message>
-    <message>
-        <source>&lt;not set&gt;</source>
-        <translation>&lt;не задано&gt;</translation>
     </message>
     <message>
         <source>Use display script</source>
@@ -7580,6 +7659,10 @@ Remove original: deletes the previous file or tag after saving.</source>
     <message>
         <source>Bit depth</source>
         <translation>Разрядность</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Время</translation>
     </message>
 </context>
 <context>
