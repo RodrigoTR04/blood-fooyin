@@ -46,13 +46,13 @@ def run(cmd):
     if r.returncode: print(cmd,'exit',r.returncode,r.stderr[-500:]); sys.exit(1)
     return r.stdout.decode().split('\x1e')
 def report(what,recs,a,b,extra=''):
-    global bad
+    global bad; assert min(len(a),len(b))>=len(recs),(what,len(recs),len(a),len(b))
     d=[x for x in zip(recs,a,b) if x[1]!=x[2] and x[1]!='throws']; bad+=len(d)
     print(what,'records',len(recs),extra,'differences',len(d))
     for x in sorted(d,key=lambda t:len(t[0]))[:5]: print('   ',*map(repr,x),sep='\n    ')
 for what,recs in sets.items():
     f=f'{O}/{what}.in'; open(f,'wb').write('\x1e'.join(recs).encode()); more=[T] if what=='auto' else []
-    a=run([O+'/eval_oracle',what,f]+more); b=run([O+'/parity',what,f]+more)
+    a=run([O+'/eval_oracle',what,f]+more); b=run([O+'/parity','laid-out' if what=='layout' else what,f]+more)
     report(what,recs,a,b,'not empty %d'%sum(bool(x) for x in a)+', throws in C++ %d'%a.count('throws'))
     for r in sorted((r for r,x in zip(recs,a) if x=='throws'),key=len)[:3]: print('  throws:',repr(r))
 # Each rule the port writes has to be one that the C++ rule editor reads and writes the same way.

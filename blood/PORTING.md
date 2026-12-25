@@ -58,7 +58,7 @@ The plan is a small working player first, then the remaining features and plugin
 
 ## Not there yet
 
-A lot, see [GAPS.md](GAPS.md).
+See [GAPS.md](GAPS.md).
 
 ## Other languages
 
@@ -269,7 +269,6 @@ interface" below for why.
 - Stations are read ahead in a thread of their own (`audio/feed.blood`), and only heard once a quarter of that is there. If the
   connection stops, that's heard to its end first.
 - A lookup of tags works on its own copy of the tracks, so what's typed in the tag editor meanwhile isn't changed by it.
-- On the advanced page of the settings, some can be changed that nothing is behind here; `GAPS.md` says which.
 - The desktop is told that the window can't be raised, since Blood's `ui` package can't do that on Linux.
 - A second player, such as the C++ version, gets a name of its own from the desktop. In the C++ version it gets none.
 - What's left out applies to the whole library, not to one folder of it.
