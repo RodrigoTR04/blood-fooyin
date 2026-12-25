@@ -2074,12 +2074,68 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Передній план (неактивний)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Виділення (неактивне)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Виділений текст (неактивний)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Текст (неактивний)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Текст кнопки (неактивний)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Посилання</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Посилання (відвідане)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Напівсвітла</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Середній</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Тінь</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Скинути все</translation>
     </message>
     <message>
         <source>Reset Page</source>
         <translation>Скинути сторінку</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Шрифти</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Основні кольори</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Додаткові кольори</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>За замовчуванням (система)</translation>
     </message>
     <message>
         <source>More</source>
@@ -2283,10 +2339,6 @@
     <message>
         <source>Track selection:</source>
         <translation>Вибір треку:</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>За замовчуванням (система)</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -2921,13 +2973,6 @@
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Посилання</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -3016,32 +3061,10 @@
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Шрифти</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Script Editor</source>
         <translation type="unfinished">Редактор сценаріїв</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Напівсвітла</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Середній</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Тінь</translation>
     </message>
 </context>
 <context>

@@ -895,6 +895,38 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Yazı rengi (Devre dışı)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Vurgula (Devre dışı)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Vurgulanan Metin (Devre dışı)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Metin (Devre dışı)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Buton Metni (Devre dışı)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Bağlantı</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Bağlantı (Ziyaret edilmiş)</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Sistem varsayılanı</translation>
+    </message>
+    <message>
         <source>More</source>
         <translation>Daha fazla</translation>
     </message>
@@ -1046,10 +1078,6 @@
         <translation type="unfinished">Orta tıklama:</translation>
     </message>
     <message>
-        <source>System default</source>
-        <translation>Sistem varsayılanı</translation>
-    </message>
-    <message>
         <source>Foreground</source>
         <translation>Yazı rengi</translation>
     </message>
@@ -1173,13 +1201,6 @@
     <message>
         <source>No artwork present</source>
         <translation>Albüm kapağı yok</translation>
-    </message>
-</context>
-<context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Bağlantı</translation>
     </message>
 </context>
 <context>

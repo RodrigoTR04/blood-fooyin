@@ -1998,12 +1998,68 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Primer pla (Desactivat)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Ressaltat (Desactivat)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Text destacat (Desactivat)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Text (Desactivat)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Text del botó (Desactivat)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Enllaç</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Enllaç (Visitat)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Mitja llum</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Mig</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Ombra</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Restableix-ho tot</translation>
     </message>
     <message>
         <source>Reset Page</source>
         <translation>Restableix la pàgina</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Fonts</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Colors bàsics</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Colors avançats</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Per defecte del sistema</translation>
     </message>
     <message>
         <source>More</source>
@@ -2203,10 +2259,6 @@
     <message>
         <source>Track selection:</source>
         <translation>Selecció de pistes:</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>Per defecte del sistema</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -2769,13 +2821,6 @@
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Enllaç</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -2848,32 +2893,10 @@
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Fonts</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Script Editor</source>
         <translation type="unfinished">Editor de scripts</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Mitja llum</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Mig</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Ombra</translation>
     </message>
 </context>
 <context>

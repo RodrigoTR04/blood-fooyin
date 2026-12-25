@@ -4961,6 +4961,46 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>前景 (停用)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>突顯 (停用)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>突顯文字 (停用)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>文字 (停用)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>按鈕文字 (停用)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>連結</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>連結 (已經檢視)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>淺亮色</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>中間色</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>陰影</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>全部重設</translation>
     </message>
@@ -4975,6 +5015,22 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Select a page from this category.</source>
         <translation>選擇一個頁面 由此類別。.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>字型</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>基本顏色</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>進階顏色</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>系統預設</translation>
     </message>
     <message>
         <source>More</source>
@@ -5474,10 +5530,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>顯示於狀態列中 當無所選擇曲目時，或是處於停用選擇項目資訊時。.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>系統預設</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -7136,13 +7188,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>連結</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -7255,13 +7300,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>字型</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -7289,21 +7327,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Maximum</source>
         <translation>最大</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>淺亮色</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>中間色</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>陰影</translation>
     </message>
 </context>
 <context>

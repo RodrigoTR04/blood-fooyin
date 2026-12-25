@@ -533,6 +533,26 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Link</source>
+        <translation>Lenke</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Lenke (besøkt)</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Skrifter</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Avanserte farger</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Systemforvalg</translation>
+    </message>
+    <message>
         <source>More</source>
         <translation>Mer</translation>
     </message>
@@ -582,10 +602,6 @@
     <message>
         <source>Middle-click:</source>
         <translation type="unfinished">Midt-klikk:</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>Systemforvalg</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -647,20 +663,6 @@
     <message>
         <source>No artwork present</source>
         <translation>Ingen kunstverk til stede</translation>
-    </message>
-</context>
-<context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Lenke</translation>
-    </message>
-</context>
-<context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Skrifter</translation>
     </message>
 </context>
 <context>

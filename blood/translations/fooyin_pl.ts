@@ -3562,6 +3562,46 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Pierwszy plan (Wyłączony)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Podświetlenie (Wyłączone)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Podświetlony tekst (Wyłączony)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Tekst (Wyłączony)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Tekst na przycisku (Wyłączony)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Link (Odwiedzony)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Średnio jasny</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Średni</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Cień</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Resetuj wszystko</translation>
     </message>
@@ -3572,6 +3612,22 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Select a page from this category.</source>
         <translation>Wybierz stronę z tej kategorii.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Fonty</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Podstawowe Kolory</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Zaawansowane Kolory</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Domyślne systemowe</translation>
     </message>
     <message>
         <source>More</source>
@@ -3955,10 +4011,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>Wyświetlane na pasku stanu, gdy żadne utwory nie są zaznaczone lub informacje o zaznaczeniu są wyłączone.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>Domyślne systemowe</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -5277,13 +5329,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Link</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5392,13 +5437,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Fonty</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -5426,21 +5464,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Maximum</source>
         <translation type="unfinished">Maksimum</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Średnio jasny</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Średni</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Cień</translation>
     </message>
 </context>
 <context>

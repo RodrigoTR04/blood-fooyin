@@ -2341,12 +2341,68 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Premier Plan (Désactivé)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Sélection (Désactivé)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Texte Sélectionné (Désactivé)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Texte (Désactivé)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Texte des Boutons (Désactivé)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Lien</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Lien (Visité)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Mi-clair</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Médian</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Ombre</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Tout Réinitialiser</translation>
     </message>
     <message>
         <source>Reset Page</source>
         <translation>Réinitialiser la page</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Polices</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Couleurs de base</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Couleurs avancées</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Par défaut (système)</translation>
     </message>
     <message>
         <source>More</source>
@@ -2570,10 +2626,6 @@
     <message>
         <source>Track selection:</source>
         <translation>Piste sélectionnée:</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>Par défaut (système)</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -3231,13 +3283,6 @@
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Lien</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -3326,32 +3371,10 @@
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Polices</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Script Editor</source>
         <translation type="unfinished">Éditeur de scripts</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Mi-clair</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Médian</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Ombre</translation>
     </message>
 </context>
 <context>

@@ -3844,6 +3844,46 @@ Higher values make side artwork fainter.</translation>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Foreground (Disabled)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Highlight (Disabled)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Highlighted Text (Disabled)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Text (Disabled)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Button Text (Disabled)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Link (Visited)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Midlight</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Mid</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Shadow</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Reset All</translation>
     </message>
@@ -3854,6 +3894,22 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Select a page from this category.</source>
         <translation>Select a page from this category.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Fonts</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Basic Colors</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Advanced Colors</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>System default</translation>
     </message>
     <message>
         <source>More</source>
@@ -4261,10 +4317,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>Shown in the status bar when no tracks are selected, or when selection info is disabled.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>System default</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -5687,13 +5739,6 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Link</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5802,13 +5847,6 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Fonts</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -5836,21 +5874,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Maximum</source>
         <translation>Maximum</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Midlight</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Mid</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Shadow</translation>
     </message>
 </context>
 <context>

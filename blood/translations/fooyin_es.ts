@@ -1401,6 +1401,58 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Frente (Desactivado)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Resaltado (Desactivado)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Texto resaltado (Desactivado)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Texto (Desactivado)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Texto en botón (Desactivado)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Enlace</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Enlace (Abierto)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Medio</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Sombra</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Fuentes</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Colores Básicos</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Colores Avanzados</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Predeterminado del Sistema</translation>
+    </message>
+    <message>
         <source>More</source>
         <translation>Más</translation>
     </message>
@@ -1628,10 +1680,6 @@
         <translation>Mostrado en la barra de estado cuando no hay pistas seleccionadas, o cuando la información de selección está deshabilitada.</translation>
     </message>
     <message>
-        <source>System default</source>
-        <translation>Predeterminado del Sistema</translation>
-    </message>
-    <message>
         <source>Foreground</source>
         <translation>Primer plano</translation>
     </message>
@@ -1807,20 +1855,6 @@
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Enlace</translation>
-    </message>
-</context>
-<context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Fuentes</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Script Editor</source>
@@ -1829,17 +1863,6 @@
     <message>
         <source>Automatically Fill Values</source>
         <translation>Rellenar valores automáticamente</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Medio</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Sombra</translation>
     </message>
 </context>
 <context>

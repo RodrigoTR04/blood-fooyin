@@ -935,6 +935,62 @@
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Pirmasis planas (Išjungtas)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Paryškinimas (Išjungta)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Paryškintas tekstas (Išjungta)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Tekstas (Išjungta)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Mygtuko tekstas (Išjungta)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Nuoroda</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Nuoroda (Aplankyta)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Vidurinis ryškumas</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Vidurys</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Šešėlis</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Fontai</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Paprastos spalvos</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Pažengusios spalvos</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Sistemos numatytas</translation>
+    </message>
+    <message>
         <source>More</source>
         <translation>Daugiau</translation>
     </message>
@@ -1066,10 +1122,6 @@
         <translation type="unfinished">Vidurinis paspaudimas:</translation>
     </message>
     <message>
-        <source>System default</source>
-        <translation>Sistemos numatytas</translation>
-    </message>
-    <message>
         <source>Foreground</source>
         <translation>Pirmasis planas</translation>
     </message>
@@ -1180,39 +1232,10 @@
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Nuoroda</translation>
-    </message>
-</context>
-<context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Fontai</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Script Editor</source>
         <translation type="unfinished">Skriptu redaguotojas</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Vidurinis ryškumas</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Vidurys</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Šešėlis</translation>
     </message>
 </context>
 <context>

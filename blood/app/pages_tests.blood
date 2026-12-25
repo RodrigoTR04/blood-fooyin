@@ -83,3 +83,16 @@ test "how each kind of picture is saved can be changed on its page" {
     p.settle_options()
     assert p.opt("Artwork/SaveMethods/Artist/Method") == "1" && p.opt("Artwork/SaveMethods/Front/Method") == "0" && p.covers.kind_out == .Webp && p.covers.quality == 70
 }
+
+test "the page for themes has more colours, fonts and the appearance" {
+    let p = with_songs()
+    let _ = doing(mut p, .Prefs(.Go("Interface/Theme")))
+    let _ = doing(mut p, .Prefs(.Put { key: "Theme/Tab", value: "advanced" }))
+    assert p.prefs.theme_tab == "advanced" && p.pref("Theme/Tab") == .Some("advanced") && p.prefs.changed.len() == 0
+    let count: u64 = 0
+    for s in p.prefs.book { for c in s.controls { if c.hint == "if:Theme/Tab=advanced" { count += 1 } } }
+    assert count == 28
+    let _ = doing(mut p, .Prefs(.Put { key: "Palette/disabled:Text", value: "#112233" }))
+    let _ = doing(mut p, .Prefs(.Apply))
+    assert p.look.skin.said.lookup(skin_key("palette", "disabled", "Text")) == .Some("#112233") && p.pref("Palette/disabled:Text") == .Some("#112233")
+}

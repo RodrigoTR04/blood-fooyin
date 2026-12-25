@@ -4065,6 +4065,46 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Vordergrund (Deaktiviert)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Hervorhebung (Deaktiviert)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Hervorgehobener Text (Deaktiviert)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Text (Deaktiviert)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Knopftexte (Deaktiviert)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Link (Besucht)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Mittelhell</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Mittel</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Schatten</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Setze alle zurück</translation>
     </message>
@@ -4075,6 +4115,22 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Select a page from this category.</source>
         <translation>Wähle eine Seite dieser Kategorie aus.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Schriftarten</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Grundfarben</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Erweiterte Farben</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>System-Voreinstellung</translation>
     </message>
     <message>
         <source>More</source>
@@ -4486,10 +4542,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>Wird in der Statusleiste angezeigt, wenn keine Titel ausgewählt oder die Informationen zur Auswahl deaktiviert sind.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>System-Voreinstellung</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -5876,13 +5928,6 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Link</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -5995,13 +6040,6 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Schriftarten</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -6029,21 +6067,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Maximum</source>
         <translation>Maximum</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Mittelhell</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Mittel</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Schatten</translation>
     </message>
 </context>
 <context>

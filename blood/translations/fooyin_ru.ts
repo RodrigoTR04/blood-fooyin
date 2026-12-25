@@ -5005,6 +5005,46 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Передний план (неактивный)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Выделение (неактивное)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Выделенный текст (неактивный)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Текст (неактивный)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Текст кнопки (неактивный)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Ссылка</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Ссылка (посещённая)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Полусветлая</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Средний</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Тень</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Сбросить все</translation>
     </message>
@@ -5019,6 +5059,22 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Select a page from this category.</source>
         <translation>Выберите страницу из этой категории.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Шрифты</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Базовые цвета</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Расширенные цвета</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>По умолчанию для системы</translation>
     </message>
     <message>
         <source>More</source>
@@ -5590,10 +5646,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>Отображается в строке состояния, когда не выбрано ни одного трека, или когда информация о выделении отключена.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>По умолчанию для системы</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -7276,13 +7328,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Ссылка</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -7395,13 +7440,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Шрифты</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -7429,21 +7467,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Maximum</source>
         <translation>Максимум</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Полусветлая</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Средний</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Тень</translation>
     </message>
 </context>
 <context>

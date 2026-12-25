@@ -5005,6 +5005,46 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Popředí (neaktivní)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Zvýraznění (neaktivní)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Zvýrazněný text (neaktivní)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Text (neaktivní)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Text tlačítka (neaktivní)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Odkaz</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Odkaz (navštívený)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Středně světlá</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Středně tmavá</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Stín</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Obnovit vše</translation>
     </message>
@@ -5019,6 +5059,22 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Select a page from this category.</source>
         <translation>Vyber nějakou stránku z této kategorie.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Písmo</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Základní barvy</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Pokročilé barvy</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Podle systému</translation>
     </message>
     <message>
         <source>More</source>
@@ -5590,10 +5646,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>Zobrazeno ve stavovém řádku, pokud nejsou vybrány žádné skladby, nebo pokud jsou zakázány informace výběru.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>Podle systému</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -7276,13 +7328,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Odkaz</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -7395,13 +7440,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Písmo</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -7429,21 +7467,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Maximum</source>
         <translation>Maximum</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Středně světlá</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Středně tmavá</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Stín</translation>
     </message>
 </context>
 <context>

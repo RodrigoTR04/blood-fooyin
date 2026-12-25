@@ -23,6 +23,9 @@ priv fn kept_as(key: str) -> str {
 }
 priv const SERVICE_KEYS: [(str, str); 3] = [("LastFM/IsEnabled", "lastfm"), ("LibreFM/IsEnabled", "librefm"), ("ListenBrainz/IsEnabled", "listenbrainz")]
 
+/// Where a colour of that page is kept.
+priv fn palette_key(key: str) -> str { if key.starts_with("Palette/disabled:") { skin_key("palette", "disabled", key[17..].clone()) } else { skin_key("palette", "", key[8..].clone()) } }
+
 /// The kind of picture a key of that page is about.
 priv fn kind_at(key: str) -> str { if key.ends_with("0") { "Front" } else if key.ends_with("1") { "Back" } else { "Artist" } }
 
@@ -65,6 +68,7 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Interface/RatingHalfStarSymbol" => t.stars.half.clone()
         "Interface/RatingEmptyStarSymbol" => t.stars.empty.clone()
         "Artwork/Kind" => "${p.prefs.cover_tab}"
+        "Theme/Tab" => p.prefs.theme_tab.clone()
         "Theme/Name" => p.wanted_look.name.replace(";", ",").replace("=", "-")
         "Artwork/SaveMethods#1/0" | "Artwork/SaveMethods#1/1" | "Artwork/SaveMethods#1/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Method")
         "Artwork/SaveMethods#5/0" | "Artwork/SaveMethods#5/1" | "Artwork/SaveMethods#5/2" => p.opt("Artwork/SaveMethods/${kind_at(key)}/Directory")
@@ -202,7 +206,7 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Scrobbling/SyncPlaybackStats" => yes(s.ask)
         "ListenBrainz/SubmitLoved" => yes(s.loves)
         _ => {
-            if key.starts_with("Palette/") { return .Some(p.look.skin.said.lookup(skin_key("palette", "", key[8..].clone())) ?? "") }
+            if key.starts_with("Palette/") { return .Some(p.look.skin.said.lookup(palette_key(key)) ?? "") }
             if key.starts_with("RunServices/Services#") {
                 let .Some(r) = p.chosen_row() else { return .None }
                 let at = fycore.leading_number(r.id)
@@ -537,7 +541,7 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "ListenBrainz/SubmitLoved" => .Scrobble(.ToggleLoves)
         _ => {
             if key.starts_with("Palette/") {
-                let one = skin_key("palette", "", key[8..].clone())
+                let one = palette_key(key)
                 if value.is_empty() { let _ = p.look.skin.said.remove(one) } else { p.look.skin.said.insert(one, value.clone()) }
                 p.dress()
                 return

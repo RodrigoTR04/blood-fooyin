@@ -4676,6 +4676,46 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>Förgrund (av)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>Markering (av)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>Markerad text (av)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>Text (av)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>Knapptext (av)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Länk</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>Länk (besökt)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>Mellanljust</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Mellan</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Skugga</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>Återställ allt</translation>
     </message>
@@ -4690,6 +4730,22 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Select a page from this category.</source>
         <translation>Välj en sida från denna kategori.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>Typsnitt</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>Enkla färger</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>Avancerade färger</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Systemdefault</translation>
     </message>
     <message>
         <source>More</source>
@@ -5181,10 +5237,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>Visas i statusfältet när inga spår är valda, eller när selektionsinfo är av.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>Systemdefault</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -6795,13 +6847,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>Länk</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -6914,13 +6959,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>Typsnitt</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -6948,21 +6986,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Maximum</source>
         <translation>Maximum</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>Mellanljust</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Mellan</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>Skugga</translation>
     </message>
 </context>
 <context>

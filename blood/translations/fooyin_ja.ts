@@ -5005,6 +5005,46 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>前景 (無効時)</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>ハイライト (無効時)</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>ハイライトテキスト (無効時)</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>テキスト (無効時)</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>ボタンテキスト (無効時)</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>リンク</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>リンク (訪問済み)</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>ミッドライト</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>Mid</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>シャドウ</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>すべてリセット</translation>
     </message>
@@ -5019,6 +5059,22 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Select a page from this category.</source>
         <translation>このカテゴリからページを選択してください。.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>フォント</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>基本の色</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>詳細な色</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>システムデフォルト</translation>
     </message>
     <message>
         <source>More</source>
@@ -5590,10 +5646,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>トラックが選択されていない場合、または選択項目の情報表示が無効な場合にステータスバーに表示されます。.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>システムデフォルト</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -7276,13 +7328,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>リンク</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -7395,13 +7440,6 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>フォント</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -7429,21 +7467,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Maximum</source>
         <translation>最大</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>ミッドライト</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>Mid</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>シャドウ</translation>
     </message>
 </context>
 <context>

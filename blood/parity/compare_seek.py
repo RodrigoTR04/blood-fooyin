@@ -7,10 +7,14 @@ def dec(f,*a):
 def one(n):
     f=os.path.join(folder,n); full=dec(f); out=[]
     for at in (1,500,30000,len(full)//3+11,len(full)*3//4+5):
+        if at>=len(full): continue
         part=dec(f,str(at)); probe=part[3000:3800]
-        # Later than the start, where lossy decoders have settled after the seek.
+        # Silence fits anywhere, so the nearest place counts. Later than the start, where lossy decoders have settled after the seek.
         err=lambda o: sum((p-q)**2 for p,q in zip(probe,full[at+3000+o:at+3800+o])) if at+3000+o>=0 else 9e9
-        best=min(range(-1300,1301),key=err); out.append((at,best,round(err(best)/800,8),len(full)-at-len(part)))
+        best=min(range(-1300,1301),key=lambda o:(err(o),abs(o)))
+        # AAC fills in noise that's random, so another place only counts if it fits clearly better.
+        if err(0)<=err(best)*1.2: best=0
+        out.append((at,best,round(err(best)/800,8),len(full)-at-len(part)))
     return n,out
 bad=0
 with ThreadPoolExecutor(8) as ex:

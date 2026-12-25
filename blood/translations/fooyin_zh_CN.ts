@@ -4693,6 +4693,46 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>pages</name>
     <message>
+        <source>Foreground (Disabled)</source>
+        <translation>前景（禁用）</translation>
+    </message>
+    <message>
+        <source>Highlight (Disabled)</source>
+        <translation>高亮（禁用）</translation>
+    </message>
+    <message>
+        <source>Highlighted Text (Disabled)</source>
+        <translation>高亮文本（禁用）</translation>
+    </message>
+    <message>
+        <source>Text (Disabled)</source>
+        <translation>文本（禁用）</translation>
+    </message>
+    <message>
+        <source>Button Text (Disabled)</source>
+        <translation>按钮文本（禁用）</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>链接</translation>
+    </message>
+    <message>
+        <source>Link (Visited)</source>
+        <translation>链接（已查看过）</translation>
+    </message>
+    <message>
+        <source>Midlight</source>
+        <translation>较浅色</translation>
+    </message>
+    <message>
+        <source>Mid</source>
+        <translation>中间色</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>阴影</translation>
+    </message>
+    <message>
         <source>Reset All</source>
         <translation>全部重置</translation>
     </message>
@@ -4707,6 +4747,22 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Select a page from this category.</source>
         <translation>请从该类别中选择一个页面。.</translation>
+    </message>
+    <message>
+        <source>Fonts</source>
+        <translation>字体</translation>
+    </message>
+    <message>
+        <source>Basic colours</source>
+        <translation>基础色</translation>
+    </message>
+    <message>
+        <source>Advanced colours</source>
+        <translation>高级色</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>系统默认</translation>
     </message>
     <message>
         <source>More</source>
@@ -5198,10 +5254,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Shown in the status bar when no tracks are selected, or when selection info is disabled.</source>
         <translation>当未选择任何曲目或禁用选择信息时，会在状态栏中显示。.</translation>
-    </message>
-    <message>
-        <source>System default</source>
-        <translation>系统默认</translation>
     </message>
     <message>
         <source>Foreground</source>
@@ -6860,13 +6912,6 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
-    <name>script_part</name>
-    <message>
-        <source>Link</source>
-        <translation>链接</translation>
-    </message>
-</context>
-<context>
     <name>scrobble</name>
     <message>
         <source>Connect</source>
@@ -6979,13 +7024,6 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
-    <name>settings</name>
-    <message>
-        <source>Fonts</source>
-        <translation>字体</translation>
-    </message>
-</context>
-<context>
     <name>setup</name>
     <message>
         <source>Opus Header Gain</source>
@@ -7013,21 +7051,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Maximum</source>
         <translation>最大</translation>
-    </message>
-</context>
-<context>
-    <name>skin</name>
-    <message>
-        <source>Midlight</source>
-        <translation>较浅色</translation>
-    </message>
-    <message>
-        <source>Mid</source>
-        <translation>中间色</translation>
-    </message>
-    <message>
-        <source>Shadow</source>
-        <translation>阴影</translation>
     </message>
 </context>
 <context>
