@@ -54,3 +54,16 @@ test "the archive is asked for the first picture it has" {
         assert first_picture(all) == .Some(all[1].clone()) && first_picture([all[0].clone()]) == .Some("")
     }
 }
+
+test "Last.fm's albums are read" {
+    let body = "{\"results\":{\"albummatches\":{\"album\":[{\"name\":\"Mezzanine\",\"artist\":\"Massive Attack\",\"image\":[{\"#text\":\"https://l/i/34s/a.png\",\"size\":\"small\"},{\"#text\":\"https://l/i/300x300/a.png\",\"size\":\"extralarge\"},{\"#text\":\"https://l/i/64s/a.png\",\"size\":\"medium\"}]},{\"name\":\"None\",\"artist\":\"X\",\"image\":[{\"#text\":\"\",\"size\":\"small\"}]}]}}}"
+    let all = read_lastfm(body)
+    assert all.len() == 1 && all[0].address == "https://l/i/_x_/a.png" && all[0].artist == "Massive Attack" && all[0].album == "Mezzanine"
+    assert read_lastfm("{\"error\":10,\"message\":\"no\"}").is_empty() && read_lastfm("x").is_empty()
+    provide { http.Client.Stub(http.ClientStubConfig.empty()), std.sys.Clock.Fixed } {
+        http.ClientStubCtrl.on(.Get, .Prefix { prefix: "/2.0/" }, 200, body)
+        let last: i64 = 0
+        assert find_covers("Massive Attack", "Mezzanine", .Front, ["lastfm"], mut last).0.len() == 1
+        assert find_covers("Massive Attack", "Mezzanine", .Artist, ["lastfm"], mut last).0.is_empty() && http.ClientStubCtrl.requests().len() == 1
+    }
+}

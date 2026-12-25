@@ -71,7 +71,11 @@ test "a track that's gone isn't gone on with" {
     p.go_on(Resumption { key: "/nowhere", position_ms: 5 }, mut out)
     p.go_on(Resumption { list: 9, key: "/One" }, mut out)
     assert out.is_empty()
+    let r = Resumption { list: 1, key: "/a b.flac", position_ms: 70, paused: true, listened_ms: .Some(55) }
+    let back = read_resumption(r.text()) ?? Resumption {}
+    assert back.listened_ms == .Some(55) && back.paused && back.key == r.key && back.position_ms == 70
     let r = read_resumption("2 10 paused /a b/c d.flac") ?? Resumption {}
+    assert r.listened_ms is .None
     assert r.key == "/a b/c d.flac" && r.paused && r.list == 2
     assert read_resumption("x") is .None
 }

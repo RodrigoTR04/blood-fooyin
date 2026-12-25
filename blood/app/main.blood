@@ -3,11 +3,25 @@ namespace fooyin
 @derive(Copy, Eq)
 priv enum Win { Main }
 
+/// Where everything is kept if there's a file called `PORTABLE` next to the program, as with the C++ version, and nothing if not.
+priv fn beside_program() -> Option<str> needs { std.sys.Fs } {
+    let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok()?
+    let folder = (try std.path.parent(program)).ok() ?? return .None
+    if (try std.sys.Fs.exists("$folder/PORTABLE")).ok() ?? false { .Some(folder) } else { .None }
+}
+
+/// Where what can be made again is kept.
+priv fn cache_folder() -> str needs { std.sys.Env, std.sys.Fs } {
+    if beside_program() is .Some(folder) { return "$folder/cache" }
+    "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
+}
+
+/// The folder for everybody's data, which the trash is in too.
+priv fn shared_folder() -> str needs { std.sys.Env } { std.sys.Env.var("XDG_DATA_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.local/share" }
+
 /// The folder where the library and everything else is kept.
 priv fn data_folder() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
-    let home = std.sys.Env.var("HOME") ?? "/tmp"
-    let data = std.sys.Env.var("XDG_DATA_HOME") ?? "$home/.local/share"
-    let dir = "$data/fooyin-blood"
+    let dir = if beside_program() is .Some(folder) { "$folder/data" } else { "${shared_folder()}/fooyin-blood" }
     std.sys.Fs.make_dir_all(dir)?
     dir
 }
@@ -1147,9 +1161,9 @@ priv fn show(
     p.places_page.home = home.clone()
     p.proxy_around = fyonline.proxy_around()
     p.font_file = usual_font_file(p.wanted_look.font)
-    // The session is in the player's own folder in there.
-    p.cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "$home/.cache"}/fooyin-blood"
-    p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
+    p.cache = cache_folder()
+    p.organise.data = shared_folder()
+    p.folder = (try std.path.parent(session_path)).ok() ?? ""
     if p.filters.open && !p.use_filters(session.filters).is_empty() { p.filters.open = false }
     p.free.apart = true
     p.restore_layout(session)
@@ -1597,12 +1611,12 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 let shared = fydesktop.Shared.new()
                 let orders = std.sync.Channel.new<fydesktop.Ask>(0)
                 let window = Atomic.new<u64>(0)
-                let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
+                let cache = cache_folder()
                 let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
                 let st = fyaudio.Status.new()
                 if !wishes.files.is_empty() || !wishes.orders.is_empty() { let _ = orders.send(.Wishes { text: wishes.text() }) }
                 let desk_config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.config"
-                let icon_places: Vec<str> = ["${std.sys.Env.var("XDG_DATA_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.local/share"}/icons"]
+                let icon_places: Vec<str> = ["${shared_folder()}/icons"]
                 for place in (std.sys.Env.var("XDG_DATA_DIRS") ?? "/usr/local/share:/usr/share").split(":") { if !place.is_empty() { icon_places.push("$place/icons") } }
                 let relay_wishes = std.sync.Channel.new<bool>(0)
                 let relay_at = Atomic.new<u64>(0)

@@ -1,7 +1,8 @@
-/// Finds pictures of albums and artists, at the Cover Art Archive, Discogs, Deezer and TheAudioDB.
+/// Finds pictures of albums and artists, at the Cover Art Archive, Last.fm, Discogs, Deezer and TheAudioDB.
 namespace fyonline
 
 priv const COVER_ARCHIVE: str = "https://coverartarchive.org/release/"
+priv const LASTFM: str = "https://ws.audioscrobbler.com/2.0/"
 priv const DEEZER: str = "https://api.deezer.com/search/"
 /// How alike names must be, out of 100, for a picture to be shown, as in the C++ version.
 priv const COVER_ALIKE: u64 = 40
@@ -21,7 +22,7 @@ priv const MOST_HOPS: u64 = 5
 pub enum CoverKind { Front, Back, Artist }
 
 /// What a site is called in the settings and by its name, and which pictures it has: fronts, backs and artists.
-pub const COVER_SITES: [(str, str, str); 4] = [("archive", "Cover Art Archive", "fb"), ("discogs", "Discogs", "fa"), ("deezer", "Deezer", "fa"), ("audiodb", "TheAudioDB", "fba")]
+pub const COVER_SITES: [(str, str, str); 5] = [("archive", "Cover Art Archive", "fb"), ("discogs", "Discogs", "fa"), ("deezer", "Deezer", "fa"), ("audiodb", "TheAudioDB", "fba"), ("lastfm", "Last.fm", "f")]
 
 /// Whether a site can have such pictures.
 pub fn site_has(which: str, kind: CoverKind) -> bool { which.contains(if kind == CoverKind.Front { "f" } else if kind == CoverKind.Back { "b" } else { "a" }) }
@@ -48,6 +49,29 @@ pub fn read_deezer(body: str, kind: CoverKind, only_artist: bool) -> Vec<CoverPl
         let artist = text_in(who, "name")
         if artist.is_empty() || !address.starts_with("https://") || !seen.insert(address.clone()) { continue }
         out.push(CoverPlace { source: "Deezer", artist, album: if only_artist { "" } else { text_in(v, "title") }, address })
+    }
+    out
+}
+
+/// The albums that a search at Last.fm found, each with its largest picture.
+pub fn read_lastfm(body: str) -> Vec<CoverPlace> {
+    let out: Vec<CoverPlace> = []
+    let sizes = ["small", "medium", "large", "extralarge"]
+    for x in items_in(inside(as_json(body), ["results", "albummatches"]), "album") {
+        let address = ""
+        let best: u64 = 0
+        for i in items_in(x, "image") {
+            let one = text_in(i, "#text")
+            if !one.starts_with("https://") { continue }
+            let size: u64 = 0
+            for n in 0..sizes.len() { if sizes[n] == fycore.text.lower(text_in(i, "size")) { size = n + 1 } }
+            if address.is_empty() || size > best {
+                address = one
+                best = size
+            }
+        }
+        // That's as large as they have it.
+        if !address.is_empty() { out.push(CoverPlace { source: "Last.fm", artist: text_in(x, "artist"), album: text_in(x, "name"), address: address.replace("/300x300/", "/_x_/") }) }
     }
     out
 }
@@ -155,6 +179,15 @@ pub fn find_covers(artist: str, album: str, kind: CoverKind, sites: Vec<str>, mu
                 let a = ask_musicbrainz("$MUSICBRAINZ?query=${encoded(release_query(artist, album))}&fmt=json&limit=$MOST_ARCHIVE", mut last_ms, "")
                 if !a.1.is_empty() { failed.push("MusicBrainz") }
                 if a.1.is_empty() { for r in read_releases(a.0) { out.push(CoverPlace { source: "Cover Art Archive", artist: credit_text(r.artists), album: r.title.clone(), address: "$COVER_ARCHIVE${encoded(r.id)}/${if kind == CoverKind.Back { "back" } else { "front" }}-1200" }) } }
+            }
+            "lastfm" => {
+                // Without an album it only looks for tracks, which have no pictures of their own.
+                if fycore.text.trimmed(album).is_empty() { continue }
+                match ask("$LASTFM?${signed_form("lastfm", [("lang", "en"), ("method", "album.search"), ("album", fycore.text.trimmed("$artist $album"))])}") {
+                    .Text { body } => { for p in read_lastfm(body) { out.push(p.clone()) } }
+                    .Nothing => {}
+                    .Failed => failed.push(s.1.clone())
+                }
             }
             "discogs" => { if ask_discogs(artist, album, kind) is .Some(all) { for p in all { out.push(p.clone()) } } else { failed.push(s.1.clone()) } }
             "deezer" => {

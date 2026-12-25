@@ -43,6 +43,15 @@ pub fn Tracker.seek(mut t: Tracker, position_ms: u64) {
     t.seeking = true
 }
 
+/// Goes on where a track was when the player closed. One that was listened to for long enough then doesn't count again, and
+/// neither does one where that isn't known.
+pub fn Tracker.go_on(mut t: Tracker, position_ms: u64, listened_ms: Option<u64>) {
+    t.position_ms = position_ms
+    t.seeking = true
+    t.listened_ms = listened_ms ?? t.threshold_ms
+    t.counted = t.listened_ms >= t.threshold_ms
+}
+
 /// Follows playback. Returns true once, when enough has been heard.
 pub fn Tracker.heard(mut t: Tracker, position_ms: u64) -> bool {
     if !t.seeking && position_ms > t.position_ms { t.listened_ms += position_ms - t.position_ms }

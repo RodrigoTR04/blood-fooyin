@@ -103,3 +103,16 @@ test "Namida's files are told apart" {
     assert h.listens.len() == 1
     assert h.invalid == 1
 }
+
+test "a track goes on being listened to where it was" {
+    let t = Tracker.start(100_000)
+    t.go_on(40_000, .Some(45_000))
+    // Getting there isn't listening.
+    assert !t.heard(40_100) && t.listened_ms == 45_000 && !t.heard(44_000) && t.heard(46_000)
+    let done = Tracker.start(100_000)
+    done.go_on(60_000, .Some(55_000))
+    assert done.has_counted() && !done.heard(60_000) && !done.heard(99_000)
+    let old = Tracker.start(100_000)
+    old.go_on(10, .None)
+    assert old.has_counted()
+}

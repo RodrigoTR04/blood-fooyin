@@ -57,16 +57,18 @@ pub struct Resumption {
     pub key: str = ""
     pub position_ms: u64 = 0
     pub paused: bool = false
+    /// How much of it was listened to by then, if that's known.
+    pub listened_ms: Option<u64> = .None
 }
 
-/// `list position playing|paused key`, and back.
-pub fn Resumption.text(r: Resumption) -> str { "${r.list} ${r.position_ms} ${if r.paused { "paused" } else { "playing" }} ${r.key}" }
+/// `list position playing|paused:listened key`, and back.
+pub fn Resumption.text(r: Resumption) -> str { "${r.list} ${r.position_ms} ${if r.paused { "paused" } else { "playing" }}${if r.listened_ms is .Some(ms) { ":$ms" } else { "" }} ${r.key}" }
 
 pub fn read_resumption(text: str) -> Option<Resumption> {
     let parts = text.split(" ")
     if parts.len() < 4 { return .None }
     let at = parts[0].len() + parts[1].len() + parts[2].len() + 3
-    .Some(Resumption { list: fycore.leading_number(parts[0]), position_ms: fycore.leading_number(parts[1]), paused: parts[2] == "paused", key: text[at..].clone() })
+    .Some(Resumption { list: fycore.leading_number(parts[0]), position_ms: fycore.leading_number(parts[1]), paused: parts[2].starts_with("paused"), listened_ms: if parts[2].contains(":") { .Some(fycore.leading_number(parts[2].split(":")[1])) } else { .None }, key: text[at..].clone() })
 }
 
 /// Where playback is now, if it should be remembered.
@@ -76,7 +78,7 @@ pub fn Player.resumption(p: Player) -> Option<Resumption> {
     if !(p.wanted_play is .None) { return p.wanted_play.clone() }
     let .Some(play) = p.playing else { return .None }
     let list = p.list_at(p.active) ?? 0
-    .Some(Resumption { list, key: play.track.key(), position_ms: p.position_ms, paused: p.state == fyaudio.PAUSED })
+    .Some(Resumption { list, key: play.track.key(), position_ms: p.position_ms, paused: p.state == fyaudio.PAUSED, listened_ms: .Some(p.tracker.listened_ms) })
 }
 
 /// Goes on from where playback was.
@@ -94,7 +96,7 @@ pub fn Player.go_on(mut p: Player, r: Resumption, mut out: Vec<fyaudio.Command>)
     if r.position_ms > 0 {
         out.push(.Seek { ms: r.position_ms })
         p.position_ms = r.position_ms
-        p.tracker.seek(r.position_ms)
+        p.tracker.go_on(r.position_ms, r.listened_ms)
         p.jumps += 1
     }
     if r.paused || p.resume_paused {

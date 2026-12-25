@@ -104,6 +104,8 @@ pub enum Msg {
     DeletePlaylist
     /// A click on a star, from 1 to 5. Clicking it again takes half of it away, and then the whole rating.
     Star(u64)
+    /// So many half stars.
+    RateAs(u64)
     /// Rates in half stars, from 0 to 10.
     Rate(u64)
     ToggleLove
@@ -620,6 +622,8 @@ pub struct Player {
     pub choosing_for: ChooseFor = .Open
     pub focus_ask: bool = false
     pub rewind: bool = false
+    /// Where the player keeps its own things.
+    pub folder: str = ""
     pub resume: bool = false
     /// Whether it waits for being told to play then.
     pub resume_paused: bool = false
@@ -2070,6 +2074,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             let now = t.stats.half_stars()
             mark(mut p, .Some(next_stars(now, n)), .None, mut jobs)
         }
+        .RateAs(n) => mark(mut p, .Some(std.num.min(n, 10)), .None, mut jobs)
         .StarRow { at, star } => {
             if at >= p.shown.len() { return }
             let t = p.row_track(p.shown[at])
@@ -2375,7 +2380,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Drag(m) => p.update_drag(m, mut out, mut jobs)
         .Choose(what) => p.choose(what)
         .LookFor(search) => p.look_for(search)
-        .OpenData => { if !p.organise.data.is_empty() { p.quick.to_run.push("${p.organise.data}/fooyin-blood") } }
+        .OpenData => { if !p.folder.is_empty() { p.quick.to_run.push(p.folder.clone()) } }
         .TypeDays(text) => {
             p.typed_days = text.clone()
             let n = fycore.leading_number(fycore.text.trimmed(text))
