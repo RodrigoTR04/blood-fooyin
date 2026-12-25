@@ -27,7 +27,7 @@ priv fn played(effects: Effects, move steps: Vec<(u64, Command)>, last: u64) -> 
     let heard = std.sync.Channel.new<HeardPiece>(0)
     scope {
         let engine = fork { run(commands, st, news, heard) }
-        let _ = commands.send(.SetEffects { effects })
+        let _ = commands.send(.SetEffects { effects: effects.clone() })
         for step in move steps {
             let one = move step
             std.sys.Clock.sleep(std.time.millis(one.0.to_i64()))
@@ -175,10 +175,10 @@ test "effects go in the order that's chosen" {
         assert shaped(some, 2, 8000, Sound { effects: up }) == shaped(some, 2, 8000, Sound { effects: Effects { mono: true } })
         // Speed and another sample rate give the same length together and apart.
         let both = Effects { speed: 2.0, fixed_rate: 16_000 }
-        let apart = both
+        let apart = both.clone()
         apart.move_effect(3, true)
         assert apart.order[3] == .Rate && apart.rate_for(8000) == 16_000
-        let one = shaped(some, 2, 8000, Sound { effects: both }).len()
+        let one = shaped(some, 2, 8000, Sound { effects: both.clone() }).len()
         let other = shaped(some, 2, 8000, Sound { effects: apart }).len()
         assert one > 3600 && one < 4400 && other > 3600 && other < 4400
     }
@@ -254,7 +254,7 @@ test "surround can be mixed down while it plays" {
         std.sys.Fs.write(b, still_wav(16384, 4000, 6))?
         // It's switched on and off again with a track playing and another ready. All channels are the same, and so is the mix.
         let on = Effects { stereo: true }
-        let all = played(Effects {}, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 }), (200, .SetEffects { effects: on }), (200, .SetEffects { effects: Effects {} }), (200, .SetEffects { effects: on })], 2)
+        let all = played(Effects {}, [(0, .Load { path: a.clone(), serial: 1, gain: 1.0 }), (0, .Queue { path: b.clone(), serial: 2, gain: 1.0 }), (200, .SetEffects { effects: on.clone() }), (200, .SetEffects { effects: Effects {} }), (200, .SetEffects { effects: on.clone() })], 2)
         if all.is_empty() { return }
         assert all.len() >= 12_000
         for x in all { assert is_near(x, 0.5) }

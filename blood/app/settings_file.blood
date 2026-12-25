@@ -17,6 +17,8 @@ pub enum SettingsWish { Open(str), Save(str) }
 pub const MOST_SETTINGS_BYTES: u64 = 8_388_608
 
 priv fn is_setting(line: str) -> bool {
+    // This isn't for others to see.
+    if line.starts_with("option=$PASSWORD") { return false }
     let equals = (try line.find("=")).ok() ?? return false
     let name = line[..equals].clone()
     for n in NOT_SETTINGS { if name == n { return false } }
@@ -58,7 +60,7 @@ pub fn Player.use_settings(mut p: Player, text: str, mut out: Vec<fyaudio.Comman
     p.restore_layout(s)
     p.dress()
     out.push(.SetEqualiser { curve: p.equaliser.curve() })
-    out.push(.SetEffects { effects: p.sound.effects })
+    out.push(.SetEffects { effects: p.sound.effects.clone() })
     out.push(.SetDevice { name: p.sound.device.clone(), bits: p.sound.bits_now() })
     p.wants_language = true
     refresh(mut p)

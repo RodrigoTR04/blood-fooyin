@@ -477,6 +477,9 @@ pub struct Player {
     pub choosing_devices: bool = false
     /// Whether to look for `devices` again.
     pub wants_devices: bool = false
+    /// The proxy that the surroundings name, and whether another one may have to be used from now on.
+    pub proxy_around: Option<fyonline.Proxy> = .None
+    pub wants_proxy: bool = true
     /// When they were last looked for.
     pub devices_at: i64 = 0
     pub reading: fyaudio.ReadStyle = fyaudio.ReadStyle {}
@@ -925,6 +928,8 @@ priv fn track_at(p: Player, place: Place) -> Option<fycore.Track> {
         }
     }
 }
+
+pub fn Player.dragged_tracks(p: Player) -> Vec<fycore.Track> { selected_tracks(p) }
 
 priv fn selected_tracks(p: Player) -> Vec<fycore.Track> {
     if !p.picked.is_empty() { return p.picked.clone() }
@@ -1902,12 +1907,13 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.reading = reading.clone()
                 jobs.push(.ReadThatWay { how: reading })
             }
-            let rules = fyaudio.StreamRules { buffer_ms: p.num("Engine/RemoteBufferLengthMs").to_u64(), start_ms: p.num("Engine/RemotePrebufferMs").to_u64(), open_ms: p.num("Engine/RemoteOpenTimeoutMs").to_u64(), hold_kb: p.num("Engine/RemoteReadAheadKb").to_u64(), count_ms: p.num("Engine/VBRUpdateInterval").to_u64() }
+            let rules = fyaudio.StreamRules { buffer_ms: p.num("Engine/RemoteBufferLengthMs").to_u64(), start_ms: p.num("Engine/RemotePrebufferMs").to_u64(), open_ms: p.num("Engine/RemoteOpenTimeoutMs").to_u64(), hold_kb: p.num("Engine/RemoteReadAheadKb").to_u64(), count_ms: p.num("Engine/VBRUpdateInterval").to_u64(), proxy: if p.proxy_now() is .Some(x) { x.address() } else { "" } }
+            p.wants_proxy = true
             let plain = fycore.text.lower(p.opt("Engine/OutputResamplerPreference")).starts_with("resampler (ffmpeg)")
             if p.sound.effects.stream != rules || p.sound.effects.plain_match != plain {
                 p.sound.effects.stream = rules
                 p.sound.effects.plain_match = plain
-                out.push(.SetEffects { effects: p.sound.effects })
+                out.push(.SetEffects { effects: p.sound.effects.clone() })
             }
             let refresh_ms = p.num("Engine/OutputDeviceRefreshMs")
             if refresh_ms > 0 && fycore.date.now_ms() - p.devices_at >= refresh_ms {

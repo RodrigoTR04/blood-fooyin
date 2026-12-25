@@ -3321,6 +3321,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Nätverk</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>Uppsökning</translation>
     </message>
@@ -5874,10 +5878,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Local files:</source>
         <translation>Lokala filer:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Nätverk</translation>
     </message>
     <message>
         <source>Proxy</source>

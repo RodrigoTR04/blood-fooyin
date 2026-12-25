@@ -3086,6 +3086,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Netzwerk</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>Abfrage</translation>
     </message>
@@ -5147,10 +5151,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Local files:</source>
         <translation>Lokale Dateien:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Netzwerk</translation>
     </message>
     <message>
         <source>Proxy</source>

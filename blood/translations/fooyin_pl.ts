@@ -2715,6 +2715,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Sieć</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>Wyszukiwanie</translation>
     </message>
@@ -4568,10 +4572,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Local files:</source>
         <translation>Pliki lokalne:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Sieć</translation>
     </message>
     <message>
         <source>Proxy</source>

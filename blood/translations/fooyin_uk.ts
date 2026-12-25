@@ -1618,6 +1618,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Нетворкінг</translation>
+    </message>
+    <message>
         <source>Searching</source>
         <translation>Пошук</translation>
     </message>
@@ -2624,10 +2628,6 @@
     <message>
         <source>Local files:</source>
         <translation>Локальні файли:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Нетворкінг</translation>
     </message>
     <message>
         <source>Proxy</source>

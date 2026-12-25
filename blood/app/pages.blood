@@ -579,6 +579,11 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
             if p.prefs.typing is .Some(x) { if x.0 == c.id { text = x.1.clone() } }
             let id = c.id
             let spec = field_sized(mut v, l, "lineEdit", if c.kind == "text" { 32.0 } else { h })
+            if key == PASSWORD && works {
+                let before = text.clone()
+                v.field("value", "", dotted(text), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: undotted(before, x) }) }
+                return
+            }
             if works && !key.is_empty() { v.field("value", if c.hint.is_empty() || c.hint.starts_with("if:") { l.say(c.tip) } else { l.say(c.hint) }, text.replace("\n", " ⏎ "), spec) { move x => Msg.Prefs(.Type { id, key: key.clone(), text: x.replace(" ⏎ ", "\n") }) } } else { draw_dead_field(p, mut v, text, w, h) }
         }
         "swatch" => {

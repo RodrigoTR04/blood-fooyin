@@ -610,6 +610,43 @@ priv fn pass_on_buttons(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std
     }
 }
 
+/// Takes files that are dragged here from other programs, and has the tracks that are dragged out of the window go to those.
+priv fn pass_on_files(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.sync.Channel<fylibrary.Job>, commands: std.sync.Channel<fyaudio.Command>, st: fyaudio.Status) needs { fydesktop.Pointer, std.sys.Clock, std.Unsafe, ui.WindowHost } {
+    let .Some(info) = r.window(.Main) else { return }
+    let over = fydesktop.Pointer.over()
+    let msgs: Vec<DragMsg> = []
+    let nothing: Vec<u8> = []
+    let len = fydesktop.Pointer.dropped(mut nothing, 0)
+    if (over == 1) != p.drag.files { msgs.push(.Files(over == 1)) }
+    if len > 0 {
+        let room: Vec<u8> = []
+        for _ in 0..len { room.push(0) }
+        let _ = fydesktop.Pointer.dropped(mut room, len.to_u64())
+        if p.drag.carried { msgs.push(.Drop) } else {
+            let paths: Vec<str> = []
+            for line in std.text.from_utf8_lossy(room).split("\n") {
+                let path = fydesktop.path_of(line.trim())
+                if !path.is_empty() { paths.push(move path) }
+            }
+            msgs.push(.Dropped(paths))
+        }
+    } else if p.drag.on && !p.drag.files && over == 0 && fydesktop.Pointer.outside(info.w, info.h) != 0 {
+        let text = ""
+        for t in p.dragged_tracks() { if !t.path.contains("://") { text.push(fydesktop.file_address(t.path)); text.push("\r\n") } }
+        if text.is_empty() || fydesktop.Pointer.carry(std.bytes.of_str(text), text.len()) == 0 { return }
+        msgs.push(.Carried)
+    } else if p.drag.carried && over != 3 - (if p.drag.on { 1 } else { 0 }) {
+        msgs.push(.Back(over))
+    }
+    if msgs.is_empty() { return }
+    let out: Vec<fyaudio.Command> = []
+    let work: Vec<fylibrary.Job> = []
+    for m in move msgs { p.update(.Drag(move m), mut out, mut work) }
+    for job in move work { let _ = jobs.send(move job) }
+    send_commands(move out, commands, st)
+    r.invalidate(.Main)
+}
+
 /// What the window calls a mouse button that's been pressed and let go.
 priv const PRESSED: u64 = 4
 priv const LET_GO: u64 = 5
@@ -747,8 +784,8 @@ priv fn do_layout_wish(mut p: Player, home: str) needs { std.sys.Fs, std.sys.Clo
 }
 
 /// Nothing is lost if this doesn't work, apart from how the window was.
-priv fn save_session(path: str, text: str) needs { std.sys.Fs } {
-    let Some(f) = move (try std.sys.AtomicFile.create(path, 0o644)).ok() else { return }
+priv fn save_session(path: str, text: str, mode: u32 = 0o600) needs { std.sys.Fs } {
+    let Some(f) = move (try std.sys.AtomicFile.create(path, mode)).ok() else { return }
     if (try f.write_all(std.bytes.of_str(text).view_of())).is_err() {
         std.sys.AtomicFile.abort(move f)
         return
@@ -761,7 +798,7 @@ priv fn write_now(w: Writing, home: str) needs { std.sys.Fs } {
     let path = full_path(w.path, home)
     if !path.starts_with("/") { return }
     let before = if w.append { (try std.sys.Fs.read_text(path)).ok() ?? "" } else { "" }
-    save_session(path, if w.append { with_line(before, w.text, w.most) } else { w.text.clone() })
+    save_session(path, if w.append { with_line(before, w.text, w.most) } else { w.text.clone() }, 0o644)
 }
 
 /// Runs the window until it's closed.
@@ -828,6 +865,7 @@ priv fn show(
     facts: std.sync.Channel<(str, fyaudio.Facts)>,
     wanted_places: std.sync.Channel<(str, bool)>,
     places: std.sync.Channel<fylibrary.Listing>,
+    detours: std.sync.Shared<std.sync.Mutex<fyonline.Detours>>,
 ) -> u64 needs { Waker, fydesktop.Pointer, ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.Unsafe } {
     let p = Player.new(std.sys.Clock.wall().ns.to_u64())
     let ticks: i64 = 0
@@ -845,6 +883,7 @@ priv fn show(
     // The size from last time is only used if it's to be remembered.
     if p.shared("Interface/StartupBehaviour") == "0" { now_size = (1280.0, 800.0) }
     p.places_page.home = home.clone()
+    p.proxy_around = fyonline.proxy_around()
     p.font_file = usual_font_file(p.wanted_look.font)
     // The session is in the player's own folder in there.
     p.organise.data = (try std.path.parent((try std.path.parent(session_path)).ok() ?? "")).ok() ?? ""
@@ -856,7 +895,7 @@ priv fn show(
     p.languages = find_languages((try std.path.parent(session_path)).ok() ?? "")
     let _ = do_language_wish(mut p)
     let _ = commands.send(.SetEqualiser { curve: p.equaliser.curve() })
-    let _ = commands.send(.SetEffects { effects: p.sound.effects })
+    let _ = commands.send(.SetEffects { effects: p.sound.effects.clone() })
     let _ = commands.send(.SetDevice { name: p.sound.device.clone(), bits: p.sound.bits_now() })
     let kept: Vec<Uploaded> = []
     // When it started, as the window doesn't wait for the library for ever.
@@ -1023,9 +1062,15 @@ priv fn show(
             p.fit_stations(width - (if p.has_guide(width) { BROWSE_WIDTH + PANEL_GAP } else { 0.0 }) - (if p.has_panel(width) { PANEL_WIDTH + PANEL_GAP } else { 0.0 }), list_space(p, height))
         }
         p.radio.broken = !p.flag("RadioBrowser/HideBroken")
+        if p.wants_proxy {
+            p.wants_proxy = false
+            let proxy = p.proxy_now()
+            detours.with_mutex { mut d => d.proxy = proxy.clone() }
+        }
         window.store(r.window_handle(.Main), .Release)
         fydesktop.Pointer.follow(r.window_handle(.Main))
         pass_on_buttons(mut r, mut p, jobs, commands, st)
+        pass_on_files(mut r, mut p, jobs, commands, st)
         let wanted: Vec<fydesktop.Ask> = []
         if asks.drain(mut wanted) > 0 || (p.has_lists && !p.waiting_orders.is_empty()) {
             let out: Vec<fyaudio.Command> = []
@@ -1149,257 +1194,262 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         Waker,
         fydesktop.Pointer,
         http.DnsLookup,
-        // Radio stations and one's own servers often have no https. The services are only ever asked with it.
-        http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }),
     } {
-        let wishes = read_wishes([a.clone() for a in std.os.args()])
-        let files: Vec<str> = []
-        for f in wishes.files {
-            if fycore.playlist.is_remote(f) { files.push(f.clone()) } else if (try std.sys.Fs.resolve(f)).ok() is .Some(path) { files.push(path) } else if wishes.wrong.is_empty() { wishes.wrong = "There's no file or address $f" }
+        let detours = std.sync.Shared.new_mutex(fyonline.Detours {})
+        defer std.sync.Shared.release_mutex(move detours)
+        provide { fyonline.LookupElsewhere(detours), fyonline.NetElsewhere(detours) } {
+            // Radio stations and one's own servers often have no https. The services are only ever asked with it.
+            provide { http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }) } {
+                let wishes = read_wishes([a.clone() for a in std.os.args()])
+                let files: Vec<str> = []
+                for f in wishes.files {
+                    if fycore.playlist.is_remote(f) { files.push(f.clone()) } else if (try std.sys.Fs.resolve(f)).ok() is .Some(path) { files.push(path) } else if wishes.wrong.is_empty() { wishes.wrong = "There's no file or address $f" }
+                }
+                wishes.files = files
+                if !wishes.wrong.is_empty() {
+                    std.sys.Stdio.eprintln("fooyin: ${wishes.wrong}")
+                    return 2
+                }
+                if wishes.help || wishes.version {
+                    std.sys.Stdio.write_out(if wishes.help { usage() } else { "fooyin $VERSION\n" })?
+                    return 0
+                }
+                let folder = data_folder()?
+                let door = door_path(folder, std.sys.Env.var("XDG_RUNTIME_DIR") ?? "")
+                if !wishes.another && knock(door, wishes.text()) { return 0 }
+                let closing = Atomic.new<bool>(false)
+                let db = "$folder/library.db"
+                let commands = std.sync.Channel.new<fyaudio.Command>(0)
+                let jobs = std.sync.Channel.new<fylibrary.Job>(0)
+                let found = std.sync.Channel.new<fylibrary.Found>(0)
+                let requests = std.sync.Channel.new<fylibrary.CoverRequest>(0)
+                let covers = std.sync.Channel.new<fylibrary.CoverFound>(0)
+                let measuring = std.sync.Channel.new<fylibrary.GainRequest>(0)
+                let measured = std.sync.Channel.new<fylibrary.GainFound>(0)
+                let stop = Atomic.new<bool>(false)
+                let lyrics = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
+                let lyrics_found = std.sync.Channel.new<fylibrary.LyricsFound>(0)
+                let searches = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
+                let searching = Atomic.new<bool>(false)
+                let radio = std.sync.Channel.new<RadioRequest>(0)
+                let radio_found = std.sync.Channel.new<RadioFound>(0)
+                let news = std.sync.Channel.new<fyaudio.StreamNews>(0)
+                let heard = std.sync.Channel.new<fyaudio.HeardPiece>(0)
+                let converting = std.sync.Channel.new<fylibrary.ConvertRequest>(0)
+                let converted = std.sync.Channel.new<fylibrary.ConvertFound>(0)
+                let scrobbles = std.sync.Channel.new<fyonline.ScrobbleJob>(0)
+                let scrobbler_says = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
+                let scrobbler_said = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
+                let launches = std.sync.Channel.new<str>(0)
+                // Where programs are.
+                let programs = std.sys.Env.var("PATH") ?? ""
+                let launch_said = std.sync.Channel.new<str>(0)
+                let curious = std.sync.Channel.new<fycore.Track>(0)
+                let facts = std.sync.Channel.new<(str, fyaudio.Facts)>(0)
+                let wanted_places = std.sync.Channel.new<(str, bool)>(0)
+                let places = std.sync.Channel.new<fylibrary.Listing>(0)
+                let scrobbling = Atomic.new<u64>(0)
+                let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
+                let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
+                let wave_turn = Atomic.new<u64>(0)
+                let wave_chores = std.sync.Channel.new<fylibrary.WaveChore>(0)
+                let wave_stops = Atomic.new<u64>(0)
+                let waves_said = std.sync.Channel.new<fylibrary.WaveChoreSaid>(0)
+                let spectra = std.sync.Channel.new<fylibrary.WaveRequest>(0)
+                let spectra_found = std.sync.Channel.new<fylibrary.SpectrumFound>(0)
+                let spectra_turn = Atomic.new<u64>(0)
+                let scene_asks = std.sync.Channel.new<SceneAsk>(0)
+                let scenes_found = std.sync.Channel.new<SceneFound>(0)
+                let cd_asks = std.sync.Channel.new<CdAsk>(0)
+                let cds_found = std.sync.Channel.new<CdFound>(0)
+                let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
+                let scene_program = std.path.join((try std.path.parent(program)).ok() ?? "", "fooyin-projectm")
+                let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
+                let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
+                let stop_checking = Atomic.new<bool>(false)
+                let rips = std.sync.Channel.new<RipAsk>(0)
+                let ripped = std.sync.Channel.new<RipFound>(0)
+                let stop_ripping = Atomic.new<bool>(false)
+                let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
+                let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
+                let trays = std.sync.Channel.new<fydesktop.TrayState>(0)
+                let tray_there = Atomic.new<bool>(false)
+                let thumbs = std.sync.Channel.new<fylibrary.CoverRequest>(0)
+                let thumbs_found = std.sync.Channel.new<fylibrary.CoverFound>(0)
+                let icons = std.sync.Channel.new<IconRequest>(0)
+                let fetching = Atomic.new<u64>(0)
+                let presences = std.sync.Channel.new<fydesktop.Presence>(0)
+                let cover_asks = std.sync.Channel.new<CoverAsk>(0)
+                let cover_answers = std.sync.Channel.new<CoverAnswer>(0)
+                let looking = Atomic.new<u64>(0)
+                let stop_converting = Atomic.new<bool>(false)
+                let asking = Atomic.new<u64>(0)
+                let states = std.sync.Channel.new<fydesktop.State>(0)
+                let asks = std.sync.Channel.new<fydesktop.Ask>(0)
+                let shared = fydesktop.Shared.new()
+                let orders = std.sync.Channel.new<fydesktop.Ask>(0)
+                let window = Atomic.new<u64>(0)
+                let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
+                let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
+                let st = fyaudio.Status.new()
+                if !wishes.files.is_empty() || !wishes.orders.is_empty() { let _ = orders.send(.Wishes { text: wishes.text() }) }
+                scope {
+                    let engine = fork { fyaudio.run(commands, st, news, heard) }
+                    let library = fork { fylibrary.run(db, jobs, found) }
+                    let artwork = fork { fylibrary.run_covers(requests, covers) }
+                    let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found) }
+                    let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
+                    let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
+                    let online = fork { search_lyrics(searches, lyrics_found, searching) }
+                    let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
+                    let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
+                    let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
+                    let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
+                    let shaper = fork { fylibrary.run_wave_chores(wave_chores, wave_stops, waves_said, "$cache/waves") }
+                    let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
+                    let scenes = fork { run_scenes(scene_asks, scenes_found, scene_program) }
+                    let discs = fork { run_cds(cd_asks, looking, cds_found) }
+                    let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
+                    let launcher = fork { run_launches(launches, launch_said, programs) }
+                    let guide = fork { fylibrary.run_places(wanted_places, places) }
+                    let looker = fork { fyaudio.run_facts(curious, facts) }
+                    let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
+                    let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
+                    let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
+                    let faces = fork { run_icons(icons, thumbs_found, covers, fetching) }
+                    let stations = fork { find_radio(radio, radio_found, asking) }
+                    let desktop = fork { fydesktop.run(states, shared, asks, cache) }
+                    let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
+                    let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
+                    let messenger = fork { pass_on(asks, orders, window) }
+                    let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
+                    let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places, detours)
+                    closing.store(true, .Release)
+                    // It's only noticed when somebody comes.
+                    if !wishes.another { let _ = knock(door, "") }
+                    porter.join_ok()
+                    wanted_places.close()
+                    launches.close()
+                    curious.close()
+                    // The music fades out as it does when it's stopped, with the window gone already.
+                    if fades > 0 { std.sys.Clock.sleep(std.time.millis(fades.to_i64() + 60)) }
+                    st.interrupt()
+                    let _ = commands.send(.Quit)
+                    jobs.close()
+                    requests.close()
+                    thumbs.close()
+                    icons.close()
+                    measuring.close()
+                    lyrics.close()
+                    searches.close()
+                    radio.close()
+                    states.close()
+                    presences.close()
+                    trays.close()
+                    converting.close()
+                    checking.close()
+                    rips.close()
+                    lookups.close()
+                    cover_asks.close()
+                    waves.close()
+                    wave_chores.close()
+                    let _ = wave_stops.fetch_add(1_000_000, .Relaxed)
+                    spectra.close()
+                    scene_asks.close()
+                    cd_asks.close()
+                    scrobbles.close()
+                    let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
+                    let _ = spectra_turn.fetch_add(1_000_000, .Relaxed)
+                    stop.store(true, .Relaxed)
+                    stop_converting.store(true, .Relaxed)
+                    stop_checking.store(true, .Relaxed)
+                    stop_ripping.store(true, .Relaxed)
+                    engine.join_ok()
+                    library.join_ok()
+                    artwork.join_ok()
+                    small.join_ok()
+                    gains.join_ok()
+                    conversions.join_ok()
+                    checks.join_ok()
+                    comparisons.join_ok()
+                    shapes.join_ok()
+                    shaper.join_ok()
+                    spectrograms.join_ok()
+                    scenes.join_ok()
+                    discs.join_ok()
+                    launcher.join_ok()
+                    looker.join_ok()
+                    guide.join_ok()
+                    desktop.join_ok()
+                    discord.join_ok()
+                    icon.join_ok()
+                    asks.close()
+                    messenger.join_ok()
+                    nearby.join_ok()
+                    // Everything's been saved, so there's no reason to wait for a site that doesn't answer.
+                    if searching.load(.Acquire) || asking.load(.Acquire) > 0 || scrobbling.load(.Acquire) > 0 || looking.load(.Acquire) > 0 || fetching.load(.Acquire) > 0 { std.sys.Process.exit(0) }
+                    online.join_ok()
+                    stations.join_ok()
+                    faces.join_ok()
+                    albums.join_ok()
+                    pictures.join_ok()
+                    scrobbler.join_ok()
+                    scrobbler_says.close()
+                    listener.join_ok()
+                }
+                std.sync.Channel.release(move commands)
+                std.sync.Channel.release(move jobs)
+                std.sync.Channel.release(move found)
+                std.sync.Channel.release(move requests)
+                std.sync.Channel.release(move covers)
+                std.sync.Channel.release(move measuring)
+                std.sync.Channel.release(move measured)
+                std.sync.Channel.release(move converting)
+                std.sync.Channel.release(move converted)
+                std.sync.Channel.release(move checking)
+                std.sync.Channel.release(move checked)
+                std.sync.Channel.release(move rips)
+                std.sync.Channel.release(move ripped)
+                std.sync.Channel.release(move lookups)
+                std.sync.Channel.release(move looked_up)
+                std.sync.Channel.release(move thumbs)
+                std.sync.Channel.release(move icons)
+                std.sync.Channel.release(move thumbs_found)
+                std.sync.Channel.release(move presences)
+                std.sync.Channel.release(move trays)
+                std.sync.Channel.release(move cover_asks)
+                std.sync.Channel.release(move cover_answers)
+                std.sync.Channel.release(move waves)
+                std.sync.Channel.release(move wave_chores)
+                std.sync.Channel.release(move waves_said)
+                std.sync.Channel.release(move spectra)
+                std.sync.Channel.release(move scene_asks)
+                std.sync.Channel.release(move cd_asks)
+                std.sync.Channel.release(move cds_found)
+                std.sync.Channel.release(move scenes_found)
+                std.sync.Channel.release(move spectra_found)
+                std.sync.Channel.release(move scrobbles)
+                std.sync.Channel.release(move scrobbler_says)
+                std.sync.Channel.release(move scrobbler_said)
+                std.sync.Channel.release(move launches)
+                std.sync.Channel.release(move curious)
+                std.sync.Channel.release(move wanted_places)
+                std.sync.Channel.release(move places)
+                std.sync.Channel.release(move facts)
+                std.sync.Channel.release(move launch_said)
+                std.sync.Channel.release(move waves_found)
+                std.sync.Channel.release(move lyrics)
+                std.sync.Channel.release(move lyrics_found)
+                std.sync.Channel.release(move searches)
+                std.sync.Channel.release(move radio)
+                std.sync.Channel.release(move radio_found)
+                std.sync.Channel.release(move news)
+                std.sync.Channel.release(move heard)
+                std.sync.Channel.release(move states)
+                std.sync.Channel.release(move asks)
+                std.sync.Channel.release(move orders)
+            }
         }
-        wishes.files = files
-        if !wishes.wrong.is_empty() {
-            std.sys.Stdio.eprintln("fooyin: ${wishes.wrong}")
-            return 2
-        }
-        if wishes.help || wishes.version {
-            std.sys.Stdio.write_out(if wishes.help { usage() } else { "fooyin $VERSION\n" })?
-            return 0
-        }
-        let folder = data_folder()?
-        let door = door_path(folder, std.sys.Env.var("XDG_RUNTIME_DIR") ?? "")
-        if !wishes.another && knock(door, wishes.text()) { return 0 }
-        let closing = Atomic.new<bool>(false)
-        let db = "$folder/library.db"
-        let commands = std.sync.Channel.new<fyaudio.Command>(0)
-        let jobs = std.sync.Channel.new<fylibrary.Job>(0)
-        let found = std.sync.Channel.new<fylibrary.Found>(0)
-        let requests = std.sync.Channel.new<fylibrary.CoverRequest>(0)
-        let covers = std.sync.Channel.new<fylibrary.CoverFound>(0)
-        let measuring = std.sync.Channel.new<fylibrary.GainRequest>(0)
-        let measured = std.sync.Channel.new<fylibrary.GainFound>(0)
-        let stop = Atomic.new<bool>(false)
-        let lyrics = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
-        let lyrics_found = std.sync.Channel.new<fylibrary.LyricsFound>(0)
-        let searches = std.sync.Channel.new<fylibrary.LyricsRequest>(0)
-        let searching = Atomic.new<bool>(false)
-        let radio = std.sync.Channel.new<RadioRequest>(0)
-        let radio_found = std.sync.Channel.new<RadioFound>(0)
-        let news = std.sync.Channel.new<fyaudio.StreamNews>(0)
-        let heard = std.sync.Channel.new<fyaudio.HeardPiece>(0)
-        let converting = std.sync.Channel.new<fylibrary.ConvertRequest>(0)
-        let converted = std.sync.Channel.new<fylibrary.ConvertFound>(0)
-        let scrobbles = std.sync.Channel.new<fyonline.ScrobbleJob>(0)
-        let scrobbler_says = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
-        let scrobbler_said = std.sync.Channel.new<fyonline.ScrobbleFound>(0)
-        let launches = std.sync.Channel.new<str>(0)
-        // Where programs are.
-        let programs = std.sys.Env.var("PATH") ?? ""
-        let launch_said = std.sync.Channel.new<str>(0)
-        let curious = std.sync.Channel.new<fycore.Track>(0)
-        let facts = std.sync.Channel.new<(str, fyaudio.Facts)>(0)
-        let wanted_places = std.sync.Channel.new<(str, bool)>(0)
-        let places = std.sync.Channel.new<fylibrary.Listing>(0)
-        let scrobbling = Atomic.new<u64>(0)
-        let waves = std.sync.Channel.new<fylibrary.WaveRequest>(0)
-        let waves_found = std.sync.Channel.new<fylibrary.WaveFound>(0)
-        let wave_turn = Atomic.new<u64>(0)
-        let wave_chores = std.sync.Channel.new<fylibrary.WaveChore>(0)
-        let wave_stops = Atomic.new<u64>(0)
-        let waves_said = std.sync.Channel.new<fylibrary.WaveChoreSaid>(0)
-        let spectra = std.sync.Channel.new<fylibrary.WaveRequest>(0)
-        let spectra_found = std.sync.Channel.new<fylibrary.SpectrumFound>(0)
-        let spectra_turn = Atomic.new<u64>(0)
-        let scene_asks = std.sync.Channel.new<SceneAsk>(0)
-        let scenes_found = std.sync.Channel.new<SceneFound>(0)
-        let cd_asks = std.sync.Channel.new<CdAsk>(0)
-        let cds_found = std.sync.Channel.new<CdFound>(0)
-        let program = (try std.sys.Fs.resolve("/proc/self/exe")).ok() ?? ""
-        let scene_program = std.path.join((try std.path.parent(program)).ok() ?? "", "fooyin-projectm")
-        let checking = std.sync.Channel.new<Vec<fycore.Track>>(0)
-        let checked = std.sync.Channel.new<fylibrary.CheckFound>(0)
-        let stop_checking = Atomic.new<bool>(false)
-        let rips = std.sync.Channel.new<RipAsk>(0)
-        let ripped = std.sync.Channel.new<RipFound>(0)
-        let stop_ripping = Atomic.new<bool>(false)
-        let lookups = std.sync.Channel.new<fyonline.LookupRequest>(0)
-        let looked_up = std.sync.Channel.new<fyonline.LookupFound>(0)
-        let trays = std.sync.Channel.new<fydesktop.TrayState>(0)
-        let tray_there = Atomic.new<bool>(false)
-        let thumbs = std.sync.Channel.new<fylibrary.CoverRequest>(0)
-        let thumbs_found = std.sync.Channel.new<fylibrary.CoverFound>(0)
-        let icons = std.sync.Channel.new<IconRequest>(0)
-        let fetching = Atomic.new<u64>(0)
-        let presences = std.sync.Channel.new<fydesktop.Presence>(0)
-        let cover_asks = std.sync.Channel.new<CoverAsk>(0)
-        let cover_answers = std.sync.Channel.new<CoverAnswer>(0)
-        let looking = Atomic.new<u64>(0)
-        let stop_converting = Atomic.new<bool>(false)
-        let asking = Atomic.new<u64>(0)
-        let states = std.sync.Channel.new<fydesktop.State>(0)
-        let asks = std.sync.Channel.new<fydesktop.Ask>(0)
-        let shared = fydesktop.Shared.new()
-        let orders = std.sync.Channel.new<fydesktop.Ask>(0)
-        let window = Atomic.new<u64>(0)
-        let cache = "${std.sys.Env.var("XDG_CACHE_HOME") ?? "${std.sys.Env.var("HOME") ?? "/tmp"}/.cache"}/fooyin-blood"
-        let temporary: Vec<str> = [std.sys.Env.var(name) ?? "" for name in ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]]
-        let st = fyaudio.Status.new()
-        if !wishes.files.is_empty() || !wishes.orders.is_empty() { let _ = orders.send(.Wishes { text: wishes.text() }) }
-        scope {
-            let engine = fork { fyaudio.run(commands, st, news, heard) }
-            let library = fork { fylibrary.run(db, jobs, found) }
-            let artwork = fork { fylibrary.run_covers(requests, covers) }
-            let small = fork { fylibrary.run_thumbs(thumbs, thumbs_found) }
-            let gains = fork { fylibrary.run_gains(measuring, stop, measured) }
-            let nearby = fork { fylibrary.run_lyrics(lyrics, lyrics_found) }
-            let online = fork { search_lyrics(searches, lyrics_found, searching) }
-            let conversions = fork { fylibrary.run_conversions(converting, stop_converting, converted) }
-            let checks = fork { fylibrary.run_checks(checking, stop_checking, checked) }
-            let comparisons = fork { run_rips(rips, stop_ripping, looking, ripped) }
-            let shapes = fork { fylibrary.run_waves(waves, wave_turn, waves_found, "$cache/waves") }
-            let shaper = fork { fylibrary.run_wave_chores(wave_chores, wave_stops, waves_said, "$cache/waves") }
-            let spectrograms = fork { fylibrary.run_spectrograms(spectra, spectra_turn, spectra_found) }
-            let scenes = fork { run_scenes(scene_asks, scenes_found, scene_program) }
-            let discs = fork { run_cds(cd_asks, looking, cds_found) }
-            let scrobbler = fork { fyonline.run_scrobbler(scrobbles, scrobbler_says, "$folder/scrobbles", scrobbling) }
-            let launcher = fork { run_launches(launches, launch_said, programs) }
-            let guide = fork { fylibrary.run_places(wanted_places, places) }
-            let looker = fork { fyaudio.run_facts(curious, facts) }
-            let listener = fork { follow_scrobbler(scrobbler_says, scrobbler_said) }
-            let pictures = fork { run_cover_search(cover_asks, cover_answers, looking) }
-            let albums = fork { fyonline.run_lookups(lookups, looked_up, looking) }
-            let faces = fork { run_icons(icons, thumbs_found, covers, fetching) }
-            let stations = fork { find_radio(radio, radio_found, asking) }
-            let desktop = fork { fydesktop.run(states, shared, asks, cache) }
-            let discord = fork { fydesktop.run_discord(presences, fydesktop.Dbus.own_number(), temporary) }
-            let icon = fork { fydesktop.run_tray(trays, tray_there, asks) }
-            let messenger = fork { pass_on(asks, orders, window) }
-            let porter = fork { if !wishes.another { answer_door(door, closing, asks) } }
-            let fades = show(commands, st, jobs, found, requests, covers, measuring, measured, stop, lyrics, lyrics_found, searches, states, shared, orders, window, std.sys.Env.var("HOME") ?? "", "$folder/session", radio, radio_found, news, heard, converting, converted, stop_converting, checking, checked, stop_checking, rips, ripped, stop_ripping, lookups, looked_up, thumbs, thumbs_found, icons, presences, trays, tray_there, cover_asks, cover_answers, waves, waves_found, wave_turn, wave_chores, wave_stops, waves_said, spectra, spectra_found, spectra_turn, scene_asks, scenes_found, cd_asks, cds_found, scrobbles, scrobbler_said, launches, launch_said, curious, facts, wanted_places, places)
-            closing.store(true, .Release)
-            // It's only noticed when somebody comes.
-            if !wishes.another { let _ = knock(door, "") }
-            porter.join_ok()
-            wanted_places.close()
-            launches.close()
-            curious.close()
-            // The music fades out as it does when it's stopped, with the window gone already.
-            if fades > 0 { std.sys.Clock.sleep(std.time.millis(fades.to_i64() + 60)) }
-            st.interrupt()
-            let _ = commands.send(.Quit)
-            jobs.close()
-            requests.close()
-            thumbs.close()
-            icons.close()
-            measuring.close()
-            lyrics.close()
-            searches.close()
-            radio.close()
-            states.close()
-            presences.close()
-            trays.close()
-            converting.close()
-            checking.close()
-            rips.close()
-            lookups.close()
-            cover_asks.close()
-            waves.close()
-            wave_chores.close()
-            let _ = wave_stops.fetch_add(1_000_000, .Relaxed)
-            spectra.close()
-            scene_asks.close()
-            cd_asks.close()
-            scrobbles.close()
-            let _ = wave_turn.fetch_add(1_000_000, .Relaxed)
-            let _ = spectra_turn.fetch_add(1_000_000, .Relaxed)
-            stop.store(true, .Relaxed)
-            stop_converting.store(true, .Relaxed)
-            stop_checking.store(true, .Relaxed)
-            stop_ripping.store(true, .Relaxed)
-            engine.join_ok()
-            library.join_ok()
-            artwork.join_ok()
-            small.join_ok()
-            gains.join_ok()
-            conversions.join_ok()
-            checks.join_ok()
-            comparisons.join_ok()
-            shapes.join_ok()
-            shaper.join_ok()
-            spectrograms.join_ok()
-            scenes.join_ok()
-            discs.join_ok()
-            launcher.join_ok()
-            looker.join_ok()
-            guide.join_ok()
-            desktop.join_ok()
-            discord.join_ok()
-            icon.join_ok()
-            asks.close()
-            messenger.join_ok()
-            nearby.join_ok()
-            // Everything's been saved, so there's no reason to wait for a site that doesn't answer.
-            if searching.load(.Acquire) || asking.load(.Acquire) > 0 || scrobbling.load(.Acquire) > 0 || looking.load(.Acquire) > 0 || fetching.load(.Acquire) > 0 { std.sys.Process.exit(0) }
-            online.join_ok()
-            stations.join_ok()
-            faces.join_ok()
-            albums.join_ok()
-            pictures.join_ok()
-            scrobbler.join_ok()
-            scrobbler_says.close()
-            listener.join_ok()
-        }
-        std.sync.Channel.release(move commands)
-        std.sync.Channel.release(move jobs)
-        std.sync.Channel.release(move found)
-        std.sync.Channel.release(move requests)
-        std.sync.Channel.release(move covers)
-        std.sync.Channel.release(move measuring)
-        std.sync.Channel.release(move measured)
-        std.sync.Channel.release(move converting)
-        std.sync.Channel.release(move converted)
-        std.sync.Channel.release(move checking)
-        std.sync.Channel.release(move checked)
-        std.sync.Channel.release(move rips)
-        std.sync.Channel.release(move ripped)
-        std.sync.Channel.release(move lookups)
-        std.sync.Channel.release(move looked_up)
-        std.sync.Channel.release(move thumbs)
-        std.sync.Channel.release(move icons)
-        std.sync.Channel.release(move thumbs_found)
-        std.sync.Channel.release(move presences)
-        std.sync.Channel.release(move trays)
-        std.sync.Channel.release(move cover_asks)
-        std.sync.Channel.release(move cover_answers)
-        std.sync.Channel.release(move waves)
-        std.sync.Channel.release(move wave_chores)
-        std.sync.Channel.release(move waves_said)
-        std.sync.Channel.release(move spectra)
-        std.sync.Channel.release(move scene_asks)
-        std.sync.Channel.release(move cd_asks)
-        std.sync.Channel.release(move cds_found)
-        std.sync.Channel.release(move scenes_found)
-        std.sync.Channel.release(move spectra_found)
-        std.sync.Channel.release(move scrobbles)
-        std.sync.Channel.release(move scrobbler_says)
-        std.sync.Channel.release(move scrobbler_said)
-        std.sync.Channel.release(move launches)
-        std.sync.Channel.release(move curious)
-        std.sync.Channel.release(move wanted_places)
-        std.sync.Channel.release(move places)
-        std.sync.Channel.release(move facts)
-        std.sync.Channel.release(move launch_said)
-        std.sync.Channel.release(move waves_found)
-        std.sync.Channel.release(move lyrics)
-        std.sync.Channel.release(move lyrics_found)
-        std.sync.Channel.release(move searches)
-        std.sync.Channel.release(move radio)
-        std.sync.Channel.release(move radio_found)
-        std.sync.Channel.release(move news)
-        std.sync.Channel.release(move heard)
-        std.sync.Channel.release(move states)
-        std.sync.Channel.release(move asks)
-        std.sync.Channel.release(move orders)
     }
     0
 }

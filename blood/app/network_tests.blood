@@ -1,0 +1,19 @@
+namespace fooyin
+
+test "a proxy is used as it's set" {
+    let p = with_songs()
+    assert p.proxy_now() is .None
+    p.proxy_around = .Some(fyonline.Proxy { socks: true, host: "x", port: 5 })
+    setting(mut p, "Networking/ProxyMode", "1")
+    assert p.proxy_now() == p.proxy_around
+    for x in [("ProxyMode", "2"), ("ProxyHost", " host "), ("ProxyPort", "3128"), ("ProxyUsername", "me"), ("ProxyPassword", "word")] { setting(mut p, "Networking/${x.0}", x.1) }
+    assert p.proxy_now() == .Some(fyonline.Proxy { host: "host", port: 3128 })
+    setting(mut p, "Networking/ProxyAuth", "true")
+    setting(mut p, "Networking/ProxyType", "1")
+    assert p.proxy_now() == .Some(fyonline.Proxy { socks: true, host: "host", port: 3128, user: "me", password: "word" })
+}
+
+test "a password is typed behind dots" {
+    assert dotted("wörd") == "••••"
+    for x in [("", "a", "a"), ("ab", "••c", "abc"), ("ab", "•", "a"), ("ab", "•x•", "axb"), ("ab", "", ""), ("ab", "new", "new"), ("abc", "•••", "abc")] { assert undotted(x.0, x.1) == x.2 }
+}

@@ -3411,6 +3411,10 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Síť</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>Dotazy</translation>
     </message>
@@ -6299,10 +6303,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Local files:</source>
         <translation>Lokální soubory:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Síť</translation>
     </message>
     <message>
         <source>Proxy</source>

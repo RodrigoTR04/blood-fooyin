@@ -31,8 +31,8 @@ lists that were used for that.
 
 ### 19. Dragging from and to other programs
 - C++: Files from a file manager can be dropped on lists and tabs, and tracks dragged out of them; dragging tabs, tree nodes and filters; rubber-band selection (src/gui/playlist/playlistview.cpp).
-- Port: Tracks are dragged in a list, and to tabs, new playlists and the queue (blood/app/drag.blood). Nothing comes from or goes to other programs, since Blood's window doesn't tell about that.
-- Build: The two drag protocols, of X11 and Wayland, next to blood/desktop/pointer.c. Then the rest as rows do it.
+- Port: Files are dropped on lists, tabs, the queue and for new playlists, on X11 and Wayland, and tracks are dragged out on Wayland (blood/desktop/drops.c, blood/app/drag.blood).
+- Build: Dragging tracks out on X11; dropping tree nodes and filters on other programs.
 - Depends on: Nothing.
 
 ### 20. Presets for the whole playlist view
@@ -207,7 +207,7 @@ lists that were used for that.
 
 ### 54. Settings that nothing is behind yet
 - C++: Each control of its settings pages works (src/gui/settings).
-- Port: All pages are there with their controls. Greyed out are another icon of the program, a proxy, fonts for star and heart symbols, sizes of caches, Qt's styles and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
+- Port: All pages are there with their controls. Greyed out are another icon of the program, fonts for star and heart symbols, sizes of caches, Qt's styles and what belongs to ALSA and PipeWire. On the advanced page, these can be changed but do nothing: the limit for pictures, compressing tags in memory, trying all readers, and resampling for a device, which the sound server does.
 - Build: What's behind each.
 - Depends on: Nothing.
 
@@ -281,8 +281,8 @@ lists that were used for that.
 
 ### 68. Network: proxy and streams
 - C++: Proxy mode, type, host, port, authentication; read-ahead 2048 kB, decoded buffer 6000 ms, prebuffer, open timeout 8000 ms (1000-120000); HLS variant by bandwidth; cancellation (src/gui/settings/networkpage.cpp:41, src/core/network/).
-- Port: Stations are read ahead in a thread of their own, with the C++ version's times and sizes (blood/audio/feed.blood). Connections are always direct.
-- Build: A proxy. Blood's own way to ask servers has none, so only stations could use one now.
+- Port: Stations are read ahead in a thread of their own, with the C++ version's times and sizes (blood/audio/feed.blood). A proxy over HTTP or SOCKS5 is used for everything that's asked for, and one over HTTP for stations (blood/online/proxy.blood).
+- Build: Stations through SOCKS5, which FFmpeg can't do.
 - Depends on: Nothing.
 
 ### 69. Scrobbling

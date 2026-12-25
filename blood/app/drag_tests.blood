@@ -51,3 +51,36 @@ test "tracks are dragged in lists and to others" {
     let _ = doing(mut p, .Back)
     assert !p.drag.on
 }
+
+priv fn drop_files(mut p: Player, at: Option<DropAt>) -> str needs { std.sys.Clock } {
+    let out: Vec<fyaudio.Command> = []
+    let jobs: Vec<fylibrary.Job> = []
+    p.update(.Drag(.Files(true)), mut out, mut jobs)
+    p.update(.Drag(.Over { at, x: 5.0, y: 5.0 }), mut out, mut jobs)
+    p.update(.Drag(.Files(false)), mut out, mut jobs)
+    p.update(.Drag(.Dropped(["/m/a"])), mut out, mut jobs)
+    let said = ""
+    for job in jobs { if job is .Gather { into, .. } {
+        p.gathered([song("New", "", "")], into, mut out)
+        said = "yes"
+    } }
+    said
+}
+
+test "files of other programs are dropped where they're let go" {
+    provide { std.sys.Clock.Fixed } {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let id = p.lists[1].id
+    let first = p.lists[1].entries[0].id
+    assert drop_files(mut p, .Some(DropAt.Row { id: first, after: true })) == "yes" && titles(p) == "One New Two Ten"
+    assert drop_files(mut p, .Some(DropAt.End)) == "yes" && titles(p) == "One New Two Ten New"
+    assert drop_files(mut p, .Some(DropAt.Queue)) == "yes" && p.queue.items.len() == 1
+    assert drop_files(mut p, .Some(DropAt.NewList)) == "yes" && p.lists.len() == 3 && p.lists[2].name == "a"
+    assert drop_files(mut p, .Some(DropAt.List(id))) == "yes" && p.lists[1].entries.len() == 6
+    assert drop_files(mut p, .None) == ""
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    assert drop_files(mut p, .Some(DropAt.End)) == ""
+}
+}

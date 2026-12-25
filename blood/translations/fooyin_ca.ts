@@ -1558,6 +1558,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Xarxes</translation>
+    </message>
+    <message>
         <source>Searching</source>
         <translation type="unfinished">Cercant</translation>
     </message>
@@ -2500,10 +2504,6 @@
     <message>
         <source>Local files:</source>
         <translation>Fitxers locals:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Xarxes</translation>
     </message>
     <message>
         <source>Proxy</source>

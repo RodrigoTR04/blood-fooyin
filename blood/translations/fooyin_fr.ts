@@ -1842,6 +1842,10 @@
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Réseaux</translation>
+    </message>
+    <message>
         <source>Searching</source>
         <translation>Recherche</translation>
     </message>
@@ -2896,10 +2900,6 @@
     <message>
         <source>Local files:</source>
         <translation>Fichiers locaux:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Réseaux</translation>
     </message>
     <message>
         <source>Proxy</source>

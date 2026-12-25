@@ -3362,6 +3362,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>网络设置</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>查找</translation>
     </message>
@@ -5923,10 +5927,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Local files:</source>
         <translation>本地文件:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>网络设置</translation>
     </message>
     <message>
         <source>Proxy</source>

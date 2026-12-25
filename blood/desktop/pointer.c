@@ -1,6 +1,8 @@
 // Blood's own window code only passes on the left mouse button. The system tells the program about the others too, so this
 // stands between the two, passes everything on as it was, and notes the presses that would be left out.
 #define _GNU_SOURCE
+#include "drops.h"
+
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -24,15 +26,20 @@ static int32_t pixels;
 extern uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b)
     __attribute__((weak));
 
+void fy_wake(void)
+{
+    if(window && blood_ui_post_event) {
+        blood_ui_post_event(window, WAKE, 0, 0, 0);
+    }
+}
+
 static void note(int32_t button, int32_t x, int32_t y)
 {
     if(added - taken == WAITING) {
         return;
     }
     presses[added++ % WAITING] = (struct press){button, x, y};
-    if(window && blood_ui_post_event) {
-        blood_ui_post_event(window, WAKE, 0, 0, 0);
-    }
+    fy_wake();
 }
 
 // Everything here happens on the thread of the window.
@@ -67,7 +74,13 @@ xcb_event *xcb_poll_for_event(void *connection)
         return NULL;
     }
     xcb_event *event = real(connection);
-    if(event) {
+    // Those about dragging aren't for the window.
+    int about = 0;
+    while(event && (about = fy_drops_event(connection, (uint8_t *)event)) == 1) {
+        free(event);
+        event = real(connection);
+    }
+    if(event && about != 2) {
         const uint8_t *bytes = (const uint8_t *)event;
         const uint8_t type   = bytes[0] & 0x7f;
         const uint8_t button = bytes[1];
@@ -90,11 +103,22 @@ xcb_event *xcb_poll_for_event(void *connection)
     return event;
 }
 
+struct xcb_cookie { unsigned int sequence; };
+
+// Before a window is shown, it's marked as one that takes files.
+struct xcb_cookie xcb_map_window(void *connection, uint32_t id)
+{
+    static struct xcb_cookie (*real)(void *, uint32_t);
+    if(!real) {
+        *(void **)&real = dlsym(RTLD_NEXT, "xcb_map_window");
+    }
+    fy_drops_window(connection, id);
+    return real ? real(connection, id) : (struct xcb_cookie){0};
+}
+
 // Wayland. What the window does with its pointer stays the same, but goes through here.
-struct wl_proxy;
 extern const char *wl_proxy_get_class(struct wl_proxy *proxy) __attribute__((weak));
 
-typedef void (*any_function)(void);
 typedef void (*enter_function)(void *, void *, uint32_t, void *, int32_t, int32_t);
 typedef void (*motion_function)(void *, void *, uint32_t, int32_t, int32_t);
 typedef void (*button_function)(void *, void *, uint32_t, uint32_t, uint32_t, uint32_t);
@@ -104,18 +128,42 @@ enum { ENTER, LEAVE, MOTION, BUTTON, KNOWN = 9, ALL = 11 };
 static any_function usual[ALL];
 static any_function ours[ALL];
 static int32_t at_x, at_y;
+static void *usual_data, *usual_pointer, *on_surface;
+static uint32_t pressed_with;
 
 static void enter(void *data, void *pointer, uint32_t serial, void *surface, int32_t x, int32_t y)
 {
-    at_x = x;
-    at_y = y;
+    at_x          = x;
+    at_y          = y;
+    usual_data    = data;
+    usual_pointer = pointer;
+    on_surface    = surface;
     ((enter_function)usual[ENTER])(data, pointer, serial, surface, x, y);
+}
+
+// How big the window was when it was last asked whether the pointer has left it, in points.
+static float wide, high;
+
+static int is_outside(int32_t x, int32_t y)
+{
+    return wide > 0 && (x < 0 || y < 0 || (float)x > wide * 256 || (float)y > high * 256);
+}
+
+// Whether the left button is held outside of the window, for one that can drag files out.
+int32_t fy_pointer_outside(float width, float height)
+{
+    wide = width;
+    high = height;
+    return pressed_with && is_outside(at_x, at_y);
 }
 
 static void motion(void *data, void *pointer, uint32_t time, int32_t x, int32_t y)
 {
     at_x = x;
     at_y = y;
+    if(pressed_with && is_outside(x, y)) {
+        fy_wake();
+    }
     ((motion_function)usual[MOTION])(data, pointer, time, x, y);
 }
 
@@ -130,6 +178,9 @@ static void button(void *data, void *pointer, uint32_t serial, uint32_t time, ui
     }
     any  = 1;
     last = serial;
+    if(which == 0x110) {
+        pressed_with = state == 1 ? serial : 0;
+    }
     if(state != 1) {
         if(which == 0x110) {
             note(1, at_x / 16, at_y / 16);
@@ -142,6 +193,53 @@ static void button(void *data, void *pointer, uint32_t serial, uint32_t time, ui
         // They count in 1/256.
         note(as_x, at_x / 16, at_y / 16);
     }
+}
+
+int wl_proxy_add_listener(struct wl_proxy *proxy, any_function *listener, void *data);
+
+// While something's dragged, the pointer isn't told about, but what's dragged is. The window hears of that as of the pointer.
+void fy_pointer_enter_as(void *surface, int32_t x, int32_t y)
+{
+    if(usual[ENTER] && usual_pointer) {
+        enter(usual_data, usual_pointer, 0, surface, x, y);
+    }
+}
+
+void fy_pointer_move_as(uint32_t time, int32_t x, int32_t y)
+{
+    if(usual[MOTION] && usual_pointer) {
+        motion(usual_data, usual_pointer, time, x, y);
+        // The version with frames only counts what's in one.
+        if(usual[5]) {
+            ((void (*)(void *, void *))usual[5])(usual_data, usual_pointer);
+        }
+    }
+}
+
+void fy_pointer_leave_as(void)
+{
+    if(usual[LEAVE] && usual_pointer) {
+        ((void (*)(void *, void *, uint32_t, void *))usual[LEAVE])(usual_data, usual_pointer, 0, on_surface);
+    }
+}
+
+// The system doesn't tell when the button that files are dragged out with is let go.
+void fy_let_go(void)
+{
+    pressed_with = 0;
+}
+
+// The last press of the left button, which a drag has to name.
+int fy_pressed(uint32_t *serial, void **surface)
+{
+    *serial  = pressed_with;
+    *surface = on_surface;
+    return pressed_with != 0 && on_surface;
+}
+
+int fy_add_listener(struct wl_proxy *proxy, any_function *listener, void *data)
+{
+    return wl_proxy_add_listener(proxy, listener, data);
 }
 
 int wl_proxy_add_listener(struct wl_proxy *proxy, any_function *listener, void *data)
@@ -157,11 +255,17 @@ int wl_proxy_add_listener(struct wl_proxy *proxy, any_function *listener, void *
         memcpy(usual, listener, KNOWN * sizeof *listener);
         memcpy(ours, usual, sizeof ours);
         if(usual[ENTER] && usual[MOTION] && usual[BUTTON]) {
+            // Files can come before the pointer has ever been here.
+            usual_data    = data;
+            usual_pointer = proxy;
             ours[ENTER]  = (any_function)enter;
             ours[MOTION] = (any_function)motion;
             ours[BUTTON] = (any_function)button;
         }
         return real(proxy, ours, data);
+    }
+    if(listener && wl_proxy_get_class) {
+        listener = fy_drops_listen(proxy, wl_proxy_get_class(proxy), listener);
     }
     return real(proxy, listener, data);
 }

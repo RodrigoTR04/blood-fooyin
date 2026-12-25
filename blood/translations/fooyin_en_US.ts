@@ -2835,6 +2835,10 @@ Changes apply to newly opened streams.</translation>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>Networking</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>Lookup</translation>
     </message>
@@ -4954,10 +4958,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Local files:</source>
         <translation>Local files:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>Networking</translation>
     </message>
     <message>
         <source>Proxy</source>

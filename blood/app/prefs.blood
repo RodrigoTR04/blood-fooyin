@@ -235,14 +235,14 @@ priv fn fade_pref(e: fyaudio.Effects, key: str) -> Option<str> {
 priv fn usual_fade(name: str) -> (u64, u64) { match name.clone() { "pause" => (120, 120), "stop" => (120, 300), "seek" => (120, 120), "change" => (300, 300), _ => (700, 700) } }
 
 priv fn with_fade(e: fyaudio.Effects, name: str, f: fyaudio.Fade) -> fyaudio.Effects {
-    let out = e
+    let out = e.clone()
     match name.clone() { "pause" => { out.pause = f }, "stop" => { out.stop = f }, "between" => { out.between = f }, "seek" => { out.seek = f }, "change" => { out.change = f }, _ => { out.blend = f } }
     out
 }
 
 priv fn set_fades(e: fyaudio.Effects, key: str, value: str) -> fyaudio.Effects {
     let on = value == "true"
-    let out = e
+    let out = e.clone()
     let some: Vec<str> = if key == "Engine/Fading" { ["pause", "stop"] } else if key == "Engine/Crossfading" { ["seek", "change", "blend"] } else { [] }
     for name in some {
         let was = fade_named(out, name)
@@ -414,13 +414,13 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
             }
             if key.contains("Low") { p.sound.effects.low = to } else { p.sound.effects.high = to }
             p.set_option("Engine/Watermarks", "${p.sound.effects.low} ${p.sound.effects.high}")
-            out.push(.SetEffects { effects: p.sound.effects })
+            out.push(.SetEffects { effects: p.sound.effects.clone() })
             return
         }
         "Engine/GaplessPlayback" => with_habits(Habits { gapless: on, ..h })
         "Engine/VolumeControlEnabled" => with_habits(Habits { fixed_volume: !on, ..h })
         "Engine/OutputBitDepth" => .Equaliser(.SendAs(if n < 5 { n } else { 0 }))
-        "Engine/BufferLength" => { p.sound.effects.ready_ms = std.num.clamp(n, 50, 30_000); out.push(.SetEffects { effects: p.sound.effects }); return }
+        "Engine/BufferLength" => { p.sound.effects.ready_ms = std.num.clamp(n, 50, 30_000); out.push(.SetEffects { effects: p.sound.effects.clone() }); return }
         "Playback/PlaybackQueueMode" => .Setting(.UseQueue)
         "Playback/ClearPlaybackQueueOnStartup" => with_habits(Habits { empty_queue: on, ..h })
         "Playback/FollowPlaybackQueue" => with_habits(Habits { from_queue: on, ..h })
@@ -506,7 +506,7 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
             }
             if key.starts_with("Engine/") {
                 p.sound.effects = set_fades(p.sound.effects, key, value)
-                out.push(.SetEffects { effects: p.sound.effects })
+                out.push(.SetEffects { effects: p.sound.effects.clone() })
             }
             return
         }

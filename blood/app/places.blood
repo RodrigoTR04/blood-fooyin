@@ -194,6 +194,27 @@ pub fn Player.gathered(mut p: Player, tracks: Vec<fycore.Track>, into: fylibrary
             p.lists[at].append(p.new_ones(at, tracks))
             p.message = p.look.fill("Added %1 to %2", ["${count}", "${p.lists[at].name}"])
         }
+        .Put { list, by } => {
+            let had: Set<u64> = Set.new()
+            let added: Set<u64> = Set.new()
+            if list is .Some(id) {
+                let .Some(at) = p.list_at(id) else { return }
+                if p.is_fixed(id) || id == LIBRARY { return }
+                p.remember_list(at)
+                for e in p.lists[at].entries { let _ = had.insert(e.id) }
+                p.lists[at].append(p.new_ones(at, tracks))
+                for e in p.lists[at].entries { if !had.contains(e.id) { let _ = added.insert(e.id) } }
+                if !(by is .None) { p.lists[at].put_by(added, by) }
+                p.message = p.look.fill("Added %1 to %2", ["${count}", "${p.lists[at].name}"])
+                p.sorted_by = .None
+            } else {
+                for e in p.queue.items { let _ = had.insert(e.id) }
+                p.queue.add(tracks)
+                for e in p.queue.items { if !had.contains(e.id) { let _ = added.insert(e.id) } }
+                if !(by is .None) { p.queue.put_by(added, by) }
+                p.message = p.look.fill("Added %1 to the queue", ["${count}"])
+            }
+        }
         .New { name, plays } => {
             let id = add_list(mut p, if name.is_empty() { new_name(p) } else { name.clone() }, tracks)
             p.message = p.look.fill("Put %1 in a new playlist", ["${count}"])

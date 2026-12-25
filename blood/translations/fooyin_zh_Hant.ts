@@ -3387,6 +3387,10 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>網路設定</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>查看</translation>
     </message>
@@ -6195,10 +6199,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Local files:</source>
         <translation>本機檔案:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>網路設定</translation>
     </message>
     <message>
         <source>Proxy</source>

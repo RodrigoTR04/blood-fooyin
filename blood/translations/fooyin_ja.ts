@@ -3411,6 +3411,10 @@ Automatic uses the available processor threads.</source>
 <context>
     <name>options</name>
     <message>
+        <source>Networking</source>
+        <translation>ネットワーク</translation>
+    </message>
+    <message>
         <source>Lookup</source>
         <translation>検索</translation>
     </message>
@@ -6299,10 +6303,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Local files:</source>
         <translation>ローカルファイル:</translation>
-    </message>
-    <message>
-        <source>Networking</source>
-        <translation>ネットワーク</translation>
     </message>
     <message>
         <source>Proxy</source>
