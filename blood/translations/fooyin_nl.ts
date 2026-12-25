@@ -213,26 +213,22 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Naam</translation>
+        <source>None</source>
+        <translation type="unfinished">Geen</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation type="unfinished">uit</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Naam:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Volgorde</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Zoekopdracht:</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation type="unfinished">nummers</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="unfinished">Toevoegen</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Sorteren:</translation>
     </message>
 </context>
 <context>
@@ -265,19 +261,16 @@
         <source>Help</source>
         <translation>Hulp</translation>
     </message>
+    <message>
+        <source>Order</source>
+        <translation>Volgorde</translation>
+    </message>
 </context>
 <context>
     <name>bars</name>
     <message>
         <source>Spacer</source>
         <translation>Opvulling</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Geen</translation>
     </message>
 </context>
 <context>
@@ -396,12 +389,20 @@
         <translation type="unfinished">Kolommen</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Naam</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Links</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Rechts</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Toevoegen</translation>
     </message>
 </context>
 <context>
@@ -553,6 +554,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation type="unfinished">uit</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -582,6 +590,32 @@
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Geen selectie</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>New Preset</source>
+        <translation>Nieuwe voorinstelling</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Voorinstelling toevoegen</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Omhoog verplaatsen</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Omlaag verplaatsen</translation>
+    </message>
+</context>
+<context>
     <name>keys</name>
     <message>
         <source>Search Library</source>
@@ -605,6 +639,13 @@
     <message>
         <source>Language</source>
         <translation>Taal</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Locatie</translation>
     </message>
 </context>
 <context>
@@ -634,6 +675,13 @@
     <message>
         <source>Colours</source>
         <translation type="unfinished">Kleuren</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>De huidige indeling kan niet worden geëxporteerd</translation>
     </message>
 </context>
 <context>
@@ -1202,21 +1250,6 @@
         <source>Install…</source>
         <translation>Installeren…</translation>
     </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Naam:</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Zoekopdracht:</translation>
-    </message>
-</context>
-<context>
-    <name>part_frames</name>
-    <message>
-        <source>No Selection</source>
-        <translation>Geen selectie</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -1263,6 +1296,17 @@
     <message>
         <source>Bit depth</source>
         <translation>Bitdiepte</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation type="unfinished">Categorie</translation>
     </message>
 </context>
 <context>

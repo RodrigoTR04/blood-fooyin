@@ -60,6 +60,8 @@ pub struct PrefsPage {
     pub tab: u64 = 0
     pub find: str = ""
     pub sift: str = ""
+    /// The layout that's shown on their page, or empty for the one in use.
+    pub layout: str = ""
     pub folded: Set<str> = Set.new()
     /// What was changed and not applied yet, by its setting.
     pub changed: Map<str, str> = Map.new()
@@ -103,6 +105,7 @@ pub fn read_pages() -> Vec<SettingsPageText> {
 fn Player.choices_of(p: Player, c: PageControl) -> str {
     if c.key == "Engine/AudioOutput#1" { return "PulseAudio=PulseAudio" }
     if c.key == "Engine/AudioOutput#2" { return "=${p.look.say("The usual device")};${std.text.join(["${d.name}=${d.title.replace(";", ",")}" for d in p.devices], ";")}" }
+    if c.key == "LayoutPage/Name" { return std.text.join(["${l.name.replace(";", ",").replace("=", "-")}=${l.name.replace(";", ",")}" for l in p.all_layouts()], ";") }
     c.spec.clone()
 }
 
@@ -238,6 +241,12 @@ pub fn Player.update_prefs(mut p: Player, msg: PrefsMsg, mut out: Vec<fyaudio.Co
         }
         .Put { key, value } => {
             p.prefs.typing = .None
+            // Which one is shown is no setting.
+            if key == "LayoutPage/Name" {
+                p.prefs.layout = value.clone()
+                p.leave_view()
+                return
+            }
             p.prefs.changed.insert(key.clone(), value.clone())
         }
         .Type { id, key, text } => {
@@ -321,6 +330,9 @@ priv fn page_button(p: Player, path: str, label: str) -> Option<Msg> {
         "Open Cache Folder" => .OpenFolder("${p.places_page.home}/.cache/fooyin-blood")
         "Clear tracks with no lyrics found" => .Lyrics(.ForgetMissing)
         "New" => .Ask(.Open(.LayoutName))
+        "Rename" => if p.owns_layout(p.shown_layout()) { .Ask(.Open(.LayoutRename)) } else { return .None }
+        "Duplicate" => if p.shown_layout().is_empty() { return .None } else { .Ask(.Open(.LayoutCopy)) }
+        "Delete" => if p.owns_layout(p.shown_layout()) { .Ask(.Open(.LayoutDelete)) } else { return .None }
         "Save" | "Save as…" => .Look(.SaveFile)
         "Reset to default" => .Keys(.Reset)
         "Add shortcut" => if p.chosen_row() is .Some(r) { if r.id.is_empty() { return .None } else { .Keys(.Add(fycore.leading_number(r.id))) } } else { return .None }

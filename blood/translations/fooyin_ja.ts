@@ -1391,6 +1391,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>%1 のコピー</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>新しいレイアウト</translation>
     </message>
@@ -1415,6 +1419,18 @@ Changes apply to newly opened streams.</source>
         <translation>完全削除は元に戻すことができません。.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>レイアウトの名前を変更</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>レイアウトを複製</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>レイアウト「%1」を削除しますか?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -1425,6 +1441,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>開く</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>複製</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>除外</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1450,40 +1474,100 @@ Changes apply to newly opened streams.</source>
         <source>Don't show this again</source>
         <translation>今後このメッセージを表示しない</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Fooyin について</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>名前</translation>
+        <source>Match all rules</source>
+        <translation>すべてのルールに一致</translation>
+    </message>
+    <message>
+        <source>Match any rule</source>
+        <translation>いずれかのルールに一致</translation>
+    </message>
+    <message>
+        <source>Match an odd number of rules</source>
+        <translation>奇数個のルールに一致</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>なし</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>すべてのトラックを含める</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>ルールを追加</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>グループを追加</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>グループを削除</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>ルールを削除</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>名前:</translation>
     </message>
     <message>
         <source>Autoplaylist</source>
         <translation>自動プレイリスト</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>オフ</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>再生順序</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation>トラック</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>ルール</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>および</translation>
+        <source>Script</source>
+        <translation>スクリプト</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>追加</translation>
+        <source>Sort by</source>
+        <translation>ソート基準</translation>
+    </message>
+    <message>
+        <source>Limit number of tracks</source>
+        <translation>トラック数を制限</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>プレビュー</translation>
+    </message>
+    <message>
+        <source>Show preview</source>
+        <translation>プレビューを表示</translation>
+    </message>
+    <message>
+        <source>Updating…</source>
+        <translation>更新中…</translation>
+    </message>
+    <message>
+        <source>No matching tracks</source>
+        <translation>一致するトラックはありません</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>クエリ:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>ソート:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>このクエリはルールとして表現できません。スクリプトモードで編集を続けてください。.</translation>
     </message>
 </context>
 <context>
@@ -1557,6 +1641,10 @@ Changes apply to newly opened streams.</source>
         <translation>A–B リピートをクリア</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>再生順序</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>データベース</translation>
     </message>
@@ -1570,13 +1658,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Spacer</source>
         <translation>スペーサー</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>なし</translation>
     </message>
 </context>
 <context>
@@ -1770,8 +1851,8 @@ Changes apply to newly opened streams.</source>
         <translation>列</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>スクリプト</translation>
+        <source>Name</source>
+        <translation>名前</translation>
     </message>
     <message>
         <source>Left</source>
@@ -1792,6 +1873,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Down</source>
         <translation>下へ</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>追加</translation>
     </message>
 </context>
 <context>
@@ -2011,10 +2096,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Name format</source>
         <translation>名前の形式</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>プレビュー</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2375,6 +2456,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>オフ</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2444,26 +2532,33 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>選択なし</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>サマリー</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>合計ピーク</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>最小ゲイン(最も大きいトラック)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>最大ゲイン(最も小さいトラック)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>セレクション</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>ジャンル</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>その他のジャンル</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>年代</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>トーク</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2488,6 +2583,61 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Latest Search</source>
         <translation>最新の検索</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>タグ</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>起動時の選択</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>新しいセクション</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>新しいプリセット</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>すべて展開</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>すべて折りたたむ</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>前回の選択を復元</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>国を表示</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>タグ</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>セクションを追加</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>プリセットを追加</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>上に移動</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>下に移動</translation>
     </message>
 </context>
 <context>
@@ -2697,6 +2847,33 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Language</source>
         <translation>言語</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>レイアウト名を入力してください。.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>この名前のレイアウトは既に存在します。.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>レイアウトファイルが無効です。.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>レイアウトファイルを開けませんでした。.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>パス</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>インポートしたレイアウトに切り替える</translation>
     </message>
 </context>
 <context>
@@ -2952,10 +3129,6 @@ Automatic uses the available processor threads.</source>
         <translation>変更済み</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>タグ</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>現在の値</translation>
     </message>
@@ -3032,6 +3205,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Select lyrics</source>
         <translation>歌詞を選択</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>レイアウトのエクスポートに失敗しました</translation>
     </message>
 </context>
 <context>
@@ -3143,10 +3323,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Move right</source>
         <translation>右へ移動</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>グループを削除</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -5009,10 +5185,6 @@ Automatic uses the available processor threads.</source>
         <translation>新規</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>複製</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>選択項目の情報</translation>
     </message>
@@ -6305,10 +6477,6 @@ Automatic uses the available processor threads.</source>
         <translation>サービスのプロパティ</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>名前:</translation>
-    </message>
-    <message>
         <source>Simultaneous runs:</source>
         <translation>同時実行数:</translation>
     </message>
@@ -6347,10 +6515,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Filter scrobbles</source>
         <translation>スクロブルをフィルタリングする</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>クエリ:</translation>
     </message>
     <message>
         <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
@@ -6418,10 +6582,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Value</source>
         <translation>値</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>選択なし</translation>
     </message>
 </context>
 <context>
@@ -6502,13 +6662,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Empty Queue</source>
         <translation>キューが空です</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>タグ</translation>
     </message>
 </context>
 <context>
@@ -6604,6 +6757,41 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Word wrap</source>
+        <translation>折り返し</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>空白文字を表示する</translation>
+    </message>
+    <message>
+        <source>Variables</source>
+        <translation>変数</translation>
+    </message>
+    <message>
+        <source>Operators</source>
+        <translation>演算子</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>フィルター</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>項目</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>カテゴリ</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>説明</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -6696,6 +6884,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>ラジオガイドの設定</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>値を自動入力</translation>

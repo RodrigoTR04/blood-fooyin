@@ -143,14 +143,14 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Navn</translation>
+        <source>None</source>
+        <translation type="unfinished">Ingen</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation type="unfinished">Legg til</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Navn:</translation>
     </message>
 </context>
 <context>
@@ -182,13 +182,6 @@
     <message>
         <source>Help</source>
         <translation>Hjelp</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Ingen</translation>
     </message>
 </context>
 <context>
@@ -243,12 +236,20 @@
         <translation type="unfinished">Baksideomslag</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Navn</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Venstre</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Høyre</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Legg til</translation>
     </message>
 </context>
 <context>
@@ -584,10 +585,6 @@
     <message>
         <source>Format:</source>
         <translation>Format:</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Navn:</translation>
     </message>
 </context>
 <context>

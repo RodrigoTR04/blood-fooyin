@@ -262,18 +262,18 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Ad</translation>
+        <source>None</source>
+        <translation type="unfinished">Hiçbiri</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>parçalar</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Ad:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Ekle</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Sorgu:</translation>
     </message>
 </context>
 <context>
@@ -305,13 +305,6 @@
     <message>
         <source>Help</source>
         <translation>Yardım</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Hiçbiri</translation>
     </message>
 </context>
 <context>
@@ -374,12 +367,20 @@
         <translation type="unfinished">Sütunlar</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Ad</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Sol</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Sağ</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ekle</translation>
     </message>
 </context>
 <context>
@@ -500,6 +501,17 @@
     </message>
 </context>
 <context>
+    <name>guide_page</name>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Yukarı taşı</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Aşağı taşı</translation>
+    </message>
+</context>
+<context>
     <name>keys</name>
     <message>
         <source>Seek forward (small step)</source>
@@ -550,6 +562,13 @@
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Yol</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>Type</source>
@@ -561,6 +580,13 @@
     <message>
         <source>Bottom</source>
         <translation type="unfinished">Dip</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Düzen dışarı aktarılamadı</translation>
     </message>
 </context>
 <context>
@@ -1079,14 +1105,6 @@
         <source>Display a small icon in Discord showing the current playback state</source>
         <translation>Discord'da geçerli oynatma durumunu gösteren küçük bir simge görüntüle</translation>
     </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Ad:</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Sorgu:</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -1107,6 +1125,13 @@
     <message>
         <source>No artwork present</source>
         <translation>Albüm kapağı yok</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtrele</translation>
     </message>
 </context>
 <context>

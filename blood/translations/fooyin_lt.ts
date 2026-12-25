@@ -290,18 +290,14 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Pavadinimas</translation>
+        <source>None</source>
+        <translation type="unfinished">Tuščia</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>dainos</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="unfinished">Pridėti</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Pavadinimas:</translation>
     </message>
 </context>
 <context>
@@ -333,13 +329,6 @@
     <message>
         <source>Help</source>
         <translation>Pagalba</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Tuščia</translation>
     </message>
 </context>
 <context>
@@ -434,12 +423,20 @@
         <translation type="unfinished">Stulpeliai</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Pavadinimas</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Kairė</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Dešinė</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Pridėti</translation>
     </message>
 </context>
 <context>
@@ -583,6 +580,24 @@
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Nėra pasirinkimo</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Pajudinti į viršų</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Pajudinti į apačią</translation>
+    </message>
+</context>
+<context>
     <name>icons</name>
     <message>
         <source>Icons</source>
@@ -620,10 +635,24 @@
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Kelias</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>
         <translation type="unfinished">Žemiau</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Nepavyko eksportuoti dabartinio išdėstymo</translation>
     </message>
 </context>
 <context>
@@ -1087,17 +1116,6 @@
         <source>Override height:</source>
         <translation>Nepaisyti aukščio:</translation>
     </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Pavadinimas:</translation>
-    </message>
-</context>
-<context>
-    <name>part_frames</name>
-    <message>
-        <source>No Selection</source>
-        <translation>Nėra pasirinkimo</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -1118,6 +1136,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Bitų gylis</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtras</translation>
     </message>
 </context>
 <context>

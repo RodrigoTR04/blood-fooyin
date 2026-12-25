@@ -1263,6 +1263,10 @@ Changes apply to newly opened streams.</translation>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>%1 Copy</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation type="unfinished">New Layout</translation>
     </message>
@@ -1283,6 +1287,18 @@ Changes apply to newly opened streams.</translation>
         <translation>Could not move “%1” to the trash. Delete it permanently?</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>Rename Layout</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>Duplicate Layout</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>Delete layout “%1”?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Save</translation>
     </message>
@@ -1293,6 +1309,14 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Open</source>
         <translation>Open</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Duplicate</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Exclude</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1314,28 +1338,32 @@ Changes apply to newly opened streams.</translation>
         <source>Don't show this again</source>
         <translation>Don’t show this again</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>About fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Name</translation>
+        <source>None</source>
+        <translation type="unfinished">None</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>off</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Name:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Order</translation>
+        <source>Preview</source>
+        <translation>Preview</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>tracks</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Query:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Add</translation>
+        <source>Sort:</source>
+        <translation>Sort:</translation>
     </message>
 </context>
 <context>
@@ -1393,6 +1421,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Skip to</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Order</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Database</translation>
     </message>
@@ -1402,13 +1434,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Spacer</source>
         <translation>Spacer</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">None</translation>
     </message>
 </context>
 <context>
@@ -1567,6 +1592,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Columns</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Name</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Left</translation>
     </message>
@@ -1585,6 +1614,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Down</source>
         <translation>Down</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Add</translation>
     </message>
 </context>
 <context>
@@ -1783,10 +1816,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Name format</source>
         <translation>Name format</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Preview</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2115,6 +2144,13 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>off</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2176,26 +2212,33 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>No Selection</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Summary</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Total Peak</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Lowest Gain (Loudest track)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Highest Gain (Quietest track)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>Selections</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>Genres</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>More Genres</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>Eras</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>Talk</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2220,6 +2263,61 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Latest Search</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>Startup selection</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>New Section</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>New preset</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Expand all</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Collapse all</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>Restore previous selection</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>Show Countries</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished">Tag</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>Add Section</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Add Preset</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Move Up</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Move Down</translation>
     </message>
 </context>
 <context>
@@ -2392,6 +2490,33 @@ Changes apply to newly opened streams.</translation>
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>Enter a layout name.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>A layout with this name already exists.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>Layout file is invalid.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>Layout file could not be opened.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Path</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>Switch to imported layout</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -2446,10 +2571,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Status</source>
         <translation type="unfinished">Status</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation type="unfinished">Tag</translation>
     </message>
 </context>
 <context>
@@ -2520,6 +2641,13 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Select lyrics</source>
         <translation>Select lyrics</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Failed to export layout</translation>
     </message>
 </context>
 <context>
@@ -3844,10 +3972,6 @@ Higher values make side artwork fainter.</translation>
         <translation>New</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>Duplicate</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>Selection Info</translation>
     </message>
@@ -4972,10 +5096,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Show next</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Name:</translation>
-    </message>
-    <message>
         <source>Enable scrobbling</source>
         <translation>Enable scrobbling</translation>
     </message>
@@ -4998,10 +5118,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Filter scrobbles</source>
         <translation>Filter scrobbles</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Query:</translation>
     </message>
     <message>
         <source>Services</source>
@@ -5053,10 +5169,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Value</source>
         <translation>Value</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>No Selection</translation>
     </message>
 </context>
 <context>
@@ -5113,13 +5225,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Empty Queue</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>Tags</translation>
     </message>
 </context>
 <context>
@@ -5215,6 +5320,29 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Variables</source>
+        <translation>Variables</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Item</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Category</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Description</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -5307,6 +5435,10 @@ Higher values make side artwork fainter.</translation>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>Radio Guide Settings</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>Automatically Fill Values</translation>

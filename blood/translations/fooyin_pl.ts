@@ -1203,6 +1203,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>Kopia „%1”</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation type="unfinished">Nowy układ</translation>
     </message>
@@ -1215,6 +1219,18 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Czy nadpisać istniejący profil o nazwie „%1”?</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>Zmień nazwę układu</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>Zduplikuj układ</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>Usunąć układ „%1”?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Zapisz</translation>
     </message>
@@ -1225,6 +1241,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Open</source>
         <translation>Otwórz</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Zduplikuj</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Wyklucz</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1242,28 +1266,32 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Cancel</source>
         <translation>Anuluj</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>O fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nazwa</translation>
+        <source>None</source>
+        <translation type="unfinished">Brak</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>wyłączone</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nazwa:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Kolejność</translation>
+        <source>Preview</source>
+        <translation>Podgląd</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>utwory</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Zapytanie:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Dodaj</translation>
+        <source>Sort:</source>
+        <translation>Sortuj:</translation>
     </message>
 </context>
 <context>
@@ -1321,6 +1349,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Przeskocz do</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Kolejność</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Baza danych</translation>
     </message>
@@ -1330,13 +1362,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Spacer</source>
         <translation>Oddzielacz</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Brak</translation>
     </message>
 </context>
 <context>
@@ -1491,6 +1516,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Kolumny</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nazwa</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Do lewej</translation>
     </message>
@@ -1509,6 +1538,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Down</source>
         <translation>W dół</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Dodaj</translation>
     </message>
 </context>
 <context>
@@ -1703,10 +1736,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Name format</source>
         <translation>Nazwa formatu</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Podgląd</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2035,6 +2064,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>wyłączone</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2092,26 +2128,33 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Brak zaznaczenia</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Podsumowanie</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Całkowite wzmocnienie szczytowe</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Najniższe wzmocnienie (najgłośniejszy utwór)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Najwyższe wzmocnienie (najcichszy utwór)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>Wyselekcjonowane</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>Gatunki</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>Więcej gatunków</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>Muzyka epok</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>Rozmowy</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2136,6 +2179,61 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Ostatnio szukane</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tagi</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>Ustawienia uruchamiania</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>Nowa sekcja</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>Nowy szablon</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Rozwiń wszystkie</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Zwiń wszystkie</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>Odtwórz poprzednie zaznaczenie</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>Pokazuj kraje</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation type="unfinished">Tag</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>Dodaj sekcję</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Dodaj szablon</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Przesuń w górę</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Przesuń w dół</translation>
     </message>
 </context>
 <context>
@@ -2304,6 +2402,33 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>Wprowadź nazwę układu.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>Układ o takiej nazwie już istnieje.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>Plik układu jest niepoprawny.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>Nie udało się otworzyć pliku układu.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Ścieżka</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>Przełącz na zaimportowany układ</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -2342,10 +2467,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Status</source>
         <translation type="unfinished">Stan</translation>
-    </message>
-    <message>
-        <source>Tag</source>
-        <translation type="unfinished">Tag</translation>
     </message>
 </context>
 <context>
@@ -2408,6 +2529,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Select lyrics</source>
         <translation>Wybierz tekst</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Nie udało się eksportować układu</translation>
     </message>
 </context>
 <context>
@@ -3550,10 +3678,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Nowy</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>Zduplikuj</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>Informacje</translation>
     </message>
@@ -4582,10 +4706,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Pokazuj następny</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nazwa:</translation>
-    </message>
-    <message>
         <source>Enable scrobbling</source>
         <translation>Włącz scrobblowanie</translation>
     </message>
@@ -4604,10 +4724,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Filter scrobbles</source>
         <translation>Filtruj scrobble</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Zapytanie:</translation>
     </message>
     <message>
         <source>Services</source>
@@ -4659,10 +4775,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Value</source>
         <translation>Wartość</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Brak zaznaczenia</translation>
     </message>
 </context>
 <context>
@@ -4719,13 +4831,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Pusta kolejka</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>Tagi</translation>
     </message>
 </context>
 <context>
@@ -4821,6 +4926,29 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Variables</source>
+        <translation>Zmienne</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtr</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Element</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategoria</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Opis</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -4913,6 +5041,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>Ustawienia przewodnika radiowego</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>Automatycznie wypełniaj wartości</translation>

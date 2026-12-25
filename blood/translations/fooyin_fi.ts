@@ -185,18 +185,14 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>Nimi</translation>
+        <source>Name:</source>
+        <translation>Nimi:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Järjestys</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>Lisää</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Järjestä:</translation>
     </message>
 </context>
 <context>
@@ -232,6 +228,10 @@
     <message>
         <source>Visualisations</source>
         <translation>Visualisoinnit</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Järjestys</translation>
     </message>
 </context>
 <context>
@@ -286,12 +286,20 @@
         <translation>Takakansi</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation>Nimi</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Vasemmalla</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Oikealla</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Lisää</translation>
     </message>
 </context>
 <context>
@@ -405,13 +413,6 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
-    <message>
-        <source>Genres</source>
-        <translation>Genret</translation>
-    </message>
-</context>
-<context>
     <name>keys</name>
     <message>
         <source>Directory Browser</source>
@@ -424,6 +425,13 @@
     <message>
         <source>Crop</source>
         <translation>Rajaa</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation>Tiedostopolku</translation>
     </message>
 </context>
 <context>
@@ -830,10 +838,6 @@
     <message>
         <source>Run Services</source>
         <translation type="unfinished">Käynnistä palvelut</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation>Nimi:</translation>
     </message>
     <message>
         <source>System</source>

@@ -106,14 +106,14 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nama</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nama:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Tambah</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Cari:</translation>
     </message>
 </context>
 <context>
@@ -195,12 +195,20 @@
         <translation type="unfinished">Sampul Belakang</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nama</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Kiri</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Kanan</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Tambah</translation>
     </message>
 </context>
 <context>
@@ -345,10 +353,18 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
+    <name>gain_table</name>
     <message>
-        <source>Genres</source>
-        <translation>Genre</translation>
+        <source>Summary</source>
+        <translation>Ikhtisar</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Gain Rendah (Trek loudest)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Gain Tertinggi (Trek quietest)</translation>
     </message>
 </context>
 <context>
@@ -603,14 +619,6 @@
     <message>
         <source>Type:</source>
         <translation type="unfinished">Tipe:</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nama:</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Cari:</translation>
     </message>
     <message>
         <source>System</source>

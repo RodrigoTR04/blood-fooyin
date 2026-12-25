@@ -440,18 +440,26 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nombre</translation>
+        <source>None</source>
+        <translation type="unfinished">Ninguno</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>pistas</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nombre:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation type="unfinished">Añadir</translation>
+        <source>Preview</source>
+        <translation>Vista previa</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation type="unfinished">Consulta:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>Ordenar:</translation>
     </message>
 </context>
 <context>
@@ -490,13 +498,6 @@
     <message>
         <source>Spacer</source>
         <translation type="unfinished">Espaciador</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Ninguno</translation>
     </message>
 </context>
 <context>
@@ -611,12 +612,20 @@
         <translation type="unfinished">Columnas</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nombre</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Izquierda</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Derecha</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Añadir</translation>
     </message>
 </context>
 <context>
@@ -675,10 +684,6 @@
     <message>
         <source>Browse…</source>
         <translation>Navegar…</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Vista previa</translation>
     </message>
 </context>
 <context>
@@ -893,10 +898,21 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
+    <name>gain_table</name>
     <message>
-        <source>Genres</source>
-        <translation>Géneros</translation>
+        <source>No Selection</source>
+        <translation>Sin selección</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Subir</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Bajar</translation>
     </message>
 </context>
 <context>
@@ -957,6 +973,13 @@
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Ruta</translation>
+    </message>
+</context>
+<context>
     <name>lookup</name>
     <message>
         <source>Type</source>
@@ -976,6 +999,13 @@
     <message>
         <source>Colours</source>
         <translation type="unfinished">Colores</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Error al exportar el diseño</translation>
     </message>
 </context>
 <context>
@@ -1647,23 +1677,8 @@
         <translation>Tipo:</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nombre:</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Consulta:</translation>
-    </message>
-    <message>
         <source>System</source>
         <translation>Sistema</translation>
-    </message>
-</context>
-<context>
-    <name>part_frames</name>
-    <message>
-        <source>No Selection</source>
-        <translation>Sin selección</translation>
     </message>
 </context>
 <context>
@@ -1708,6 +1723,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Profundidad de bits</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtrar</translation>
     </message>
 </context>
 <context>

@@ -91,26 +91,10 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Názov</translation>
-    </message>
-    <message>
-        <source>off</source>
-        <translation type="unfinished">vypnutý</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>Zoradiť</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation type="unfinished">skladby</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="unfinished">Pridať</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Názov:</translation>
     </message>
 </context>
 <context>
@@ -142,6 +126,10 @@
     <message>
         <source>Help</source>
         <translation>Pomoc</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Zoradiť</translation>
     </message>
 </context>
 <context>
@@ -206,12 +194,20 @@
         <translation type="unfinished">Stĺpce</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Názov</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Vľavo</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Vpravo</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Pridať</translation>
     </message>
 </context>
 <context>
@@ -288,6 +284,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation type="unfinished">vypnutý</translation>
+    </message>
+</context>
+<context>
     <name>free_draw</name>
     <message>
         <source>Mute</source>
@@ -303,6 +306,17 @@
     <message>
         <source>Title</source>
         <translation type="unfinished">Názov</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Posunúť hore</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Posunúť dole</translation>
     </message>
 </context>
 <context>
@@ -325,6 +339,13 @@
     <message>
         <source>Language</source>
         <translation>Jazyk</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Cesta</translation>
     </message>
 </context>
 <context>
@@ -592,10 +613,6 @@
         <source>Plugins</source>
         <translation type="unfinished">Pluginy</translation>
     </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Názov:</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -613,6 +630,13 @@
     <message>
         <source>Played</source>
         <translation type="unfinished">Prehrané</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Triediť</translation>
     </message>
 </context>
 <context>

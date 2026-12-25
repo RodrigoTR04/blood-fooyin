@@ -145,22 +145,18 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nómine</translation>
+        <source>None</source>
+        <translation type="unfinished">Null</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Órdine</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nómine:</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation type="unfinished">tracks</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation type="unfinished">Adjunter</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Ordinar:</translation>
     </message>
 </context>
 <context>
@@ -193,19 +189,16 @@
         <source>Help</source>
         <translation>Auxilie</translation>
     </message>
+    <message>
+        <source>Order</source>
+        <translation>Órdine</translation>
+    </message>
 </context>
 <context>
     <name>bars</name>
     <message>
         <source>Spacer</source>
         <translation>Interspacie</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Null</translation>
     </message>
 </context>
 <context>
@@ -287,6 +280,14 @@
     <message>
         <source>Columns</source>
         <translation type="unfinished">Columnes</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Nómine</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">Adjunter</translation>
     </message>
 </context>
 <context>
@@ -421,6 +422,17 @@
     </message>
 </context>
 <context>
+    <name>guide_page</name>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Mover ad-up</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Mover a bass</translation>
+    </message>
+</context>
+<context>
     <name>keys</name>
     <message>
         <source>Directory Browser</source>
@@ -448,6 +460,13 @@
     <message>
         <source>Language</source>
         <translation>Lingue</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Rute</translation>
     </message>
 </context>
 <context>
@@ -765,10 +784,6 @@
         <source>Install…</source>
         <translation>Installar…</translation>
     </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nómine:</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -793,6 +808,17 @@
     <message>
         <source>Played</source>
         <translation type="unfinished">Reproductet</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtre</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation type="unfinished">Categorie</translation>
     </message>
 </context>
 <context>

@@ -1391,6 +1391,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>Копия %1</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>Новый макет</translation>
     </message>
@@ -1415,6 +1419,18 @@ Changes apply to newly opened streams.</source>
         <translation>Безвозвратное удаление нельзя отменить.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>Переименовать макет</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>Дублировать макет</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>Удалить макет «%1»?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
@@ -1425,6 +1441,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Дублировать</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Исключить</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1450,40 +1474,100 @@ Changes apply to newly opened streams.</source>
         <source>Don't show this again</source>
         <translation>Больше не показывать это</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>О программе</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>Имя</translation>
+        <source>Match all rules</source>
+        <translation>Совпадение со всеми правилами</translation>
+    </message>
+    <message>
+        <source>Match any rule</source>
+        <translation>Совпадение с любым правилом</translation>
+    </message>
+    <message>
+        <source>Match an odd number of rules</source>
+        <translation>Совпадение с нечётным числом правил</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>Включить все дорожки</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>Добавить правило</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>Добавить группу</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>Удалить группу</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>Удалить правило</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Имя:</translation>
     </message>
     <message>
         <source>Autoplaylist</source>
         <translation>Автоплейлист</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>откл</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>Порядок</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation>треки</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>Правила</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>и</translation>
+        <source>Script</source>
+        <translation>Скрипт</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Добавить</translation>
+        <source>Sort by</source>
+        <translation>Сортировать по</translation>
+    </message>
+    <message>
+        <source>Limit number of tracks</source>
+        <translation>Ограничить число дорожек</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Предпросмотр</translation>
+    </message>
+    <message>
+        <source>Show preview</source>
+        <translation>Показывать предпросмотр</translation>
+    </message>
+    <message>
+        <source>Updating…</source>
+        <translation>Обновление…</translation>
+    </message>
+    <message>
+        <source>No matching tracks</source>
+        <translation>Нет подходящих треков</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>Запрос:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>Сортировка:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>Этот запрос нельзя представить в виде правил. Продолжите редактирование в режиме «Скрипт».</translation>
     </message>
 </context>
 <context>
@@ -1557,6 +1641,10 @@ Changes apply to newly opened streams.</source>
         <translation>Сбросить повтор A–B</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Порядок</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>База данных</translation>
     </message>
@@ -1570,13 +1658,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Spacer</source>
         <translation>Пробел</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>Нет</translation>
     </message>
 </context>
 <context>
@@ -1770,8 +1851,8 @@ Changes apply to newly opened streams.</source>
         <translation>Столбцы</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>Скрипт</translation>
+        <source>Name</source>
+        <translation>Имя</translation>
     </message>
     <message>
         <source>Left</source>
@@ -1792,6 +1873,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Down</source>
         <translation>Снизу</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
     </message>
 </context>
 <context>
@@ -2011,10 +2096,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Name format</source>
         <translation>Формат имени</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Предпросмотр</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2375,6 +2456,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>откл</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2444,26 +2532,33 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Нет выбранного</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Суммарно</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Общий пик</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Самый низкий уровень усиления (самый громкий трек)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Наибольшее усиление (самый тихий трек)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>Подборки</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>Жанры</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>Прочие жанры</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>Эпохи</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>Разговорное</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2488,6 +2583,61 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Latest Search</source>
         <translation>Последний поиск</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>Теги</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>Выбор при запуске</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>Новый раздел</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>Новый шаблон</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Развернуть всё</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Свернуть всё</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>Восстанавливать предыдущий выбор</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>Показывать страны</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Тег</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>Добавить раздел</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Добавить шаблон</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Переместить вверх</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Переместить вниз</translation>
     </message>
 </context>
 <context>
@@ -2697,6 +2847,33 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Language</source>
         <translation>Язык</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>Введите название макета.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>Макет с таким названием уже существует.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>Файл макета повреждён.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>Не удалось открыть файл макета.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Путь</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>Переключиться на импортированный макет</translation>
     </message>
 </context>
 <context>
@@ -2952,10 +3129,6 @@ Automatic uses the available processor threads.</source>
         <translation>Изменено</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>Тег</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>Текущее значение</translation>
     </message>
@@ -3032,6 +3205,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Select lyrics</source>
         <translation>Выберите текст</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Не удалось экспортировать макет</translation>
     </message>
 </context>
 <context>
@@ -3143,10 +3323,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Move right</source>
         <translation>Переместить вправо</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>Удалить группу</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -5009,10 +5185,6 @@ Automatic uses the available processor threads.</source>
         <translation>Создать</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>Дублировать</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>Сведения о выделенном</translation>
     </message>
@@ -6305,10 +6477,6 @@ Automatic uses the available processor threads.</source>
         <translation>Свойства службы</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>Имя:</translation>
-    </message>
-    <message>
         <source>Simultaneous runs:</source>
         <translation>Одновременные запуски:</translation>
     </message>
@@ -6347,10 +6515,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Filter scrobbles</source>
         <translation>Фильтровать скробблы</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>Запрос:</translation>
     </message>
     <message>
         <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
@@ -6418,10 +6582,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Value</source>
         <translation>Значение</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Нет выбранного</translation>
     </message>
 </context>
 <context>
@@ -6502,13 +6662,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Empty Queue</source>
         <translation>Очередь пуста</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>Теги</translation>
     </message>
 </context>
 <context>
@@ -6604,6 +6757,41 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Word wrap</source>
+        <translation>Перенос слов</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>Показывать пробельные символы</translation>
+    </message>
+    <message>
+        <source>Variables</source>
+        <translation>Переменные</translation>
+    </message>
+    <message>
+        <source>Operators</source>
+        <translation>Операторы</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Фильтр</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Элемент</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Категория</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Описание</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -6696,6 +6884,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>Настройки гида по радио</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>Автоматически заполнить значения</translation>

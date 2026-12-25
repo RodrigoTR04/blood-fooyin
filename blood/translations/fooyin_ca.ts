@@ -696,31 +696,31 @@
         <translation>Obre</translation>
     </message>
     <message>
+        <source>Exclude</source>
+        <translation>Exclou</translation>
+    </message>
+    <message>
         <source>Create</source>
         <translation>Crea</translation>
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nom</translation>
+        <source>None</source>
+        <translation type="unfinished">Cap</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>desactivat</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nom:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Ordre</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Consulta:</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>pistes</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>Afegeix</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Ordena:</translation>
     </message>
 </context>
 <context>
@@ -766,6 +766,10 @@
         <translation type="unfinished">Mesurador de VU</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Ordre</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Base de dades</translation>
     </message>
@@ -775,13 +779,6 @@
     <message>
         <source>Spacer</source>
         <translation>Espaiador</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Cap</translation>
     </message>
 </context>
 <context>
@@ -924,12 +921,20 @@
         <translation type="unfinished">Columna</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nom</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Esquerra</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Dreta</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Afegeix</translation>
     </message>
 </context>
 <context>
@@ -1188,6 +1193,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>desactivat</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -1230,6 +1242,48 @@
     <message>
         <source>Title</source>
         <translation type="unfinished">Títol</translation>
+    </message>
+</context>
+<context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Sense selecció</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Resum</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Pic total</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Guany més baix (pista més sorollosa)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Guany més alt (pista més silenciosa)</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>New Preset</source>
+        <translation>Nova configuració predefinida</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Afegeix una configuració predefinida</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Mou amunt</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Mou avall</translation>
     </message>
 </context>
 <context>
@@ -1299,6 +1353,13 @@
     <message>
         <source>Language</source>
         <translation>Idioma</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Ruta</translation>
     </message>
 </context>
 <context>
@@ -1387,6 +1448,13 @@
     <message>
         <source>Select lyrics</source>
         <translation>Selecciona la lletra</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>No s'ha pogut exportar el disseny</translation>
     </message>
 </context>
 <context>
@@ -2490,10 +2558,6 @@
         <translation type="unfinished">Cúbic</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nom:</translation>
-    </message>
-    <message>
         <source>Enable scrobbling</source>
         <translation>Activa l'scrobbling</translation>
     </message>
@@ -2508,10 +2572,6 @@
     <message>
         <source>Filter scrobbles</source>
         <translation>Filtrar Scrobbles</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Consulta:</translation>
     </message>
     <message>
         <source>Services</source>
@@ -2535,10 +2595,6 @@
     <message>
         <source>Value</source>
         <translation>Valor</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Sense selecció</translation>
     </message>
 </context>
 <context>
@@ -2605,6 +2661,21 @@
     <message>
         <source>Bit depth</source>
         <translation>Profunditat de bits</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtre</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Categoria</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Descripció</translation>
     </message>
 </context>
 <context>

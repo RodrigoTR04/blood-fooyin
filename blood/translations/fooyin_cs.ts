@@ -1391,6 +1391,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>%1 (kopie)</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>Nový vzhled</translation>
     </message>
@@ -1415,6 +1419,18 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Trvalé smazání nelze vrátit zpět.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>Přejmenovat vzhled</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>Duplikovat vzhled</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>Smazat vzhled „%1“?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Uložit</translation>
     </message>
@@ -1425,6 +1441,14 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Open</source>
         <translation>Otevřít</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Duplikovat</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Vyloučit</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1450,40 +1474,100 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <source>Don't show this again</source>
         <translation>Příště už nezobrazovat</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>O aplikaci fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>Název</translation>
+        <source>Match all rules</source>
+        <translation>Splnit všechna pravidla</translation>
+    </message>
+    <message>
+        <source>Match any rule</source>
+        <translation>Splnit libovolné pravidlo</translation>
+    </message>
+    <message>
+        <source>Match an odd number of rules</source>
+        <translation>Splnit lichý počet pravidel</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nic</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>Zahrnout všechny skladby</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>Přidat pravidlo</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>Přidat skupinu</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>Odstranit skupinu</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>Odstranit pravidlo</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Název:</translation>
     </message>
     <message>
         <source>Autoplaylist</source>
         <translation>Dynamický seznam skladeb</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>vypnuto</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>Pořadí</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation>skladby</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>Pravidla</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>a</translation>
+        <source>Script</source>
+        <translation>Skript</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Přidat</translation>
+        <source>Sort by</source>
+        <translation>Seřadit podle</translation>
+    </message>
+    <message>
+        <source>Limit number of tracks</source>
+        <translation>Omezit počet skladeb</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Náhled</translation>
+    </message>
+    <message>
+        <source>Show preview</source>
+        <translation>Zobrazit náhled</translation>
+    </message>
+    <message>
+        <source>Updating…</source>
+        <translation>Aktualizace…</translation>
+    </message>
+    <message>
+        <source>No matching tracks</source>
+        <translation>Žádné odpovídající skladby</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>Dotaz:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>Řazení:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>Tento dotaz nemůže být vyjádřen pomocí pravidel. Pokračuj editaci v režimu skriptu.</translation>
     </message>
 </context>
 <context>
@@ -1557,6 +1641,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Zrušit A-B opakování</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Pořadí</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Databáze</translation>
     </message>
@@ -1570,13 +1658,6 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Spacer</source>
         <translation>Mezera</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>Nic</translation>
     </message>
 </context>
 <context>
@@ -1770,8 +1851,8 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Sloupce</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>Skript</translation>
+        <source>Name</source>
+        <translation>Název</translation>
     </message>
     <message>
         <source>Left</source>
@@ -1792,6 +1873,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
     <message>
         <source>Down</source>
         <translation>Dolů</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Přidat</translation>
     </message>
 </context>
 <context>
@@ -2011,10 +2096,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Name format</source>
         <translation>Šablona názvu</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Náhled</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2375,6 +2456,13 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>vypnuto</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2444,26 +2532,33 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Žádný výběr</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Souhrn</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Celková špička</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Nejnižší zisk (nejhlasitější)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Nejvyšší zisk (nejtišší)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>Výběry</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>Žánry</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>Další žánry</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>Období</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>Mluvené slovo</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2488,6 +2583,61 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Poslední hledání</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tagy</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>Výběr po spuštění</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>Nová sekce</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>Nová předvolba</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Rozbalit vše</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Sbalit vše</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>Obnovit předchozí výběr</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>Zobrazit země</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>Přidat sekci</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Přidat předvolbu</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Posunout nahoru</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Posunout dolů</translation>
     </message>
 </context>
 <context>
@@ -2697,6 +2847,33 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Language</source>
         <translation>Jazyk</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>Zadej název vzhledu.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>Vzhled s tímto názvem již existuje.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>Soubor vzhledu není platný.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>Soubor vzhledu se nepodařilo otevřít.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Cesty</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>Přepnout na importovaný vzhled</translation>
     </message>
 </context>
 <context>
@@ -2952,10 +3129,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
         <translation>Změněno</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>Tag</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>Aktuální hodnota</translation>
     </message>
@@ -3032,6 +3205,13 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Select lyrics</source>
         <translation>Vybrat text písně</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Vzhled se nepodařilo exportovat</translation>
     </message>
 </context>
 <context>
@@ -3143,10 +3323,6 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Move right</source>
         <translation>Posunout doprava</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>Odstranit skupinu</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -5009,10 +5185,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Nový</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>Duplikovat</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>Informace výběru</translation>
     </message>
@@ -6305,10 +6477,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
         <translation>Vlastnosti služby</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>Název:</translation>
-    </message>
-    <message>
         <source>Simultaneous runs:</source>
         <translation>Souběžná spuštění:</translation>
     </message>
@@ -6347,10 +6515,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Filter scrobbles</source>
         <translation>Filtrovat scroblování</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>Dotaz:</translation>
     </message>
     <message>
         <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
@@ -6418,10 +6582,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Value</source>
         <translation>Hodnota</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Žádný výběr</translation>
     </message>
 </context>
 <context>
@@ -6502,13 +6662,6 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Prázdná fronta</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>Tagy</translation>
     </message>
 </context>
 <context>
@@ -6604,6 +6757,41 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Word wrap</source>
+        <translation>Zalamování slov</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>Zobrazovat prázdné znaky</translation>
+    </message>
+    <message>
+        <source>Variables</source>
+        <translation>Proměnné</translation>
+    </message>
+    <message>
+        <source>Operators</source>
+        <translation>Operátory</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtr</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Položka</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Popis</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -6696,6 +6884,10 @@ Při 100% zůstanou všechny přebaly alb stejně veliké.</translation>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>Nastavení Průvodce rádii</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>Automaticky vyplnit hodnoty</translation>

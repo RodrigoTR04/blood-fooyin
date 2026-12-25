@@ -129,6 +129,20 @@ pub fn Layout.window_size(l: Layout) -> Option<(i64, i64)> {
     if sides[0] < 200 || sides[1] < 150 || sides[0] > 16_000 || sides[1] > 16_000 { .None } else { .Some((sides[0], sides[1])) }
 }
 
+/// The space around what's in a part: left, top, right and bottom, if it has its own.
+pub fn Node.margins(n: Node) -> Option<(i64, i64, i64, i64)> {
+    for c in n.config { if c.0 == "Margins" {
+        let v = (try std.json.decode<std.json.Value>(c.1)).ok()?
+        let sides: Vec<i64> = []
+        for name in ["Left", "Top", "Right", "Bottom"] { sides.push(if (try v.get(name)).ok() is .Some(x) { std.num.clamp(fycore.number.to_int(std.json.encode(x)) ?? 0, 0, 999) } else { 0 }) }
+        return .Some((sides[0], sides[1], sides[2], sides[3]))
+    } }
+    .None
+}
+pub fn Node.set_margins(mut n: Node, m: Option<(i64, i64, i64, i64)>) {
+    if m is .Some(x) { set_config(mut n, "Margins", "{\"Left\":${x.0},\"Top\":${x.1},\"Right\":${x.2},\"Bottom\":${x.3}}") } else { n.config = [(c.0.clone(), c.1.clone()) for c in n.config if c.0 != "Margins"] }
+}
+
 /// A setting of a part as text, or nothing if it's not there or no text.
 pub fn Node.text_of(n: Node, name: str) -> str {
     for c in n.config { if c.0 == name { return (try std.json.decode<str>(c.1)).ok() ?? "" } }

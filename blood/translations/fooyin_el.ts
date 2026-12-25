@@ -123,13 +123,6 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
-    <message>
-        <source>Genres</source>
-        <translation>Είδη</translation>
-    </message>
-</context>
-<context>
     <name>keys</name>
     <message>
         <source>Directory Browser</source>

@@ -1287,6 +1287,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>Kopie von %1</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>Neues Layout</translation>
     </message>
@@ -1307,6 +1311,18 @@ Changes apply to newly opened streams.</source>
         <translation>Dauerhaftes Löschen kann nicht rückgängig gemacht werden.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>Layout umbenennen</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>Layout duplizieren</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>Layout "%1" löschen?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
@@ -1317,6 +1333,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Duplizieren</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Ausschließen</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1338,28 +1362,32 @@ Changes apply to newly opened streams.</source>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Über fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Name</translation>
+        <source>None</source>
+        <translation>Keine</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>aus</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Name:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Reihenfolge</translation>
+        <source>Preview</source>
+        <translation>Vorschau</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>titel</translation>
+        <source>Query:</source>
+        <translation>Abfrage:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Hinzufügen</translation>
+        <source>Sort:</source>
+        <translation>Sortieren:</translation>
     </message>
 </context>
 <context>
@@ -1417,6 +1445,10 @@ Changes apply to newly opened streams.</source>
         <translation>Springe zu</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Reihenfolge</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Datenbank</translation>
     </message>
@@ -1426,13 +1458,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Spacer</source>
         <translation>Abstandhalter</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>Keine</translation>
     </message>
 </context>
 <context>
@@ -1602,6 +1627,10 @@ Changes apply to newly opened streams.</source>
         <translation>Spalten</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Name</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Links</translation>
     </message>
@@ -1620,6 +1649,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Down</source>
         <translation>Nach unten</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Hinzufügen</translation>
     </message>
 </context>
 <context>
@@ -1826,10 +1859,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name format</source>
         <translation>Namensformat</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Vorschau</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2162,6 +2191,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>aus</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2223,26 +2259,33 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Keine Auswahl</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Zusammenfassung</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Gesamt-Spitzenwert</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Niedrigste Verstärkung (lautester Titel)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Höchste Verstärkung (leisester Titel)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>Auswahl</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>Genres</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>Mehr Genres</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>Ära</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>Vortrag</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2267,6 +2310,61 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Latest Search</source>
         <translation>Neuste Suche</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>Startauswahl</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>Neuer Abschnitt</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>Neue Voreinstellung</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Alle ausklappen</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Alle einklappen</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>Stelle vorherige Auswahl wieder her</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>Zeige Länder</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tag</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>Füge Abschnitt hinzu</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Voreinstellung hinzufügen</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Nach oben bewegen</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Nach unten bewegen</translation>
     </message>
 </context>
 <context>
@@ -2456,6 +2554,33 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Language</source>
         <translation>Sprache</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>Gib einen Namen für das Layout ein.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>Ein Layout mit diesem Namen existiert bereits.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>Layout-Datei ist ungültig.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>Layout-Datei konnte nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Pfad</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>Wechsle zum importierten Layout</translation>
     </message>
 </context>
 <context>
@@ -2683,10 +2808,6 @@ Changes apply to newly opened streams.</source>
         <translation>Geändert</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>Tag</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>Aktueller Wert</translation>
     </message>
@@ -2763,6 +2884,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Select lyrics</source>
         <translation>Wähle Songtext</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Konnte Layout nicht exportieren</translation>
     </message>
 </context>
 <context>
@@ -4069,10 +4197,6 @@ Changes apply to newly opened streams.</source>
         <translation>Neu</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>Duplizieren</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>Auswahlinfo</translation>
     </message>
@@ -5169,10 +5293,6 @@ Changes apply to newly opened streams.</source>
         <translation>Zeige „Nächster“</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Name:</translation>
-    </message>
-    <message>
         <source>Enable scrobbling</source>
         <translation>Aktiviere Scrobbling</translation>
     </message>
@@ -5191,10 +5311,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Filter scrobbles</source>
         <translation>Scrobbles filtern</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>Abfrage:</translation>
     </message>
     <message>
         <source>Services</source>
@@ -5246,10 +5362,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Value</source>
         <translation>Wert</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Keine Auswahl</translation>
     </message>
 </context>
 <context>
@@ -5306,13 +5418,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Empty Queue</source>
         <translation>Leere Wiedergabewarteschlange</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>Tags</translation>
     </message>
 </context>
 <context>
@@ -5408,6 +5513,29 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Variables</source>
+        <translation>Variablen</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Element</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategorie</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -5500,6 +5628,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>Einstellungen: Radio-Katalog</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>Werte automatisch füllen</translation>

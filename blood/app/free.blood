@@ -819,6 +819,14 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
     p.visual.room = 0.0
     let inner = width - p.free_sides()
     p.free.places = l.places(p.layout_limits(l), inner.to_i64(), (height - p.free_margin() - p.free_above() - p.free_top(inner) - p.strip_room().3).to_i64())
+    // Those with space around them have less inside.
+    for at in l.all() {
+        if l.nodes[at].holds() || l.nodes[at].is_split() || at >= p.free.places.len() { continue }
+        let .Some(m) = l.nodes[at].margins() else { continue }
+        let x = p.free.places[at]
+        if x.w <= m.0 + m.2 || x.h <= m.1 + m.3 { continue }
+        p.free.places[at] = fycore.layout.Place { x: x.x + m.0, y: x.y + m.1, w: x.w - m.0 - m.2, h: x.h - m.1 - m.3, ..x }
+    }
     p.place_strips(p.free.menu_width)
     for at in l.all() {
         let kind = visual_of(l.nodes[at].widget)

@@ -1383,6 +1383,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>%1 副本</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>新建布局</translation>
     </message>
@@ -1407,6 +1411,18 @@ Changes apply to newly opened streams.</source>
         <translation>永久删除无法撤销。.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>重命名布局</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>重复布局</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>删除布局“%1”？</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -1417,6 +1433,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>打开</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>重复</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>排除</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1442,40 +1466,100 @@ Changes apply to newly opened streams.</source>
         <source>Don't show this again</source>
         <translation>不再显示</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>关于 fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>名称：</translation>
+        <source>Match all rules</source>
+        <translation>匹配所有规则</translation>
+    </message>
+    <message>
+        <source>Match any rule</source>
+        <translation>匹配任意规则</translation>
+    </message>
+    <message>
+        <source>Match an odd number of rules</source>
+        <translation>匹配奇数条规则</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>包含所有曲目</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>添加规则</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>添加分组</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>移除分组</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>移除规则</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>名称：:</translation>
     </message>
     <message>
         <source>Autoplaylist</source>
         <translation>自动播放列表</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>顺序</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation>音轨</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>规则</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>和</translation>
+        <source>Script</source>
+        <translation>脚本</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>添加</translation>
+        <source>Sort by</source>
+        <translation>排序方式：</translation>
+    </message>
+    <message>
+        <source>Limit number of tracks</source>
+        <translation>限制曲目数量</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>预览</translation>
+    </message>
+    <message>
+        <source>Show preview</source>
+        <translation>显示预览</translation>
+    </message>
+    <message>
+        <source>Updating…</source>
+        <translation>正在更新…</translation>
+    </message>
+    <message>
+        <source>No matching tracks</source>
+        <translation>没有匹配的曲目</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>查询：:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>排序：:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>此查询无法表示为规则。请在脚本模式下继续对其进行编辑。.</translation>
     </message>
 </context>
 <context>
@@ -1549,6 +1633,10 @@ Changes apply to newly opened streams.</source>
         <translation>清除 A–B 重复</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>顺序</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>数据库</translation>
     </message>
@@ -1558,13 +1646,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Spacer</source>
         <translation>间隔器</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>无</translation>
     </message>
 </context>
 <context>
@@ -1742,8 +1823,8 @@ Changes apply to newly opened streams.</source>
         <translation>列</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>脚本</translation>
+        <source>Name</source>
+        <translation>名称：</translation>
     </message>
     <message>
         <source>Left</source>
@@ -1764,6 +1845,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Down</source>
         <translation>向下</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>添加</translation>
     </message>
 </context>
 <context>
@@ -1970,10 +2055,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Name format</source>
         <translation>名称格式</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>预览</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2334,6 +2415,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>关闭</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2403,26 +2491,33 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>无选择</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>概要</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>总共峰值</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>最低增益（最大音量的音轨）</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>最高增益（最小音量的音轨）</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>精选</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>流派</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>更多流派</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>年代</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>谈话</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2447,6 +2542,61 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Latest Search</source>
         <translation>最新搜索</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>标签</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>启动选择</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>新建分组</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>新建预设</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>全部展开</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>全部折叠</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>恢复之前的选择</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>显示国家/地区</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>标签</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>添加部分</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>添加预设</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>下移</translation>
     </message>
 </context>
 <context>
@@ -2648,6 +2798,33 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Language</source>
         <translation>语言</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>请输入布局名称。.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>该名称的布局已存在。.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>布局文件无效。.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>无法打开布局文件。.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>路径</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>切换到导入的布局</translation>
     </message>
 </context>
 <context>
@@ -2903,10 +3080,6 @@ Changes apply to newly opened streams.</source>
         <translation>已修改</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>标签</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>当前值</translation>
     </message>
@@ -2983,6 +3156,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Select lyrics</source>
         <translation>选择歌词</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>导出布局失败</translation>
     </message>
 </context>
 <context>
@@ -3094,10 +3274,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Move right</source>
         <translation>右移</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>移除分组</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -4633,10 +4809,6 @@ Changes apply to newly opened streams.</source>
         <translation>新建</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>重复</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>选中信息</translation>
     </message>
@@ -5929,10 +6101,6 @@ Changes apply to newly opened streams.</source>
         <translation>服务属性</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>名称：:</translation>
-    </message>
-    <message>
         <source>Simultaneous runs:</source>
         <translation>同步运行:</translation>
     </message>
@@ -5971,10 +6139,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Filter scrobbles</source>
         <translation>过滤播放记录</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>查询：:</translation>
     </message>
     <message>
         <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
@@ -6043,10 +6207,6 @@ Changes apply to newly opened streams.</source>
         <source>Value</source>
         <translation>值</translation>
     </message>
-    <message>
-        <source>No Selection</source>
-        <translation>无选择</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -6102,13 +6262,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Empty Queue</source>
         <translation>空队列</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>标签</translation>
     </message>
 </context>
 <context>
@@ -6204,6 +6357,41 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Word wrap</source>
+        <translation>自动换行</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>显示空白</translation>
+    </message>
+    <message>
+        <source>Variables</source>
+        <translation>变量</translation>
+    </message>
+    <message>
+        <source>Operators</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">筛选器</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>项目</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>类别</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -6296,6 +6484,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>无线电台南设置</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>自动填充值</translation>

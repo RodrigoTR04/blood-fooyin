@@ -465,26 +465,22 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nome</translation>
+        <source>None</source>
+        <translation type="unfinished">Nenhum</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation type="unfinished">desligado</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nome:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Ordem</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Consultar:</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>faixas</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>Adicionar</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Ordenar:</translation>
     </message>
 </context>
 <context>
@@ -517,19 +513,16 @@
         <source>Help</source>
         <translation>Ajuda</translation>
     </message>
+    <message>
+        <source>Order</source>
+        <translation>Ordem</translation>
+    </message>
 </context>
 <context>
     <name>bars</name>
     <message>
         <source>Spacer</source>
         <translation>Espaçador</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Nenhum</translation>
     </message>
 </context>
 <context>
@@ -668,12 +661,20 @@
         <translation type="unfinished">Colunas</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nome</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Esquerda</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Direita</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Adicionar</translation>
     </message>
 </context>
 <context>
@@ -904,6 +905,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation type="unfinished">desligado</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -941,10 +949,29 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
+    <name>gain_table</name>
     <message>
-        <source>Genres</source>
-        <translation>Generos</translation>
+        <source>No Selection</source>
+        <translation>Nenhuma seleção</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>New Preset</source>
+        <translation>Nova predefinição</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Adicionar predefinição</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Mover Acima</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Mover Abaixo</translation>
     </message>
 </context>
 <context>
@@ -994,6 +1021,13 @@
     <message>
         <source>Language</source>
         <translation>Idioma</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Caminho</translation>
     </message>
 </context>
 <context>
@@ -1054,6 +1088,13 @@
     <message>
         <source>Select lyrics</source>
         <translation>Selecionar letras</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Falha ao exportar o layout</translation>
     </message>
 </context>
 <context>
@@ -1924,21 +1965,6 @@
         <source>Cubic</source>
         <translation type="unfinished">Cúbico</translation>
     </message>
-    <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nome:</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Consultar:</translation>
-    </message>
-</context>
-<context>
-    <name>part_frames</name>
-    <message>
-        <source>No Selection</source>
-        <translation>Nenhuma seleção</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -1992,6 +2018,17 @@
     <message>
         <source>Bit depth</source>
         <translation>Profundidade do Bit</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtro</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Categoria</translation>
     </message>
 </context>
 <context>

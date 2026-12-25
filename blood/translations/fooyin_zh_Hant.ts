@@ -1391,6 +1391,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>%1 複製</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>新建配置</translation>
     </message>
@@ -1415,6 +1419,18 @@ Changes apply to newly opened streams.</source>
         <translation>永久刪除無法撤銷動作。.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>重新命名配置</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>重複配置</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>刪除配置 "%1"？</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>儲存</translation>
     </message>
@@ -1425,6 +1441,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>開啟</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>重複</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>排除</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1450,40 +1474,100 @@ Changes apply to newly opened streams.</source>
         <source>Don't show this again</source>
         <translation>勿再顯示此項</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>關於 fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>名稱：</translation>
+        <source>Match all rules</source>
+        <translation>符合全部規則</translation>
+    </message>
+    <message>
+        <source>Match any rule</source>
+        <translation>符合任何規則</translation>
+    </message>
+    <message>
+        <source>Match an odd number of rules</source>
+        <translation>符合奇數條目規則</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>無</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>包含全部曲目</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>新增規則</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>新增群組</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>移除群組</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>移除規則</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>名稱：:</translation>
     </message>
     <message>
         <source>Autoplaylist</source>
         <translation>自動播放清單</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>關閉</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>順序</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation>曲目</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>規則</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>與</translation>
+        <source>Script</source>
+        <translation>腳本</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>新增</translation>
+        <source>Sort by</source>
+        <translation>排序依照：</translation>
+    </message>
+    <message>
+        <source>Limit number of tracks</source>
+        <translation>限制曲目數量</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>預覽</translation>
+    </message>
+    <message>
+        <source>Show preview</source>
+        <translation>顯示預覽</translation>
+    </message>
+    <message>
+        <source>Updating…</source>
+        <translation>進行更新…</translation>
+    </message>
+    <message>
+        <source>No matching tracks</source>
+        <translation>無符合曲目</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>查詢：:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>排序：:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>此查詢不可以規則形式表示。繼續進行編輯於腳本模式。.</translation>
     </message>
 </context>
 <context>
@@ -1557,6 +1641,10 @@ Changes apply to newly opened streams.</source>
         <translation>清除 A–B 重複</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>順序</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>資料庫</translation>
     </message>
@@ -1566,13 +1654,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Spacer</source>
         <translation>間隔器</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>無</translation>
     </message>
 </context>
 <context>
@@ -1754,8 +1835,8 @@ Changes apply to newly opened streams.</source>
         <translation>欄位</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>腳本</translation>
+        <source>Name</source>
+        <translation>名稱：</translation>
     </message>
     <message>
         <source>Left</source>
@@ -1776,6 +1857,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Down</source>
         <translation>往下</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>新增</translation>
     </message>
 </context>
 <context>
@@ -1995,10 +2080,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Name format</source>
         <translation>名稱格式</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>預覽</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2359,6 +2440,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>關閉</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2428,26 +2516,33 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>尚無選擇</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>摘要</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>總計峰值</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>最低增益 (最大音量曲目)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>最高增益 (最小音量曲目)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>選集</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>曲風</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>更多曲風</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>年代</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>談話</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2472,6 +2567,61 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Latest Search</source>
         <translation>最新搜尋</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>標記</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>啟動區段</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>新建區段</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>新建預設集</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>展開全部</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>縮合全部</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>還原先前的區段</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>顯示國家</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>標記</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>新增區段</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>新增預設集</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>上移</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>下移</translation>
     </message>
 </context>
 <context>
@@ -2673,6 +2823,33 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Language</source>
         <translation>語言</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>輸入配置名稱。.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>已有該名稱的配置存在。.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>配置檔案無效。.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>配置檔案無法開啟。.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>路徑</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>切換至已經匯入的配置</translation>
     </message>
 </context>
 <context>
@@ -2928,10 +3105,6 @@ Automatic uses the available processor threads.</source>
         <translation>已經修改</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>標記</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>目前數值</translation>
     </message>
@@ -3008,6 +3181,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Select lyrics</source>
         <translation>選擇歌詞</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>匯出配置失敗</translation>
     </message>
 </context>
 <context>
@@ -3119,10 +3299,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Move right</source>
         <translation>右移</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>移除群組</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -4905,10 +5081,6 @@ Automatic uses the available processor threads.</source>
         <translation>新建</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>重複</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>所選資訊</translation>
     </message>
@@ -6201,10 +6373,6 @@ Automatic uses the available processor threads.</source>
         <translation>服務屬性</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>名稱：:</translation>
-    </message>
-    <message>
         <source>Simultaneous runs:</source>
         <translation>同時執行:</translation>
     </message>
@@ -6243,10 +6411,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Filter scrobbles</source>
         <translation>篩選器聆聽計錄</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>查詢：:</translation>
     </message>
     <message>
         <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
@@ -6315,10 +6479,6 @@ Automatic uses the available processor threads.</source>
         <source>Value</source>
         <translation>值</translation>
     </message>
-    <message>
-        <source>No Selection</source>
-        <translation>尚無選擇</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -6374,13 +6534,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Empty Queue</source>
         <translation>空白佇列</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>標記</translation>
     </message>
 </context>
 <context>
@@ -6476,6 +6629,41 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Word wrap</source>
+        <translation>文字換行</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>顯示空白</translation>
+    </message>
+    <message>
+        <source>Variables</source>
+        <translation>參數</translation>
+    </message>
+    <message>
+        <source>Operators</source>
+        <translation>運算子</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>篩選器</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>項目</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>類別</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>描述</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -6568,6 +6756,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>廣播指引設定</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>自動填入數值</translation>

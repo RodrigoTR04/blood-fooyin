@@ -262,6 +262,10 @@ fn draw_node(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, f
         let first = side == .Above || side == .Left
         if down { v.row(node_key(at), size) { mut v => draw_held(p, mut v, l, at, w, h, first, field) } } else { v.col(node_key(at), size) { mut v => draw_held(p, mut v, l, at, w, h, first, field) } }
     } else {
+        // Its own space around it is outside of what it's told it has.
+        let m = n.margins() ?? (0, 0, 0, 0)
+        let inset = ui.Insets { left: m.0.to_f32(), top: m.1.to_f32(), right: m.2.to_f32(), bottom: m.3.to_f32() }
+        let size = ui.Box { w: .Fixed { pt: w + inset.left + inset.right }, h: .Fixed { pt: h + inset.top + inset.bottom }, pad: inset, style: around }
         v.stack(node_key(at), size) { mut v =>
             draw_backdrop(p, mut v, p.part_backdrop(at), w, h)
             draw_part(p, mut v, l, at, w, h, field)

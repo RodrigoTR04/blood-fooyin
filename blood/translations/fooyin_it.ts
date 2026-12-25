@@ -299,32 +299,76 @@
         <source>Don't show this again</source>
         <translation>Non mostrare più</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Informazioni su Fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>Nome</translation>
+        <source>Match all rules</source>
+        <translation>Corrispondenza di tutte le regole</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>spento</translation>
+        <source>Match any rule</source>
+        <translation>Corrispondenza di qualsiasi regola</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>tracce</translation>
+        <source>Match an odd number of rules</source>
+        <translation>Corrispondenza di un numero dispari di regole</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">Nessuno</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>Includi tutte le tracce</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>Aggiungi regola</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>Aggiungi gruppo</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>Rimuovi gruppo</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>Rimuovi regola</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Nome:</translation>
     </message>
     <message>
         <source>Rules</source>
         <translation>Regole</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>e</translation>
+        <source>Script</source>
+        <translation>Script</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Aggiungi</translation>
+        <source>Preview</source>
+        <translation>Anteprima</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>Query:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>Ordinamento:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>Questa query non può essere rappresentata come regole. Continua a modificarla in modalità Script.</translation>
     </message>
 </context>
 <context>
@@ -372,13 +416,6 @@
     <message>
         <source>Set B</source>
         <translation>Imposta B</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Nessuno</translation>
     </message>
 </context>
 <context>
@@ -497,8 +534,8 @@
         <translation>Colonne</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>Script</translation>
+        <source>Name</source>
+        <translation>Nome</translation>
     </message>
     <message>
         <source>Left</source>
@@ -515,6 +552,10 @@
     <message>
         <source>Down</source>
         <translation>Giù</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Aggiungi</translation>
     </message>
 </context>
 <context>
@@ -705,10 +746,6 @@
     <message>
         <source>Name format</source>
         <translation>Formato nome</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Anteprima</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -941,6 +978,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>spento</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -974,10 +1018,14 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
+    <name>guide_page</name>
     <message>
-        <source>Genres</source>
-        <translation>Generi</translation>
+        <source>Move Up</source>
+        <translation>Sposta su</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Sposta giù</translation>
     </message>
 </context>
 <context>
@@ -1016,6 +1064,13 @@
     <message>
         <source>Language</source>
         <translation>Lingua</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation>Percorso</translation>
     </message>
 </context>
 <context>
@@ -1099,10 +1154,6 @@
     <message>
         <source>Move right</source>
         <translation>Sposta a destra</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>Rimuovi gruppo</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -1800,14 +1851,6 @@
         <translation>Conservazione:</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>Nome:</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>Query:</translation>
-    </message>
-    <message>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
@@ -1838,6 +1881,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Profondità in bit</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtra</translation>
     </message>
 </context>
 <context>

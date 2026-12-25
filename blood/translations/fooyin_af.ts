@@ -17,6 +17,13 @@
     </message>
 </context>
 <context>
+    <name>auto_page</name>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">Geen</translation>
+    </message>
+</context>
+<context>
     <name>bar</name>
     <message>
         <source>File</source>
@@ -41,13 +48,6 @@
     <message>
         <source>Help</source>
         <translation>Help</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Geen</translation>
     </message>
 </context>
 <context>

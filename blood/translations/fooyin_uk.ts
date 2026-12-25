@@ -732,31 +732,31 @@
         <translation>Відчинено</translation>
     </message>
     <message>
+        <source>Exclude</source>
+        <translation>Виключити</translation>
+    </message>
+    <message>
         <source>Create</source>
         <translation>Створити</translation>
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Ім'я</translation>
+        <source>None</source>
+        <translation type="unfinished">Порожньо</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation type="unfinished">вимк</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Ім'я:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Замовлення</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Запит:</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>доріжки</translation>
-    </message>
-    <message>
-        <source>Add</source>
-        <translation>Додати</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Сортувати:</translation>
     </message>
 </context>
 <context>
@@ -802,6 +802,10 @@
         <translation type="unfinished">VU-метр</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Замовлення</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>База даних</translation>
     </message>
@@ -811,13 +815,6 @@
     <message>
         <source>Spacer</source>
         <translation>Розпірка</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Порожньо</translation>
     </message>
 </context>
 <context>
@@ -964,12 +961,20 @@
         <translation type="unfinished">Колонки</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Ім'я</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Ліворуч</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Праворуч</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Додати</translation>
     </message>
 </context>
 <context>
@@ -1232,6 +1237,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation type="unfinished">вимк</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -1274,6 +1286,48 @@
     <message>
         <source>Title</source>
         <translation>Назва</translation>
+    </message>
+</context>
+<context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Немає вибраних</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Короткий зміст</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Загальний пік</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Найнижчий рівень посилення (найгучніший трек)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Найвищий коефіцієнт посилення (найтихіша доріжка)</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>New Preset</source>
+        <translation>Новий пресет</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Додати пресет</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Пересунути вгору</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Пересунути вниз</translation>
     </message>
 </context>
 <context>
@@ -1362,6 +1416,13 @@
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Шлях</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1447,6 +1508,13 @@
     <message>
         <source>Select lyrics</source>
         <translation>Виберіть текст пісні</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Не вдалося експортувати макет</translation>
     </message>
 </context>
 <context>
@@ -2634,10 +2702,6 @@
         <translation type="unfinished">Кубічний</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Ім'я:</translation>
-    </message>
-    <message>
         <source>Enable scrobbling</source>
         <translation>Увімкнути скробблінг</translation>
     </message>
@@ -2652,10 +2716,6 @@
     <message>
         <source>Filter scrobbles</source>
         <translation>Фільтрувати скроблі</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Запит:</translation>
     </message>
     <message>
         <source>Services</source>
@@ -2687,10 +2747,6 @@
     <message>
         <source>Value</source>
         <translation>Значення</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Немає вибраних</translation>
     </message>
 </context>
 <context>
@@ -2757,6 +2813,21 @@
     <message>
         <source>Bit depth</source>
         <translation>Розрядність</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Фільтр</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Категорія</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Опис</translation>
     </message>
 </context>
 <context>

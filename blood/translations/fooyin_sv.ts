@@ -1349,6 +1349,10 @@ Changes apply to newly opened streams.</source>
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>%1-kopia</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>Ny layout</translation>
     </message>
@@ -1373,6 +1377,18 @@ Changes apply to newly opened streams.</source>
         <translation>Permanent radering kan inte ogöras.</translation>
     </message>
     <message>
+        <source>Rename Layout</source>
+        <translation>Döp om layout</translation>
+    </message>
+    <message>
+        <source>Duplicate Layout</source>
+        <translation>Duplicera layout</translation>
+    </message>
+    <message>
+        <source>Delete layout ‘%1’?</source>
+        <translation>Radera layout ”%1”?</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Spara</translation>
     </message>
@@ -1383,6 +1399,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open</source>
         <translation>Öppna</translation>
+    </message>
+    <message>
+        <source>Duplicate</source>
+        <translation>Duplicera</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Exkludera</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -1408,40 +1432,100 @@ Changes apply to newly opened streams.</source>
         <source>Don't show this again</source>
         <translation>Visa inte igen</translation>
     </message>
+    <message>
+        <source>About fooyin</source>
+        <translation>Om fooyin</translation>
+    </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation>Namn</translation>
+        <source>Match all rules</source>
+        <translation>Matcha alla regler</translation>
+    </message>
+    <message>
+        <source>Match any rule</source>
+        <translation>Matcha vilken regel som helst</translation>
+    </message>
+    <message>
+        <source>Match an odd number of rules</source>
+        <translation>Matcha ett udda antal regler</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Av</translation>
+    </message>
+    <message>
+        <source>Include all tracks</source>
+        <translation>Inkludera alla spår</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>Lägg till regel</translation>
+    </message>
+    <message>
+        <source>Add group</source>
+        <translation>Lägg till grupp</translation>
+    </message>
+    <message>
+        <source>Remove group</source>
+        <translation>Ta bort grupp</translation>
+    </message>
+    <message>
+        <source>Remove rule</source>
+        <translation>Ta bort regel</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Namn:</translation>
     </message>
     <message>
         <source>Autoplaylist</source>
         <translation>Autospellista</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation>av</translation>
-    </message>
-    <message>
-        <source>Order</source>
-        <translation>Ordning</translation>
-    </message>
-    <message>
-        <source>tracks</source>
-        <translation>spår</translation>
-    </message>
-    <message>
         <source>Rules</source>
         <translation>Regler</translation>
     </message>
     <message>
-        <source>and</source>
-        <translation>och</translation>
+        <source>Script</source>
+        <translation>Skript</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Lägg till</translation>
+        <source>Sort by</source>
+        <translation>Sortera efter</translation>
+    </message>
+    <message>
+        <source>Limit number of tracks</source>
+        <translation>Begränsa antal spår</translation>
+    </message>
+    <message>
+        <source>Preview</source>
+        <translation>Förhandsvisning</translation>
+    </message>
+    <message>
+        <source>Show preview</source>
+        <translation>Visa förhandsvisning</translation>
+    </message>
+    <message>
+        <source>Updating…</source>
+        <translation>Uppdaterar…</translation>
+    </message>
+    <message>
+        <source>No matching tracks</source>
+        <translation>Inga matchande spår</translation>
+    </message>
+    <message>
+        <source>Query:</source>
+        <translation>Fråga:</translation>
+    </message>
+    <message>
+        <source>Sort:</source>
+        <translation>Sortering:</translation>
+    </message>
+    <message>
+        <source>This query cannot be represented as rules. Continue editing it in Script mode.</source>
+        <translation>Den här regeln kan inte representeras som regler. Fortsätt redigera den i skriptläge.</translation>
     </message>
 </context>
 <context>
@@ -1515,6 +1599,10 @@ Changes apply to newly opened streams.</source>
         <translation>Rensa A–B-upprepning</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Ordning</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Databas</translation>
     </message>
@@ -1524,13 +1612,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Spacer</source>
         <translation>Tomrum</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation>Av</translation>
     </message>
 </context>
 <context>
@@ -1708,8 +1789,8 @@ Changes apply to newly opened streams.</source>
         <translation>Kolumner</translation>
     </message>
     <message>
-        <source>Script</source>
-        <translation>Skript</translation>
+        <source>Name</source>
+        <translation>Namn</translation>
     </message>
     <message>
         <source>Left</source>
@@ -1730,6 +1811,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Down</source>
         <translation>Ner</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Lägg till</translation>
     </message>
 </context>
 <context>
@@ -1949,10 +2034,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Name format</source>
         <translation>Namnformat</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Förhandsvisning</translation>
     </message>
     <message>
         <source>Prevent clipping</source>
@@ -2313,6 +2394,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation>av</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -2382,26 +2470,33 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>gain_table</name>
+    <message>
+        <source>No Selection</source>
+        <translation>Ingen selektion</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Sammanfattning</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Total peak</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Lägsta förstärkning (högljuddaste spåret)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Högsta förstärkning (tystaste spåret)</translation>
+    </message>
+</context>
+<context>
     <name>guide</name>
     <message>
         <source>Selections</source>
         <translation>Selektioner</translation>
-    </message>
-    <message>
-        <source>Genres</source>
-        <translation>Genrer</translation>
-    </message>
-    <message>
-        <source>More Genres</source>
-        <translation>Fler genrer</translation>
-    </message>
-    <message>
-        <source>Eras</source>
-        <translation>Eror</translation>
-    </message>
-    <message>
-        <source>Talk</source>
-        <translation>Prat</translation>
     </message>
     <message>
         <source>Popular</source>
@@ -2426,6 +2521,61 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Latest Search</source>
         <translation>Senaste sökning</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>Tags</source>
+        <translation>Taggar</translation>
+    </message>
+    <message>
+        <source>Startup selection</source>
+        <translation>Uppstartsselektion</translation>
+    </message>
+    <message>
+        <source>New Section</source>
+        <translation>Ny sektion</translation>
+    </message>
+    <message>
+        <source>New Preset</source>
+        <translation>Ny förinställning</translation>
+    </message>
+    <message>
+        <source>Expand all</source>
+        <translation>Expandera alla</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Kollapsa alla</translation>
+    </message>
+    <message>
+        <source>Restore previous selection</source>
+        <translation>Återhämta föregående selektion</translation>
+    </message>
+    <message>
+        <source>Show Countries</source>
+        <translation>Visa länder</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Tagg</translation>
+    </message>
+    <message>
+        <source>Add Section</source>
+        <translation>Lägg till sektion</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Lägg till förinställning</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Flytta upp</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Flytta ner</translation>
     </message>
 </context>
 <context>
@@ -2627,6 +2777,33 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Language</source>
         <translation>Språk</translation>
+    </message>
+</context>
+<context>
+    <name>layout_files</name>
+    <message>
+        <source>Enter a layout name.</source>
+        <translation>Skriv in ett layoutnamn.</translation>
+    </message>
+    <message>
+        <source>A layout with this name already exists.</source>
+        <translation>En layout med detta namn finns redan.</translation>
+    </message>
+    <message>
+        <source>Layout file is invalid.</source>
+        <translation>Layoutfil är ogiltig.</translation>
+    </message>
+    <message>
+        <source>Layout file could not be opened.</source>
+        <translation>Layoutfilen kunde inte öppnas.</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Sökväg</translation>
+    </message>
+    <message>
+        <source>Switch to imported layout</source>
+        <translation>Byt till importerad layout</translation>
     </message>
 </context>
 <context>
@@ -2866,10 +3043,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Modifierad</translation>
     </message>
     <message>
-        <source>Tag</source>
-        <translation>Tagg</translation>
-    </message>
-    <message>
         <source>Current value</source>
         <translation>Nuvarande värde</translation>
     </message>
@@ -2946,6 +3119,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Select lyrics</source>
         <translation>Välj låttext</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Misslyckades att exportera layout</translation>
     </message>
 </context>
 <context>
@@ -3053,10 +3233,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Move right</source>
         <translation>Flytta höger</translation>
-    </message>
-    <message>
-        <source>Remove group</source>
-        <translation>Ta bort grupp</translation>
     </message>
     <message>
         <source>Alignment</source>
@@ -4628,10 +4804,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Ny</translation>
     </message>
     <message>
-        <source>Duplicate</source>
-        <translation>Duplicera</translation>
-    </message>
-    <message>
         <source>Selection Info</source>
         <translation>Selektionsinfo</translation>
     </message>
@@ -5876,10 +6048,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Tjänstegenskaper</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation>Namn:</translation>
-    </message>
-    <message>
         <source>Simultaneous runs:</source>
         <translation>Samtidiga exekveringar:</translation>
     </message>
@@ -5918,10 +6086,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Filter scrobbles</source>
         <translation>Filtrera skrobblar</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation>Fråga:</translation>
     </message>
     <message>
         <source>Enter a query — tracks that match the query will NOT be scrobbled</source>
@@ -5990,10 +6154,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Value</source>
         <translation>Värde</translation>
     </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Ingen selektion</translation>
-    </message>
 </context>
 <context>
     <name>picker</name>
@@ -6049,13 +6209,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Empty Queue</source>
         <translation>Tom kö</translation>
-    </message>
-</context>
-<context>
-    <name>quick</name>
-    <message>
-        <source>Tags</source>
-        <translation>Taggar</translation>
     </message>
 </context>
 <context>
@@ -6151,6 +6304,41 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>script_page</name>
+    <message>
+        <source>Word wrap</source>
+        <translation>Radbrytning</translation>
+    </message>
+    <message>
+        <source>Show whitespace</source>
+        <translation>Visa blanka tecken</translation>
+    </message>
+    <message>
+        <source>Variables</source>
+        <translation>Variabler</translation>
+    </message>
+    <message>
+        <source>Operators</source>
+        <translation>Operatörer</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filter</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Föremål</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategori</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beskrivning</translation>
+    </message>
+</context>
+<context>
     <name>script_part</name>
     <message>
         <source>Link</source>
@@ -6243,6 +6431,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Radio Guide Settings</source>
+        <translation>Radioguide-inställningar</translation>
+    </message>
     <message>
         <source>Automatically Fill Values</source>
         <translation>Fyll in värden automatiskt</translation>

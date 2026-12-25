@@ -732,6 +732,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>%1 Copy</source>
+        <translation>Copie %1</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Nom du Préréglage</translation>
     </message>
@@ -746,6 +750,10 @@
     <message>
         <source>Open</source>
         <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Exclude</source>
+        <translation>Exclure</translation>
     </message>
     <message>
         <source>Overwrite</source>
@@ -765,26 +773,26 @@
     </message>
 </context>
 <context>
-    <name>auto</name>
+    <name>auto_page</name>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nom</translation>
+        <source>None</source>
+        <translation type="unfinished">Non Assigné</translation>
     </message>
     <message>
-        <source>off</source>
-        <translation type="unfinished">désactiver</translation>
+        <source>Name:</source>
+        <translation type="unfinished">Nom:</translation>
     </message>
     <message>
-        <source>Order</source>
-        <translation>Mode de Lecture</translation>
+        <source>Preview</source>
+        <translation>Aperçu</translation>
     </message>
     <message>
-        <source>tracks</source>
-        <translation>pistes</translation>
+        <source>Query:</source>
+        <translation type="unfinished">Requête:</translation>
     </message>
     <message>
-        <source>Add</source>
-        <translation>Ajouter</translation>
+        <source>Sort:</source>
+        <translation type="unfinished">Trier:</translation>
     </message>
 </context>
 <context>
@@ -830,6 +838,10 @@
         <translation type="unfinished">VU-mètre</translation>
     </message>
     <message>
+        <source>Order</source>
+        <translation>Mode de Lecture</translation>
+    </message>
+    <message>
         <source>Database</source>
         <translation>Base de données</translation>
     </message>
@@ -839,13 +851,6 @@
     <message>
         <source>Spacer</source>
         <translation>Espace</translation>
-    </message>
-</context>
-<context>
-    <name>behind</name>
-    <message>
-        <source>None</source>
-        <translation type="unfinished">Non Assigné</translation>
     </message>
 </context>
 <context>
@@ -996,12 +1001,20 @@
         <translation type="unfinished">Colonnes</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nom</translation>
+    </message>
+    <message>
         <source>Left</source>
         <translation>Gauche</translation>
     </message>
     <message>
         <source>Right</source>
         <translation>Droite</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ajouter</translation>
     </message>
 </context>
 <context>
@@ -1144,10 +1157,6 @@
     <message>
         <source>Browse…</source>
         <translation>Naviguer…</translation>
-    </message>
-    <message>
-        <source>Preview</source>
-        <translation>Aperçu</translation>
     </message>
     <message>
         <source>ReplayGain is applied permanently to the converted audio.</source>
@@ -1420,6 +1429,13 @@
     </message>
 </context>
 <context>
+    <name>folders</name>
+    <message>
+        <source>off</source>
+        <translation type="unfinished">désactiver</translation>
+    </message>
+</context>
+<context>
     <name>free</name>
     <message>
         <source>Dummy</source>
@@ -1465,10 +1481,45 @@
     </message>
 </context>
 <context>
-    <name>guide</name>
+    <name>gain_table</name>
     <message>
-        <source>Genres</source>
-        <translation>Genres</translation>
+        <source>No Selection</source>
+        <translation>Aucune Sélection</translation>
+    </message>
+    <message>
+        <source>Summary</source>
+        <translation>Sommaire</translation>
+    </message>
+    <message>
+        <source>Total Peak</source>
+        <translation>Crête Globale</translation>
+    </message>
+    <message>
+        <source>Lowest Gain (Loudest track)</source>
+        <translation>Gain le plus faible (piste la plus forte)</translation>
+    </message>
+    <message>
+        <source>Highest Gain (Quietest track)</source>
+        <translation>Gain le plus élevé (piste la plus faible)</translation>
+    </message>
+</context>
+<context>
+    <name>guide_page</name>
+    <message>
+        <source>New Preset</source>
+        <translation>Nouveau Préréglage</translation>
+    </message>
+    <message>
+        <source>Add Preset</source>
+        <translation>Ajouter un Préréglage</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation type="unfinished">Monter</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation type="unfinished">Descendre</translation>
     </message>
 </context>
 <context>
@@ -1569,6 +1620,13 @@
     </message>
 </context>
 <context>
+    <name>layout_files</name>
+    <message>
+        <source>Path</source>
+        <translation type="unfinished">Chemin</translation>
+    </message>
+</context>
+<context>
     <name>list_tabs</name>
     <message>
         <source>Clear playlist</source>
@@ -1654,6 +1712,13 @@
     <message>
         <source>Select lyrics</source>
         <translation>Sélectionner les paroles</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Failed to export layout</source>
+        <translation>Échec de l'exportation de la disposition</translation>
     </message>
 </context>
 <context>
@@ -2905,10 +2970,6 @@
         <translation type="unfinished">Cubique</translation>
     </message>
     <message>
-        <source>Name:</source>
-        <translation type="unfinished">Nom:</translation>
-    </message>
-    <message>
         <source>Enable scrobbling</source>
         <translation>Activer le scrobbling</translation>
     </message>
@@ -2923,10 +2984,6 @@
     <message>
         <source>Filter scrobbles</source>
         <translation>Filtre de scrobbles</translation>
-    </message>
-    <message>
-        <source>Query:</source>
-        <translation type="unfinished">Requête:</translation>
     </message>
     <message>
         <source>Services</source>
@@ -2962,10 +3019,6 @@
     <message>
         <source>Value</source>
         <translation>Valeur</translation>
-    </message>
-    <message>
-        <source>No Selection</source>
-        <translation>Aucune Sélection</translation>
     </message>
 </context>
 <context>
@@ -3032,6 +3085,21 @@
     <message>
         <source>Bit depth</source>
         <translation>Résolution</translation>
+    </message>
+</context>
+<context>
+    <name>script_page</name>
+    <message>
+        <source>Filter</source>
+        <translation type="unfinished">Filtre</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Catégorie</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Description</translation>
     </message>
 </context>
 <context>

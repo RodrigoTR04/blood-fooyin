@@ -33,6 +33,7 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
     // Those two are kept as a part of the whole, and in thousandths of a second.
     if key == "Playback/PlayedThreshold" { return .Some(part_text(p.habits.percent)) }
     if key == "Playback/PlayedThresholdTime" { return .Some("${p.habits.longest * 1000}") }
+    if key.starts_with("LayoutPage/") { return p.layout_pref(key) }
     if !(p.options.rows.lookup(key) is .None) { return .Some(p.shared(key)) }
     let h = p.habits
     let e = p.sound.effects
@@ -269,6 +270,10 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
     let key = kept_as(named)
     let .Some(now) = p.pref(key) else { return }
     if now == value { return }
+    if key.starts_with("LayoutPage/") {
+        p.set_layout_pref(key, value)
+        return
+    }
     for x in SERVICE_KEYS { if x.0 == key {
         p.update_scrobble(.Toggle(x.1.clone()))
         return
