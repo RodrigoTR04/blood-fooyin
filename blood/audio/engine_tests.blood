@@ -167,7 +167,7 @@ test "effects go in the order that's chosen" {
     e.move_effect(5, false)
     e.move_effect(0, false)
     e.move_effect(5, true)
-    assert e.order == [.Silence, .Swap, .Mono, .Speed, .Equaliser, .Rate]
+    assert [l.what for l in e.links] == [Effect.Silence, Effect.Swap, Effect.Mono, Effect.Speed, Effect.Equaliser, Effect.Rate]
     provide { Ffmpeg } {
         // Left is lost if everything is mono only after it has been moved to the right, but not when it's mono before.
         let some: Vec<f32> = [if i % 2 == 0 { 0.5 } else { 0.0 } for i in 0..4000]
@@ -177,7 +177,7 @@ test "effects go in the order that's chosen" {
         let both = Effects { speed: 2.0, fixed_rate: 16_000 }
         let apart = both.clone()
         apart.move_effect(3, true)
-        assert apart.order[3] == .Rate && apart.rate_for(8000) == 16_000
+        assert apart.links[3].what == .Rate && apart.rate_for(8000) == 16_000
         let one = shaped(some, 2, 8000, Sound { effects: both.clone() }).len()
         let other = shaped(some, 2, 8000, Sound { effects: apart }).len()
         assert one > 3600 && one < 4400 && other > 3600 && other < 4400

@@ -1,0 +1,32 @@
+namespace fooyin
+
+priv fn shown_effects(p: Player, master: bool) -> str { std.text.join(["${r.name}${if r.on { "" } else { " off" }}" for r in p.effect_rows(master)], ", ") }
+
+test "effects are added to either group, again too, and remembered" {
+    let p = with_songs()
+    assert shown_effects(p, false) == "" && shown_effects(p, true) == ""
+    let _ = doing(mut p, .Equaliser(.Add { what: .Equaliser, master: false, keeps: true }))
+    assert p.equaliser.on && p.sound_copy == 0 && shown_effects(p, false) == "Equaliser"
+    // Once more, with bands of its own.
+    let _ = doing(mut p, .Equaliser(.Add { what: .Equaliser, master: true, keeps: true }))
+    let copy = p.sound.effects.own[0].id
+    let _ = doing(mut p, .Equaliser(.Edit(copy)))
+    assert copy > 0 && p.equaliser_open && shown_effects(p, true) == "Equaliser" && p.kind_shown() == .Some(.Equaliser)
+    let _ = doing(mut p, .Equaliser(.Move { at: 1, ratio: 1.0 }))
+    assert p.equaliser.band(0) == 0.0 && p.equaliser_shown().band(0) == 20.0
+    let _ = doing(mut p, .Equaliser(.Add { what: .Speed, master: true, keeps: false }))
+    let _ = doing(mut p, .Equaliser(.Edit(p.sound.effects.own[1].id)))
+    let _ = doing(mut p, .Equaliser(.Speed(0.75)))
+    assert p.sound.effects.speed == 1.0 && p.effects_shown().speed == 2.0 && shown_effects(p, true) == "Equaliser, Playback Rate Shift"
+    let back = read_sound(p.sound.text())
+    assert back.effects == p.sound.effects
+    // Off, out, and to the other group.
+    let links = p.sound.effects.links.clone()
+    let _ = doing(mut p, .Equaliser(.Switch(links.len() - 1)))
+    assert shown_effects(p, true) == "Equaliser, Playback Rate Shift off"
+    let _ = doing(mut p, .Equaliser(.Drop(links.len() - 1)))
+    let _ = doing(mut p, .Equaliser(.Regroup(links.len() - 2)))
+    assert p.sound_copy == 0 && shown_effects(p, true) == "" && shown_effects(p, false) == "Equaliser, Equaliser"
+    let _ = doing(mut p, .Equaliser(.ToggleWidened))
+    assert shown_effects(p, false).starts_with("Convert mono to stereo") && read_sound(p.sound.text()).effects.widened
+}

@@ -578,12 +578,26 @@ priv fn show_lyrics_of(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: 
     if move std.mem.take(mut p.lyrics.to_search) is .Some(request) { let _ = searches.send(move request) }
     if !p.sees_lyrics() { return }
     let Some(info) = r.window(.Main) else { return }
+    p.follow_words()
+    for i in 0..p.again.words.len() {
+        let at = p.again.words[i].0
+        let looks = p.again.words[i].1.looks.fonts[0]
+        let some = p.again.words[i].1.unmeasured()
+        let wide: Vec<f32> = []
+        let _ = r.with_window(.Main) { mut sh => for text in some { wide.push(sh.measure_text(text, looks.size, looks.face, "")) } }
+        if wide.len() == some.len() && !some.is_empty() { p.again.words[i].1.measure(wide) }
+        let place = p.free.places[at]
+        if p.again.words[i].1.fit(place.w.to_f32(), place.h.to_f32()) {
+            let _ = p.again.words[i].1.follow(p.position_ms, fycore.date.now_ms())
+            r.invalidate(.Main)
+        }
+    }
     let texts = p.lyrics.unmeasured()
     let widths: Vec<f32> = []
     let _ = r.with_window(.Main) { mut sh => for text in texts { widths.push(sh.measure_text(text, p.lyrics.looks.fonts[0].size, p.lyrics.looks.fonts[0].face, "")) } }
     if widths.len() == texts.len() && !texts.is_empty() { p.lyrics.measure(widths) }
-    let part = p.shown_part("Lyrics")
-    let room: (f32, f32) = if part is .Some(x) { (x.1.w.to_f32(), x.1.h.to_f32()) } else { (p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) }
+    let part = p.first_part("Lyrics")
+    let room: (f32, f32) = if part is .Some(at) { (p.free.places[at].w.to_f32(), p.free.places[at].h.to_f32()) } else { (p.list_width(info.w - MARGIN * 2.0), list_space(p, info.h) + ROW_HEIGHT) }
     if p.lyrics.fit(room.0, room.1) {
         let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms())
         r.invalidate(.Main)
@@ -1213,6 +1227,7 @@ priv fn show(
             p.free.menu_width = wide
         }
         let is_free = p.fit_free(if r.window(.Main) is .Some(info) { info.w } else { WIDTH }, height)
+        if is_free { p.fit_again() }
         if !is_free {
             p.resize_list(list_space(p, height) - p.filter_height(height))
             p.fit_filters(height)
@@ -1230,6 +1245,7 @@ priv fn show(
             if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.paste_words(text) }
             r.invalidate(.Main)
         }
+        if is_free { p.fit_again() }
         if !is_free {
             p.fit_browser(list_space(p, height))
             p.fit_guide(list_space(p, height))
@@ -1281,11 +1297,10 @@ priv fn show(
         let said: Vec<fyonline.ScrobbleFound> = []
         for command in move std.mem.take(mut p.quick.to_run) { let _ = launches.send(command) }
         if move std.mem.take(mut p.details.to_ask) is .Some(t) { let _ = curious.send(move t) }
-        if move std.mem.take(mut p.places_page.to_ask) is .Some(w) { let _ = wanted_places.send(move w) }
-        for path in move std.mem.take(mut p.places_page.asks) { let _ = wanted_places.send((path, p.shows_hidden())) }
+        for w in move p.places_wanted() { let _ = wanted_places.send(move w) }
         let seen: Vec<fylibrary.Listing> = []
         if places.drain(mut seen) > 0 {
-            for l in seen { p.looked_in(l) }
+            for l in seen { p.looked_in_any(l) }
             r.invalidate(.Main)
         }
         let told: Vec<(str, fyaudio.Facts)> = []

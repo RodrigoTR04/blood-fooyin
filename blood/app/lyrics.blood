@@ -259,6 +259,33 @@ priv fn show_lyrics(mut l: LyricsPage, at: u64) {
     l.since = .None
 }
 
+/// Has this say the same as `other`, with looks of its own.
+fn LyricsPage.copy_from(mut l: LyricsPage, other: LyricsPage, looks: LyricsLooks) {
+    l.long_ms = other.long_ms
+    l.loading = other.loading
+    l.searching = other.searching
+    l.none_shown = other.none_shown.clone()
+    let same = l.key == other.key && l.at == other.at && l.choices.len() == other.choices.len() && (l.choices.is_empty() || l.at >= l.choices.len() || l.choices[l.at].text == other.choices[l.at].text)
+    if !same {
+        l.key = other.key.clone()
+        l.choices = other.choices.clone()
+        show_lyrics(mut l, other.at)
+    }
+    if looks != l.looks {
+        let measures = looks.fonts[0] != l.looks.fonts[0]
+        l.looks = looks.clone()
+        l.room = 0.0
+        if measures { l.measure_again() }
+    }
+}
+
+fn LyricsPage.scrolled(mut l: LyricsPage, dy: f32, now: i64) {
+    // It moves on with the next line.
+    l.since = .None
+    l.held_until = now + 3000
+    let _ = l.view.scroll_by(dy)
+}
+
 /// Every piece whose width has to be measured before the lyrics can be drawn.
 pub fn LyricsPage.unmeasured(l: LyricsPage) -> Vec<str> {
     let out: Vec<str> = []
@@ -705,10 +732,8 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.position_ms = ms
         }
         .Scroll(dy) => {
-            // It moves on with the next line.
-            p.lyrics.since = .None
-            p.lyrics.held_until = fycore.date.now_ms() + 3000
-            let _ = p.lyrics.view.scroll_by(dy)
+            if p.scroll_again(dy, fycore.date.now_ms()) { return }
+            p.lyrics.scrolled(dy, fycore.date.now_ms())
         }
     }
 }

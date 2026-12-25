@@ -338,19 +338,19 @@ fn Player.follow_selection(mut p: Player, group: str, mut out: Vec<fyaudio.Comma
     edited(mut p, mut out)
 }
 
-fn Player.grouping_name(p: Player) -> str {
+fn Player.grouping_name(p: Player, b: BrowsePage) -> str {
     let all = fycore.tree.groupings()
-    if p.browse.group < all.len() { return p.look.say(all[p.browse.group].name) }
-    for x in p.presets { if x.kind == "tree" && p.browse.own.text() == x.text { return x.name.clone() } }
+    if b.group < all.len() { return p.look.say(all[b.group].name) }
+    for x in p.presets { if x.kind == "tree" && b.own.text() == x.text { return x.name.clone() } }
     p.look.say("Custom")
 }
 
 /// The field for looking something up in the tree.
-priv fn draw_tree_find(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
+priv fn draw_tree_find(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, b: BrowsePage) {
     v.row("find", ui.Box { w: .Fill, h: .Fixed { pt: BROWSE_HEAD }, gap: 4.0 }) { mut v =>
-        if !(p.free.layout is .None) { choice_button(p, mut v, "by", p.grouping_name(), .Groupings, 130.0, BUTTON_HEIGHT) }
-        v.field("tree-find", p.look.say("Search library…"), p.browse.find, field_for(mut v, p.look, p.browse.find)) { move text => Msg.Browse(.Find(text)) }
-        if !p.browse.find.is_empty() { button(mut v, p.look, "none", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Browse(.Find(""))) }
+        if !(p.free.layout is .None) { choice_button(p, mut v, "by", p.grouping_name(b), .Groupings, 130.0, BUTTON_HEIGHT) }
+        v.field("tree-find", p.look.say("Search library…"), b.find, field_for(mut v, p.look, b.find)) { move text => Msg.Browse(.Find(text)) }
+        if !b.find.is_empty() { button(mut v, p.look, "none", "×", ui.kit.ButtonStyle { kind: .Ghost, size: .Sm }, .Browse(.Find(""))) }
     }
 }
 
@@ -386,12 +386,12 @@ priv fn draw_groupings(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
 }
 
 /// What the row for everything says.
-fn Player.summary_title(p: Player) -> str {
+fn Player.summary_title(p: Player, b: BrowsePage) -> str {
     let script = p.opt("LibraryTree/SummaryNodeTitle")
     if script.is_empty() { return p.look.fill("All Music (%1)", ["${p.lists[0].entries.len()}"]) }
     let own: Map<str, str> = Map.new()
     own.insert("TRACKCOUNT", "${p.lists[0].entries.len()}")
-    own.insert("CHILDCOUNT", "${p.browse.tree.roots.len()}")
+    own.insert("CHILDCOUNT", "${b.tree.roots.len()}")
     p.scripted(script, fycore.Track { path: "" }, fycore.script.Context { own, ..p.context() })
 }
 
@@ -439,33 +439,38 @@ priv fn draw_branches(p: Player, mut v: ui.View<Msg>, level: u64, after: u64, op
     let _ = first
 }
 
-pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
+pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec, at: Option<u64> = .None) {
+    for i in 0..p.again.trees.len() { if at == .Some(p.again.trees[i].0) { return draw_tree_of(p, mut v, width, field, at, p.again.trees[i].1) } }
+    draw_tree_of(p, mut v, width, field, at, p.browse)
+}
+
+priv fn draw_tree_of(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec, part: Option<u64>, b: BrowsePage) {
+    let r = reading(part)
     let f = p.part_font("LibraryTree")
     let z = f.times()
-    let b = p.browse
     let theme = p.look.colours.clone()
-    let own_font = !p.opt("LibraryTree/PlayingRowFont").is_empty()
+    let own_font = !r.text(p, "LibraryTree/PlayingRowFont").is_empty()
     let bare = ui.Style { radius: 5.0, border_w: 1.0, border: .Some(ui.Color.clear()), clip_children: true, pad: ui.Insets { left: 6.0, top: 0.0, right: 2.0, bottom: 0.0 } }
     let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
     let other = v.style(ui.Style { bg: .Some(p.look.other), hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
     let chosen = v.style(ui.Style { bg: .Some(if b.focused { p.look.chosen } else { p.look.chosen_dim }), border: .Some(theme.bg), ..bare })
-    let lit = if p.tint("LibraryTree/PlayingRowColour") is .Some(bg) { v.style(ui.Style { bg: .Some(bg), ..bare }) } else { v.style(ui.Style { bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.217)), ..bare }) }
+    let lit = if as_colour(r.text(p, "LibraryTree/PlayingRowColour")) is .Some(bg) { v.style(ui.Style { bg: .Some(bg), ..bare }) } else { v.style(ui.Style { bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.217)), ..bare }) }
     let text = v.style(ui.Style { font: f.plain(), color: .Some(theme.text), clip_children: true })
     let heard = v.style(ui.Style { color: .Some(theme.text), font: if own_font { p.font_of("LibraryTree/PlayingRowFont").plain() } else { f.plain() }, clip_children: true })
     let quiet = v.style(ui.Style { font: f.plain(), color: .Some(theme.muted), text_align: .Some(.Center), clip_children: true })
-    let striped = p.flag("LibraryTree/AlternatingColours")
+    let striped = r.on(p, "LibraryTree/AlternatingColours")
     let at = b.view.shown()
     // The window with only the tree always has them.
-    let controls = p.flag("LibraryTree/ShowControls") || p.free.floating == "LibraryTree"
-    let below = p.num("LibraryTree/ControlsPosition") == 1
-    let bar = p.flag("LibraryTree/Scrollbar") && has_more(b.view)
+    let controls = r.on(p, "LibraryTree/ShowControls") || p.free.floating == "LibraryTree"
+    let below = r.number(p, "LibraryTree/ControlsPosition") == 1
+    let bar = r.on(p, "LibraryTree/Scrollbar") && has_more(b.view)
     let whole = width - 4.0
     let inner = if bar { whole - SCROLLBAR } else { whole }
-    let summary = p.flag("LibraryTree/ShowSummaryNode")
+    let summary = r.on(p, "LibraryTree/ShowSummaryNode")
     v.col("browser", ui.Box { w: .Fixed { pt: width }, h: .Fill, gap: 8.0 }) { mut v =>
-        if controls && !below { draw_tree_find(p, mut v, field) }
+        if controls && !below { draw_tree_find(p, mut v, field, b) }
         v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0), style: v.style(p.look.frame(b.focused)) }) { mut v =>
-        if p.flag("LibraryTree/Header") {
+        if r.on(p, "LibraryTree/Header") {
             draw_title_head(p, mut v, p.look.say("Library Tree"))
             opens_menu(mut v, .TreeHead)
         }
@@ -477,7 +482,7 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                     v.row_ix(0, ui.Box { w: .Fill, h: .Fixed { pt: 0.0 } }) { _ => }
                     continue
                 }
-                let node = if row == 0 { fycore.tree.Node { title: p.summary_title(), path: "", level: 0 } } else { b.tree.nodes[b.rows[row - 1]].clone() }
+                let node = if row == 0 { fycore.tree.Node { title: p.summary_title(b), path: "", level: 0 } } else { b.tree.nodes[b.rows[row - 1]].clone() }
                 let is_chosen = if b.chosen is .Some(path) { row > 0 && node.path == path } else { row == 0 && b.touched }
                 let has_more = !node.children.is_empty()
                 let shift = INDENT * (node.level + 1).to_f32()
@@ -493,11 +498,11 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
                     v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: if is_chosen { chosen } else if is_playing { lit } else if striped && row % 2 == 1 { other } else { plain } }) { mut v =>
                         if p.list_pictures && row > 0 {
                             let first = if node.tracks.is_empty() { fycore.Track { path: "" } } else { p.lists[0].entries[std.num.min(node.tracks[0], p.lists[0].entries.len() - 1)].track.clone() }
-                            draw_small_picture(p, mut v, first, p.size("LibraryTree/IconWidth"), p.size("LibraryTree/IconHeight"), p.size("LibraryTree/ArtworkCornerRadius"))
+                            draw_small_picture(p, mut v, first, r.size(p, "LibraryTree/IconWidth"), r.size(p, "LibraryTree/IconHeight"), r.size(p, "LibraryTree/ArtworkCornerRadius"))
                             v.spacer("after-picture", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 })
                         }
                         let title = if node.title.is_empty() { p.look.say("Unknown") } else { node.title.clone() }
-                        let room = std.num.max(inner - shift - 10.0 - if p.list_pictures && row > 0 { p.size("LibraryTree/IconWidth") + 8.0 } else { 0.0 }, 30.0)
+                        let room = std.num.max(inner - shift - 10.0 - if p.list_pictures && row > 0 { r.size(p, "LibraryTree/IconWidth") + 8.0 } else { 0.0 }, 30.0)
                         if marked {
                             draw_head_lines(p, mut v, "said", title, room)
                             return
@@ -529,6 +534,6 @@ pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
             }
         }
         }
-        if controls && below { draw_tree_find(p, mut v, field) }
+        if controls && below { draw_tree_find(p, mut v, field, b) }
     }
 }

@@ -109,8 +109,7 @@ interface" below for why.
 
 ## Differences from the C++ version
 
-- Library trees, folder lists, queues and others that scroll can be in a layout several times, but all of them show the same
-  place, and one visual moves at a time.
+- One visual moves at a time, also if there are several in a layout.
 - Properties, settings and what else is a window of its own in the C++ version is a panel over the one window.
 - A search bar looks as soon as its delay is over, but not on another thread, so a large library can hold up typing.
 
@@ -124,12 +123,9 @@ interface" below for why.
 - SoXR is only used without FFmpeg when one of its finer settings is changed.
 - When other tracks share their statistics, what's kept for tracks that aren't in the library stays, where the C++ version
   forgets it. How tracks are passed over is shared as well. Tracks in playlists that aren't in the library follow after a restart.
-- Marks in text, such as `<b>` and `<size=14>`, work in layouts and columns, apart from fonts, italics and lines under or through
-  text. Links in it can't be pressed.
 - A search that's kept narrows the list and the filters, but not the panel for browsing.
-- Each effect is there once and works on what the tracks sound like together, where the C++ version can also have it twice or
-  before they're mixed. For the channels and the equaliser that sounds the same. Tracks with other sample rates overlap if a
-  fixed one is chosen and they have the same number of channels. With another speed, overlaps get shorter or longer too.
+- Tracks that overlap are mixed before any effect. Those for each track go before those for all of them, so it only differs
+  from the C++ version while two tracks overlap, for effects such as speed that aren't the same before and after mixing.
 - Icons are the C++ version's own, drawn in the theme's colours. The desktop's icons aren't used.
 - F11 is handled by the window library, which doesn't pass it on. The desktop only knows of full screen that it or another
   shortcut turned on.

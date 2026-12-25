@@ -25,7 +25,7 @@ priv fn skipped(parts: Vec<(u64, f32)>, chunk: u64) -> u64 {
     let at: u64 = 0
     while at < all.len() {
         let n = std.num.min(chunk, all.len() - at)
-        s.process(e, 2560, 1, [all[i] for i in at..at + n], n, mut out)
+        s.process(e.silence_rule(), 2560, 1, [all[i] for i in at..at + n], n, mut out)
         at += n
     }
     s.finish(mut out)
@@ -121,4 +121,36 @@ test "several channels become one with the middle ones louder" {
     let middle: Vec<f32> = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
     make_mono(mut middle, 1, 6)
     assert std.f32.abs(middle[5] - 0.707_106_8 / 2.707_106_8) < 0.000_01
+}
+
+test "effects can be there more than once with settings of their own" {
+    let e = Effects { swapped: true }
+    let again = e.add(.Swap, true)
+    let slow = e.add(.Speed, false)
+    // What's for all tracks together comes last.
+    assert [l.copy for l in e.links] == [0, 0, 0, 0, 0, 0, slow, again]
+    provide { Ffmpeg } {
+        let some: Vec<f32> = [if i % 2 == 0 { 0.5 } else { 0.0 } for i in 0..8000]
+        // Swapped twice is as it was, and what does nothing yet changes nothing.
+        assert shaped(some, 2, 8000, Sound { effects: e.clone() }) == some
+        e.own[0].on = false
+        assert shaped(some, 2, 8000, Sound { effects: e.clone() })[0] == 0.0
+        e.own[1].speed = 2.0
+        let half = shaped(some, 2, 8000, Sound { effects: e.clone() }).len()
+        assert half > 3600 && half < 4400
+        e.own[1].speed = 1.0
+        // Two equalisers add up.
+        let loud = e.add(.Equaliser, false)
+        for o in mut e.own { if o.id == loud { o.curve = Curve { preamp: -6.0206 } } }
+        let out = shaped(some, 2, 8000, Sound { effects: e.clone(), curve: Curve { preamp: -6.0206 } })
+        assert std.f32.abs(out[4001] - 0.125) < 0.01
+    }
+    // Rates follow each other.
+    let hz = e.add(.Rate, true)
+    for o in mut e.own { if o.id == hz { o.fixed_rate = 96_000 } }
+    e.fixed_rate = 48_000
+    assert e.rate_for(44_100) == 96_000
+    e.drop(hz)
+    e.regroup(0)
+    assert e.rate_for(44_100) == 48_000 && e.links[e.links.len() - 1] == Link { what: .Silence, master: true }
 }

@@ -19,6 +19,8 @@ pub enum Msg {
     /// Sent several times a second to follow the other threads.
     Tick
     Edge(EdgeMsg)
+    /// A part that's there more than once is used from now on.
+    TakeTurn { part: str, at: u64 }
     StopWriting
     Scenes(SceneMsg)
     Cds(CdMsg)
@@ -588,6 +590,9 @@ pub struct Player {
     pub picker: Option<Picker> = .None
     pub drag: Drag = Drag {}
     pub edges: Edges = Edges {}
+    pub again: Again = Again {}
+    /// Which effect the page for the sound shows, or 0 for the first ones.
+    pub sound_copy: u64 = 0
     pub writing: TagsWritten = TagsWritten {}
     /// Where each list was when another one was opened.
     pub spots: Map<str, Spot> = Map.new()
@@ -1496,7 +1501,7 @@ priv fn order_library(mut p: Player) {
     let cx = p.context()
     p.lists[0].sort(p.sort, false, cx)
     p.stale = true
-    p.browse.stale = true
+    p.trees_stale()
     p.filters.stale = true
     if (p.tab == Tab.List { id: LIBRARY }) { p.sorted_by = .None }
 }
@@ -1648,7 +1653,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 p.lists[0].remove(ids)
                 p.stale = true
                 p.filters.stale = true
-                p.browse.stale = true
+                p.trees_stale()
             }
             .Regrouped { outcome, rules, done } => p.regrouped(outcome, rules, done)
             .Checked { gone, there } => {
@@ -2028,7 +2033,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.try_script()
             p.update_gains(mut out)
             p.follow_autos(fycore.date.now_ms(), mut out)
-            if p.sees_lyrics() { p.lyrics.long_ms = p.duration_ms(); let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
+            if p.sees_lyrics() { p.lyrics.long_ms = p.duration_ms(); let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()); for t in mut p.again.words { let _ = t.1.follow(p.position_ms, fycore.date.now_ms()) } }
             if p.outdated && (p.tab is .Statistics) {
                 p.outdated = false
                 jobs.push(.Report { days: p.days, year: p.year, first: p.range.0, last: p.range.1 })
@@ -2231,6 +2236,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Songs(m) => p.update_songs(m, mut out, mut jobs)
         .Edge(m) => p.update_edges(m)
+        .TakeTurn { part, at } => p.take_turn(part, at)
         .StopWriting => {
             p.writing.stopping = true
             jobs.push(.StopLooking)

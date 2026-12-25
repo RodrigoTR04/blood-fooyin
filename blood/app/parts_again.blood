@@ -1,0 +1,183 @@
+/// Parts that are in a layout more than once, each of which has a place, an order and a search of its own. The player only
+/// ever works with one of each kind: the one that the pointer was on last. This keeps the others.
+namespace fooyin
+
+pub struct Again {
+    /// By where they are in the layout.
+    trees: Vec<(u64, BrowsePage)> = []
+    places: Vec<(u64, PlacesPage)> = []
+    queues: Vec<(u64, ui.VList)> = []
+    /// Lyrics are the same everywhere, but laid out for the width and the looks of each.
+    words: Vec<(u64, LyricsPage)> = []
+    /// Which one of each kind is used.
+    now: Map<str, u64> = Map.new()
+}
+
+priv const KINDS_AGAIN: [str; 4] = ["LibraryTree", "DirectoryBrowser", "PlaybackQueue", "Lyrics"]
+
+/// The first part of a kind that's shown.
+fn Player.first_part(p: Player, part: str) -> Option<u64> {
+    let .Some(l) = p.free.layout else { return .None }
+    for at in l.all() { if at < p.free.places.len() && p.free.places[at].shown && window_part(l.nodes[at].widget) == part { return .Some(at) } }
+    .None
+}
+
+/// Every part of a kind that's shown.
+priv fn Player.parts_of(p: Player, part: str) -> Vec<u64> {
+    let .Some(l) = p.free.layout else { return [] }
+    [at for at in l.all() if at < p.free.places.len() && p.free.places[at].shown && window_part(l.nodes[at].widget) == part]
+}
+
+fn Player.trees_stale(mut p: Player) {
+    p.browse.stale = true
+    for t in mut p.again.trees { t.1.stale = true }
+}
+
+/// Has another of a kind be the one that's used. The one before keeps its state.
+fn Player.take_turn(mut p: Player, part: str, at: u64) {
+    let .Some(now) = p.shown_part(part) else { return }
+    if now.0 == at { return }
+    match part.clone() {
+        "LibraryTree" => { for i in 0..p.again.trees.len() { if p.again.trees[i].0 == at {
+            std.mem.swap(mut p.browse, mut p.again.trees[i].1)
+            p.again.trees[i].0 = now.0
+            break
+        } } }
+        "DirectoryBrowser" => { for i in 0..p.again.places.len() { if p.again.places[i].0 == at {
+            std.mem.swap(mut p.places_page, mut p.again.places[i].1)
+            p.again.places[i].0 = now.0
+            break
+        } } }
+        "PlaybackQueue" => { for i in 0..p.again.queues.len() { if p.again.queues[i].0 == at {
+            std.mem.swap(mut p.free.queue, mut p.again.queues[i].1)
+            p.again.queues[i].0 = now.0
+            break
+        } } }
+        _ => {}
+    }
+    p.again.now.insert(part.clone(), at)
+    p.settle_options()
+}
+
+/// Makes the ones there should be, and fits them to their room.
+fn Player.fit_again(mut p: Player) needs { std.sys.Clock } {
+    let trees = p.others_of("LibraryTree")
+    p.again.trees.retain({ t => trees.contains(t.0) })
+    for at in trees {
+        let i = p.again.trees.len()
+        for k in 0..p.again.trees.len() { if p.again.trees[k].0 == at { i = k } }
+        if i == p.again.trees.len() { p.again.trees.push((at, BrowsePage { open: true, group: p.browse.group, own: p.browse.own.clone(), typed: p.browse.own.clone(), view: rows_view(0, 0.0) })) }
+        let height = p.free.places[at].h.to_f32()
+        std.mem.swap(mut p.browse, mut p.again.trees[i].1)
+        // Its choice isn't what the list is about.
+        let tab = p.tab
+        if p.browse.stale { p.update_tree() }
+        p.tab = tab
+        p.fit_tree(height)
+        std.mem.swap(mut p.browse, mut p.again.trees[i].1)
+        if p.browse.focused { p.again.trees[i].1.focused = false }
+    }
+    let places = p.others_of("DirectoryBrowser")
+    p.again.places.retain({ t => places.contains(t.0) })
+    for at in places {
+        let known = false
+        for t in p.again.places { if t.0 == at { known = true } }
+        if known { continue }
+        let q = PlacesPage { home: p.places_page.home.clone(), by: p.places_page.by, down: p.places_page.down }
+        std.mem.swap(mut p.places_page, mut q)
+        p.look_at(if p.places_root() == "/" { p.places_page.home.clone() } else { p.places_root() })
+        std.mem.swap(mut p.places_page, mut q)
+        p.again.places.push((at, move q))
+    }
+    let queues = p.others_of("PlaybackQueue")
+    p.again.queues.retain({ t => queues.contains(t.0) })
+    for at in queues {
+        let i = p.again.queues.len()
+        for k in 0..p.again.queues.len() { if p.again.queues[k].0 == at { i = k } }
+        if i == p.again.queues.len() { p.again.queues.push((at, rows_view(0, 0.0))) }
+        let r = reading(.Some(at))
+        let count = p.queue_rows(r).len()
+        let row = p.queue_row(r)
+        let high = std.num.max(p.free.places[at].h.to_f32() - if r.on(p, "PlaybackQueue/Header") { ROW_HEIGHT } else { 0.0 }, row)
+        let v = p.again.queues[i].1
+        if v.view != ui.engine.height_units(high) || v.rows.len() != count || (count > 0 && v.rows.height(0) != ui.engine.height_units(row)) { p.again.queues[i].1 = filter_view(count, high, v.offset(), row) }
+    }
+}
+
+/// Those of a kind that aren't the one that's used.
+priv fn Player.others_of(p: Player, part: str) -> Vec<u64> {
+    let .Some(now) = p.shown_part(part) else { return [] }
+    [at for at in p.parts_of(part) if at != now.0]
+}
+
+/// Has the other lyrics say the same as the first, and look as they should.
+fn Player.follow_words(mut p: Player) {
+    let first = p.first_part("Lyrics")
+    let some = [at for at in p.parts_of("Lyrics") if first != Option.Some(at)]
+    p.again.words.retain({ t => some.contains(t.0) })
+    for at in some {
+        let i = p.again.words.len()
+        for k in 0..p.again.words.len() { if p.again.words[k].0 == at { i = k } }
+        if i == p.again.words.len() { p.again.words.push((at, LyricsPage { view: rows_view(0, 0.0) })) }
+        let looks = p.lyrics_looks(reading(.Some(at)))
+        p.again.words[i].1.copy_from(p.lyrics, looks)
+    }
+}
+
+/// Scrolls the lyrics that the pointer is on, if those aren't the first.
+fn Player.scroll_again(mut p: Player, dy: f32, now: i64) -> bool {
+    let .Some(x) = p.shown_part("Lyrics") else { return false }
+    for t in mut p.again.words { if t.0 == x.0 {
+        t.1.scrolled(dy, now)
+        return true
+    } }
+    false
+}
+
+/// Which listings of folders are for one that isn't used now, and takes those in there.
+fn Player.looked_in_any(mut p: Player, l: fylibrary.Listing) {
+    for i in 0..p.again.places.len() {
+        let q = p.again.places[i].1
+        // One that waits gets the first that comes, since it's asked for in that order.
+        let here = q.unfolded.contains(l.folder) || (q.waiting && !p.places_page.waiting)
+        if !here || p.places_page.unfolded.contains(l.folder) { continue }
+        std.mem.swap(mut p.places_page, mut p.again.places[i].1)
+        p.looked_in(l)
+        std.mem.swap(mut p.places_page, mut p.again.places[i].1)
+        return
+    }
+    p.looked_in(l)
+}
+
+/// What the others want to look at.
+fn Player.places_wanted(mut p: Player) -> Vec<(str, bool)> {
+    let out: Vec<(str, bool)> = []
+    let hidden = p.shows_hidden()
+    if move std.mem.take(mut p.places_page.to_ask) is .Some(w) { out.push(move w) }
+    for path in move std.mem.take(mut p.places_page.asks) { out.push((path, hidden)) }
+    // One at a time, so that it's clear which an answer is for.
+    if p.places_page.waiting { return out }
+    for t in mut p.again.places {
+        if move std.mem.take(mut t.1.to_ask) is .Some(w) {
+            out.push(move w)
+            return out
+        }
+        for path in move std.mem.take(mut t.1.asks) { out.push((path, hidden)) }
+        if t.1.waiting { return out }
+    }
+    out
+}
+
+/// Has a part become the one that's used as soon as the pointer is on it, so that whatever is pressed there is for that one.
+fn takes_turn(p: Player, mut v: ui.View<Msg>, widget: str, at: u64) {
+    let part = window_part(widget)
+    let known = false
+    for k in KINDS_AGAIN { if k == part { known = true } }
+    if !known { return }
+    if p.shown_part(part) is .Some(x) { if x.0 == at { return } }
+    v.col("turn", ui.Box { w: .Fill, h: .Fill }) { mut v => v.spacer("over", .Fill, .Fill) }
+    v.on_input { move e => match e.kind {
+        .Move | .Down { .. } | .Wheel { .. } => ui.Reply.Send(Msg.TakeTurn { part: part.clone(), at })
+        _ => .Pass
+    } }
+}

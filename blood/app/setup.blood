@@ -34,6 +34,7 @@ priv fn place_of_name(names: Vec<str>, name: str) -> Option<u64> {
 priv fn dialog_size(p: Player, width: f32, height: f32) -> (f32, f32) {
     if p.free.port is .Some(o) { return (520.0, if o.saves { 230.0 } else { 260.0 }) }
     if p.opus.open { return (560.0, 420.0) }
+    if p.equaliser_open && p.sound_copy > 0 { return (std.num.min(width - 20.0, 820.0), std.num.min(height - 20.0, if p.kind_shown() == .Some(.Equaliser) { 640.0 } else { 330.0 })) }
     if !p.page.out_of.is_empty() { return (std.num.min(width - 20.0, 680.0), std.num.min(height - 20.0, 420.0)) }
     if p.edits_script() { return (std.num.min(width - 20.0, 1000.0), std.num.min(height - 20.0, 640.0)) }
     if p.radio.guide.editing { return (620.0, std.num.min(height - 20.0, 540.0)) }
@@ -76,7 +77,7 @@ fn Player.dialog_title(p: Player) -> str {
     let all: Vec<(bool, str)> = [
         (p.settings_open || p.playback_open || p.texts.open || p.list_page.page_open || p.menu_page_open || p.keys.open || p.folders_open || p.gain_open || p.songs_open || p.scrobble.open, "Settings"), (p.skin_page.open || p.paint.open, "Theme Editor")
         (p.part_page.open, "Configure"), (p.columns_page.open, "Columns"), (p.scripts.open, "Script Editor"), (p.messages.open, "Log"), (p.sharing.open, "Rebuild track statistics"), (p.free.open, "Layouts"), (p.switcher.open, "Playlist Manager"), (p.places_page.open, "Directory Browser")
-        (p.arrange.open, "Sort"), (p.details.open, "Properties"), (p.quick.open, "Quick Tagger"), (p.equaliser_open, "Equaliser"), (p.convert_page.open, "Converter Setup"), (p.organise.open, "File Operations"), (p.covers.open, "Artwork Finder"), (p.check_page.open, "Verify file integrity")
+        (p.arrange.open, "Sort"), (p.details.open, "Properties"), (p.quick.open, "Quick Tagger"), (p.equaliser_open && p.sound_copy > 0, "DSP Settings"), (p.equaliser_open, "Equaliser"), (p.convert_page.open, "Converter Setup"), (p.organise.open, "File Operations"), (p.covers.open, "Artwork Finder"), (p.check_page.open, "Verify file integrity")
         (p.auto_page.open, "Autoplaylist"), (p.cds.open, "Open audio CD"), (p.scenes.open, "projectM"), (!(p.editor is .None) && !p.editor_here, "Tag Editor"), (p.reviews(), "Year in review"), (p.tab is .Statistics, "Statistics"), (p.tab is .Lyrics, "Lyrics")
     ]
     for x in all { if x.0 { return p.look.say(x.1) } }

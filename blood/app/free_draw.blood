@@ -38,17 +38,21 @@ priv fn draw_free_seek(p: Player, mut v: ui.View<Msg>, width: f32, waves: bool) 
 priv const SEEK_GAP: f32 = 6.0
 
 /// Looking around in folders, with less around it than on the page for that.
-priv fn draw_free_places(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let below = p.num("DirectoryBrowser/ControlsPosition") == 1
-    if !below { draw_place_controls(p, mut v, width, field) }
-    v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(1.0), style: v.style(p.look.frame(false)) }) { mut v => draw_place_rows(p, mut v, width - 2.0) }
-    if below { draw_place_controls(p, mut v, width, field) }
+priv fn draw_free_places(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec, at: u64) {
+    for i in 0..p.again.places.len() { if at == p.again.places[i].0 { return draw_places_of(p, mut v, width, field, reading(.Some(at)), p.again.places[i].1) } }
+    draw_places_of(p, mut v, width, field, reading(.Some(at)), p.places_page)
 }
 
-priv fn draw_place_controls(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let q = p.places_page
-    let controls = p.flag("DirectoryBrowser/Controls")
-    let location = p.flag("DirectoryBrowser/LocationBar")
+priv fn draw_places_of(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec, r: Reading, q: PlacesPage) {
+    let below = r.number(p, "DirectoryBrowser/ControlsPosition") == 1
+    if !below { draw_place_controls(p, mut v, width, field, r, q) }
+    v.col("frame", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(1.0), style: v.style(p.look.frame(false)) }) { mut v => draw_place_rows(p, mut v, width - 2.0, q, r) }
+    if below { draw_place_controls(p, mut v, width, field, r, q) }
+}
+
+priv fn draw_place_controls(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec, r: Reading, q: PlacesPage) {
+    let controls = r.on(p, "DirectoryBrowser/Controls")
+    let location = r.on(p, "DirectoryBrowser/LocationBar")
     if !controls && !location { return }
     v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
         if controls {
@@ -118,18 +122,18 @@ priv fn draw_part(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u
             if p.bars.below { draw_below(p, mut v, width) }
         }
         "PlaylistOrganiser" => v.col("part", based) { mut v => draw_organiser(p, mut v, width) }
-        "PlaybackQueue" => v.col("part", whole) { mut v => draw_free_queue(p, mut v, width) }
-        "LibraryTree" => v.col("part", whole) { mut v => draw_browser(p, mut v, width, field) }
+        "PlaybackQueue" => v.col("part", whole) { mut v => draw_free_queue(p, mut v, width, .Some(at)) }
+        "LibraryTree" => v.col("part", whole) { mut v => draw_browser(p, mut v, width, field, .Some(at)) }
         "LibraryFilter" => v.col("part", based) { mut v =>
             let all = filter_nodes(l)
             for n in 0..all.len() { if all[n] == at && n < p.filters.columns.len() { draw_filter(p, mut v, n, width) } }
         }
-        "DirectoryBrowser" => v.col("part", whole) { mut v => draw_free_places(p, mut v, width, field) }
+        "DirectoryBrowser" => v.col("part", whole) { mut v => draw_free_places(p, mut v, width, field, at) }
         "SearchBar" => v.row("part", line) { mut v => draw_search_bar(p, mut v, at, width) }
         "SavedFilterSelector" => v.row("part", line) { mut v => draw_search_chooser(p, mut v, width) }
         "TrackActions" => v.row("part", line) { mut v => draw_actions(p, mut v) }
         "ArtworkPanel" => v.col("part", whole) { mut v => draw_art_part(p, mut v, at, width, height) }
-        "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width) }
+        "Lyrics" => v.col("part", whole) { mut v => draw_lyrics(p, mut v, width, .Some(at)) }
         "TrackViewer" => v.col("part", based) { mut v => draw_track_viewer(p, mut v, at, width) }
         "SelectionInfo" => v.col("part", based) { mut v => draw_info_part(p, mut v, width, .Some(at)); opens_menu(mut v, .Info { at }) }
         "ScriptDisplay" => draw_free_text(p, mut v, at, width, height)
@@ -286,6 +290,7 @@ fn draw_node(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, at: u64, f
         v.stack(node_key(at), size) { mut v =>
             draw_backdrop(p, mut v, p.part_backdrop(at), w, h)
             draw_part(p, mut v, l, at, w, h, field)
+            takes_turn(p, mut v, l.nodes[at].widget, at)
             if p.free.editing { draw_cover(p, mut v, l, at, picked) }
         }
     }

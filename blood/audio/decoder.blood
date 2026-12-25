@@ -44,8 +44,8 @@ pub struct Decoder {
     pub channels: u64 = 0
     /// Which speakers those are for, as FFmpeg's bits, or 0 if that isn't known.
     pub speakers: u64 = 0
-    /// Whether more than two channels are mixed down to two.
-    stereo: bool = false
+    /// Whether more than two channels are mixed down to two, and one is made two.
+    two: Two = Two {}
     /// Roughly how long the file is, or 0 if it doesn't say.
     pub duration_ms: u64 = 0
 }
@@ -278,17 +278,24 @@ fn stereo_mix(channels: u64, speakers: u64) -> Vec<f64> {
     out
 }
 
-/// Has it mix down to two channels or not from the next jump on, which has to come right after this.
-fn Decoder.set_stereo(mut d: Decoder, stereo: bool) needs { Ffmpeg, std.Unsafe } {
-    if d.stereo == stereo { return }
-    d.stereo = stereo
+/// Which tracks get two channels: those with more, and those with one.
+@derive(Copy, Eq)
+pub struct Two {
+    pub down: bool = false
+    pub up: bool = false
+}
+
+/// Has it mix to two channels or not from the next jump on, which has to come right after this.
+fn Decoder.set_two(mut d: Decoder, two: Two) needs { Ffmpeg, std.Unsafe } {
+    if d.two == two { return }
+    d.two = two
     if d.converter == 0 { return }
     Ffmpeg.free_converter(mut d.converter)
     let _ = open_converter(mut d)
 }
 
-/// The same as `open_from`, mixed down to two channels if it has more.
-pub fn Decoder.open_stereo(path: str, part: Part, flag: u64, rules: StreamRules = StreamRules {}) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, part, flag, Decoder { stereo: true, rules: rules.clone() }) }
+/// The same as `open_from`, mixed down to two channels if it has more, or as `two` says.
+pub fn Decoder.open_stereo(path: str, part: Part, flag: u64, rules: StreamRules = StreamRules {}, two: Two = Two { down: true }) -> Option<Decoder> needs { Ffmpeg, Libarchive, Songs, std.Unsafe } { open_as(path, part, flag, Decoder { two, rules: rules.clone() }) }
 
 /// Sets up the conversion to interleaved floats from the format of the first frame.
 priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
@@ -306,8 +313,8 @@ priv fn open_converter(mut d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {
     let format = field<i32>(d.frame, FRAME_FORMAT)
     if d.exact { d.kind_out = packed(format) }
     let _ = Ffmpeg.int_option(d.codec, c"bits_per_raw_sample", 0, mut d.bits)
-    if d.stereo && !d.exact && layout.count > 2 {
-        let mix = stereo_mix(layout.count.to_u64(), d.speakers)
+    if !d.exact && ((d.two.down && layout.count > 2) || (d.two.up && layout.count == 1)) {
+        let mix: Vec<f64> = if layout.count == 1 { [1.0, 1.0] } else { stereo_mix(layout.count.to_u64(), d.speakers) }
         let two = ChannelLayout { order: 1, count: 2, mask: FRONT_SIDES }
         if Ffmpeg.set_converter(mut d.converter, two, d.kind_out, hz, layout, format, hz, 0, 0) < 0 { return false }
         if Ffmpeg.set_mix(d.converter, mix.view_of(), layout.count) < 0 { return false }
@@ -369,7 +376,7 @@ fn Decoder.take_bitrate(d: Decoder) -> u64 needs { std.Unsafe } {
 }
 
 /// Something with the same sound as this one, but without any, for the one that's read elsewhere.
-fn Decoder.empty_twin(d: Decoder) -> Decoder { Decoder { rate: d.rate, channels: d.channels, speakers: d.speakers, stereo: d.stereo } }
+fn Decoder.empty_twin(d: Decoder) -> Decoder { Decoder { rate: d.rate, channels: d.channels, speakers: d.speakers, two: d.two } }
 
 /// Hands the current frame to the converter, which keeps it until it's read.
 priv fn feed_frame(d: Decoder) -> bool needs { Ffmpeg, std.Unsafe } {

@@ -2,9 +2,11 @@
 namespace fyaudio
 
 /// What one part of the chain does, and the sample rates before and after it.
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct Step {
     what: Effect
+    /// Which one of its kind it is.
+    copy: u64 = 0
     rate: u64
     out_rate: u64
     speed: f64 = 1.0
@@ -12,6 +14,9 @@ priv struct Step {
     pitch: f64 = 0.0
     precision: u64 = 0
     soxr: SoxrStyle = SoxrStyle {}
+    silence: SilenceRule = SilenceRule {}
+    /// What an equaliser that isn't the first does.
+    curve: Curve = Curve {}
 }
 
 priv struct Stage {
@@ -34,44 +39,50 @@ pub fn Chain.new(channels: u64, curve: Curve) -> Chain { Chain { channels, curve
 priv fn steps_of(e: Effects, flat: bool, rate: u64, channels: u64) -> Vec<Step> {
     let out: Vec<Step> = []
     let now = rate
-    let last = e.rate_for(rate)
-    for i in 0..EFFECTS {
-        let what = e.order[i]
-        match what {
-            .Silence => { if e.skip_silence { out.push(Step { what, rate: now, out_rate: now }) } }
-            .Swap => { if e.swapped && channels > 1 { out.push(Step { what, rate: now, out_rate: now }) } }
-            .Mono => { if e.mono && channels > 1 { out.push(Step { what, rate: now, out_rate: now }) } }
+    for i in 0..e.links.len() {
+        let l = e.links[i]
+        let first = OwnEffect {
+            id: 0, on: match l.what { .Silence => e.skip_silence, .Swap => e.swapped, .Mono => e.mono, .Equaliser => !flat, _ => true }
+            speed: e.speed, keep_pitch: e.keep_pitch, pitch: e.pitch, precision: e.precision, soxr: e.soxr, silence: e.silence_rule()
+        }
+        let o = if l.copy == 0 { first } else { e.own_for(l) ?? OwnEffect { id: l.copy, on: false } }
+        if !o.on { continue }
+        let plain = Step { what: l.what, copy: l.copy, rate: now, out_rate: now }
+        match l.what {
+            .Silence => out.push(Step { silence: o.silence, ..plain })
+            .Swap | .Mono => { if channels > 1 { out.push(plain) } }
             .Speed => {
-                if e.speed != 1.0 || e.pitch != 0.0 {
+                if o.speed != 1.0 || o.pitch != 0.0 {
                     // Changing the sample rate straight after it can be done along with it.
-                    let to = if i + 1 < EFFECTS && e.order[i + 1] == .Rate { last } else { now }
-                    out.push(Step { what, rate: now, out_rate: to, speed: e.speed, keep_pitch: e.keep_pitch, pitch: e.pitch, precision: e.precision, soxr: e.soxr })
+                    let to = if i + 1 < e.links.len() && e.links[i + 1].what == .Rate { rate_after(e, e.links[i + 1], now) } else { now }
+                    out.push(Step { out_rate: to, speed: o.speed, keep_pitch: o.keep_pitch, pitch: o.pitch, precision: o.precision, soxr: o.soxr, ..plain })
                     now = to
                 }
             }
             .Rate => {
-                if now != last {
-                    out.push(Step { what, rate: now, out_rate: last, precision: e.precision, soxr: e.soxr })
-                    now = last
+                let to = rate_after(e, l, now)
+                if now != to {
+                    out.push(Step { out_rate: to, precision: o.precision, soxr: o.soxr, ..plain })
+                    now = to
                 }
             }
-            .Equaliser => { if !flat { out.push(Step { what, rate: now, out_rate: now }) } }
+            .Equaliser => { if l.copy == 0 || !o.curve.is_flat() { out.push(Step { curve: o.curve.clone(), ..plain }) } }
         }
     }
     out
 }
 
 priv fn Stage.new(step: Step, channels: u64, curve: Curve) -> Stage needs { Ffmpeg } {
-    let s = Stage { step }
+    let s = Stage { step: step.clone() }
     if step.what == .Speed || step.what == .Rate { s.speeder = .Some(Speeder.new(step.rate, step.out_rate, channels, step.speed, step.keep_pitch, step.pitch, step.precision, step.soxr)) }
-    if step.what == .Equaliser { s.equaliser = .Some(Equaliser.new(step.rate, channels, curve)) }
+    if step.what == .Equaliser { s.equaliser = .Some(Equaliser.new(step.rate, channels, if step.copy == 0 { curve } else { step.curve })) }
     s
 }
 
-priv fn Stage.process(mut s: Stage, e: Effects, channels: u64, mut samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
+priv fn Stage.process(mut s: Stage, channels: u64, mut samples: Vec<f32>, mut out: Vec<f32>) needs { Ffmpeg } {
     let frames = samples.len() / channels
     match s.step.what {
-        .Silence => s.silence.process(e, s.step.rate, channels, samples, frames, mut out)
+        .Silence => s.silence.process(s.step.silence, s.step.rate, channels, samples, frames, mut out)
         .Swap => {
             swap_sides(mut samples, frames, channels)
             for x in samples { out.push(x) }
@@ -118,7 +129,7 @@ priv fn Chain.pass(mut c: Chain, e: Effects, first: u64, move samples: Vec<f32>,
     for i in first..c.stages.len() {
         if now.is_empty() { return }
         let next: Vec<f32> = []
-        c.stages[i].process(e, c.channels, mut now, mut next)
+        c.stages[i].process(c.channels, mut now, mut next)
         now = move next
     }
     for x in now { out.push(x) }
@@ -180,6 +191,7 @@ pub fn Chain.set_curve(mut c: Chain, curve: Curve) {
     c.curve = curve.clone()
     if curve.is_flat() { return }
     for i in 0..c.stages.len() {
+        if c.stages[i].step.copy > 0 { continue }
         if move std.mem.take(mut c.stages[i].equaliser) is .Some(q) {
             q.set(curve)
             c.stages[i].equaliser = .Some(move q)

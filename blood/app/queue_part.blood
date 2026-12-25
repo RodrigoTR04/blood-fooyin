@@ -4,20 +4,22 @@ namespace fooyin
 priv const QUEUE_ROW: f32 = 24.0
 
 /// The places in the queue that the part shows. Only what comes next is one choice, and leaving out what plays another.
-pub fn Player.queue_rows(p: Player) -> Vec<u64> {
+pub fn Player.queue_rows(p: Player, r: Reading = reading(.None)) -> Vec<u64> {
+    let r = p.queue_reading(r)
     let now: Option<u64> = .None
     if p.queue.keeps { for i in 0..p.queue.items.len() { if p.queue.current == .Some(p.queue.items[i].id) { now = .Some(i) } } }
-    let first = if p.num("PlaybackQueue/DisplayMode") == 1 { if now is .Some(at) { at + 1 } else { 0 } } else { 0 }
-    let shows = p.flag("PlaybackQueue/ShowCurrent")
+    let first = if r.number(p, "PlaybackQueue/DisplayMode") == 1 { if now is .Some(at) { at + 1 } else { 0 } } else { 0 }
+    let shows = r.on(p, "PlaybackQueue/ShowCurrent")
     [i for i in first..p.queue.items.len() if shows || now != .Some(i)]
 }
 
 /// How high a row is: for its picture, and for as many lines as the script has.
-pub fn Player.queue_row(p: Player) -> f32 {
+pub fn Player.queue_row(p: Player, r: Reading = reading(.None)) -> f32 {
+    let r = p.queue_reading(r)
     let own = QUEUE_ROW * p.part_font("PlaybackQueue").times()
-    let lines = std.text.lower(p.opt("PlaybackQueue/DisplayScript")).split("$$crlf").len()
+    let lines = std.text.lower(r.text(p, "PlaybackQueue/DisplayScript")).split("$$crlf").len()
     if lines > 1 { own = std.num.max(own, lines.to_f32() * LINE_HEIGHT * p.part_font("PlaybackQueue").times() + 6.0) }
-    if p.flag("PlaybackQueue/ShowIcon") { std.num.max(own, p.size("PlaybackQueue/IconHeight") + 4.0) } else { own }
+    if r.on(p, "PlaybackQueue/ShowIcon") { std.num.max(own, r.size(p, "PlaybackQueue/IconHeight") + 4.0) } else { own }
 }
 
 pub fn Player.fit_queue_part(mut p: Player, room: f32) {
@@ -63,16 +65,24 @@ priv fn draw_small_picture(p: Player, mut v: ui.View<Msg>, t: fycore.Track, w: f
     }
 }
 
-priv fn draw_free_queue(p: Player, mut v: ui.View<Msg>, width: f32) {
+/// The part that's used, unless one is named.
+priv fn Player.queue_reading(p: Player, r: Reading) -> Reading { if r.at is .None { reading(if p.shown_part("PlaybackQueue") is .Some(x) { .Some(x.0) } else { .None }) } else { r } }
+
+fn draw_free_queue(p: Player, mut v: ui.View<Msg>, width: f32, at: Option<u64> = .None) {
+    for i in 0..p.again.queues.len() { if at == .Some(p.again.queues[i].0) { return draw_queue_of(p, mut v, width, reading(at), p.again.queues[i].1) } }
+    draw_queue_of(p, mut v, width, p.queue_reading(reading(at)), p.free.queue)
+}
+
+priv fn draw_queue_of(p: Player, mut v: ui.View<Msg>, width: f32, r: Reading, view: ui.VList) {
     let f = p.part_font("PlaybackQueue")
     let z = f.times()
     let c = p.look.colours.clone()
     let muted = v.style(ui.Style { font: f.plain(), color: .Some(c.muted), clip_children: true })
-    if p.flag("PlaybackQueue/Header") {
-        let upcoming = p.num("PlaybackQueue/DisplayMode") == 1
+    if r.on(p, "PlaybackQueue/Header") {
+        let upcoming = r.number(p, "PlaybackQueue/DisplayMode") == 1
         v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: ROW_HEIGHT }, align: .Center, pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.text_box("title", if upcoming { p.look.say("Upcoming Tracks") } else { p.look.say("Playing Tracks") }, .Fill, .Fixed { pt: 20.0 * z }, muted) }
     }
-    let rows = p.queue_rows()
+    let rows = p.queue_rows(r)
     if rows.is_empty() {
         draw_note(p, mut v, p.look.say("Empty Queue"))
         return
@@ -80,15 +90,15 @@ priv fn draw_free_queue(p: Player, mut v: ui.View<Msg>, width: f32) {
     let plain = v.style(ui.Style { font: f.plain(), color: .Some(c.text), clip_children: true })
     let playing = v.style(ui.Style { color: .Some(c.accent), font: f.bold(), clip_children: true })
     let row = v.style(ui.Style { hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let striped = p.flag("PlaybackQueue/AlternatingColours")
+    let striped = r.on(p, "PlaybackQueue/AlternatingColours")
     let other = v.style(ui.Style { bg: .Some(c.text.with_alpha(0.009)), hover_bg: .Some(c.border), radius: 4.0, pad: ui.Insets.xy(6.0, 0.0) })
-    let icons = p.flag("PlaybackQueue/ShowIcon")
-    let (iw, ih, radius) = (p.size("PlaybackQueue/IconWidth"), p.size("PlaybackQueue/IconHeight"), p.size("PlaybackQueue/ArtworkCornerRadius"))
-    let script = p.opt("PlaybackQueue/DisplayScript")
-    let bar = p.flag("PlaybackQueue/Scrollbar") && has_more(p.free.queue)
+    let icons = r.on(p, "PlaybackQueue/ShowIcon")
+    let (iw, ih, radius) = (r.size(p, "PlaybackQueue/IconWidth"), r.size(p, "PlaybackQueue/IconHeight"), r.size(p, "PlaybackQueue/ArtworkCornerRadius"))
+    let script = r.text(p, "PlaybackQueue/DisplayScript")
+    let bar = r.on(p, "PlaybackQueue/Scrollbar") && has_more(view)
     let inner = if bar { width - SCROLLBAR } else { width }
-    let high = p.queue_row()
-    let at = p.free.queue.shown()
+    let high = p.queue_row(r)
+    let at = view.shown()
     let now: u64 = 0
     for i in 0..p.queue.items.len() { if p.queue.current == .Some(p.queue.items[i].id) { now = i } }
     let keeps = p.queue.keeps && !(p.queue.current is .None)
@@ -130,7 +140,7 @@ priv fn draw_free_queue(p: Player, mut v: ui.View<Msg>, width: f32) {
                 }
             }
         }
-        if bar { draw_scrollbar(mut v, p.look, p.free.queue, .Queue) }
+        if bar { draw_scrollbar(mut v, p.look, view, .Queue) }
     }
     v.on_input { move e =>
         match e.kind {

@@ -49,18 +49,25 @@ fn Player.find_part_fonts(mut p: Player) {
     let out: Map<str, PartFont> = Map.new()
     let families: Vec<str> = []
     for r in p.options.rows.values_view() {
-        if r.2 != "font" || p.opt(r.0).is_empty() { continue }
-        let font = read_qt_font(p.opt(r.0))
-        let one = PartFont {}
-        if font.1 > 0 { one.size = std.num.clamp(font.1.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 60.0) }
-        if !font.0.is_empty() && families.len() < MOST_FAMILIES {
-            let n = families.len()
-            for i in 0..families.len() { if families[i] == font.0 { n = i } }
-            if n == families.len() { families.push(font.0) }
-            one.face = (FIRST_FACE + n * 2).to_u8()
-            one.strong = (FIRST_FACE + n * 2 + 1).to_u8()
+        if r.2 != "font" { continue }
+        // What it's for the part that's used, for all, and for each part that says something else.
+        let all: Vec<str> = [p.opt(r.0), p.shared(r.0)]
+        if p.free.layout is .Some(l) { if r.0.starts_with("Lyrics/") { for n in l.nodes { if window_part(n.widget) == "Lyrics" { if node_value(n, r.1) is .Some(own) { all.push(own) } } } } }
+        for i in 0..all.len() {
+            if all[i].is_empty() || (i > 0 && out.contains("=${all[i]}")) { continue }
+            let font = read_qt_font(all[i])
+            let one = PartFont {}
+            if font.1 > 0 { one.size = std.num.clamp(font.1.to_f32() * DRAWN / POINTS.to_f32(), 8.0, 60.0) }
+            if !font.0.is_empty() && families.len() < MOST_FAMILIES {
+                let n = families.len()
+                for k in 0..families.len() { if families[k] == font.0 { n = k } }
+                if n == families.len() { families.push(font.0) }
+                one.face = (FIRST_FACE + n * 2).to_u8()
+                one.strong = (FIRST_FACE + n * 2 + 1).to_u8()
+            }
+            if i == 0 { out.insert(r.0.clone(), one) }
+            out.insert("=${all[i]}", one)
         }
-        out.insert(r.0.clone(), one)
     }
     if p.free.layout is .Some(l) {
         for at in l.all() {
@@ -101,6 +108,9 @@ fn Player.find_part_fonts(mut p: Player) {
 }
 
 /// The font that a setting says.
+/// The font that a setting says.
+fn Player.font_in(p: Player, text: str) -> PartFont { p.free.fonts.lookup("=$text") ?? PartFont {} }
+
 pub fn Player.font_of(p: Player, key: str) -> PartFont { p.free.fonts.lookup(key) ?? PartFont {} }
 
 /// The font of a part, by its name or by where it is in the layout.

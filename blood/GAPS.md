@@ -39,15 +39,9 @@ lists that were used for that.
 
 ### 33. Layout editing
 - C++: Switching layouts moves the parts there, and what's imported can be chosen (src/gui/layout/layoutdragcontroller.cpp:119).
-- Port: Everything about arranging, with notes that say what a drop would do, a page with each layout's options, space around parts, renaming and copies, windows for importing and exporting (blood/app/editing.blood, blood/app/layout_page.blood, blood/app/layout_files.blood). Trees, folder lists, queues and lyrics can be there several times but show the same.
-- Build: A state of its own for each of those; fonts that come along with a layout; moving a picture of the old layout and not only a colour.
+- Port: Everything about arranging, with notes that say what a drop would do, a page with each layout's options, space around parts, renaming and copies, windows for importing and exporting (blood/app/editing.blood, blood/app/layout_page.blood, blood/app/layout_files.blood). Trees, folder lists, queues and lyrics that are there several times each have a place and settings of their own (blood/app/parts_again.blood).
+- Build: Fonts that come along with a layout; moving a picture of the old layout and not only a colour.
 - Depends on: Nothing.
-
-### 41. Lyrics display
-- C++: Progressive fill of word or line, centring of first and last line, margins, fonts per state, scrollbar, automatic scroll of unsynced lyrics, its own window, a script for the current line (src/plugins/lyrics/lyricswidget.cpp:175).
-- Port: Fonts for each state, margins, centring, filling and scrolling, for all lyrics parts together (blood/app/lyrics_looks.blood).
-- Build: Settings of its own for a second lyrics part.
-- Depends on: Per-part settings.
 
 ### 46. Fonts, appearance and adaptive colours of themes
 - C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
@@ -79,12 +73,6 @@ lists that were used for that.
 - C++: Outputs: PipeWire, ALSA, JACK, SDL, PulseAudio; auto-resample switch, resampler order, decode watermarks, device refresh interval, output bit depth choices, per-device profiles with mark for missing devices, decoder and tag-reader order and switches, FFmpeg options, live VBR bit rate (src/plugins/alsa/alsaoutput.cpp:254, src/gui/settings/playback/outputpage.cpp).
 - Port: PulseAudio only, chosen device, per-device bit depth and preset, how often devices are looked for (blood/audio/output.blood).
 - Build: Decide whether another backend is wanted; then ALSA. The order of decoders.
-- Depends on: Nothing.
-
-### 66. DSP chains
-- C++: Any DSP any number of times, separate per-track and master chains, a DSP list selector, effect panels as layout parts, silence skipping with its length and level, conversion of some rates only by a typed list (src/core/engine/dsp/dspchainstore.cpp:123).
-- Port: Six effects, once each, in any order, with sound presets on the page for them, how long and how quiet a silence is that's skipped, any rates that aren't converted, and the same ranges for speed and pitch (blood/app/equaliser.blood).
-- Build: Effects more than once, and those after mixing.
 - Depends on: Nothing.
 
 ### 68. Network: proxy and streams

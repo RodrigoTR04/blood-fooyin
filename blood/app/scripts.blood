@@ -86,9 +86,14 @@ pub fn Player.update_scripts(mut p: Player, msg: ScriptsMsg) needs { std.sys.Clo
 /// What the effects that are on are called, in the order that the sound goes through them. The names are the C++ version's.
 pub fn effect_names(e: fyaudio.Effects, equaliser: bool, rate: u64) -> Vec<str> {
     let out: Vec<str> = []
+    if e.widened { out.push("Convert mono to stereo") }
     if e.stereo { out.push("Downmix to stereo") }
-    for what in e.order {
-        match what {
+    for l in e.links {
+        if l.copy > 0 {
+            if e.own_for(l) is .Some(o) { if o.on { out.push(copy_said(l.what, o)) } }
+            continue
+        }
+        match l.what {
             .Silence => { if e.skip_silence { out.push("Skip Silence") } }
             .Swap => { if e.swapped { out.push("Reverse stereo channels") } }
             .Mono => { if e.mono { out.push("Downmix to mono") } }
