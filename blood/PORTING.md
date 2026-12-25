@@ -126,12 +126,12 @@ interface" below for why.
 - A search that's kept narrows the list and the filters, but not the panel for browsing.
 - Tracks that overlap are mixed before any effect. Those for each track go before those for all of them, so it only differs
   from the C++ version while two tracks overlap, for effects such as speed that aren't the same before and after mixing.
-- Icons are the C++ version's own, drawn in the theme's colours. The desktop's icons aren't used.
+- Icons are the C++ version's own, drawn in the theme's colours, or the desktop's if that's chosen.
 - F11 is handled by the window library, which doesn't pass it on. The desktop only knows of full screen that it or another
   shortcut turned on.
 - Mixing surround sound down to stereo always comes before the other effects, and isn't done for files that are converted.
 - One filter at a time can be a flow of covers. Frames, and names on or above the covers, aren't drawn there.
-- Of a theme in a layout file only the colours are used. A picture behind a part always fills it, and is either sharp or blurred.
+- A picture behind a part always fills it, and is either sharp or blurred.
 - Tags aren't compressed in memory, lists aren't loaded in parts, and there are no styles of Qt and no plugins to switch off, so the
   settings for those are greyed out.
 - When the queue is what plays, selecting a track doesn't make it come next.
@@ -144,9 +144,10 @@ interface" below for why.
 - `ɷ`, `ɼ`, `ꭋ` and `ꭌ` have capitals, since Blood's Unicode data is newer than Qt's.
 - Functions added by plugins aren't recognised yet, only the built-in ones.
 - The library is in `~/.local/share/fooyin-blood/`, apart from the C++ version's, so neither can damage the other's.
-- `desktop/pointer.c` is the only part in C. Blood's window code only tells about the left mouse button, so this stands
-  between it and the system's libraries, passes everything on as it was, and notes the other buttons and when the left one
-  is let go. It can go once Blood tells about them.
+- A few small parts are in C, since Blood's window code or its calls of C can't do that. `desktop/pointer.c` stands between it
+  and the system's libraries, passes everything on as it was, and notes other mouse buttons than the left one.
+  `desktop/drops.c` is for dragging files, `desktop/pictures.c` for pictures on the clipboard and `desktop/xkeys.c` for keys
+  that work everywhere on X11. `audio/careful.c` counts what libcdio says about a CD, and holds the limit for big pictures.
 - A folder that another program opens goes in a playlist, as in the C++ version, but the first one of all makes the library.
 - Tracks whose files are gone leave the library, but what's known about them stays, also for playlists. The C++ version
   forgets those that no playlist has at the next start, and with them when they were added.
@@ -173,15 +174,20 @@ interface" below for why.
 - Sorting follows fooyin's order for Latin text without using ICU. Other scripts sort by character.
 - The spectrogram that moves is drawn again up to 30 times a second and in whole pixels, so it moves less smoothly than the
   C++ version's.
-- Of a theme file, the colours for the background, text, buttons and accent are used, and the families of the fonts for
-  everything and for lyrics. The shapes and sizes in it aren't, and aren't in a file that's saved here.
+- Of what a theme file can say about how controls look, about half is drawn. What isn't is only kept, and is grey in the window
+  for it: outlines for the keyboard's focus, reliefs, halos, tapered sliders, borders that change their width under the pointer,
+  icons in another colour, dock widgets, and buttons with two parts.
+- FFmpeg can't use a proxy over SOCKS5, so stations go through one of the program's own then, which only this computer can
+  reach and only with a key that's new each time (`online/relay.blood`).
+- ALSA's devices and the sound server's are the outputs. PipeWire and JACK are reached through the sound server.
+- FFmpeg decodes most files here. The page for decoders has the C++ version's names all the same: a kind of file can be played as
+  long as one of those that are for it is on.
 - Saving the gain of an Opus file only changes its tags unless something else is chosen. The C++ version puts the album's
   in the header.
 - Pictures are turned into other kinds by FFmpeg and not by Qt, so the files aren't the same as the C++ version's.
 - Pictures of stations are never fetched from the computer's own network, as anyone can enter an address in the station
   directory. SVG pictures aren't shown. The pictures can be turned off.
-- A station that's paused is connected to again when it goes on, so it plays what's on then. There's no buffer apart from
-  the sound server's and the network's, so a short interruption can be heard.
+- A station that's paused is connected to again when it goes on, so it plays what's on then.
 - What comes after a file on the internet, or a file on the internet that comes next, starts with a gap, since it's only
   opened then. Nothing that's played from there counts in the history, but
   what stations said they played is in a list of its own on the Statistics tab.

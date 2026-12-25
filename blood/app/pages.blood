@@ -507,7 +507,7 @@ priv fn draw_categories(p: Player, mut v: ui.View<Msg>, wanted: str, high: f32) 
                 }
                 let now = path == p.prefs.at
                 v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: NAV_ROW }, align: .Center }) { mut v =>
-                    draw_branches(p, mut v, level, after, more, !p.prefs.folded.contains(path), i == 0, NAV_ROW)
+                    draw_branches(p, mut v, level, after, more, !p.prefs.folded.contains(path), NAV_ROW)
                     if more { v.on_click(.Prefs(.Fold(path.clone()))) }
                     v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: if now { picked } else { plain } }) { mut v => v.text_box("name", l.say(parts[level]), .Fill, .Fixed { pt: 20.0 }, if now { lit } else { text }) }
                     v.on_click(.Prefs(.Go(path.clone())))
@@ -599,10 +599,11 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
     let key = c.key.clone()
     match c.kind.clone() {
         "group" | "groupcheck" => {
-            v.stack("group", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: v.style(ui.Style { bg: .Some(l.panel), border: .Some(l.line), border_w: 1.0, radius: 5.0 }) }) { mut v =>
-                v.row("title-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center, gap: 6.0 }) { mut v =>
+            v.stack("group", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, style: v.style(l.group_style(works)) }) { mut v =>
+                let side = l.says("groupBox", "title", "alignment", "") ?? "center"
+                v.row("title-row", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, justify: match side { "leading" => .Start, "trailing" => .End, _ => .Center }, gap: 6.0, pad: ui.Insets.xy(l.group_side(), 0.0) }) { mut v =>
                     if c.kind == "groupcheck" { draw_indicator(mut v, l, p.control_on(c), false, !works) }
-                    v.text("title", l.say(c.label), v.style(ui.Style { color: .Some(ink) }))
+                    v.text("title", l.say(c.label), v.style(ui.Style { text_align: .None, ..l.group_title_style(ink) }))
                 }
                 if c.kind == "groupcheck" && works { v.on_click(.Prefs(.Put { key, value: p.toggled(c) })) }
             }
@@ -667,11 +668,7 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
                 shown = "Use System Default"
                 for x in p.languages { if x.code == now && !now.is_empty() { shown = x.name() } }
             }
-            let style = v.style(ui.Style { bg: .Some(t.surface), border: .Some(l.head_line), hover_border: .Some(if works { t.accent } else { l.head_line }), border_w: 1.0, radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 8.0, bottom: 0.0 }, clip_children: true })
-            v.row("combo", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style }) { mut v =>
-                v.text_box("now", l.say(shown), .Fixed { pt: std.num.max(w - 30.0, 10.0) }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(ink), clip_children: true }))
-                draw_down_arrow(mut v, "arrow", ink)
-            }
+            draw_chosen(mut v, l, "combo", l.say(shown), w, h, works)
             if works && !key.is_empty() {
                 let id = c.id
                 v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Prefs(.Choices { id, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
@@ -691,8 +688,8 @@ priv fn draw_control(p: Player, mut v: ui.View<Msg>, s: SettingsPageText, c: Pag
                 v.col("arrows", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                     for up in [true, false] {
                         v.stack(if up { "up" } else { "down" }, ui.Box { w: .Fill, h: .Fixed { pt: h / 2.0 } }) { mut v =>
-                            v.col("mark", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => draw_small_arrow(mut v, "arrow", up, ink) }
-                            if works && !c.key.is_empty() { v.button_box("press", if up { l.say("More") } else { l.say("Less") }, .Fill, .Fill, nothing_style(mut v), .Prefs(.Put { key: c.key.clone(), value: number_value(c, value + if up { n.step } else { 0.0 - n.step }) })) }
+                            v.col("mark", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => draw_step_mark(mut v, l, up, works, ink) }
+                            if works && !c.key.is_empty() { v.button_box("press", if up { l.say("More") } else { l.say("Less") }, .Fill, .Fill, v.style(step_style(l)), .Prefs(.Put { key: c.key.clone(), value: number_value(c, value + if up { n.step } else { 0.0 - n.step }) })) }
                         }
                     }
                 }
@@ -784,23 +781,23 @@ priv fn slid_to(n: NumberSpec, part: f64) -> f64 {
 /// A field that can't be used now.
 fn draw_dead_field(p: Player, mut v: ui.View<Msg>, text: str, w: f32, h: f32) {
     let l = p.look
-    v.row("dead", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: v.style(ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0, bg: .Some(ui.Color.over_srgb(l.window, l.colours.bg, 0.5)), pad: ui.Insets.xy(6.0, 0.0), clip_children: true }) }) { mut v => v.text_box("text", text.replace("\n", "; "), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.off), clip_children: true })) }
+    v.row("dead", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: v.style(l.input_style("lineEdit", "disabled", ui.Style { border: .Some(l.line), border_w: 1.0, radius: 5.0, bg: .Some(ui.Color.over_srgb(l.window, l.colours.bg, 0.5)), pad: ui.Insets.xy(l.size_of("lineEdit", "", "horizontalPadding", 6.0), 0.0), clip_children: true })) }) { mut v => v.text_box("text", text.replace("\n", "; "), .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(l.off), clip_children: true })) }
 }
 
 /// A button as wide as its place.
 pub fn wide_button(mut v: ui.View<Msg>, l: Look, key: str, label: str, w: f32, h: f32, spec: ui.kit.ButtonStyle, move msg: Msg) {
     let t = l.colours
-    let base = ui.Style { font: ui.Font.aligned(13.0, 0u8, .Center), bg: .Some(t.surface), color: .Some(if spec.disabled { l.off } else { t.text }), border: .Some(l.head_line), border_w: 1.0, radius: 5.0 }
+    let base = l.wide_style(spec.disabled)
     if spec.disabled {
         let _ = move msg
         v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, justify: .Center, style: v.style(base) }) { mut v => v.text("label", label, v.style(ui.Style { color: .Some(l.off) })) }
         return
     }
-    let shown = v.style(ui.Style { hover_border: .Some(t.accent), pressed_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.33)), pressed_border: .Some(t.accent), ..base })
+    let shown = v.style(base)
     if h > 44.0 {
         // The text of a high one would be at its top.
         v.stack(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
-            v.button_box("press", label, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), hover_border: .Some(t.accent), pressed_bg: .Some(ui.Color.over_srgb(t.surface, t.accent, 0.33)), pressed_border: .Some(t.accent), bg: .Some(t.surface), border: .Some(l.head_line), border_w: 1.0, radius: 5.0 }), move msg)
+            v.button_box("press", label, .Fill, .Fill, v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), ..base }), move msg)
             v.col("middle", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 v.decorative()
                 v.text("label", label, v.style(ui.Style { color: .Some(t.text) }))

@@ -311,7 +311,9 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
     let widths = column_widths(p, width)
     let head = v.style(ui.Style { font: f.plain(), color: .Some(l.ink_of("header", "normal", "foregroundColour", l.colours.text)), hover_color: .Some(l.ink_of("header", "hovered", "foregroundColour", l.colours.text)), text_align: .Some(.Center), clip_children: true })
     let line = v.style(ui.Style { bg: .Some(l.head_line) })
-    let one = v.style(ui.Style { hover_bg: .Some(l.colours.accent.with_alpha(0.15)) })
+    let h = l.head_looks()
+    let one = v.style(h.plain)
+    let sorted = v.style(h.sorted)
     let high = HEADER_HEIGHT * f.times()
     v.col("header", ui.Box { w: .Fill, h: .Fixed { pt: high }, style: v.style(l.header_style()) }) { mut v =>
         v.row("names", ui.Box { w: .Fill, h: .Fixed { pt: high - 1.0 }, align: .Center }) { mut v =>
@@ -320,17 +322,17 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
             for n in 0..columns.len() {
                 let mark = p.sorted_by == .Some(n)
                 let wide = widths[n] + if n == 0 { ROW_PAD } else { 0.0 }
-                v.row("head-$n", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, style: one }) { mut v =>
+                v.row("head-$n", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, style: if mark { sorted } else { one } }) { mut v =>
                     let said = p.look.say(columns[n].name)
                     let ink = l.ink_of("header", "normal", "foregroundColour", l.colours.text)
                     let room = std.num.max(wide - 5.0 - if mark { 14.0 } else { 0.0 }, 4.0)
                     v.spacer("before", .Fixed { pt: 2.0 }, .Fixed { pt: 1.0 })
                     v.text_box("name", cut_to(mut v, said, f.plain(), room), .Fixed { pt: room }, .Fixed { pt: 20.0 * f.times() }, head)
-                    if mark { draw_small_arrow(mut v, "sorted", !p.descending, ink) }
+                    if mark { draw_order(mut v, l, !p.descending, ink) }
                 }
                 v.on_click(.SortBy(n))
                 opens_menu(mut v, .Heading { column: n })
-                v.rect("line-$n", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: line })
+                draw_head_line(mut v, l, "line-$n", high - 1.0)
             }
         }
         v.rect("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: line })
@@ -523,20 +525,8 @@ pub fn field_for(mut v: ui.View<Msg>, look: Look, _text: str) -> ui.FieldSpec { 
 
 fn field_inked(mut v: ui.View<Msg>, look: Look, control: str, high: f32, ink: ui.Color) -> ui.FieldSpec {
     let theme = look.colours.clone()
-    let bg = if look.on_of(control, "normal", "backgroundVisible", true) { look.ink_of(control, "normal", "backgroundColour", theme.bg) } else { ui.Color.clear() }
-    let edge = look.ink_of(control, "normal", "borderColour", look.line)
-    let style = v.style(ui.Style {
-        bg: .Some(bg)
-        hover_bg: .Some(look.ink_of(control, "hovered", "backgroundColour", bg))
-        pressed_bg: .Some(look.ink_of(control, "focused", "backgroundColour", bg))
-        color: .Some(ink)
-        border: .Some(edge)
-        hover_border: .Some(look.ink_of(control, "hovered", "borderColour", theme.accent))
-        pressed_border: .Some(look.ink_of(control, "focused", "borderColour", theme.accent))
-        border_w: look.size_of(control, "normal", "borderWidth", 1.0)
-        radius: look.size_of(control, "", "radius", 5.0)
-        pad: ui.Insets.xy(look.size_of(control, "", "horizontalPadding", 6.0), std.num.max((high - 20.0) / 2.0, 0.0))
-    })
+    let usual = ui.Style { bg: .Some(theme.bg), color: .Some(ink), border: .Some(look.line), hover_border: .Some(theme.accent), pressed_border: .Some(theme.accent), border_w: 1.0, radius: 5.0, pad: ui.Insets.xy(look.size_of(control, "", "horizontalPadding", 6.0), std.num.max((high - 20.0) / 2.0, 0.0)) }
+    let style = v.style(look.input_style(control, "normal", usual))
     ui.FieldSpec { h: .Fixed { pt: high }, style }
 }
 

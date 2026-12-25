@@ -411,9 +411,11 @@ pub fn draw_title_head(p: Player, mut v: ui.View<Msg>, title: str) {
 }
 
 /// The lines from what's above to a row, and whether it's open.
-priv fn draw_branches(p: Player, mut v: ui.View<Msg>, level: u64, after: u64, opens: bool, open: bool, first: bool, high: f32) {
-    let line = ui.canvas.StrokeStyle { width: 1.0, ink: p.look.line }
-    let ink = ui.canvas.StrokeStyle { width: 1.0, ink: p.look.colours.text }
+priv fn draw_branches(p: Player, mut v: ui.View<Msg>, level: u64, after: u64, opens: bool, open: bool, high: f32) {
+    let b = p.look.branches()
+    let line = ui.canvas.StrokeStyle { width: b.line_w, ink: b.line }
+    let ink = ui.canvas.StrokeStyle { width: b.width, ink: b.arrow }
+    let half = b.size / 2.0
     let wide = INDENT * (level + 1).to_f32()
     v.canvas("branches", ui.Size { w: wide, h: high }) { mut c, _ =>
         let mid = std.f32.floor(high / 2.0) + 0.5
@@ -428,15 +430,23 @@ priv fn draw_branches(p: Player, mut v: ui.View<Msg>, level: u64, after: u64, op
         if more { c.line(ui.canvas.Pt.new(x, mid + gap), ui.canvas.Pt.new(x, high), line) }
         c.line(ui.canvas.Pt.new(x + if opens { 5.0 } else { 0.0 }, mid), ui.canvas.Pt.new(x + 9.5, mid), line)
         if !opens { return }
-        if open {
-            c.line(ui.canvas.Pt.new(x - 4.5, mid - 2.0), ui.canvas.Pt.new(x, mid + 2.5), ink)
-            c.line(ui.canvas.Pt.new(x, mid + 2.5), ui.canvas.Pt.new(x + 4.5, mid - 2.0), ink)
+        if b.filled {
+            let steps = std.num.max(half.ceil().to_u64(), 1)
+            let one = ui.canvas.StrokeStyle { width: 1.0, ink: b.arrow }
+            for i in 0..steps {
+                let part = (i.to_f32() + 0.5) / steps.to_f32()
+                let long = half * (1.0 - part)
+                let deep = half * part - half / 2.0
+                if open { c.line(ui.canvas.Pt.new(x - long, mid + deep), ui.canvas.Pt.new(x + long, mid + deep), one) } else { c.line(ui.canvas.Pt.new(x + deep, mid - long), ui.canvas.Pt.new(x + deep, mid + long), one) }
+            }
+        } else if open {
+            c.line(ui.canvas.Pt.new(x - half, mid - half + 2.5), ui.canvas.Pt.new(x, mid + 2.5), ink)
+            c.line(ui.canvas.Pt.new(x, mid + 2.5), ui.canvas.Pt.new(x + half, mid - half + 2.5), ink)
         } else {
-            c.line(ui.canvas.Pt.new(x - 1.5, mid - 4.5), ui.canvas.Pt.new(x + 3.0, mid), ink)
-            c.line(ui.canvas.Pt.new(x + 3.0, mid), ui.canvas.Pt.new(x - 1.5, mid + 4.5), ink)
+            c.line(ui.canvas.Pt.new(x - half + 3.0, mid - half), ui.canvas.Pt.new(x + 3.0, mid), ink)
+            c.line(ui.canvas.Pt.new(x + 3.0, mid), ui.canvas.Pt.new(x - half + 3.0, mid + half), ink)
         }
     }
-    let _ = first
 }
 
 pub fn draw_browser(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec, at: Option<u64> = .None) {
@@ -493,7 +503,7 @@ priv fn draw_tree_of(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
                     marked = true
                 } }
                 v.row_ix(row, ui.Box { w: .Fill, h: .Fixed { pt: p.browse_row() }, align: .Center }) { mut v =>
-                    draw_branches(p, mut v, node.level, if row < b.lines.len() { b.lines[row] } else { 0 }, has_more, b.unfolded.contains(node.path), row == 0, p.browse_row())
+                    draw_branches(p, mut v, node.level, if row < b.lines.len() { b.lines[row] } else { 0 }, has_more, b.unfolded.contains(node.path), p.browse_row())
                     if has_more { v.on_click(.Browse(.Unfold(row))) }
                     v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: if is_chosen { chosen } else if is_playing { lit } else if striped && row % 2 == 1 { other } else { plain } }) { mut v =>
                         if p.list_pictures && row > 0 {

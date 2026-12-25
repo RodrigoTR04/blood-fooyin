@@ -145,11 +145,8 @@ pub struct Menu {
 
 /// Lines, separators, what's above and below all, and what's before and after their texts.
 priv const MENU_ITEM: f32 = 29.0
-priv const MENU_LINE: f32 = 5.0
-priv const MENU_PAD: f32 = 4.0
 priv const MENU_LEFT: f32 = 38.0
 priv const MENU_RIGHT: f32 = 24.0
-priv const MENU_GAP: f32 = 20.0
 
 /// The lines that are open `depth` deep.
 fn Menu.lines(m: Menu, depth: u64) -> Vec<MenuItem> {
@@ -694,11 +691,12 @@ priv fn next_line(items: Vec<MenuItem>, from: Option<u64>, by: i64) -> Option<u6
     .None
 }
 
-fn MenuItem.high(m: MenuItem) -> f32 { if m.is_line() { MENU_LINE } else if m.head { MENU_ITEM - 2.0 } else { MENU_ITEM } }
+fn MenuItem.high(m: MenuItem, room: MenuRoom) -> f32 { if m.is_line() { room.line } else if m.head { MENU_ITEM - 2.0 } else { MENU_ITEM } }
 
-priv fn height_of(items: Vec<MenuItem>) -> f32 {
-    let out = MENU_PAD * 2.0
-    for m in items { out += m.high() }
+priv fn height_of(l: Look, items: Vec<MenuItem>) -> f32 {
+    let room = l.menu_room()
+    let out = room.above * 2.0
+    for m in items { out += m.high(room) }
     out
 }
 
@@ -720,25 +718,24 @@ priv fn width_of(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>) -> f32 {
     for m in items {
         if m.is_line() { continue }
         name = std.num.max(name, v.measure_text(m.label, font) + if m.head { -20.0 } else { 0.0 })
-        if !m.keys.is_empty() { keys = std.num.max(keys, v.measure_text(m.keys, font) + MENU_GAP) }
+        if !m.keys.is_empty() { keys = std.num.max(keys, v.measure_text(m.keys, font) + p.look.menu_room().gap) }
     }
-    let _ = p
     std.f32.ceil(name + keys + MENU_LEFT + MENU_RIGHT)
 }
 
 /// Draws a menu's panel, and in it all lines that fit.
 priv fn draw_items(p: Player, mut v: ui.View<Msg>, key: str, items: Vec<MenuItem>, x: f32, y: f32, wide: f32, at: Option<u64>, depth: u64, most: f32) {
     let c = p.look.colours.clone()
-    let whole = height_of(items)
+    let whole = height_of(p.look, items)
     let high = std.num.min(whole, most)
     let l = p.look
     let solid = l.size_of("menu", "panel", "backgroundOpacity", 100.0) / 100.0
-    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.ink_of("menu", "panel", "backgroundColour", l.panel).with_alpha(solid)), border_w: l.size_of("menu", "panel", "borderWidth", 1.0), border: .Some(l.ink_of("menu", "panel", "borderColour", l.line)), radius: l.size_of("menu", "panel", "radius", 0.0), pad: ui.Insets.all(MENU_PAD), shadow_blur: 12.0, shadow_dy: 4.0, shadow_alpha: 0.35, clip_children: true })
+    let panel = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(l.ink_of("menu", "panel", "backgroundColour", l.panel).with_alpha(solid)), border_w: l.size_of("menu", "panel", "borderWidth", 1.0), border: .Some(l.ink_of("menu", "panel", "borderColour", l.line)), radius: l.size_of("menu", "panel", "radius", 0.0), pad: ui.Insets.xy(p.look.menu_room().side, p.look.menu_room().above), shadow_blur: 12.0, shadow_dy: 4.0, shadow_alpha: 0.35, clip_children: true })
     v.col("$key-place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
         v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: high } }) { mut v =>
             v.spacer("before", .Fixed { pt: x }, .Fixed { pt: 1.0 })
-            v.col("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, style: panel }) { mut v => draw_menu_lines(p, mut v, items, at, depth, wide - MENU_PAD * 2.0 - if whole > most { 12.0 } else { 0.0 }) }
+            v.col("panel", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: high }, style: panel }) { mut v => draw_menu_lines(p, mut v, items, at, depth, wide - p.look.menu_room().side * 2.0 - if whole > most { 12.0 } else { 0.0 }) }
         }
     }
 }
@@ -747,13 +744,14 @@ priv fn draw_menu_lines(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>, at
     let l = p.look
     let c = l.colours.clone()
     let round = l.size_of("menu", "", "radius", 5.0)
+    let room = l.menu_room()
     let lit = l.wash_of("menu", "selected", ui.Color.over_srgb(l.panel, c.accent, 0.3), 16.0)
     let edge = l.size_of("menu", "selected", "borderWidth", 1.0)
-    let plain = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "normal", ui.Color.clear(), 0.0)), border_w: edge, border: .Some(ui.Color.clear()) })
+    let plain = v.style(ui.Style { radius: round, bg: .Some(l.wash_of("menu", "normal", ui.Color.clear(), 0.0)), border_w: edge, border: .Some(if l.size_of("menu", "normal", "borderWidth", 0.0) > 0.0 { l.ink_of("menu", "normal", "borderColour", c.accent) } else { ui.Color.clear() }) })
     let picked = v.style(ui.Style { radius: round, bg: .Some(lit), border_w: edge, border: .Some(l.ink_of("menu", "selected", "borderColour", c.accent)) })
     let titled = v.style(ui.Style { bg: .Some(c.surface) })
     let text = v.style(ui.Style { color: .Some(l.ink_of("menu", "normal", "foregroundColour", c.text)), clip_children: true })
-    let strong = v.style(ui.Style { color: .Some(l.ink_of("menu", "normal", "foregroundColour", c.text)), font: ui.Font { face: ui.FACE_SEMIBOLD }, text_align: .Some(.Center), clip_children: true })
+    let strong = v.style(ui.Style { color: .Some(l.ink_of("menu", "separator", "foregroundColour", l.ink_of("menu", "normal", "foregroundColour", c.text))), font: ui.Font { face: if l.on_of("menu", "separator", "bold", true) { ui.FACE_SEMIBOLD } else { 0u8 } }, text_align: .Some(.Center), clip_children: true })
     let muted = v.style(ui.Style { color: .Some(l.ink_of("menu", "disabled", "foregroundColour", l.off)), clip_children: true })
     let right = v.style(ui.Style { color: .Some(c.muted), text_align: .Some(.Right), clip_children: true })
     let right_off = v.style(ui.Style { color: .Some(l.off), text_align: .Some(.Right), clip_children: true })
@@ -762,14 +760,14 @@ priv fn draw_menu_lines(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>, at
         for i in 0..items.len() {
             let m = items[i]
             if m.is_line() {
-                v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: MENU_LINE }, justify: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v => v.rect("rule", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: rule }) }
+                v.col_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: room.line }, justify: .Center, pad: ui.Insets.xy(4.0, 0.0) }) { mut v => v.rect("rule", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: rule }) }
                 continue
             }
             if m.head {
                 v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: MENU_ITEM - 2.0 }, align: .Center, style: titled }) { mut v => v.text_box("label", m.label, .Fill, .Fixed { pt: 20.0 }, strong) }
                 continue
             }
-            let left = MENU_LEFT - MENU_PAD
+            let left = MENU_LEFT - room.side
             let end = if m.keys.is_empty() { if m.more.is_empty() { 0.0 } else { 18.0 } } else { std.f32.ceil(v.measure_text(m.keys, ui.Font.sized(13.0, 0u8))) + 2.0 }
             let after: f32 = if m.keys.is_empty() { 6.0 } else { MENU_RIGHT }
             v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: MENU_ITEM }, align: .Center, style: if at == .Some(i) && !m.off { picked } else { plain } }) { mut v =>
@@ -777,7 +775,7 @@ priv fn draw_menu_lines(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>, at
                     if m.box || m.round { draw_indicator(mut v, l, m.on, m.round, m.off) } else if !m.icon.is_empty() { sign(p, mut v, "icon", m.icon, SMALL_SIGN, m.off) } else if m.on { v.text_box("mark", "✓", .Fixed { pt: 16.0 }, .Fixed { pt: 20.0 }, text) }
                 }
                 v.text_box("label", m.label, .Fixed { pt: std.num.max(wide - left - end - after, 10.0) }, .Fixed { pt: 20.0 }, if m.off { muted } else { text })
-                if !m.keys.is_empty() { v.text_box("keys", m.keys, .Fixed { pt: end }, .Fixed { pt: 20.0 }, if m.off { right_off } else { right }) } else if !m.more.is_empty() { draw_arrow(mut v, "more", if m.off { l.off } else { c.text }) }
+                if !m.keys.is_empty() { v.text_box("keys", m.keys, .Fixed { pt: end }, .Fixed { pt: 20.0 }, if m.off { right_off } else { right }) } else if !m.more.is_empty() { draw_pointer(mut v, "more", .Right, 12.0, room.arrow, room.arrow_w, false, if m.off { l.off } else { l.ink_of("menu", if at == .Some(i) { "selected" } else { "normal" }, "foregroundColour", c.text) }) }
             }
             v.on_input { move e =>
                 match e.kind {
@@ -791,17 +789,13 @@ priv fn draw_menu_lines(p: Player, mut v: ui.View<Msg>, items: Vec<MenuItem>, at
 }
 
 /// A small arrow to the right.
-priv fn draw_arrow(mut v: ui.View<Msg>, key: str, ink: ui.Color) {
-    v.canvas(key, ui.Size { w: 12.0, h: 12.0 }) { mut c, _ =>
-        let line = ui.canvas.StrokeStyle { width: 1.0, ink }
-        c.line(ui.canvas.Pt.new(4.0, 1.5), ui.canvas.Pt.new(8.5, 6.0), line)
-        c.line(ui.canvas.Pt.new(8.5, 6.0), ui.canvas.Pt.new(4.0, 10.5), line)
-    }
-}
-
 /// The box or the dot before something that can be on, as the desktop draws them.
 pub fn draw_indicator(mut v: ui.View<Msg>, l: Look, on: bool, round: bool, off: bool) {
     let c = l.colours
+    if l.dresses(if round { "radioButton" } else { "checkBox" }) {
+        draw_dressed_indicator(mut v, l, on, round, off)
+        return
+    }
     let side: f32 = 16.0
     let style = v.style(ui.Style { bg: .Some(if on { ui.Color.over_srgb(l.panel, c.accent, 0.4) } else { c.surface }), border: .Some(if on { ui.Color.over_srgb(l.panel, c.accent, 0.9) } else { l.head_line }), border_w: 1.0, radius: if round { side / 2.0 } else { 4.0 }, opacity: if off { 0.45 } else { 1.0 } })
     v.col("indicator", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style }) { mut v =>
@@ -845,7 +839,7 @@ pub fn draw_open_menu(p: Player, mut v: ui.View<Msg>) {
         v.key(.Enter, ui.Mods {}, .Menu(.Enter))
         let most = height - 8.0
         let wide = width_of(p, mut v, m.items)
-        let high = std.num.min(height_of(m.items), most)
+        let high = std.num.min(height_of(p.look, m.items), most)
         // Those of a bar at the bottom open upwards.
         let y = place_menu(if bar is .Some(_) && m.y + high > height && from.1 >= high { from.1 - high } else { m.y }, high, height)
         let x = place_menu(if bar is .Some(n) { edges[n] + from.0 } else { m.x }, wide, width)
@@ -853,13 +847,14 @@ pub fn draw_open_menu(p: Player, mut v: ui.View<Msg>) {
             let items = m.lines(depth)
             draw_items(p, mut v, "level-$depth", items, x, y, wide, if depth < m.path.len() { .Some(m.path[depth]) } else { m.at }, depth, most)
             if depth == m.path.len() { break }
-            let down = MENU_PAD
-            for i in 0..m.path[depth] { down += items[i].high() }
+            let room = p.look.menu_room()
+            let down = room.above
+            for i in 0..m.path[depth] { down += items[i].high(room) }
             let next = items[m.path[depth]].more.clone()
             let next_wide = width_of(p, mut v, next)
             let beside = x + wide - 1.0
             if beside + next_wide > width { beside = std.num.max(x - next_wide + 1.0, 0.0) }
-            y = place_menu(y + down - MENU_PAD, std.num.min(height_of(next), most), height)
+            y = place_menu(y + down - room.above, std.num.min(height_of(p.look, next), most), height)
             x = beside
             wide = next_wide
         }

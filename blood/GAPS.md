@@ -13,12 +13,6 @@ lists that were used for that.
 
 ## 3. Noticed in regular use
 
-### 46. Fonts, appearance and adaptive colours of themes
-- C++: Font choosers, separate presets for fonts and appearance, an appearance editor for every control type (about 40 pages of shapes, borders, gradients, animation), Qt styles, light/dark detection (src/gui/theme/editor/themeappearancedialog.cpp:80, src/gui/settings/guithemespage.cpp).
-- Port: Every colour the window has can be mixed, kept as a theme and saved as .fyt (blood/app/paint.blood), or be the desktop's; fonts are chosen in a window for that (blood/app/font_page.blood) and come with theme files. The appearance in theme files is read but not used.
-- Build: The appearance editor is about Qt's controls, so most of its pages have nothing here to change; corners, borders and spacing of buttons and panels would be.
-- Depends on: Nothing.
-
 ## 4. Noticed by some users
 
 ## 5. Rarely noticed, or out of scope

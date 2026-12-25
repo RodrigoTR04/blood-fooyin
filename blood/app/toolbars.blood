@@ -275,7 +275,7 @@ fn draw_strips(p: Player, mut v: ui.View<Msg>, area: fycore.layout.Edge) {
     let menu = p.menu_at(area)
     if (some.is_empty() && !menu) || p.free.places.len() != l.nodes.len() { return }
     let lies = area == .Top || area == .Bottom
-    let back = v.style(ui.Style { bg: .Some(p.look.wash_of("toolBar", "", p.look.window, 100.0)), clip_children: true })
+    let back = v.style(p.look.tool_bar_style(false))
     if lies { v.row("strips-top-${area == .Top}", ui.Box { w: .Fill, h: .Fixed { pt: STRIP }, align: .Center, style: back }) { mut v =>
         if menu {
             draw_menu_grip(p, mut v)
@@ -301,7 +301,8 @@ fn draw_loose_menu(p: Player, mut v: ui.View<Msg>) {
     let left = std.num.max(x - STRIP_GRIP, 0.0)
     let whole = v.style(ui.Style { overlay: true, blocks_input: false })
     if p.menu_place() is .Free { .. } {
-        let back = v.style(ui.Style { bg: .Some(p.look.wash_of("toolBar", "", p.look.window, 100.0)), border: .Some(p.look.line), border_w: 1.0, radius: 4.0, shadow_blur: 10.0, shadow_dy: 3.0, shadow_alpha: 0.35, clip_children: true })
+        let base = p.look.tool_bar_style(true)
+        let back = v.style(ui.Style { bg: base.bg, border: if p.look.dresses("toolBar") { base.border } else { .Some(p.look.line) }, border_w: if p.look.dresses("toolBar") { base.border_w } else { 1.0 }, radius: if p.look.dresses("toolBar") { base.radius } else { 4.0 }, shadow_blur: 10.0, shadow_dy: 3.0, shadow_alpha: 0.35, clip_children: true })
         v.stack("loose-menu", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v => v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
             v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
@@ -314,12 +315,11 @@ fn draw_loose_menu(p: Player, mut v: ui.View<Msg>) {
         } }
     }
     if p.strips_locked() { return }
-    let dots = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.35)), radius: 1.0 })
     v.stack("menu-hold", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v => v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
         v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
             v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
-            v.col("grip", ui.Box { w: .Fixed { pt: STRIP_GRIP }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: 3.0 }, h: .Fixed { pt: STRIP - 14.0 }, style: dots }) }
+            v.col("grip", ui.Box { w: .Fixed { pt: STRIP_GRIP }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => draw_handle(mut v, p.look, STRIP - 14.0, true) }
             v.on_drag { e => match e.kind { .Start => .None, .Cancel | .End => .Some(Msg.Strips(.MenuTo { x: e.x - 4.0, y: e.y, ends: true })), _ => .Some(Msg.Strips(.MenuTo { x: e.x - 4.0, y: e.y, ends: false })) } }
         }
     } }
@@ -327,16 +327,16 @@ fn draw_loose_menu(p: Player, mut v: ui.View<Msg>) {
 
 priv fn draw_strip_items(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, s: u64, lies: bool) {
     let field = field_spec(mut v, p.look)
-    let dots = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.35)), radius: 1.0 })
     let locked = p.strips_locked()
     // What it's moved by.
     let grip = if locked { 4.0 } else { STRIP_GRIP }
-    if lies { v.col("grip-$s", ui.Box { w: .Fixed { pt: grip }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => if !locked { v.rect("line", ui.Box { w: .Fixed { pt: 3.0 }, h: .Fixed { pt: STRIP - 14.0 }, style: dots }) } } } else { v.row("grip-$s", ui.Box { w: .Fixed { pt: STRIP }, h: .Fixed { pt: grip }, align: .Center, justify: .Center }) { mut v => if !locked { v.rect("line", ui.Box { w: .Fixed { pt: STRIP - 14.0 }, h: .Fixed { pt: 3.0 }, style: dots }) } } }
+    if lies { v.col("grip-$s", ui.Box { w: .Fixed { pt: grip }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => if !locked { draw_handle(mut v, p.look, STRIP - 14.0, true) } } } else { v.row("grip-$s", ui.Box { w: .Fixed { pt: STRIP }, h: .Fixed { pt: grip }, align: .Center, justify: .Center }) { mut v => if !locked { draw_handle(mut v, p.look, STRIP - 14.0, false) } } }
     if !locked { v.on_drag { e => if e.kind is .End { .Some(Msg.Strips(.Drop { strip: s, x: e.x, y: e.y })) } else { .None } } }
-    let line = v.style(ui.Style { bg: .Some(p.look.head_line) })
+    let (long, wide, tint) = p.look.tool_line(STRIP)
+    let line = v.style(ui.Style { bg: .Some(tint) })
     let items = l.strips[s].items.clone()
     for i in 0..items.len() {
-        if items[i] is .Some(at) { v.stack("item-$s-$i", ui.Box { w: .Hug, h: .Hug, pad: if lies { ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } } else { ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 2.0 } } }) { mut v => draw_node(p, mut v, l, at, field) } } else if lies { v.col("line-$s-$i", ui.Box { w: .Fixed { pt: STRIP_LINE }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: STRIP - 10.0 }, style: line }) } } else { v.row("line-$s-$i", ui.Box { w: .Fixed { pt: STRIP }, h: .Fixed { pt: STRIP_LINE }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: STRIP - 10.0 }, h: .Fixed { pt: 1.0 }, style: line }) } }
+        if items[i] is .Some(at) { v.stack("item-$s-$i", ui.Box { w: .Hug, h: .Hug, pad: if lies { ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } } else { ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 2.0 } } }) { mut v => draw_node(p, mut v, l, at, field) } } else if lies { v.col("line-$s-$i", ui.Box { w: .Fixed { pt: STRIP_LINE }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: long }, style: line }) } } else { v.row("line-$s-$i", ui.Box { w: .Fixed { pt: STRIP }, h: .Fixed { pt: STRIP_LINE }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: long }, h: .Fixed { pt: wide }, style: line }) } }
         v.on_input { move e => match e.kind { .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Strip { strip: s, item: .Some(i) }, x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
     }
 }

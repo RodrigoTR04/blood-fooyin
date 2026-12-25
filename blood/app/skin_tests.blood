@@ -79,3 +79,18 @@ test "a theme file keeps what it says about controls and single colours" {
     assert q.take_theme(text).starts_with("Using")
     assert q.look.size_of("menu", "panel", "radius", 0.0) == 12.0 && q.look.role("Mid") == .Some(0x123456)
 }
+
+test "themes shape boxes, groups and arrows" {
+    let l = provide { std.sys.Clock.Fixed } { Player.new(1).look.clone() }
+    let plain = l.group_style(true)
+    assert plain.radius == 5.0 && plain.border_w == 1.0 && l.menu_room().above == 4.0 && l.branches().width == 1.0 && l.tool_line(30.0).0 == 20.0
+    l.skin = read_skin("{\"groupBox\":{\"radius\":12,\"borderWidth\":3,\"disabled\":{\"backgroundVisible\":false},\"title\":{\"alignment\":\"leading\"}},\"menu\":{\"verticalMargin\":9,\"arrowSize\":20},\"itemView\":{\"branch\":{\"arrowSize\":7,\"filledArrows\":true},\"selected\":{\"backgroundLightness\":50}},\"toolBar\":{\"separator\":{\"width\":4}}}")
+    let now = l.group_style(true)
+    assert now.radius == 12.0 && now.border_w == 3.0 && l.group_style(false).bg == .Some(ui.Color.clear()) && l.group_title_style(l.colours.text).text_align is .Some(.Left)
+    assert l.menu_room().above == 9.0 && l.menu_room().arrow == 12.0 && l.branches().filled && l.branches().size == 7.0 && l.tool_line(30.0).1 == 4.0
+    let c = ui.Color.from_rgb(0x808080, 1.0)
+    assert lightened(c, 100.0) == c && lightened(c, 50.0).r < c.r && lightened(c, 200.0).r > c.r
+    // A box without the pointer over it, and one that can't be used.
+    let box_ = l.input_style("comboBox", "disabled", ui.Style { bg: .Some(c), border_w: 1.0 })
+    assert box_.bg == .Some(c) && box_.hover_bg == .Some(c)
+}

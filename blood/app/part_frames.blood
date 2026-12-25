@@ -15,17 +15,19 @@ pub fn draw_heads_row(p: Player, mut v: ui.View<Msg>, cells: Vec<HeadCell>, does
     let ink = l.ink_of("header", "normal", "foregroundColour", l.colours.text)
     let text = v.style(ui.Style { color: .Some(ink), text_align: .Some(.Center), clip_children: true })
     let line = v.style(ui.Style { bg: .Some(l.head_line) })
-    let over = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(l.colours.surface, l.colours.accent, 0.15)) })
+    let h = l.head_looks()
+    let over = v.style(h.plain)
+    let sorted = v.style(h.sorted)
     v.col("header", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_HEIGHT }, style: v.style(l.header_style()) }) { mut v =>
         v.row("names", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_HEIGHT - 1.0 } }) { mut v =>
             for i in 0..cells.len() {
                 let c = cells[i]
-                v.stack("head-$i", ui.Box { w: .Fixed { pt: std.num.max(c.width - 1.0, 4.0) }, h: .Fill, style: over }) { mut v =>
+                v.stack("head-$i", ui.Box { w: .Fixed { pt: std.num.max(c.width - 1.0, 4.0) }, h: .Fill, style: if c.order != 0 { sorted } else { over } }) { mut v =>
                     v.col("said", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v => v.text_box("name", cut_to(mut v, c.name, ui.Font.sized(13.0, 0u8), std.num.max(c.width - 8.0 - if c.order != 0 { 20.0 } else { 0.0 }, 8.0)), .Fill, .Fixed { pt: 20.0 }, text) }
-                    if c.order != 0 { v.row("order", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v => draw_small_arrow(mut v, "arrow", c.order > 0, ink) } }
+                    if c.order != 0 { v.row("order", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v => draw_order(mut v, l, c.order > 0, ink) } }
                     if does(i) is .Some(m) { v.on_click(m.clone()) }
                 }
-                if i + 1 < cells.len() { v.rect("line-$i", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: line }) }
+                if i + 1 < cells.len() { draw_head_line(mut v, l, "line-$i", HEADER_HEIGHT - 1.0) }
             }
         }
         v.rect("below", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: line })
@@ -34,13 +36,7 @@ pub fn draw_heads_row(p: Player, mut v: ui.View<Msg>, cells: Vec<HeadCell>, does
 
 /// A box that opens a menu of choices below it.
 pub fn choice_button(p: Player, mut v: ui.View<Msg>, key: str, text: str, about: MenuAbout, w: f32, h: f32) {
-    let l = p.look
-    let t = l.colours
-    let style = v.style(ui.Style { bg: .Some(t.surface), border: .Some(l.head_line), hover_border: .Some(t.accent), border_w: 1.0, radius: 5.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 8.0, bottom: 0.0 }, clip_children: true })
-    v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style }) { mut v =>
-        v.text_box("now", text, .Fixed { pt: std.num.max(w - 30.0, 10.0) }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(t.text), clip_children: true }))
-        draw_down_arrow(mut v, "arrow", t.text)
-    }
+    draw_chosen(mut v, p.look, key, text, w, h, true)
     v.on_input { move e => match e.kind { .Down { .. } => ui.Reply.Send(Msg.Menu(.Open { about, x: e.rect.x, y: e.rect.y + e.rect.h })), _ => .Pass } }
 }
 
@@ -123,7 +119,7 @@ pub fn draw_organiser(p: Player, mut v: ui.View<Msg>, width: f32) {
                 let label = groups[r.2].0.clone()
                 let shut = p.switcher.folded.contains(label)
                 v.row("group-$label", ui.Box { w: .Fixed { pt: width - 4.0 }, h: .Fixed { pt: high }, align: .Center }) { mut v =>
-                    draw_branches(p, mut v, r.0, after, true, !shut, n == 0, high)
+                    draw_branches(p, mut v, r.0, after, true, !shut, high)
                     v.on_click(.Switcher(.Fold(label.clone())))
                     v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: row }) { mut v =>
                         opens_menu(mut v, .Group { at: r.2 })
@@ -143,7 +139,7 @@ pub fn draw_organiser(p: Player, mut v: ui.View<Msg>, width: f32) {
             let id = list.id
             let plays = p.active == id && !(p.playing is .None)
             v.row("list-$id", ui.Box { w: .Fixed { pt: width - 4.0 }, h: .Fixed { pt: high }, align: .Center }) { mut v =>
-                draw_branches(p, mut v, r.0, after, false, false, n == 0, high)
+                draw_branches(p, mut v, r.0, after, false, false, high)
                 v.row("item", ui.Box { w: .Fill, h: .Fill, align: .Center, style: if p.tab == (Tab.List { id }) || p.switcher.chosen.contains(id) { picked } else if plays { lit } else { row } }) { mut v =>
                     tab_input(p, mut v, id, true)
                     v.on_input { move e => match e.kind { .Down { button, .. } if button is .Left => ui.Reply.Send(if e.mods.cmd || e.mods.ctrl { Msg.Switcher(.Choose(id)) } else { Msg.Switcher(.Go(id)) }), _ => .Pass } }
