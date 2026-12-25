@@ -1387,6 +1387,34 @@ Changes apply to newly opened streams.</source>
         <translation>%1 副本</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>添加预设</translation>
+    </message>
+    <message>
+        <source>Save Playlist Preset</source>
+        <translation>保存播放列表预设</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>重命名预设</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>重命名已保存的搜索</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>编码器配置文件</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称：</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>将导入的电台添加到“我的电台”列表，还是替换当前列表？</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>新建布局</translation>
     </message>
@@ -1459,6 +1487,10 @@ Changes apply to newly opened streams.</source>
         <translation>新建</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>追加</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>重置</translation>
     </message>
@@ -1469,6 +1501,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Don't show this again</source>
         <translation>不再显示</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>替换</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1732,12 +1768,32 @@ Changes apply to newly opened streams.</source>
         <translation>播放列表</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>导入转换器预设</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>导出转换器预设</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>导入广播电台</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>导出广播电台</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>队列</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>主题</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>正在导入广播电台…</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1827,10 +1883,6 @@ Changes apply to newly opened streams.</source>
         <translation>列</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>名称：</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>左对齐</translation>
     </message>
@@ -1904,6 +1956,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Configure…</source>
         <translation>配置…</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>预设文件无效或为空。.</translation>
     </message>
 </context>
 <context>
@@ -2001,12 +2060,20 @@ Changes apply to newly opened streams.</source>
         <translation>32 位</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32 位浮点</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>级别 %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>VBR 质量 %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>询问</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2023,6 +2090,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Load</source>
         <translation>加载</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>导入…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>导出…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -2047,6 +2122,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>%1% previews</source>
         <translation>%1% 预览</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>更新</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -2107,10 +2186,6 @@ Changes apply to newly opened streams.</source>
         <source>Settings…</source>
         <translation>设置…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>询问</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -2131,6 +2206,21 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Details</source>
         <translation>详细信息</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>设备</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>清除…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>移除…</translation>
     </message>
 </context>
 <context>
@@ -2177,10 +2267,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Switch orientation</source>
         <translation>切换方向</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>替换</translation>
     </message>
     <message>
         <source>Split</source>
@@ -2287,6 +2373,22 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Mono</source>
         <translation>单声道</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>激活移除功能的最小静音时长：:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>静音检测阈值：:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>不要跳过开头的静音</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>跳过歌曲中间的静音部分</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2567,6 +2669,14 @@ Changes apply to newly opened streams.</source>
         <translation>新建预设</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>重命名已保存的搜索</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>删除已保存的搜索</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>全部展开</translation>
     </message>
@@ -2589,10 +2699,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Add Section</source>
         <translation>添加部分</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>添加预设</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2787,6 +2893,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Next track</source>
         <translation>下一个曲目</translation>
+    </message>
+    <message>
+        <source>Sort by %1</source>
+        <translation>按 %1 排序</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -3102,6 +3212,22 @@ Changes apply to newly opened streams.</source>
         <source>Lyrics settings…</source>
         <translation>歌词设置…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>搜索中…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>同步</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>未找到歌词</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -3158,16 +3284,20 @@ Changes apply to newly opened streams.</source>
         <translation>带时间信息的歌词会被滚动</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>同步</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>选择歌词</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>预设文件无法写入。.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>预设文件无法打开。.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>导出布局失败</translation>
@@ -3194,6 +3324,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove ReplayGain information from files</source>
         <translation>从文件中删除回放增益信息</translation>
+    </message>
+    <message>
+        <source>Opus header gain…</source>
+        <translation>Opus 头部增益…</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -3232,10 +3366,6 @@ Changes apply to newly opened streams.</source>
         <translation>实用工具</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>曲目列表</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>添加自定义电台…</translation>
     </message>
@@ -3250,6 +3380,14 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>打开 radio-browser.info 页面</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>导入电台…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>导出电台…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -3290,6 +3428,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Centre</source>
         <translation>居中</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation>单列模式</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -3357,6 +3499,33 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Restore defaults</source>
         <translation>恢复默认值</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>信息文本</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>严重</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>已失败</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>复制日志</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>自动换行</translation>
     </message>
 </context>
 <context>
@@ -4356,10 +4525,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Reset Page</source>
         <translation>重置</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation>应用</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -5437,10 +5602,6 @@ Changes apply to newly opened streams.</source>
         <translation>最大行:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>设备</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>输出:</translation>
     </message>
@@ -5797,6 +5958,10 @@ Changes apply to newly opened streams.</source>
         <translation>写入元数据</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>曲目列表</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>按唱片分组</translation>
     </message>
@@ -5831,10 +5996,6 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Use &lt;code&gt;lt;rightgt;&lt;/code&gt; for right-aligned text and &lt;code&gt;lt;hr/gt;&lt;/code&gt; to draw a separator.</source>
         <translation>使用 &lt;code&gt;lt;rightgt;&lt;/code&gt; 实现文本右对齐，使用 &lt;code&gt;lt;hr/gt;&lt;/code&gt; 绘制分隔线。.</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>更新</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -6235,6 +6396,13 @@ Changes apply to newly opened streams.</source>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>文件中未找到任何站点。.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -6274,6 +6442,18 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>电台</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>投票</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>点击</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>得票最高</translation>
@@ -6341,6 +6521,22 @@ Changes apply to newly opened streams.</source>
         <source>Pin filter to bar</source>
         <translation>固定筛选器到栏</translation>
     </message>
+    <message>
+        <source>Languages unavailable — select to retry</source>
+        <translation>语言不可用 — 请选择重试</translation>
+    </message>
+    <message>
+        <source>Tags unavailable — select to retry</source>
+        <translation>标签不可用 — 请选择重试</translation>
+    </message>
+    <message>
+        <source>Codecs unavailable — select to retry</source>
+        <translation>编解码器不可用 — 请选择重试</translation>
+    </message>
+    <message>
+        <source>Countries unavailable — select to retry</source>
+        <translation>国家/地区不可用 — 请选择重试</translation>
+    </message>
 </context>
 <context>
     <name>records</name>
@@ -6351,6 +6547,13 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Bit depth</source>
         <translation>位深度</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>流派</translation>
     </message>
 </context>
 <context>
@@ -6366,10 +6569,6 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>script_page</name>
-    <message>
-        <source>Word wrap</source>
-        <translation>自动换行</translation>
-    </message>
     <message>
         <source>Show whitespace</source>
         <translation>显示空白</translation>
@@ -6492,6 +6691,10 @@ Changes apply to newly opened streams.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Opus Header Gain</source>
+        <translation>Opus 头部增益</translation>
+    </message>
     <message>
         <source>Radio Guide Settings</source>
         <translation>无线电台南设置</translation>
@@ -6623,6 +6826,22 @@ Changes apply to newly opened streams.</source>
         <source>Enter a station name and stream URL.</source>
         <translation>请输入电台名称和流媒体网址。.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>正在等待验证…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>正在验证电台…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>电台已验证。正在查找电台详细信息…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>电台验证失败。.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -6667,6 +6886,81 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Remove toolbar</source>
         <translation>移除工具栏</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>新建预设</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>%1 的副本</translation>
+    </message>
+    <message>
+        <source>%1 (modified)</source>
+        <translation>%1（已修改）</translation>
+    </message>
+    <message>
+        <source>Save as new preset…</source>
+        <translation>另存为新预设…</translation>
+    </message>
+    <message>
+        <source>Revert to saved preset</source>
+        <translation>恢复至已保存的预设</translation>
+    </message>
+    <message>
+        <source>Use current layout as default</source>
+        <translation>使用当前布局作为默认</translation>
+    </message>
+    <message>
+        <source>Use default playlist layout</source>
+        <translation>使用默认播放列表布局</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>小标头</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation>左/右</translation>
+    </message>
+    <message>
+        <source>Top/Bottom</source>
+        <translation>顶部/底部</translation>
+    </message>
+    <message>
+        <source>Leave empty to group by the display script</source>
+        <translation>留空则按显示脚本进行分组</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>将子标题与图像列的边缘对齐</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>在每个子标题下面显示封面</translation>
+    </message>
+    <message>
+        <source>The display script only applies in single-column mode.</source>
+        <translation>显示脚本仅适用于单列模式。.</translation>
+    </message>
+    <message>
+        <source>Include column layout</source>
+        <translation>包含分栏布局</translation>
+    </message>
+    <message>
+        <source>When disabled, applying this preset keeps the existing column layout.</source>
+        <translation>禁用此项后，应用该预设将保留现有的列布局。.</translation>
+    </message>
+    <message>
+        <source>Use current playlist layout</source>
+        <translation>使用当前播放列表布局</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>覆盖高度</translation>
     </message>
 </context>
 <context>

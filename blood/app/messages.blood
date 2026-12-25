@@ -9,7 +9,22 @@ pub enum MessagesMsg {
     /// Writes them to the file at the path.
     Save
     Clear
+    /// Puts them on the clipboard, breaks long ones into lines or not, and shows only those from a level on.
+    Copy
+    Wrap
+    Level(u64)
 }
+
+/// How bad a message is, by what it says.
+priv const LEVELS: [str; 3] = ["Info", "Warning", "Critical"]
+priv const BAD_WORDS: [str; 8] = ["can't be", "Can't", "couldn't", "damaged", "Failed", "failed", "isn't", "refuses"]
+fn message_level(text: str) -> u64 {
+    if text.contains("damaged") || text.contains("refuses") { return 2 }
+    for w in BAD_WORDS { if text.contains(w) { return 1 } }
+    0
+}
+
+fn message_options() -> Vec<(str, str, str, str, str, str)> { [("Log/WordWrap", "", "flag", "true", "Word wrap", ""), ("Log/Level", "", "number 0 2 1", "0", "Log level", "")] }
 
 pub struct Messages {
     pub open: bool = false
@@ -70,6 +85,12 @@ pub fn Player.update_messages(mut p: Player, msg: MessagesMsg) {
             p.message = p.look.fill("Saved the messages in %1", ["${path}"])
         }
         .Clear => { p.messages.all = [] }
+        .Copy => {
+            p.arrange.to_clipboard = p.messages_text()
+            p.message = p.look.say("Copied the messages")
+        }
+        .Wrap => { p.set_option("Log/WordWrap", if p.flag("Log/WordWrap") { "false" } else { "true" }); p.settle_options() }
+        .Level(n) => { p.set_option("Log/Level", "$n"); p.settle_options() }
     }
 }
 
@@ -85,11 +106,19 @@ pub fn draw_messages(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         v.field("find", p.look.say("Find"), m.find, field) { move text => Msg.Messages(.Find(text)) }
         v.field("path", p.look.say("Path of a file to save them in"), m.path, field) { move text => Msg.Messages(.Path(text)) }
         choose_button(p, mut v, .Messages)
+        button(mut v, p.look, "copy", p.look.say("Copy log"), ui.kit.ButtonStyle { size: .Sm, disabled: m.all.is_empty() }, .Messages(.Copy))
         button(mut v, p.look, "save", p.look.say("Save"), ui.kit.ButtonStyle { size: .Sm, disabled: fycore.text.trimmed(m.path).is_empty() }, .Messages(.Save))
         button(mut v, p.look, "clear", p.look.say("Clear"), ui.kit.ButtonStyle { size: .Sm, disabled: m.all.is_empty() }, .Messages(.Clear))
         button(mut v, p.look, "close", p.look.say("Close"), small, .Messages(.Close))
     }
     v.text_box("facts", facts_text(p), .Fixed { pt: width }, .Hug, muted)
+    let least = p.num("Log/Level").to_u64()
+    let wraps = p.flag("Log/WordWrap")
+    v.row("messages-how", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        for i in 0..LEVELS.len() { button(mut v, p.look, "level-$i", p.look.say(LEVELS[i]), ui.kit.ButtonStyle { kind: if i == least { .Primary } else { .Secondary }, size: .Sm }, .Messages(.Level(i))) }
+        tick_box(p, mut v, "wrap", p.look.say("Word wrap"), wraps, .Messages(.Wrap))
+    }
+    let bad = v.style(ui.Style { color: .Some(c.accent) })
     let wanted = fycore.text.upper(fycore.text.trimmed(m.find))
     v.scroll("messages", ui.Box { w: .Fill, h: .Fill, gap: 2.0 }) { mut v =>
         if m.all.is_empty() { v.text("none", p.look.say("The player hasn't said anything yet."), muted) }
@@ -98,11 +127,13 @@ pub fn draw_messages(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
         for n in 0..m.all.len() {
             let one = m.all[m.all.len() - 1 - n]
             if !wanted.is_empty() && !fycore.text.upper(one.1).contains(wanted) { continue }
+            let level = message_level(one.1)
+            if level < least { continue }
             shown += 1
             if shown > 300 { break }
             v.row("message-$n", ui.Box { w: .Fixed { pt: width - 14.0 }, h: .Hug, gap: 8.0 }) { mut v =>
                 v.text_box("at", one.0, .Fixed { pt: 150.0 }, .Hug, muted)
-                v.text_box("text", one.1, .Fixed { pt: std.num.max(width - 172.0, 80.0) }, .Hug, plain)
+                v.text_box("text", one.1, .Fixed { pt: std.num.max(width - 172.0, 80.0) }, if wraps { .Hug } else { .Fixed { pt: 20.0 } }, if level > 0 { bad } else { plain })
             }
         }
     }

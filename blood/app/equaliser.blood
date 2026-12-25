@@ -43,6 +43,11 @@ pub enum EqualiserMsg {
     ToggleStereo
     ToggleSwapped
     ToggleSilence
+    /// How long silence has to be, from 0 to 1, how quiet, and which ones stay.
+    SilenceLength(f32)
+    SilenceLevel(f32)
+    SilenceFirst
+    SilenceMiddle
     /// Which of `devices`, or the usual one if it's past them.
     Device(u64)
     /// Whether all devices are listed, for choosing which are. Then pressing one hides it or has it back.
@@ -232,7 +237,7 @@ pub fn SoundSettings.text(s: SoundSettings) -> str {
     for x in PHASES { if x.1 == e.soxr.phase { phase = x.0.clone() } }
     let fades = std.text.join([fade_text(fade_of(e, f.1)) for f in FADES], " ")
     let old = "${e.blend.out_ms} ${e.change.out_ms} ${curve_name(e.blend.curve)} $flags ${s.device} ${e.pause.out_ms} ${e.seek.out_ms} ${(e.speed * 100.0 + 0.5).to_u64()}${if e.keep_pitch { "" } else { "p" }} ${e.fixed_rate} ${(e.pitch * 2.0 + 48.5).to_u64()}w ${e.precision} ${e.kept} ${e.ready_ms}"
-    "$old $fades ${order_text(e)} ${e.soxr.band},$phase,${if e.soxr.images { "images" } else { "" }} ${bits_name(s.bits)}"
+    "$old $fades ${order_text(e)} ${e.soxr.band},$phase,${if e.soxr.images { "images" } else { "" }} ${bits_name(s.bits)} ${e.silence_ms},${(0.0 - e.silence_db).to_u64()},${if e.silence_first { "first" } else { "" }},${if e.silence_middle { "middle" } else { "" }}"
 }
 
 pub fn read_sound(text: str) -> SoundSettings {
@@ -285,6 +290,15 @@ pub fn read_sound(text: str) -> SoundSettings {
             s.effects.soxr.images = finer[2] == "images"
         }
         s.bits = read_bits(a[21]) ?? .Float
+    }
+    if a.len() > 22 {
+        let x = a[22].split(",")
+        if x.len() == 4 {
+            s.effects.silence_ms = std.num.clamp(fycore.leading_number(x[0]), 100, 60_000)
+            s.effects.silence_db = 0.0 - std.num.clamp(fycore.leading_number(x[1]), 20, 100).to_f64()
+            s.effects.silence_first = x[2] == "first"
+            s.effects.silence_middle = x[3] == "middle"
+        }
     }
     s
 }
@@ -440,6 +454,10 @@ pub fn Player.update_equaliser(mut p: Player, msg: EqualiserMsg, mut out: Vec<fy
         .ToggleStereo => { p.sound.effects.stereo = !p.sound.effects.stereo }
         .ToggleSwapped => { p.sound.effects.swapped = !p.sound.effects.swapped }
         .ToggleSilence => { p.sound.effects.skip_silence = !p.sound.effects.skip_silence }
+        .SilenceLength(x) => { p.sound.effects.silence_ms = 100 + std.f32.round(x * 149.0).to_u64() * 100 }
+        .SilenceLevel(x) => { p.sound.effects.silence_db = std.f32.round(-90.0 + x * 70.0).to_f64() }
+        .SilenceFirst => { p.sound.effects.silence_first = !p.sound.effects.silence_first }
+        .SilenceMiddle => { p.sound.effects.silence_middle = !p.sound.effects.silence_middle }
         .Device(n) => {
             p.sound.device = if n < p.devices.len() { p.devices[n].name.clone() } else { "" }
             if p.sound.device != device { p.use_own_preset() }
@@ -537,6 +555,16 @@ priv fn draw_sound(p: Player, mut v: ui.View<Msg>, width: f32) {
         sound_switch(mut v, p.look, "stereo", p.look.say("Surround as stereo"), e.stereo, .ToggleStereo)
         sound_switch(mut v, p.look, "swapped", p.look.say("Swap left and right"), e.swapped, .ToggleSwapped)
     }
+    if e.skip_silence { v.row("silences", line) { mut v =>
+        v.text("length-name", p.look.say("Minimum silence duration to activate removal:"), muted)
+        slider(mut v, p.look, "length", p.look.say("Minimum silence duration to activate removal:"), (e.silence_ms - 100).to_f32() / 14_900.0, ui.kit.SliderSpec { width: 110.0, step: 0.0067 }) { x => Msg.Equaliser(.SilenceLength(x)) }
+        v.text_box("length-now", "${e.silence_ms} ms", .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
+        v.text("level-name", p.look.say("Silence detection threshold:"), muted)
+        slider(mut v, p.look, "level", p.look.say("Silence detection threshold:"), ((e.silence_db + 90.0) / 70.0).to_f32(), ui.kit.SliderSpec { width: 110.0, step: 0.0143 }) { x => Msg.Equaliser(.SilenceLevel(x)) }
+        v.text_box("level-now", "${std.text.fmt_f64_fixed(e.silence_db, 0)} dB", .Fixed { pt: 50.0 }, .Fixed { pt: 20.0 }, muted)
+        sound_switch(mut v, p.look, "first", p.look.say("Do not skip initial silence"), e.silence_first, .SilenceFirst)
+        sound_switch(mut v, p.look, "middle", p.look.say("Skip silence in the middle of a track"), !e.silence_middle, .SilenceMiddle)
+    } }
     // Two rows, since they'd be too long for one.
     for half in 0..2 {
         v.row_at("order", half, line) { mut v =>

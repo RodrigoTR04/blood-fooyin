@@ -1,0 +1,47 @@
+namespace fooyin
+
+test "presets of the converter go through files" {
+    let c = fycore.convert.format_of("wav").usual.clone()
+    c.bits = fycore.convert.FLOAT_32
+    c.dither = .Always
+    let one = ConvertSettings { choice: c, folder: "/x", fixed: true, asks: true, join: .ByName, gain: 2, with_gain: 1.5, plays: true, others: "*.jpg", report: false, unclipped: false }
+    let mp3 = fycore.convert.format_of("mp3").usual.clone()
+    mp3.rate = .Average
+    mp3.kbps = 160
+    let two = ConvertSettings { choice: mp3, replace: true, ask: true }
+    let back = read_converter_file(converter_file_text([("A", one.clone()), ("B", two.clone())]))
+    assert back.len() == 2 && back[0].0 == "A" && back[0].1.text() == one.text() && back[1].1.text() == two.text()
+    // As the C++ version writes one, with some that aren't known.
+    let own = read_converter_file("{\"version\":1,\"entries\":[{\"name\":\"Mine\",\"profile\":{\"id\":\"ffmpeg-opus\",\"mode\":2,\"bitrateKbps\":96},\"destinationMode\":1,\"dspChain\":[]},{\"name\":\"X\",\"profile\":{\"id\":\"other\"}}]}")
+    assert own.len() == 1 && own[0].1.choice.format == "opus" && own[0].1.choice.rate == .Constrained && own[0].1.choice.kbps == 96 && own[0].1.place() == 1
+    let p = with_songs()
+    p.take_converter_file("x")
+    assert p.presets.is_empty()
+    p.take_converter_file(converter_file_text([("A", one)]))
+    p.convert_page.preset = 1
+    assert p.marked_preset().0 == "A" && p.marked_preset().1.gain == 2
+}
+
+test "own profiles, and files that are there already" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Convert(.Open))
+    let _ = doing(mut p, .Convert(.UseFormat(4)))
+    p.convert.choice.kbps = 64
+    let _ = doing(mut p, .Ask(.Open(.EncoderName)))
+    let _ = doing(mut p, .Ask(.Type("Small")))
+    let _ = doing(mut p, .Ask(.Done))
+    let _ = doing(mut p, .Convert(.UseFormat(0)))
+    assert p.convert.choice.format == "flac" && p.encoder_profiles().len() == 1
+    let _ = doing(mut p, .Convert(.UseFormat(fycore.convert.formats().len())))
+    assert p.convert.choice.kbps == 64 && p.convert_page.profile == "Small" && read_preset(p.presets[0].line()) is .Some(_)
+    let _ = doing(mut p, .Convert(.AskExisting))
+    assert read_convert(p.convert.text()).asks
+    let _ = doing(mut p, .Convert(.Start))
+    p.convert_page.to_convert = .None
+    p.converted([.Done { made: 1, skipped: 2, failed: [], stopped: false, existed: [0, 2] }])
+    assert p.ask is .Some(_)
+    let _ = doing(mut p, .Ask(.Done))
+    let .Some(r) = p.convert_page.to_convert else { assert false; return }
+    assert r.replace && r.files.len() == 2 && p.convert_page.total == 2
+}

@@ -3,7 +3,7 @@
 namespace fooyin
 
 /// One kind of header. `group` tells groups apart, or `text` does if that's empty.
-@derive(Eq)
+@derive(Eq, std.Json)
 pub struct HeadPart {
     pub group: str = ""
     pub text: str = ""
@@ -11,11 +11,20 @@ pub struct HeadPart {
     pub height: u64 = 0
 }
 
-@derive(Eq)
+@derive(Eq, std.Json)
 pub struct ListStyle {
     pub head: HeadPart = HeadPart {}
     pub cover: bool = true
     pub subs: Vec<HeadPart> = []
+    /// What's around the cover.
+    pub pad_x: u64 = 10
+    pub pad_y: u64 = 10
+    /// Whether smaller headers start after columns with pictures, and whether those start again below each.
+    pub inset: bool = false
+    pub covers_below: bool = false
+    /// What a track says if there's only one column, and how high it is, or 0 for as high as its text.
+    pub track: str = ""
+    pub track_high: u64 = 0
 }
 
 /// Where a smaller header is, and how many tracks are below it.
@@ -155,7 +164,7 @@ priv fn find_heads(mut p: Player, list: u64) {
     let high = s.head.height.to_f32()
     if has_head && high == 0.0 && n > 0 { if p.ready_style.text is .Some(x) {
         let tracks = [p.row_track(p.shown[i]) for i in 0..p.albums[0].count]
-        high = std.num.max(height_of_lines(group_text(x, tracks, cx)) + HEAD_PAD * 2.0, if s.cover { 48.0 } else { 0.0 })
+        high = std.num.max(height_of_lines(group_text(x, tracks, cx)) + HEAD_PAD * 2.0, if s.cover { 28.0 + s.pad_y.to_f32() * 2.0 } else { 0.0 })
     } }
     p.ready_style.high = high
     p.ready_style.sub_high = [x.height.to_f32() for x in s.subs]
@@ -235,10 +244,11 @@ priv fn draw_main_head(p: Player, mut v: ui.View<Msg>, at: u64, width: f32, says
     let tracks = [p.row_track(p.shown[i]) for i in at..at + count]
     let high = p.ready_style.high
     let cover = s.cover && covered
-    let side = if cover { std.num.max(high - HEAD_PAD * 2.0, 16.0) } else { 0.0 }
-    v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: p.cover_gap(), align: .Center, pad: ui.Insets.xy(MARGIN, 0.0), style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+    let side = if cover { std.num.max(high - s.pad_y.to_f32() * 2.0, 16.0) } else { 0.0 }
+    let gap = if s.pad_x == 10 { p.cover_gap() } else { s.pad_x.to_f32() }
+    v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap, align: .Center, pad: ui.Insets { left: if cover && s.pad_x != 10 { gap } else { MARGIN }, top: 0.0, right: MARGIN, bottom: 0.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
         if cover { draw_head_cover(p, mut v, tracks[0], side) }
-        if says { draw_head_lines(p, mut v, "text", group_text(script, tracks, p.context()), room - if cover { side + p.cover_gap() } else { 0.0 }) }
+        if says { draw_head_lines(p, mut v, "text", group_text(script, tracks, p.context()), room - if cover { side + gap } else { 0.0 }) }
     }
     press_run(mut v, at, count)
 }
@@ -265,18 +275,23 @@ pub enum HeadMsg {
     SubText { at: u64, text: str }
     AddSub
     DropSub(u64)
+    Pad { x: u64, y: u64 }
+    /// Which is 0 for the header, 1 for tracks and 2 on for the smaller headers.
+    High { which: u64, high: u64 }
+    /// Which is 0 and 1 for the header's two, 2 for tracks, and two for each smaller header from 10 on.
+    Script { which: u64, text: str }
+    Inset
+    CoversBelow
 }
 
-pub fn Player.update_heads(mut p: Player, msg: HeadMsg) needs { std.sys.Clock } {
-    let s = if p.list_style is .Some(now) { now.clone() } else { ListStyle {} }
+/// Changes the preset that's on the page for them, or the one that's used.
+pub fn Player.update_heads(mut p: Player, msg: HeadMsg, mut jobs: Vec<fylibrary.Job>) needs { std.sys.Clock } {
+    if msg is .Usual { p.use_view(COMPACT_COVERS, mut jobs); return }
+    if msg is .Use(n) { p.use_view(list_styles()[std.num.min(n, 2)].0, mut jobs); return }
+    let v = p.view_named(p.view_page_name()) ?? return
+    let s = v.style.clone()
     match msg {
-        .Usual => {
-            p.list_style = .None
-            p.show_albums = true
-            refresh(mut p)
-            return
-        }
-        .Use(n) => { s = list_styles()[std.num.min(n, 2)].1.clone() }
+        .Usual | .Use(_) => {}
         .Group(text) => { s.head.group = text.clone() }
         .Text(text) => { s.head.text = text.clone() }
         .Height(n) => { s.head.height = std.num.min(n, 400) }
@@ -285,48 +300,16 @@ pub fn Player.update_heads(mut p: Player, msg: HeadMsg) needs { std.sys.Clock } 
         .SubText { at, text } => { if at < s.subs.len() { s.subs[at].text = text.clone() } }
         .AddSub => { if s.subs.len() < MOST_SUBS { s.subs.push(HeadPart { group: "%disc%", text: "Disc %disc%<hr/>" }) } }
         .DropSub(n) => { if n < s.subs.len() { let _ = (try s.subs.remove(n)).ok() } }
-    }
-    p.list_style = .Some(s)
-    p.prepare_style()
-    p.show_albums = true
-    refresh(mut p)
-}
-
-/// The choices, on the page for playlists.
-pub fn draw_head_choices(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldSpec) {
-    let look = p.look
-    let plain = v.style(ui.Style { color: .Some(look.colours.text) })
-    let muted = v.style(ui.Style { color: .Some(look.colours.muted), clip_children: true })
-    let line = ui.Box { w: .Fixed { pt: std.num.min(width - 14.0, 900.0) }, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }
-    v.text("heads-title", look.say("Headers above tracks"), plain)
-    v.row("heads", line) { mut v =>
-        button(mut v, look, "none", look.say("None"), choice(!p.show_albums), .Setting(.Albums))
-        button(mut v, look, "usual", look.say("Albums"), choice(p.show_albums && p.list_style is .None), .Heads(.Usual))
-        let all = list_styles()
-        for i in 0..all.len() { button(mut v, look, "style-$i", look.say(all[i].0), choice(p.show_albums && p.list_style == .Some(all[i].1.clone())), .Heads(.Use(i))) }
-    }
-    draw_presets(p, mut v, .Heads, width - 14.0, field)
-    let s = p.list_style ?? return
-    if !p.show_albums { return }
-    v.row("head-group", line) { mut v =>
-        v.text_box("label", look.say("Together if the same"), .Fixed { pt: 150.0 }, .Hug, muted)
-        v.field("group", look.say("The header itself"), s.head.group, field) { move text => Msg.Heads(.Group(text)) }
-        button(mut v, look, "cover", if s.cover { look.say("Cover: yes") } else { look.say("Cover: no") }, ui.kit.ButtonStyle { kind: if s.cover { .Primary } else { .Secondary }, size: .Sm }, .Heads(.Cover))
-        button(mut v, look, "lower", "−", ui.kit.ButtonStyle { size: .Sm }, .Heads(.Height(s.head.height - std.num.min(s.head.height, 4))))
-        v.text("height", if s.head.height == 0 { look.say("as high as its text") } else { look.fill("%1 high", ["${s.head.height}"]) }, muted)
-        button(mut v, look, "higher", "+", ui.kit.ButtonStyle { size: .Sm }, .Heads(.Height(if s.head.height == 0 { p.ready_style.high.to_u64() + 4 } else { s.head.height + 4 })))
-    }
-    v.row("head-text", line) { mut v =>
-        v.text_box("label", look.say("The header says"), .Fixed { pt: 150.0 }, .Hug, muted)
-        v.field("text", look.say("Nothing"), s.head.text, field) { move text => Msg.Heads(.Text(text)) }
-    }
-    for i in 0..s.subs.len() {
-        v.row_at("sub", i, line) { mut v =>
-            v.text_box("label", look.fill("Below it, %1", ["${i + 1}"]), .Fixed { pt: 150.0 }, .Hug, muted)
-            v.field("group", look.say("Together if the same"), s.subs[i].group, field) { move text => Msg.Heads(.SubGroup { at: i, text }) }
-            v.field("text", look.say("What it says"), s.subs[i].text, field) { move text => Msg.Heads(.SubText { at: i, text }) }
-            button(mut v, look, "drop", look.say("Remove"), ui.kit.ButtonStyle { size: .Sm }, .Heads(.DropSub(i)))
+        .Pad { x, y } => { s.pad_x = std.num.min(x, 100); s.pad_y = std.num.min(y, 100) }
+        .High { which, high } => { if which == 0 { s.head.height = high } else if which == 1 { s.track_high = high } else if which - 2 < s.subs.len() { s.subs[which - 2].height = high } }
+        .Script { which, text } => {
+            if which == 0 { s.head.group = text.clone() } else if which == 1 { s.head.text = text.clone() } else if which == 2 { s.track = text.clone() } else if which >= 10 && (which - 10) / 2 < s.subs.len() {
+                if which % 2 == 0 { s.subs[(which - 10) / 2].group = text.clone() } else { s.subs[(which - 10) / 2].text = text.clone() }
+            }
         }
+        .Inset => { s.inset = !s.inset }
+        .CoversBelow => { s.covers_below = !s.covers_below }
     }
-    if s.subs.len() < MOST_SUBS { v.row("more-heads", line) { mut v => button(mut v, look, "add", look.say("Add a smaller header"), ui.kit.ButtonStyle { size: .Sm }, .Heads(.AddSub)) } }
+    v.style = s
+    p.edit_view(mut v)
 }

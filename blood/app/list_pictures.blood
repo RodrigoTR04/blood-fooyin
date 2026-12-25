@@ -64,33 +64,122 @@ priv fn column_pictures(p: Player) -> Vec<fyaudio.Cover> {
 /// Asks for those of the rows that can be seen.
 priv fn want_columns(mut p: Player, kinds: Vec<fyaudio.Cover>, room: u64, mut out: Vec<fylibrary.CoverRequest>) {
     if kinds.is_empty() { return }
-    let at = p.view.shown()
-    for i in at.first..std.num.min(at.end, p.shown.len()) {
-        let t = p.row_track(p.shown[i])
+    for r in p.picture_runs() {
+        let t = p.row_track(p.shown[r.0])
         if is_remote(t) { continue }
-        for cover in kinds { want_picture(mut p, t, cover, room, mut out) }
+        for cover in kinds {
+            let key = sized_key(p, t, cover, COLUMN_ART)
+            want_named(mut p, key, t, cover, room, mut out)
+        }
     }
 }
 
 /// Keeps a picture, or asks for it if it isn't here.
 priv fn want_picture(mut p: Player, t: fycore.Track, cover: fyaudio.Cover, room: u64, mut out: Vec<fylibrary.CoverRequest>) {
     let key = picture_key(p, t, cover)
+    want_named(mut p, key, t, cover, room, mut out)
+}
+priv fn want_named(mut p: Player, key: str, t: fycore.Track, cover: fyaudio.Cover, room: u64, mut out: Vec<fylibrary.CoverRequest>) {
     if p.thumbs.remove(key) is .Some(old) {
-        p.thumbs.insert(key, Thumb { used: p.thumb_turn, ..old })
+        p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn, ..old })
         return
     }
     p.thumbs.insert(key.clone(), Thumb { used: p.thumb_turn })
-    out.push(fylibrary.CoverRequest { key, track: t.clone(), cover, room, places: p.places.clone() })
+    out.push(fylibrary.CoverRequest { key: key.clone(), track: t.clone(), cover, room, places: p.places.clone() })
 }
 
-/// The picture of a track in a column.
-priv fn draw_cell_picture(p: Player, mut v: ui.View<Msg>, n: u64, t: fycore.Track, cover: fyaudio.Cover, width: f32) {
+/// The tracks that share a picture in a column, by their first row and how many there are: those below a header, or all of them.
+fn Player.picture_runs(p: Player) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    if p.shown.is_empty() { return out }
+    let at = p.view.shown()
+    let end = std.num.min(at.end, p.shown.len())
+    let below = if p.list_style is .Some(s) { s.covers_below } else { false }
+    let first = at.first
+    while first > 0 && !p.starts_pictures(first, below) { first -= 1 }
+    let i = first
+    while i < end {
+        let next = i + 1
+        while next < p.shown.len() && !p.starts_pictures(next, below) { next += 1 }
+        out.push((i, next - i))
+        i = next
+    }
+    out
+}
+priv fn Player.starts_pictures(p: Player, i: u64, below: bool) -> bool { p.has_head(i) || (below && i < p.sub_heads.len() && !p.sub_heads[i].is_empty()) }
+
+fn Player.has_column_pictures(p: Player) -> bool {
+    if p.tab is .Radio { return false }
+    for c in p.shown_columns() { if !(c.picture() is .None) { return true } }
+    false
+}
+
+/// Finds out which rows need space below them, since their tracks aren't as high as the picture beside them.
+fn Player.measure_runs(mut p: Player) {
+    p.run_ends = Map.new()
+    p.measured_wide = p.list_wide
+    if p.list_wide <= 0.0 || p.shown.is_empty() || !p.has_column_pictures() { return }
+    let columns = p.shown_columns()
+    let bar = if p.flag(p.list_key("Scrollbar")) { SCROLLBAR } else { 0.0 }
+    let widths = column_widths(p, p.list_wide - bar)
+    let needs: f32 = 0.0
+    for n in 0..columns.len() { if !(columns[n].picture() is .None) { needs = std.num.max(needs, widths[n]) } }
+    let below = if p.list_style is .Some(s) { s.covers_below } else { false }
+    let inset = if p.list_style is .Some(s) { s.inset } else { false }
     let high = p.track_height()
-    let art: Option<Artwork> = if p.thumbs.lookup(picture_key(p, t, cover)) is .Some(thumb) { thumb.art } else { .None }
-    v.row("column-$n", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: high }, align: .Center }) { mut v =>
-        if art is .Some(a) {
-            let part = std.num.min((high - 2.0) / a.height.to_f32(), std.num.max(width - 4.0, 1.0) / a.width.to_f32())
-            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+    let sum: f32 = 0.0
+    for i in 0..p.shown.len() {
+        let starts = i == 0 || p.starts_pictures(i, below)
+        if starts { sum = 0.0 }
+        sum += high + if !starts || inset { p.head_height(i) } else { 0.0 }
+        if starts && inset && p.has_head(i) { sum -= if p.list_style is .None { ALBUM_HEAD } else { p.ready_style.high } }
+        let ends = i + 1 == p.shown.len() || p.starts_pictures(i + 1, below)
+        if ends && sum < needs { p.run_ends.insert(i, needs - sum) }
+    }
+}
+
+/// How large those pictures are at most.
+priv const COLUMN_ART: u64 = 256
+
+/// Draws the pictures of columns that have them, each beside all the tracks that share it.
+priv fn draw_column_pictures(p: Player, mut v: ui.View<Msg>, width: f32) {
+    let columns = p.shown_columns()
+    if !p.has_column_pictures() { return }
+    let widths = column_widths(p, width)
+    let bottom = ui.engine.points(p.view.view)
+    let stays = p.flag("PlaylistWidget/StickyArtwork")
+    let inset = if p.list_style is .Some(s) { s.inset } else { false }
+    let pad = p.size("PlaylistWidget/ImagePadding")
+    let left = ROW_PAD
+    for n in 0..columns.len() {
+        let here = left
+        left += widths[n]
+        let cover = columns[n].picture() ?? continue
+        for r in p.picture_runs() {
+            let head = p.head_height(r.0)
+            // With the smaller headers starting after it, it goes up to the main one.
+            let main = if p.has_head(r.0) { if p.list_style is .None { ALBUM_HEAD } else { p.ready_style.high } } else { 0.0 }
+            let top = ui.engine.points(p.view.rows.top(r.0) - p.view.offset()) + if inset { main } else { head }
+            let last = r.0 + r.1 - 1
+            let end = ui.engine.points(p.view.rows.top(last) - p.view.offset()) + p.row_height(last)
+            let side = std.num.max(widths[n] - pad * 2.0, 8.0)
+            if stays && top < 0.0 { top = std.num.max(top, std.num.min(0.0, end - side - pad)) }
+            if top > bottom || end < 0.0 { continue }
+            let art: Option<Artwork> = if p.thumbs.lookup(sized_key(p, p.row_track(p.shown[r.0]), cover, COLUMN_ART)) is .Some(thumb) { thumb.art } else { .None }
+            let a = art ?? continue
+            let part = side / std.num.max(a.width, a.height).to_f32()
+            let (w, h) = (a.width.to_f32() * part, a.height.to_f32() * part)
+            let from = top + p.size("PlaylistWidget/ImagePaddingTop")
+            // Only what's between the top of the list and the end of its tracks can be seen.
+            let seen = std.num.min(from + h, end) - std.num.max(from, 0.0)
+            if seen <= 1.0 { continue }
+            v.col("art-$n-${r.0}", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: std.num.max(from, 0.0) })
+                v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: seen } }) { mut v =>
+                    v.spacer("before", .Fixed { pt: here + pad + (side - w) / 2.0 }, .Fixed { pt: 1.0 })
+                    v.col("cut", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: seen }, justify: if from < 0.0 { .End } else { .Start }, style: v.style(ui.Style { clip_children: true }) }) { mut v => v.image("picture", ui.Size { w, h }, a.image) }
+                }
+            }
         }
     }
 }
@@ -102,6 +191,7 @@ pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.C
     let kinds = column_pictures(p)
     let tiled = p.is_free() && has_tiles(p)
     p.want_flow(scale, mut out)
+    p.want_ranked(scale, mut out)
     if p.is_free() || p.window_backdrop().mode > 0 {
         p.thumb_turn += 1
         p.want_backdrops(mut out)
@@ -115,7 +205,7 @@ pub fn Player.wanted_list_pictures(mut p: Player, scale: f32) -> Vec<fylibrary.C
     p.thumb_turn += 1
     // As large as those of albums, so that they can share them.
     let room = (COVER_SIDE * std.num.max(scale, 1.0)).to_u64()
-    want_columns(mut p, kinds, room, mut out)
+    want_columns(mut p, kinds, (COLUMN_ART.to_f32() * std.num.max(scale, 1.0)).to_u64(), mut out)
     if queued { p.want_queue(room, mut out) }
     p.want_tiles(scale, mut out)
     for at in rows {

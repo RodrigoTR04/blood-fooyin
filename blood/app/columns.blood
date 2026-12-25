@@ -127,7 +127,7 @@ pub fn Player.update_columns(mut p: Player, msg: ColumnsMsg, mut jobs: Vec<fylib
             let .Some(at) = tab_list(p) else { return }
             if on == !p.lists[at].columns.is_empty() || p.lists[at].id == LIBRARY { return }
             // It starts out with the ones it had.
-            p.lists[at].columns = if on { p.columns_text.clone() } else { "" }
+            p.lists[at].columns = if on { let now = p.view_now(); look_line(now.0, now.1, p.columns_text) } else { "" }
             p.unsaved = true
             p.sorted_by = .None
             read_own_columns(mut p)
@@ -161,7 +161,7 @@ fn Player.take_columns(mut p: Player, text: str, mut jobs: Vec<fylibrary.Job>) -
             return false
         }
         .Ok(columns) => {
-            if tab_list(p) is .Some(at) { p.lists[at].columns = text.clone() }
+            if tab_list(p) is .Some(at) { let now = p.view_now(); p.lists[at].columns = look_line(now.0, now.1, text) }
             // Every step of typing makes another set, and only the one that's used matters.
             p.column_sets = Map.new()
             p.column_sets.insert(text.clone(), columns)

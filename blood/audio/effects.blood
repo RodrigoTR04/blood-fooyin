@@ -146,6 +146,9 @@ pub struct Effects {
     pub silence_ms: u64 = 5000
     /// Everything below this counts as silence.
     pub silence_db: f64 = -60.0
+    /// Whether a track's first silence stays, and all of them after that.
+    pub silence_first: bool = true
+    pub silence_middle: bool = false
     /// How much sound is kept ready, which is also how long a change of the volume takes to be heard.
     pub ready_ms: u64 = 150
     /// How full that is when more is asked for, and when it's enough, in percent. The sound server decides if both are 0.
@@ -221,7 +224,7 @@ pub fn SilenceSkipper.process(mut s: SilenceSkipper, e: Effects, rate: u64, chan
         let limit = if was_silent && !(s.silent > 0 && s.dropping) { leave } else { enter }
         let silent = true
         for i in at * channels..(at + n) * channels { if std.f32.abs(samples[i]) > limit { silent = false; break } }
-        if silent && s.heard {
+        if silent && (if s.heard { !e.silence_middle } else { !e.silence_first }) {
             if !s.dropping { for i in at * channels..(at + n) * channels { s.held.push(samples[i]) } }
             s.silent += n
             if !s.dropping && s.silent >= least {

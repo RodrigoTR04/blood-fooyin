@@ -66,6 +66,10 @@ pub enum MenuAbout {
     Divided
     Manage
     Skips
+    /// The presets on their page, and the columns that one has.
+    Views
+    ViewColumns
+    ReviewExport
     /// What tags are filled from, and what was typed for that before.
     FillSource
     FillPast { scripts: bool }
@@ -170,7 +174,7 @@ priv fn worded_group(p: Player, name: str, more: Vec<MenuItem>) -> MenuItem {
 /// One of `ACTIONS`, with its keys.
 priv fn act(p: Player, name: str) -> MenuItem {
     for i in 0..ACTIONS.len() { if ACTIONS[i].0 == name {
-        return MenuItem { id: name.clone(), label: p.look.say(ACTIONS[i].1), msg: message_of(name), keys: p.keys.chords[i].split("|")[0].clone() }
+        return MenuItem { id: name.clone(), label: p.action_name(i), msg: message_of(name), keys: p.keys.chords[i].split("|")[0].clone() }
     } }
     line()
 }
@@ -235,7 +239,7 @@ priv fn track_items(p: Player) -> Vec<MenuItem> {
     }
     let gain = worded_group(p, "ReplayGain", [
         worded(p, "Calculate ReplayGain values per-file", .Gain(.Measure(.Tracks))), worded(p, "Calculate ReplayGain values as a single album", .Gain(.Measure(.OneAlbum)))
-        worded(p, "Calculate ReplayGain values as albums (by tags)", .Gain(.Measure(.Albums))), line(), worded(p, "Remove ReplayGain information from files", .Gain(.Remove))
+        worded(p, "Calculate ReplayGain values as albums (by tags)", .Gain(.Measure(.Albums))), line(), worded(p, "Remove ReplayGain information from files", .Gain(.Remove)), line(), worded(p, "Opus header gain…", .Opus(.Open))
     ])
     let quick: Vec<MenuItem> = [act_as(p, "quick", "Quick Tagger"), line()]
     for i in 0..p.quick.services.len() { quick.push(entry(p.quick.services[i].name, .Quick(.Run(i)))) }
@@ -273,6 +277,16 @@ priv fn operation_item(p: Player, name: str, what: fylibrary.Operation) -> MenuI
     worded_group(p, name, out)
 }
 
+/// What one of the ways to order is called, from 1 on.
+fn Player.order_name(p: Player, n: u64) -> str {
+    if n == 0 { return "" }
+    let left = n
+    let all = [READY_ORDERS[i].0.clone() for i in 0..READY_ORDERS.len()]
+    for x in p.presets { if x.kind == "sort" { all.push(x.name.clone()) } }
+    left -= 1
+    if left < all.len() { p.look.say(all[left]) } else { "" }
+}
+
 /// The ways to order a list.
 fn order_items(p: Player, moves: bool) -> MenuItem {
     let all: Vec<MenuItem> = [act_as(p, "mix", "Randomise"), act_as(p, "reverse", "Reverse"), line()]
@@ -285,16 +299,6 @@ fn order_items(p: Player, moves: bool) -> MenuItem {
 }
 
 /// How the list shows its tracks: as they are, or in one of the ways with headers.
-priv fn preset_items(p: Player) -> Vec<MenuItem> {
-    let out: Vec<MenuItem> = [worded(p, "Track list", .Setting(.Albums)).rounded(!p.show_albums)]
-    if p.show_albums { out[0].msg = .Some(.Setting(.Albums)) } else { out[0].msg = .Some(.Tick) }
-    let all = list_styles()
-    for i in 0..all.len() { out.push(worded(p, all[i].0, .Heads(.Use(i))).rounded(p.show_albums && p.list_style == .Some(all[i].1.clone()))) }
-    out.push(worded(p, "Compact headers with artwork", .Heads(.Usual)).rounded(p.show_albums && p.list_style is .None))
-    for i in 0..p.presets.len() { if p.presets[i].kind == "heads" { out.push(entry(p.presets[i].name, .Presets(.Use(i)))) } }
-    out
-}
-
 /// Opens the settings of a part, as they are where it is in the layout.
 priv fn configure(p: Player, group: str) -> MenuItem { worded(p, "Configure…", .Option(.Open { group: group.clone(), at: if p.shown_part(group) is .Some(x) { .Some(x.0) } else { .None } })) }
 
@@ -319,6 +323,7 @@ priv fn row_items(p: Player) -> Vec<MenuItem> {
         for m in send_items(p) { out.push(m.clone()) }
         out.push(line())
         for m in queue_items(p) { out.push(m.clone()) }
+        if p.radio.showing_saved { for m in [line(), worded(p, "Import stations…", .Radio(.Import)), worded(p, "Export stations…", .Radio(.Export)).off_if(p.radio.saved.is_empty())] { out.push(m.clone()) } }
         return out
     }
     let stop = worded(p, "Stop after this", .Send(.StopAfter)).with("media-playback-stop")
@@ -400,7 +405,7 @@ priv fn tab_items(p: Player, id: u64) -> Vec<MenuItem> {
         out.push(worded(p, "Clear playlist", .ClearShown).off_if(!p.can_edit() || list.entries.is_empty()))
         out.push(line())
         out.push(worded(p, "Save playlist…", .Choose(.SaveList(id))))
-        out.push(worded(p, "Save all playlists…", .Choose(.SaveAll)))
+        out.push(worded(p, "Save all playlists…", .Ask(.Open(.SaveFormat))))
         out.push(line())
         out.push(worded(p, "Remove playlist", .Ask(.Open(.Delete(id)))))
     }
@@ -421,6 +426,7 @@ priv fn group_items(p: Player, at: u64) -> Vec<MenuItem> {
 }
 
 priv fn heading_items(p: Player, column: u64) -> Vec<MenuItem> {
+    if p.tab is .Radio { return station_heading_items(p) }
     let now = p.shown_columns()
     let shown = [c.script.input.clone() for c in now]
     let more: Vec<MenuItem> = [entry(p.look.say(READY_COLUMNS[i].0), .Columns(.Toggle(i))).boxed(shown.contains(READY_COLUMNS[i].1)) for i in 0..READY_COLUMNS.len()]
@@ -433,7 +439,7 @@ priv fn heading_items(p: Player, column: u64) -> Vec<MenuItem> {
         out.push(line())
         out.push(worded_group(p, "Alignment", [worded(p, "Left", .Columns(.Align { at: column, side: .Left })).rounded(side == .Left), worded(p, "Centre", .Columns(.Align { at: column, side: .Middle })).rounded(side == .Middle), worded(p, "Right", .Columns(.Align { at: column, side: .Right })).rounded(side == .Right)]))
     }
-    for m in [worded(p, "Reset columns to default", .Columns(.Usual)), line(), worded_group(p, "Presets", preset_items(p)), configure(p, "Playlist")] { out.push(m.clone()) }
+    for m in [worded(p, "Single-column mode", .Views(.Single)).boxed(!p.single_column.is_empty()), worded(p, "Reset columns to default", .Columns(.Usual)), line(), worded_group(p, "Presets", preset_items(p)), configure(p, "Playlist")] { out.push(m.clone()) }
     out
 }
 
@@ -507,6 +513,9 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                     if p.tab != (Tab.List { id: list }) { p.update(.Switcher(.Go(list)), mut out, mut jobs) }
                     tab_items(p, list)
                 }
+                .Views => view_choices(p)
+                .ReviewExport => review_export_items(p)
+                .ViewColumns => view_column_items(p)
                 .Heading { column } => heading_items(p, column)
                 .FilterHeading { filter } => filter_heading_items(p, filter)
                 .Queued { item } => p.arranged(QUEUE_MENU, queued_items(p, item))

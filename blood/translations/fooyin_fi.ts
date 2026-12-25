@@ -176,12 +176,20 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation>Nimi</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>Poista</translation>
     </message>
     <message>
         <source>Create</source>
         <translation>Luo</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Korvaa</translation>
     </message>
 </context>
 <context>
@@ -286,10 +294,6 @@
         <translation>Takakansi</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Nimi</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Vasemmalla</translation>
     </message>
@@ -342,11 +346,18 @@
     </message>
 </context>
 <context>
-    <name>editing</name>
+    <name>devices</name>
     <message>
-        <source>Replace</source>
-        <translation>Korvaa</translation>
+        <source>Clear…</source>
+        <translation>Tyhjennä…</translation>
     </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Poista…</translation>
+    </message>
+</context>
+<context>
+    <name>editing</name>
     <message>
         <source>Split</source>
         <translation>Jaa</translation>
@@ -385,6 +396,22 @@
 </context>
 <context>
     <name>equaliser</name>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>Minimi hiljaisuuden määrä poistamisen aktivoimiseksi:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>Hiljaisuuden tunnistuskynnys:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>Älä ohita alun hiljaisuutta</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>Ohita hiljaisuudet kappaleen sisällä</translation>
+    </message>
     <message>
         <source>Pitch</source>
         <translation type="unfinished">Äänenkorkeus</translation>
@@ -443,6 +470,13 @@
     <message>
         <source>Format</source>
         <translation>Formaatti</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Haetaan…</translation>
     </message>
 </context>
 <context>
@@ -859,6 +893,13 @@
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>Tiedosta ei löytynyt asemia.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>No artwork present</source>
@@ -870,6 +911,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Bittisyvyys</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genret</translation>
     </message>
 </context>
 <context>

@@ -402,7 +402,9 @@ pub fn Player.use_layout(mut p: Player, move layout: Option<fycore.layout.Layout
         p.free.usual = UsualWindow { browsing: p.browse.open, filtering: p.filters.open, filters: p.filters.text.clone(), visual: p.visual.kind, guide: p.radio.guide.open }
     }
     if !(p.free.layout is .None) && p.flag("Interface/LayoutTransitionEnabled") { p.free.switched = fycore.date.now_ms() }
+    let before = if p.free.layout is .Some(l) { l.name.clone() } else { "" }
     p.free.layout = move layout
+    if p.free.layout is .Some(l) { if !before.is_empty() && l.name != before { p.wanted_view = view_of(l) } }
     p.free.places = []
     p.free.chosen = 0
     p.free.picking = .None
@@ -840,6 +842,7 @@ pub fn Player.fit_free(mut p: Player, width: f32, height: f32) -> bool {
         p.visual.kind = visual_of(p.free.floating)
         p.visual.room = FLOAT_HEIGHT
     }
+    if p.list_part() is .Some(x) { p.list_wide = x.1.w.to_f32() }
     if p.list_part() is .Some(x) { p.resize_list(std.num.max(x.1.h.to_f32() - (if p.shows_header() { HEADER_HEIGHT * p.part_font("Playlist").times() } else { 0.0 }) - p.list_head(), ROW_HEIGHT)) }
     if p.list_part() is .Some(x) { p.fit_stations(x.1.w.to_f32(), std.num.max(x.1.h.to_f32() - p.list_head(), ROW_HEIGHT)) }
     if p.free.floating == "LibraryTree" { p.fit_tree(FLOAT_HEIGHT - BUTTON_HEIGHT - 8.0) } else if p.shown_part("LibraryTree") is .Some(x) { p.fit_tree(x.1.h.to_f32()) }

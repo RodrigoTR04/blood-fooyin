@@ -12,6 +12,8 @@ pub struct RipTrack {
     pub sums: fycore.rip.Sums
     /// How many others got the same.
     pub confirmed: u64 = 0
+    /// What the others got.
+    pub theirs: Vec<u64> = []
 }
 
 pub enum RipFound {
@@ -119,7 +121,7 @@ priv fn compare_rip(tracks: Vec<fycore.Track>, drive: fycore.disc.DriveStyle, st
         }
         all = again.sums.clone()
     }
-    .Done { id, offset, tracks: [RipTrack { track: tracks[i].clone(), sums: all[i], confirmed: all[i].confirmed(pressings, i) } for i in 0..tracks.len()] }
+    .Done { id, offset, tracks: [RipTrack { track: tracks[i].clone(), sums: all[i], confirmed: all[i].confirmed(pressings, i), theirs: sums_of_others(pressings, i) } for i in 0..tracks.len()] }
 }
 
 /// Takes in what the comparing thread says.
@@ -148,6 +150,24 @@ pub fn Player.ripped(mut p: Player, events: Vec<RipFound>) {
 
 priv fn sum_text(n: u64) -> str { crc_text(n.to_u32()) }
 
+/// What others got for a track, each once.
+priv fn sums_of_others(pressings: Vec<Vec<fycore.rip.Known>>, at: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for one in pressings { if at < one.len() { if !out.contains(one[at].sum) { out.push(one[at].sum) } } }
+    out
+}
+
+/// Which of a track's sums others have, and which kind that is.
+priv fn matched_sums(t: RipTrack) -> str {
+    let old = t.theirs.contains(t.sums.old)
+    let new = t.theirs.contains(t.sums.new)
+    if old && new && t.sums.old == t.sums.new { return "${sum_text(t.sums.old)} (AR v1/v2)" }
+    let out: Vec<str> = []
+    if old { out.push("${sum_text(t.sums.old)} (AR v1)") }
+    if new && t.sums.old != t.sums.new { out.push("${sum_text(t.sums.new)} (AR v2)") }
+    std.text.join(out, ", ")
+}
+
 /// The report, written as the C++ version does it.
 priv fn rip_report(r: RipPage, when: str) -> str {
     let lines: Vec<str> = ["fooyin AccurateRip verification log", "Generated: $when", ""]
@@ -159,8 +179,9 @@ priv fn rip_report(r: RipPage, when: str) -> str {
     lines.push("Tracks: ${r.tracks.len()}")
     lines.push("")
     let good: u64 = 0
-    for t in r.tracks {
-        lines.push("Track ${t.track.track_number}")
+    for i in 0..r.tracks.len() {
+        let t = r.tracks[i].clone()
+        lines.push("Track ${if t.track.track_number.is_empty() { "${i + 1}" } else { t.track.track_number.clone() }}")
         lines.push("     Filename: ${fycore.archive.readable(t.track.path)}")
         lines.push("     Status: ${if t.confirmed > 0 { "Accurately ripped" } else { "No match" }}")
         lines.push("     AR v1 CRC: ${sum_text(t.sums.old)}")
@@ -169,12 +190,16 @@ priv fn rip_report(r: RipPage, when: str) -> str {
             good += 1
             lines.push("     Confidence: ${t.confirmed}")
             lines.push("     Pressing offset: ${if r.offset > 0 { "+" } else { "" }}${r.offset} samples")
-        }
+            if !t.theirs.is_empty() { lines.push("     Matched database CRC: ${matched_sums(t)}") }
+        } else if !t.theirs.is_empty() { lines.push("     Database CRCs: ${std.text.join([sum_text(n) for n in t.theirs], ", ")}") }
         lines.push("")
     }
     lines.push("Summary")
     lines.push("     Accurately ripped: $good")
     lines.push("     No match: ${r.tracks.len() - good}")
+    // One that's damaged or isn't sound as CDs have it stops all of it here.
+    lines.push("     Incomplete: 0")
+    lines.push("     Unsupported: 0")
     lines.push("")
     std.text.join(lines, "\n")
 }

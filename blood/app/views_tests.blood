@@ -1,0 +1,56 @@
+namespace fooyin
+
+test "presets of lists are made, changed and used" {
+    let p = with_discs()
+    p.settle_options()
+    let _ = doing(mut p, .Views(.Use("Albums grouped by disc")))
+    assert p.show_albums && p.albums[0].count == 3 && p.uses_of("Albums grouped by disc") == 0
+    // With the columns of the moment, which come back with it.
+    let before = p.columns_now()
+    let _ = doing(mut p, .Views(.Single))
+    assert p.shown_columns().len() == 1
+    let _ = doing(mut p, .Views(.SaveAs))
+    let _ = doing(mut p, .Ask(.Type("Mine")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.view_now() == ("Mine", true) && !p.view_changed()
+    let _ = doing(mut p, .Views(.Single))
+    assert p.view_changed() && p.columns_now() == before
+    let _ = doing(mut p, .Views(.Revert))
+    assert !p.view_changed() && p.shown_columns().len() == 1
+    let _ = doing(mut p, .Views(.Use(TRACK_LIST)))
+    assert !p.show_albums && p.shown_columns().len() == 1
+    // A script of its own for tracks, which are as high as wanted.
+    let _ = doing(mut p, .Views(.Show("Mine")))
+    let _ = doing(mut p, .Heads(.Script { which: 2, text: "%title%!" }))
+    let _ = doing(mut p, .Heads(.High { which: 1, high: 60 }))
+    let _ = doing(mut p, .Views(.Use("Mine")))
+    assert p.track_height() == 60.0 && p.shown_columns()[0].script.input == "%title%!"
+    let q = with_discs()
+    q.restore(read_session(p.session(900.0, 600.0).text()))
+    provide { std.sys.Clock.Fixed } { q.look_again() }
+    assert q.view_now() == ("Mine", true) && q.track_height() == 60.0 && q.show_albums
+    let _ = doing(mut p, .Views(.Rename))
+    let _ = doing(mut p, .Ask(.Type("Other")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert p.view_now().0 == "Other"
+    let _ = doing(mut p, .Views(.Delete))
+    assert p.view_now().0 == TRACK_LIST && p.views.is_empty()
+}
+
+test "a playlist has a look of its own" {
+    let p = with_songs()
+    let _ = doing(mut p, .SelectAll)
+    let _ = doing(mut p, .Send(.ToNamed))
+    let _ = doing(mut p, .Show(.List { id: p.lists[1].id }))
+    let _ = doing(mut p, .Columns(.ForThis(true)))
+    let _ = doing(mut p, .Views(.Use("Compact album headers")))
+    assert p.has_own_look() && p.show_albums && p.own_columns() == p.columns_text && p.uses_of("Compact album headers") == 1
+    let _ = doing(mut p, .Show(.List { id: LIBRARY }))
+    let _ = doing(mut p, .Tick)
+    assert !p.show_albums && p.view_now().0 == TRACK_LIST
+    let _ = doing(mut p, .Show(.List { id: p.lists[1].id }))
+    let _ = doing(mut p, .Tick)
+    assert p.show_albums
+    let _ = doing(mut p, .Views(.Forget))
+    assert !p.show_albums && !p.has_own_look()
+}

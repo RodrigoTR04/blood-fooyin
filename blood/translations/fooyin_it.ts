@@ -264,6 +264,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
         <source>Add and arrange widgets to customise your layout.</source>
         <translation>Aggiungi e organizza i widget per personalizzare il tuo layout.</translation>
     </message>
@@ -298,6 +302,10 @@
     <message>
         <source>Don't show this again</source>
         <translation>Non mostrare più</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Rimpiazza</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -463,6 +471,14 @@
 <context>
     <name>choose</name>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>Importa predefiniti di conversione</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>Esporta predefinito di conversione</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>Coda</translation>
     </message>
@@ -534,10 +550,6 @@
         <translation>Colonne</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Nome</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Sinistra</translation>
     </message>
@@ -603,6 +615,13 @@
     <message>
         <source>Configure…</source>
         <translation>Configura…</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>Il file dei predefiniti non è valido o è vuoto.</translation>
     </message>
 </context>
 <context>
@@ -696,6 +715,14 @@
         <translation>Automatico</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>Virgola mobile a 32 bit</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>Chiedi</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Salta</translation>
     </message>
@@ -710,6 +737,14 @@
     <message>
         <source>Load</source>
         <translation>Carica</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Importa…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Esporta…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -794,10 +829,6 @@
         <source>Settings…</source>
         <translation>Impostazioni…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>Chiedi</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -821,6 +852,17 @@
     </message>
 </context>
 <context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>Dispositivo</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Rimuovi…</translation>
+    </message>
+</context>
+<context>
     <name>edit_more</name>
     <message>
         <source>Track Gain</source>
@@ -836,10 +878,6 @@
     <message>
         <source>Parent: %1</source>
         <translation>Elemento padre: %1</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Rimpiazza</translation>
     </message>
     <message>
         <source>Split</source>
@@ -1055,6 +1093,10 @@
         <translation>Configurazione convertitore…</translation>
     </message>
     <message>
+        <source>Sort by %1</source>
+        <translation>Ordina per %1</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Scheda</translation>
     </message>
@@ -1107,6 +1149,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Ricerca in corso…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1115,6 +1164,17 @@
     <message>
         <source>Bottom</source>
         <translation>In basso</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>Impossibile scrivere il file dei predefiniti.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>Impossibile aprire il file dei predefiniti.</translation>
     </message>
 </context>
 <context>
@@ -1205,6 +1265,13 @@
     <message>
         <source>Restore defaults</source>
         <translation>Ripristina le impostazioni predefinite</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Failed</source>
+        <translation>Non riuscito</translation>
     </message>
 </context>
 <context>
@@ -1767,10 +1834,6 @@
         <translation>Percorso:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>Dispositivo</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>Output:</translation>
     </message>
@@ -1881,6 +1944,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Profondità in bit</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Generi</translation>
     </message>
 </context>
 <context>

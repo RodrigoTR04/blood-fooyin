@@ -11,6 +11,8 @@ pub enum ListEdit {
     /// The script for ordering it, as it's typed and to use it.
     Script(str)
     Sort
+    /// By one of those in the menu, from 1 on: the ready ones, and then the user's.
+    Nth(u64)
     /// Orders it by one of `READY_ORDERS`.
     By(u64)
     Clear
@@ -172,6 +174,15 @@ pub fn Player.update_arrange(mut p: Player, msg: ListEdit, mut out: Vec<fyaudio.
             for q in p.queue.items { keys.push(q.track.key()) }
             jobs.push(.DropUnavailable { keys, list: 0, everywhere: true })
             return
+        }
+        .Nth(n) => {
+            if n == 0 { return }
+            if n <= READY_ORDERS.len() { p.update_arrange(.By(n - 1), mut out, mut jobs); return }
+            let left = n - READY_ORDERS.len()
+            for i in 0..p.presets.len() { if p.presets[i].kind == "sort" {
+                left -= 1
+                if left == 0 { p.update_presets(.Use(i), mut out, mut jobs); return }
+            } }
         }
         .By(n) => {
             if n >= READY_ORDERS.len() { return }

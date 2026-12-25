@@ -35,14 +35,20 @@ priv const STAYS: [(str, i64); 5] = [("As usual", -1), ("3 seconds", 3000), ("10
 /// The settings on one line, and back.
 pub fn TellSettings.text(s: TellSettings) -> str {
     let n = s.note
-    let no = "-${if n.art { "" } else { "a" }}${if n.buttons { "" } else { "b" }}${if n.again { "" } else { "g" }}${if s.icon { "" } else { "i" }}${if s.hide_paused { "h" } else { "" }}${if s.pictures { "c" } else { "" }}"
+    let no = "-${if n.art { "" } else { "a" }}${if n.buttons { "" } else { "b" }}${if n.again { "" } else { "g" }}${if s.icon { "" } else { "i" }}${if s.hide_paused { "h" } else { "" }}${if s.pictures { "c" } else { "" }}${n.which}"
     std.text.join([no, "${n.stays + 1}", n.title.replace("\t", " "), n.body.replace("\t", " "), s.title.replace("\t", " "), s.artist.replace("\t", " "), s.album.replace("\t", " ")], "\t")
+}
+
+/// Which buttons a notification has, or those that were there before that could be chosen.
+priv fn read_which(text: str) -> u64 {
+    for n in 0u64..8 { if text.ends_with("$n") { return n } }
+    6
 }
 
 pub fn read_telling(text: str) -> TellSettings {
     let a = text.split("\t")
     if a.len() != 7 { return TellSettings {} }
-    let note = fydesktop.NoteStyle { title: a[2].clone(), body: a[3].clone(), art: !a[0].contains("a"), buttons: !a[0].contains("b"), again: !a[0].contains("g"), stays: std.num.min(fycore.leading_number(a[1]), 600_000).to_i64() - 1 }
+    let note = fydesktop.NoteStyle { title: a[2].clone(), body: a[3].clone(), art: !a[0].contains("a"), buttons: !a[0].contains("b"), which: read_which(a[0]), again: !a[0].contains("g"), stays: std.num.min(fycore.leading_number(a[1]), 600_000).to_i64() - 1 }
     TellSettings { note, title: a[4].clone(), artist: a[5].clone(), album: a[6].clone(), icon: !a[0].contains("i"), hide_paused: a[0].contains("h"), pictures: a[0].contains("c") }
 }
 

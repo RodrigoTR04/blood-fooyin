@@ -1395,6 +1395,34 @@ Changes apply to newly opened streams.</source>
         <translation>%1 のコピー</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>プリセットを追加</translation>
+    </message>
+    <message>
+        <source>Save Playlist Preset</source>
+        <translation>プレイリストプリセットを保存</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>プリセット名を変更</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>保存済みの検索の名前を変更</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>エンコーダープロファイル</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>インポートした局を「マイ局」に追加しますか、それとも現在のリストを置き換えますか?</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>新しいレイアウト</translation>
     </message>
@@ -1467,6 +1495,10 @@ Changes apply to newly opened streams.</source>
         <translation>新規作成</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>追加</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>リセット</translation>
     </message>
@@ -1477,6 +1509,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Don't show this again</source>
         <translation>今後このメッセージを表示しない</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>置き換え</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1756,12 +1792,32 @@ Changes apply to newly opened streams.</source>
         <translation>プレイリスト</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>コンバータープリセットをインポート</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>コンバータープリセットをエクスポート</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>ラジオ局をインポート</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>ラジオ局をエクスポート</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>キュー</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>テーマ</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>ラジオ局をインポートしています…</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1855,10 +1911,6 @@ Changes apply to newly opened streams.</source>
         <translation>列</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>名前</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>左寄せ</translation>
     </message>
@@ -1945,6 +1997,13 @@ Changes apply to newly opened streams.</source>
 Automatic uses the available processor threads.</source>
         <translation>同時に変換するファイルの最大数。
 「自動」の場合は、利用可能なプロセッサースレッド数を使用します。.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>プリセットファイルが無効か、空です。.</translation>
     </message>
 </context>
 <context>
@@ -2042,12 +2101,24 @@ Automatic uses the available processor threads.</source>
         <translation>32ビット</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32ビット浮動小数点</translation>
+    </message>
+    <message>
+        <source>64-bit floating point</source>
+        <translation>64ビット浮動小数点</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>レベル %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>VBR 品質 %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>確認する</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2064,6 +2135,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Load</source>
         <translation>ロード</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>インポート…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>エクスポート…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -2088,6 +2167,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>%1% previews</source>
         <translation>%1% のプレビュー</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>更新</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -2148,10 +2231,6 @@ Automatic uses the available processor threads.</source>
         <source>Settings…</source>
         <translation>設定…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>確認する</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -2172,6 +2251,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Details</source>
         <translation>詳細</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>デバイス</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>クリア…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>削除…</translation>
     </message>
 </context>
 <context>
@@ -2218,10 +2312,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Switch orientation</source>
         <translation>向きを切り替え</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>置き換え</translation>
     </message>
     <message>
         <source>Split</source>
@@ -2328,6 +2418,22 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Mono</source>
         <translation>モノラル</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>削除を行う最小無音時間:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>無音検出のしきい値:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>先頭の無音をスキップしない</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>トラック中間の無音をスキップする</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2608,6 +2714,14 @@ Automatic uses the available processor threads.</source>
         <translation>新しいプリセット</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>保存済みの検索の名前を変更</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>保存済みの検索を削除</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>すべて展開</translation>
     </message>
@@ -2630,10 +2744,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Add Section</source>
         <translation>セクションを追加</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>プリセットを追加</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2832,6 +2942,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Next track</source>
         <translation>次のトラック</translation>
+    </message>
+    <message>
+        <source>Sort by %1</source>
+        <translation>%1 で並べ替え</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -3151,6 +3265,22 @@ Automatic uses the available processor threads.</source>
         <source>Lyrics settings…</source>
         <translation>歌詞の設定…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>検索中…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>同期</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>歌詞が見つかりません</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>適用</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -3207,16 +3337,20 @@ Automatic uses the available processor threads.</source>
         <translation>同期歌詞がスクロールされます</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>同期</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>歌詞を選択</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>プリセットファイルを書き込めませんでした。.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>プリセットファイルを開けませんでした。.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>レイアウトのエクスポートに失敗しました</translation>
@@ -3243,6 +3377,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove ReplayGain information from files</source>
         <translation>ファイルから ReplayGain情報を削除</translation>
+    </message>
+    <message>
+        <source>Opus header gain…</source>
+        <translation>Opus ヘッダーゲイン…</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -3281,10 +3419,6 @@ Automatic uses the available processor threads.</source>
         <translation>ユーティリティ</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>トラックリスト</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>カスタム局を追加…</translation>
     </message>
@@ -3299,6 +3433,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>Radio-browser.info のページを開く</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>局をインポート…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>局をエクスポート…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -3339,6 +3481,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Centre</source>
         <translation>中央</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation>単一列モード</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -3406,6 +3552,33 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Restore defaults</source>
         <translation>既定値に戻す</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>情報</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>重大</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>失敗</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>ログをコピー</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>折り返し</translation>
     </message>
 </context>
 <context>
@@ -4230,6 +4403,10 @@ Automatic uses the available processor threads.</source>
         <translation>カスタム評価記号を使用する</translation>
     </message>
     <message>
+        <source>Symbol font</source>
+        <translation>記号のフォント</translation>
+    </message>
+    <message>
         <source>Star size</source>
         <translation>星のサイズ</translation>
     </message>
@@ -4660,10 +4837,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Reset Page</source>
         <translation>ページをリセット</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation>適用</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -5813,10 +5986,6 @@ Automatic uses the available processor threads.</source>
         <translation>最大行数:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>デバイス</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>出力:</translation>
     </message>
@@ -6173,6 +6342,10 @@ Automatic uses the available processor threads.</source>
         <translation>メタデータを書き込む</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>トラックリスト</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>ディスクごとにグループ化されたアルバム</translation>
     </message>
@@ -6207,10 +6380,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Use &lt;code&gt;lt;rightgt;&lt;/code&gt; for right-aligned text and &lt;code&gt;lt;hr/gt;&lt;/code&gt; to draw a separator.</source>
         <translation>右寄せテキストには &lt;code&gt;lt;rightgt;&lt;/code&gt; を、セパレーターの描画には &lt;code&gt;lt;hr/gt;&lt;/code&gt; を使用します。.</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>更新</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -6611,6 +6780,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>ファイル内に局が見つかりません。.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -6674,6 +6850,18 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>局</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>投票数</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>クリック数</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>投票数上位</translation>
@@ -6741,6 +6929,22 @@ Automatic uses the available processor threads.</source>
         <source>Pin filter to bar</source>
         <translation>フィルターをバーに固定</translation>
     </message>
+    <message>
+        <source>Languages unavailable — select to retry</source>
+        <translation>言語の情報を取得できません — 選択して再試行</translation>
+    </message>
+    <message>
+        <source>Tags unavailable — select to retry</source>
+        <translation>タグの情報を取得できません — 選択して再試行</translation>
+    </message>
+    <message>
+        <source>Codecs unavailable — select to retry</source>
+        <translation>コーデックの情報を取得できません — 選択して再試行</translation>
+    </message>
+    <message>
+        <source>Countries unavailable — select to retry</source>
+        <translation>国の情報を取得できません — 選択して再試行</translation>
+    </message>
 </context>
 <context>
     <name>records</name>
@@ -6751,6 +6955,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Bit depth</source>
         <translation>ビット深度</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>ジャンル</translation>
     </message>
 </context>
 <context>
@@ -6766,10 +6977,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>script_page</name>
-    <message>
-        <source>Word wrap</source>
-        <translation>折り返し</translation>
-    </message>
     <message>
         <source>Show whitespace</source>
         <translation>空白文字を表示する</translation>
@@ -6892,6 +7099,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Opus Header Gain</source>
+        <translation>Opus ヘッダーゲイン</translation>
+    </message>
     <message>
         <source>Radio Guide Settings</source>
         <translation>ラジオガイドの設定</translation>
@@ -7027,6 +7238,22 @@ Automatic uses the available processor threads.</source>
         <source>Enter a station name and stream URL.</source>
         <translation>局の名前とストリーム URL を入力してください。.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>検証を待機しています…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>局を検証しています…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>局を検証しました。局の詳細を検索しています…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>局を検証できませんでした。.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -7071,6 +7298,81 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove toolbar</source>
         <translation>ツールバーを削除</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>新しいプリセット</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>%1 のコピー</translation>
+    </message>
+    <message>
+        <source>%1 (modified)</source>
+        <translation>%1 (変更済み)</translation>
+    </message>
+    <message>
+        <source>Save as new preset…</source>
+        <translation>新しいプリセットとして保存…</translation>
+    </message>
+    <message>
+        <source>Revert to saved preset</source>
+        <translation>保存済みプリセットに戻す</translation>
+    </message>
+    <message>
+        <source>Use current layout as default</source>
+        <translation>現在のレイアウトを既定として使用</translation>
+    </message>
+    <message>
+        <source>Use default playlist layout</source>
+        <translation>既定のプレイリストレイアウトを使用</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>サブヘッダー</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation>左/右</translation>
+    </message>
+    <message>
+        <source>Top/Bottom</source>
+        <translation>上/下</translation>
+    </message>
+    <message>
+        <source>Leave empty to group by the display script</source>
+        <translation>空欄にすると表示スクリプトでグループ化します</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>サブヘッダーを画像列の端に揃える</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>各サブヘッダーの下にカバーを表示する</translation>
+    </message>
+    <message>
+        <source>The display script only applies in single-column mode.</source>
+        <translation>表示スクリプトは単一列モードでのみ適用されます。.</translation>
+    </message>
+    <message>
+        <source>Include column layout</source>
+        <translation>列レイアウトを含める</translation>
+    </message>
+    <message>
+        <source>When disabled, applying this preset keeps the existing column layout.</source>
+        <translation>無効にすると、このプリセットを適用しても既存の列レイアウトが保持されます。.</translation>
+    </message>
+    <message>
+        <source>Use current playlist layout</source>
+        <translation>現在のプレイリストレイアウトを使用</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>高さを上書き</translation>
     </message>
 </context>
 <context>

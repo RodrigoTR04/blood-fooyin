@@ -200,6 +200,18 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Add Preset</source>
+        <translation>Voorinstelling toevoegen</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Voorinstellingsnaam wijzigen</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Naam</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Naam van voorinstelling</translation>
     </message>
@@ -389,10 +401,6 @@
         <translation type="unfinished">Kolommen</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Naam</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Links</translation>
     </message>
@@ -427,6 +435,10 @@
         <translation>Laden</translation>
     </message>
     <message>
+        <source>Update</source>
+        <translation>Bijwerken</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Bladeren…</translation>
     </message>
@@ -457,6 +469,21 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Details</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Apparaat</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation type="unfinished">Wissen…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Verwijderen…</translation>
     </message>
 </context>
 <context>
@@ -603,10 +630,6 @@
         <translation>Nieuwe voorinstelling</translation>
     </message>
     <message>
-        <source>Add Preset</source>
-        <translation>Voorinstelling toevoegen</translation>
-    </message>
-    <message>
         <source>Move Up</source>
         <translation type="unfinished">Omhoog verplaatsen</translation>
     </message>
@@ -715,6 +738,10 @@
         <translation>Midden</translation>
     </message>
     <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Eénkolommodus</translation>
+    </message>
+    <message>
         <source>Reset columns to default</source>
         <translation type="unfinished">Standaardkolommen herstellen</translation>
     </message>
@@ -744,6 +771,13 @@
     <message>
         <source>Restore defaults</source>
         <translation type="unfinished">Herstel standaardwaarden</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation type="unfinished">Informatie</translation>
     </message>
 </context>
 <context>
@@ -1167,10 +1201,6 @@
         <translation type="unfinished">Locatie:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation type="unfinished">Apparaat</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation type="unfinished">Uitvoer:</translation>
     </message>
@@ -1229,10 +1259,6 @@
     <message>
         <source>Override height:</source>
         <translation>Hoogte afdwingen:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Bijwerken</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -1370,6 +1396,29 @@
     <message>
         <source>Track number</source>
         <translation type="unfinished">Volgnummer</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Nieuwe voorinstelling</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Kopie van %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Subkoppen</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Links/Rechts</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Hoogte afdwingen</translation>
     </message>
 </context>
 <context>

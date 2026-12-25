@@ -1395,6 +1395,34 @@ Changes apply to newly opened streams.</source>
         <translation>%1 複製</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>新增預設集</translation>
+    </message>
+    <message>
+        <source>Save Playlist Preset</source>
+        <translation>儲存播放清單預設集</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>重新命名預設集</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>重新命名已經儲存的搜尋</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>編碼器簡述</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名稱：</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>將已經匯入的站台附加至我的站台，或是取代目前清單？</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>新建配置</translation>
     </message>
@@ -1467,6 +1495,10 @@ Changes apply to newly opened streams.</source>
         <translation>新建</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>附加</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>重設</translation>
     </message>
@@ -1477,6 +1509,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Don't show this again</source>
         <translation>勿再顯示此項</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>取代</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1740,12 +1776,32 @@ Changes apply to newly opened streams.</source>
         <translation>播放清單</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>匯入轉換器預設集</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>匯出轉換器預設集</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>匯入廣播站台</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>匯出廣播站台</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>佇列</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>風格</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>匯入廣播站台中…</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1839,10 +1895,6 @@ Changes apply to newly opened streams.</source>
         <translation>欄位</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>名稱：</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>靠左</translation>
     </message>
@@ -1929,6 +1981,13 @@ Changes apply to newly opened streams.</source>
 Automatic uses the available processor threads.</source>
         <translation>同時轉換檔案的最大數量。
 自動使用可供使用的處理器執行緒。.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>預設集檔案無效或空白。.</translation>
     </message>
 </context>
 <context>
@@ -2026,12 +2085,24 @@ Automatic uses the available processor threads.</source>
         <translation>32-bit</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32 位元浮點</translation>
+    </message>
+    <message>
+        <source>64-bit floating point</source>
+        <translation>64-位元 浮點數</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>等級 %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>VBR 品質 %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>詢問</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2048,6 +2119,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Load</source>
         <translation>載入</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>匯入…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>匯出…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -2072,6 +2151,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>%1% previews</source>
         <translation>%1% 預覽</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>更新</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -2132,10 +2215,6 @@ Automatic uses the available processor threads.</source>
         <source>Settings…</source>
         <translation>設定…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>詢問</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -2156,6 +2235,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Details</source>
         <translation>詳細資訊</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>裝置</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>清除…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>移除…</translation>
     </message>
 </context>
 <context>
@@ -2202,10 +2296,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Switch orientation</source>
         <translation>切換方向</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>取代</translation>
     </message>
     <message>
         <source>Split</source>
@@ -2312,6 +2402,22 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Mono</source>
         <translation>單聲道</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>最短的無聲靜音持續時間進行作用移除：:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>無聲靜音檢測閾值：:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>不要略過最初的無聲靜音</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>略過曲目中間的無聲靜音</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2592,6 +2698,14 @@ Automatic uses the available processor threads.</source>
         <translation>新建預設集</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>重新命名已經儲存的搜尋</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>移除已經儲存的搜尋</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>展開全部</translation>
     </message>
@@ -2614,10 +2728,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Add Section</source>
         <translation>新增區段</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>新增預設集</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2812,6 +2922,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Next track</source>
         <translation>下一個曲目</translation>
+    </message>
+    <message>
+        <source>Sort by %1</source>
+        <translation>排序 依照 %1</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -3127,6 +3241,22 @@ Automatic uses the available processor threads.</source>
         <source>Lyrics settings…</source>
         <translation>歌詞設定…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>進行搜尋…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>已經同步</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>找無歌詞</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>套用</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -3183,16 +3313,20 @@ Automatic uses the available processor threads.</source>
         <translation>已經同步歌詞會進行滾動</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>已經同步</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>選擇歌詞</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>預設集檔案無法覆寫。.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>預設集檔案無法開啟。.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>匯出配置失敗</translation>
@@ -3219,6 +3353,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove ReplayGain information from files</source>
         <translation>從檔案中移除播放增益資訊</translation>
+    </message>
+    <message>
+        <source>Opus header gain…</source>
+        <translation>Opus 標頭增益…</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -3257,10 +3395,6 @@ Automatic uses the available processor threads.</source>
         <translation>工具</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>曲目清單</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>新增自訂站台…</translation>
     </message>
@@ -3275,6 +3409,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>開啟 radio-browser.info 頁面</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>匯入站台…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>匯出站台…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -3315,6 +3457,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Centre</source>
         <translation>置中</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation>單欄模式</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -3382,6 +3528,33 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Restore defaults</source>
         <translation>還原預設</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>資訊</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>警告</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>嚴重</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>失敗</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>複製記錄</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>文字換行</translation>
     </message>
 </context>
 <context>
@@ -4622,10 +4795,6 @@ Automatic uses the available processor threads.</source>
         <translation>重設頁面</translation>
     </message>
     <message>
-        <source>Apply</source>
-        <translation>套用</translation>
-    </message>
-    <message>
         <source>Select a page from this category.</source>
         <translation>選擇一個頁面 由此類別。.</translation>
     </message>
@@ -5709,10 +5878,6 @@ Automatic uses the available processor threads.</source>
         <translation>最大行列:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>裝置</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>輸出:</translation>
     </message>
@@ -6069,6 +6234,10 @@ Automatic uses the available processor threads.</source>
         <translation>寫入詮釋資料</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>曲目清單</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>專輯群組依照碟片</translation>
     </message>
@@ -6103,10 +6272,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Use &lt;code&gt;lt;rightgt;&lt;/code&gt; for right-aligned text and &lt;code&gt;lt;hr/gt;&lt;/code&gt; to draw a separator.</source>
         <translation>使用 &lt;code&gt;lt;rightgt;&lt;/code&gt; 用於靠右對齊的文字；而使用 &lt;code&gt;lt;hr/gt;&lt;/code&gt; 來畫出分隔符號。.</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>更新</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -6507,6 +6672,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>找無站台於此檔案。.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -6546,6 +6718,18 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>站台</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>投票</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>點按次數</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>最多投票</translation>
@@ -6613,6 +6797,22 @@ Automatic uses the available processor threads.</source>
         <source>Pin filter to bar</source>
         <translation>將篩選器釘於功能列上</translation>
     </message>
+    <message>
+        <source>Languages unavailable — select to retry</source>
+        <translation>語言不可用 — 選擇重試</translation>
+    </message>
+    <message>
+        <source>Tags unavailable — select to retry</source>
+        <translation>標籤不可用 — 選擇重試</translation>
+    </message>
+    <message>
+        <source>Codecs unavailable — select to retry</source>
+        <translation>編解碼器無可供用 — 選擇重試</translation>
+    </message>
+    <message>
+        <source>Countries unavailable — select to retry</source>
+        <translation>國家地區不可用 — 選擇重試</translation>
+    </message>
 </context>
 <context>
     <name>records</name>
@@ -6623,6 +6823,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Bit depth</source>
         <translation>位元深度</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>曲風</translation>
     </message>
 </context>
 <context>
@@ -6638,10 +6845,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>script_page</name>
-    <message>
-        <source>Word wrap</source>
-        <translation>文字換行</translation>
-    </message>
     <message>
         <source>Show whitespace</source>
         <translation>顯示空白</translation>
@@ -6764,6 +6967,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Opus Header Gain</source>
+        <translation>Opus 標頭增益</translation>
+    </message>
     <message>
         <source>Radio Guide Settings</source>
         <translation>廣播指引設定</translation>
@@ -6899,6 +7106,22 @@ Automatic uses the available processor threads.</source>
         <source>Enter a station name and stream URL.</source>
         <translation>輸入站台名稱及串流 URL。.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>等待進行驗證…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>驗證站台中…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>站台已經驗證。查找站台詳細資料…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>站台無法被驗證。.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -6943,6 +7166,81 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove toolbar</source>
         <translation>移除工具列</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>新建預設集</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>%1 的複本</translation>
+    </message>
+    <message>
+        <source>%1 (modified)</source>
+        <translation>%1 (已經修改)</translation>
+    </message>
+    <message>
+        <source>Save as new preset…</source>
+        <translation>另存新建預設集…</translation>
+    </message>
+    <message>
+        <source>Revert to saved preset</source>
+        <translation>復原至已經儲存的預設集</translation>
+    </message>
+    <message>
+        <source>Use current layout as default</source>
+        <translation>使用目前配置作為預設</translation>
+    </message>
+    <message>
+        <source>Use default playlist layout</source>
+        <translation>使用預設的播放清單配置</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>次標題</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation>左/右</translation>
+    </message>
+    <message>
+        <source>Top/Bottom</source>
+        <translation>上/下</translation>
+    </message>
+    <message>
+        <source>Leave empty to group by the display script</source>
+        <translation>留下空白至群組，依照顯示腳本</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>將擷取標題對齊至圖片欄位邊緣</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>每個次標題下方顯示封面</translation>
+    </message>
+    <message>
+        <source>The display script only applies in single-column mode.</source>
+        <translation>顯示指令腳本僅套用於單欄模式。.</translation>
+    </message>
+    <message>
+        <source>Include column layout</source>
+        <translation>包含欄位配置</translation>
+    </message>
+    <message>
+        <source>When disabled, applying this preset keeps the existing column layout.</source>
+        <translation>當停用時，套用此預設集會保留現有的欄位配置。.</translation>
+    </message>
+    <message>
+        <source>Use current playlist layout</source>
+        <translation>使用目前播放清單配置</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>覆蓋高度</translation>
     </message>
 </context>
 <context>

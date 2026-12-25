@@ -180,3 +180,61 @@ test "stations can be shown as pictures" {
     let _ = doing(mut p, .PressRow { at: 3, twice: false })
     assert p.radio.saved.len() == 9
 }
+
+test "a station's address is tried before it's kept" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    let _ = doing(mut p, .Station(.New))
+    let _ = doing(mut p, .Station(.Type { field: 0, text: "Mine" }))
+    assert p.station.state == .Empty
+    let _ = doing(mut p, .Station(.Type { field: 1, text: "http://a.example/live.m3u" }))
+    assert p.station.state is .Waiting(_)
+    let _ = doing(mut p, .Station(.Save))
+    assert p.station.open && p.radio.saved.is_empty()
+    p.station.state = .Waiting(0)
+    let _ = doing(mut p, .Tick)
+    assert p.station.state == .Trying && p.radio.to_ask[p.radio.to_ask.len() - 1].tries == "http://a.example/live.m3u"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, tried: .Some(("http://a.example/live.m3u", "", "404")) })
+    assert p.station.state == .Fails("404") && !p.station.can_save()
+    p.station.state = .Trying
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, tried: .Some(("http://a.example/live.m3u", "http://a.example/live", "")) })
+    assert p.station.state == .Asking && p.station.can_save()
+    // The directory knows it by the address in the list.
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, known: .Some(("http://a.example/live", .None)) })
+    let t = station("a")
+    t.comment = "MP3"
+    p.radio_found(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, known: .Some(("http://a.example/live.m3u", .Some(t))) })
+    assert p.station.state == (StationState.Works { found: true }) && p.station.fields[7] == "MP3" && p.station.fields[0] == "Mine"
+    // Another address may be about something else.
+    let _ = doing(mut p, .Station(.Type { field: 1, text: "http://b.example/live" }))
+    assert p.station.fields[7].is_empty()
+    p.station.state = .Works { found: false }
+    let _ = doing(mut p, .Station(.Save))
+    assert !p.station.open && p.radio.saved.len() == 1 && p.radio.saved[0].path == "http://b.example/live"
+}
+
+test "stations from a file, names of searches and columns" {
+    let p = with_songs()
+    let _ = doing(mut p, .Show(.Radio))
+    p.radio.saved = [station("old")]
+    let out: Vec<fyaudio.Command> = []
+    for x in [(false, 3u64), (true, 2)] {
+        p.radio.imports = true
+        provide { std.sys.Clock.Fixed } { p.library([.Opened { name: "s", tracks: [station("a"), station("b")], plays: false, at: 0, outside: false, more: false }], mut out) }
+        assert p.ask is .Some(_)
+        let _ = doing(mut p, .Ask(if x.0 { .No } else { .Done }))
+        assert p.radio.saved.len() == x.1 && p.ask is .None
+    }
+    p.radio.searches = ["tag:jazz"]
+    let _ = doing(mut p, .Radio(.NameSearch(0)))
+    let _ = doing(mut p, .Ask(.Type("Evening")))
+    let _ = doing(mut p, .Ask(.Done))
+    assert kept_search(p.radio.searches[0]) == ("Evening", "tag:jazz") && p.radio.keeps_search("tag:jazz")
+    let _ = doing(mut p, .Radio(.ForgetSearch(0)))
+    assert p.radio.searches.is_empty()
+    p.settle_options()
+    assert [c.name.clone() for c in p.shown_columns()] == ["Station", "Country", "Codec", "Bitrate"]
+    let _ = doing(mut p, .Radio(.Column(6)))
+    let _ = doing(mut p, .Radio(.Column(1)))
+    assert [c.name.clone() for c in p.shown_columns()] == ["Station", "Codec", "Bitrate", "Votes"]
+}

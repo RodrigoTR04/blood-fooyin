@@ -448,6 +448,18 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Add Preset</source>
+        <translation>Adicionar predefinição</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Renomear predefinição</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Nome</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Nome da predefinição</translation>
     </message>
@@ -462,6 +474,10 @@
     <message>
         <source>Create</source>
         <translation>Criar</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Substituir</translation>
     </message>
 </context>
 <context>
@@ -661,10 +677,6 @@
         <translation type="unfinished">Colunas</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nome</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Esquerda</translation>
     </message>
@@ -711,6 +723,10 @@
         <translation>Carregar</translation>
     </message>
     <message>
+        <source>Update</source>
+        <translation>Atualizar</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Navegar…</translation>
     </message>
@@ -744,6 +760,21 @@
     </message>
 </context>
 <context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Dispositivo</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Limpar…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Remover…</translation>
+    </message>
+</context>
+<context>
     <name>edit_more</name>
     <message>
         <source>Track Gain</source>
@@ -763,10 +794,6 @@
     <message>
         <source>Splitters</source>
         <translation>Separadores</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Substituir</translation>
     </message>
     <message>
         <source>Split</source>
@@ -962,10 +989,6 @@
         <translation>Nova predefinição</translation>
     </message>
     <message>
-        <source>Add Preset</source>
-        <translation>Adicionar predefinição</translation>
-    </message>
-    <message>
         <source>Move Up</source>
         <translation type="unfinished">Mover Acima</translation>
     </message>
@@ -1064,6 +1087,13 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Pesquisando…</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1132,6 +1162,10 @@
         <translation>Centro</translation>
     </message>
     <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Modo de coluna única</translation>
+    </message>
+    <message>
         <source>Reset columns to default</source>
         <translation type="unfinished">Redefinir colunas para o padrão</translation>
     </message>
@@ -1177,6 +1211,21 @@
     <message>
         <source>Restore defaults</source>
         <translation>Restaurar padrões</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Aviso</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Critico</translation>
     </message>
 </context>
 <context>
@@ -1822,10 +1871,6 @@
         <translation type="unfinished">Caminho:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation type="unfinished">Dispositivo</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation type="unfinished">Saída:</translation>
     </message>
@@ -1888,10 +1933,6 @@
     <message>
         <source>Override height:</source>
         <translation>Substituir altura:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Atualizar</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -2021,6 +2062,13 @@
     </message>
 </context>
 <context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Generos</translation>
+    </message>
+</context>
+<context>
     <name>script_page</name>
     <message>
         <source>Filter</source>
@@ -2136,6 +2184,29 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nome da lista de reprodução</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Nova predefinição</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Cópia de %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Subcabeçalhos</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Esquerda/direita</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Substituir altura</translation>
     </message>
 </context>
 <context>

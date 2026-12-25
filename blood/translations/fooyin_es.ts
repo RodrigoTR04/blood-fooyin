@@ -423,6 +423,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nombre</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Nombre predeterminado</translation>
     </message>
@@ -437,6 +441,10 @@
     <message>
         <source>Create</source>
         <translation type="unfinished">Crear</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Reemplazar</translation>
     </message>
 </context>
 <context>
@@ -612,10 +620,6 @@
         <translation type="unfinished">Columnas</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nombre</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Izquierda</translation>
     </message>
@@ -682,6 +686,10 @@
         <translation type="unfinished">Cargar</translation>
     </message>
     <message>
+        <source>Update</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Navegar…</translation>
     </message>
@@ -715,6 +723,13 @@
     </message>
 </context>
 <context>
+    <name>devices</name>
+    <message>
+        <source>Remove…</source>
+        <translation>Remover…</translation>
+    </message>
+</context>
+<context>
     <name>editing</name>
     <message>
         <source>Filters</source>
@@ -727,10 +742,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Cambiar orientación</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Reemplazar</translation>
     </message>
     <message>
         <source>Split</source>
@@ -991,6 +1002,17 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Buscando…</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Aplicar</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Bottom</source>
@@ -1068,6 +1090,13 @@
     <message>
         <source>Restore defaults</source>
         <translation>Restaurar predeterminados</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation type="unfinished">Información</translation>
     </message>
 </context>
 <context>
@@ -1325,10 +1354,6 @@
 </context>
 <context>
     <name>pages</name>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Aplicar</translation>
-    </message>
     <message>
         <source>More</source>
         <translation>Más</translation>
@@ -1657,10 +1682,6 @@
         <translation>Reemplazar altura:</translation>
     </message>
     <message>
-        <source>Update</source>
-        <translation>Actualizar</translation>
-    </message>
-    <message>
         <source>Clone</source>
         <translation>Clonar</translation>
     </message>
@@ -1723,6 +1744,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Profundidad de bits</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Géneros</translation>
     </message>
 </context>
 <context>
@@ -1826,6 +1854,17 @@
     <message>
         <source>Playlist name</source>
         <translation>Nombre de la lista</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Copia de %1</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Reemplazar altura</translation>
     </message>
 </context>
 <context>

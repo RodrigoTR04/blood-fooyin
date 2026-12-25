@@ -137,7 +137,17 @@ pub fn Player.update_guide_page(mut p: Player, msg: GuideEditMsg) {
 }
 
 /// What the guide's own menu has.
-fn guide_items(p: Player) -> Vec<MenuItem> { [worded(p, "Expand all", .Radio(.GuidePage(.Unfold(true)))), worded(p, "Collapse all", .Radio(.GuidePage(.Unfold(false)))), line(), worded(p, "Configure…", .Radio(.GuidePage(.Open)))] }
+fn guide_items(p: Player) -> Vec<MenuItem> {
+    let out: Vec<MenuItem> = []
+    // What's about the kept search that's chosen.
+    for i in 0..p.radio.searches.len() { if p.radio.guide.chosen == "search ${kept_search(p.radio.searches[i]).1}" {
+        for m in [worded(p, "Rename saved search", .Radio(.NameSearch(i))), worded(p, "Remove saved search", .Radio(.ForgetSearch(i))), line()] { out.push(m.clone()) }
+    } }
+    for m in usual_guide_items(p) { out.push(m.clone()) }
+    out
+}
+
+priv fn usual_guide_items(p: Player) -> Vec<MenuItem> { [worded(p, "Expand all", .Radio(.GuidePage(.Unfold(true)))), worded(p, "Collapse all", .Radio(.GuidePage(.Unfold(false)))), line(), worded(p, "Configure…", .Radio(.GuidePage(.Open)))] }
 
 /// What can be there at the start.
 fn guide_start_items(p: Player) -> Vec<MenuItem> {

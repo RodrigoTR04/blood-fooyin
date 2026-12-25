@@ -7,6 +7,8 @@ pub struct Mirror {
     pub folder: str = ""
     /// Whether they're PLS files and not M3U8, and how the paths in them are.
     pub pls: bool = false
+    /// Whether the M3U files end in just that.
+    pub short: bool = false
     pub paths: fycore.playlist.PathKind = .Short
     /// The folder with the user's data, which has the trash.
     pub data: str = ""
@@ -15,14 +17,17 @@ pub struct Mirror {
     pub gone: Vec<(str, Vec<str>)> = []
 }
 
+/// What the files' names end in.
+pub fn Mirror.ending(m: Mirror) -> str { if m.pls { "pls" } else if m.short { "m3u" } else { "m3u8" } }
+
 /// The settings on one line, and back. `data` and `gone` aren't among them.
-pub fn Mirror.text(m: Mirror) -> str { "${if m.pls { "pls" } else { "m3u8" }}${if m.removes { "" } else { "+stay" }} ${m.paths.name()} ${m.folder}" }
+pub fn Mirror.text(m: Mirror) -> str { "${m.ending()}${if m.removes { "" } else { "+stay" }} ${m.paths.name()} ${m.folder}" }
 
 pub fn read_mirror(text: str) -> Mirror {
     let a = text.split(" ")
     if a.len() < 3 { return Mirror {} }
     let start = a[0].len() + a[1].len() + 2
-    Mirror { pls: a[0].starts_with("pls"), removes: !a[0].ends_with("+stay"), paths: fycore.playlist.path_kind(a[1]), folder: text[start..].clone() }
+    Mirror { pls: a[0].starts_with("pls"), short: a[0] == "m3u" || a[0] == "m3u+stay", removes: !a[0].ends_with("+stay"), paths: fycore.playlist.path_kind(a[1]), folder: text[start..].clone() }
 }
 
 /// What the file of a playlist is called, without what tells its type.
@@ -68,7 +73,7 @@ priv fn mirror_playlists(mut store: Store, x: Index, m: Mirror, found: std.sync.
             name = "$plain ($n)"
             n += 1
         }
-        name = "$name.${if m.pls { "pls" } else { "m3u8" }}"
+        name = "$name.${m.ending()}"
         let made_of = fycore.md5.hex(std.text.join(p.paths, "\n"))
         let path = std.path.join(m.folder, name)
         let there = (try std.sys.Fs.exists(path)).ok() ?? false

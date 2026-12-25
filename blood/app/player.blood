@@ -142,6 +142,12 @@ pub enum Msg {
     /// A place in the track that a seek bar is held at.
     Aim(AimMsg)
     Station(StationMsg)
+    /// The gain in the headers of Opus files.
+    Opus(OpusMsg)
+    /// The pages of a year.
+    Review(ReviewMsg)
+    /// Presets for how lists look.
+    Views(PresetViewMsg)
     Strips(StripMsg)
     /// Copies what a part with a script says.
     CopyWritten(u64)
@@ -362,6 +368,15 @@ pub struct Player {
     pub days: u64 = 0
     /// The year that's shown instead, or 0, that of the first listen, and what the one before was like.
     pub year: i64 = 0
+    pub review: ReviewPage = ReviewPage {}
+    /// The first and last day that are shown instead of a number of days, if they aren't both 0, and what's typed for those.
+    /// Where a picture of the charts goes next.
+    pub charts_file: str = ""
+    pub opus: OpusPage = OpusPage {}
+    /// A file of the converter's presets, and whether it's to be written.
+    pub converter_file: (str, bool) = no_converter_file()
+    pub range: (i64, i64) = no_range()
+    pub typed_range: (str, str) = no_typed_range()
     pub first_year: i64 = 0
     pub year_before: Option<fycore.history.Report> = .None
     pub devices_page: DevicesPage = DevicesPage {}
@@ -477,6 +492,8 @@ pub struct Player {
     pub choosing_devices: bool = false
     /// Whether to look for `devices` again.
     pub wants_devices: bool = false
+    /// What the names of files end in when all playlists are saved.
+    pub save_ending: str = "m3u8"
     /// The proxy that the surroundings name, and whether another one may have to be used from now on.
     pub proxy_around: Option<fyonline.Proxy> = .None
     pub wants_proxy: bool = true
@@ -611,6 +628,21 @@ pub struct Player {
     pub scenes: Scenes = Scenes {}
     /// The headers in lists if they aren't the usual ones, their scripts, and the smaller ones above each row.
     pub list_style: Option<ListStyle> = .None
+    /// The user's presets for lists and how they were written, the one on the page and its tab, and which was settled last.
+    pub views: Vec<ViewPreset> = []
+    pub views_text: str = ""
+    pub view_at: str = ""
+    pub view_tab: u64 = 0
+    pub view_seen: str = ""
+    /// The preset that a layout brings along, and whether there's a single column.
+    pub wanted_view: Option<(str, bool)> = .None
+    /// The only column, if there's one, and how high tracks are, or 0 for the usual.
+    pub single_column: Vec<Column> = []
+    /// How wide the list is, and was when the rows were measured, and the rows with space below them so that a picture fits beside its tracks.
+    pub list_wide: f32 = 0.0
+    pub measured_wide: f32 = 0.0
+    pub run_ends: Map<u64, f32> = Map.new()
+    pub track_high: u64 = 0
     pub ready_style: ReadyStyle = ReadyStyle {}
     pub sub_heads: Vec<Vec<SubRun>> = []
     /// How plain words are searched for, and the fields that are typed for that.
@@ -703,7 +735,7 @@ pub fn Player.new(seed: u64) -> Player needs { std.sys.Clock } {
         random: fycore.playlist.Random { state: seed }
         auto_seed: seed
         columns: parse_columns(DEFAULT_COLUMNS).unwrap_or([])
-        radio: RadioPage { columns: parse_columns(STATION_COLUMNS).unwrap_or([]) }
+        radio: RadioPage {}
         sort: fycore.script.parse(DEFAULT_SORT, .IgnoreLayout)
     }
 }
@@ -770,8 +802,10 @@ priv fn Player.usual_pace(p: Player) -> i64 {
 /// Fits the list to `height` points, keeping its place.
 pub fn Player.resize_list(mut p: Player, height: f32) {
     let high = p.track_height()
-    if p.view.view == ui.engine.height_units(height) && p.rows_high == high { return }
+    let same = p.list_wide == p.measured_wide || !p.has_column_pictures()
+    if p.view.view == ui.engine.height_units(height) && p.rows_high == high && same { return }
     p.rows_high = high
+    p.measure_runs()
     fit_list(mut p, height)
 }
 
@@ -805,6 +839,7 @@ priv fn row_count(p: Player) -> u64 {
 /// The columns of the current tab.
 pub fn Player.shown_columns(p: Player) -> Vec<Column> {
     if p.tab is .Radio { return p.radio.columns.clone() }
+    if !p.single_column.is_empty() && (p.tab is .List { .. }) { return p.single_column.clone() }
     let own = p.own_columns()
     if own.is_empty() {
         if !p.free.columns.is_empty() { return p.column_sets.lookup(p.free.columns) ?? p.columns.clone() }
@@ -814,12 +849,21 @@ pub fn Player.shown_columns(p: Player) -> Vec<Column> {
 }
 
 /// The columns that the playlist in the current tab has for itself, as they're written, or nothing.
-pub fn Player.own_columns(p: Player) -> str { if tab_list(p) is .Some(at) { p.lists[at].columns.clone() } else { "" } }
+pub fn Player.own_columns(p: Player) -> str { if tab_list(p) is .Some(at) { own_look(p.lists[at].columns).2 } else { "" } }
 
 /// Gets the columns of the current tab ready.
 priv fn read_own_columns(mut p: Player) needs { std.sys.Clock } {
     p.read_columns(p.free.columns.clone())
     p.read_columns(p.own_columns())
+}
+
+/// Has the list look as its preset says, if that's changed.
+priv fn keep_look(mut p: Player) needs { std.sys.Clock } {
+    if std.mem.take(mut p.wanted_view) is .Some(w) {
+        p.set_view(w.0, w.1)
+        p.view_seen = ""
+    }
+    if p.settle_view() { refresh(mut p) }
 }
 
 /// Gets columns ready to be used by how they're written.
@@ -872,6 +916,7 @@ priv fn refresh(mut p: Player) {
     if !p.albums.is_empty() && !(p.list_style is .None) { if tab_list(p) is .Some(list) { find_heads(mut p, list) } }
     p.shown_ms = 0
     for row in p.shown { p.shown_ms += p.row_length(row) }
+    p.measure_runs()
     let height = ui.engine.points(p.view.view)
     fit_list(mut p, height)
 }
@@ -1595,6 +1640,15 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
             .Gathered { tracks, into } => p.gathered(tracks, into, mut out)
             .Opened { name, tracks: opened, plays, at: first, outside, more } => {
                 // A list of stations goes with the user's while those are shown.
+                if p.radio.imports {
+                    p.radio.imports = false
+                    let all = [t.clone() for t in opened if is_remote(t)]
+                    if all.is_empty() { p.message = p.look.say("No stations found in file.") } else {
+                        p.radio.coming = all
+                        p.ask = .Some(Ask { what: .StationsInto })
+                    }
+                    continue
+                }
                 if p.tab is .Radio { if p.radio.take_in(opened) is .Some(message) {
                     p.message = message
                     let _ = p.update_radio(.ShowSaved, mut out)
@@ -1636,6 +1690,7 @@ pub fn Player.library(mut p: Player, move events: Vec<fylibrary.Found>, mut out:
                 if days == p.days && year == p.year {
                     p.report = .Some(report.clone())
                     p.year_before = before.clone()
+                    p.note_session()
                 }
             }
             .Listens { listens, total, find, stations } => {
@@ -1896,6 +1951,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if p.message_fresh && fycore.date.now_ms() - p.message_since > 5000 { p.message_fresh = false }
             p.count_elapsed()
             p.start_guide(mut out)
+            p.try_station()
             p.tell_texts()
             p.tell_free()
             if p.drag.edits_at is .Some(e) { if fycore.date.now_ms() >= e.1 {
@@ -1921,6 +1977,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
                 p.wants_devices = true
             }
             read_own_columns(mut p)
+            keep_look(mut p)
             p.measure_selected()
             p.want_cover()
             for job in move std.mem.take(mut p.covers.to_save) { jobs.push(move job) }
@@ -1935,7 +1992,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             if p.sees_lyrics() { p.lyrics.long_ms = p.duration_ms(); let _ = p.lyrics.follow(p.position_ms, fycore.date.now_ms()) }
             if p.outdated && (p.tab is .Statistics) {
                 p.outdated = false
-                jobs.push(.Report { days: p.days, year: p.year })
+                jobs.push(.Report { days: p.days, year: p.year, first: p.range.0, last: p.range.1 })
             }
             if move p.take_edits(false) is .Some(job) { jobs.push(move job) }
         }
@@ -2057,6 +2114,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         }
         .Prefs(m) => p.update_prefs(m, mut out, mut jobs)
         .CloseDialog => {
+            if p.opus.open { p.opus.open = false; return }
             if p.radio.guide.editing {
                 p.radio.guide.editing = false
                 return
@@ -2097,13 +2155,16 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
         .Quick(m) => p.update_quick(m, mut jobs)
         .Scenes(m) => p.update_scenes(m)
         .Cds(m) => p.update_cds(m, mut out, mut jobs)
-        .Heads(m) => p.update_heads(m)
+        .Heads(m) => p.update_heads(m, mut jobs)
         .SelectRun { at, count, toggle } => p.select_run(at, count, toggle)
         .SettingsFile(m) => p.update_settings_file(m)
         .Visual(m) => p.update_visual(m)
         .StepFocused(by) => seek_by(mut p, p.habits.near_ms() * by)
         .Aim(m) => { if p.update_aim(m) is .Some(then) { p.update(then, mut out, mut jobs) } }
         .Station(m) => p.update_station(m)
+        .Review(m) => p.update_review(m)
+        .Opus(m) => p.update_opus(m, mut jobs)
+        .Views(m) => p.update_views(m, mut out, mut jobs)
         .Strips(m) => p.update_strips(m)
         .CopyWritten(at) => { p.arrange.to_clipboard = without_marks(p.free.texts.lookup(at) ?? "") }
         .Command(m) => p.update_command(m, mut out, mut jobs)
@@ -2246,6 +2307,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.records.library = false
             p.records.listens = false
             p.year = year
+            p.review.at = 0
             p.devices_page.open = false
             p.report = .None
             p.outdated = true
@@ -2255,6 +2317,7 @@ pub fn Player.update(mut p: Player, msg: Msg, mut out: Vec<fyaudio.Command>, mut
             p.records.listens = false
             p.days = days
             p.year = 0
+            p.range = no_range()
             p.devices_page.open = false
             p.report = .None
             p.outdated = true

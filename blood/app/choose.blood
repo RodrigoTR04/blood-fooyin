@@ -40,6 +40,16 @@ pub enum ChooseFor {
     Extract
     Messages
     TextFile
+    /// Lists of radio stations.
+    Stations
+    SaveStations
+    /// Presets of the converter, from and to files that the C++ version reads as well.
+    Converter
+    SaveConverter
+    /// Pictures of a year's pages, or of the charts.
+    ReviewPage
+    ReviewPages
+    Charts
 }
 
 /// Asks for a path. Only the last question's answer counts.
@@ -59,6 +69,13 @@ pub fn Player.choose(mut p: Player, what: ChooseFor) {
             for e in lists { all.push(e.clone()) }
             c.kinds = [(p.look.say("Everything that can be opened"), all), (p.look.say("Music"), music), (p.look.say("Playlists"), lists), (p.look.say("All files"), every)]
         }
+        .ReviewPage => { c.choice = .Save; c.title = p.look.say("Export image"); c.name = "fooyin-${p.year}-${p.review.at + 1}.png" }
+        .ReviewPages => { c.choice = .Folder; c.title = p.look.say("Export images") }
+        .Charts => { c.choice = .Save; c.title = p.look.say("Export image"); c.name = "fooyin-statistics.png" }
+        .Converter => { c.title = p.look.say("Import Converter Presets"); c.kinds = [(p.look.say("fooyin Converter Presets"), [".fycp"])] }
+        .SaveConverter => { c.choice = .Save; c.title = p.look.say("Export Converter Preset"); c.name = "${p.marked_preset().0}.fycp" }
+        .Stations => { c.title = p.look.say("Import Radio Stations"); c.kinds = [(p.look.say("Playlists"), lists), (p.look.say("All files"), every)] }
+        .SaveStations => { c.choice = .Save; c.title = p.look.say("Export Radio Stations"); c.name = "radio-stations.m3u8" }
         .FolderToList => { c.choice = .Folder; c.title = p.look.say("Add folder") }
         .OpenFolder | .AddFolder => { c.choice = .Folder; c.title = p.look.say("Add a folder to the library") }
         .Save | .SaveList(_) => {
@@ -111,6 +128,21 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
             jobs.push(.Gather { paths: [path.clone()], into: .Does { what: 1, plays: false, name: fycore.archive.last_name(path) } })
             return
         }
+        .Converter => { p.converter_file = (path, false); return }
+        .SaveConverter => { p.converter_file = (if std.text.lower(path).ends_with(".fycp") { path } else { "$path.fycp" }, true); return }
+        .Stations => {
+            p.radio.imports = true
+            p.message = p.look.say("Importing radio stations…")
+            jobs.push(.Open { path })
+            return
+        }
+        .ReviewPage | .ReviewPages => { p.save_review(path); return }
+        .Charts => { p.charts_file = if std.text.lower(path).ends_with(".png") { path } else { "$path.png" }; return }
+        .SaveStations => {
+            jobs.push(.Export { path, tracks: p.radio.saved.clone() })
+            p.message = p.look.fill("Exported %1 radio station(s).", ["${p.radio.saved.len()}"])
+            return
+        }
         .AddFolder => {
             p.update(.Folders(.TypeFolder(path)), mut out, mut jobs)
             .Folders(.Add)
@@ -133,7 +165,7 @@ pub fn Player.chosen(mut p: Player, id: u64, paths: Vec<str>, mut out: Vec<fyaud
                     name = "${list.name.replace("/", "-")} ($n)"
                     n += 1
                 }
-                jobs.push(.Export { path: "$path/$name.m3u8", tracks: [e.track.clone() for e in list.entries] })
+                jobs.push(.Export { path: "$path/$name.${p.save_ending}", tracks: [e.track.clone() for e in list.entries] })
             }
             return
         }

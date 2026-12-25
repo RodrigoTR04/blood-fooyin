@@ -1395,6 +1395,34 @@ Changes apply to newly opened streams.</source>
         <translation>Копия %1</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>Добавить шаблон</translation>
+    </message>
+    <message>
+        <source>Save Playlist Preset</source>
+        <translation>Сохранить предустановку плейлиста</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Переименовать шаблон</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>Переименовать сохранённый поиск</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>Профиль кодировщика</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Имя</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>Добавить импортированные станции к «Моим станциям» или заменить текущий список?</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>Новый макет</translation>
     </message>
@@ -1467,6 +1495,10 @@ Changes apply to newly opened streams.</source>
         <translation>Создать</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>Присоединить</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Сбросить</translation>
     </message>
@@ -1477,6 +1509,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Don't show this again</source>
         <translation>Больше не показывать это</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Заменить</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1756,12 +1792,32 @@ Changes apply to newly opened streams.</source>
         <translation>Плейлисты</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>Импорт предустановок преобразователя</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>Экспорт предустановки преобразователя</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>Импорт радиостанций</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>Экспорт радиостанций</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>Очередь</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>Темы</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>Импорт радиостанций…</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1855,10 +1911,6 @@ Changes apply to newly opened streams.</source>
         <translation>Столбцы</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Имя</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Слева</translation>
     </message>
@@ -1945,6 +1997,13 @@ Changes apply to newly opened streams.</source>
 Automatic uses the available processor threads.</source>
         <translation>Максимальное число одновременно преобразуемых файлов.
 «Автоматически» использует доступные потоки процессора.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>Файл предустановки недействителен или пуст.</translation>
     </message>
 </context>
 <context>
@@ -2042,12 +2101,24 @@ Automatic uses the available processor threads.</source>
         <translation>32-бита</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32-битное число с плавающей запятой</translation>
+    </message>
+    <message>
+        <source>64-bit floating point</source>
+        <translation>64-битная плавающая точка</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>уровень %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>Качество VBR %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>Спросить</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2064,6 +2135,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Load</source>
         <translation>Загрузить</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Импорт…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Экспорт…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -2088,6 +2167,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>%1% previews</source>
         <translation>предпросмотры на %1%</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Обновить</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -2148,10 +2231,6 @@ Automatic uses the available processor threads.</source>
         <source>Settings…</source>
         <translation>Настройки…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>Спросить</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -2172,6 +2251,21 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Details</source>
         <translation>Подробности</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>Устройство</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Очистить…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Удалить…</translation>
     </message>
 </context>
 <context>
@@ -2218,10 +2312,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Switch orientation</source>
         <translation>Выбрать ориентацию</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Заменить</translation>
     </message>
     <message>
         <source>Split</source>
@@ -2328,6 +2418,22 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Mono</source>
         <translation>Моно</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>Минимальная длительность тишины для активации удаления:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>Порог обнаружения тишины:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>Не пропускать начальную тишину</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>Пропускать тишину в середине дорожки</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2608,6 +2714,14 @@ Automatic uses the available processor threads.</source>
         <translation>Новый шаблон</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>Переименовать сохранённый поиск</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>Удалить сохранённый поиск</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>Развернуть всё</translation>
     </message>
@@ -2630,10 +2744,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Add Section</source>
         <translation>Добавить раздел</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>Добавить шаблон</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2832,6 +2942,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Next track</source>
         <translation>Следующая дорожка</translation>
+    </message>
+    <message>
+        <source>Sort by %1</source>
+        <translation>Сортировать по %1</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -3151,6 +3265,22 @@ Automatic uses the available processor threads.</source>
         <source>Lyrics settings…</source>
         <translation>Настройки текстов песен…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Идёт поиск…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Синхронно</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>Тексты песен не найдены</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Применить</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -3207,16 +3337,20 @@ Automatic uses the available processor threads.</source>
         <translation>Синхронные тексты песен будут прокручиваться</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>Синхронно</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>Выберите текст</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>Не удалось записать файл предустановки.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>Не удалось открыть файл предустановки.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>Не удалось экспортировать макет</translation>
@@ -3243,6 +3377,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove ReplayGain information from files</source>
         <translation>Удалить информацию ReplayGain из файлов</translation>
+    </message>
+    <message>
+        <source>Opus header gain…</source>
+        <translation>Усиление заголовка Opus…</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -3281,10 +3419,6 @@ Automatic uses the available processor threads.</source>
         <translation>Инструменты</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>Список треков</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>Добавить свою станцию…</translation>
     </message>
@@ -3299,6 +3433,14 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>Открыть страницу radio-browser.info</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>Импортировать станции…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>Экспортировать станции…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -3339,6 +3481,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Centre</source>
         <translation>По центру</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation>Режим одного столбца</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -3406,6 +3552,33 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Restore defaults</source>
         <translation>Восстановить по умолчанию</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Информация</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Предупреждение</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Важное</translation>
+    </message>
+    <message>
+        <source>Failed</source>
+        <translation>Ошибка</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>Копировать журнал</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>Перенос слов</translation>
     </message>
 </context>
 <context>
@@ -4230,6 +4403,10 @@ Automatic uses the available processor threads.</source>
         <translation>Использовать пользовательские символы рейтинга</translation>
     </message>
     <message>
+        <source>Symbol font</source>
+        <translation>Шрифт символов</translation>
+    </message>
+    <message>
         <source>Star size</source>
         <translation>Размер звёзд</translation>
     </message>
@@ -4660,10 +4837,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Reset Page</source>
         <translation>Сбросить страницу</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation>Применить</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -5813,10 +5986,6 @@ Automatic uses the available processor threads.</source>
         <translation>Максимум строк:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>Устройство</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>Вывод:</translation>
     </message>
@@ -6173,6 +6342,10 @@ Automatic uses the available processor threads.</source>
         <translation>Записывать метаданные</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>Список треков</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>Альбомы, сгруппированные по дискам</translation>
     </message>
@@ -6207,10 +6380,6 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Use &lt;code&gt;lt;rightgt;&lt;/code&gt; for right-aligned text and &lt;code&gt;lt;hr/gt;&lt;/code&gt; to draw a separator.</source>
         <translation>Используйте &lt;code&gt;lt;rightgt;&lt;/code&gt; для текста с выравниванием по правому краю и &lt;code&gt;lt;hr/gt;&lt;/code&gt; для рисования разделителя.</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Обновить</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -6611,6 +6780,13 @@ Automatic uses the available processor threads.</source>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>В файле не найдено станций.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -6674,6 +6850,18 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>Станция</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>Голоса</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>Щелчки</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>Самые оцениваемые</translation>
@@ -6741,6 +6929,22 @@ Automatic uses the available processor threads.</source>
         <source>Pin filter to bar</source>
         <translation>Закрепить фильтр на панели</translation>
     </message>
+    <message>
+        <source>Languages unavailable — select to retry</source>
+        <translation>Языки недоступны — нажмите для повторной попытки</translation>
+    </message>
+    <message>
+        <source>Tags unavailable — select to retry</source>
+        <translation>Теги недоступны — нажмите для повторной попытки</translation>
+    </message>
+    <message>
+        <source>Codecs unavailable — select to retry</source>
+        <translation>Кодеки недоступны — нажмите для повторной попытки</translation>
+    </message>
+    <message>
+        <source>Countries unavailable — select to retry</source>
+        <translation>Страны недоступны — нажмите для повторной попытки</translation>
+    </message>
 </context>
 <context>
     <name>records</name>
@@ -6751,6 +6955,13 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Bit depth</source>
         <translation>Разрядность</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Жанры</translation>
     </message>
 </context>
 <context>
@@ -6766,10 +6977,6 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>script_page</name>
-    <message>
-        <source>Word wrap</source>
-        <translation>Перенос слов</translation>
-    </message>
     <message>
         <source>Show whitespace</source>
         <translation>Показывать пробельные символы</translation>
@@ -6892,6 +7099,10 @@ Automatic uses the available processor threads.</source>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Opus Header Gain</source>
+        <translation>Усиление заголовка Opus</translation>
+    </message>
     <message>
         <source>Radio Guide Settings</source>
         <translation>Настройки гида по радио</translation>
@@ -7027,6 +7238,22 @@ Automatic uses the available processor threads.</source>
         <source>Enter a station name and stream URL.</source>
         <translation>Введите название станции и URL-адрес потока.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>Ожидание подтверждения…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>Подтверждение станции…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>Станция подтверждена. Поиск сведений о станции…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>Не удалось подтвердить станцию.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -7071,6 +7298,81 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Remove toolbar</source>
         <translation>Удалить панель инструментов</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Новый шаблон</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Копия %1</translation>
+    </message>
+    <message>
+        <source>%1 (modified)</source>
+        <translation>%1 (изменено)</translation>
+    </message>
+    <message>
+        <source>Save as new preset…</source>
+        <translation>Сохранить как новую предустановку…</translation>
+    </message>
+    <message>
+        <source>Revert to saved preset</source>
+        <translation>Вернуться к сохранённой предустановке</translation>
+    </message>
+    <message>
+        <source>Use current layout as default</source>
+        <translation>Использовать текущий макет по умолчанию</translation>
+    </message>
+    <message>
+        <source>Use default playlist layout</source>
+        <translation>Использовать макет плейлиста по умолчанию</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Подзаголовки</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation>Слева/справа</translation>
+    </message>
+    <message>
+        <source>Top/Bottom</source>
+        <translation>Сверху/Снизу</translation>
+    </message>
+    <message>
+        <source>Leave empty to group by the display script</source>
+        <translation>Оставьте пустым для группировки по скрипту отображения</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>Выравнивать подзаголовки по краю столбцов с изображениями</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>Показывать обложки под каждым подзаголовком</translation>
+    </message>
+    <message>
+        <source>The display script only applies in single-column mode.</source>
+        <translation>Скрипт отображения применяется только в режиме одного столбца.</translation>
+    </message>
+    <message>
+        <source>Include column layout</source>
+        <translation>Включать макет столбцов</translation>
+    </message>
+    <message>
+        <source>When disabled, applying this preset keeps the existing column layout.</source>
+        <translation>Если отключено, применение этой предустановки сохраняет существующий макет столбцов.</translation>
+    </message>
+    <message>
+        <source>Use current playlist layout</source>
+        <translation>Использовать текущий макет плейлиста</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Переопределить высоту</translation>
     </message>
 </context>
 <context>

@@ -502,7 +502,14 @@ priv fn first_of(year: i64) -> i64 { if fycore.date.civil(year, 1, 1) is .Some(d
 
 /// The statistics of a year, or of the last `days` days, or of all time if both are 0.
 /// `back` has it be for as many days before now.
-priv fn report(mut store: Store, mut x: Index, days: u64, year: i64, back: u64 = 0) -> fycore.history.Report needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+/// What's known about the days from `first` to `last`.
+priv fn report_between(mut store: Store, mut x: Index, first: i64, last: i64) -> fycore.history.Report needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let shelf = shelf_of(mut store, mut x)?
+    let Some(all) = x.listens else { return fycore.history.Report {} }
+    fycore.history.report(fycore.history.History.of(all, first, last), first, last, shelf)
+}
+
+priv fn shelf_of(mut store: Store, mut x: Index) -> fycore.history.Shelf needs { std.sys.Fs } fails { bsqlite.Error } {
     if x.listens is .None { x.listens = .Some(store.listens()?) }
     let shelf = fycore.history.Shelf {}
     for k in x.files.values_view() {
@@ -512,6 +519,11 @@ priv fn report(mut store: Store, mut x: Index, days: u64, year: i64, back: u64 =
         let _ = tracks.insert(k.hash.clone())
         shelf.albums.insert(k.album.clone(), tracks)
     }
+    shelf
+}
+
+priv fn report(mut store: Store, mut x: Index, days: u64, year: i64, back: u64 = 0) -> fycore.history.Report needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
+    let shelf = shelf_of(mut store, mut x)?
     let last = fycore.history.day_of(fycore.date.now_ms())
     let Some(all) = x.listens else { return fycore.history.Report {} }
     let oldest = if all.is_empty() { last } else { fycore.history.day_of(all[0].at) }

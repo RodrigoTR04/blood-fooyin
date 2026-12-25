@@ -62,6 +62,8 @@ pub enum Job {
     /// Reads the tags of some tracks again, or of everything in the library if there are none, even where nothing seems
     /// to have changed.
     ReadAgain { tracks: Vec<fycore.Track> }
+    /// Changes the gain in the headers of Opus files.
+    OpusHeaders { tracks: Vec<fycore.Track>, rule: fyaudio.OpusRule, style: fyaudio.TagStyle }
     /// Makes the database as small and quick as it can be.
     Tidy
     /// Whether to look out for changes in the library's folders.
@@ -99,7 +101,8 @@ pub enum Job {
     CountPlays { hash: str, plays: u64 }
     /// Works out the statistics of the last `days` days, or of all time if it's 0.
     /// Those of a whole year instead if `year` isn't 0.
-    Report { days: u64, year: i64 = 0 }
+    /// Those of a year, of the days between two if they aren't both 0, or of the last days.
+    Report { days: u64, year: i64 = 0, first: i64 = 0, last: i64 = 0 }
     /// Asks for the latest `most` listens that have `find` in them, and forgets all of them.
     /// The same for songs that `stations` played.
     Listens { find: str, most: u64, stations: bool = false }
@@ -964,6 +967,16 @@ priv fn do_job(
             check_listed(mut store, mut x, jobs, found)?
             let _ = found.send(.Note { message: if x.stopping { "Stopped looking. The rest is looked through the next time" } else { "Everything is up to date" } })
         }
+        .OpusHeaders { tracks, rule, style } => {
+            let changed: Vec<fycore.Track> = []
+            let failed: Vec<str> = []
+            for t in tracks {
+                let (wrong, did) = fyaudio.change_opus_header(t.path, rule, style)
+                if !wrong.is_empty() { failed.push("${fycore.archive.last_name(t.path)}: $wrong") } else if did { changed.push(t.clone()) }
+            }
+            if !changed.is_empty() { read_again(mut store, mut x, changed, jobs, found)? }
+            let _ = found.send(.Note { message: if !failed.is_empty() { "Failed to update ${count_of(failed.len(), "file", "files")}. ${failed[0]}" } else if changed.is_empty() { "No Opus header gain changes were needed" } else { "Updated the header gain of ${count_of(changed.len(), "file", "files")}" } })
+        }
         .ReadAgain { tracks } => {
             if tracks.is_empty() {
                 let _ = store.db.exec("UPDATE Tracks SET ModifiedDate = -1")?
@@ -1015,9 +1028,10 @@ priv fn do_job(
         }
         .Regroup { rules, does } => regroup(mut store, mut x, rules, does, found)?
         .CountPlays { hash, plays } => mark(mut store, mut x, [hash.clone()], .None, .None, plays)?
-        .Report { days, year } => {
-            let now = report(mut store, mut x, days, year)?
-            let before: Option<fycore.history.Report> = if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else if days > 0 { .Some(report(mut store, mut x, days, 0, days)?) } else { .None }
+        .Report { days, year, first, last } => {
+            let whole = first != 0 || last != 0
+            let now = if whole { report_between(mut store, mut x, first, last)? } else { report(mut store, mut x, days, year)? }
+            let before: Option<fycore.history.Report> = if whole { .Some(report_between(mut store, mut x, first - (last - first + 1), first - 1)?) } else if year > 0 { .Some(report(mut store, mut x, 0, year - 1)?) } else if days > 0 { .Some(report(mut store, mut x, days, 0, days)?) } else { .None }
             let _ = found.send(.Report { days, report: now, year, first_year: first_year(x), before })
         }
         .StationSong { at, station, artist, title } => store.add_station_song(at, station, artist, title)?

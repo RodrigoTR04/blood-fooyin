@@ -26,7 +26,7 @@ lists that were used for that.
 ### 18. Toolbars
 - C++: Movable, lockable toolbars saved with layouts, and a menu bar that can be moved (src/gui/toolbarmanager.cpp).
 - Port: Toolbars around the layout, locked or moved, with a menu bar that can be in one (blood/app/toolbars.blood).
-- Build: A toolbar that's dragged out as a window of its own; sort presets and DSP windows as commands.
+- Build: A toolbar that's dragged out as a window of its own.
 - Depends on: Nothing.
 
 ### 19. Dragging from and to other programs
@@ -35,22 +35,10 @@ lists that were used for that.
 - Build: Dragging tracks out on X11; dropping tree nodes and filters on other programs.
 - Depends on: Nothing.
 
-### 20. Presets for the whole playlist view
-- C++: Named presets with header, sub-header and row scripts together, "Albums grouped by disc", headers that stay at the top, header artwork and reflections (src/gui/playlist/playlistwidget.cpp:1113, presetregistry.cpp).
-- Port: Three header styles with script fields, headers that stay, and presets for headers, columns and orders, each apart (blood/app/heads.blood, blood/app/presets.blood).
-- Build: One preset for headers and rows with its columns, what a playlist has changed of it, single-column mode.
-- Depends on: Nothing.
-
 ### 21. Playlist tabs and organiser: looks
 - C++: Tabs with script titles, their position, close and clear buttons, double click actions and drag order; an organiser with its own scripts and colours, sorting of everything and empty groups (src/gui/playlist/playlisttabs.cpp, organiser/).
 - Port: Tabs with menus and closing by the middle button; a playlists page with find, order, lengths and groups that can be renamed, ordered, taken apart and deleted (blood/app/switcher.blood). What's folded is forgotten at the end.
 - Build: Tab options, dragging tabs, remembering what's folded.
-- Depends on: Nothing.
-
-### 22. Saving playlists as files
-- C++: Files of removed playlists are deleted or kept, the last state of a deleted one is saved, a format for all of them, saving on exit (src/gui/settings/playlist/playlistsavingpage.cpp, saveplaylistsdialog.cpp).
-- Port: Each or all are saved once, or a folder has them all the time as M3U8 or PLS; the files of removed ones go to the trash (blood/app/mirror.blood:69, blood/library/mirror.blood:38).
-- Build: The switches for removed playlists.
 - Depends on: Nothing.
 
 ### 23. Editing in the list: scripts and layouts
@@ -147,14 +135,14 @@ lists that were used for that.
 
 ### 42. Lyrics searching and saving
 - C++: Save schemes (manual, autosave, after 60 s), save formats and tag names, folder and file name scripts, conflict policy, save all; search rules (skip remaining, skip external if local, skip script), match threshold 75, source order including local, search history, quick search, results marked by timing (src/plugins/lyrics/settings).
-- Port: Where lyrics are looked for and saved, in which order and when (blood/app/lyrics.blood).
-- Build: A table of what each site found, with a match threshold.
+- Port: Where lyrics are looked for and saved, in which order and when, and a table of what each site found, with a preview and an order (blood/app/lyrics.blood).
+- Build: The searches used before; a threshold to choose.
 - Depends on: Nothing.
 
 ### 45. Internet radio: stations and lists
 - C++: A details view, the directory page, columns for language, votes and clicks, an icon grid with captions, a filter bar with lists of countries, languages, tags, codecs and bit rates, hide broken, import options, renaming kept searches (src/plugins/radiobrowser/radiostationdialog.cpp:54, radiobrowserwidget.cpp).
-- Port: Filters that can be pinned, details, pictures in a grid (blood/app/radio_filters.blood, blood/app/station_page.blood).
-- Build: Importing and exporting stations as a window, checking a station's address while it's added, renaming kept searches, more columns, fitting icons to the width.
+- Port: Everything of the C++ version: filters, details, trying an address before it's kept, columns, pictures in a grid, import and export (blood/app/radio.blood, blood/app/station_page.blood, blood/app/radio_filters.blood).
+- Build: Remembering the last search from one start to the next; station numbers in imported files.
 - Depends on: Nothing.
 
 ### 46. Fonts, appearance and adaptive colours of themes
@@ -165,8 +153,8 @@ lists that were used for that.
 
 ### 47. Rating and love symbols and editors
 - C++: Own loved and unloved symbols, colours and sizes per star level, symbol fonts, hover-only editors, hover preview, arrow and delete keys, mixed state (src/gui/settings/guitrackdisplaypage.cpp, src/utils/starrating.cpp).
-- Port: Own symbols for stars, colours and sizes (blood/app/texts.blood).
-- Build: Fonts of their own for the star and heart symbols.
+- Port: Own symbols for stars and hearts, with their colours, sizes and fonts (blood/app/texts.blood).
+- Build: Editors that only show while pointed at.
 - Depends on: Nothing.
 
 ### 48. Icons and tooltips
@@ -179,18 +167,6 @@ lists that were used for that.
 - C++: Status bar with icon, selection and playlist summaries, own scripts for selection and playlist, double and middle click actions, cancel scan, buffering; now-playing output to clipboard and/or file with independent event flags, any line limit, text when stopped (src/gui/widgets/statuswidget.cpp, settings/widgets/statuswidgetpage.cpp, nowplayingoutput/).
 - Port: A status line with an editable script; file output with four cumulative event choices (blood/app/window.blood:216-223, blood/app/texts.blood:186-212).
 - Build: Clickable status line, summaries, clipboard output.
-- Depends on: Nothing.
-
-### 50. Listening statistics and year in review
-- C++: Cards with art, "never played", exporting them as a picture, a range between two dates, the year in review as pages of its own, saved breakdown scripts, listening time by period (src/gui/statistics/chartsdialog.cpp, yearinreviewdialog.cpp, dialog/statisticsdialog.cpp).
-- Port: The same cards and tables (blood/app/charts.blood, blood/app/records.blood) without those. Another range is a number of days, and the year is the port's own page.
-- Build: Those.
-- Depends on: Nothing.
-
-### 51. Listening history devices
-- C++: Table with app and last-imported columns, asks which device a Namida backup is from, lists unmatched tracks, clear per device (src/gui/statistics/listeninghistorydevicesdialog.cpp).
-- Port: Import by path on the Statistics tab, "Save as" exports; rename, merge, remove (blood/app/window.blood:318-322, blood/app/devices.blood:76-90).
-- Build: Those four details.
 - Depends on: Nothing.
 
 ### 52. Autoplaylists
@@ -213,14 +189,14 @@ lists that were used for that.
 
 ### 55. ReplayGain scanning
 - C++: Opus header gain dialog (target volume, only louder), set header gain by hand, scan progress with elapsed time, results dialog, preamp range and step (src/plugins/rgscanner/).
-- Port: Measure per track, album or by tags, save or remove, and where the gain of Opus files goes (blood/app/gain.blood, blood/app/tagging.blood).
-- Build: The window for setting the gain in Opus headers to a loudness.
+- Port: Measure per track, album or by tags, save or remove, where the gain of Opus files goes, and the window for setting it to a loudness (blood/app/gain.blood, blood/app/opus_page.blood).
+- Build: How long measuring took and takes.
 - Depends on: Nothing.
 
 ### 56. Converter
 - C++: Encoder profiles with encoder choice, a results table per file, own DSP chain and preamp, ask per duplicate, preset import/export, settings reset, parallel count, show converted files, float formats, prevent clipping, choice of folder at start, Convert-last and per-preset actions (src/gui/conversion/).
-- Port: The same window: formats, places, processing, presets, up to eight files at a time, and menus that convert at once (blood/app/convert_page.blood).
-- Build: Own encoder profiles beside the ready formats, a chain of effects just for converting, asking for each file that's there already, exporting presets.
+- Port: The same window: formats, encoders of one's own, places, processing with an own chain, presets that can be exported, asking for files that are there already, up to eight files at a time, and menus that convert at once (blood/app/convert_page.blood, blood/app/convert_file.blood).
+- Build: The notes that say why CUE sheets can't be written.
 - Depends on: Nothing.
 
 ### 57. File operations
@@ -242,12 +218,6 @@ lists that were used for that.
 - Port: Several folders, categories, frame rate, random and full screen (blood/app/scenes.blood).
 - Build: A window of its own; kept presets by category.
 - Depends on: Multi-window.
-
-### 60. Internet radio guide
-- C++: Browse by country, language, tag and codec; sections and presets can be added and the start entry chosen, including the last search; folding is remembered (src/plugins/radiobrowser/radioguideconfigdialog.cpp).
-- Port: Own sections and choices, countries, and what's there at the start (blood/app/guide_page.blood).
-- Build: Browsing by language and codec.
-- Depends on: Nothing.
 
 ### 61. Shared statistics between copies of a track
 - C++: Regroup by script with merge and split policies, choose statistics to reset for a group, preview, write to file tags, cancel, progress (src/gui/trackstatisticsdialog.cpp).
@@ -275,8 +245,8 @@ lists that were used for that.
 
 ### 66. DSP chains
 - C++: Any DSP any number of times, separate per-track and master chains, a DSP list selector, effect panels as layout parts, silence skipping with its length and level, conversion of some rates only by a typed list (src/core/engine/dsp/dspchainstore.cpp:123).
-- Port: Six effects, once each, orderable, with sound presets; the same ranges for speed and pitch (blood/app/equaliser.blood).
-- Build: Length and level for skipping silence; chains only if wanted.
+- Port: Six effects, once each, orderable, with sound presets, how long and how quiet a silence is that's skipped, and the same ranges for speed and pitch (blood/app/equaliser.blood).
+- Build: Effects more than once, and those after mixing; conversion of some rates only.
 - Depends on: Nothing.
 
 ### 68. Network: proxy and streams
@@ -297,12 +267,6 @@ lists that were used for that.
 - Build: Upload own covers (needs a decision: sends files to a third party), client id.
 - Depends on: Nothing.
 
-### 71. Notifications, MPRIS and sleep
-- C++: Each notification button chosen (default play/pause and next), largest art size, any timeout to 60 s, portal backend (src/plugins/notify, mpris, sleepinhibitor).
-- Port: One switch for buttons, timeouts from a list (blood/app/telling.blood:88-95).
-- Build: Per-button switches.
-- Depends on: Nothing.
-
 ### 72. Audio CD
 - C++: Refuses mixed-mode discs with a message, drive-in-use reservation, padded frame and corrected/failed read counts, read-speed support message, AccurateRip check while copying with database checksums, editing all fields, reporting (src/plugins/cdda/).
 - Port: Play, add, copy, look up names, compare, read offset, secure mode, speed (blood/app/cds.blood:258-319).
@@ -311,8 +275,8 @@ lists that were used for that.
 
 ### 73. Verification reports
 - C++: Result table, warnings, which AccurateRip version matched, database checksums, incomplete and unsupported states, saved with a chooser (src/gui/verification/verificationcontroller.cpp).
-- Port: A text report with good and unmatched counts (blood/app/rip.blood:152-179, blood/app/check.blood:99-116).
-- Build: The missing lines and states.
+- Port: The C++ version's report, with the sums others have and which version matched (blood/app/rip.blood, blood/app/check.blood).
+- Build: Going on when one track can't be read, which stops the comparison here.
 - Depends on: Nothing.
 
 ### 74. Quick tags and run services
@@ -321,16 +285,10 @@ lists that were used for that.
 - Build: Context menu entries, script names, reorder.
 - Depends on: Context menus.
 
-### 75. Tracker modules and game music
-- C++: Stereo separation in steps of 1 (default 100), other ranges as the pages (src/plugins/openmpt, gme).
-- Port: Steps of 10 (blood/app/songs.blood:90).
-- Build: Finer steps.
-- Depends on: Nothing.
-
 ### 76. Messages and progress
 - C++: Log with levels, level choice, wrapping, copy; a dismissable banner; progress with elapsed and estimated time (src/gui/logging/logwidget.cpp, widgets/elapsedprogressdialog.cpp).
-- Port: A message list with find, save, clear; percentage and stop (blood/app/messages.blood:85-86).
-- Build: Levels and elapsed time.
+- Port: A list with levels, a level to choose, wrapping, copying, find and save (blood/app/messages.blood).
+- Build: Elapsed and estimated time.
 - Depends on: Nothing.
 
 ## 5. Rarely noticed, or out of scope

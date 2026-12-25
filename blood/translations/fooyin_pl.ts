@@ -1207,6 +1207,30 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Kopia „%1”</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>Dodaj szablon</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Zmień nazwę szablonu</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>Zmień nazwę wyszukiwania</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>Profil kodera</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Nazwa</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>Dodać zaimportowane stacje do „Moich stacji”, czy zastąpić bieżącą listę?</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation type="unfinished">Nowy układ</translation>
     </message>
@@ -1263,12 +1287,20 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Utwórz</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>Dodaj</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Resetuj</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Zastąp</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1433,12 +1465,32 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Listy odtwarzania</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>Importuj profile konwertera</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>Eksportuj profil konwertera</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>Importuj stacje radiowe</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>Eksportuj stacje radiowe</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>Kolejka</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>Motywy</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>Importowanie stacji radiowych…</translation>
     </message>
 </context>
 <context>
@@ -1520,10 +1572,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Kolumny</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nazwa</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Do lewej</translation>
     </message>
@@ -1589,6 +1637,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Configure…</source>
         <translation>Konfiguruj…</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>Plik profilów jest niepoprawny lub pusty.</translation>
     </message>
 </context>
 <context>
@@ -1682,12 +1737,20 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>32-bitowe</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32-bitowa liczba zmiennoprzecinkowa</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>poziom %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>VBR z jakością %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>Pytaj</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -1704,6 +1767,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Load</source>
         <translation>Wczytaj</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Importuj…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Eksportuj…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -1728,6 +1799,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>%1% previews</source>
         <translation>próbek: %1%</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Zaktualizuj</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -1784,10 +1859,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Settings…</source>
         <translation>Ustawienia…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>Pytaj</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -1808,6 +1879,21 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Details</source>
         <translation type="unfinished">Szczegóły</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>Urządzenie</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Wyczyść…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Usuń…</translation>
     </message>
 </context>
 <context>
@@ -1854,10 +1940,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Switch orientation</source>
         <translation>Zmień orientację</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Zastąp</translation>
     </message>
     <message>
         <source>Split</source>
@@ -1960,6 +2042,22 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Mono</source>
         <translation>Mono</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>Minimalny czas trwania ciszy, aby aktywować usuwanie:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>Próg wykrywania ciszy:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>Nie pomijaj początkowej ciszy</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>Pomijaj ciszę w środku utworu</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2204,6 +2302,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Nowy szablon</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>Zmień nazwę wyszukiwania</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>Usuń wyszukiwanie</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>Rozwiń wszystkie</translation>
     </message>
@@ -2226,10 +2332,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Add Section</source>
         <translation>Dodaj sekcję</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>Dodaj szablon</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2390,6 +2492,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Następny utwór</translation>
     </message>
     <message>
+        <source>Sort by %1</source>
+        <translation>Sortuj po „%1”</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Karta</translation>
     </message>
@@ -2483,6 +2589,22 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Lyrics settings…</source>
         <translation>Ustawienia tekstu…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Wyszukiwanie…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Zsynchronizowane</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>Nie znaleziono tekstu</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Zastosuj</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -2531,16 +2653,20 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Zsynchronizowane teksty będą przewijane</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>Zsynchronizowane</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>Wybierz tekst</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>Plik profilu nie mógł zostać zapisany.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>Nie udało się otworzyć pliku profilów.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>Nie udało się eksportować układu</translation>
@@ -2569,6 +2695,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Usuń informacje ReplayGain z plików</translation>
     </message>
     <message>
+        <source>Opus header gain…</source>
+        <translation>Wzmocnienie nagłówka Opus…</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation type="unfinished">Okładka</translation>
     </message>
@@ -2593,10 +2723,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation type="unfinished">Narzędzia</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>Lista utworów</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>Dodaj własną stację…</translation>
     </message>
@@ -2611,6 +2737,14 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>Otwórz stronę radio-browser.info</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>Importuj stacje…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>Eksportuj stacje…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2643,6 +2777,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Centre</source>
         <translation>Do środka</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Tryb pojedynczej kolumny</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -2710,6 +2848,25 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Restore defaults</source>
         <translation>Przywróć ustawienia domyślne</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Informacje</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Ostrzeżenie</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Krytyczne</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>Skopiuj dziennik</translation>
     </message>
 </context>
 <context>
@@ -3333,10 +3490,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Reset Page</source>
         <translation>Resetuj stronę</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Zastosuj</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -4202,10 +4355,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Maksymalna liczba linii:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>Urządzenie</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation type="unfinished">Wyjście:</translation>
     </message>
@@ -4454,6 +4603,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Zapisz metadane</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>Lista utworów</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>Albumy pogrupowane wg płyt</translation>
     </message>
@@ -4480,10 +4633,6 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Display script:</source>
         <translation>Skrypt wyświetlania:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Zaktualizuj</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -4804,6 +4953,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>Nie znaleziono żadnych stacji w pliku.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -4843,6 +4999,18 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>Stacja</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>Liczba głosów</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>Liczba klików</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>Najwięcej głosów</translation>
@@ -4920,6 +5088,13 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Bit depth</source>
         <translation>Głębia bitowa</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Gatunki</translation>
     </message>
 </context>
 <context>
@@ -5050,6 +5225,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
 <context>
     <name>setup</name>
     <message>
+        <source>Opus Header Gain</source>
+        <translation>Wzmocnienie nagłówka Opus</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Ustawienia przewodnika radiowego</translation>
     </message>
@@ -5176,6 +5355,22 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <source>Enter a station name and stream URL.</source>
         <translation>Wprowadź nazwę stacji i adres URL jej strumienia.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>Oczekiwanie na sprawdzenie…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>Sprawdzanie stacji…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>Stacja sprawdzona. Szukanie szczegółów stacji…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>Nie udało się sprawdzić stacji.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -5196,6 +5391,37 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Add separator</source>
         <translation>Dodaj separator</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Nowy szablon</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Kopia %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Nagłówki drugiego rzędu</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Lewo/Prawo</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>Wyrównuj nagłówki drugiego rzędu do krawędzi kolumn obrazków</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>Wyświetlaj okładki pod każdym nagłówkiem drugiego rzędu</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Zastąp wysokość</translation>
     </message>
 </context>
 <context>

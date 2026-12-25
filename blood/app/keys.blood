@@ -54,7 +54,7 @@ pub struct KeysPage {
 }
 
 /// What it's called in the session, what it does, its usual keys, and whether it's about what's selected in a list.
-const ACTIONS: [(str, str, str, bool); 183] = [
+const ACTIONS: [(str, str, str, bool); 195] = [
     ("play", "Play/Pause", "Space|Ctrl+Space", false)
     ("stop", "Stop", "", false)
     ("next", "Next", "", false)
@@ -125,6 +125,18 @@ const ACTIONS: [(str, str, str, bool); 183] = [
     ("quick-7", "Quick Tagger button 7", "", true)
     ("quick-8", "Quick Tagger button 8", "", true)
     ("quick-9", "Quick Tagger button 9", "", true)
+    ("sort-1", "Sort by preset 1", "", true)
+    ("sort-2", "Sort by preset 2", "", true)
+    ("sort-3", "Sort by preset 3", "", true)
+    ("sort-4", "Sort by preset 4", "", true)
+    ("sort-5", "Sort by preset 5", "", true)
+    ("sort-6", "Sort by preset 6", "", true)
+    ("sort-7", "Sort by preset 7", "", true)
+    ("sort-8", "Sort by preset 8", "", true)
+    ("sort-9", "Sort by preset 9", "", true)
+    ("sort-10", "Sort by preset 10", "", true)
+    ("sort-11", "Sort by preset 11", "", true)
+    ("sort-12", "Sort by preset 12", "", true)
     ("remove", "Remove", "Delete|Ctrl+Delete", true)
     ("up", "Move up", "", true)
     ("down", "Move down", "", true)
@@ -241,8 +253,18 @@ const ACTIONS: [(str, str, str, bool); 183] = [
 ]
 
 
+/// What an action is called. Those for orders say which.
+pub fn Player.action_name(p: Player, i: u64) -> str {
+    if ACTIONS[i].0.starts_with("sort-") {
+        let own = p.order_name(fycore.leading_number(ACTIONS[i].0[5..]))
+        if !own.is_empty() { return p.look.fill("Sort by %1", [own]) }
+    }
+    p.look.say(ACTIONS[i].1)
+}
+
 /// What the C++ version calls some of them, which its layouts have in them.
-const CPP_ACTIONS: [(str, str); 132] = [
+const CPP_ACTIONS: [(str, str); 144] = [
+    ("sort-1", "Edit.Sort.Preset.0"), ("sort-2", "Edit.Sort.Preset.1"), ("sort-3", "Edit.Sort.Preset.2"), ("sort-4", "Edit.Sort.Preset.3"), ("sort-5", "Edit.Sort.Preset.4"), ("sort-6", "Edit.Sort.Preset.5"), ("sort-7", "Edit.Sort.Preset.6"), ("sort-8", "Edit.Sort.Preset.7"), ("sort-9", "Edit.Sort.Preset.8"), ("sort-10", "Edit.Sort.Preset.9"), ("sort-11", "Edit.Sort.Preset.10"), ("sort-12", "Edit.Sort.Preset.11")
     ("lookup", "Tracks.LookupMetadata"), ("lookup-disc", "Tracks.LookupMetadataByDiscToc"), ("lookup-id", "Tracks.LookupMetadataById")
     ("play", "Playback.PlayPause"), ("stop", "Playback.Stop"), ("next", "Playback.Next"), ("previous", "Playback.Previous")
     ("louder", "Volume.VolumeUp"), ("quieter", "Volume.VolumeDown"), ("mute", "Volume.Mute"), ("stop-after", "Playback.StopAfterCurrent")
@@ -332,7 +354,7 @@ fn action_id(n: u64) -> str {
 /// What a button in a layout does, how it's called, and whether it can do it now.
 fn Player.button_for(p: Player, name: str) -> Option<(u64, str, bool)> {
     let .Some(n) = action_called(name) else { return .None }
-    .Some((n, ACTIONS[n].1.clone(), !ACTIONS[n].3 || p.on_list()))
+    .Some((n, p.action_name(n), !ACTIONS[n].3 || p.on_list()))
 }
 
 priv fn usual_keys() -> Vec<str> { [a.2.clone() for a in ACTIONS] }
@@ -385,7 +407,7 @@ priv fn problem_of(c: Chord) -> str {
 fn Player.clash_text(p: Player) -> str {
     let .Some(c) = p.keys.clash else { return "" }
     let text = c.text()
-    let names = [p.look.say(ACTIONS[i].1) for i in 0..ACTIONS.len() if p.keys.changing != .Some(i) && p.keys.chords[i].split("|").contains(text)]
+    let names = [p.action_name(i) for i in 0..ACTIONS.len() if p.keys.changing != .Some(i) && p.keys.chords[i].split("|").contains(text)]
     p.look.fill("%1 is already assigned to %2", [text, std.text.join(names, ", ")])
 }
 
@@ -440,11 +462,11 @@ pub fn Player.do_named(mut p: Player, name: str, mut out: Vec<fyaudio.Command>, 
 
 /// Whether the keys for a list make sense now.
 pub fn Player.on_list(p: Player) -> bool {
-    (p.editor is .None || p.editor_here) && !p.fills() && !p.looks_up() && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.station.open && !p.skin_page.open && !p.paint.open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && (p.free.port is .None) && !p.radio.guide.editing && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
+    (p.editor is .None || p.editor_here) && !p.fills() && !p.looks_up() && !p.folders_open && !p.gain_open && !p.songs_open && !p.menu_page_open && !p.part_page.open && !p.station.open && !p.skin_page.open && !p.paint.open && !p.scenes.open && !p.cds.open && !p.auto_page.open && !p.settings_open && !p.playback_open && !p.list_page.page_open && !p.texts.open && !p.quick.open && !p.details.open && !p.arrange.open && !p.places_page.open && !p.switcher.open && !p.free.open && !p.free.quick && (p.free.port is .None) && !p.radio.guide.editing && !p.opus.open && p.free.floating.is_empty() && (p.bars.open is .Nothing) && !p.sharing.open && !p.messages.open && !p.scripts.open && !p.columns_page.open && !p.equaliser_open && !p.convert_page.open && !p.scrobble.open && !p.organise.open && !p.keys.open && !p.check_page.open && !p.covers.open && !((p.words.open || p.lyrics.find.open) && (p.tab is .Lyrics))
 }
 
 /// Where each action is among the shortcuts, as in the C++ version.
-const ACTION_GROUPS: [(str, str); 183] = [
+const ACTION_GROUPS: [(str, str); 195] = [
     ("play", "Playback")
     ("stop", "Playback")
     ("next", "Playback")
@@ -515,6 +537,18 @@ const ACTION_GROUPS: [(str, str); 183] = [
     ("quick-7", "Tracks/Tagging")
     ("quick-8", "Tracks/Tagging")
     ("quick-9", "Tracks/Tagging")
+    ("sort-1", "Edit/Sort")
+    ("sort-2", "Edit/Sort")
+    ("sort-3", "Edit/Sort")
+    ("sort-4", "Edit/Sort")
+    ("sort-5", "Edit/Sort")
+    ("sort-6", "Edit/Sort")
+    ("sort-7", "Edit/Sort")
+    ("sort-8", "Edit/Sort")
+    ("sort-9", "Edit/Sort")
+    ("sort-10", "Edit/Sort")
+    ("sort-11", "Edit/Sort")
+    ("sort-12", "Edit/Sort")
     ("remove", "Edit")
     ("up", "Edit")
     ("down", "Edit")
@@ -695,6 +729,7 @@ priv fn message_of(name: str) -> Option<Msg> {
         "up" => .ShiftSelected { down: false }
         "down" => .ShiftSelected { down: true }
         "love" => .ToggleLove
+        "sort-1" | "sort-2" | "sort-3" | "sort-4" | "sort-5" | "sort-6" | "sort-7" | "sort-8" | "sort-9" | "sort-10" | "sort-11" | "sort-12" => .Arrange(.Nth(fycore.leading_number(name[5..].clone())))
         "quick-1" | "quick-2" | "quick-3" | "quick-4" | "quick-5" | "quick-6" | "quick-7" | "quick-8" | "quick-9" => .Quick(.Press(fycore.leading_number(name[6..].clone())))
         "restart" => .Restart
         "find-next" => .Searches(.Next)
@@ -716,7 +751,7 @@ priv fn message_of(name: str) -> Option<Msg> {
         "open-folder" => .Choose(.OpenFolder)
         "address" => .Ask(.Open(.Address))
         "save-list" => .Choose(.Save)
-        "save-lists" => .Choose(.SaveAll)
+        "save-lists" => .Ask(.Open(.SaveFormat))
         "new-auto" => .Auto(.New)
         "edit-auto" => .Auto(.Edit)
         "rename-list" => .ForList(.Rename(0))
@@ -868,7 +903,7 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
             for i in 0..ACTIONS.len() {
                 if i == n || !p.keys.chords[i].split("|").contains(text) { continue }
                 p.keys.chords[i] = std.text.join([k.clone() for k in p.keys.chords[i].split("|") if k != text], "|")
-                p.message = if p.keys.chords[i].is_empty() { p.look.fill("\"%1\" has no shortcut any more", ["${ACTIONS[i].1}"]) } else { p.look.fill("\"%1\" doesn't have %2 any more", ["${ACTIONS[i].1}", "${text}"]) }
+                p.message = if p.keys.chords[i].is_empty() { p.look.fill("\"%1\" has no shortcut any more", ["${p.action_name(i)}"]) } else { p.look.fill("\"%1\" doesn't have %2 any more", ["${p.action_name(i)}", "${text}"]) }
             }
             let had = p.keys.chords[n].clone()
             if !p.keys.adding || had.is_empty() { p.keys.chords[n] = text } else if !had.split("|").contains(text) { p.keys.chords[n] = "$had|$text" }
@@ -961,11 +996,11 @@ pub fn draw_key_page(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Field
     v.scroll("keys", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
         let wanted = fycore.text.lower(fycore.text.trimmed(p.keys.find))
         for i in 0..ACTIONS.len() {
-            if !wanted.is_empty() && !fycore.text.lower("${p.look.say(ACTIONS[i].1)} ${p.keys.chords[i]}").contains(wanted) { continue }
+            if !wanted.is_empty() && !fycore.text.lower("${p.action_name(i)} ${p.keys.chords[i]}").contains(wanted) { continue }
             let waiting = p.keys.changing == .Some(i)
             let keys = p.keys.chords[i].replace("|", ", ")
             v.row("action-$i", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("what", p.look.say(ACTIONS[i].1), .Fixed { pt: name_width }, .Fixed { pt: 20.0 }, plain)
+                v.text_box("what", p.action_name(i), .Fixed { pt: name_width }, .Fixed { pt: 20.0 }, plain)
                 v.text_box("keys", if waiting { p.look.say("Press the keys…") } else { keys }, .Fixed { pt: std.num.max(width - name_width - 500.0, 90.0) }, .Fixed { pt: 20.0 }, if waiting { strong } else { muted })
                 button(mut v, p.look, "change", if waiting { p.look.say("Cancel") } else { p.look.say("Change") }, ui.kit.ButtonStyle { kind: if waiting { .Primary } else { .Secondary }, size: .Sm }, .Keys(.Change(i)))
                 if !keys.is_empty() && !waiting {

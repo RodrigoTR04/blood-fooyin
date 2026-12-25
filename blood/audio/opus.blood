@@ -112,3 +112,62 @@ pub fn move_opus_gain(t: fycore.Track, header: i64, to: OpusGain) -> Option<(fyc
     }
     .Some((out, header + by))
 }
+
+/// How the header of a file is changed by itself.
+pub struct OpusRule {
+    pub to: OpusGain = .Track
+    /// The gain that it gets, in decibels, whatever the tags say.
+    pub set: Option<f64> = .None
+    /// How loud files get, in decibels. The usual gains are for 89 of them.
+    pub target: i64 = 89
+    /// Whether files that are too loud stay as they are.
+    pub louder: bool = false
+}
+
+/// What a tag says in parts of 256 to the decibel, for files that are to be as loud as Opus files usually are.
+priv fn wanted_gain(t: fycore.Track, raw: str, usual: str) -> Option<i64> {
+    if raw_gain(t, raw) is .Some(n) { return .Some(n) }
+    let all = t.extra_tag(usual)
+    if all.is_empty() { return .None }
+    let text = fycore.text.lower(all[0]).replace("db", "")
+    .Some(std.f64.round((fycore.number.to_double(fycore.text.trimmed(text))? - 5.0) * 256.0).to_i64())
+}
+
+pub fn has_opus_gain(t: fycore.Track, album: bool) -> bool { !(wanted_gain(t, if album { "R128_ALBUM_GAIN" } else { "R128_TRACK_GAIN" }, if album { "REPLAYGAIN_ALBUM_GAIN" } else { "REPLAYGAIN_TRACK_GAIN" }) is .None) }
+
+/// What the header and the tags become. It's `.None` if they don't fit there, and the same as before if nothing changes.
+pub fn apply_rule(t: fycore.Track, header: i64, r: OpusRule) -> Option<(fycore.Track, i64)> {
+    let track = wanted_gain(t, "R128_TRACK_GAIN", "REPLAYGAIN_TRACK_GAIN")
+    let album = wanted_gain(t, "R128_ALBUM_GAIN", "REPLAYGAIN_ALBUM_GAIN")
+    let by: i64 = 0
+    if r.set is .Some(db) { by = std.f64.round(db * 256.0).to_i64() - header } else if r.to == .Nothing { by = -header } else {
+        let own = (if r.to == .Album { album } else { track }) ?? return .Some((t.clone(), header))
+        by = own + (r.target - 84) * 256
+        if r.louder && by <= 0 { return .Some((t.clone(), header)) }
+    }
+    if !fits_16(header + by) { return .None }
+    let out = t.clone()
+    for one in [("R128_TRACK_GAIN", track, "REPLAYGAIN_TRACK_GAIN"), ("R128_ALBUM_GAIN", album, "REPLAYGAIN_ALBUM_GAIN")] { if one.1 is .Some(n) {
+        if !fits_16(n - by) { return .None }
+        out.set_tag(one.0, ["${n - by}"])
+        // One of the two is enough, and the other would be wrong now.
+        out.set_tag(one.2, [])
+    } }
+    .Some((out, header + by))
+}
+
+/// Changes the header of a file. Gives what went wrong, or nothing, and whether anything changed.
+pub fn change_opus_header(path: str, r: OpusRule, style: TagStyle) -> (str, bool) needs { TagLib, std.Unsafe, std.sys.Fs } {
+    let header = opus_header(path) ?? return ("it isn't an Opus file", false)
+    let t = read_tags(path)
+    t.path = path.clone()
+    let new = apply_rule(t, header, r) ?? return ("the gain doesn't fit", false)
+    if new.1 == header { return ("", false) }
+    let names: Vec<str> = ["R128_TRACK_GAIN", "R128_ALBUM_GAIN", "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_ALBUM_GAIN"]
+    let wrong = write_only_tags(new.0, names, style)
+    if !wrong.is_empty() { return (wrong, false) }
+    if set_opus_header(path, new.1) { return ("", true) }
+    // Half of it would make the file too loud or too quiet.
+    let _ = write_only_tags(t, names, style)
+    ("the gain can't be put in its header", false)
+}

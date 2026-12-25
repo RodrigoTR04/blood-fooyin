@@ -237,6 +237,8 @@ priv fn show_thumbs(mut r: ui.app.Runner<Win, Msg>, mut p: Player, requests: std
                 let below = mirrored_image(image, p.size("PlaylistWidget/ArtworkReflectionHeight") / 100.0, p.size("PlaylistWidget/ArtworkReflectionOpacity") / 100.0)
                 let _ = r.with_window(.Main) { mut sh => mirror = sh.upload_image(below.rgba.view_of(), below.width, below.height) }
             }
+            p.note_tint(f.key, f.tint)
+            if f.key.starts_with("stats ") { p.review.images.insert(f.key.clone(), image.clone()) }
             p.thumbs.insert(f.key.clone(), Thumb { mirror, art: if id.is_none() { .None } else { .Some(Artwork { image: id, width: image.width, height: image.height }) }, used: old.used })
         }
         r.invalidate(.Main)
@@ -651,6 +653,91 @@ priv fn pass_on_files(mut r: ui.app.Runner<Win, Msg>, mut p: Player, jobs: std.s
 priv const PRESSED: u64 = 4
 priv const LET_GO: u64 = 5
 
+/// Reads or writes a file with presets of the converter.
+priv fn use_converter_file(mut p: Player) needs { std.sys.Fs } {
+    let (path, writes) = p.converter_file.clone()
+    p.converter_file = no_converter_file()
+    if writes {
+        p.message = if (try std.sys.Fs.write(path, std.bytes.of_str(converter_file_text([p.marked_preset()])))).is_ok() { p.look.fill("Saved in %1", [path]) } else { p.look.say("The preset file could not be written.") }
+        return
+    }
+    let size = if (try std.sys.Fs.stat(path)).ok() is .Some(s) { s.len } else { 0 }
+    let text = if size > 0 && size < 4_000_000 { (try std.sys.Fs.read_text(path)).ok() ?? "" } else { "" }
+    if text.is_empty() { p.message = p.look.say("The preset file could not be opened.") } else { p.take_converter_file(text) }
+}
+
+
+/// Draws a page of a year, or all of the charts, in a window that isn't shown, and saves that. The screen's own window
+/// can't be read from everywhere.
+priv fn paint_page(mut p: Player, path: str, whole: bool) -> bool needs { std.sys.Process, ui.WindowHost } {
+    let size: (f32, f32) = if whole { (1200.0, p.charts_high(1200.0)) } else { p.review_size() }
+    if size.1 <= 0.0 { return false }
+    // It has pictures and fonts of its own.
+    let signs = p.signs.clone()
+    p.signs = Signs {}
+    let fonts = p.fonts.clone()
+    let families = p.free.families_set.clone()
+    let scale = p.scale_set
+    let art: Map<str, Option<Artwork>> = Map.new()
+    p.fonts = ("\u{1}", "\u{1}")
+    p.free.families_set = []
+    p.free.slanted = false
+    p.scale_known = false
+    let worked = false
+    let turn: u64 = 0
+    let r = ui.app.Runner.open_headless<Win, Msg>(if whole { .Scale1x } else { .Retina2x })
+    defer r.close()
+    while r.next(
+        mut p,
+        { _p, mut sh => sh.window_with(.Main, "", ui.app.WindowSpec.standard(size.0, size.1)) },
+        { _, p, mut v => if whole { draw_charts_whole(p, mut v, size.0, size.1) } else { draw_review_alone(p, mut v) } },
+        { mut _p, move _msg, mut _cmds => },
+    ) {
+        turn += 1
+        if turn == 1 {
+            for key in [k.clone() for k in p.review.images.keys_view()] {
+                let image = p.review.images.lookup(key) ?? continue
+                let id = ui.ImageId.none()
+                let _ = r.with_window(.Main) { mut sh => id = sh.upload_image(image.rgba.view_of(), image.width, image.height) }
+                if p.thumbs.remove(key) is .Some(t) {
+                    art.insert(key.clone(), t.art)
+                    p.thumbs.insert(key.clone(), Thumb { art: .Some(Artwork { image: id, width: image.width, height: image.height }), ..t })
+                }
+            }
+        }
+        set_fonts(mut r, mut p)
+        show_signs(mut r, mut p)
+        r.invalidate(.Main)
+        if turn == 6 { let _ = r.with_window(.Main) { mut sh => worked = sh.screenshot(path) } }
+        if turn >= 6 { r.request_quit() }
+        if turn > 9 { break }
+    }
+    for key in [k.clone() for k in art.keys_view()] { if p.thumbs.remove(key) is .Some(t) { p.thumbs.insert(key.clone(), Thumb { art: art.lookup(key) ?? .None, ..t }) } }
+    p.signs = signs
+    p.fonts = fonts
+    p.free.families_set = families
+    p.free.slanted = true
+    p.scale_set = scale
+    p.scale_known = true
+    worked
+}
+
+/// Saves pictures of the charts, and of a year's pages one after another.
+priv fn save_pages(mut r: ui.app.Runner<Win, Msg>, mut p: Player) needs { std.sys.Process, ui.WindowHost } {
+    if !p.charts_file.is_empty() {
+        let path = std.mem.take(mut p.charts_file)
+        let worked = paint_page(mut p, path, true)
+        p.message = if worked { p.look.fill("Saved in %1", [path]) } else { p.look.fill("%1 can't be written", [path]) }
+        r.invalidate(.Main)
+        return
+    }
+    while p.review_file() is .Some(path) {
+        let worked = paint_page(mut p, path, false)
+        p.review_saved(worked)
+        r.invalidate(.Main)
+    }
+}
+
 /// Passes on what the desktop wants, and wakes the window each time so that it's done at once.
 priv fn pass_on(asks: std.sync.Channel<fydesktop.Ask>, orders: std.sync.Channel<fydesktop.Ask>, window: Atomic<u64>) needs { Waker } {
     while (try asks.recv()).ok() is .Some(ask) {
@@ -1050,6 +1137,11 @@ priv fn show(
         p.fit_words(height)
         let to_clipboard = std.mem.take(mut p.arrange.to_clipboard)
         if !to_clipboard.is_empty() { let _ = r.with_window(.Main) { mut sh => let _ = sh.clipboard_write(to_clipboard) } }
+        if !p.converter_file.0.is_empty() {
+            use_converter_file(mut p)
+            r.invalidate(.Main)
+        }
+        save_pages(mut r, mut p)
         if p.words.wants_paste {
             p.words.wants_paste = false
             if ui.engine.host_clipboard_read(r.window_handle(.Main)) is .Some(text) { p.paste_words(text) }

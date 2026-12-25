@@ -136,6 +136,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nómine</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Gardar</translation>
     </message>
@@ -282,10 +286,6 @@
         <translation type="unfinished">Columnes</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nómine</translation>
-    </message>
-    <message>
         <source>Add</source>
         <translation type="unfinished">Adjunter</translation>
     </message>
@@ -306,6 +306,10 @@
     <message>
         <source>Load</source>
         <translation type="unfinished">Cargar</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Actualisar</translation>
     </message>
     <message>
         <source>Browse…</source>
@@ -338,6 +342,21 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Detallies</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Aparate</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation type="unfinished">Vacuar…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Remover…</translation>
     </message>
 </context>
 <context>
@@ -522,6 +541,13 @@
     <message>
         <source>Library Filter</source>
         <translation type="unfinished">Filtre del biblioteca</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation type="unfinished">Information</translation>
     </message>
 </context>
 <context>
@@ -733,10 +759,6 @@
         <translation type="unfinished">Rute:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation type="unfinished">Aparate</translation>
-    </message>
-    <message>
         <source>Device:</source>
         <translation type="unfinished">Aparate:</translation>
     </message>
@@ -763,10 +785,6 @@
     <message>
         <source>Left/Right:</source>
         <translation type="unfinished">Levul/dextri:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Actualisar</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -882,6 +900,13 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nómine de playlist</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Levul/dextri</translation>
     </message>
 </context>
 <context>

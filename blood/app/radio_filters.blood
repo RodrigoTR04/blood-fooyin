@@ -94,12 +94,12 @@ fn station_view_rows() -> Vec<(str, str, str, str, str, str)> {
     [
         ("$g/Tab1", "", "tab", "", "General", ""), ("$g/Title1", "", "title", "", "Click Behaviour", ""), ("$g/DoubleClickAction", "DoubleClickAction", does.clone(), "5", "Double-click", ""), ("$g/MiddleClickAction", "MiddleClickAction", does, "0", "Middle-click", "")
         ("$g/PlaybackOnSend", "PlaybackOnSend", "flag", "true", "Start playback immediately", ""), ("$g/Title2", "", "title", "", "Search", ""), ("$g/ShowFilterBar", "ShowFilterBar", "flag", "true", "Show search bar", "")
-        ("$g/HideBroken", "HideBroken", "flag", "true", "Hide broken stations", "Exclude stations marked as broken by radio-browser.info from search results"), ("$g/Tab2", "", "tab", "", "Appearance", "")
+        ("$g/Columns", "", "text", "0,1,4,5", "Columns", ""), ("$g/LatestSearch", "", "text", "", "Latest Search", ""), ("$g/AutoFitArtwork", "AutoFitArtwork", "flag", "false", "Fit icons to available width", "Resize artwork to fill the available width using the preferred size.\nCtrl+Scroll changes the number of columns. Automatic horizontal gaps are treated as zero."), ("$g/SendClicks", "", "flag", "true", "Send clicks to radio-browser.info", "Report played stations to radio-browser.info so click counts and station statistics stay up to date"), ("$g/HideBroken", "HideBroken", "flag", "true", "Hide broken stations", "Exclude stations marked as broken by radio-browser.info from search results"), ("$g/Tab2", "", "tab", "", "Appearance", "")
         ("$g/Display", "Display", "word 0:Columns|1:Icons", "0", "Display mode", ""), ("$g/Captions", "Captions", "word 0:Right|1:Bottom", "0", "Caption placement", ""), ("$g/ShowHeader", "ShowHeader", "flag", "true", "Show header", ""), ("$g/ShowScrollbar", "ShowScrollbar", "flag", "true", "Show scrollbar", "")
         ("$g/AlternatingRows", "AlternatingRows", "flag", "true", "Alternating row colours", ""), ("$g/ShowIcons", "ShowIcons", "flag", "true", "Show station icons", ""), ("$g/ShowSavedIcons", "ShowSavedIcons", "flag", "true", "Show saved station icons", "Show an indicator for stations already in My Stations")
-        ("$g/ShowToolTips", "ShowToolTips", "flag", "true", "Show station tooltips", "Show station details when hovering over station rows and icons"), ("$g/SeparateSavedView", "SeparateSavedView", "flag", "false", "Remember My Stations display separately", "")
+        ("$g/ShowToolTips", "ShowToolTips", "flag", "true", "Show station tooltips", "Show station details when hovering over station rows and icons"), ("$g/SeparateSavedView", "SeparateSavedView", "flag", "false", "Remember My Stations display separately", "Remember display mode and columns separately when browsing My Stations")
         ("$g/SavedDisplay", "SavedDisplay", "word 0:Columns|1:Icons", "0", "Display mode of My Stations", ""), ("$g/Title3", "", "title", "", "Icon Mode", ""), ("$g/IconSize", "IconSize", "number 16 512 4 px", "36", "Icon size", ""), ("$g/IconCornerRadius", "IconCornerRadius", "number 0 50 1 %", "20", "Icon corner radius", "")
-        ("$g/IconHorizontalGap", "IconHorizontalGap", "number -1 100 1 px", "-1", "Horizontal gap", ""), ("$g/IconVerticalGap", "IconVerticalGap", "number 0 100 1 px", "8", "Vertical gap", ""), ("$g/UniformIcons", "UniformIcons", "flag", "true", "Use uniform station icon sizes", "Fit station icons into equally sized areas while preserving their proportions"), ("$g/UseIconGapsForSideCaptions", "UseIconGapsForSideCaptions", "flag", "false", "Use grid spacing with right captions", ""), ("$g/SavedCaptions", "SavedCaptions", "word 0:Right|1:Bottom", "0", "Caption placement of My Stations", "")
+        ("$g/IconMargins/Left", "IconMargins.Left", "number 0 999 1 px", "0", "Left", ""), ("$g/IconMargins/Top", "IconMargins.Top", "number 0 999 1 px", "0", "Top", ""), ("$g/IconMargins/Right", "IconMargins.Right", "number 0 999 1 px", "0", "Right", ""), ("$g/IconMargins/Bottom", "IconMargins.Bottom", "number 0 999 1 px", "0", "Bottom", ""), ("$g/IconHorizontalGap", "IconHorizontalGap", "number -1 100 1 px", "-1", "Horizontal gap", "Horizontal spacing between stations in icon display mode. Auto uses the view’s default spacing."), ("$g/IconVerticalGap", "IconVerticalGap", "number 0 100 1 px", "8", "Vertical gap", "Vertical spacing between stations in icon display mode."), ("$g/UniformIcons", "UniformIcons", "flag", "true", "Use uniform station icon sizes", "Fit station icons into equally sized areas while preserving their proportions"), ("$g/UseIconGapsForSideCaptions", "UseIconGapsForSideCaptions", "flag", "false", "Use grid spacing with right captions", "Apply horizontal and vertical gaps when captions are displayed to the right of icons. When disabled, columns stretch to fill the available width without gaps between stations. Artwork margins still apply."), ("$g/SavedCaptions", "SavedCaptions", "word 0:Right|1:Bottom", "0", "Caption placement of My Stations", "")
         ("$g/RowHeight", "RowHeight", "number 0 200 1 px", "0", "Override row height", "")
         ("$g/Title4", "", "title", "", "Playing Row", ""), ("$g/PlayingRowColour", "PlayingRowColour", "brush", "", "Background", "")
     ]
@@ -291,7 +291,12 @@ priv fn draw_category(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, text:
             v.row("any", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v => v.text_box("name", l.say(any), .Fill, .Fixed { pt: 20.0 }, text) }
             v.on_click(.Radio(.Filters(.Set { which: which.clone(), value: "" })))
         }
-        if all.is_empty() { v.text("asking", l.say("Asking the directory…"), text) }
+        if all.is_empty() {
+            if p.radio.asked_for.contains(which) { v.text("asking", l.say("Asking the directory…"), text) } else {
+                v.row("again", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, style: line }) { mut v => v.text_box("name", l.say(match which.clone() { "language" => "Languages unavailable — select to retry", "tag" => "Tags unavailable — select to retry", "codec" => "Codecs unavailable — select to retry", _ => "Countries unavailable — select to retry" }), .Fill, .Fixed { pt: 20.0 }, text) }
+                v.on_click(.Radio(.Filters(.List(which.clone()))))
+            }
+        }
         let shown: u64 = 0
         for i in 0..all.len() {
             if shown >= MOST_CATEGORIES { break }
@@ -314,19 +319,29 @@ priv fn draw_category(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec, text:
 /// Whether names are below the pictures, and not next to them.
 priv fn Player.names_below(p: Player) -> bool { p.opt(if p.radio.showing_saved && p.flag("RadioBrowser/SeparateSavedView") { "RadioBrowser/SavedCaptions" } else { "RadioBrowser/Captions" }) == "1" }
 
-/// How large the place of one station is, and how many are next to each other in `width`.
-priv fn Player.station_cell(p: Player, width: f32) -> (f32, f32, u64) {
+/// How large the place of one station is, how many are next to each other in `width`, and how large their pictures are.
+priv fn Player.station_cell(p: Player, width: f32) -> (f32, f32, u64, f32) {
     let side = p.size("RadioBrowser/IconSize")
     let below = p.names_below()
     let gap = p.num("RadioBrowser/IconHorizontalGap")
+    let fits = below && p.flag("RadioBrowser/AutoFitArtwork")
     let spaced = below || p.flag("RadioBrowser/UseIconGapsForSideCaptions")
-    let across = if gap < 0 || !spaced { 8.0 } else { gap.to_f32() }
-    let down = if spaced { p.size("RadioBrowser/IconVerticalGap") } else { 0.0 }
-    let wide = if below { std.num.max(side, 72.0) + across + 16.0 } else { std.num.max(side + 180.0, 220.0) + across }
-    let high = if below { side + 40.0 + down + 16.0 } else { std.num.max(side, 38.0) + down + 8.0 }
+    let m = p.station_margins()
+    let across = (if gap < 0 { if fits { 0.0 } else { 8.0 } } else if !spaced { 8.0 } else { gap.to_f32() }) + m.left + m.right
+    let down = (if spaced { p.size("RadioBrowser/IconVerticalGap") } else { 0.0 }) + m.top + m.bottom
+    let wide = if below { std.num.max(side, if fits { 16.0 } else { 72.0 }) + across + 16.0 } else { std.num.max(side + 180.0, 220.0) + across }
     let count = std.num.max((width / wide).to_u64(), 1)
-    (width / count.to_f32(), high, count)
+    if fits { side = std.num.max(width / count.to_f32() - across - 16.0, 16.0) }
+    let high = if below { side + 40.0 + down + 16.0 } else { std.num.max(side, 38.0) + down + 8.0 }
+    (width / count.to_f32(), high, count, side)
 }
+
+priv fn Player.station_margins(p: Player) -> Around {
+    Around { left: p.size("RadioBrowser/IconMargins/Left"), top: p.size("RadioBrowser/IconMargins/Top"), right: p.size("RadioBrowser/IconMargins/Right"), bottom: p.size("RadioBrowser/IconMargins/Bottom") }
+}
+
+/// How large the pictures of stations are now.
+fn Player.station_side(p: Player) -> f32 { p.station_cell(std.num.max(p.radio.grid_width, 1.0)).3 }
 
 /// Fits the pictures to their room.
 pub fn Player.fit_stations(mut p: Player, width: f32, height: f32) {
@@ -347,7 +362,9 @@ pub fn draw_stations_large(p: Player, mut v: ui.View<Msg>) {
     let cell = p.station_cell(p.radio.grid_width)
     let theme = p.look.colours.clone()
     let below = p.names_below()
-    let side = p.size("RadioBrowser/IconSize")
+    let side = cell.3
+    let m = p.station_margins()
+    let around = v.style(ui.Style { pad: ui.Insets { left: m.left, top: m.top, right: m.right, bottom: m.bottom } })
     let at = p.radio.grid.shown()
     let bare = ui.Style { radius: 5.0, clip_children: true, pad: ui.Insets.all(4.0) }
     let plain = v.style(ui.Style { hover_bg: .Some(ui.Color.over_srgb(theme.bg, theme.accent, 0.13)), ..bare })
@@ -364,12 +381,12 @@ pub fn draw_stations_large(p: Player, mut v: ui.View<Msg>) {
                     let look = if p.selected.contains(id) { chosen } else if p.is_playing(id) { playing } else { plain }
                     if below {
                         v.col("cell", ui.Box { w: .Fill, h: .Fill, gap: 4.0, align: .Center, style: look }) { mut v =>
-                            draw_station_picture(p, mut v, t, side)
+                            v.col("around", ui.Box { w: .Hug, h: .Hug, style: around }) { mut v => draw_station_picture(p, mut v, t, side) }
                             v.text_box("name", t.title, .Fill, .Fixed { pt: 20.0 }, name)
                         }
                     } else {
                         v.row("cell", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, style: look }) { mut v =>
-                            draw_station_picture(p, mut v, t, side)
+                            v.col("around", ui.Box { w: .Hug, h: .Hug, style: around }) { mut v => draw_station_picture(p, mut v, t, side) }
                             v.col("names", ui.Box { w: .Fill, h: .Hug }) { mut v =>
                                 v.text_box("name", t.title, .Fill, .Fixed { pt: 19.0 }, name)
                                 v.text_box("more", if t.artists.is_empty() { t.album.clone() } else { t.artists[0].clone() }, .Fill, .Fixed { pt: 19.0 }, quiet)

@@ -69,7 +69,7 @@ pub fn RadioPage.guide_rows(r: RadioPage) -> Vec<GuideRow> {
     if r.guide.unfolded.contains(OWN_STATIONS) {
         out.push(GuideRow { title: "My Stations", what: "saved", icon: guide_icon("My Stations") })
         out.push(GuideRow { title: "Latest Search", what: "latest", icon: guide_icon("Latest Search") })
-        for s in r.searches { out.push(GuideRow { title: s.clone(), what: "search $s", icon: "favorite" }) }
+        for s in r.searches { let (name, text) = kept_search(s); out.push(GuideRow { title: name, what: "search $text", icon: "favorite" }) }
     }
     for s in r.guide.sections {
         out.push(GuideRow { title: s.name.clone() })
@@ -211,7 +211,7 @@ pub fn Player.wanted_icons(mut p: Player, scale: f32) -> Vec<IconRequest> {
     if !(p.tab is .Radio) || !p.radio.pictures || p.shown.is_empty() { return out }
     p.thumb_turn += 1
     let large = p.shows_stations_large()
-    let side = if large { p.size("RadioBrowser/IconSize") } else { ICON_SIDE }
+    let side = if large { p.station_side() } else { ICON_SIDE }
     let room = (side * std.num.max(scale, 1.0)).to_u64()
     let at = p.view.shown()
     let (first, end) = (at.first, at.end)

@@ -142,7 +142,7 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Playlist/AddFoldersIgnorePlaylists" => yes(!lists.lists_too)
         "Playlist/AutoExportRemove" => yes(p.mirroring.mirror.removes)
         "Playlist/AutoExport" => yes(!p.mirroring.mirror.folder.is_empty())
-        "Playlist/AutoExportType" => if p.mirroring.mirror.pls { "pls" } else { "m3u8" }
+        "Playlist/AutoExportType" => p.mirroring.mirror.ending()
         "Playlist/AutoExportPath" => p.mirroring.mirror.folder.clone()
         "Playlist/SavePathType" => match lists.paths { .Short => "0", .Whole => "1", .Relative => "2" }
         "Playlist/SaveMetadata" => yes(lists.titles)
@@ -171,7 +171,7 @@ pub fn Player.pref(p: Player, named: str) -> Option<str> {
         "Notify/TitleField" => n.title.clone()
         "Notify/BodyField" => n.body.clone()
         "Notify/ShowAlbumArt" => yes(n.art)
-        "Notify/PlaybackControls" => if n.buttons { "7" } else { "0" }
+        "Notify/PlaybackControls" => if n.buttons { "${n.which}" } else { "0" }
         "Scrobbling/Enabled" => yes(!s.off)
         "Scrobbling/SendNowPlaying" => yes(s.now)
         "Scrobbling/Delay" => "${s.wait}"
@@ -448,7 +448,7 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
             return
         }
         "Playlist/AutoExport" => if on { .Mirror(.Start) } else { .Mirror(.Stop) }
-        "Playlist/AutoExportType" => .Mirror(.Pls)
+        "Playlist/AutoExportType" => .Mirror(.Type(value.clone()))
         "Playlist/AutoExportPath" => .Mirror(.Folder(value.clone()))
         "Playlist/SavePathType" => with_rules(fylibrary.ListRules { paths: match n { 1 => .Whole, 2 => .Relative, _ => .Short }, ..rules })
         "Playlist/SaveMetadata" => with_rules(fylibrary.ListRules { titles: on, ..rules })
@@ -477,7 +477,11 @@ pub fn Player.set_pref(mut p: Player, named: str, value: str, mut out: Vec<fyaud
         "Notify/TitleField" => .Tell(.NoteTitle(value.clone()))
         "Notify/BodyField" => .Tell(.NoteBody(value.clone()))
         "Notify/ShowAlbumArt" => .Tell(.NoteArt)
-        "Notify/PlaybackControls" => { p.telling.note.buttons = n > 0; return }
+        "Notify/PlaybackControls" => {
+            p.telling.note.buttons = n > 0
+            if n > 0 { p.telling.note.which = n & 7 }
+            return
+        }
         "Scrobbling/Enabled" => .Scrobble(.Pause)
         "Scrobbling/SendNowPlaying" => .Scrobble(.ToggleNow)
         "Scrobbling/Delay" => .Scrobble(.Wait(n))

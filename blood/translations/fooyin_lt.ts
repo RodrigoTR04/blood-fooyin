@@ -277,6 +277,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Pavadinimas</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Išsaugoti</translation>
     </message>
@@ -423,10 +427,6 @@
         <translation type="unfinished">Stulpeliai</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Pavadinimas</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Kairė</translation>
     </message>
@@ -473,6 +473,13 @@
     <message>
         <source>General</source>
         <translation>Bendra</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Pašalinti…</translation>
     </message>
 </context>
 <context>
@@ -1210,6 +1217,13 @@
     <message>
         <source>Track number</source>
         <translation type="unfinished">Dainos skaičius</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>Override height</source>
+        <translation>Nepaisyti aukščio</translation>
     </message>
 </context>
 <context>

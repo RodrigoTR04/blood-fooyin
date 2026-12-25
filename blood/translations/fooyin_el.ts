@@ -45,6 +45,13 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Replace</source>
+        <translation>Αντικατάσταση</translation>
+    </message>
+</context>
+<context>
     <name>charts</name>
     <message>
         <source>Album artist</source>
@@ -74,11 +81,14 @@
     </message>
 </context>
 <context>
-    <name>editing</name>
+    <name>devices</name>
     <message>
-        <source>Replace</source>
-        <translation>Αντικατάσταση</translation>
+        <source>Remove…</source>
+        <translation>Αφαίρεση…</translation>
     </message>
+</context>
+<context>
+    <name>editing</name>
     <message>
         <source>Split</source>
         <translation>Διαίρεση</translation>
@@ -193,6 +203,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Βάθος bit</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Είδη</translation>
     </message>
 </context>
 <context>

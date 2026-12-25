@@ -13,6 +13,10 @@ pub const STATION_ID: str = "RADIOBROWSER_ID"
 pub const STATION_PICTURE: str = "COVERART"
 /// The one with its own page.
 pub const STATION_PAGE: str = "WWW"
+pub const STATION_LANGUAGE: str = "LANGUAGE"
+/// How often it's been voted for, and listened to within a day.
+pub const STATION_VOTES: str = "RADIOBROWSER_VOTES"
+pub const STATION_CLICKS: str = "RADIOBROWSER_CLICKS"
 
 /// A country in the directory.
 @derive(Eq)
@@ -53,6 +57,9 @@ priv struct StationReply {
     bitrate: Option<f64> = .None
     favicon: Option<str> = .None
     homepage: Option<str> = .None
+    language: Option<str> = .None
+    votes: Option<f64> = .None
+    clickcount: Option<f64> = .None
 }
 
 /// What a search asks for: its name and value for each `word:` in it, and the rest as the station's name.
@@ -134,6 +141,9 @@ pub fn read_stations(body: str) -> Option<Vec<fycore.Track>> {
         let page = fycore.text.trimmed(s.homepage.clone() ?? "")
         if page.starts_with("http://") || page.starts_with("https://") { extra.push(fycore.Tag { name: STATION_PAGE, values: [page] }) }
         if !id.is_empty() { extra.push(fycore.Tag { name: STATION_ID, values: [id] }) }
+        let language = fycore.text.trimmed(s.language.clone() ?? "")
+        if !language.is_empty() { extra.push(fycore.Tag { name: STATION_LANGUAGE, values: [language] }) }
+        for x in [(STATION_VOTES, s.votes), (STATION_CLICKS, s.clickcount)] { if x.1 is .Some(n) { extra.push(fycore.Tag { name: x.0.clone(), values: ["${std.num.clamp(n, 0.0, 1e12).to_u64()}"] }) } }
         out.push(fycore.Track {
             path: address.clone()
             title: if name.is_empty() { address } else { name }
@@ -154,6 +164,39 @@ pub fn find_stations(q: StationQuery, start: u64, turn: u64, broken: bool = fals
         if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}$path") is .Text { body } { if read_stations(body) is .Some(all) { return .Some(all) } }
     }
     .None
+}
+
+/// What the directory knows of the station at an address.
+pub fn find_by_address(address: str, turn: u64) -> Option<fycore.Track> needs { http.Client } {
+    for i in 0..2 {
+        if ask("https://${SERVERS[(i + turn) % SERVERS.len()]}/json/stations/byurl?url=${encoded(address)}") is .Text { body } { if read_stations(body) is .Some(all) { return if all.is_empty() { .None } else { .Some(all[0].clone()) } } }
+    }
+    .None
+}
+
+/// Finds out whether something can be heard at an address. Gives the address of the stream itself, or else what's wrong.
+pub fn check_station(address: str) -> (str, str) needs { http.Client } {
+    let all = open_address(address)
+    let at = all[0].path.clone()
+    if !at.starts_with("http://") && !at.starts_with("https://") { return (at, "") }
+    for _ in 0..5 {
+        let timeout = http.ClientTimeout { connect_ms: 8_000, headers_ms: 10_000, total_ms: 15_000, idle_ms: 10_000 }
+        let options = http.RequestOptions { headers: [("User-Agent", AGENT), ("Range", "bytes=0-1048575")], timeout: .Some(timeout) }
+        let request = (try http.ClientRequest.get(at).with_options(options)).ok() ?? return ("", "It isn't an address.")
+        match move (try http.Client.open(request)) {
+            .Err(e) => return ("", e.describe())
+            .Ok(reply) => {
+                let (status, headers, body) = http.OpenedResponse.into_parts(move reply)
+                let _ = try http.Client.close_body(move body)
+                if status >= 200 && status < 300 { return (at, "") }
+                let to = if status >= 301 && status <= 308 { headers.get("Location") ?? "" } else { "" }
+                if to.is_empty() { return ("", "$status") }
+                at = next_place(at, to)
+                if at.is_empty() { return ("", "$status") }
+            }
+        }
+    }
+    ("", "It leads from one address to the next.")
 }
 
 /// The countries, languages, tags or codecs with stations, those with the most first. Only countries have a code of their own.

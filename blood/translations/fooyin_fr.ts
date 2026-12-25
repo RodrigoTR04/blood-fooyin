@@ -736,6 +736,22 @@
         <translation>Copie %1</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>Ajouter un Préréglage</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Renommer un Préréglage</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>Profil d'encodeur</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Nom</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Nom du Préréglage</translation>
     </message>
@@ -770,6 +786,10 @@
     <message>
         <source>Cancel</source>
         <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Remplacer</translation>
     </message>
 </context>
 <context>
@@ -1001,10 +1021,6 @@
         <translation type="unfinished">Colonnes</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nom</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Gauche</translation>
     </message>
@@ -1034,6 +1050,13 @@
     <message>
         <source>Configure…</source>
         <translation>Configurer…</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>Le fichier actuel est vide ou invalide.</translation>
     </message>
 </context>
 <context>
@@ -1119,6 +1142,10 @@
         <translation>32-bit</translation>
     </message>
     <message>
+        <source>Ask</source>
+        <translation>Demander</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Passer</translation>
     </message>
@@ -1135,6 +1162,14 @@
         <translation>Charger</translation>
     </message>
     <message>
+        <source>Import…</source>
+        <translation>Importer…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Exporter…</translation>
+    </message>
+    <message>
         <source>Convert</source>
         <translation>Convertir</translation>
     </message>
@@ -1149,6 +1184,10 @@
     <message>
         <source>%1% previews</source>
         <translation>%1% aperçus</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Appliquer</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -1193,10 +1232,6 @@
         <source>Settings…</source>
         <translation>Réglages…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>Demander</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -1217,6 +1252,21 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Détails</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Périphérique</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Effacer…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Supprimer…</translation>
     </message>
 </context>
 <context>
@@ -1255,10 +1305,6 @@
     <message>
         <source>Switch orientation</source>
         <translation>Changer l'orientation</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Remplacer</translation>
     </message>
     <message>
         <source>Split</source>
@@ -1510,10 +1556,6 @@
         <translation>Nouveau Préréglage</translation>
     </message>
     <message>
-        <source>Add Preset</source>
-        <translation>Ajouter un Préréglage</translation>
-    </message>
-    <message>
         <source>Move Up</source>
         <translation type="unfinished">Monter</translation>
     </message>
@@ -1668,6 +1710,17 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Recherche…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation type="unfinished">Synchronisé</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1708,10 +1761,6 @@
     <message>
         <source>Synced lyrics will be scrolled</source>
         <translation type="unfinished">Les paroles synchronisées défileront</translation>
-    </message>
-    <message>
-        <source>Synced</source>
-        <translation type="unfinished">Synchronisé</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -1792,6 +1841,10 @@
         <translation>Centre</translation>
     </message>
     <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Mode colonne unique</translation>
+    </message>
+    <message>
         <source>Reset columns to default</source>
         <translation type="unfinished">Rétablir les colonnes par défaut</translation>
     </message>
@@ -1837,6 +1890,21 @@
     <message>
         <source>Restore defaults</source>
         <translation>Rétablir les réglages par défaut</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Avertissement</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Critique</translation>
     </message>
 </context>
 <context>
@@ -2662,10 +2730,6 @@
         <translation type="unfinished">Chemin:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation type="unfinished">Périphérique</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation type="unfinished">Sortie:</translation>
     </message>
@@ -2840,10 +2904,6 @@
     <message>
         <source>Override height:</source>
         <translation>Modifier la hauteur:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Appliquer</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -3092,6 +3152,13 @@
     </message>
 </context>
 <context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genres</translation>
+    </message>
+</context>
+<context>
     <name>script_page</name>
     <message>
         <source>Filter</source>
@@ -3262,6 +3329,29 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nom de la Liste de Lecture</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Nouveau Préréglage</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Copie de %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>En-Têtes secondaires</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Gauche/Droite</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Modifier la hauteur</translation>
     </message>
 </context>
 <context>

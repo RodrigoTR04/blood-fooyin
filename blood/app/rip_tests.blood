@@ -29,5 +29,12 @@ test "what others got from a CD is shown and written down" {
     p.ripped([.Progress { done: 1, name: "T2" }, .Done { id: fycore.rip.DiscId { tracks: 2, one: 0x12, two: 0x34, cddb: 0x56 }, offset: 12, tracks: [RipTrack { track: cd_track(1), sums, confirmed: 7 }, RipTrack { track: cd_track(2), sums }] }])
     assert p.message.starts_with("1 of 2") && p.check_page.rip.total == 0
     let text = rip_report(p.check_page.rip, "now")
-    assert text.contains("disc ID: dBAR-002-00000012-00000034-00000056\n") && text.contains("AR v1 CRC: 00000ABC\n     AR v2 CRC: 12345678\n     Confidence: 7\n     Pressing offset: +12 samples\n") && text.ends_with("No match: 1\n")
+    assert text.contains("disc ID: dBAR-002-00000012-00000034-00000056\n") && text.contains("AR v1 CRC: 00000ABC\n     AR v2 CRC: 12345678\n     Confidence: 7\n     Pressing offset: +12 samples\n") && text.contains("     Accurately ripped: 1\n     No match: 1\n")
+}
+
+test "a report says which sums others have" {
+    let t = RipTrack { track: fycore.Track { path: "/a" }, sums: fycore.rip.Sums { old: 0xAB, new: 0xCD }, confirmed: 2, theirs: [0xCDu64, 1] }
+    assert matched_sums(t) == "000000CD (AR v2)" && matched_sums(RipTrack { theirs: [0xABu64, 0xCD], ..t.clone() }) == "000000AB (AR v1), 000000CD (AR v2)"
+    let text = rip_report(RipPage { id: fycore.rip.DiscId { tracks: 1, one: 1, two: 2, cddb: 3 }, tracks: [t.clone(), RipTrack { confirmed: 0, ..t }] }, "now")
+    assert text.contains("Track 1\n") && text.contains("Matched database CRC: 000000CD (AR v2)") && text.contains("Track 2\n") && text.contains("Database CRCs: 000000CD, 00000001") && text.contains("     Incomplete: 0\n")
 }

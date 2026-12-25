@@ -43,7 +43,7 @@ pub fn read_preset(line: str) -> Option<Preset> {
     let rest = line[first + 1..].clone()
     let second = (try rest.find("\t")).ok()?
     let kind = line[0..first].clone()
-    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != "skin" && kind != SEARCH_KIND) || second == 0 { return .None }
+    if (kind != "equaliser" && kind != "sound" && kind != "convert" && kind != "organise" && kind != "auto" && kind != "tree" && kind != "columns" && kind != "heads" && kind != "sort" && kind != "skin" && kind != ENCODER_KIND && kind != SEARCH_KIND) || second == 0 { return .None }
     let name = rest[0..second].clone()
     let text = rest[second + 1..].clone()
     .Some(Preset { kind, name, text })
@@ -97,10 +97,8 @@ pub fn Player.update_presets(mut p: Player, msg: PresetMsg, mut out: Vec<fyaudio
                     p.use_drafts(mut jobs)
                 }
                 "heads" => {
-                    p.list_style = read_list_style(one.text)
-                    p.prepare_style()
-                    p.show_albums = true
-                    refresh(mut p)
+                    p.put_view(ViewPreset { name: one.name.clone(), style: ListStyle { track: TRACK_TEXT, ..(read_list_style(one.text) ?? return) } })
+                    p.use_view(one.name, mut jobs)
                 }
                 "skin" => { p.look.skin = read_skin(one.text) }
                 "sort" => {

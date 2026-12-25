@@ -33,6 +33,7 @@ priv fn place_of_name(names: Vec<str>, name: str) -> Option<u64> {
 /// How large the dialog is that's open.
 priv fn dialog_size(p: Player, width: f32, height: f32) -> (f32, f32) {
     if p.free.port is .Some(o) { return (520.0, if o.saves { 230.0 } else { 260.0 }) }
+    if p.opus.open { return (560.0, 420.0) }
     if p.radio.guide.editing { return (620.0, std.num.min(height - 20.0, 540.0)) }
     if p.free.quick { return (620.0, 440.0) }
     if p.looks_up() { return (std.num.min(width - 20.0, 1050.0), std.num.min(height - 20.0, 730.0)) }
@@ -47,6 +48,7 @@ priv fn dialog_size(p: Player, width: f32, height: f32) -> (f32, f32) {
     if p.switcher.open && !p.switcher.adding { return (std.num.min(width - 20.0, 740.0), std.num.min(height - 20.0, 450.0)) }
     if !p.free.floating.is_empty() { return (FLOAT_WIDTH + MARGIN * 2.0 + 2.0, FLOAT_HEIGHT + MARGIN * 2.0 + TITLE_BAR + 2.0) }
     if (p.tab is .Statistics) && (p.records.library || p.records.listens) { return (std.num.min(width - 20.0, 760.0), std.num.min(height - 20.0, 590.0)) }
+    if p.reviews() { return (std.num.min(width - 20.0, 580.0), std.num.min(height - 20.0, 940.0)) }
     if p.tab is .Statistics { return (std.num.min(width - 20.0, 1200.0), std.num.min(height - 20.0, 880.0)) }
     if p.settings_open { return (std.num.min(width - 20.0, 1002.0), std.num.min(height - 20.0, 792.0)) }
     (std.num.min(width - 40.0, 980.0), height - 60.0)
@@ -57,6 +59,7 @@ const TITLE_BAR: f32 = 30.0
 
 fn Player.dialog_title(p: Player) -> str {
     if p.free.port is .Some(o) { return p.look.say(if o.saves { "Export Layout" } else { "Import Layout" }) }
+    if p.opus.open { return p.look.say("Opus Header Gain") }
     if p.radio.guide.editing { return p.look.say("Radio Guide Settings") }
     if p.free.quick { return p.look.say("Quick Setup") }
     if p.seeker is .Some(e) { return p.look.say(if e.lookup.changes { "Metadata Changes" } else { "Metadata Lookup" }) }
@@ -69,7 +72,7 @@ fn Player.dialog_title(p: Player) -> str {
         (p.settings_open || p.playback_open || p.texts.open || p.list_page.page_open || p.menu_page_open || p.keys.open || p.folders_open || p.gain_open || p.songs_open || p.scrobble.open, "Settings"), (p.skin_page.open || p.paint.open, "Theme Editor")
         (p.part_page.open, "Configure"), (p.columns_page.open, "Columns"), (p.scripts.open, "Script Editor"), (p.messages.open, "Log"), (p.sharing.open, "Share statistics"), (p.free.open, "Layouts"), (p.switcher.open, "Playlist Manager"), (p.places_page.open, "Directory Browser")
         (p.arrange.open, "Sort"), (p.details.open, "Properties"), (p.quick.open, "Quick Tagger"), (p.equaliser_open, "Equaliser"), (p.convert_page.open, "Converter Setup"), (p.organise.open, "File Operations"), (p.covers.open, "Artwork Finder"), (p.check_page.open, "Verify file integrity")
-        (p.auto_page.open, "Autoplaylist"), (p.cds.open, "Open audio CD"), (p.scenes.open, "projectM"), (!(p.editor is .None) && !p.editor_here, "Tag Editor"), (p.tab is .Statistics, "Statistics"), (p.tab is .Lyrics, "Lyrics")
+        (p.auto_page.open, "Autoplaylist"), (p.cds.open, "Open audio CD"), (p.scenes.open, "projectM"), (!(p.editor is .None) && !p.editor_here, "Tag Editor"), (p.reviews(), "Year in review"), (p.tab is .Statistics, "Statistics"), (p.tab is .Lyrics, "Lyrics")
     ]
     for x in all { if x.0 { return p.look.say(x.1) } }
     "fooyin"
@@ -96,7 +99,7 @@ priv fn draw_dialog(p: Player, mut v: ui.View<Msg>) {
                 }
             }
             v.col("body", ui.Box { w: .Fill, h: .Fill, gap: 8.0, pad: ui.Insets.all(MARGIN) }) { mut v =>
-                if !(p.free.port is .None) { draw_port(p, mut v, inner) } else if p.radio.guide.editing { draw_guide_page(p, mut v, inner) } else if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.looks_up() { draw_lookup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
+                if !(p.free.port is .None) { draw_port(p, mut v, inner) } else if p.opus.open { draw_opus_page(p, mut v, inner) } else if p.radio.guide.editing { draw_guide_page(p, mut v, inner) } else if p.free.quick { draw_quick_setup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.looks_up() { draw_lookup(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if p.fills() { draw_fill(p, mut v, inner) } else if p.shows_properties() { draw_properties(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else if !(p.bars.open is .Nothing) { draw_found(p, mut v, inner) } else if !p.free.floating.is_empty() { draw_floating(p, mut v) } else if p.settings_open { draw_prefs(p, mut v, inner, high - TITLE_BAR - MARGIN * 2.0) } else { draw_body(p, mut v, inner) }
             }
         }
     }
@@ -118,17 +121,13 @@ priv fn draw_quick_setup(p: Player, mut v: ui.View<Msg>, width: f32, height: f32
     let high = height - BUTTON_HEIGHT - 8.0
     let layouts = [l.name.clone() for l in p.all_layouts()]
     let themes = p.wanted_look.names()
-    let presets: Vec<str> = ["Track list"]
-    let styles = list_styles()
-    for s in styles { presets.push(s.0.clone()) }
-    let preset: Option<u64> = if !p.show_albums { .Some(0) } else { .None }
-    for i in 0..styles.len() { if p.show_albums && p.list_style == .Some(styles[i].1.clone()) { preset = .Some(i + 1) } }
-    let is_list = !p.show_albums
+    let presets = [x.name.clone() for x in p.all_views()]
+    let preset = place_of_name(presets, p.view_now().0)
     v.row("boxes", ui.Box { w: .Fill, h: .Fixed { pt: high }, gap: 7.0 }) { mut v =>
         choice_box(p, mut v, "layouts", p.look.say("Layout"), layouts, place_of_name(layouts, if p.free.layout is .Some(l) { l.name.clone() } else { "" }), half, high) { i => Msg.Free(.Use(i)) }
         v.col("right", ui.Box { w: .Fixed { pt: half }, h: .Fill, gap: 7.0 }) { mut v =>
             choice_box(p, mut v, "colours", p.look.say("Colours"), [p.look.say(x) for x in themes], place_of_name(themes, p.wanted_look.name), half, (high - 7.0) / 2.0) { i => Msg.Look(.Use(i)) }
-            choice_box(p, mut v, "presets", p.look.say("Playlist Layout"), [p.look.say(x) for x in presets], preset, half, (high - 7.0) / 2.0) { i => if i > 0 { Msg.Heads(.Use(i - 1)) } else if is_list { Msg.Tick } else { Msg.Setting(.Albums) } }
+            choice_box(p, mut v, "presets", p.look.say("Playlist Layout"), [p.look.say(x) for x in presets], preset, half, (high - 7.0) / 2.0) { i => Msg.Views(.Use(presets[i].clone())) }
         }
     }
     v.row("below", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, justify: .End }) { mut v => button(mut v, p.look, "ok", p.look.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm }, .CloseDialog) }

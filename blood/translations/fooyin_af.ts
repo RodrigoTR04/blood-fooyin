@@ -76,6 +76,13 @@
     </message>
 </context>
 <context>
+    <name>devices</name>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Verwyder…</translation>
+    </message>
+</context>
+<context>
     <name>editing</name>
     <message>
         <source>Split</source>

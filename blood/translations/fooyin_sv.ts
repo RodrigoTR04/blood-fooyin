@@ -1353,6 +1353,30 @@ Changes apply to newly opened streams.</source>
         <translation>%1-kopia</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>Lägg till förinställning</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Döp om förinställning</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>Döp om sparad sökning</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>Kodarprofil</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Namn</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>Lägg till importerade stationer längst sist i mina stationer, eller byt ut aktuell lista?</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation>Ny layout</translation>
     </message>
@@ -1425,6 +1449,10 @@ Changes apply to newly opened streams.</source>
         <translation>Skapa</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>Lägg till i slutet</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Återställ</translation>
     </message>
@@ -1435,6 +1463,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Don't show this again</source>
         <translation>Visa inte igen</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Ersätt</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1698,12 +1730,32 @@ Changes apply to newly opened streams.</source>
         <translation>Spellistor</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>Importera konverteringsförinställningar</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>Exportera konverteringsförinställning</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>Importera radiostationer</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>Exportera radiostationer</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>Kö</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>Teman</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>Importerar radiostationer…</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -1793,10 +1845,6 @@ Changes apply to newly opened streams.</source>
         <translation>Kolumner</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation>Namn</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Vänster</translation>
     </message>
@@ -1883,6 +1931,13 @@ Changes apply to newly opened streams.</source>
 Automatic uses the available processor threads.</source>
         <translation>Max antal filer att konvertera samtidigt.
 Automatisk använder de tillgängliga processortrådarna.</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>Förinställningsfilen är ogiltig eller tom.</translation>
     </message>
 </context>
 <context>
@@ -1980,12 +2035,24 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>32-bitars</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32-bitars flyttal</translation>
+    </message>
+    <message>
+        <source>64-bit floating point</source>
+        <translation>64-bitars flyttal</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>Nivå %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>VBR kvalitet %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>Fråga</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -2002,6 +2069,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Load</source>
         <translation>Läs in</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Importera…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Exportera…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -2026,6 +2101,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>%1% previews</source>
         <translation>%1% förhandsvisningar</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Uppdatera</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -2086,10 +2165,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Settings…</source>
         <translation>Inställningar…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>Fråga</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -2110,6 +2185,21 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Details</source>
         <translation>Detaljer</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>Enhet</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Rensa…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Ta bort…</translation>
     </message>
 </context>
 <context>
@@ -2156,10 +2246,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Switch orientation</source>
         <translation>Byt riktning</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Ersätt</translation>
     </message>
     <message>
         <source>Split</source>
@@ -2266,6 +2352,22 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Mono</source>
         <translation>Mono</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>Minimal tystnadslängd för att aktivera borttagning:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>Tystandsdetektionsgräns:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>Hoppa inte över initial tystnad</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>Hoppa över tystnad i mitten av ett spår</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2546,6 +2648,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Ny förinställning</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>Döp om sparad sökning</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>Ta bort sparad sökning</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>Expandera alla</translation>
     </message>
@@ -2568,10 +2678,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Add Section</source>
         <translation>Lägg till sektion</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>Lägg till förinställning</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2766,6 +2872,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Next track</source>
         <translation>Nästa spår</translation>
+    </message>
+    <message>
+        <source>Sort by %1</source>
+        <translation>Sortera efter %1</translation>
     </message>
     <message>
         <source>Tab</source>
@@ -3065,6 +3175,22 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Lyrics settings…</source>
         <translation>Låttextinställningar…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Söker…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Synkad</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>Ingen låttext hittad</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Verkställ</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -3121,16 +3247,20 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Synkad låttext kommer skrollas</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>Synkad</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>Välj låttext</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>Förinställningsfilen kunde inte skrivas.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>Förinställningsfilen kunde inte öppnas.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>Misslyckades att exportera layout</translation>
@@ -3157,6 +3287,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Remove ReplayGain information from files</source>
         <translation>Ta bort ReplayGain-information från filer</translation>
+    </message>
+    <message>
+        <source>Opus header gain…</source>
+        <translation>Opus rubrikförstärkning…</translation>
     </message>
     <message>
         <source>Artwork</source>
@@ -3195,10 +3329,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Verktyg</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>Spårlista</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>Lägg till egen station…</translation>
     </message>
@@ -3213,6 +3343,14 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>Öppna radio-browser.info-sida</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>Importera stationer…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>Exportera stationer…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -3249,6 +3387,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Centre</source>
         <translation>Centrerat</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation>Enkolumnsläge</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -3316,6 +3458,29 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Restore defaults</source>
         <translation>Återställ defaulter</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Varning</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Kritiskt</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>Kopiera logg</translation>
+    </message>
+    <message>
+        <source>Word wrap</source>
+        <translation>Radbrytning</translation>
     </message>
 </context>
 <context>
@@ -4351,10 +4516,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Reset Page</source>
         <translation>Återställ sida</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation>Verkställ</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -5412,10 +5573,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Maximala rader:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>Enhet</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>Utmatning:</translation>
     </message>
@@ -5752,6 +5909,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <translation>Skriv metadata</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>Spårlista</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>Album grupperade efter skiva</translation>
     </message>
@@ -5786,10 +5947,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Use &lt;code&gt;lt;rightgt;&lt;/code&gt; for right-aligned text and &lt;code&gt;lt;hr/gt;&lt;/code&gt; to draw a separator.</source>
         <translation>Använd &lt;code&gt;lt;rightgt;&lt;/code&gt; för högerjusterad text och &lt;code&gt;lt;hr/gt;&lt;/code&gt; för att rita en separator.</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Uppdatera</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -6182,6 +6339,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>Inga stationer hittade i fil.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -6221,6 +6385,18 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>Station</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>Röster</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>Klick</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>Toppröstade</translation>
@@ -6288,6 +6464,22 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Pin filter to bar</source>
         <translation>Fäst filter till fält</translation>
     </message>
+    <message>
+        <source>Languages unavailable — select to retry</source>
+        <translation>Språk otillgängliga – välj för att försöka igen</translation>
+    </message>
+    <message>
+        <source>Tags unavailable — select to retry</source>
+        <translation>Taggar otillgängliga – välj för att försöka igen</translation>
+    </message>
+    <message>
+        <source>Codecs unavailable — select to retry</source>
+        <translation>Kodek otillgängliga – välj för att försöka igen</translation>
+    </message>
+    <message>
+        <source>Countries unavailable — select to retry</source>
+        <translation>Länder otillgängliga – välj för att försöka igen</translation>
+    </message>
 </context>
 <context>
     <name>records</name>
@@ -6298,6 +6490,13 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Bit depth</source>
         <translation>Bitdjup</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genrer</translation>
     </message>
 </context>
 <context>
@@ -6313,10 +6512,6 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>script_page</name>
-    <message>
-        <source>Word wrap</source>
-        <translation>Radbrytning</translation>
-    </message>
     <message>
         <source>Show whitespace</source>
         <translation>Visa blanka tecken</translation>
@@ -6439,6 +6634,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
 </context>
 <context>
     <name>setup</name>
+    <message>
+        <source>Opus Header Gain</source>
+        <translation>Opus rubrikförstärkning</translation>
+    </message>
     <message>
         <source>Radio Guide Settings</source>
         <translation>Radioguide-inställningar</translation>
@@ -6570,6 +6769,22 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
         <source>Enter a station name and stream URL.</source>
         <translation>Skriv in ett stationsnamn och en ström-URL.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>Väntar på att validera…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>Validerar station…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>Station validerad. Kollar upp stationsdetaljer…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>Station kunde inte valideras.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -6614,6 +6829,53 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Remove toolbar</source>
         <translation>Ta bort verktygsfält</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Ny förinställning</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Kopia av %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Underrubriker</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation>Vänster/Höger</translation>
+    </message>
+    <message>
+        <source>Top/Bottom</source>
+        <translation>Topp/Botten</translation>
+    </message>
+    <message>
+        <source>Leave empty to group by the display script</source>
+        <translation>Lämna tomt för att sortera efter displayskripten</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>Positionera underrubriker till kanten av bildkolumner</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>Visa omslag under varje underrubrik</translation>
+    </message>
+    <message>
+        <source>The display script only applies in single-column mode.</source>
+        <translation>Displayskripten tillämpas endast i enkolumnsläge.</translation>
+    </message>
+    <message>
+        <source>Include column layout</source>
+        <translation>Inkludera kolumnlayout</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Överskugga höjd</translation>
     </message>
 </context>
 <context>

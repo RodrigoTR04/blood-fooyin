@@ -93,6 +93,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Nama</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Simpan</translation>
     </message>
@@ -103,6 +107,10 @@
     <message>
         <source>Create</source>
         <translation type="unfinished">Buat</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Timpa</translation>
     </message>
 </context>
 <context>
@@ -195,10 +203,6 @@
         <translation type="unfinished">Sampul Belakang</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nama</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Kiri</translation>
     </message>
@@ -263,6 +267,13 @@
     </message>
 </context>
 <context>
+    <name>devices</name>
+    <message>
+        <source>Remove…</source>
+        <translation>Hapus…</translation>
+    </message>
+</context>
+<context>
     <name>edit_more</name>
     <message>
         <source>Track Gain</source>
@@ -283,10 +294,6 @@
 </context>
 <context>
     <name>editing</name>
-    <message>
-        <source>Replace</source>
-        <translation>Timpa</translation>
-    </message>
     <message>
         <source>Split</source>
         <translation>Pisah</translation>
@@ -658,6 +665,13 @@
     <message>
         <source>Bit depth</source>
         <translation>Bit depth</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genre</translation>
     </message>
 </context>
 <context>

@@ -249,6 +249,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Ad</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation>Kaydet</translation>
     </message>
@@ -367,10 +371,6 @@
         <translation type="unfinished">Sütunlar</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Ad</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Sol</translation>
     </message>
@@ -417,6 +417,13 @@
     <message>
         <source>General</source>
         <translation type="unfinished">Genel</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Kaldır…</translation>
     </message>
 </context>
 <context>
@@ -573,6 +580,13 @@
     <message>
         <source>Type</source>
         <translation>Tür</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Aranıyor…</translation>
     </message>
 </context>
 <context>
@@ -1173,6 +1187,13 @@
     <message>
         <source>layout</source>
         <translation>düzen</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>Override height</source>
+        <translation>Yüksekliğin üzerine yaz</translation>
     </message>
 </context>
 <context>

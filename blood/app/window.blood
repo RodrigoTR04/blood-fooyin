@@ -49,6 +49,12 @@ priv const RATING_COLOURS: [str; 5] = ["Interface/RatingOneStarColour", "Interfa
 pub fn Player.rating_symbols(p: Player) -> fycore.script.Stars { if p.flag("Interface/UseCustomRatingSymbols") || !p.free.apart { p.texts.texts.stars.clone() } else { fycore.script.Stars {} } }
 pub fn Player.love_symbols(p: Player) -> (str, str) { if p.flag("Interface/UseCustomLoveSymbols") { (p.opt("Interface/LovedSymbol"), p.opt("Interface/UnlovedSymbol")) } else { ("♥", "♡") } }
 
+/// The font of the user's own symbols, if there is one for those.
+fn Player.symbol_face(p: Player, what: str) -> u8 {
+    if !p.flag(if what == "Love" { "Interface/UseCustomLoveSymbols" } else { "Interface/UseCustomRatingSymbols" }) { return 0u8 }
+    face_in(p.free.families, read_qt_font(p.opt("Interface/${what}SymbolFont")).0, 400, 0u8)
+}
+
 /// The rating or heart of a row, which changes when it's pressed.
 priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fycore.Track, editor: CellEditor, width: f32, usual: ui.StyleId, dim: ui.StyleId) {
     let lit = usual
@@ -71,7 +77,7 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
         if editor == .Heart {
             v.row("heart", ui.Box { w: .Fixed { pt: STAR_WIDTH + 4.0 }, h: .Fill, align: .Center }) { mut v =>
                 v.on_click(.LoveRow(at))
-                let font = ui.Font.sized(p.size("Interface/LoveHeartSize") * 0.9, 0u8)
+                let font = ui.Font.sized(p.size("Interface/LoveHeartSize") * 0.9, p.symbol_face("Love"))
                 let symbols = p.love_symbols()
                 let red = v.style(ui.Style { color: .Some(p.tint("Interface/LoveHeartColour") ?? p.look.colours.text), font })
                 let none = v.style(ui.Style { color: .Some(p.tint("Interface/UnlovedHeartColour") ?? p.look.colours.muted), font, opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
@@ -83,7 +89,7 @@ priv fn draw_row_editor(p: Player, mut v: ui.View<Msg>, n: u64, at: u64, t: fyco
         let half = t.stats.half_stars()
         let large = p.size("Interface/StarRatingSize")
         let own = if half > 0 { p.tint(RATING_COLOURS[(half + 1) / 2 - 1]) } else { Option<ui.Color>.None }
-        let font = ui.Font.sized(large * 0.8, 0u8)
+        let font = ui.Font.sized(large * 0.8, p.symbol_face("Rating"))
         if own is .Some(ink) { lit = v.style(ui.Style { color: .Some(ink), font }) } else { lit = v.style(ui.Style { color: .Some(if p.selected.contains(p.row_id(p.shown[at])) { p.look.on_accent } else { p.look.colours.text }), font }) }
         faint = v.style(ui.Style { font, color: .Some(p.tint("Interface/UnratedStarColour") ?? p.look.colours.muted), opacity: if shy { 0.0 } else { 1.0 }, hover_opacity: .Some(1.0), inherit_hover: true })
         for star in 1..6 {
@@ -214,8 +220,9 @@ priv fn draw_rows(p: Player, mut v: ui.View<Msg>, width: f32) {
                         draw_row_editor(p, mut v, n, i, t, editor, widths[n], main, gone)
                         continue
                     }
-                    if columns[n].picture() is .Some(cover) {
-                        draw_cell_picture(p, mut v, n, t, cover, widths[n])
+                    // Those are drawn beside all the tracks that share them.
+                    if !(columns[n].picture() is .None) {
+                        v.spacer("column-$n", .Fixed { pt: widths[n] }, .Fixed { pt: 1.0 })
                         continue
                     }
                     let value = columns[n].script.evaluate(t, cx).replace(fycore.script.SEPARATOR, ", ")
@@ -308,14 +315,15 @@ priv fn draw_header(p: Player, mut v: ui.View<Msg>, width: f32) {
             let columns = p.shown_columns()
             if p.tab is .Radio { v.spacer("icon-gap", .Fixed { pt: 28.0 }, .Fixed { pt: 1.0 }) }
             for n in 0..columns.len() {
-                let mark = if p.sorted_by != .Some(n) { "" } else if p.descending { "⌄" } else { "⌃" }
+                let mark = p.sorted_by == .Some(n)
                 let wide = widths[n] + if n == 0 { ROW_PAD } else { 0.0 }
                 v.row("head-$n", ui.Box { w: .Fixed { pt: wide - 1.0 }, h: .Fill, align: .Center, style: one }) { mut v =>
                     let said = p.look.say(columns[n].name)
-                    let room = std.num.max(wide - 5.0 - if mark.is_empty() { 0.0 } else { 14.0 }, 4.0)
+                    let ink = l.ink_of("header", "normal", "foregroundColour", l.colours.text)
+                    let room = std.num.max(wide - 5.0 - if mark { 14.0 } else { 0.0 }, 4.0)
                     v.spacer("before", .Fixed { pt: 2.0 }, .Fixed { pt: 1.0 })
                     v.text_box("name", cut_to(mut v, said, f.plain(), room), .Fixed { pt: room }, .Fixed { pt: 20.0 * f.times() }, head)
-                    if !mark.is_empty() { v.text_box("sorted", mark, .Fixed { pt: 14.0 }, .Fixed { pt: 20.0 }, head) }
+                    if mark { draw_small_arrow(mut v, "sorted", !p.descending, ink) }
                 }
                 v.on_click(.SortBy(n))
                 opens_menu(mut v, .Heading { column: n })

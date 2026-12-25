@@ -1,0 +1,541 @@
+/// The year in review: a page for each thing about it, on a card with a colour from the cover of its top track.
+namespace fooyin
+
+priv const CARD_WIDTH: f32 = 480.0
+priv const CARD_LEAST: f32 = 360.0
+priv const CARD_SIDE: f32 = 30.0
+/// Below what a page says, for the ticket with the year.
+priv const TICKET_ROOM: f32 = 92.0
+priv const REVIEW_ART: f32 = 62.0
+
+pub enum ReviewMsg {
+    /// A page further or back, or right to one.
+    Turn(i64)
+    Go(u64)
+    /// Saves the page that's shown as a picture, or all of them.
+    Save { every: bool }
+}
+
+pub struct ReviewPage {
+    pub at: u64 = 0
+    /// The tracks that there are pictures of, by their hash, and the report that they were looked up for.
+    pub tracks: Map<str, fycore.Track> = Map.new()
+    priv known: str = ""
+    /// The colour of the top track's cover.
+    pub tint: Option<u32> = .None
+    /// How many tracks of the library haven't ever been played.
+    pub never: u64 = 0
+    /// The day of the longest session, and when it started and ended.
+    pub session: (str, str, str) = no_session()
+    /// Where pictures of pages go, and how many are still to come after the one that's shown. The page to go back to is last.
+    pub saves: str = ""
+    pub every: bool = false
+    pub back: u64 = 0
+    /// The covers themselves, for drawing them elsewhere.
+    pub images: Map<str, fyaudio.Image> = Map.new()
+}
+
+priv fn no_session() -> (str, str, str) { ("", "", "") }
+
+@derive(Copy, Eq)
+priv enum StoryPage { Intro, Tracks, Artists, Genres, Clock, Days, Discoveries, Songs, Obsession, Habits, Summary }
+
+/// The pages that there's something on.
+priv fn story_pages(r: fycore.history.Report) -> Vec<StoryPage> {
+    let out: Vec<StoryPage> = [.Intro]
+    if !r.top_tracks.is_empty() { out.push(.Tracks) }
+    if !r.artists.top.is_empty() { out.push(.Artists) }
+    if !r.genres.top.is_empty() { out.push(.Genres) }
+    out.push(.Clock)
+    out.push(.Days)
+    if r.new_tracks > 0 || !(r.oldest_favourite is .None) { out.push(.Discoveries) }
+    let songs = false
+    for s in r.month_songs { if !(s is .None) { songs = true } }
+    if songs { out.push(.Songs) }
+    if !r.obsessions.is_empty() || !(r.longest_session is .None) { out.push(.Obsession) }
+    out.push(.Habits)
+    out.push(.Summary)
+    out
+}
+
+pub fn Player.review_count(p: Player) -> u64 { if p.report is .Some(r) { if r.total > 0 { story_pages(r).len() } else { 0 } } else { 0 } }
+
+/// Whether the year's pages are what's shown.
+pub fn Player.reviews(p: Player) -> bool { (p.tab is .Statistics) && p.year > 0 && !p.devices_page.open && !p.records.library && !p.records.listens }
+
+pub fn Player.update_review(mut p: Player, msg: ReviewMsg) {
+    let count = p.review_count()
+    match msg {
+        .Turn(by) => {
+            let to = p.review.at.to_i64() + by
+            if to >= 0 && to < count.to_i64() { p.review.at = to.to_u64() }
+        }
+        .Go(n) => { if n < count { p.review.at = n } }
+        .Save { every } => {
+            if count == 0 { return }
+            p.review.every = every
+            p.choose(if every { .ReviewPages } else { .ReviewPage })
+        }
+    }
+}
+
+/// Saves the pages, once where they go was chosen.
+fn Player.save_review(mut p: Player, path: str) {
+    p.review.saves = path.clone()
+    p.review.back = p.review.at
+    if p.review.every { p.review.at = 0 }
+}
+
+/// The file of the page that's shown now, if it's one of those to save.
+fn Player.review_file(p: Player) -> Option<str> {
+    if p.review.saves.is_empty() { return .None }
+    .Some(if p.review.every { "${p.review.saves}/fooyin-${p.year}-${p.review.at + 1}.png" } else if std.text.lower(p.review.saves).ends_with(".png") { p.review.saves.clone() } else { "${p.review.saves}.png" })
+}
+
+/// Goes on to the next one to save.
+fn Player.review_saved(mut p: Player, worked: bool) {
+    if worked && p.review.every && p.review.at + 1 < p.review_count() {
+        p.review.at += 1
+        return
+    }
+    p.message = if worked { p.look.fill("Saved in %1", [p.review.saves.clone()]) } else { p.look.fill("%1 can't be written", [p.review.saves.clone()]) }
+    p.review.saves = ""
+    p.review.at = p.review.back
+}
+
+priv fn ranked_tracks(r: fycore.history.Report) -> Vec<str> {
+    let out: Vec<str> = []
+    for all in [r.top_tracks.clone(), r.new_tracks_top.clone(), r.obsessions.clone(), r.rediscoveries.clone()] { for t in all { out.push(t.hash.clone()) } }
+    for s in r.month_songs { if s is .Some(t) { out.push(t.hash.clone()) } }
+    for one in [r.oldest_favourite.clone(), r.longest_track_streak.clone()] { if one is .Some(t) { out.push(t.hash.clone()) } }
+    out
+}
+
+/// Notes when the longest session was.
+fn Player.note_session(mut p: Player) needs { std.sys.Clock } {
+    p.review.session = no_session()
+    let r = p.report ?? return
+    if r.longest_session is .Some(s) {
+        let (from, to) = (fylibrary.moment(s.start).text.clone(), fylibrary.moment(s.end).text.clone())
+        // They're written like `2026-01-31 20:15:00`.
+        p.review.session = (day_name(fycore.history.day_of(s.start)), if from.len() >= 16 { from[11..16].clone() } else { from }, if to.len() >= 16 { to[11..16].clone() } else { to })
+    }
+}
+
+/// Finds the tracks of a report in the library, whose covers are shown.
+fn Player.find_ranked(mut p: Player) {
+    let r = p.report ?? return
+    let key = "${p.year} ${r.first_day} ${r.total} ${p.lists[0].entries.len()}"
+    if p.review.known == key { return }
+    p.review.known = key
+    let never: u64 = 0
+    for e in p.lists[0].entries { if e.track.stats.play_count == 0 { never += 1 } }
+    p.review.never = never
+    p.review.tint = .None
+    let wanted: Set<str> = Set.new()
+    for h in ranked_tracks(r) { let _ = wanted.insert(h.clone()) }
+    let found: Map<str, fycore.Track> = Map.new()
+    if wanted.len() > 0 { for e in p.lists[0].entries {
+        let hash = e.track.hash()
+        if wanted.contains(hash) && !found.contains(hash) { found.insert(hash, e.track.clone()) }
+    } }
+    p.review.tracks = found
+    p.review.images = Map.new()
+    // They're asked for anew, since only those can be drawn elsewhere.
+    for k in [k.clone() for k in p.thumbs.keys_view()] { if k.starts_with("stats ") { let _ = p.thumbs.remove(k) } }
+}
+
+priv fn ranked_key(hash: str) -> str { "stats $hash" }
+
+/// Asks for the covers of what's in the rankings.
+fn Player.want_ranked(mut p: Player, scale: f32, mut out: Vec<fylibrary.CoverRequest>) {
+    if !(p.tab is .Statistics) { return }
+    let r = p.report ?? return
+    p.find_ranked()
+    p.thumb_turn += 1
+    let room = (300.0 * std.num.max(scale, 1.0)).to_u64()
+    let first = if r.top_tracks.is_empty() { "" } else { r.top_tracks[0].hash.clone() }
+    for hash in ranked_tracks(r) {
+        let t = p.review.tracks.lookup(hash) ?? continue
+        want_named(mut p, ranked_key(hash), t, .Front, if hash == first { room } else { room / 3 }, mut out)
+    }
+}
+
+/// Notes the colour of the top track's cover.
+fn Player.note_tint(mut p: Player, key: str, tint: Option<u32>) {
+    if p.report is .Some(r) { if !r.top_tracks.is_empty() && key == ranked_key(r.top_tracks[0].hash) { p.review.tint = tint } }
+}
+
+/// A track's cover as a square, or the usual picture for one without.
+fn draw_ranked_art(p: Player, mut v: ui.View<Msg>, hash: str, side: f32, radius: f32) {
+    let art: Option<Artwork> = if p.thumbs.lookup(ranked_key(hash)) is .Some(t) { t.art } else { .None }
+    v.col("art", ui.Box { w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x808080, 0.18)), radius, clip_children: true }) }) { mut v =>
+        if art is .Some(a) {
+            let part = side / std.num.max(std.num.min(a.width, a.height), 1).to_f32()
+            v.image("picture", ui.Size { w: a.width.to_f32() * part, h: a.height.to_f32() * part }, a.image)
+        } else { sign(p, mut v, "none", "nocover", side * 0.5, true) }
+    }
+}
+
+/// Hue between 0 and 360, and saturation and value between 0 and 1.
+priv fn to_hsv(c: u32) -> (f32, f32, f32) {
+    let r = (c >> 16 & 255).to_f32() / 255.0
+    let g = (c >> 8 & 255).to_f32() / 255.0
+    let b = (c & 255).to_f32() / 255.0
+    let most = std.num.max(r, std.num.max(g, b))
+    let least = std.num.min(r, std.num.min(g, b))
+    let span = most - least
+    if span <= 0.0 { return (210.0, 0.0, most) }
+    let hue = if most == r { (g - b) / span } else if most == g { 2.0 + (b - r) / span } else { 4.0 + (r - g) / span }
+    ((hue * 60.0 + 360.0) % 360.0, span / most, most)
+}
+priv fn from_hsv(h: f32, s: f32, v: f32) -> u32 {
+    let part = h / 60.0
+    let i = part.to_u64() % 6
+    let f = part - part.to_u64().to_f32()
+    let (a, b, c) = (v * (1.0 - s), v * (1.0 - s * f), v * (1.0 - s * (1.0 - f)))
+    let x: (f32, f32, f32) = match i { 0 => (v, c, a), 1 => (b, v, a), 2 => (a, v, c), 3 => (a, b, v), 4 => (c, a, v), _ => (v, a, b) }
+    byte_of(x.0) << 16 | byte_of(x.1) << 8 | byte_of(x.2)
+}
+priv fn byte_of(n: f32) -> u32 { (std.num.clamp(n, 0.0, 1.0) * 255.0 + 0.5).to_u32() }
+
+/// The colour of the card and that of its charts, by the cover's.
+pub fn story_colours(tint: u32) -> (u32, u32) {
+    let (hue, s, _) = to_hsv(tint)
+    let strong = std.num.clamp(s * 255.0, 90.0, 215.0)
+    (from_hsv(hue, strong / 510.0, 26.0 / 255.0), from_hsv(hue, std.num.min(strong, 150.0) / 255.0, 245.0 / 255.0))
+}
+
+/// The colours that charts have now.
+fn Player.inks(p: Player) -> ChartInks {
+    let usual = chart_inks(p.look)
+    if !p.reviews() || p.free.layout is .None { return usual }
+    let accent = p.look.colours.accent
+    let tint = p.review.tint ?? (byte_of(accent.r) << 16 | byte_of(accent.g) << 8 | byte_of(accent.b))
+    let (card, light) = story_colours(tint)
+    let bg = rgb(card)
+    let text = rgb(0xECECF0)
+    ChartInks {
+        card: bg, tile: ui.Color.over_srgb(bg, text, 0.07), text, quiet: ui.Color.over_srgb(bg, text, 0.67), grid: ui.Color.over_srgb(bg, text, 0.12), accent: rgb(light)
+        line: ui.Color.over_srgb(bg, text, 0.12), other: ui.Color.over_srgb(bg, text, 0.45), series: [rgb(x) for x in SERIES_DARK]
+    }
+}
+
+priv struct StoryNumber { value: str, below: str, after: str = "" }
+
+/// A large number with what it is below it, or two of them.
+priv fn big_numbers(mut v: ui.View<Msg>, i: ChartInks, key: str, all: Vec<StoryNumber>) {
+    let each = (CARD_WIDTH - CARD_SIDE * 2.0 - 16.0 * (all.len() - 1).to_f32()) / all.len().to_f32()
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 52.0 }, gap: 16.0 }) { mut v =>
+        for n in 0..all.len() { v.col("number-$n", ui.Box { w: .Fixed { pt: each }, h: .Fill, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            v.row("value", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                v.text("value", all[n].value, v.style(ui.Style { color: .Some(i.text), font: ui.Font.sized(24.0, 3u8) }))
+                if !all[n].after.is_empty() { v.text("change", all[n].after, v.style(ui.Style { color: .Some(i.accent), font: ui.Font.sized(12.0, 3u8) })) }
+            }
+            v.text_box("below", all[n].below, .Fill, .Fixed { pt: 18.0 }, v.style(ui.Style { color: .Some(i.quiet), clip_children: true }))
+        } }
+    }
+}
+
+priv struct StoryLine { hash: str, title: str, below: str, value: str, after: str = "" }
+priv fn story_line(p: Player, t: fycore.history.RankedTrack, after: str) -> StoryLine { StoryLine { hash: t.hash.clone(), title: if t.title.is_empty() { p.look.say("Unknown title") } else { t.title.clone() }, below: t.artist.clone(), value: grouped(t.count), after: after.clone() } }
+
+/// Tracks with their covers.
+priv fn story_lines(p: Player, mut v: ui.View<Msg>, key: str, lines: Vec<StoryLine>, numbered: bool) {
+    let i = p.inks()
+    let whole = CARD_WIDTH - CARD_SIDE * 2.0
+    let quiet = v.style(ui.Style { color: .Some(i.quiet), clip_children: true })
+    for n in 0..lines.len() {
+        let x = lines[n]
+        let names = whole - REVIEW_ART - 12.0 - 60.0 - (if numbered { 24.0 } else { 0.0 }) - if x.after.is_empty() { 0.0 } else { 92.0 }
+        v.row("$key-$n", ui.Box { w: .Fill, h: .Fixed { pt: REVIEW_ART + 6.0 }, align: .Center }) { mut v =>
+            if numbered { v.text_box("place", "${n + 1}", .Fixed { pt: 24.0 }, .Fixed { pt: 20.0 }, quiet) }
+            draw_ranked_art(p, mut v, x.hash, REVIEW_ART, 8.0)
+            v.spacer("gap", .Fixed { pt: 12.0 }, .Fixed { pt: 1.0 })
+            v.col("names", ui.Box { w: .Fixed { pt: names }, h: .Hug }) { mut v =>
+                v.text_box("title", x.title, .Fill, .Fixed { pt: 21.0 }, v.style(ui.Style { color: .Some(i.text), font: ui.Font.sized(14.5, 3u8), clip_children: true }))
+                v.text_box("below", x.below, .Fill, .Fixed { pt: 19.0 }, quiet)
+            }
+            if !x.after.is_empty() { v.text_box("after", x.after, .Fixed { pt: 92.0 }, .Fixed { pt: 18.0 }, v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(11.0, 0u8), text_align: .Some(.Right) })) }
+            v.text_box("value", x.value, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(i.text), font: ui.Font.sized(14.0, 3u8), text_align: .Some(.Right) }))
+        }
+    }
+}
+
+/// Names in rounded boxes, with something said about each.
+priv fn story_pills(mut v: ui.View<Msg>, i: ChartInks, key: str, all: Vec<(str, str)>) {
+    let n: u64 = 0
+    while n < all.len() {
+        v.row("$key-$n", ui.Box { w: .Fill, h: .Fixed { pt: 38.0 }, gap: 10.0 }) { mut v =>
+            for k in n..std.num.min(n + 2, all.len()) {
+                v.row("pill-$k", ui.Box { w: .Hug, h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets.xy(14.0, 0.0), style: v.style(ui.Style { bg: .Some(i.tile), radius: 19.0, clip_children: true }) }) { mut v =>
+                    v.text("name", if all[k].0.len() > 26 { "${short_name(all[k].0, 24)}…" } else { all[k].0 }, v.style(ui.Style { color: .Some(i.text), font: ui.Font.sized(13.0, 3u8) }))
+                    v.text("about", all[k].1, v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(11.0, 0u8) }))
+                }
+            }
+        }
+        n += 2
+    }
+}
+priv fn short_name(text: str, most: u64) -> str {
+    let out = ""
+    let n: u64 = 0
+    for c in text.chars() { if n >= most { break }; out.push_char(c); n += 1 }
+    out
+}
+
+/// A line through the months, with what's below it filled.
+priv fn draw_curve(mut v: ui.View<Msg>, i: ChartInks, counts: Vec<u64>, w: f32, h: f32) {
+    let most: u64 = 1
+    for n in counts { most = std.num.max(most, n) }
+    v.canvas("curve", ui.Size { w, h }) { mut c, _ =>
+        if counts.len() < 2 { return }
+        let step = w / (counts.len() - 1).to_f32()
+        let last = curve_at(counts, most, 0.0, h)
+        let x: f32 = 0.0
+        while x < w {
+            let next = std.num.min(x + w / 40.0 + 0.01, w)
+            let y = curve_at(counts, most, next / step, h)
+            c.tri_solid(ui.canvas.Pt.new(x, last), ui.canvas.Pt.new(next, y), ui.canvas.Pt.new(next, h), ui.Color.over_srgb(i.card, i.accent, 0.22), 0u32)
+            c.tri_solid(ui.canvas.Pt.new(x, last), ui.canvas.Pt.new(next, h), ui.canvas.Pt.new(x, h), ui.Color.over_srgb(i.card, i.accent, 0.22), 0u32)
+            c.line(ui.canvas.Pt.new(x, last), ui.canvas.Pt.new(next, y), ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(i.accent) })
+            last = y
+            x = next
+        }
+    }
+}
+/// How high the line is between two months, going smoothly from one to the other.
+priv fn curve_at(counts: Vec<u64>, most: u64, at: f32, h: f32) -> f32 {
+    let i = std.num.min(at.to_u64(), counts.len() - 2)
+    let t = std.num.clamp(at - i.to_f32(), 0.0, 1.0)
+    let s = t * t * (3.0 - 2.0 * t)
+    let n = counts[i].to_f32() * (1.0 - s) + counts[i + 1].to_f32() * s
+    h - 4.0 - (h - 10.0) * n / most.to_f32()
+}
+
+priv fn draw_story_title(mut v: ui.View<Msg>, i: ChartInks, title: str, below: str) {
+    v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { color: .Some(i.text), font: ui.Font.sized(28.0, 3u8) }))
+    if !below.is_empty() { said_below(mut v, i, "below", below) }
+}
+priv fn said_below(mut v: ui.View<Msg>, i: ChartInks, key: str, text: str) { v.text_box(key, text, .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(14.0, 3u8), clip_children: true })) }
+
+/// How high a page is, with the ticket below it.
+priv fn story_high(r: fycore.history.Report, page: StoryPage, before: bool) -> f32 {
+    let line = REVIEW_ART + 18.0
+    let up_to = std.num.min(5, 9)
+    let high = match page {
+        .Intro => 40.0 + 150.0 + 4.0 * 64.0
+        .Tracks => 50.0 + line * std.num.min(up_to, r.top_tracks.len()).to_f32()
+        .Artists => 80.0 + 48.0 * std.num.min(8, r.artists.top.len()).to_f32() + 60.0
+        .Genres => 80.0 + 200.0
+        .Clock => 60.0 + 330.0 + 140.0
+        .Days => 60.0 + 110.0 + 128.0
+        .Discoveries => 80.0 + 64.0 + line * std.num.min(up_to, r.new_tracks_top.len()).to_f32() + 50.0 * ((std.num.min(6, r.new_artists_top.len()) + 1) / 2).to_f32() + if r.oldest_favourite is .None { 0.0 } else { 32.0 + line }
+        .Songs => 60.0 + 4.0 * 174.0
+        .Obsession => 80.0 + line * std.num.min(up_to, r.obsessions.len()).to_f32() + if r.longest_session is .None { 0.0 } else { 100.0 }
+        .Habits => 60.0 + 128.0 + (if r.completed.is_empty() { 0.0 } else { 64.0 }) + (if r.longest_track_streak is .None { 0.0 } else { 32.0 + line }) + if r.rediscoveries.is_empty() { 0.0 } else { 32.0 + line * std.num.min(3, r.rediscoveries.len()).to_f32() }
+        .Summary => 60.0 + 350.0 + 3.0 * 64.0 + if before { 96.0 } else { 0.0 }
+    }
+    std.num.max(high + CARD_SIDE + TICKET_ROOM, CARD_LEAST)
+}
+
+/// The window with the year's pages. `width` and `height` are the room there is.
+fn draw_review(p: Player, mut v: ui.View<Msg>, width: f32, height: f32) {
+    let l = p.look
+    let now = if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { p.year }
+    v.key(.Left, ui.Mods {}, .Review(.Turn(-1)))
+    v.key(.Right, ui.Mods {}, .Review(.Turn(1)))
+    v.row("years", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
+        if p.first_year > 0 { for back in 0..std.num.clamp(now - p.first_year + 1, 0, 8) {
+            let year = now - back
+            button(mut v, l, "year-$year", "$year", ui.kit.ButtonStyle { kind: if p.year == year { .Primary } else { .Secondary }, size: .Sm }, .ShowYear(year))
+        } }
+        v.space()
+        choice_button(p, mut v, "export", l.say("Export…"), .ReviewExport, 110.0, BUTTON_HEIGHT)
+    }
+    let Some(r) = p.report.clone() else { draw_note(p, mut v, l.say("Loading…")); return }
+    if r.total == 0 { draw_note(p, mut v, l.fill("No listens in %1.", ["${p.year}"])); return }
+    let pages = story_pages(r)
+    let at = std.num.min(p.review.at, pages.len() - 1)
+    let old = if p.year_before is .Some(o) { o.total > 0 } else { false }
+    let high = story_high(r, pages[at], old)
+    let room = height - BUTTON_HEIGHT * 2.0 - 24.0
+    v.col("room", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: room }, align: .Center, justify: if high > room { .Start } else { .Center } }) { mut v =>
+        if high > room { v.scroll("scrolls", ui.Box { w: .Fixed { pt: CARD_WIDTH + 14.0 }, h: .Fill }) { mut v => draw_story(p, mut v, r, pages[at], high) } } else { draw_story(p, mut v, r, pages[at], high) }
+    }
+    v.row("turn", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: BUTTON_HEIGHT }, align: .Center, justify: .SpaceBetween }) { mut v =>
+        flat_sign(p, mut v, "back", "go-previous", l.say("Back"), at == 0, .Review(.Turn(-1)))
+        v.row("dots", ui.Box { w: .Hug, h: .Fill, gap: 4.0, align: .Center }) { mut v =>
+            for n in 0..pages.len() {
+                v.col("dot-$n", ui.Box { w: .Fixed { pt: 14.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v => v.rect("mark", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: .Some(if n == at { l.colours.accent } else { l.colours.text.with_alpha(0.25) }), radius: 4.0 }) }) }
+                v.on_click(.Review(.Go(n)))
+            }
+        }
+        flat_sign(p, mut v, "on", "go-next", l.say("Next"), at + 1 >= pages.len(), .Review(.Turn(1)))
+    }
+}
+
+/// The card with one page. It has a place of its own, by which its picture is cut out of the window's.
+priv fn draw_story(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, page: StoryPage, high: f32) {
+    let i = p.inks()
+    v.stack("story", ui.Box { w: .Fixed { pt: CARD_WIDTH }, h: .Fixed { pt: high }, style: v.style(ui.Style { bg: .Some(i.card), radius: 28.0, clip_children: true }) }) { mut v =>
+        v.canvas("circles", ui.Size { w: CARD_WIDTH, h: high }) { mut c, _ =>
+            let faint = ui.Color.over_srgb(i.card, rgb(0xFFFFFF), 9.0 / 255.0)
+            for x in [(CARD_WIDTH * 0.95, high * 0.07, CARD_WIDTH * 0.5), (0.0, high * 0.97, CARD_WIDTH * 0.36)] { c.arc(ui.canvas.Pt.new(x.0, x.1), x.2 / 2.0, 0.0, 6.2831855, ui.canvas.StrokeStyle { width: x.2, ..ui.canvas.StrokeStyle.plain(faint) }) }
+        }
+        v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: CARD_SIDE, top: CARD_SIDE, right: CARD_SIDE, bottom: 0.0 }, gap: 12.0 }) { mut v => draw_story_page(p, mut v, r, page) }
+        draw_ticket(p, mut v, i, r)
+    }
+}
+
+/// The ticket at the bottom right: the player's name, the year and its months.
+priv fn draw_ticket(p: Player, mut v: ui.View<Msg>, i: ChartInks, r: fycore.history.Report) {
+    let white = rgb(0xFFFFFF)
+    v.col("ticket-place", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 22.0, bottom: 22.0 } }) { mut v =>
+        v.row("ticket", ui.Box { w: .Fixed { pt: 186.0 }, h: .Fixed { pt: 50.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(ui.Color.over_srgb(i.card, white, 24.0 / 255.0)), radius: 14.0, clip_children: true }) }) { mut v =>
+            v.col("sign", ui.Box { w: .Fixed { pt: 57.0 }, h: .Fill, align: .Center, justify: .Center }) { mut v => sign(p, mut v, "icon", "nocover", 28.0, false) }
+            v.col("holes", ui.Box { w: .Fixed { pt: 2.0 }, h: .Fill, justify: .SpaceEvenly }) { mut v => for n in 0..7 { v.rect("hole-$n", ui.Box { w: .Fixed { pt: 1.5 }, h: .Fixed { pt: 3.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.over_srgb(i.card, white, 0.3)) }) }) } }
+            v.spacer("gap", .Fixed { pt: 12.0 }, .Fixed { pt: 1.0 })
+            v.col("said", ui.Box { w: .Fixed { pt: 52.0 }, h: .Hug }) { mut v =>
+                v.text("name", "FOOYIN", v.style(ui.Style { color: .Some(ui.Color.over_srgb(i.card, white, 0.55)), font: ui.Font.sized(9.0, 3u8) }))
+                v.text("year", "${p.year}", v.style(ui.Style { color: .Some(ui.Color.over_srgb(i.card, white, 0.92)), font: ui.Font.sized(17.0, 3u8) }))
+            }
+            let most: u64 = 1
+            for n in r.months { most = std.num.max(most, n) }
+            v.row("months", ui.Box { w: .Fixed { pt: 50.0 }, h: .Fixed { pt: 28.0 }, gap: 1.5, align: .End }) { mut v =>
+                for n in 0..r.months.len() { v.rect("month-$n", ui.Box { w: .Fixed { pt: 2.5 }, h: .Fixed { pt: std.num.max(26.0 * r.months[n].to_f32() / most.to_f32(), 2.0) }, style: v.style(ui.Style { bg: .Some(i.accent), radius: 1.2 }) }) }
+            }
+        }
+    }
+}
+
+priv fn draw_story_page(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, page: StoryPage) {
+    let l = p.look
+    let i = p.inks()
+    let w = CARD_WIDTH - CARD_SIDE * 2.0
+    match page {
+        .Intro => {
+            draw_story_title(mut v, i, l.fill("Your %1", ["${p.year}"]), "")
+            draw_curve(mut v, i, r.months, w, 130.0)
+            for x in [("listens", grouped(r.total), "Total listens"), ("time", time_in(r.seconds, p.habits.unit), "Total listen time"), ("days", days_text(p, r.active_days), "Days"), ("tracks", grouped(r.tracks), "Tracks")] { big_numbers(mut v, i, x.0, [StoryNumber { value: x.1.clone(), below: l.say(x.2) }]) }
+        }
+        .Tracks => {
+            draw_story_title(mut v, i, l.say("Top tracks"), "")
+            story_lines(p, mut v, "track", [story_line(p, r.top_tracks[n], "") for n in 0u64..std.num.min(5, r.top_tracks.len())], true)
+        }
+        .Artists => {
+            draw_story_title(mut v, i, l.say("Top artists"), l.fill("%1 artists", [grouped(r.artists.unique)]))
+            draw_pills(p, mut v, 0, [r.artists.top[n].clone() for n in 0u64..std.num.min(8, r.artists.top.len())], 8, w)
+            let more: Vec<(str, str)> = []
+            if !r.albums.top.is_empty() { more.push((r.albums.top[0].name.clone(), l.say("Album"))) }
+            if !r.genres.top.is_empty() { more.push((r.genres.top[0].name.clone(), l.say("Genre"))) }
+            story_pills(mut v, i, "most", more)
+        }
+        .Genres => {
+            draw_story_title(mut v, i, l.say("Genres"), l.fill("%1 genres", [grouped(r.genres.unique)]))
+            let some = std.num.min(6, r.genres.top.len())
+            let names = [r.genres.top[n].name.clone() for n in 0..some]
+            let counts = [r.genres.top[n].count for n in 0..some]
+            let other = r.genres.other
+            for n in some..r.genres.top.len() { other += r.genres.top[n].count }
+            if other > 0 { names.push(l.say("Other")); counts.push(other) }
+            draw_donut(p, mut v, names, counts, l.say("Total listens"), w)
+        }
+        .Clock => {
+            draw_story_title(mut v, i, l.say("Listening clock"), "")
+            v.row("across", ui.Box { w: .Fill, h: .Fixed { pt: 330.0 }, justify: .Center }) { mut v => draw_clock_face(p, mut v, r, 330.0) }
+            draw_standing(p, mut v, "week-days", [WEEKDAYS[k][..3].clone() for k in 0..7], r.weekdays, w, 130.0)
+        }
+        .Days => {
+            draw_story_title(mut v, i, l.say("Days"), "")
+            draw_calendar(p, mut v, r, w, 110.0)
+            if r.longest_streak > 0 { big_numbers(mut v, i, "streak", [StoryNumber { value: days_text(p, r.longest_streak), below: l.fill("Longest streak • %1", [day_name(r.longest_streak_end - r.longest_streak.to_i64() + 1)]) }]) }
+            big_numbers(mut v, i, "busy", [StoryNumber { value: grouped(r.peak_listens), below: l.fill("Busiest day • %1", [day_name(r.peak_day)]) }])
+        }
+        .Discoveries => {
+            draw_story_title(mut v, i, l.say("Discoveries"), l.say("First listen"))
+            big_numbers(mut v, i, "new", [StoryNumber { value: grouped(r.new_tracks), below: l.say("Tracks") }, StoryNumber { value: grouped(r.new_artists), below: l.say("Artists") }])
+            story_lines(p, mut v, "first", [story_line(p, r.new_tracks_top[n], day_name(r.new_tracks_top[n].at / 86_400_000)) for n in 0u64..std.num.min(5, r.new_tracks_top.len())], false)
+            story_pills(mut v, i, "artist", [(r.new_artists_top[n].name.clone(), grouped(r.new_artists_top[n].count)) for n in 0u64..std.num.min(6, r.new_artists_top.len())])
+            if r.oldest_favourite is .Some(t) {
+                said_below(mut v, i, "oldest", l.fill("Oldest favourite • %1", [day_name(r.oldest_favourite_day)]))
+                story_lines(p, mut v, "favourite", [story_line(p, t, "")], false)
+            }
+        }
+        .Songs => {
+            let songs: u64 = 0
+            for s in r.month_songs { if !(s is .None) { songs += 1 } }
+            draw_story_title(mut v, i, l.fill("Year in %1 songs", ["$songs"]), "")
+            let each = (w - 28.0) / 3.0
+            for row in 0..4 { v.row("quarter-$row", ui.Box { w: .Fill, h: .Fixed { pt: 162.0 }, gap: 14.0 }) { mut v => for n in row * 3..row * 3 + 3 { draw_month_song(p, mut v, i, n, if n < r.month_songs.len() { r.month_songs[n].clone() } else { .None }, each) } } }
+        }
+        .Obsession => {
+            draw_story_title(mut v, i, l.say("Obsession"), if r.obsessions.is_empty() { "" } else { l.say("Most played • day") })
+            story_lines(p, mut v, "often", [story_line(p, r.obsessions[n], day_name(r.obsessions[n].at)) for n in 0u64..std.num.min(5, r.obsessions.len())], false)
+            if r.longest_session is .Some(s) {
+                big_numbers(mut v, i, "session", [StoryNumber { value: long_time((s.end - s.start) / 1000), below: l.fill("Longest session • %1", [p.review.session.0.clone()]) }])
+                said_below(mut v, i, "from", l.fill("%1 → %2 • %3", [p.review.session.1.clone(), p.review.session.2.clone(), l.fill("%1 listens", [grouped(s.listens)])]))
+            }
+        }
+        .Habits => {
+            draw_story_title(mut v, i, l.say("Habits"), "")
+            let again = if r.total <= 1 { 0 } else { (r.repeats * 200 / (r.total - 1) + 1) / 2 }
+            big_numbers(mut v, i, "again", [StoryNumber { value: "$again%", below: l.say("Repeat rate") }, StoryNumber { value: l.fill("%1 tracks", [grouped(r.heavy_rotation)]), below: l.fill("Played %1+ times", ["10"]) }])
+            big_numbers(mut v, i, "when", [StoryNumber { value: if r.first_minute < 0 { "–" } else { clock(r.first_minute) }, below: l.say("First listen") }, StoryNumber { value: if r.last_minute < 0 { "–" } else { clock(r.last_minute) }, below: l.say("Last listen") }])
+            if !r.completed.is_empty() { big_numbers(mut v, i, "albums", [StoryNumber { value: l.fill("%1 albums", [grouped(r.completed.len())]), below: l.say("Completed albums") }]) }
+            if r.longest_track_streak is .Some(t) {
+                said_below(mut v, i, "streak", l.fill("Streak • %1", [days_text(p, std.num.max(t.days, 0).to_u64())]))
+                story_lines(p, mut v, "streaked", [story_line(p, t, "")], false)
+            }
+            if !r.rediscoveries.is_empty() {
+                said_below(mut v, i, "found", l.say("Rediscoveries"))
+                story_lines(p, mut v, "found-again", [story_line(p, r.rediscoveries[n], days_text(p, std.num.max(r.rediscoveries[n].days, 0).to_u64())) for n in 0u64..std.num.min(3, r.rediscoveries.len())], false)
+            }
+        }
+        .Summary => {
+            draw_story_title(mut v, i, l.fill("Your %1", ["${p.year}"]), "")
+            if !r.top_tracks.is_empty() {
+                let top = r.top_tracks[0]
+                v.col("hero", ui.Box { w: .Fill, h: .Fixed { pt: 328.0 }, align: .Center, gap: 8.0 }) { mut v =>
+                    draw_ranked_art(p, mut v, top.hash, 300.0, 16.0)
+                    v.text_box("caption", if top.artist.is_empty() { top.title.clone() } else { "${top.artist} - ${top.title}" }, .Fill, .Fixed { pt: 20.0 }, v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(14.0, 3u8), text_align: .Some(.Center), clip_children: true }))
+                }
+            }
+            big_numbers(mut v, i, "all", [StoryNumber { value: grouped(r.total), below: l.say("Total listens") }, StoryNumber { value: time_in(r.seconds, p.habits.unit), below: l.say("Total listen time") }])
+            let kind = if !r.genres.top.is_empty() { (r.genres.top[0].name.clone(), l.say("Genre")) } else if !r.albums.top.is_empty() { (r.albums.top[0].name.clone(), l.say("Album")) } else { (grouped(r.tracks), l.say("Tracks")) }
+            big_numbers(mut v, i, "top", [StoryNumber { value: if r.artists.top.is_empty() { "–" } else { r.artists.top[0].name.clone() }, below: l.say("Top artist") }, StoryNumber { value: kind.0, below: kind.1 }])
+            big_numbers(mut v, i, "days", [StoryNumber { value: days_text(p, r.active_days), below: l.say("Days") }, StoryNumber { value: days_text(p, r.longest_streak), below: l.say("Longest streak") }])
+            if p.year_before is .Some(o) { if o.total > 0 {
+                said_below(mut v, i, "before", l.fill("Previous • %1", ["${p.year - 1}"]))
+                big_numbers(mut v, i, "then", [StoryNumber { value: grouped(o.total), below: l.say("Total listens"), after: change_in(r.total, o.total) }, StoryNumber { value: if o.artists.top.is_empty() { "–" } else { o.artists.top[0].name.clone() }, below: l.say("Top artist") }])
+            } }
+        }
+    }
+}
+
+priv fn draw_month_song(p: Player, mut v: ui.View<Msg>, i: ChartInks, month: u64, song: Option<fycore.history.RankedTrack>, each: f32) {
+    let quiet = v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(11.0, 0u8), text_align: .Some(.Center), clip_children: true })
+    v.col("month-$month", ui.Box { w: .Fixed { pt: each }, h: .Fill, align: .Center, gap: 3.0 }) { mut v =>
+        v.text_box("name", p.look.say(MONTHS[month]), .Fill, .Fixed { pt: 16.0 }, quiet)
+        draw_ranked_art(p, mut v, if song is .Some(s) { s.hash } else { "" }, 100.0, 10.0)
+        v.text_box("song", if song is .Some(s) { if s.title.is_empty() { p.look.say("Unknown title") } else { s.title.clone() } } else { "" }, .Fill, .Fixed { pt: 18.0 }, v.style(ui.Style { color: .Some(i.text), text_align: .Some(.Center), clip_children: true }))
+        v.text_box("count", if song is .Some(s) { grouped(s.count) } else { "" }, .Fill, .Fixed { pt: 16.0 }, quiet)
+    }
+}
+
+/// How large the picture of the page that's saved is, in points.
+fn Player.review_size(p: Player) -> (f32, f32) {
+    let r = p.report ?? return (0.0, 0.0)
+    let pages = story_pages(r)
+    let old = if p.year_before is .Some(o) { o.total > 0 } else { false }
+    (CARD_WIDTH, story_high(r, pages[std.num.min(p.review.at, pages.len() - 1)], old))
+}
+
+/// The page alone, for its picture.
+fn draw_review_alone(p: Player, mut v: ui.View<Msg>) {
+    let r = p.report ?? return
+    let pages = story_pages(r)
+    v.col("window", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(p.look.window) }) }) { mut v => draw_story(p, mut v, r, pages[std.num.min(p.review.at, pages.len() - 1)], p.review_size().1) }
+}
+
+fn review_export_items(p: Player) -> Vec<MenuItem> { [worded(p, "Export this page…", .Review(.Save { every: false })), worded(p, "Export all pages…", .Review(.Save { every: true }))] }

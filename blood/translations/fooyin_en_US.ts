@@ -1267,6 +1267,30 @@ Changes apply to newly opened streams.</translation>
         <translation>%1 Copy</translation>
     </message>
     <message>
+        <source>Add Preset</source>
+        <translation>Add Preset</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Rename Preset</translation>
+    </message>
+    <message>
+        <source>Rename Saved Search</source>
+        <translation>Rename saved search</translation>
+    </message>
+    <message>
+        <source>Encoder Profile</source>
+        <translation>Encoder Profile</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Name</translation>
+    </message>
+    <message>
+        <source>Append imported stations to My Stations, or replace the current list?</source>
+        <translation>Append imported stations to My Stations, or replace the current list?</translation>
+    </message>
+    <message>
         <source>New layout</source>
         <translation type="unfinished">New Layout</translation>
     </message>
@@ -1331,6 +1355,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Create</translation>
     </message>
     <message>
+        <source>Append</source>
+        <translation>Append</translation>
+    </message>
+    <message>
         <source>Reset</source>
         <translation>Reset</translation>
     </message>
@@ -1341,6 +1369,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Don't show this again</source>
         <translation>Don’t show this again</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Replace</translation>
     </message>
     <message>
         <source>About fooyin</source>
@@ -1505,12 +1537,32 @@ Changes apply to newly opened streams.</translation>
         <translation>Playlists</translation>
     </message>
     <message>
+        <source>Import Converter Presets</source>
+        <translation>Import Converter Presets</translation>
+    </message>
+    <message>
+        <source>Export Converter Preset</source>
+        <translation>Export Converter Preset</translation>
+    </message>
+    <message>
+        <source>Import Radio Stations</source>
+        <translation>Import Radio Stations</translation>
+    </message>
+    <message>
+        <source>Export Radio Stations</source>
+        <translation>Export Radio Stations</translation>
+    </message>
+    <message>
         <source>Queue</source>
         <translation>Queue</translation>
     </message>
     <message>
         <source>Themes</source>
         <translation>Themes</translation>
+    </message>
+    <message>
+        <source>Importing radio stations…</source>
+        <translation>Importing radio stations…</translation>
     </message>
 </context>
 <context>
@@ -1596,10 +1648,6 @@ Changes apply to newly opened streams.</translation>
         <translation>Columns</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Name</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Left</translation>
     </message>
@@ -1665,6 +1713,13 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Configure…</source>
         <translation>Configure…</translation>
+    </message>
+</context>
+<context>
+    <name>convert_file</name>
+    <message>
+        <source>The preset file is invalid or empty.</source>
+        <translation>The preset file is invalid or empty.</translation>
     </message>
 </context>
 <context>
@@ -1762,12 +1817,20 @@ Changes apply to newly opened streams.</translation>
         <translation>32-bit</translation>
     </message>
     <message>
+        <source>32-bit floating point</source>
+        <translation>32-bit floating point</translation>
+    </message>
+    <message>
         <source>level %1</source>
         <translation>level %1</translation>
     </message>
     <message>
         <source>VBR quality %1</source>
         <translation>VBR quality %1</translation>
+    </message>
+    <message>
+        <source>Ask</source>
+        <translation>Ask</translation>
     </message>
     <message>
         <source>Skip</source>
@@ -1784,6 +1847,14 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Load</source>
         <translation>Load</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Import…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Export…</translation>
     </message>
     <message>
         <source>Convert</source>
@@ -1808,6 +1879,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>%1% previews</source>
         <translation>%1% previews</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Update</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -1864,10 +1939,6 @@ Changes apply to newly opened streams.</translation>
         <source>Settings…</source>
         <translation>Settings…</translation>
     </message>
-    <message>
-        <source>Ask</source>
-        <translation>Ask</translation>
-    </message>
 </context>
 <context>
     <name>desktop</name>
@@ -1888,6 +1959,21 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Details</source>
         <translation type="unfinished">Details</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation>Device</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Clear…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation>Remove…</translation>
     </message>
 </context>
 <context>
@@ -1934,10 +2020,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Switch orientation</source>
         <translation>Switch orientation</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Replace</translation>
     </message>
     <message>
         <source>Split</source>
@@ -2040,6 +2122,22 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Mono</source>
         <translation>Mono</translation>
+    </message>
+    <message>
+        <source>Minimum silence duration to activate removal:</source>
+        <translation>Minimum silence duration to activate removal:</translation>
+    </message>
+    <message>
+        <source>Silence detection threshold:</source>
+        <translation>Silence detection threshold:</translation>
+    </message>
+    <message>
+        <source>Do not skip initial silence</source>
+        <translation>Do not skip initial silence</translation>
+    </message>
+    <message>
+        <source>Skip silence in the middle of a track</source>
+        <translation>Skip silence in the middle of a track</translation>
     </message>
     <message>
         <source>Pitch</source>
@@ -2288,6 +2386,14 @@ Changes apply to newly opened streams.</translation>
         <translation>New preset</translation>
     </message>
     <message>
+        <source>Rename saved search</source>
+        <translation>Rename saved search</translation>
+    </message>
+    <message>
+        <source>Remove saved search</source>
+        <translation>Remove saved search</translation>
+    </message>
+    <message>
         <source>Expand all</source>
         <translation>Expand all</translation>
     </message>
@@ -2310,10 +2416,6 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Add Section</source>
         <translation>Add Section</translation>
-    </message>
-    <message>
-        <source>Add Preset</source>
-        <translation>Add Preset</translation>
     </message>
     <message>
         <source>Move Up</source>
@@ -2478,6 +2580,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Next Track</translation>
     </message>
     <message>
+        <source>Sort by %1</source>
+        <translation>Sort by %1</translation>
+    </message>
+    <message>
         <source>Tab</source>
         <translation>Tab</translation>
     </message>
@@ -2587,6 +2693,22 @@ Changes apply to newly opened streams.</translation>
         <source>Lyrics settings…</source>
         <translation>Lyrics settings…</translation>
     </message>
+    <message>
+        <source>Searching…</source>
+        <translation>Searching…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation>Synced</translation>
+    </message>
+    <message>
+        <source>No lyrics found</source>
+        <translation>No lyrics found</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation type="unfinished">Apply</translation>
+    </message>
 </context>
 <context>
     <name>lyrics_looks</name>
@@ -2643,16 +2765,20 @@ Changes apply to newly opened streams.</translation>
         <translation>Synced lyrics will be scrolled</translation>
     </message>
     <message>
-        <source>Synced</source>
-        <translation>Synced</translation>
-    </message>
-    <message>
         <source>Select lyrics</source>
         <translation>Select lyrics</translation>
     </message>
 </context>
 <context>
     <name>main</name>
+    <message>
+        <source>The preset file could not be written.</source>
+        <translation>The preset file could not be written.</translation>
+    </message>
+    <message>
+        <source>The preset file could not be opened.</source>
+        <translation>The preset file could not be opened.</translation>
+    </message>
     <message>
         <source>Failed to export layout</source>
         <translation>Failed to export layout</translation>
@@ -2681,6 +2807,10 @@ Changes apply to newly opened streams.</translation>
         <translation>Remove ReplayGain information from files</translation>
     </message>
     <message>
+        <source>Opus header gain…</source>
+        <translation>Opus header gain…</translation>
+    </message>
+    <message>
         <source>Artwork</source>
         <translation>Artwork</translation>
     </message>
@@ -2705,10 +2835,6 @@ Changes apply to newly opened streams.</translation>
         <translation type="unfinished">Utilities</translation>
     </message>
     <message>
-        <source>Track list</source>
-        <translation>Track list</translation>
-    </message>
-    <message>
         <source>Add custom station…</source>
         <translation>Add custom station…</translation>
     </message>
@@ -2723,6 +2849,14 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Open radio-browser.info page</source>
         <translation>Open radio-browser.info page</translation>
+    </message>
+    <message>
+        <source>Import stations…</source>
+        <translation>Import stations…</translation>
+    </message>
+    <message>
+        <source>Export stations…</source>
+        <translation>Export stations…</translation>
     </message>
     <message>
         <source>remove</source>
@@ -2763,6 +2897,10 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Centre</source>
         <translation>Center</translation>
+    </message>
+    <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Single-column mode</translation>
     </message>
     <message>
         <source>Reset columns to default</source>
@@ -2830,6 +2968,25 @@ Changes apply to newly opened streams.</translation>
     <message>
         <source>Restore defaults</source>
         <translation>Restore Defaults</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Warning</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Critical</translation>
+    </message>
+    <message>
+        <source>Copy log</source>
+        <translation>Copy Log</translation>
     </message>
 </context>
 <context>
@@ -3603,10 +3760,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Reset Page</source>
         <translation>Reset Page</translation>
-    </message>
-    <message>
-        <source>Apply</source>
-        <translation type="unfinished">Apply</translation>
     </message>
     <message>
         <source>Select a page from this category.</source>
@@ -4572,10 +4725,6 @@ Higher values make side artwork fainter.</translation>
         <translation>Maximum lines:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation>Device</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation>Output:</translation>
     </message>
@@ -4840,6 +4989,10 @@ Higher values make side artwork fainter.</translation>
         <translation>Write metadata</translation>
     </message>
     <message>
+        <source>Track list</source>
+        <translation>Track list</translation>
+    </message>
+    <message>
         <source>Albums grouped by disc</source>
         <translation>Albums grouped by disc</translation>
     </message>
@@ -4866,10 +5019,6 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Display script:</source>
         <translation type="unfinished">Display script:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Update</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -5198,6 +5347,13 @@ Higher values make side artwork fainter.</translation>
     </message>
 </context>
 <context>
+    <name>player</name>
+    <message>
+        <source>No stations found in file.</source>
+        <translation>No stations found in file.</translation>
+    </message>
+</context>
+<context>
     <name>properties</name>
     <message>
         <source>Toggle Sidebar</source>
@@ -5237,6 +5393,18 @@ Higher values make side artwork fainter.</translation>
 </context>
 <context>
     <name>radio</name>
+    <message>
+        <source>Station</source>
+        <translation>Station</translation>
+    </message>
+    <message>
+        <source>Votes</source>
+        <translation>Votes</translation>
+    </message>
+    <message>
+        <source>Clicks</source>
+        <translation>Clicks</translation>
+    </message>
     <message>
         <source>Top voted</source>
         <translation>Top voted</translation>
@@ -5314,6 +5482,13 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Bit depth</source>
         <translation>Bit depth</translation>
+    </message>
+</context>
+<context>
+    <name>review</name>
+    <message>
+        <source>Genres</source>
+        <translation>Genres</translation>
     </message>
 </context>
 <context>
@@ -5444,6 +5619,10 @@ Higher values make side artwork fainter.</translation>
 <context>
     <name>setup</name>
     <message>
+        <source>Opus Header Gain</source>
+        <translation>Opus header gain</translation>
+    </message>
+    <message>
         <source>Radio Guide Settings</source>
         <translation>Radio Guide Settings</translation>
     </message>
@@ -5570,6 +5749,22 @@ Higher values make side artwork fainter.</translation>
         <source>Enter a station name and stream URL.</source>
         <translation>Enter a station name and stream URL.</translation>
     </message>
+    <message>
+        <source>Waiting to validate…</source>
+        <translation>Waiting to validate…</translation>
+    </message>
+    <message>
+        <source>Validating station…</source>
+        <translation>Validating station…</translation>
+    </message>
+    <message>
+        <source>Station validated. Looking up station details…</source>
+        <translation>Station validated. Looking up station details…</translation>
+    </message>
+    <message>
+        <source>Station could not be validated.</source>
+        <translation>Station could not be validated.</translation>
+    </message>
 </context>
 <context>
     <name>switcher</name>
@@ -5590,6 +5785,37 @@ Higher values make side artwork fainter.</translation>
     <message>
         <source>Add separator</source>
         <translation>Add separator</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>New preset</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Copy of %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Subheaders</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Left/Right</translation>
+    </message>
+    <message>
+        <source>Align subheaders to edge of image columns</source>
+        <translation>Align subheaders to edge of image columns</translation>
+    </message>
+    <message>
+        <source>Display covers below every subheader</source>
+        <translation>Display covers below every subheader</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Override height</translation>
     </message>
 </context>
 <context>

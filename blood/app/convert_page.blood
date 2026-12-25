@@ -15,7 +15,7 @@ priv fn mode_name(r: fycore.convert.Rate) -> str {
 /// Which of `PLACES` files go to.
 fn ConvertSettings.place(s: ConvertSettings) -> u64 { if s.ask { 0 } else if s.fixed || !fycore.text.trimmed(s.folder).is_empty() { 2 } else { 1 } }
 
-priv fn sample_name(p: Player, bits: u64) -> str { match bits { 0 => p.look.say("Automatic"), 32 => p.look.say("32-bit"), _ => p.look.fill("%1-bit integer", ["$bits"]) } }
+priv fn sample_name(p: Player, bits: u64) -> str { match bits { 0 => p.look.say("Automatic"), 32 => p.look.say("32-bit"), fycore.convert.FLOAT_32 => p.look.say("32-bit floating point"), fycore.convert.FLOAT_64 => p.look.say("64-bit floating point"), _ => p.look.fill("%1-bit integer", ["$bits"]) } }
 
 /// What a format is set to, or would be.
 priv fn choice_said(p: Player, f: fycore.convert.Format, c: fycore.convert.Choice) -> (str, str) {
@@ -43,8 +43,13 @@ fn convert_items(p: Player, what: u64) -> Vec<MenuItem> {
         }
         1 => [worded(p, x.0, .Convert(.Dither(x.1))).rounded(s.choice.dither == x.1) for x in DITHERS]
         2 => [worded(p, PLACES[i], .Convert(.Place(i))).rounded(s.place() == i) for i in 0..3]
-        3 => [worded(p, "Skip", .Convert(.Replace(false))).rounded(!s.replace), worded(p, "Overwrite", .Convert(.Replace(true))).rounded(s.replace)]
+        3 => [worded(p, "Ask", .Convert(.AskExisting)).rounded(s.asks), worded(p, "Skip", .Convert(.Replace(false))).rounded(!s.replace && !s.asks), worded(p, "Overwrite", .Convert(.Replace(true))).rounded(s.replace)]
         4 => [worded(p, x.0, .Convert(.Join(x.1))).rounded(s.join == x.1) for x in JOINS]
+        7 => {
+            let out = [worded(p, "As it's set for playing now", .Convert(.Chain(""))).rounded(s.chain.is_empty())]
+            for x in p.presets { if x.kind == "sound" { out.push(entry(x.name, .Convert(.Chain(x.name.clone()))).rounded(s.chain == x.name)) } }
+            out
+        }
         5 => [worded(p, GAIN_WAYS[i], .Convert(.Gain(i))).rounded(s.gain == i) for i in 0..3]
         _ => [worded(p, mode_name(f.rates[i]), .Convert(.UseRate(i))).rounded(f.rates[i] == s.choice.rate) for i in 0..f.rates.len()]
     }
@@ -108,6 +113,10 @@ pub fn draw_convert(p: Player, mut v: ui.View<Msg>, width: f32, height: f32, fie
                 wide_button(mut v, l, "load", l.say("Load"), half, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm }, .Convert(.LoadPreset))
                 wide_button(mut v, l, "save", l.say("Save"), half - 2.0, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm }, .Ask(.Open(.PresetName { kind: .Convert })))
             }
+            v.row("files", line) { mut v =>
+                wide_button(mut v, l, "import", l.say("Import…"), half, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm }, .Choose(.Converter))
+                wide_button(mut v, l, "export", l.say("Export…"), half - 2.0, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm, disabled: page.preset == 0 }, .Convert(.ExportPreset))
+            }
             wide_button(mut v, l, "remove", l.say("Remove"), side, BUTTON_HEIGHT, ui.kit.ButtonStyle { size: .Sm, disabled: page.preset == 0 }, .Convert(.RemovePreset))
         }
     }
@@ -163,10 +172,22 @@ priv fn draw_output_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
         let is_now = all[i].id == f.id
         let how = choice_said(p, all[i], if is_now { s.choice } else { all[i].usual })
         rows.push([all[i].name.clone(), how.0.clone(), how.1.clone()])
-        if is_now { now = .Some(i) }
+        if is_now && p.convert_page.profile.is_empty() { now = .Some(i) }
+    }
+    for own in p.encoder_profiles() {
+        let g = fycore.convert.format_of(own.1.format)
+        let is_now = own.0 == p.convert_page.profile
+        let how = choice_said(p, g, if is_now { s.choice } else { own.1 })
+        if is_now { now = .Some(rows.len()) }
+        rows.push(["${own.0} (${g.name})", how.0.clone(), how.1.clone()])
     }
     let heads: Vec<HeadCell> = [HeadCell { name: l.say("Name"), width: name }, HeadCell { name: l.say("Bitrate"), width: 110.0 }, HeadCell { name: l.say("Settings"), width: name }]
-    lookup_table(p, mut v, "formats", heads, rows, now, "", width, HEADER_HEIGHT + LOOKUP_ROW * all.len().to_f32() + 8.0, false) { i => Msg.Convert(.UseFormat(i)) }
+    lookup_table(p, mut v, "formats", heads, rows, now, "", width, HEADER_HEIGHT + LOOKUP_ROW * std.num.min(rows.len(), all.len() + 2).to_f32() + 8.0, false) { i => Msg.Convert(.UseFormat(i)) }
+    v.row("profiles", named_line()) { mut v =>
+        button(mut v, l, "add", l.say("Add profile…"), ui.kit.ButtonStyle { size: .Sm }, .Ask(.Open(.EncoderName)))
+        button(mut v, l, "update", l.say("Update"), ui.kit.ButtonStyle { size: .Sm, disabled: p.convert_page.profile.is_empty() }, .Ask(.Pick("profile")))
+        button(mut v, l, "remove", l.say("Remove"), ui.kit.ButtonStyle { size: .Sm, disabled: p.convert_page.profile.is_empty() }, .Convert(.RemoveProfile))
+    }
     let plain = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
     let spec = ui.kit.SliderSpec { width: 240.0, step: 0.002 }
     let by_quality = s.choice.rate == fycore.convert.Rate.Quality
@@ -236,7 +257,7 @@ priv fn draw_place_tab(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fie
             v.col("typed", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("text", l.say("Name format"), s.pattern, field) { move text => Msg.Convert(.Pattern(text)) } } }
     v.row("exists", named_line()) { mut v =>
             line_name(p, mut v, "If file already exists")
-            choice_button(p, mut v, "box", l.say(if s.replace { "Overwrite" } else { "Skip" }), .ConvertChoice { what: 3 }, wide, BUTTON_HEIGHT) }
+            choice_button(p, mut v, "box", l.say(if s.asks { "Ask" } else if s.replace { "Overwrite" } else { "Skip" }), .ConvertChoice { what: 3 }, wide, BUTTON_HEIGHT) }
     let plain = v.style(ui.Style { color: .Some(l.colours.text), clip_children: true })
     v.text_box("preview-name", "${l.say("Preview")}:", .Fill, .Fixed { pt: 20.0 }, plain)
     v.col("preview", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(6.0), style: v.style(l.frame(false)) }) { mut v => v.scroll("rows", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..p.convert_page.examples.len() { v.text_box("path-$i", p.convert_page.examples[i], .Fill, .Fixed { pt: 20.0 }, plain) } } }
@@ -265,11 +286,15 @@ priv fn draw_processing_tab(p: Player, mut v: ui.View<Msg>, width: f32) {
             step_box(p, mut v, "box", decibels_said(s.without_gain), .Convert(.WithoutGain(s.without_gain - 0.5)), .Convert(.WithoutGain(s.without_gain + 0.5)), 160.0) }
         v.text_box("warning", l.say("ReplayGain is applied permanently to the converted audio."), .Fill, .Fixed { pt: 20.0 }, plain)
     }
-    v.col("effects", group_frame(p, mut v, width, 92.0)) { mut v =>
+    v.col("effects", group_frame(p, mut v, width, 98.0)) { mut v =>
         group_title(p, mut v, "DSP chain")
        
-        tick_box(p, mut v, "on", l.say("With the equaliser and effects"), s.sound, .Convert(.ToggleSound))
-        v.text_box("hint", if p.file_sound().is_used() { l.say("As they're set for playing now, without fading.") } else { l.say("None of them is on now, so nothing changes.") }, .Fill, .Fixed { pt: 20.0 }, plain)
+        v.row("which", named_line()) { mut v =>
+            tick_box(p, mut v, "on", l.say("With the equaliser and effects"), s.sound, .Convert(.ToggleSound))
+            v.space()
+            choice_button(p, mut v, "box", if s.chain.is_empty() { l.say("As it's set for playing now") } else { s.chain.clone() }, .ConvertChoice { what: 7 }, 240.0, BUTTON_HEIGHT)
+        }
+        v.text_box("hint", if !s.chain.is_empty() { l.say("As in that preset, without fading.") } else if p.file_sound().is_used() { l.say("As they're set for playing now, without fading.") } else { l.say("None of them is on now, so nothing changes.") }, .Fill, .Fixed { pt: 20.0 }, plain)
     }
     v.col("tags", group_frame(p, mut v, width, 92.0)) { mut v =>
         group_title(p, mut v, "Metadata")

@@ -91,6 +91,13 @@
     </message>
 </context>
 <context>
+    <name>ask</name>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Názov</translation>
+    </message>
+</context>
+<context>
     <name>auto_page</name>
     <message>
         <source>Name:</source>
@@ -194,10 +201,6 @@
         <translation type="unfinished">Stĺpce</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Názov</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Vľavo</translation>
     </message>
@@ -236,6 +239,17 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Detaily</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Zariadenie</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Odstrániť…</translation>
     </message>
 </context>
 <context>
@@ -584,10 +598,6 @@
     <message>
         <source>Path:</source>
         <translation type="unfinished">Cesta:</translation>
-    </message>
-    <message>
-        <source>Device</source>
-        <translation type="unfinished">Zariadenie</translation>
     </message>
     <message>
         <source>Device:</source>

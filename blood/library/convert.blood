@@ -45,7 +45,8 @@ pub struct ConvertRequest {
 pub enum ConvertFound {
     Progress { done: u64, percent: u64, name: str }
     /// How many files were made and how many were there already. `failed` has the names of the others and why.
-    Done { made: u64, skipped: u64, failed: Vec<(str, str)>, stopped: bool }
+    /// `existed` has the places of those that were there already.
+    Done { made: u64, skipped: u64, failed: Vec<(str, str)>, stopped: bool, existed: Vec<u64> = [] }
 }
 
 priv enum Outcome { Made, Skipped, Failed(str) }
@@ -236,6 +237,7 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
         let made: u64 = 0
         let copied: Set<str> = Set.new()
         let skipped: u64 = 0
+        let existed: Vec<u64> = []
         let failed: Vec<(str, str)> = []
         let name = ""
         scope {
@@ -257,7 +259,7 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
                             made += 1
                             for bad in copy_others(r, r.files[c.at], mut copied) { failed.push((bad.0.clone(), bad.1.clone())) }
                         }
-                        .Skipped => { skipped += 1 }
+                        .Skipped => { skipped += 1; existed.push(c.at) }
                         // Those that were cut short didn't fail.
                         .Failed(why) => { if why != "stopped" { failed.push((name.clone(), why)) } }
                     }
@@ -274,6 +276,6 @@ pub fn run_conversions(requests: std.sync.Channel<ConvertRequest>, stop: Atomic<
             eight.join_ok()
         }
         std.sync.Channel.release(move results)
-        let _ = found.send(.Done { made, skipped, failed, stopped: stop.load(.Relaxed) })
+        let _ = found.send(.Done { made, skipped, failed, stopped: stop.load(.Relaxed), existed })
     }
 }

@@ -12,6 +12,9 @@ priv const RANK_ROW: f32 = 48.0
 pub enum ChartMsg {
     /// Opens or closes the field for another number of days.
     Custom
+    /// The first or last day of another range, as `2026-01-31`.
+    From(str)
+    To(str)
     /// Whether listens add up over time.
     Daily(bool)
     /// What listens are divided by, by its place among the names.
@@ -31,10 +34,34 @@ pub struct ChartPage {
 pub fn Player.update_charts(mut p: Player, msg: ChartMsg) {
     match msg {
         .Custom => { p.charts.custom = !p.charts.custom }
+        .From(text) => { p.typed_range.0 = text.clone(); p.use_range() }
+        .To(text) => { p.typed_range.1 = text.clone(); p.use_range() }
         .Daily(on) => { p.charts.daily = on }
         .By(n) => { p.charts.by = std.num.min(n, 4) }
         .More(n) => { if !p.charts.open.remove(n) { let _ = p.charts.open.insert(n) } }
     }
+}
+
+fn no_range() -> (i64, i64) { (0, 0) }
+fn no_typed_range() -> (str, str) { ("", "") }
+
+/// A day such as `2026-01-31`, in days since the epoch.
+pub fn read_day(text: str) -> Option<i64> {
+    let x = fycore.text.trimmed(text).split("-")
+    if x.len() != 3 || x[0].len() != 4 { return .None }
+    let n = [(try std.num.parse_u16(one)).ok() ?? 0 for one in x]
+    let day = fycore.date.civil(n[0].to_i64(), n[1].to_i64(), n[2].to_i64()) ?? return .None
+    if n[0] < 1970 { .None } else { .Some(std.time.days_from_civil(day)) }
+}
+
+/// Shows the days that were typed, once both are right.
+fn Player.use_range(mut p: Player) {
+    let a = read_day(p.typed_range.0) ?? return
+    let b = read_day(p.typed_range.1) ?? return
+    p.range = (std.num.min(a, b), std.num.max(a, b))
+    p.year = 0
+    p.report = .None
+    p.outdated = true
 }
 
 /// The colours that charts have.
@@ -52,7 +79,7 @@ priv fn ChartInks.ramp(i: ChartInks, part: f32) -> ui.Color { if part <= 0.0 { i
 
 /// Numbers in small tiles, as many next to each other as there's room for.
 priv fn tiles(p: Player, mut v: ui.View<Msg>, key: str, all: Vec<(str, str, str)>, width: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     let across = std.num.clamp((width / 140.0).to_u64(), 1, std.num.max(all.len(), 1))
     let each = (width - 8.0 * (across - 1).to_f32()) / across.to_f32()
     let n: u64 = 0
@@ -85,7 +112,7 @@ pub fn chart_top(most: u64) -> u64 {
 
 /// Listens over time as a line.
 priv fn draw_line_chart(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, daily: bool, w: f32, h: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     let counts = r.per_day.clone()
     if !daily { for n in 1..counts.len() { counts[n] += counts[n - 1] } }
     let most: u64 = 1
@@ -136,7 +163,7 @@ pub fn day_range(first: i64, last: i64) -> str {
 
 /// Bars that stand, each with its name below.
 priv fn draw_standing(p: Player, mut v: ui.View<Msg>, key: str, names: Vec<str>, counts: Vec<u64>, w: f32, h: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     let n = std.num.max(names.len(), 1)
     let slot = w / n.to_f32()
     let wide = std.num.clamp(slot * 0.66, 2.0, 38.0)
@@ -154,7 +181,7 @@ priv fn draw_standing(p: Player, mut v: ui.View<Msg>, key: str, names: Vec<str>,
 
 /// A square for each day, week after week.
 priv fn draw_calendar(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, w: f32, h: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     // Weeks start on Monday, and long times are whole years.
     let long = r.per_day.len() >= 180
     let first = if long { std.time.civil_from_days(r.first_day).year } else { 0 }
@@ -193,35 +220,41 @@ priv fn draw_calendar(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, 
     }
 }
 
-/// The hours of a day around a clock, and squares for each hour of the week.
-priv fn draw_clock(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, w: f32) {
-    let i = chart_inks(p.look)
+/// The hours of a day around a clock.
+priv fn draw_clock_face(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, big: f32) {
+    let i = p.inks()
     let most: u64 = 1
     for n in r.hours { most = std.num.max(most, n) }
-    let big: f32 = std.num.min(250.0, w * 0.5)
-    v.row("clock-row", ui.Box { w: .Fill, h: .Fixed { pt: big }, gap: 16.0, align: .Center }) { mut v =>
-        v.stack("clock", ui.Box { w: .Fixed { pt: big }, h: .Fixed { pt: big } }) { mut v =>
-            v.canvas("hours", ui.Size { w: big, h: big }) { mut c, _ =>
-                let middle = ui.canvas.Pt.new(big / 2.0, big / 2.0)
-                let least = big * 0.14
-                let far = big * 0.42
-                for hour in 0..r.hours.len() {
-                    let a = (hour.to_f32() / 24.0 - 0.25) * 6.2831855
-                    let long = if r.hours[hour] == 0 { least + 2.0 } else { least + (far - least) * (0.08 + 0.92 * r.hours[hour].to_f32() / most.to_f32()) }
-                    let radius = (least + long) / 2.0
-                    c.arc(middle, radius, a + 0.02, a + 6.2831855 / 24.0 - 0.02, ui.canvas.StrokeStyle { width: long - least, ..ui.canvas.StrokeStyle.plain(if r.hours[hour] == 0 { i.grid } else { i.ramp(r.hours[hour].to_f32() / most.to_f32()) }) })
-                }
-            }
-            let small = v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(10.5, 0u8), text_align: .Some(.Center) })
-            v.col("names", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
-                v.text("h0", "00", small)
-                v.row("sides", ui.Box { w: .Fill, h: .Fixed { pt: 14.0 }, justify: .SpaceBetween }) { mut v =>
-                    v.text("h18", "18", small)
-                    v.text("h6", "06", small)
-                }
-                v.text("h12", "12", small)
+    v.stack("clock", ui.Box { w: .Fixed { pt: big }, h: .Fixed { pt: big } }) { mut v =>
+        v.canvas("hours", ui.Size { w: big, h: big }) { mut c, _ =>
+            let middle = ui.canvas.Pt.new(big / 2.0, big / 2.0)
+            let least = big * 0.14
+            let far = big * 0.42
+            for hour in 0..r.hours.len() {
+                let a = (hour.to_f32() / 24.0 - 0.25) * 6.2831855
+                let long = if r.hours[hour] == 0 { least + 2.0 } else { least + (far - least) * (0.08 + 0.92 * r.hours[hour].to_f32() / most.to_f32()) }
+                let radius = (least + long) / 2.0
+                c.arc(middle, radius, a + 0.02, a + 6.2831855 / 24.0 - 0.02, ui.canvas.StrokeStyle { width: long - least, ..ui.canvas.StrokeStyle.plain(if r.hours[hour] == 0 { i.grid } else { i.ramp(r.hours[hour].to_f32() / most.to_f32()) }) })
             }
         }
+        let small = v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(10.5, 0u8), text_align: .Some(.Center) })
+        v.col("names", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.text("h0", "00", small)
+            v.row("sides", ui.Box { w: .Fill, h: .Fixed { pt: 14.0 }, justify: .SpaceBetween }) { mut v =>
+                v.text("h18", "18", small)
+                v.text("h6", "06", small)
+            }
+            v.text("h12", "12", small)
+        }
+    }
+}
+
+/// The hours of a day around a clock, days of the week, and squares for each hour of the week.
+priv fn draw_clock(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, w: f32) {
+    let i = p.inks()
+    let big: f32 = std.num.min(250.0, w * 0.5)
+    v.row("clock-row", ui.Box { w: .Fill, h: .Fixed { pt: big }, gap: 16.0, align: .Center }) { mut v =>
+        draw_clock_face(p, mut v, r, big)
         let names = [WEEKDAYS[(k + 1) % 7][..3].clone() for k in 0..7]
         let counts = [r.weekdays[(k + 1) % 7] for k in 0..r.weekdays.len()]
         if counts.len() == 7 { draw_standing(p, mut v, "week-days", names, counts, w - big - 16.0, 180.0) }
@@ -242,11 +275,11 @@ priv fn draw_clock(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, w: 
 }
 
 /// One line of a ranking: a name, what's below that, a number and what's behind that.
-priv struct RankLine { title: str, below: str = "", value: str = "", after: str = "", search: str = "" }
-priv fn song_line(p: Player, t: fycore.history.RankedTrack, after: str) -> RankLine { RankLine { title: if t.title.is_empty() { p.look.say("Unknown title") } else { t.title.clone() }, below: if t.album.is_empty() { t.artist.clone() } else { "${t.artist} — ${t.album}" }, value: grouped(t.count), after: after.clone(), search: song_search(t) } }
+priv struct RankLine { hash: str = "", title: str, below: str = "", value: str = "", after: str = "", search: str = "" }
+priv fn song_line(p: Player, t: fycore.history.RankedTrack, after: str) -> RankLine { RankLine { hash: t.hash.clone(), title: if t.title.is_empty() { p.look.say("Unknown title") } else { t.title.clone() }, below: if t.album.is_empty() { t.artist.clone() } else { "${t.artist} — ${t.album}" }, value: grouped(t.count), after: after.clone(), search: song_search(t) } }
 
 priv fn draw_lines_of(p: Player, mut v: ui.View<Msg>, id: u64, lines: Vec<RankLine>, first: u64, numbered: bool, w: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     let all = p.charts.open.contains(id)
     let bold = v.style(ui.Style { color: .Some(i.text), font: ui.Font.sized(13.0, 3u8), text_align: .Some(.Right) })
     let text = v.style(ui.Style { color: .Some(i.text), clip_children: true })
@@ -255,9 +288,13 @@ priv fn draw_lines_of(p: Player, mut v: ui.View<Msg>, id: u64, lines: Vec<RankLi
     let row = v.style(ui.Style { hover_bg: .Some(i.tile), radius: 5.0, clip_children: true })
     for n in 0..if all { lines.len() } else { std.num.min(lines.len(), first) } {
         let x = lines[n]
-        let named = w - (if numbered { 28.0 } else { 0.0 }) - 60.0 - if x.after.is_empty() { 0.0 } else { 90.0 }
+        let named = w - (if x.hash.is_empty() { 0.0 } else { 46.0 }) - (if numbered { 28.0 } else { 0.0 }) - 60.0 - if x.after.is_empty() { 0.0 } else { 90.0 }
         v.row("line-$id-$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: RANK_ROW - 6.0 }, align: .Center, style: row }) { mut v =>
             if numbered { v.text_box("place", "${n + 1}", .Fixed { pt: 28.0 }, .Fixed { pt: 16.0 }, quiet) }
+            if !x.hash.is_empty() {
+                draw_ranked_art(p, mut v, x.hash, 36.0, 5.0)
+                v.spacer("art-gap", .Fixed { pt: 10.0 }, .Fixed { pt: 1.0 })
+            }
             v.col("names", ui.Box { w: .Fixed { pt: std.num.max(named, 20.0) }, h: .Fill, justify: .Center }) { mut v =>
                 v.text_box("title", x.title, .Fill, .Fixed { pt: 19.0 }, text)
                 if !x.below.is_empty() { v.text_box("below", x.below, .Fill, .Fixed { pt: 16.0 }, quiet) }
@@ -273,7 +310,7 @@ priv fn lines_high(p: Player, id: u64, count: u64, first: u64) -> f32 { (if p.ch
 
 /// Names with a bar as long as their share of the first one.
 priv fn draw_pills(p: Player, mut v: ui.View<Msg>, id: u64, ranks: Vec<fycore.history.Rank>, first: u64, w: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     let all = p.charts.open.contains(id)
     let text = v.style(ui.Style { color: .Some(i.text), clip_children: true })
     let quiet = v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(11.0, 0u8) })
@@ -299,7 +336,7 @@ priv fn draw_pills(p: Player, mut v: ui.View<Msg>, id: u64, ranks: Vec<fycore.hi
 
 /// Shares around a ring, with their names beside it.
 priv fn draw_donut(p: Player, mut v: ui.View<Msg>, names: Vec<str>, counts: Vec<u64>, middle: str, w: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     let total: u64 = 0
     for n in counts { total += n }
     if total == 0 { return }
@@ -336,20 +373,26 @@ fn divided_items(p: Player) -> Vec<MenuItem> { [worded(p, DIVIDED_BY[n].0, .Char
 
 pub fn draw_charts(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32) {
     let l = p.look
-    let i = chart_inks(l)
+    let i = p.inks()
     v.row("charts-head", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
         v.text("title", l.say("Listening statistics"), v.style(ui.Style { color: .Some(l.colours.text), font: ui.Font.sized(18.0, 3u8) }))
         v.space()
         let now = if p.now.len() >= 4 { fycore.leading_number(p.now[0..4].clone()).to_i64() } else { 0 }
         if p.first_year > 0 { button(mut v, l, "year", l.fill("Your %1", ["$now"]), ui.kit.ButtonStyle { size: .Sm }, .ShowYear(now)) }
+        button(mut v, l, "export", l.say("Export image…"), ui.kit.ButtonStyle { size: .Sm }, .Choose(.Charts))
         button(mut v, l, "devices", l.say("Devices"), ui.kit.ButtonStyle { size: .Sm }, .Devices(.Toggle))
     }
     v.row("periods", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 8.0, align: .Center }) { mut v =>
         let usual = false
         for x in PERIODS { if x.0 == p.days { usual = true } }
-        button(mut v, l, "custom", l.say("Custom range…"), ui.kit.ButtonStyle { kind: if p.charts.custom || !usual { .Primary } else { .Secondary }, size: .Sm }, .Chart(.Custom))
+        button(mut v, l, "custom", l.say("Custom range…"), ui.kit.ButtonStyle { kind: if p.charts.custom || !usual || p.range != (0, 0) { .Primary } else { .Secondary }, size: .Sm }, .Chart(.Custom))
         if p.charts.custom { v.col("days-box", ui.Box { w: .Fixed { pt: 90.0 }, h: .Hug }) { mut v => v.field("days", l.say("Days"), p.typed_days, field_spec(mut v, l)) { move text => Msg.TypeDays(text) } } }
-        for x in PERIODS { button(mut v, l, "period-${x.0}", l.say(x.1), ui.kit.ButtonStyle { kind: if p.days == x.0 { .Primary } else { .Secondary }, size: .Sm }, .ShowDays(x.0)) }
+        if p.charts.custom { for x in [("from", "From", p.typed_range.0.clone()), ("to", "To", p.typed_range.1.clone())] {
+            let first = x.0 == "from"
+            v.text("${x.0}-name", l.say(x.1), v.style(ui.Style { color: .Some(l.colours.text) }))
+            v.col("${x.0}-box", ui.Box { w: .Fixed { pt: 104.0 }, h: .Hug }) { mut v => v.field("day", "2026-01-31", x.2, field_spec(mut v, l)) { move text => Msg.Chart(if first { ChartMsg.From(text) } else { ChartMsg.To(text) }) } }
+        } }
+        for x in PERIODS { button(mut v, l, "period-${x.0}", l.say(x.1), ui.kit.ButtonStyle { kind: if p.days == x.0 && p.range == (0, 0) { .Primary } else { .Secondary }, size: .Sm }, .ShowDays(x.0)) }
     }
     let .Some(r) = p.report else {
         draw_note(p, mut v, l.say("Loading…"))
@@ -359,31 +402,54 @@ pub fn draw_charts(p: Player, mut v: ui.View<Msg>, whole: f32, height: f32) {
         draw_note(p, mut v, if p.days == 0 { l.say("There's no listening history yet.") } else { l.say("No listens in this period.") })
         return
     }
-    let w = whole - 14.0
     let _ = height
+    v.scroll("charts", ui.Box { w: .Fill, h: .Fill, gap: CARD_GAP }) { mut v => draw_all_cards(p, mut v, r, whole - 14.0) }
+}
+
+priv const CARD_ROWS: [(ChartCard, ChartCard); 9] = [(.Overview, .Nothing), (.Months, .Listens), (.TopTracks, .TopArtists), (.Days, .Nothing), (.Clock, .Habits), (.Discoveries, .Obsession), (.By, .Again), (.Time, .Audio), (.Completed, .Decades)]
+
+/// How high all cards are together.
+fn Player.charts_high(p: Player, whole: f32) -> f32 {
+    let r = p.report ?? return 0.0
+    if r.total == 0 { return 0.0 }
+    let w = whole - CARD_GAP * 2.0
+    let inside = (w - CARD_GAP) / 2.0
+    let sum = CARD_GAP
+    for pair in CARD_ROWS {
+        let alone = pair.1 is .Nothing
+        let high = std.num.max(p.card_high(r, pair.0, if alone { w } else { inside }), if alone { 0.0 } else { p.card_high(r, pair.1, inside) })
+        if high > 0.0 { sum += high + CARD_GAP }
+    }
+    sum
+}
+
+/// All cards without scrolling, for their picture.
+fn draw_charts_whole(p: Player, mut v: ui.View<Msg>, whole: f32, high: f32) {
+    let r = p.report ?? return
+    v.col("window", ui.Box { w: .Fixed { pt: whole }, h: .Fixed { pt: high }, gap: CARD_GAP, pad: ui.Insets.all(CARD_GAP), style: v.style(ui.Style { bg: .Some(p.look.window) }) }) { mut v => draw_all_cards(p, mut v, r, whole - CARD_GAP * 2.0) }
+}
+
+priv fn draw_all_cards(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, w: f32) {
     let inside = if w < 880.0 + CARD_GAP { w } else { (w - CARD_GAP) / 2.0 }
-    let rows: [(ChartCard, ChartCard); 8] = [(.Overview, .Nothing), (.Months, .Listens), (.TopTracks, .TopArtists), (.Days, .Nothing), (.Clock, .Habits), (.Discoveries, .Obsession), (.By, .Again), (.Time, .Audio)]
-    v.scroll("charts", ui.Box { w: .Fill, h: .Fill, gap: CARD_GAP }) { mut v =>
-        for n in 0..9 {
-            let pair = if n < 8 { rows[n] } else { (ChartCard.Completed, ChartCard.Decades) }
-            let alone = pair.1 is .Nothing
-            let left = p.card_high(r, pair.0, if alone { w } else { inside })
-            let right = if alone { 0.0 } else { p.card_high(r, pair.1, inside) }
-            if left <= 0.0 && right <= 0.0 { continue }
-            if left <= 0.0 || right <= 0.0 {
-                draw_card(p, mut v, r, if left > 0.0 { pair.0 } else { pair.1 }, w, std.num.max(left, right))
-                continue
-            }
-            if inside == w {
-                draw_card(p, mut v, r, pair.0, w, left)
-                draw_card(p, mut v, r, pair.1, w, right)
-                continue
-            }
-            let most = std.num.max(left, right)
-            v.row("cards-$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: most }, gap: CARD_GAP }) { mut v =>
-                draw_card(p, mut v, r, pair.0, inside, most)
-                draw_card(p, mut v, r, pair.1, inside, most)
-            }
+    for n in 0..9 {
+        let pair = CARD_ROWS[n]
+        let alone = pair.1 is .Nothing
+        let left = p.card_high(r, pair.0, if alone { w } else { inside })
+        let right = if alone { 0.0 } else { p.card_high(r, pair.1, inside) }
+        if left <= 0.0 && right <= 0.0 { continue }
+        if left <= 0.0 || right <= 0.0 {
+            draw_card(p, mut v, r, if left > 0.0 { pair.0 } else { pair.1 }, w, std.num.max(left, right))
+            continue
+        }
+        if inside == w {
+            draw_card(p, mut v, r, pair.0, w, left)
+            draw_card(p, mut v, r, pair.1, w, right)
+            continue
+        }
+        let most = std.num.max(left, right)
+        v.row("cards-$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: most }, gap: CARD_GAP }) { mut v =>
+            draw_card(p, mut v, r, pair.0, inside, most)
+            draw_card(p, mut v, r, pair.1, inside, most)
         }
     }
 }
@@ -393,7 +459,7 @@ priv enum ChartCard { Nothing, Overview, Months, Listens, TopTracks, TopArtists,
 
 /// The listens before the period that's shown, if there were any.
 priv fn Player.report_before(p: Player) -> Option<fycore.history.Report> {
-    if p.days == 0 { return .None }
+    if p.days == 0 && p.range == (0, 0) { return .None }
     let .Some(o) = p.year_before else { return .None }
     if o.total > 0 { .Some(o.clone()) } else { .None }
 }
@@ -434,6 +500,9 @@ priv fn Player.habit_tiles(p: Player, r: fycore.history.Report) -> Vec<(str, str
     let out: Vec<(str, str, str)> = [
         (l.say("Repeat rate"), "$repeats%", ""), (l.say("Played once"), l.fill("%1 tracks", [grouped(r.played_once)]), ""), (l.fill("Played %1+ times", ["10"]), l.fill("%1 tracks", [grouped(r.heavy_rotation)]), ""), (l.say("Library reach"), "$reach%", "")
     ]
+    if !p.lists[0].entries.is_empty() {
+        out.push((l.say("Never played"), l.fill("%1 tracks", [grouped(p.review.never)]), ""))
+    }
     if r.first_minute >= 0 { out.push((l.say("First listen"), clock(r.first_minute), "")) }
     if r.last_minute >= 0 { out.push((l.say("Last listen"), clock(r.last_minute), "")) }
     out
@@ -470,7 +539,7 @@ priv fn Player.card_high(p: Player, r: fycore.history.Report, what: ChartCard, w
 
 priv fn draw_card(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, what: ChartCard, w: f32, h: f32) {
     let l = p.look
-    let i = chart_inks(l)
+    let i = p.inks()
     let said = p.card_title(r, what)
     let room = w - 28.0
     let caption = v.style(ui.Style { color: .Some(i.quiet), font: ui.Font.sized(11.0, 0u8), clip_children: true })
@@ -529,8 +598,8 @@ priv fn draw_card(p: Player, mut v: ui.View<Msg>, r: fycore.history.Report, what
             .Obsession => {
                 draw_lines_of(p, mut v, 4, [song_line(p, t, day_name(t.at)) for t in r.obsessions], 7, false, room)
                 if r.longest_session is .Some(s) {
-                    v.text_box("longest", l.say("Longest session"), .Fill, .Fixed { pt: 18.0 }, caption)
-                    tiles(p, mut v, "session", [(l.say("Total listen time"), long_time((s.end - s.start) / 1000), ""), (l.say("Listens"), grouped(s.listens), "")], room)
+                    v.text_box("longest", l.fill("Longest session • %1", [p.review.session.0.clone()]), .Fill, .Fixed { pt: 18.0 }, caption)
+                    tiles(p, mut v, "session", [("${p.review.session.1} → ${p.review.session.2}", long_time((s.end - s.start) / 1000), ""), (l.say("Listens"), grouped(s.listens), "")], room)
                 }
             }
             .By => {
@@ -568,7 +637,7 @@ priv fn days_text(p: Player, n: u64) -> str { if n == 1 { p.look.say("1 day") } 
 
 /// How much of the time that the library lasts was listened, as half a ring.
 priv fn draw_gauge(p: Player, mut v: ui.View<Msg>, seconds: i64, part: f64, room: f32) {
-    let i = chart_inks(p.look)
+    let i = p.inks()
     v.stack("gauge", ui.Box { w: .Fill, h: .Fixed { pt: 160.0 } }) { mut v =>
         v.canvas("arc", ui.Size { w: room, h: 160.0 }) { mut c, _ =>
             let middle = ui.canvas.Pt.new(room / 2.0, 130.0)

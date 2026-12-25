@@ -5,7 +5,27 @@ namespace fooyin
 priv const RADIO: u64 = 0xffff_ffff
 
 /// The columns that stations have.
-priv const STATION_COLUMNS: str = "Station 8 = %title% | Country 3 = %artist% | Codec 2 = %comment% | Bitrate 2 = [%bitrate% kbps]"
+priv const STATION_COLUMNS: [(str, str, str); 8] = [("Station", "34", "%title%"), ("Country", "14", "%artist%"), ("Tags", "12", "%album%"), ("Language", "14", "%language%"), ("Codec", "9", "%comment%"), ("Bitrate", "8", "[%bitrate% kbps]"), ("Votes", "6", "%radiobrowser_votes%"), ("Clicks", "6", "%radiobrowser_clicks%")]
+
+/// The numbers of those that are shown.
+priv fn Player.station_columns(p: Player) -> Vec<u64> { [n for n in [(try std.num.parse_u64(x)).ok() ?? 99 for x in p.opt("RadioBrowser/Columns").split(",")] if n < STATION_COLUMNS.len()] }
+
+/// Shows the columns that are chosen.
+fn Player.settle_stations(mut p: Player) {
+    if p.radio.latest.is_empty() { p.radio.latest = p.opt("RadioBrowser/LatestSearch") }
+    let shown = p.station_columns()
+    if shown.is_empty() { shown = [0] }
+    provide { std.sys.Clock.Fixed } { p.radio.columns = parse_columns(std.text.join(["${STATION_COLUMNS[n].0} ${STATION_COLUMNS[n].1} = ${STATION_COLUMNS[n].2}" for n in shown], " | ")).unwrap_or([]) }
+}
+
+/// What the headings of stations have for a menu.
+fn station_heading_items(p: Player) -> Vec<MenuItem> {
+    let shown = p.station_columns()
+    [
+        worded_group(p, "Columns", [worded(p, STATION_COLUMNS[n].0, .Radio(.Column(n))).boxed(shown.contains(n)) for n in 0..STATION_COLUMNS.len()]), line()
+        worded(p, "Reset columns to default", .Radio(.UsualColumns)), line(), configure(p, "RadioBrowser")
+    ]
+}
 
 pub enum RadioMsg {
     Type(str)
@@ -21,6 +41,16 @@ pub enum RadioMsg {
     Enter
     /// Keeps what was searched for as a button, or forgets it.
     KeepSearch
+    /// Asks what one of the kept ones is to be called, or forgets it, by its place.
+    NameSearch(u64)
+    ForgetSearch(u64)
+    /// Shows a column or hides it, by its number.
+    Column(u64)
+    UsualColumns
+    /// Asks for a file with stations, or where to save them.
+    Import
+    Export
+    TakeIn { instead: bool }
     /// Asks for another name or address for the selected station, of the saved ones.
     Rename
     Readdress
@@ -51,6 +81,9 @@ pub struct RadioRequest {
     pub category: str = ""
     /// Whether those that don't work are wanted too.
     pub broken: bool = false
+    /// An address to try, or one to find in the directory.
+    pub tries: str = ""
+    pub about: str = ""
 }
 
 pub struct RadioFound {
@@ -62,6 +95,9 @@ pub struct RadioFound {
     /// These instead, if they were asked for.
     pub countries: Option<Vec<fyonline.Country>> = .None
     pub category: str = ""
+    /// The address that was tried or looked for, where it leads or what's known, and what's wrong with it.
+    pub tried: Option<(str, str, str)> = .None
+    pub known: Option<(str, Option<fycore.Track>)> = .None
 }
 
 pub struct RadioPage {
@@ -72,7 +108,7 @@ pub struct RadioPage {
     pub list: fycore.playlist.Playlist = fycore.playlist.Playlist.new(RADIO, "Radio")
     pub columns: Vec<Column> = []
     pub saved: Vec<fycore.Track> = []
-    /// Searches that are kept.
+    /// Searches that are kept, with their names before a tab if they've been given one.
     pub searches: Vec<str> = []
     pub guide: Guide = Guide {}
     /// Whether stations' pictures are shown, which come from wherever the stations have them.
@@ -80,6 +116,10 @@ pub struct RadioPage {
     pub counts: bool = true
     /// The address of the one that a question is about.
     pub changing: str = ""
+    pub naming: u64 = 0
+    /// Stations from a file, and whether the next ones that come are meant for the user's own.
+    pub imports: bool = false
+    pub coming: Vec<fycore.Track> = []
     pub showing_saved: bool = true
     pub loading: bool = false
     /// What to ask for more of, if there may be more.
@@ -139,6 +179,22 @@ pub fn RadioPage.take_in(mut r: RadioPage, tracks: Vec<fycore.Track>) -> Option<
     .Some("Added ${if added == 1 { "1 station" } else { "$added stations" }}${if rest > 0 { ", $rest you had already" } else { "" }}")
 }
 
+/// What a kept search is called, and what it looks for.
+pub fn kept_search(line: str) -> (str, str) { if (try line.find("\t")).ok() is .Some(at) { (line[..at].clone(), line[at + 1..].clone()) } else { (line.clone(), line.clone()) } }
+
+fn RadioPage.keeps_search(r: RadioPage, text: str) -> bool {
+    for s in r.searches { if kept_search(s).1 == text { return true } }
+    false
+}
+
+fn Player.name_search(mut p: Player, name: str) {
+    let n = p.radio.naming
+    let name = fycore.text.trimmed(name.replace("\t", " "))
+    if n >= p.radio.searches.len() || name.is_empty() { return }
+    let text = kept_search(p.radio.searches[n]).1
+    p.radio.searches[n] = if name == text { text } else { "$name\t$text" }
+}
+
 priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
     p.radio.turn += 1
     p.radio.loading = true
@@ -153,6 +209,10 @@ priv fn ask_for(mut p: Player, q: fyonline.StationQuery) {
 
 /// Takes in what the directory answered, unless something else has been asked since.
 pub fn Player.radio_found(mut p: Player, f: RadioFound) {
+    if !(f.tried is .None) || !(f.known is .None) {
+        p.station_checked(f)
+        return
+    }
     if f.countries is .Some(all) {
         match f.category.clone() {
             "language" => { p.radio.languages = all.clone() }
@@ -216,6 +276,7 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
             if !text.starts_with("http") { text = fycore.text.trimmed("$text ${p.radio.want.text()}") }
             p.radio.searched = text.clone()
             p.radio.latest = text.clone()
+            p.set_option("RadioBrowser/LatestSearch", text)
             if text.starts_with("http://") || text.starts_with("https://") {
                 p.radio.turn += 1
                 p.radio.loading = true
@@ -287,12 +348,41 @@ pub fn Player.update_radio(mut p: Player, msg: RadioMsg, mut out: Vec<fyaudio.Co
         .KeepSearch => {
             let text = p.radio.searched.clone()
             if text.is_empty() || text.starts_with("http") { return }
-            if p.radio.searches.contains(text) { p.radio.searches = [s.clone() for s in p.radio.searches if s != text] } else { p.radio.searches.push(text) }
+            if p.radio.keeps_search(text) { p.radio.searches = [s.clone() for s in p.radio.searches if kept_search(s).1 != text] } else { p.radio.searches.push(text) }
+        }
+        .NameSearch(n) => {
+            if n >= p.radio.searches.len() { return }
+            p.radio.naming = n
+            p.ask = .Some(Ask { what: .SearchName, text: kept_search(p.radio.searches[n]).0 })
+            p.focus_ask = true
+        }
+        .ForgetSearch(n) => { p.radio.searches = [p.radio.searches[i].clone() for i in 0..p.radio.searches.len() if i != n] }
+        .Column(n) => {
+            let now = p.station_columns()
+            if now.contains(n) && now.len() < 2 { return }
+            p.set_option("RadioBrowser/Columns", std.text.join(["$i" for i in 0..STATION_COLUMNS.len() if now.contains(i) != (i == n)], ","))
+            p.settle_options()
+            p.sorted_by = .None
+        }
+        .UsualColumns => {
+            p.set_option("RadioBrowser/Columns", "0,1,4,5")
+            p.settle_options()
+        }
+        .Import => p.choose(.Stations)
+        .Export => p.choose(.SaveStations)
+        .TakeIn { instead } => {
+            let all = std.mem.take(mut p.radio.coming)
+            if instead { p.radio.saved = [] }
+            if p.radio.take_in(all) is .Some(message) { p.message = message }
+            let _ = p.update_radio(.ShowSaved, mut out)
         }
         .Guide(m) => p.update_guide(m, mut out)
         .GuidePage(m) => p.update_guide_page(m)
         .Filters(m) => p.update_station_filters(m, mut out)
-        .ToggleCounts => { p.radio.counts = !p.radio.counts }
+        .ToggleCounts => {
+            p.radio.counts = !p.radio.counts
+            p.set_option("RadioBrowser/SendClicks", if p.radio.counts { "true" } else { "false" })
+        }
         .TogglePictures => { 
             p.radio.pictures = !p.radio.pictures
             p.art_version += 1
@@ -371,7 +461,12 @@ pub fn find_radio(requests: std.sync.Channel<RadioRequest>, found: std.sync.Chan
         if requests.is_closed() { return }
         let _ = busy.fetch_add(1, .Release)
         server += 1
-        if !r.listening.is_empty() {
+        if !r.tries.is_empty() {
+            let (at, wrong) = fyonline.check_station(r.tries)
+            let _ = found.send(RadioFound { turn: r.turn, start: 0, is_address: false, stations: .None, tried: .Some((r.tries.clone(), at, wrong)) })
+        } else if !r.about.is_empty() {
+            let _ = found.send(RadioFound { turn: r.turn, start: 0, is_address: false, stations: .None, known: .Some((r.about.clone(), fyonline.find_by_address(r.about, server))) })
+        } else if !r.listening.is_empty() {
             fyonline.count_listener(r.listening, server)
         } else if !r.category.is_empty() {
             let _ = found.send(RadioFound { turn: 0, start: 0, is_address: false, stations: .None, countries: .Some(fyonline.find_categories(r.category, server)), category: r.category.clone() })
@@ -419,10 +514,10 @@ pub fn draw_radio_head(p: Player, mut v: ui.View<Msg>, field: ui.FieldSpec) {
     if r.searches.is_empty() && !fresh { return }
     v.row("radio-searches", ui.Box { w: .Fill, h: .Fixed { pt: TOOLS_HEIGHT - 8.0 }, gap: 6.0, align: .Center }) { mut v =>
         for i in 0..std.num.min(r.searches.len(), 12) {
-            let text = r.searches[i].clone()
-            button(mut v, p.look, "again-$i", text, ui.kit.ButtonStyle { kind: if fresh && text == searched { .Primary } else { .Ghost }, size: .Sm }, .Radio(.Again(text.clone())))
+            let (name, text) = kept_search(r.searches[i])
+            button(mut v, p.look, "again-$i", name, ui.kit.ButtonStyle { kind: if fresh && text == searched { .Primary } else { .Ghost }, size: .Sm }, .Radio(.Again(text.clone())))
         }
-        if fresh { button(mut v, p.look, "keep-search", if r.searches.contains(searched) { p.look.fill("Forget “%1”", ["${searched}"]) } else { p.look.fill("Keep “%1”", ["${searched}"]) }, small, .Radio(.KeepSearch)) }
+        if fresh { button(mut v, p.look, "keep-search", if r.keeps_search(searched) { p.look.fill("Forget “%1”", ["${searched}"]) } else { p.look.fill("Keep “%1”", ["${searched}"]) }, small, .Radio(.KeepSearch)) }
     }
 }
 
@@ -439,7 +534,7 @@ fn draw_station_bar(p: Player, mut v: ui.View<Msg>) {
     v.row("radio-head", ui.Box { w: .Fill, h: .Fixed { pt: BUTTON_HEIGHT }, gap: 6.0, align: .Center }) { mut v =>
         v.col("field", ui.Box { w: .Fill, h: .Hug }) { mut v => v.field("radio-search", l.say("Search stations"), r.text, field_for(mut v, l, r.text)) { move text => Msg.Radio(.Type(text)) } }
         draw_filter_buttons(p, mut v)
-        flat_sign(p, mut v, "keep", if r.searches.contains(r.searched) && !r.searched.is_empty() { "favorite" } else { "favorite" }, l.say("Save search"), !can_keep(p), .Radio(.KeepSearch))
+        flat_sign(p, mut v, "keep", if r.keeps_search(r.searched) { "favorite-favorited" } else { "favorite" }, l.say("Save search"), !can_keep(p), .Radio(.KeepSearch))
         flat_sign(p, mut v, "clear", "edit-clear", l.say("Reset filters"), !typed, .Radio(.Filters(.Reset)))
     }
 }

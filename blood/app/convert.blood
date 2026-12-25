@@ -36,6 +36,9 @@ pub struct ConvertSettings {
     /// Whether what happened is shown afterwards, and the folder of the new files.
     pub report: bool = true
     pub shows: bool = false
+    /// Whether to ask about files that are there already, and the preset for the sound that's used on files, or none for how it's now.
+    pub asks: bool = false
+    pub chain: str = ""
 }
 
 pub struct ConvertPage {
@@ -59,6 +62,11 @@ pub struct ConvertPage {
     /// How much of each track is converted, in hundredths. It isn't remembered, so that no one gets cut files by accident.
     pub part: u64 = 100
     pub to_convert: Option<fylibrary.ConvertRequest> = .None
+    /// What was converted last, for doing those that were there already after all, and which those are.
+    pub last: Option<fylibrary.ConvertRequest> = .None
+    pub existed: Vec<u64> = []
+    /// The profile that's marked among the formats.
+    pub profile: str = ""
 }
 
 pub enum ConvertMsg {
@@ -110,6 +118,13 @@ pub enum ConvertMsg {
     Seen
     /// The folder that was asked for.
     Into(str)
+    /// Asks about files that are there already, or replaces those that were.
+    AskExisting
+    Overwrite
+    /// Which preset for the sound is used, or none for how it's now.
+    Chain(str)
+    RemoveProfile
+    ExportPreset
 }
 
 priv const RATES: [(str, fycore.convert.Rate); 7] = [
@@ -122,7 +137,7 @@ pub fn ConvertSettings.text(s: ConvertSettings) -> str {
     let rate = ""
     for r in RATES { if r.1 == c.rate { rate = r.0.clone() } }
     let yes = "${if s.tags { "t" } else { "" }}${if s.ratings { "r" } else { "" }}${if s.pictures { "p" } else { "" }}${if s.replace { "x" } else { "" }}${if s.join == fycore.convert.Join.ByName { "j" } else if s.join == fycore.convert.Join.All { "a" } else { "" }}${if s.sheet { "" } else { "n" }}${if s.embed { "e" } else { "" }}${if s.verify { "v" } else { "" }}${if s.sound { "s" } else { "" }}${if c.dither == fycore.convert.Dither.Never { "0" } else if c.dither == fycore.convert.Dither.Lossy { "1" } else if c.dither == fycore.convert.Dither.Always { "2" } else { "" }}"
-    std.text.join([c.format.clone(), rate, "${c.kbps}", "${c.quality}", "${c.level}", "${c.bits}", "-$yes", "${s.gain}", s.folder.replace("\t", " "), s.pattern.replace("\t", " "), s.others.replace("\t", " "), "${if s.ask { "a" } else { "" }}${if s.fixed { "f" } else { "" }}${if s.unclipped { "" } else { "c" }}${if s.plays { "p" } else { "" }}${if s.report { "" } else { "r" }}${if s.shows { "s" } else { "" }} ${std.text.fmt_f64_fixed(s.with_gain, 1)} ${std.text.fmt_f64_fixed(s.without_gain, 1)}"], "\t")
+    std.text.join([c.format.clone(), rate, "${c.kbps}", "${c.quality}", "${c.level}", "${c.bits}", "-$yes", "${s.gain}", s.folder.replace("\t", " "), s.pattern.replace("\t", " "), s.others.replace("\t", " "), "${if s.ask { "a" } else { "" }}${if s.fixed { "f" } else { "" }}${if s.unclipped { "" } else { "c" }}${if s.plays { "p" } else { "" }}${if s.report { "" } else { "r" }}${if s.shows { "s" } else { "" }}${if s.asks { "e" } else { "" }} ${std.text.fmt_f64_fixed(s.with_gain, 1)} ${std.text.fmt_f64_fixed(s.without_gain, 1)}", s.chain.replace("\t", " ")], "\t")
 }
 
 pub fn read_convert(text: str) -> ConvertSettings {
@@ -148,12 +163,28 @@ pub fn read_convert(text: str) -> ConvertSettings {
         out.plays = x[0].contains("p")
         out.report = !x[0].contains("r")
         out.shows = x[0].contains("s")
+        out.asks = x[0].contains("e")
+        if a.len() > 12 { out.chain = a[12].clone() }
         if x.len() > 2 {
             out.with_gain = std.num.clamp(fycore.number.to_double(x[1]) ?? 0.0, -20.0, 20.0)
             out.without_gain = std.num.clamp(fycore.number.to_double(x[2]) ?? 0.0, -20.0, 20.0)
         }
     }
     out
+}
+
+/// The kind of presets that say how files of a format are made.
+priv const ENCODER_KIND: str = "encoder"
+
+/// The user's own ways to make files, by their names.
+fn Player.encoder_profiles(p: Player) -> Vec<(str, fycore.convert.Choice)> { [(x.name.clone(), read_convert(x.text).choice.clone()) for x in p.presets if x.kind == ENCODER_KIND] }
+
+/// Keeps how files are made now under a name.
+fn Player.keep_profile(mut p: Player, name: str) {
+    if name.is_empty() { return }
+    p.presets.retain({ x => x.kind != ENCODER_KIND || x.name != name })
+    p.presets.push(Preset { kind: ENCODER_KIND, name: name.clone(), text: (ConvertSettings { choice: p.convert.choice.clone() }).text() })
+    p.convert_page.profile = name.clone()
 }
 
 /// Where a track's new file goes with the settings as they are.
@@ -176,7 +207,37 @@ pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clo
         }
         .Seen => { p.convert_page.failed = [] }
         .Close => { p.convert_page.open = false }
-        .UseFormat(n) => { p.convert.choice = fycore.convert.formats()[n].usual.clone() }
+        .UseFormat(n) => {
+            let all = fycore.convert.formats()
+            p.convert_page.profile = ""
+            if n < all.len() { p.convert.choice = all[n].usual.clone(); return }
+            let own = p.encoder_profiles()
+            if n - all.len() < own.len() {
+                p.convert.choice = own[n - all.len()].1.clone()
+                p.convert_page.profile = own[n - all.len()].0.clone()
+            }
+        }
+        .AskExisting => { p.convert.asks = true; p.convert.replace = false }
+        .Chain(name) => { p.convert.chain = name.clone(); p.convert.sound = true }
+        .RemoveProfile => {
+            let name = p.convert_page.profile.clone()
+            p.presets.retain({ x => x.kind != ENCODER_KIND || x.name != name })
+            p.convert_page.profile = ""
+        }
+        .ExportPreset => p.choose(.SaveConverter)
+        .Overwrite => {
+            let Some(again) = std.mem.take(mut p.convert_page.last) else { return }
+            again.files = [again.files[i].clone() for i in p.convert_page.existed if i < again.files.len()]
+            again.replace = true
+            p.convert_page.existed = []
+            if again.files.is_empty() { return }
+            p.convert_page.total = again.files.len()
+            p.convert_page.done = 0
+            p.convert_page.percent = 0
+            p.message = ""
+            p.convert_page.last = .Some(again.clone())
+            p.convert_page.to_convert = .Some(again)
+        }
         .UseRate(n) => { p.convert.choice.rate = f.rates[n] }
         .Amount(x) => { if p.convert.choice.rate == fycore.convert.Rate.Quality { p.convert.choice.quality = f.quality.at(x) } else { p.convert.choice.kbps = f.kbps.at(x).to_u64() } }
         .Level(x) => { p.convert.choice.level = f.level.at(x).to_i64() }
@@ -210,7 +271,7 @@ pub fn Player.update_convert(mut p: Player, msg: ConvertMsg) needs { std.sys.Clo
             p.convert.fixed = n == 2
             if n != 2 { p.convert.folder = "" }
         }
-        .Replace(on) => { p.convert.replace = on }
+        .Replace(on) => { p.convert.replace = on; p.convert.asks = false }
         .Unclipped => { p.convert.unclipped = !p.convert.unclipped }
         .WithGain(n) => { p.convert.with_gain = std.num.clamp(n, -20.0, 20.0) }
         .WithoutGain(n) => { p.convert.without_gain = std.num.clamp(n, -20.0, 20.0) }
@@ -284,11 +345,20 @@ priv fn Player.start_converting(mut p: Player) needs { std.sys.Clock } {
     p.convert_page = ConvertPage { open: true, total: files.len(), failed, part, tab: p.convert_page.tab, preset: p.convert_page.preset, first: files[0].path.clone(), shows: s.shows, report: s.report }
     let sound = p.file_sound()
     let drive = p.style_for([f.track.clone() for f in files])
-    p.convert_page.to_convert = .Some(fylibrary.ConvertRequest { files, choice: s.choice.clone(), tags: s.tags, ratings: s.ratings, plays: s.plays, pictures: s.pictures, style: p.tag_style.clone(), songs: p.songs, drive, gain, replace: s.replace, sheet: s.sheet, embed: s.embed, verify: s.verify, others: s.others.clone(), at_once: p.num("Converter/MaxParallelConversions").to_u64(), part, sound: if s.sound && sound.is_used() { .Some(sound) } else { .None } })
+    let request = fylibrary.ConvertRequest { files, choice: s.choice.clone(), tags: s.tags, ratings: s.ratings, plays: s.plays, pictures: s.pictures, style: p.tag_style.clone(), songs: p.songs, drive, gain, replace: s.replace, sheet: s.sheet, embed: s.embed, verify: s.verify, others: s.others.clone(), at_once: p.num("Converter/MaxParallelConversions").to_u64(), part, sound: if s.sound && sound.is_used() { .Some(sound) } else { .None } }
+    p.convert_page.last = .Some(request.clone())
+    p.convert_page.to_convert = .Some(request)
 }
 
 /// The equaliser and effects as they're set for playing.
-fn Player.file_sound(p: Player) -> fyaudio.Sound { fyaudio.Sound { effects: p.sound.effects.clone(), curve: p.equaliser.curve() } }
+fn Player.file_sound(p: Player) -> fyaudio.Sound {
+    if !p.convert.chain.is_empty() { for x in p.presets { if x.kind == "sound" && x.name == p.convert.chain {
+        let parts = x.text.split("\t")
+        if parts.len() == 2 { return fyaudio.Sound { effects: read_sound(parts[0]).effects.clone(), curve: read_equaliser(parts[1]).curve() } }
+    } } }
+    p.usual_sound()
+}
+fn Player.usual_sound(p: Player) -> fyaudio.Sound { fyaudio.Sound { effects: p.sound.effects.clone(), curve: p.equaliser.curve() } }
 
 /// Takes in what the converting threads say.
 pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
@@ -299,7 +369,7 @@ pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
                 p.convert_page.percent = percent
                 p.convert_page.name = name.clone()
             }
-            .Done { made, skipped, failed, stopped } => {
+            .Done { made, skipped, failed, stopped, existed } => {
                 let all = p.convert_page.failed.clone()
                 for f in failed { all.push((f.0.clone(), f.1.clone())) }
                 let words: Vec<str> = ["${if stopped { "Stopped. " } else { "" }}Made ${if made == 1 { "1 file" } else { "$made files" }}"]
@@ -311,7 +381,8 @@ pub fn Player.converted(mut p: Player, events: Vec<fylibrary.ConvertFound>) {
                     let at = (try page.first.rfind("/")).ok() ?? 0
                     p.quick.to_run.push(page.first[..at].clone())
                 }
-                p.convert_page = ConvertPage { open: page.open, failed: if page.report { all } else { [] }, part: page.part, tab: page.tab, preset: page.preset }
+                p.convert_page = ConvertPage { open: page.open, failed: if page.report { all } else { [] }, part: page.part, tab: page.tab, preset: page.preset, last: page.last.clone(), existed: existed.clone(), profile: page.profile.clone() }
+                if p.convert.asks && !existed.is_empty() && !stopped { p.ask = .Some(Ask { what: .Existing }) }
             }
         }
     }

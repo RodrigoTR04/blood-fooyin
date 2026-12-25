@@ -130,6 +130,10 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Name</source>
+        <translation type="unfinished">Navn</translation>
+    </message>
+    <message>
         <source>Save</source>
         <translation type="unfinished">Lagre</translation>
     </message>
@@ -140,6 +144,10 @@
     <message>
         <source>Create</source>
         <translation>Opprett</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation>Erstatt</translation>
     </message>
 </context>
 <context>
@@ -236,10 +244,6 @@
         <translation type="unfinished">Baksideomslag</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Navn</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Venstre</translation>
     </message>
@@ -281,14 +285,17 @@
     </message>
 </context>
 <context>
+    <name>devices</name>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Fjern…</translation>
+    </message>
+</context>
+<context>
     <name>editing</name>
     <message>
         <source>Filters</source>
         <translation type="unfinished">Filtre</translation>
-    </message>
-    <message>
-        <source>Replace</source>
-        <translation>Erstatt</translation>
     </message>
     <message>
         <source>Split</source>
@@ -351,6 +358,13 @@
     <message>
         <source>Format</source>
         <translation>Format</translation>
+    </message>
+</context>
+<context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Søker…</translation>
     </message>
 </context>
 <context>

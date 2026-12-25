@@ -7,6 +7,8 @@ pub enum MirrorMsg {
     Start
     Stop
     Pls
+    /// `m3u8`, `m3u` or `pls`.
+    Type(str)
     Paths
 }
 
@@ -44,7 +46,11 @@ pub fn Player.update_mirror(mut p: Player, msg: MirrorMsg) {
             p.mirroring.typed = p.mirroring.mirror.folder.clone()
             p.mirroring.mirror.folder = ""
         }
-        .Pls => { p.mirroring.mirror.pls = !p.mirroring.mirror.pls }
+        .Pls => { let next = match p.mirroring.mirror.ending() { "m3u8" => "m3u", "m3u" => "pls", _ => "m3u8" }; p.update_mirror(.Type(next)) }
+        .Type(ending) => {
+            p.mirroring.mirror.pls = ending == "pls"
+            p.mirroring.mirror.short = ending == "m3u"
+        }
         .Paths => { p.mirroring.mirror.paths = match p.mirroring.mirror.paths { .Short => .Whole, .Whole => .Relative, .Relative => .Short } }
     }
     p.mirroring.changed()
@@ -68,7 +74,7 @@ priv fn draw_mirror(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.FieldS
     v.row("mirror-head", line) { mut v =>
         v.text("title", p.look.say("Playlists as files, for other players"), plain)
         v.space()
-        button(mut v, p.look, "pls", if m.pls { p.look.say("PLS files") } else { p.look.say("M3U8 files") }, small, .Mirror(.Pls))
+        button(mut v, p.look, "pls", if m.pls { p.look.say("PLS files") } else if m.short { p.look.say("M3U files") } else { p.look.say("M3U8 files") }, small, .Mirror(.Pls))
         button(mut v, p.look, "whole", match m.paths { .Short => p.look.say("Short paths"), .Whole => p.look.say("Whole paths"), .Relative => p.look.say("Paths from the folder") }, small, .Mirror(.Paths))
     }
     v.row("mirror-folder", line) { mut v =>

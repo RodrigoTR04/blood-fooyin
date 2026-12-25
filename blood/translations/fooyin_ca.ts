@@ -680,6 +680,18 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Add Preset</source>
+        <translation>Afegeix una configuració predefinida</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Canvia el preajust</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Nom</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Nom predefinit</translation>
     </message>
@@ -921,10 +933,6 @@
         <translation type="unfinished">Columna</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Nom</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Esquerra</translation>
     </message>
@@ -979,6 +987,10 @@
         <translation>Carrega</translation>
     </message>
     <message>
+        <source>Update</source>
+        <translation>Actualitza</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Navega…</translation>
     </message>
@@ -1009,6 +1021,21 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Detalls</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Dispositiu</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Esborra…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Elimina…</translation>
     </message>
 </context>
 <context>
@@ -1274,10 +1301,6 @@
         <translation>Nova configuració predefinida</translation>
     </message>
     <message>
-        <source>Add Preset</source>
-        <translation>Afegeix una configuració predefinida</translation>
-    </message>
-    <message>
         <source>Move Up</source>
         <translation type="unfinished">Mou amunt</translation>
     </message>
@@ -1400,6 +1423,17 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation type="unfinished">Cercant…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation type="unfinished">Sincronitzat</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1440,10 +1474,6 @@
     <message>
         <source>Synced lyrics will be scrolled</source>
         <translation type="unfinished">Les lletres sincronitzades es desplaçaran</translation>
-    </message>
-    <message>
-        <source>Synced</source>
-        <translation type="unfinished">Sincronitzat</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -1512,6 +1542,10 @@
         <translation>Centre</translation>
     </message>
     <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Mode d'una sola columna</translation>
+    </message>
+    <message>
         <source>Reset columns to default</source>
         <translation type="unfinished">Restableix les columnes a l'estat predeterminat</translation>
     </message>
@@ -1553,6 +1587,21 @@
     <message>
         <source>Restore defaults</source>
         <translation>Restaura els valors predeterminats</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Informació</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Avís</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Crític</translation>
     </message>
 </context>
 <context>
@@ -2294,10 +2343,6 @@
         <translation type="unfinished">Ruta:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation type="unfinished">Dispositiu</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation type="unfinished">Sortida:</translation>
     </message>
@@ -2444,10 +2489,6 @@
     <message>
         <source>Override height:</source>
         <translation>Substitueix alçada:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Actualitza</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -2830,6 +2871,29 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Nom de la llista de reproducció</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Nova configuració predefinida</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Còpia de %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Subcapçaleres</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Esquerra/Dreta</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Substitueix alçada</translation>
     </message>
 </context>
 <context>

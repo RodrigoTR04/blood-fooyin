@@ -11,13 +11,15 @@ pub struct DeviceInfo {
     /// When the first and last of them were, or 0.
     pub first: Option<fycore.Moment> = .None
     pub last: Option<fycore.Moment> = .None
+    /// When its history was imported last.
+    pub imported: Option<fycore.Moment> = .None
 }
 
 priv fn Store.device_list(mut s: Store) -> Vec<DeviceInfo> needs { std.sys.Clock, std.sys.Fs } fails { bsqlite.Error } {
     let name = s.setting("PlayHistory/DeviceName")?
     let out: Vec<DeviceInfo> = [DeviceInfo { id: 0, kind: "fooyin", name: if name.is_empty() { device_name() } else { name }, listens: 0 }]
-    let rows = s.db.query("SELECT SourceID, Kind, Name FROM PlayHistorySources WHERE MergedInto IS NULL OR MergedInto = 0 ORDER BY SourceID")?
-    for i in 0..rows.len() { out.push(DeviceInfo { id: int_at(rows, i, 0), kind: text_at(rows, i, 1), name: text_at(rows, i, 2), listens: 0 }) }
+    let rows = s.db.query("SELECT SourceID, Kind, Name, LastImported FROM PlayHistorySources WHERE MergedInto IS NULL OR MergedInto = 0 ORDER BY SourceID")?
+    for i in 0..rows.len() { out.push(DeviceInfo { id: int_at(rows, i, 0), kind: text_at(rows, i, 1), name: text_at(rows, i, 2), listens: 0, imported: if int_at(rows, i, 3) > 0 { .Some(moment(int_at(rows, i, 3))) } else { .None } }) }
     let counts = s.db.query("SELECT IFNULL(SourceID, 0), COUNT(*), MIN(Timestamp), MAX(Timestamp) FROM PlayHistory GROUP BY IFNULL(SourceID, 0)")?
     for i in 0..counts.len() {
         for d in mut out {

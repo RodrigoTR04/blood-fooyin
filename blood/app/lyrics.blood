@@ -38,6 +38,11 @@ pub enum LyricsMsg {
     Find
     FindTitle(str)
     FindArtist(str)
+    FindAlbum(str)
+    /// Marks one of the results, orders them by a column, and uses the marked one.
+    FindMark(u64)
+    FindOrder(u64)
+    FindUse { closes: bool }
     FindGo
     Pick(u64)
 }
@@ -47,10 +52,29 @@ pub struct LyricsFind {
     pub open: bool = false
     pub title: str = ""
     pub artist: str = ""
+    pub album: str = ""
+    pub marked: Option<u64> = .None
+    /// The column that they're in the order of, and whether that's turned round.
+    pub order: u64 = 0
+    pub turned: bool = false
     pub busy: bool = false
     /// Whether anything has been looked for yet, and what was found.
     pub asked: bool = false
     pub results: Vec<fylibrary.TrackLyrics> = []
+}
+
+/// What each column says about one: its title, album, artist, where it's from, and whether it's timed.
+priv fn find_cells(t: fylibrary.TrackLyrics) -> Vec<str> {
+    [t.title.clone(), t.album.clone(), t.artist.clone(), if t.place is .Online { site } { site.clone() } else { "" }, if t.lyrics.kind == .Words { "Word" } else if t.lyrics.is_synced() { "Line" } else { "No" }]
+}
+
+fn LyricsFind.sort(mut f: LyricsFind) {
+    let (n, turned) = (std.num.min(f.order, 4), f.turned)
+    f.marked = .None
+    f.results.sort_by { a, b =>
+        let (x, y) = (fycore.text.lower(find_cells(a)[n]), fycore.text.lower(find_cells(b)[n]))
+        if turned { y.cmp(x) } else { x.cmp(y) }
+    }
 }
 
 /// As much of a line as can't be split, and how wide it is.
@@ -405,6 +429,7 @@ pub fn Player.lyrics_found(mut p: Player, f: fylibrary.LyricsFound) needs { std.
         if !p.lyrics.find.busy || f.key != song_key(t) { return }
         p.lyrics.find.busy = false
         p.lyrics.find.results = f.found.clone()
+        p.lyrics.find.sort()
         p.message = if !f.failed.is_empty() { p.look.fill("%1 can't be reached", ["${std.text.join(f.failed, " and ")}"]) } else { "" }
         return
     }
@@ -600,10 +625,23 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             if p.playing is .Some(play) {
                 p.lyrics.find.title = play.track.title.clone()
                 p.lyrics.find.artist = play.track.artist()
+                p.lyrics.find.album = play.track.album.clone()
             }
         }
         .FindTitle(text) => { p.lyrics.find.title = text.clone() }
         .FindArtist(text) => { p.lyrics.find.artist = text.clone() }
+        .FindAlbum(text) => { p.lyrics.find.album = text.clone() }
+        .FindMark(i) => { p.lyrics.find.marked = .Some(i) }
+        .FindOrder(n) => {
+            if p.lyrics.find.order == n { p.lyrics.find.turned = !p.lyrics.find.turned } else { p.lyrics.find.order = n; p.lyrics.find.turned = false }
+            p.lyrics.find.sort()
+        }
+        .FindUse { closes } => {
+            let i = p.lyrics.find.marked ?? return
+            let find = p.lyrics.find.clone()
+            p.update_lyrics(.Pick(i), mut jobs)
+            if !closes { p.lyrics.find = find }
+        }
         .FindGo => {
             let .Some(play) = p.playing else { return }
             let title = fycore.text.trimmed(p.lyrics.find.title)
@@ -612,8 +650,9 @@ pub fn Player.update_lyrics(mut p: Player, msg: LyricsMsg, mut jobs: Vec<fylibra
             p.lyrics.find.busy = true
             p.lyrics.find.asked = true
             p.lyrics.find.results = []
+            p.lyrics.find.marked = .None
             let t = play.track.clone()
-            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t, searching: true, title, artist, sites: p.lyrics.sites.clone() })
+            p.lyrics.to_search = .Some(fylibrary.LyricsRequest { key: song_key(t), track: t, searching: true, title, artist, album: fycore.text.trimmed(p.lyrics.find.album), sites: p.lyrics.sites.clone() })
         }
         .Pick(i) => {
             if i >= p.lyrics.find.results.len() { return }
@@ -683,7 +722,7 @@ pub fn search_lyrics(requests: std.sync.Channel<fylibrary.LyricsRequest>, found:
             let (all, failed) = fyonline.search_songs(r.title, r.artist, song_field(r.track, "%album%"), r.sites)
             busy.store(false, .Release)
             let results: Vec<fylibrary.TrackLyrics> = []
-            for f in all { results.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text), about: f.about() }) }
+            for f in all { results.push(fylibrary.TrackLyrics { place: .Online { site: f.source.clone() }, text: f.text.clone(), lyrics: fycore.lyrics.parse(f.text), about: f.about(), title: f.title.clone(), artist: f.artist.clone(), album: f.album.clone() }) }
             let _ = found.send(fylibrary.LyricsFound { key: r.key.clone(), found: results, online: true, searched: true, failed })
             continue
         }
@@ -777,20 +816,43 @@ pub fn draw_find_lyrics(p: Player, mut v: ui.View<Msg>, width: f32, field: ui.Fi
             button(mut v, p.look, "site-$i", if on && l.sites.len() > 1 { "${place}. ${fyonline.SITES[i].1}" } else { fyonline.SITES[i].1.clone() }, ui.kit.ButtonStyle { kind: if on { .Primary } else { .Secondary }, size: .Sm }, .Lyrics(.Site(i)))
         }
     }
-    v.row("find-row", line) { mut v =>
-        v.field("find-title", p.look.say("Title"), f.title, field) { move text => Msg.Lyrics(.FindTitle(text)) }
-        v.field("find-artist", p.look.say("Artist"), f.artist, field) { move text => Msg.Lyrics(.FindArtist(text)) }
-        button(mut v, p.look, "find-go", if f.busy { p.look.say("Looking…") } else { p.look.say("Find") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy || l.sites.is_empty() }, .Lyrics(.FindGo))
-    }
-    v.scroll("find-results", ui.Box { w: .Fill, h: .Fill, gap: 4.0 }) { mut v =>
-        if f.asked && !f.busy && f.results.is_empty() { v.text("find-none", p.look.say("Nothing was found."), muted) }
-        for i in 0..std.num.min(f.results.len(), 50) {
-            let r = f.results[i].clone()
-            v.row("result-$i", line) { mut v =>
-                button(mut v, p.look, "pick", p.look.say("Use"), small, .Lyrics(.Pick(i)))
-                v.text_box("kind", if r.lyrics.kind == .Words { p.look.say("By word") } else if r.lyrics.is_synced() { p.look.say("Timed") } else { p.look.say("Plain") }, .Fixed { pt: 60.0 }, .Fixed { pt: 20.0 }, muted)
-                v.text_box("about", if r.place is .Online { site } { "${site}: ${r.about}" } else { r.about.clone() }, .Fixed { pt: std.num.max(room - 130.0, 60.0) }, .Fixed { pt: 20.0 }, plain)
+    let side = (room - 8.0) * 0.6
+    let half = (side - 8.0) / 2.0
+    v.row("find-body", ui.Box { w: .Fixed { pt: room }, h: .Fill, gap: 8.0 }) { mut v =>
+        v.col("find-side", ui.Box { w: .Fixed { pt: side }, h: .Fill, gap: 6.0 }) { mut v =>
+            for pair in 0..2 { v.row("find-row-$pair", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+                if pair == 0 {
+                    v.col("a", ui.Box { w: .Fixed { pt: half }, h: .Hug }) { mut v => v.field("find-artist", p.look.say("Artist"), f.artist, field) { move text => Msg.Lyrics(.FindArtist(text)) } }
+                    v.col("b", ui.Box { w: .Fixed { pt: half }, h: .Hug }) { mut v => v.field("find-album", p.look.say("Album"), f.album, field) { move text => Msg.Lyrics(.FindAlbum(text)) } }
+                } else {
+                    v.col("a", ui.Box { w: .Fixed { pt: half }, h: .Hug }) { mut v => v.field("find-title", p.look.say("Title"), f.title, field) { move text => Msg.Lyrics(.FindTitle(text)) } }
+                    button(mut v, p.look, "find-go", if f.busy { p.look.say("Searching…") } else { p.look.say("Search") }, ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.busy || l.sites.is_empty() }, .Lyrics(.FindGo))
+                }
+            } }
+            v.col("find-table", ui.Box { w: .Fill, h: .Fill, style: v.style(p.look.frame(false)) }) { mut v =>
+                let named = (side - 16.0 - 160.0) / 3.0
+                let wide = [named, named, named, 90.0, 70.0]
+                let names = ["Title", "Album", "Artist", "Source", "Synced"]
+                draw_heads_row(p, mut v, [HeadCell { name: p.look.say(names[n]), width: wide[n], order: if f.order != n { 0 } else if f.turned { -1 } else { 1 } } for n in 0..5]) { n => .Some(Msg.Lyrics(.FindOrder(n))) }
+                v.scroll("find-results", ui.Box { w: .Fill, h: .Fill }) { mut v => for i in 0..std.num.min(f.results.len(), 200) {
+                    let on = f.marked == .Some(i)
+                    let cells = find_cells(f.results[i])
+                    v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(if on { t.accent } else if i % 2 == 1 { p.look.other } else { ui.Color.clear() }) }) }) { mut v =>
+                        for n in 0..5 { v.text_box("cell-$n", if n == 4 { p.look.say(cells[n]) } else { cells[n].clone() }, .Fixed { pt: wide[n] }, .Fixed { pt: 20.0 }, if on { v.style(ui.Style { color: .Some(p.look.on_accent), clip_children: true }) } else { plain }) }
+                    }
+                    v.on_input { move e => match e.kind { .Down { button, clicks } if button is .Left => if clicks == 2 { ui.Reply.Send(Msg.Lyrics(.Pick(i))) } else { ui.Reply.Send(Msg.Lyrics(.FindMark(i))) }, _ => .Pass } }
+                } }
             }
         }
+        v.scroll("find-preview", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(8.0), style: v.style(p.look.frame(false)) }) { mut v =>
+            if f.marked is .Some(i) { if i < f.results.len() { v.text_box("words", f.results[i].text, .Fixed { pt: room - side - 40.0 }, .Hug, v.style(ui.Style { color: .Some(t.text) })) } }
+        }
+    }
+    v.row("find-done", line) { mut v =>
+        v.text("find-status", if f.busy { p.look.say("Searching…") } else if !f.asked { "" } else if f.results.is_empty() { p.look.say("No lyrics found") } else if f.results.len() == 1 { p.look.say("1 result") } else { p.look.fill("%1 results", ["${f.results.len()}"]) }, muted)
+        v.space()
+        button(mut v, p.look, "ok", p.look.say("OK"), ui.kit.ButtonStyle { kind: .Primary, size: .Sm, disabled: f.marked is .None }, .Lyrics(.FindUse { closes: true }))
+        button(mut v, p.look, "apply", p.look.say("Apply"), ui.kit.ButtonStyle { size: .Sm, disabled: f.marked is .None }, .Lyrics(.FindUse { closes: false }))
+        button(mut v, p.look, "cancel", p.look.say("Cancel"), small, .Lyrics(.Find))
     }
 }

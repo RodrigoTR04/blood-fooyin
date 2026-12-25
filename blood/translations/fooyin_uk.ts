@@ -716,6 +716,18 @@
 <context>
     <name>ask</name>
     <message>
+        <source>Add Preset</source>
+        <translation>Додати пресет</translation>
+    </message>
+    <message>
+        <source>Rename Preset</source>
+        <translation>Перейменувати пресет</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished">Ім'я</translation>
+    </message>
+    <message>
         <source>Preset name</source>
         <translation>Назва пресета</translation>
     </message>
@@ -961,10 +973,6 @@
         <translation type="unfinished">Колонки</translation>
     </message>
     <message>
-        <source>Name</source>
-        <translation type="unfinished">Ім'я</translation>
-    </message>
-    <message>
         <source>Left</source>
         <translation>Ліворуч</translation>
     </message>
@@ -1019,6 +1027,10 @@
         <translation>Завантажити</translation>
     </message>
     <message>
+        <source>Update</source>
+        <translation>Оновлення</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Переглянути…</translation>
     </message>
@@ -1049,6 +1061,21 @@
     <message>
         <source>Details</source>
         <translation type="unfinished">Деталі</translation>
+    </message>
+</context>
+<context>
+    <name>devices</name>
+    <message>
+        <source>Device</source>
+        <translation type="unfinished">Пристрій</translation>
+    </message>
+    <message>
+        <source>Clear…</source>
+        <translation>Очистити…</translation>
+    </message>
+    <message>
+        <source>Remove…</source>
+        <translation type="unfinished">Вилучити…</translation>
     </message>
 </context>
 <context>
@@ -1318,10 +1345,6 @@
         <translation>Новий пресет</translation>
     </message>
     <message>
-        <source>Add Preset</source>
-        <translation>Додати пресет</translation>
-    </message>
-    <message>
         <source>Move Up</source>
         <translation type="unfinished">Пересунути вгору</translation>
     </message>
@@ -1460,6 +1483,17 @@
     </message>
 </context>
 <context>
+    <name>lyrics</name>
+    <message>
+        <source>Searching…</source>
+        <translation>Пошук…</translation>
+    </message>
+    <message>
+        <source>Synced</source>
+        <translation type="unfinished">Синхронізовано</translation>
+    </message>
+</context>
+<context>
     <name>lyrics_looks</name>
     <message>
         <source>Margins</source>
@@ -1500,10 +1534,6 @@
     <message>
         <source>Synced lyrics will be scrolled</source>
         <translation type="unfinished">Синхронізовані тексти пісень будуть прокручені</translation>
-    </message>
-    <message>
-        <source>Synced</source>
-        <translation type="unfinished">Синхронізовано</translation>
     </message>
     <message>
         <source>Select lyrics</source>
@@ -1572,6 +1602,10 @@
         <translation>По центру</translation>
     </message>
     <message>
+        <source>Single-column mode</source>
+        <translation type="unfinished">Режим одного стовпця</translation>
+    </message>
+    <message>
         <source>Reset columns to default</source>
         <translation type="unfinished">Скинути значення стовпців за замовчуванням</translation>
     </message>
@@ -1613,6 +1647,21 @@
     <message>
         <source>Restore defaults</source>
         <translation>Відновити налаштування за замовчуванням</translation>
+    </message>
+</context>
+<context>
+    <name>messages</name>
+    <message>
+        <source>Info</source>
+        <translation>Інформація</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Увага</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Критичний</translation>
     </message>
 </context>
 <context>
@@ -2398,10 +2447,6 @@
         <translation type="unfinished">Шлях:</translation>
     </message>
     <message>
-        <source>Device</source>
-        <translation type="unfinished">Пристрій</translation>
-    </message>
-    <message>
         <source>Output:</source>
         <translation type="unfinished">Вихід:</translation>
     </message>
@@ -2568,10 +2613,6 @@
     <message>
         <source>Override height:</source>
         <translation>Змінити висоту:</translation>
-    </message>
-    <message>
-        <source>Update</source>
-        <translation>Оновлення</translation>
     </message>
     <message>
         <source>Clone</source>
@@ -2982,6 +3023,29 @@
     <message>
         <source>Playlist name</source>
         <translation type="unfinished">Назва списку відтворення</translation>
+    </message>
+</context>
+<context>
+    <name>views</name>
+    <message>
+        <source>New preset</source>
+        <translation>Новий пресет</translation>
+    </message>
+    <message>
+        <source>Copy of %1</source>
+        <translation>Копія %1</translation>
+    </message>
+    <message>
+        <source>Subheaders</source>
+        <translation>Підзаголовки</translation>
+    </message>
+    <message>
+        <source>Left/Right</source>
+        <translation type="unfinished">Ліворуч/Праворуч</translation>
+    </message>
+    <message>
+        <source>Override height</source>
+        <translation>Змінити висоту</translation>
     </message>
 </context>
 <context>

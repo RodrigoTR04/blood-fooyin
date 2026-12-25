@@ -86,8 +86,11 @@ pub fn draw_songs(p: Player, mut v: ui.View<Msg>) {
         v.text("modules-title", p.look.say("Tracker modules"), strong)
         let gain = s.gain.to_i64()
         draw_steps(mut v, look, "gain", p.look.say("Louder or quieter"), shown_db(.Some(s.gain.to_f64() / 100.0)), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, -50, -1200, 1200).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { gain: stepped(gain, 50, -1200, 1200).to_i32(), ..s })))
-        let wide = s.width.to_i64()
-        draw_steps(mut v, look, "width", p.look.say("How far apart left and right are"), "${s.width}%", Msg.Songs(.Set(fycore.songs.SongStyle { width: stepped(wide, -10, 0, 200).to_u64(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { width: stepped(wide, 10, 0, 200).to_u64(), ..s })))
+        v.row("width", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("label", p.look.say("How far apart left and right are"), .Fixed { pt: 300.0 }, .Hug, v.style(ui.Style { color: .Some(look.colours.text), clip_children: true }))
+            slider(mut v, look, "slider", p.look.say("How far apart left and right are"), s.width.to_f32() / 200.0, ui.kit.SliderSpec { width: 200.0, step: 0.005 }) { x => Msg.Songs(.Set(fycore.songs.SongStyle { width: (x * 200.0 + 0.5).to_u64(), ..s })) }
+            v.text("value", "${s.width}%", v.style(ui.Style { color: .Some(look.colours.muted) }))
+        }
         let ramp = s.ramping.to_i64()
         draw_steps(mut v, look, "ramping", p.look.say("Changes of volume take"), if ramp < 0 { "the usual time" } else if ramp == 0 { "no time" } else { "$ramp ms" }, Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, -1, -1, 10).to_i32(), ..s })), Msg.Songs(.Set(fycore.songs.SongStyle { ramping: stepped(ramp, 1, -1, 10).to_i32(), ..s })))
         let again = s.again.to_i64()
