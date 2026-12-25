@@ -51,3 +51,23 @@ test "toolbars can be changed" {
         assert p.menu_in_strip() && p.bar_space() == 0.0 && p.strip_room().1 == STRIP
     }
 }
+
+test "the menu bar goes to the bottom or on its own" {
+    provide { std.sys.Clock.Fixed } {
+        let p = Player.new(1)
+        if move fycore.layout.read_layout(READY_LAYOUTS[0]) is .Ok(l) { p.use_layout(.Some(move l)) }
+        p.free.window = (1000.0, 700.0)
+        p.set_option("Interface/MenuBarMovable", "true")
+        p.set_option("Interface/ToolbarsLocked", "false")
+        p.settle_options()
+        assert p.strip_room().1 == STRIP && p.bar_origin().1 == 0.0
+        p.update_strips(.MenuTo { x: 5.0, y: 690.0, ends: true })
+        assert p.menu_place() == .Bottom && p.strip_room().1 == 0.0 && p.strip_room().3 == STRIP && p.bar_origin().1 == 700.0 - STRIP
+        p.update_strips(.MenuTo { x: 300.0, y: 316.0, ends: false })
+        assert p.menu_place() == MenuPlace.Free { x: 300.0, y: 300.0 } && p.strip_room().3 == 0.0
+        p.update_strips(.MenuTo { x: 300.0, y: 316.0, ends: true })
+        assert p.menu_place() == MenuPlace.Free { x: 300.0, y: 300.0 } && p.free.menu_drag is .None
+        p.update_strips(.MenuTo { x: 300.0, y: 10.0, ends: true })
+        assert p.menu_place() == .Top
+    }
+}

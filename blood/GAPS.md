@@ -11,12 +11,6 @@ lists that were used for that.
 
 ## 2. Noticed at once
 
-### 18. Toolbars
-- C++: Movable, lockable toolbars saved with layouts, and a menu bar that can be moved (src/gui/toolbarmanager.cpp).
-- Port: Toolbars around the layout, locked or moved, with a menu bar that can be in one (blood/app/toolbars.blood).
-- Build: A toolbar that's dragged out as a window of its own.
-- Depends on: Nothing.
-
 ## 3. Noticed in regular use
 
 ### 46. Fonts, appearance and adaptive colours of themes

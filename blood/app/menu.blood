@@ -601,7 +601,7 @@ pub fn Player.update_menu(mut p: Player, msg: MenuMsg, mut out: Vec<fyaudio.Comm
                 .Bar { menu } => bar_items(p, menu)
                 .Group { at } => group_items(p, at)
             }
-            p.menu = .Some(if about is .Bar { menu } { Menu { x: 0.0, y: BAR_HEIGHT, items: tidy_items(items, Set.new()), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items, Set.new()) } })
+            p.menu = .Some(if about is .Bar { menu } { Menu { x: 0.0, y: p.bar_origin().1 + BAR_HEIGHT, items: tidy_items(items, Set.new()), bar: .Some(menu) } } else { Menu { x, y, items: tidy_items(items, Set.new()) } })
         }
         .Close => { p.menu = .None }
         .Over { depth, at } => {
@@ -821,9 +821,10 @@ pub fn draw_open_menu(p: Player, mut v: ui.View<Msg>) {
         let bar = m.bar
         let names = bar_edges(p, mut v)
         let edges = names.clone()
+        let from = p.bar_origin()
         v.on_input { move e =>
             // The names of the bar are below this, but still open their menus.
-            if bar is .Some(now) && (e.kind is .Move || e.kind is .Down { .. }) { if bar_at(names, e.x, e.y) is .Some(n) { if n != now { return ui.Reply.Send(Msg.Menu(.Open { about: .Bar { menu: n }, x: 0.0, y: 0.0 })) } } }
+            if bar is .Some(now) && (e.kind is .Move || e.kind is .Down { .. }) { if bar_at(names, e.x - from.0, e.y - from.1) is .Some(n) { if n != now { return ui.Reply.Send(Msg.Menu(.Open { about: .Bar { menu: n }, x: 0.0, y: 0.0 })) } } }
             match e.kind {
                 .Down { .. } => ui.Reply.Send(Msg.Menu(.Close))
                 .Wheel { .. } => ui.Reply.Send(Msg.Menu(.Close))
@@ -838,8 +839,10 @@ pub fn draw_open_menu(p: Player, mut v: ui.View<Msg>) {
         v.key(.Enter, ui.Mods {}, .Menu(.Enter))
         let most = height - 8.0
         let wide = width_of(p, mut v, m.items)
-        let y = place_menu(m.y, std.num.min(height_of(m.items), most), height)
-        let x = place_menu(if bar is .Some(n) { edges[n] } else { m.x }, wide, width)
+        let high = std.num.min(height_of(m.items), most)
+        // Those of a bar at the bottom open upwards.
+        let y = place_menu(if bar is .Some(_) && m.y + high > height && from.1 >= high { from.1 - high } else { m.y }, high, height)
+        let x = place_menu(if bar is .Some(n) { edges[n] + from.0 } else { m.x }, wide, width)
         for depth in 0..m.path.len() + 1 {
             let items = m.lines(depth)
             draw_items(p, mut v, "level-$depth", items, x, y, wide, if depth < m.path.len() { .Some(m.path[depth]) } else { m.at }, depth, most)

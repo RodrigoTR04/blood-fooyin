@@ -17,6 +17,8 @@ pub enum StripMsg {
     Drop { strip: u64, x: f32, y: f32 }
     Lock
     MenuIn
+    /// The menu bar is dragged by its grip to a place in the window, and let go there if `ends`.
+    MenuTo { x: f32, y: f32, ends: bool }
 }
 
 /// How thick they are, and what separates two parts.
@@ -42,13 +44,39 @@ priv fn strip_part(widget: str) -> Option<(str, f32, bool, bool)> {
 fn Player.menu_in_strip(p: Player) -> bool { p.menu_bar && !(p.free.layout is .None) && p.flag("Interface/MenuBarMovable") }
 fn Player.strips_locked(p: Player) -> bool { p.flag("Interface/ToolbarsLocked") }
 
+/// Where the menu bar is: at the top or the bottom with other toolbars, or on its own over the window, by its corner.
+@derive(Copy, Eq)
+enum MenuPlace { Top, Bottom, Free { x: f32, y: f32 } }
+
+fn Player.menu_place(p: Player) -> MenuPlace {
+    if p.free.menu_drag is .Some(d) { return .Free { x: d.0, y: d.1 } }
+    let text = p.opt("Interface/MenuBarPlace")
+    if text == "bottom" { return .Bottom }
+    let x = text.split(",")
+    if x.len() == 2 { .Free { x: fycore.leading_number(x[0]).to_f32(), y: fycore.leading_number(x[1]).to_f32() } } else { .Top }
+}
+
+/// Whether the menu bar is among the toolbars of an edge.
+priv fn Player.menu_at(p: Player, area: fycore.layout.Edge) -> bool { p.menu_in_strip() && ((area == .Top && p.menu_place() == .Top) || (area == .Bottom && p.menu_place() == .Bottom)) }
+
+/// Where its first name starts in the window.
+fn Player.bar_origin(p: Player) -> (f32, f32) {
+    if !p.menu_in_strip() { return (0.0, 0.0) }
+    let grip = if p.strips_locked() { 0.0 } else { STRIP_GRIP }
+    match p.menu_place() {
+        .Top => (grip, 0.0)
+        .Bottom => (grip, p.free.window.1 - STRIP)
+        .Free { x, y } => (std.num.max(std.num.min(x, p.free.window.0 - p.free.menu_width - STRIP_GRIP), 0.0) + STRIP_GRIP, std.num.max(std.num.min(y, p.free.window.1 - STRIP), 0.0))
+    }
+}
+
 /// The ones that can be seen on an edge.
 priv fn strips_at(l: fycore.layout.Layout, area: fycore.layout.Edge) -> Vec<u64> { [i for i in 0..l.strips.len() if l.strips[i].area == area && l.strips[i].visible] }
 
 /// How much room they take on each side: left, top, right and bottom.
 fn Player.strip_room(p: Player) -> (f32, f32, f32, f32) {
     let .Some(l) = p.free.layout else { return (0.0, 0.0, 0.0, 0.0) }
-    (if strips_at(l, .Left).is_empty() { 0.0 } else { STRIP }, if strips_at(l, .Top).is_empty() && !p.menu_in_strip() { 0.0 } else { STRIP }, if strips_at(l, .Right).is_empty() { 0.0 } else { STRIP }, if strips_at(l, .Bottom).is_empty() { 0.0 } else { STRIP })
+    (if strips_at(l, .Left).is_empty() { 0.0 } else { STRIP }, if strips_at(l, .Top).is_empty() && !p.menu_at(.Top) { 0.0 } else { STRIP }, if strips_at(l, .Right).is_empty() { 0.0 } else { STRIP }, if strips_at(l, .Bottom).is_empty() && !p.menu_at(.Bottom) { 0.0 } else { STRIP })
 }
 
 /// How long something in one wants to be.
@@ -82,7 +110,7 @@ fn Player.place_strips(mut p: Player, menu: f32) {
         let some = strips_at(l, area)
         if some.is_empty() { continue }
         let lies = area == .Top || area == .Bottom
-        let start = if area == .Top && p.menu_in_strip() { menu } else if lies { 0.0 } else { bar + room.1 }
+        let start = if p.menu_at(area) { menu + p.bar_origin().0 } else if lies { 0.0 } else { bar + room.1 }
         let long = (if lies { window_w } else { window_h - bar - room.1 - room.3 }) - start
         // What each wants, and what's left for those that take it.
         let grip = if p.strips_locked() { 4.0 } else { STRIP_GRIP }
@@ -110,6 +138,14 @@ fn Player.place_strips(mut p: Player, menu: f32) {
 pub fn Player.update_strips(mut p: Player, msg: StripMsg) needs { std.sys.Clock } {
     match msg {
         .Lock => { p.set_option("Interface/ToolbarsLocked", if p.strips_locked() { "false" } else { "true" }); p.options_changed(); return }
+        .MenuTo { x, y, ends } => {
+            if !ends { p.free.menu_drag = .Some((std.num.max(x, 0.0), std.num.max(y - STRIP / 2.0, 0.0))); return }
+            p.free.menu_drag = .None
+            let place = if y < STRIP * 1.3 { "top" } else if y > p.free.window.1 - STRIP * 1.3 { "bottom" } else { "${std.num.max(x, 0.0).to_u64()},${std.num.max(y - STRIP / 2.0, 0.0).to_u64()}" }
+            p.set_option("Interface/MenuBarPlace", place)
+            p.options_changed()
+            return
+        }
         .MenuIn => { p.set_option("Interface/MenuBarMovable", if p.flag("Interface/MenuBarMovable") { "false" } else { "true" }); p.options_changed(); return }
         _ => {}
     }
@@ -171,7 +207,7 @@ pub fn Player.update_strips(mut p: Player, msg: StripMsg) needs { std.sys.Clock 
                 } else { l.strips[strip].area = b.1 }
             }
         }
-        .Lock | .MenuIn => {}
+        .Lock | .MenuIn | .MenuTo { .. } => {}
     }
     before_change(mut p)
     p.free.layout = .Some(move l)
@@ -236,15 +272,57 @@ fn strip_items(p: Player, strip: u64, item: Option<u64>) -> Vec<MenuItem> {
 fn draw_strips(p: Player, mut v: ui.View<Msg>, area: fycore.layout.Edge) {
     let .Some(l) = p.free.layout else { return }
     let some = strips_at(l, area)
-    let menu = area == .Top && p.menu_in_strip()
+    let menu = p.menu_at(area)
     if (some.is_empty() && !menu) || p.free.places.len() != l.nodes.len() { return }
     let lies = area == .Top || area == .Bottom
     let back = v.style(ui.Style { bg: .Some(p.look.wash_of("toolBar", "", p.look.window, 100.0)), clip_children: true })
     if lies { v.row("strips-top-${area == .Top}", ui.Box { w: .Fill, h: .Fixed { pt: STRIP }, align: .Center, style: back }) { mut v =>
-        if menu { draw_bar_names(p, mut v) }
+        if menu {
+            draw_menu_grip(p, mut v)
+            draw_bar_names(p, mut v)
+        }
         for s in some { draw_strip_items(p, mut v, l, s, true) }
     } } else { v.col("strips-left-${area == .Left}", ui.Box { w: .Fixed { pt: STRIP }, h: .Fill, align: .Center, style: back }) { mut v => for s in some { draw_strip_items(p, mut v, l, s, false) } } }
     v.on_input { move e => match e.kind { .Down { button, .. } if button is .Right => ui.Reply.Send(Msg.Menu(.Open { about: .Strip { strip: if some.is_empty() { 999 } else { some[some.len() - 1] }, item: .None }, x: e.rect.x + e.x, y: e.rect.y + e.y })), _ => .Pass } }
+}
+
+/// Room for what the menu bar is taken hold of by, which `draw_loose_menu` draws.
+priv fn draw_menu_grip(p: Player, mut v: ui.View<Msg>) {
+    if p.strips_locked() && !(p.menu_place() is .Free { .. }) { return }
+    v.spacer("menu-grip", .Fixed { pt: STRIP_GRIP }, .Fixed { pt: STRIP })
+}
+
+/// The menu bar where it's on its own, and what it's taken hold of by wherever it is.
+///
+/// The hold is always the same part of the window: one that went from an edge to a place of its own would lose the pointer.
+fn draw_loose_menu(p: Player, mut v: ui.View<Msg>) {
+    if !p.menu_in_strip() { return }
+    let (x, y) = p.bar_origin()
+    let left = std.num.max(x - STRIP_GRIP, 0.0)
+    let whole = v.style(ui.Style { overlay: true, blocks_input: false })
+    if p.menu_place() is .Free { .. } {
+        let back = v.style(ui.Style { bg: .Some(p.look.wash_of("toolBar", "", p.look.window, 100.0)), border: .Some(p.look.line), border_w: 1.0, radius: 4.0, shadow_blur: 10.0, shadow_dy: 3.0, shadow_alpha: 0.35, clip_children: true })
+        v.stack("loose-menu", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v => v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
+            v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
+                v.row("bar", ui.Box { w: .Hug, h: .Fixed { pt: STRIP }, align: .Center, style: back }) { mut v =>
+                    draw_menu_grip(p, mut v)
+                    draw_bar_names(p, mut v)
+                }
+            }
+        } }
+    }
+    if p.strips_locked() { return }
+    let dots = v.style(ui.Style { bg: .Some(p.look.colours.text.with_alpha(0.35)), radius: 1.0 })
+    v.stack("menu-hold", ui.Box { w: .Fill, h: .Fill, style: whole }) { mut v => v.col("place", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fixed { pt: 1.0 }, .Fixed { pt: y })
+        v.row("across", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            v.spacer("before", .Fixed { pt: left }, .Fixed { pt: 1.0 })
+            v.col("grip", ui.Box { w: .Fixed { pt: STRIP_GRIP }, h: .Fixed { pt: STRIP }, align: .Center, justify: .Center }) { mut v => v.rect("line", ui.Box { w: .Fixed { pt: 3.0 }, h: .Fixed { pt: STRIP - 14.0 }, style: dots }) }
+            v.on_drag { e => match e.kind { .Start => .None, .Cancel | .End => .Some(Msg.Strips(.MenuTo { x: e.x - 4.0, y: e.y, ends: true })), _ => .Some(Msg.Strips(.MenuTo { x: e.x - 4.0, y: e.y, ends: false })) } }
+        }
+    } }
 }
 
 priv fn draw_strip_items(p: Player, mut v: ui.View<Msg>, l: fycore.layout.Layout, s: u64, lies: bool) {
