@@ -29,6 +29,9 @@ pub enum KeysMsg {
 }
 
 pub struct KeysPage {
+    /// Keys that another action has, and those that may be taken from it.
+    pub clash: Option<Chord> = .None
+    pub agreed: str = ""
     pub open: bool = false
     /// The action that's waiting for its keys.
     pub changing: Option<u64> = .None
@@ -378,6 +381,14 @@ priv fn problem_of(c: Chord) -> str {
 }
 
 /// The changed ones as `name:keys` with spaces in between, and back.
+/// What's asked before an action loses its keys to another one.
+fn Player.clash_text(p: Player) -> str {
+    let .Some(c) = p.keys.clash else { return "" }
+    let text = c.text()
+    let names = [p.look.say(ACTIONS[i].1) for i in 0..ACTIONS.len() if p.keys.changing != .Some(i) && p.keys.chords[i].split("|").contains(text)]
+    p.look.fill("%1 is already assigned to %2", [text, std.text.join(names, ", ")])
+}
+
 pub fn KeysPage.text(k: KeysPage) -> str { std.text.join(["${ACTIONS[i].0}:${k.chords[i]}" for i in 0..ACTIONS.len() if k.chords[i] != ACTIONS[i].2], " ") }
 
 pub fn read_keys(text: str) -> Vec<str> {
@@ -846,6 +857,14 @@ pub fn Player.update_keys(mut p: Player, msg: KeysMsg, mut out: Vec<fyaudio.Comm
                 return
             }
             let text = chord.text()
+            // Another action only loses it once that's agreed to.
+            let others = [i for i in 0..ACTIONS.len() if i != n && p.keys.chords[i].split("|").contains(text)]
+            if !others.is_empty() && p.keys.agreed != text {
+                p.keys.clash = .Some(chord)
+                p.ask = .Some(question(.TakeKeys))
+                return
+            }
+            p.keys.agreed = ""
             for i in 0..ACTIONS.len() {
                 if i == n || !p.keys.chords[i].split("|").contains(text) { continue }
                 p.keys.chords[i] = std.text.join([k.clone() for k in p.keys.chords[i].split("|") if k != text], "|")
@@ -894,13 +913,21 @@ priv fn Player.can_type(p: Player) -> bool {
 }
 
 priv fn draw_shortcuts(p: Player, mut v: ui.View<Msg>) {
-    if p.keys.changing is .None {
+    // While something's asked, keys answer that.
+    if p.keys.changing is .None || !(p.keys.clash is .None) {
         v.key(.Escape, ui.Mods {}, .Back)
         let on_list = p.on_list()
         let types = p.can_type()
         for i in 0..ACTIONS.len() { if on_list || !ACTIONS[i].3 { for keys in p.keys.chords[i].split("|") { if read_chord(keys) is .Some(c) { if !types || !c.is_for_text() { v.key(c.key, c.mods, .Keys(.Run(i))) } } } } }
         return
     }
+    draw_recorder(p, mut v)
+}
+
+/// Takes whatever is pressed next as the new keys. A window over the others has to do this itself, since it's the only one that
+/// hears keys then.
+fn draw_recorder(p: Player, mut v: ui.View<Msg>) {
+    if p.keys.changing is .None || !(p.keys.clash is .None) { return }
     v.key(.Escape, ui.Mods {}, .Keys(.Change(p.keys.changing ?? 0)))
     let keys: Vec<ui.KeyIn> = [k.1 for k in NAMED_KEYS]
     for i in 0..CHARACTERS.len() { keys.push(.Char { ch: CHARACTERS.byte(i).to_u32() }) }

@@ -1443,6 +1443,10 @@ Changes apply to newly opened streams.</source>
         <translation>開く</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>ショートカットを上書き</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>複製</translation>
     </message>
@@ -2832,6 +2836,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Tab</source>
         <translation>タブ</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 は既に %2 に割り当てられています</translation>
     </message>
     <message>
         <source>Scrobbler</source>

@@ -1608,6 +1608,10 @@
         <translation>Onglet</translation>
     </message>
     <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 est déjà assigné à l'action "%2"</translation>
+    </message>
+    <message>
         <source>Scrobbler</source>
         <translation>Scrobbleur</translation>
     </message>

@@ -1443,6 +1443,10 @@ Changes apply to newly opened streams.</source>
         <translation>開啟</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>覆蓋快速鍵</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>重複</translation>
     </message>
@@ -2812,6 +2816,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Tab</source>
         <translation>分頁</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 已經分派至 %2</translation>
     </message>
     <message>
         <source>Scrobbler</source>

@@ -1243,6 +1243,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
         <translation>Otwórz</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>Nadpisz skrót</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>Zduplikuj</translation>
     </message>
@@ -2388,6 +2392,10 @@ Zmiany zostaną zastosowane dla nowo otwartych strumieni.</translation>
     <message>
         <source>Tab</source>
         <translation>Karta</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 jest już przypisany do %2</translation>
     </message>
     <message>
         <source>Scrobbler</source>

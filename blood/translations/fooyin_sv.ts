@@ -1401,6 +1401,10 @@ Changes apply to newly opened streams.</source>
         <translation>Öppna</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>Överskriv genväg</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>Duplicera</translation>
     </message>
@@ -2766,6 +2770,10 @@ Automatisk använder de tillgängliga processortrådarna.</translation>
     <message>
         <source>Tab</source>
         <translation>Flik</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 är redan utsedd till %2</translation>
     </message>
     <message>
         <source>Scrobbler</source>

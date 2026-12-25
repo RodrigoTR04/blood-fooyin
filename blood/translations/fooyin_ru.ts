@@ -1443,6 +1443,10 @@ Changes apply to newly opened streams.</source>
         <translation>Открыть</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>Перезаписать сочетание клавиш</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>Дублировать</translation>
     </message>
@@ -2832,6 +2836,10 @@ Automatic uses the available processor threads.</source>
     <message>
         <source>Tab</source>
         <translation>Вкладка</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 уже назначено на %2</translation>
     </message>
     <message>
         <source>Scrobbler</source>

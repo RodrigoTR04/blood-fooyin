@@ -1435,6 +1435,10 @@ Changes apply to newly opened streams.</source>
         <translation>打开</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>覆盖快捷键</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>重复</translation>
     </message>
@@ -2787,6 +2791,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tab</source>
         <translation>选项卡</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 已分配给 %2</translation>
     </message>
     <message>
         <source>Scrobbler</source>

@@ -1335,6 +1335,10 @@ Changes apply to newly opened streams.</source>
         <translation>Öffnen</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>Überschreibe Tastenkürzel</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>Duplizieren</translation>
     </message>
@@ -2543,6 +2547,10 @@ Changes apply to newly opened streams.</source>
     <message>
         <source>Tab</source>
         <translation>Tab</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>%1 ist bereits %2 zugewiesen</translation>
     </message>
     <message>
         <source>Scrobbler</source>

@@ -25,6 +25,9 @@ test "shortcuts are changed and remembered" {
     // The window needs it, so it still waits.
     assert p.message.contains("can't be used") && p.keys.changing == .Some(action("next"))
     let _ = doing(mut p, .Keys(.Pressed(chord("Ctrl+P"))))
+    // The settings have those, so that's asked about first.
+    assert p.keys.chords[action("settings")] == "Ctrl+P" && p.clash_text().contains("Ctrl+P is already assigned to ")
+    let _ = doing(mut p, .Ask(.Done))
     assert p.keys.chords[action("next")] == "Ctrl+P" && p.keys.chords[action("settings")] == "" && p.keys.changing is .None && p.message.contains("Settings")
     let _ = doing(mut p, .Keys(.Change(action("mute"))))
     let _ = doing(mut p, .Keys(.Pressed(chord("Alt+Shift+F9"))))
@@ -46,6 +49,7 @@ test "an action can have several shortcuts" {
     // Taking one away leaves the other.
     let _ = doing(mut p, .Keys(.Change(action("stop"))))
     let _ = doing(mut p, .Keys(.Pressed(chord("Space"))))
+    let _ = doing(mut p, .Ask(.Done))
     assert p.keys.chords[action("play")] == "Ctrl+Space|F5" && p.message.contains("Space any more")
 }
 

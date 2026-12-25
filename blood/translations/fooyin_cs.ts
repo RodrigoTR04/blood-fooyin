@@ -1443,6 +1443,10 @@ Změny se projeví pro nově otevřené streamy.</translation>
         <translation>Otevřít</translation>
     </message>
     <message>
+        <source>Overwrite Shortcut</source>
+        <translation>Přepsat klávesové zkratky</translation>
+    </message>
+    <message>
         <source>Duplicate</source>
         <translation>Duplikovat</translation>
     </message>
@@ -2832,6 +2836,10 @@ Volba „Automaticky“ použije počet vláken procesoru.</translation>
     <message>
         <source>Tab</source>
         <translation>Karta</translation>
+    </message>
+    <message>
+        <source>%1 is already assigned to %2</source>
+        <translation>Zkratka %1 má již přiřazenu akci %2</translation>
     </message>
     <message>
         <source>Scrobbler</source>
